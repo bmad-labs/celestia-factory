@@ -1,0 +1,9 @@
+# Secrets
+.env
+.env.*
+
+# Generated images
+_output/
+
+# Python
+__pycache__/
