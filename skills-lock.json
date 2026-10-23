@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "skills": {
+    "architecture-design": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/architecture-design/SKILL.md",
+      "computedHash": "adc3471c066b02c89b5987fb4e72abf5563b46133beac53ec38c1f3de53e7d7c"
+    },
+    "create-intent": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/create-intent/SKILL.md",
+      "computedHash": "2de2d36a4fd692dcf3c70c31a31be165dc487cded6c52780f0d59c6cf66ed9dc"
+    },
+    "github-sync": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/github-sync/SKILL.md",
+      "computedHash": "3382c526aef8193d6b09e377d2bf85b351e27adab0fb440ff83a09673beb969b"
+    },
+    "load-docs": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/load-docs/SKILL.md",
+      "computedHash": "b788eedefc89f2dcecf395d605098d9c7f2ab34199737dbdc0b70accf5a27df5"
+    },
+    "manual-testing": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/manual-testing/SKILL.md",
+      "computedHash": "6409f9559619e77b55ae3ae36bab7ab07fdb9cc892fc89f263ddfb76961e9899"
+    },
+    "release-please": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/release-please/SKILL.md",
+      "computedHash": "d3ab08b8a02ca41da5f92c004b81c69fb3ddb384977846f28792c77db1e492e3"
+    },
+    "to-markdown": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/to-markdown/SKILL.md",
+      "computedHash": "5357d27a06936cab421f3563e5791cc3532766d63b7f30e2e73dfebad46b0d22"
+    },
+    "to-wiki": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/to-wiki/SKILL.md",
+      "computedHash": "0dadaee7028fe304961165ee76cf1112e16268b7c1e26eeab7ad9578dcce8ecf"
+    },
+    "typescript-clean-code": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/typescript-clean-code/SKILL.md",
+      "computedHash": "1d33058fbbaf385267453957de42a8b6403f1c8826c2a8d60d99b86bccefdabb"
+    },
+    "typescript-e2e-testing": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/typescript-e2e-testing/SKILL.md",
+      "computedHash": "bfddd43517751607b6f1554994de562912286046848e76b194861cabdcf225a1"
+    },
+    "typescript-unit-testing": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/typescript-unit-testing/SKILL.md",
+      "computedHash": "e1c9f96fe0e0823ff3b4c4a077583737bf6fd8061daf67ee65bc9543b39b9624"
+    },
+    "ultrathink-protocol": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/ultrathink-protocol/SKILL.md",
+      "computedHash": "5f40786e4233e12489cb201315e445eddf6b456306999583b85d062951e205ff"
+    }
+  }
+}
