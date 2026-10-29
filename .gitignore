@@ -7,3 +7,9 @@ _output/
 
 # Python
 __pycache__/
+
+# Downloaded videos (large, and owned by their creators)
+_input/videos/**/*.mp4
+_input/videos/**/*.webm
+_input/videos/**/*.mkv
+_input/videos/**/*.m4a
