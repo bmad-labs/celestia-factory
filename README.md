@@ -1,48 +1,188 @@
-# celestia-factory
+<div align="center">
 
-An AI software factory ruled by Asmoday. Hand over a BMAD-METHOD Blueprint, and a court of Genshin-inspired agents builds, judges and ships it in their own Domains — calling on you only when it matters.
+<img src="docs/assets/banner.jpg" alt="Celestia Factory — a celestial factory on a floating island" width="100%">
 
-## Why
+# Celestia Factory
 
-Running many coding-agent sessions by hand raises output but burns focus: you switch, wait and watch all day. Celestia Factory turns that around. You spend your focus on one clear Blueprint (intent, PRD, spec, architecture, technical design, made with BMAD-METHOD). The factory splits it into stories, builds each one, reviews every PR against the Blueprint, merges what is safe, and improves itself over time.
+**An AI software factory ruled by Asmoday.**
 
-## The cast
+Hand over a BMAD-METHOD Blueprint, and a court of agents builds, judges and ships it in their own Domains — calling on you only when it matters.
 
-Names come from a **term set** you choose in the settings. Two ship with the factory — **Teyvat** (default) and **Enterprise** for work environments — and you can write your own.
+[![Status: planning](https://img.shields.io/badge/status-planning-blue)](#project-status)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
+[![Built on BMAD-METHOD](https://img.shields.io/badge/built%20on-BMAD--METHOD-6d28d9)](https://docs.bmad-method.org/)
+[![Runs on Claude Code](https://img.shields.io/badge/runs%20on-Claude%20Code-d97706)](https://claude.com/claude-code)
 
-| Role | Teyvat | Enterprise | Job |
+</div>
+
+---
+
+> [!NOTE]
+> Celestia Factory is in the **planning stage**. The requirements and design documents are complete; the factory itself is not built yet. Nothing in this repository can be installed or run today. See [Project status](#project-status).
+
+## Table of contents
+
+- [Why Celestia Factory](#why-celestia-factory)
+- [How it works](#how-it-works)
+- [The agents](#the-agents)
+- [Key concepts](#key-concepts)
+- [Planned requirements](#planned-requirements)
+- [Project status](#project-status)
+- [Repository layout](#repository-layout)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
+
+## Why Celestia Factory
+
+Coding agents make developers faster, but running many agent sessions by hand burns focus: you switch between sessions, wait for them, and watch them all day. Adding more sessions only adds more switching.
+
+Celestia Factory takes the opposite path: **more autonomy, not more parallel sessions.**
+
+- **You spend your focus once** — on a clear Blueprint (intent, PRD, spec, architecture, technical design) made with [BMAD-METHOD](https://docs.bmad-method.org/).
+- **The factory does the rest** — it plans, builds, tests and reviews every story, and merges only what is safe.
+- **You are asked only when it matters** — a decision the team cannot make, or a rescue. Every question is understandable in under 30 seconds and quotes the code it is about.
+- **Quality over speed** — every PR is checked against the Blueprint and against hidden holdout scenarios, not just "does it compile". The goal is a product that matches the Blueprint and stays maintainable, not vibe-coded output.
+- **It improves itself** — a daily review studies what went wrong and proposes small, evidence-backed changes that you approve.
+
+## How it works
+
+<p align="center">
+  <img src="docs/assets/how-it-works.svg" alt="How it works: Blueprint, plan and split, build in Domains, review and grade, staging, you test the release" width="900">
+</p>
+
+1. **Start.** Open Claude Code in your project and ask it to start the factory on your Blueprint. A background runner keeps the factory going after you close the chat.
+2. **Plan.** The PO agent reads the Blueprint, writes back what it understood and the gaps it found, and splits the work into epics and stories (BMAD-METHOD format). You approve the split once.
+3. **Build.** Each story goes to a Domain (a lab): one agent writes the code, a second agent uses the app like a real user and runs the holdout scenarios.
+4. **Review.** The supervisor reviews the whole PR, with one inline comment per finding, and gives it a **PR Grade**:
+   - **Gold** — merges to the staging branch automatically.
+   - **Silver** — a risk flag was raised (for example a breaking API change); you review it first.
+   - **Bronze** — a check failed; it goes back to the Domain.
+5. **Release.** When a feature is done, you get a short report. You test it on the staging branch like a customer; anything wrong becomes a new story. You move tested releases to `main` yourself.
+6. **Improve.** Every day the administrator reads the factory's history, interviews the agents, researches best practice, and opens small improvement PRs for you to approve.
+
+<p align="center">
+  <img src=".ai-aftifacts/planning-artifacts/intent/ai-software-factory/diagrams/agent-structure.svg" alt="Agent structure of Celestia Factory" width="900">
+</p>
+
+## The agents
+
+Agent names come from a **term set** you choose in the settings. Two ship with the factory — **Teyvat** (default) and **Enterprise** for professional environments — and you can write your own.
+
+| Role | Teyvat | Enterprise | Responsibility |
 |---|---|---|---|
-| Administrator | **Asmoday** | Operations Director | Studies the factory every day, interviews agents, researches, proposes improvements, keeps the factory wiki. |
-| Supervisor | **Neuvillette** | Review Lead | Reviews every PR against the Blueprint and grades it: Gold merges, Silver goes to you, Bronze goes back. |
-| Leader | **Domain Keeper** | Delivery Manager | Runs all labs: picks the next story, checks every lab every 15 minutes, escalates when the team is stuck. |
-| PO Agent | **Nahida** | Product Owner | Splits the Blueprint into epics and stories. |
-| Architect Agent | **Zhongli** | Solution Architect | Guards the design; the Blueprint is the contract. |
-| You | **Traveler** | Sponsor | Own the Blueprint, answer the few questions that need a human, test each release. |
-| Lab | **Domain** | Squad | One builder and one checker working on one story. |
-| Factory wiki | **Irminsul** | Knowledge Base | Shared memory of everything the factory learned. |
+| Administrator | **Asmoday** | Operations Director | Daily review of the whole factory, agent interviews, research, improvement proposals; keeps the factory wiki. |
+| Supervisor | **Neuvillette** | Review Lead | Reviews every PR against the Blueprint and assigns its PR Grade. |
+| Leader | **Domain Keeper** | Delivery Manager | Runs all Domains, picks the next story, checks every Domain every 15 minutes, escalates when the team is stuck. |
+| PO agent | **Nahida** | Product Owner | Splits the Blueprint into epics and stories; proposes Blueprint changes as PRs. |
+| Architect agent | **Zhongli** | Solution Architect | Answers design questions; proposes design changes as PRs. |
+| Dev agent | generated | generated | The only agent that writes code for a story. |
+| App validator | generated | generated | Uses the app like a user and runs the holdout scenarios. |
+| You | **Traveler** | Sponsor | Owns the Blueprint, answers escalations, tests each release. |
 
-Lab names and member names are not fixed. Each time the Leader creates a lab, it generates new names with the term set's **naming prompt**, so every lab and member name is different. Example output:
+Domain names and member names are **generated by the leader** at the start of each epic, from a naming prompt in the term set, and are never reused within a project. Example output: *Mondstadt — Albedo / Sucrose*, *Liyue — Keqing / Ganyu*; in the Enterprise set: *Squad Alpha — Alpha Engineer / Alpha QA*.
 
-| # | Teyvat Domain — builder / checker | Enterprise Squad — builder / checker |
-|---|---|---|
-| 1 | Mondstadt — Albedo / Sucrose | Alpha — Alpha Engineer / Alpha QA |
-| 2 | Liyue — Keqing / Ganyu | Bravo — Bravo Engineer / Bravo QA |
-| 3 | Inazuma — Yoimiya / Shikanoin Heizou | Charlie — Charlie Engineer / Charlie QA |
-| 4 | Sumeru — Alhaitham / Cyno | Delta — Delta Engineer / Delta QA |
-| 5 | Fontaine — Freminet / Clorinde | Echo — Echo Engineer / Echo QA |
-| 6 | Natlan — Kinich / Chasca | Foxtrot — Foxtrot Engineer / Foxtrot QA |
-| 7 | Snezhnaya — Tartaglia / Arlecchino | Golf — Golf Engineer / Golf QA |
+## Key concepts
 
-## Status
+| Concept | What it means |
+|---|---|
+| **Blueprint** | Your BMAD-METHOD planning documents for the whole project. The factory never edits it directly; changes arrive as PRs you merge. |
+| **Holdout scenarios** | Checks you write that the dev agent never sees, so it cannot build only to pass them. A Claude Code hook blocks every other agent from reading them. |
+| **PR Grade** | Gold / Silver / Bronze, given before merge. Decides whether a PR merges alone or needs you. |
+| **Readiness Grade** | Gold / Silver / Bronze for the whole repo, re-graded after every merge. A drop adds a fix story automatically. |
+| **Help ladder** | How an agent gets help: look it up → ask its Domain → ask the leader → leader escalates to a higher agent or to you. Each step has 5 minutes; a helper that needs longer must say so, never stay silent. |
+| **Handover** | The leader and the supervisor restart with a fresh session before each epic, after writing a handover note in their diary. |
+| **Memory** | Each agent keeps a diary; each Domain shares a lab wiki; the factory wiki (Irminsul) is curated by the administrator. Every agent saves one last time before any shutdown. |
+| **Protected files** | The Blueprint, holdout scenarios, factory rules, agent settings, term sets, skills, CI and hook settings. Agents change them only through PRs you merge, enforced by hooks and permissions. |
 
-Planning. Documents:
+<p align="center">
+  <img src=".ai-aftifacts/planning-artifacts/intent/ai-software-factory/diagrams/escalation-model.svg" alt="Escalation model (help ladder)" width="900">
+</p>
 
-- Intent: [`.ai-aftifacts/planning-artifacts/intent/ai-software-factory/intent.md`](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/intent.md)
-- PRD: [`.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/prd.md`](.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/prd.md)
-- Diagrams: [agent structure](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/diagrams/agent-structure.svg), [escalation model](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/diagrams/escalation-model.svg)
+## Planned requirements
 
-Next step: architecture (`bmad-architecture`).
+These are the planned runtime dependencies; they will be confirmed in the architecture phase.
+
+- [Claude Code](https://claude.com/claude-code) — every agent runs as its own Claude Code session
+- [BMAD-METHOD](https://docs.bmad-method.org/) v6.12.4 — planning documents, stories and the unattended build workflow
+- [GitHub](https://github.com) and the [`gh` CLI](https://cli.github.com/) — issues, PRs and the progress board
+- [tmux](https://github.com/tmux/tmux) — the background runner that keeps the factory alive
+- [uv](https://docs.astral.sh/uv/) — runs the BMAD-METHOD scripts
+
+## Project status
+
+| Phase | Status |
+|---|---|
+| Intent (business requirements) | ✅ Done |
+| PRD (product requirements) | ✅ Done |
+| Architecture | ⏳ Next |
+| Custom skills: PO agent, leader, app validator, supervisor, administrator | 🔜 Planned |
+| First end-to-end factory run | 🔜 Planned |
+
+## Repository layout
+
+```
+.
+├── .ai-aftifacts/planning-artifacts/
+│   ├── intent/ai-software-factory/      # Business intent, requirements, decisions, diagrams
+│   └── prds/prd-…-2026-10-29/           # PRD, addendum, research and review reports
+├── .claude/skills/                      # Claude Code skills (BMAD-METHOD and others)
+├── .agents/skills/                      # Shared agent skills (github-sync, to-wiki, …)
+├── _bmad/                               # BMAD-METHOD installation and configuration
+├── _input/                              # Source material: video notes and BMAD-METHOD references
+├── docs/assets/                         # README banner and diagrams
+└── LICENSE
+```
+
+## Documentation
+
+- **Business intent** — [`intent.md`](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/intent.md), with functional ([`fr.md`](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/fr.md)) and non-functional ([`nfr.md`](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/nfr.md)) requirements
+- **PRD** — [`prd.md`](.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/prd.md) and its [`addendum.md`](.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/addendum.md) (technical notes, BMAD-METHOD mapping, technical decisions)
+- **Decisions** — every decision and its reason: [intent log](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/memlog.md), [PRD log](.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/.memlog.md)
+- **Research** — [landscape of comparable systems](.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/research-landscape.md)
+
+## Contributing
+
+The project is still in planning, so the most useful contributions right now are ideas and critique:
+
+1. Open an issue to discuss a requirement, a risk, or a better approach before writing code.
+2. Reference the requirement you are discussing by its ID (for example `FR-33` or `NFR-2`).
+3. For changes, open a pull request with a short summary first and the details below it — the same style the factory itself will use.
+4. By contributing, you agree that your contribution is licensed under the same terms as the project ([PolyForm Noncommercial 1.0.0](LICENSE)) and that the maintainer may also offer it under a commercial license.
+
+## Acknowledgements
+
+### Special thanks
+
+Celestia Factory would not exist without the ideas shared by these creators. Thank you for the inspiration.
+
+- **[Cole Medin](https://www.youtube.com/@ColeMedin)** — for showing what a real AI software factory looks like, and why the "dark factory" fails. These videos shaped the factory loop, the holdout scenarios, the manager agent, harness engineering and the focus problem this project tries to solve:
+  - [AI Makes Us WAY Faster but Fries Our Focus](https://www.youtube.com/watch?v=zj1TJlP7c9Y)
+  - [My AI Dark Factory Dream Is Dead](https://www.youtube.com/watch?v=GQatuTWSRqY)
+  - [Run Your AI Software Factory Like a Real Engineering Org](https://www.youtube.com/watch?v=tNKmMhiOw9w)
+  - [Let Your AI Agent Do ITS OWN Harness Engineering](https://www.youtube.com/watch?v=TVhhmhvCovg)
+- **[Nate Herk](https://www.youtube.com/@nateherk)** — for hosting the conversation that put communication at the center of working with agents: [Matt Pocock: The Most Valuable Skill to Learn in the Age of AI](https://www.youtube.com/watch?v=Z8lf5oWKfj0).
+- **[Matt Pocock](https://www.aihero.dev/)** — for the idea that the most valuable skill with AI is communication: say what you care about, surface unknown unknowns, and care about the environment the agent works in. This shaped the factory's communication model and its focus on quality over vibe coding.
+
+### Also built on
+
+- [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD) — the planning and build framework the factory runs on.
+- Andrej Karpathy's "LLM wiki" pattern, used for the factory's shared memory.
+- Character and place names in the Teyvat term set are references to *Genshin Impact*. Genshin Impact and its characters are trademarks of HoYoverse (COGNOSPHERE PTE. LTD.). This project is a fan-inspired, non-commercial reference and is not affiliated with or endorsed by HoYoverse.
 
 ## License
 
-MIT
+Celestia Factory is **source-available**, not open source. It is released under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+| You may, free of charge | You need a commercial license to |
+|---|---|
+| Use it for personal projects, study, research and hobby work | Sell or resell it, in whole or in part |
+| Use it in schools, charities, non-profits and public research | Deploy it to offer a paid product or service |
+| Read, change and share it for these noncommercial purposes | Use it inside a company for commercial work |
+
+**Commercial license:** open an issue titled **"Commercial license"** in this repository and describe your use. You will get a reply about terms.
+
+Third-party components keep their own licenses: BMAD-METHOD (`_bmad/`, `.claude/skills/bmad-*`) and the skills from `bmad-labs/skills` listed in `skills-lock.json`. Versions published before this license change remain under the MIT License for those who received them.
+
+This summary is for convenience; the [LICENSE](LICENSE) file is what applies.
