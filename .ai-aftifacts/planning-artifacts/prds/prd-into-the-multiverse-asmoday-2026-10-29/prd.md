@@ -1,12 +1,12 @@
 ---
-title: AI Software Factory
+title: Celestia Factory (AI Software Factory)
 status: final
 created: 2026-10-29
 updated: 2026-10-29
 ---
 
-# PRD: AI Software Factory
-*Working title — confirm.*
+# PRD: Celestia Factory
+*An AI software factory ruled by Asmoday. Repo: `celestia-factory`.*
 
 ## 0. Document Purpose
 
@@ -53,6 +53,7 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **Agent** — One AI worker with one Role, one Agent Profile and one Diary.
 - **Role** — The job an Agent does: PO, Architect, Leader, Dev Agent, App Validator, Supervisor, Administrator.
 - **Agent Profile** — Per-Role settings: model, effort level, and context compaction threshold.
+- **Term Set** — A User setting that gives display names to the fixed Roles, the Factory, its Wiki and the User, and holds the naming prompt the Leader uses to generate Lab and Lab member names. Ships as Teyvat and Enterprise (§3.1, FR-37).
 - **Initiative** — The BMAD-METHOD folder that holds one project's planning documents and its Epics, Stories and tickets.
 - **Feature** — What the User asks for. It can be an MVP or an Epic.
 - **Epic** — A group of Stories.
@@ -85,8 +86,43 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **Decision Record** — A written answer from the User. The only thing that counts as User approval.
 - **Proposal** — An Administrator PR that changes Factory rules, Agent Profiles or skills.
 - **Blueprint Change PR** — A PR from the PO Agent or Architect Agent that changes the Blueprint. Only the User merges it.
-- **Protected Files** — The Blueprint, Holdout Scenarios, User Priorities, Factory rules, Agent Profiles, skills, CI workflows, and Claude Code permission and hook settings. Agents change them only through a PR the User merges.
+- **Protected Files** — The Blueprint, Holdout Scenarios, User Priorities, Factory rules, Agent Profiles, Term Sets, skills, CI workflows, and Claude Code permission and hook settings. Agents change them only through a PR the User merges.
 - **Progress Board** — The GitHub Project that shows Epics, Stories and status, kept in sync by the `github-sync` skill.
+
+### 3.1 Display names (Term Sets)
+
+Requirements use the Role names above. What Agents, Channels, diagrams, reports and messages to the User *show* comes from the active Term Set (FR-37). Two Term Sets ship with the Factory; the User can add their own.
+
+| Role / term | **Teyvat** (default) | **Enterprise** |
+|---|---|---|
+| Factory | Celestia Factory | Software Factory |
+| Administrator | Asmoday | Operations Director |
+| Supervisor | Neuvillette | Review Lead |
+| Leader | Domain Keeper | Delivery Manager |
+| PO Agent | Nahida | Product Owner |
+| Architect Agent | Zhongli | Solution Architect |
+| User | Traveler | Sponsor |
+| Lab | Domain | Squad |
+| Factory Wiki | Irminsul | Knowledge Base |
+
+Lab names and member names are not fixed. The Leader generates them with the Term Set's naming prompt each time it creates a Lab (FR-37). The naming prompts that ship:
+
+- **Teyvat:** "Name this Domain after a nation, city or landmark of Teyvat that no Domain in this project has used yet. Pick two Genshin Impact characters tied to that place who have not been used in this project: the first, a maker or builder, is the Dev Agent; the second, a careful checker, detective or enforcer, is the App Validator. Never use the fixed Role names (Asmoday, Neuvillette, Nahida, Zhongli). If every fitting place or character is already used, invent a new place or character that fits Teyvat's world: its nations, elements and cultures. Give one line on why each fits."
+- **Enterprise:** "Name this Squad with a short, neutral codename (for example a NATO phonetic word or a star name) not used yet in this project. Name its members `<Squad> Engineer` and `<Squad> QA`."
+
+Example names these prompts can produce:
+
+| # | Teyvat: Domain — Dev Agent / App Validator | Enterprise: Squad — Dev Agent / App Validator |
+|---|---|---|
+| 1 | Mondstadt — Albedo / Sucrose | Alpha — Alpha Engineer / Alpha QA |
+| 2 | Liyue — Keqing / Ganyu | Bravo — Bravo Engineer / Bravo QA |
+| 3 | Inazuma — Yoimiya / Shikanoin Heizou | Charlie — Charlie Engineer / Charlie QA |
+| 4 | Sumeru — Alhaitham / Cyno | Delta — Delta Engineer / Delta QA |
+| 5 | Fontaine — Freminet / Clorinde | Echo — Echo Engineer / Echo QA |
+| 6 | Natlan — Kinich / Chasca | Foxtrot — Foxtrot Engineer / Foxtrot QA |
+| 7 | Snezhnaya — Tartaglia / Arlecchino | Golf — Golf Engineer / Golf QA |
+
+Why the Teyvat names: Asmoday rules space and creates dimensions (the Factory and its Domains); Neuvillette is the Chief Justice (judges every PR); Nahida is the God of Wisdom (reads the Blueprint deeply); Zhongli is the God of Contracts who built Liyue (guards the design); in each Domain, the first member builds and the second checks (for example Albedo the alchemist and Sucrose, the careful assistant; Heizou the detective; Cyno the Mahamatra). Product name: **Celestia Factory**; repo `celestia-factory`.
 
 ## 4. Features
 
@@ -134,6 +170,17 @@ The User can pause, resume and ask for status in plain words.
 The User can set model, effort level and context compaction threshold per Role.
 - Each Agent runs with its Role's Agent Profile; the Diary records which Agent Profile ran.
 - Each Role has its own compaction threshold, tuned so the Role works efficiently and keeps good quality.
+
+#### FR-37: Term Sets
+The User can choose which names the Factory shows, through a Term Set setting.
+- A Term Set is a file in `.factory/` that maps each fixed Role and term (Factory, Lab, Factory Wiki, User) to a display name, and holds a naming prompt for Labs and Lab members (§3.1).
+- Two Term Sets ship with the Factory: **Teyvat** and **Enterprise** (§3.1). `[ASSUMPTION]` Teyvat is the default.
+- The User can create their own Term Set by copying one and changing the names.
+- Each time the Leader creates a Lab, it generates the Lab's name and its two member names with the naming prompt. The Leader creates the Labs, with new names, at the start of each Epic, after its restart (FR-35).
+- Generated names are always different: no two Labs share a name or a member name, and no name is reused within the same project. When the existing names run out, the naming prompt invents new ones that fit the Term Set's world.
+- The Leader records each generated name next to the Lab's fixed id in `.factory/`, so history can show which names a Lab slot had.
+- Every Agent also has a fixed internal id (for example `lab-1-dev`). Channels, Diaries, Tickets, Lab Wikis and history use the id, so new names or a switched Term Set change only what is shown, never what is stored.
+- Term Sets are Protected Files: the User changes them; Agents only read them.
 
 ### 4.2 Plan and split the Blueprint
 
@@ -364,7 +411,7 @@ The PO Agent and Architect Agent can open a Blueprint Change PR when the Bluepri
 
 ### 6.1 In Scope
 - BMAD-METHOD documents, Ticket Tree, build per Story, Leader as orchestrator (FR-29 – FR-31).
-- Start, pause, resume, status from Claude Code (FR-1 – FR-3).
+- Start, pause, resume, status from Claude Code; Term Sets (FR-1 – FR-3, FR-37).
 - PO Agent split with read-back, User approval, Progress Board sync (FR-4 – FR-6).
 - Lab loop with one or two Labs, Leader health check, Leader and Supervisor restart and handover per Epic (FR-35), Supervisor review, five-cycle cap, merge to Staging Branch, PR Grade before merge, Readiness Grade after every merge (FR-7 – FR-12, FR-27, FR-32, FR-33).
 - Release report and feedback loop (FR-13, FR-14).
@@ -425,6 +472,7 @@ Technical items for the architecture step (from intent `confirm-tech.md`):
 - FR-25 — Proposals checked on past cases before the User sees them.
 - FR-32 — Readiness Grade tier contents (adapted from the Port scorecard in V-ORG).
 - FR-35 — Handover Note contents for the Leader and the Supervisor.
+- FR-37 — Teyvat is the default Term Set; the Enterprise names.
 
 These items are decided, not assumed:
 
