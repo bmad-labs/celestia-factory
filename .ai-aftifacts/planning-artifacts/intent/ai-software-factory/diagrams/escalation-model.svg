@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="840" viewBox="0 0 1200 840" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>AI Software Factory — escalation model (help ladder)</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#15803d"/>
+    </marker>
+    <style>
+      .title { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #475569; }
+      .head { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .txt { font-size: 12px; fill: #334155; }
+      .lbl { font-size: 11.5px; fill: #b91c1c; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 1.5; }
+      .panel { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.2; }
+      .chip { fill: #f1f5f9; stroke: #cbd5e1; }
+      .time { font-size: 11px; font-weight: 700; fill: #b45309; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="840" fill="#ffffff"/>
+
+  <!-- Start -->
+  <rect x="160" y="30" width="280" height="50" rx="25" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+  <text x="300" y="54" class="title" text-anchor="middle">An Agent needs help</text>
+  <text x="300" y="71" class="sub" text-anchor="middle">see "When to ask for help" →</text>
+
+  <!-- Step 1 -->
+  <rect x="60" y="110" width="480" height="70" rx="10" class="box"/>
+  <text x="80" y="138" class="title">1 · Look it up</text>
+  <text x="80" y="160" class="sub">Blueprint · User Priorities · Wikis · its own Diary</text>
+
+  <!-- Step 2 -->
+  <rect x="60" y="230" width="480" height="70" rx="10" class="box"/>
+  <text x="80" y="258" class="title">2 · Ask the Lab</text>
+  <text x="80" y="280" class="sub">post a Help Request in the Lab general Channel · the lab teammate helps</text>
+  <rect x="470" y="244" width="56" height="20" rx="10" fill="#fef3c7"/>
+  <text x="498" y="258" class="time" text-anchor="middle">5 min</text>
+
+  <!-- Step 3 -->
+  <rect x="60" y="350" width="480" height="70" rx="10" class="box"/>
+  <text x="80" y="378" class="title">3 · Ask the Leader</text>
+  <text x="80" y="400" class="sub">the Leader answers, replans, or decides</text>
+  <rect x="470" y="364" width="56" height="20" rx="10" fill="#fef3c7"/>
+  <text x="498" y="378" class="time" text-anchor="middle">5 min</text>
+
+  <!-- Step 4 -->
+  <rect x="60" y="470" width="480" height="120" rx="10" class="box"/>
+  <text x="80" y="496" class="title">4 · The Leader escalates to a higher Agent</text>
+  <rect x="470" y="484" width="56" height="20" rx="10" fill="#fef3c7"/>
+  <text x="498" y="498" class="time" text-anchor="middle">5 min</text>
+  <rect x="80" y="512" width="215" height="26" rx="6" class="chip"/>
+  <text x="92" y="530" class="txt"><tspan font-weight="700">PO agent</tspan> — scope</text>
+  <rect x="305" y="512" width="215" height="26" rx="6" class="chip"/>
+  <text x="317" y="530" class="txt"><tspan font-weight="700">Architect agent</tspan> — design</text>
+  <rect x="80" y="546" width="215" height="26" rx="6" class="chip"/>
+  <text x="92" y="564" class="txt"><tspan font-weight="700">Supervisor</tspan> — review comments</text>
+  <rect x="305" y="546" width="215" height="26" rx="6" class="chip"/>
+  <text x="317" y="564" class="txt"><tspan font-weight="700">Administrator</tspan> — how it works</text>
+
+  <!-- Step 5 -->
+  <rect x="60" y="640" width="480" height="80" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+  <text x="80" y="668" class="title">5 · The Leader asks the User</text>
+  <text x="80" y="689" class="sub">GitHub issue · clear in 30 seconds · code quoted inline</text>
+  <text x="80" y="706" class="sub">recommendation + default · 24-hour default deadline</text>
+
+  <!-- Up arrows (actually down the ladder = moving up the hierarchy) -->
+  <line x1="300" y1="80" x2="300" y2="108" stroke="#334155" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="300" y1="180" x2="300" y2="228" stroke="#b91c1c" stroke-width="1.6" marker-end="url(#arr)"/>
+  <text x="310" y="209" class="lbl">not found</text>
+  <line x1="300" y1="300" x2="300" y2="348" stroke="#b91c1c" stroke-width="1.6" marker-end="url(#arr)"/>
+  <text x="310" y="329" class="lbl">cannot help, or silent for 5 min</text>
+  <line x1="300" y1="420" x2="300" y2="468" stroke="#b91c1c" stroke-width="1.6" marker-end="url(#arr)"/>
+  <text x="310" y="449" class="lbl">cannot solve, or silent for 5 min</text>
+  <line x1="300" y1="590" x2="300" y2="638" stroke="#b91c1c" stroke-width="1.6" marker-end="url(#arr)"/>
+  <text x="310" y="619" class="lbl">cannot solve, or silent for 5 min</text>
+
+  <!-- Solved bar -->
+  <rect x="575" y="110" width="40" height="610" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="595" y="415" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle" transform="rotate(-90 595 415)">Solved — back to work</text>
+  <line x1="540" y1="145" x2="573" y2="145" stroke="#15803d" stroke-width="1.6" marker-end="url(#arrGreen)"/>
+  <line x1="540" y1="282" x2="573" y2="282" stroke="#15803d" stroke-width="1.6" marker-end="url(#arrGreen)"/>
+  <line x1="540" y1="402" x2="573" y2="402" stroke="#15803d" stroke-width="1.6" marker-end="url(#arrGreen)"/>
+  <line x1="540" y1="530" x2="573" y2="530" stroke="#15803d" stroke-width="1.6" marker-end="url(#arrGreen)"/>
+  <line x1="540" y1="680" x2="573" y2="680" stroke="#15803d" stroke-width="1.6" marker-end="url(#arrGreen)"/>
+
+  <!-- Panel A: Never silent -->
+  <rect x="660" y="30" width="500" height="190" rx="12" class="panel"/>
+  <text x="680" y="56" class="head">Never silent</text>
+  <text x="680" y="78" class="txt">Every helper replies within 5 minutes:</text>
+  <circle cx="690" cy="103" r="7" fill="#15803d"/>
+  <text x="706" y="107" class="txt"><tspan font-weight="700">Answer</tspan> → solved, back to work</text>
+  <circle cx="690" cy="133" r="7" fill="#b45309"/>
+  <text x="706" y="137" class="txt"><tspan font-weight="700">"Working on it, need about N min"</tspan> → the request waits for it</text>
+  <circle cx="690" cy="163" r="7" fill="#b91c1c"/>
+  <text x="706" y="167" class="txt"><tspan font-weight="700">No reply after 5 min</tspan> → the request moves up a step</text>
+  <text x="680" y="200" class="sub">No step is skipped. No "retry with a stronger model" step.</text>
+
+  <!-- Panel B: Where each agent starts -->
+  <rect x="660" y="240" width="500" height="170" rx="12" class="panel"/>
+  <text x="680" y="266" class="head">Where each Agent starts</text>
+  <text x="680" y="292" class="txt"><tspan font-weight="700">Dev agent, App validator</tspan> → step 2</text>
+  <text x="700" y="309" class="sub">Lab general Channel</text>
+  <text x="680" y="335" class="txt"><tspan font-weight="700">PO agent, Architect agent</tspan> → step 3</text>
+  <text x="700" y="352" class="sub">Factory general Channel; they reach the User only by Blueprint PRs</text>
+  <text x="680" y="378" class="txt"><tspan font-weight="700">Supervisor, Administrator</tspan> → may also ask the User directly</text>
+  <text x="700" y="395" class="sub">same Escalation rules as step 5</text>
+
+  <!-- Panel C: When to ask for help -->
+  <rect x="660" y="430" width="500" height="175" rx="12" class="panel"/>
+  <text x="680" y="456" class="head">When to ask for help</text>
+  <text x="680" y="480" class="txt">• the build ends <tspan font-family="Menlo, monospace">blocked</tspan></text>
+  <text x="680" y="499" class="txt">• 3 tries failed</text>
+  <text x="680" y="518" class="txt">• the goal is unclear</text>
+  <text x="680" y="537" class="txt">• two documents disagree</text>
+  <text x="920" y="480" class="txt">• a tool, access right or secret is missing</text>
+  <text x="920" y="499" class="txt">• the budget is used up</text>
+  <text x="920" y="518" class="txt">• a discussion is stuck</text>
+  <text x="680" y="575" class="sub">Leader ↔ Supervisor disagreement: up to 10 exchanges,</text>
+  <text x="680" y="592" class="sub">or earlier when more talk will not help → step 5</text>
+
+  <!-- Panel D: Help Request -->
+  <rect x="660" y="625" width="500" height="135" rx="12" class="panel"/>
+  <text x="680" y="651" class="head">Every Help Request has</text>
+  <text x="680" y="675" class="txt">• what is blocked</text>
+  <text x="680" y="694" class="txt">• what the Agent tried</text>
+  <text x="680" y="713" class="txt">• where it looked</text>
+  <text x="920" y="675" class="txt">• options</text>
+  <text x="920" y="694" class="txt">• its recommendation</text>
+  <text x="920" y="713" class="txt">• status: open · answered · moved up</text>
+  <text x="680" y="745" class="sub">The Administrator reads all Help Requests in its daily review.</text>
+
+  <!-- Footer -->
+  <text x="60" y="790" class="sub">Moving down this ladder = moving up the Factory hierarchy. Source: PRD FR-34, FR-10, FR-16, FR-17; intent FR-6.7, C27, C28.</text>
+</svg>

@@ -1,0 +1,694 @@
+# AI Software Factory — Functional Requirements
+
+Each FR links to its source. AC = acceptance criteria. The sources have no written AC, so each AC carries a tag: **S** = IDEA text, **D** = decision from CHAT (C#), **P** = our proposal (waiting for approval), **?** = open.
+Business intent: [intent.md](intent.md).
+
+**Decision** lines = answers ([memlog.md](memlog.md)). **Technical (T#)** = technical item ([confirm-tech.md](confirm-tech.md)). Open business items point to Q# in [confirm-po.md](confirm-po.md).
+
+**Decision (C18):** the factory runs on BMAD-METHOD for project management and documents (BMAD-DOCS): the PO agent writes the ticket tree, each lab builds one ticket with `bmad-build-auto`, and the leader picks tickets and marks them done.
+
+Background sources (proposals only): V-FOCUS, V-HARNESS, V-DARK, V-ORG, V-SKILL, RESEARCH.
+
+## F1 — Start the factory from a Blueprint
+
+Terms: **Blueprint** = the user's BMAD documents for one project: intent, PRD, spec, architecture, technical design (C6). **Factory** = the organized agents and workflows that deliver software from a Blueprint (IDEA "Define").
+
+### FR-1.1 Start from Claude Code
+
+Source: CHAT A6 — "A skill therefore I can open claude code and ask it to start factory". IDEA "Imagination".
+
+- As the user
+- I want to open Claude Code and ask it to start the factory on my Blueprint
+- So that the factory builds the product without me running each agent
+
+**AC1 — Start by request** [D C5]
+- **Given** a finished Blueprint in the project
+- **When** the user asks Claude Code to start the factory
+- **Then** the factory starts work on that Blueprint
+
+**AC2 — Missing Blueprint part** [D Q2]
+- **Given** the Blueprint has no intent, PRD, architecture or technical design
+- **When** the user starts the factory
+- **Then** the factory does not start
+- **And** it tells the user in plain words which part is missing
+
+**Decision (C6):** one Blueprint covers the whole project, not one release.
+
+**Decision (Q1):** the factory keeps working after the user closes Claude Code. It runs while the computer is on.
+
+**Decision (Q2):** no start without intent, PRD, architecture and technical design. Spec and holdout scenarios are optional; the factory warns the user once.
+
+**Technical (T1):** how the factory keeps running.
+
+### FR-1.2 Pause, resume, status
+
+Source: none. Proposal from V-FOCUS (the user checks in on the user's own schedule).
+
+- As the user
+- I want to pause, resume and ask for status in plain words
+- So that I control the factory without watching it
+
+**AC1 — Pause** [P]
+- **Given** the factory is running
+- **When** the user asks to pause
+- **Then** no new story starts
+- **And** running stories stop at a safe point
+
+**AC2 — Resume after a stop** [P]
+- **Given** the factory stopped (pause, crash or restart)
+- **When** the user asks to resume
+- **Then** work continues from the last saved state
+- **And** no story is lost or done twice
+
+## F2 — Plan and split the Blueprint
+
+Terms: **Feature** = what the user asks for; it can be an MVP or an epic (Q4). **Epic** = a group of stories. **Story** = one unit of work; one GitHub issue and one PR.
+
+### FR-2.1 PO agent splits the Blueprint
+
+Source: CHAT A8 (C7). V-DARK Part 1.
+
+- As the user
+- I want the PO agent to split my Blueprint into epics and stories
+- So that labs can build in small, checkable pieces
+
+**AC1 — Split** [D C7]
+- **Given** the factory has started on a Blueprint
+- **When** the PO agent plans
+- **Then** it splits the Blueprint into epics and stories
+
+**AC2 — Story content** [P]
+- **Given** a story is created
+- **Then** it has a problem statement, checkable acceptance criteria, its dependencies, and a link to the Blueprint section it comes from
+
+**AC3 — User approves the split** [D Q3]
+- **Given** the first split is ready
+- **When** the user approves it
+- **Then** labs may start
+- **And** no code is written before this approval
+
+**Decision (Q3):** the user approves the first split once. Changes inside an epic need no approval. A new epic does.
+
+**Decision (Q5):** start with one or two labs. Add more after the first feature passes the user's test.
+
+**Technical (T7):** stories that touch the same code area.
+
+## F3 — Lab build loop
+
+Terms: **Lab** = a small team of agents that builds one story: one **dev agent** and one **app validator** (Q7). **App validator** = uses the app like a user would (V-DARK).
+
+### FR-3.1 Lab builds a story until its checks pass
+
+Source: IDEA "Imagination" — "planning -> coding -> review -> testing -> back to planning or coding, until all the thing passed. They delivery the pull request." and "coding->test->self-review -> coding -> .... Until their story finished."
+
+- As the user
+- I want each lab to work like a developer until its story is done
+- So that each PR is already tested and self-reviewed
+
+**AC1 — Loop until pass** [S]
+- **Given** a lab has a story
+- **When** it works on the story
+- **Then** it loops through planning, coding, testing and self-review
+- **And** it goes back to planning or coding until all checks pass
+
+**AC2 — Deliver a PR** [S]
+- **Given** all lab checks pass
+- **Then** the lab opens a pull request on GitHub for the story
+
+**AC3 — One story per lab, one code writer** [D Q7]
+- **Given** a lab claims a story
+- **Then** no other lab can claim it
+- **And** only one developer writes code for that story
+
+**Decision (Q7):** a lab has one dev agent and one app validator.
+
+**AC4 — App validation** [D Q7, P V-DARK]
+- **Given** the dev agent finished a version of the story
+- **When** the app validator checks it
+- **Then** it uses the app like a user and checks the story's acceptance criteria
+- **And** it runs the holdout scenarios (Q28)
+
+**AC5 — Stuck lab** [P]
+- **Given** the lab loop does not pass after a set number of tries
+- **Then** the lab reports to the leader instead of looping on
+
+**Decision (Q8):** the loop is plan, code, test, self-review, app validation; back to plan or code when something fails.
+
+**Technical (T10):** which BMAD skills the lab uses. **Technical (T7):** how labs avoid changing the same files.
+
+## F4 — Supervisor review and fix cycles
+
+Terms: **Supervisor** = higher-level agent that reviews each PR. **Review cycle** = the supervisor sends the work back to the start of the loop, and the story goes round the loop again (Q10). **Holdout scenario** = a check in the Blueprint that labs never see (C11).
+
+### FR-4.1 Supervisor reviews each PR
+
+Source: IDEA "Imagination" — "It will review the pull request against the user blueprint and plan. Commenting the things wrong, not good enough, improvement, suggestions."
+
+- As the user
+- I want a separate agent to check each PR against my Blueprint
+- So that the product matches what I asked for
+
+**AC1 — Review against the Blueprint** [S]
+- **Given** a lab opened a PR
+- **When** the supervisor reviews it
+- **Then** it checks the PR against the Blueprint and the plan
+- **And** it comments on what is wrong, not good enough, can improve, and suggestions
+
+**AC2 — Holdout scenarios** [D C11]
+- **Given** the Blueprint has holdout scenarios
+- **When** the supervisor reviews a PR
+- **Then** the holdout scenarios are checked
+- **And** the lab never sees their content
+
+**Decision (Q28):** the app validator runs the holdout scenarios. The dev agent never sees them. The supervisor sees the results.
+
+**AC3 — Comment cites its reason** [P]
+- **Given** the supervisor writes a comment
+- **Then** the comment names the Blueprint section, story criterion or holdout scenario behind it
+
+**AC4 — Full review, one point per inline comment** [D C21]
+- **Given** the supervisor reviews a PR
+- **Then** it reviews every changed file and line
+- **And** it posts each finding as its own comment on the code line it is about, when possible
+- **And** no comment holds several points; the overall review message is short
+
+**Decision (Q9):** the supervisor checks the Blueprint, the story's acceptance criteria and the holdout results. Not the lab's own notes.
+
+**Decision (Q12):** the user writes holdout scenarios as part of the Blueprint. The PO agent may draft some for the user to approve.
+
+**Technical (T6):** where holdout scenarios are kept. **Technical (T8):** what the supervisor reads, and its model.
+
+### FR-4.2 Leader handles comments
+
+Source: IDEA "Imagination" — "The leader agent of the lower layer capture the comment, it can feedback to ask the supervisor for deeper intent and reason or update/replan to the labs for implementation."
+
+- As the user
+- I want the leader to sort out review comments with the supervisor and the labs
+- So that I am not pulled into every review
+
+**AC1 — Ask why** [S]
+- **Given** the supervisor commented on a PR
+- **When** the leader needs the deeper intent
+- **Then** the leader asks the supervisor for the reason
+
+**AC2 — Replan** [S]
+- **Given** the supervisor commented on a PR
+- **When** the leader agrees
+- **Then** the leader updates the plan and sends it to the lab
+
+**AC3 — Push back** [P]
+- **Given** a comment is outside the story's scope
+- **Then** the leader can contest it, with the reason, in the PR
+
+**AC4 — Visible** [S]
+- **Given** a decision is about a PR
+- **Then** it is written in that PR
+
+**Decision (Q6):** one leader for the whole factory. It handles comments for all labs.
+
+### FR-4.3 Cap at five cycles, then ask the user
+
+Source: IDEA "Imagination" — "If the PR cannot merge during 3 feature back and fix cycles. Then notify to user for recure."
+
+- As the user
+- I want to hear about a PR only when the factory cannot fix it in 5 cycles
+- So that I spend focus only where it is needed
+
+**AC1 — Notify after 5 cycles** [S, D C26]
+- **Given** a PR is not approved after 5 cycles
+- **Then** the user gets a rescue request
+
+**AC2 — Rescue request content** [P]
+- **Given** a rescue request is sent
+- **Then** it says in plain words what was tried, where the supervisor and the lab disagree, the options, and a recommendation
+
+**Decision (Q10):** one cycle = the supervisor's review sends the work back to the start of the loop (the red arrow from Code review to Pick in the V-DARK loop diagram, C16). The story then goes through build, app validation and review again. After 3 such cycles, the user gets a rescue request.
+
+**Decision (C26):** the limit is now 5 cycles, not 3. IDEA said 3; the user raised it.
+
+**Decision (Q11):** the waiting story pauses. Other stories continue. The user answers on the GitHub issue.
+
+### FR-4.4 Readiness grade after every merge
+
+Source: V-ORG (14:02) — "every single time we have a pull request merged, port is going to grade that merge against the standards". CHAT C22.
+
+- As the user
+- I want each merge graded against a repo standard
+- So that the repo gets extra fix stories when a merge breaks the standard (the repo grade; the PR grade is FR-4.5)
+
+**AC1 — Grade after merge** [D C22]
+- **Given** a PR merged to the staging branch
+- **Then** the repo is graded Bronze, Silver or Gold by yes/no checks
+
+**AC2 — Fix on drop, no user approval** [D C22]
+- **Given** the grade dropped after a merge
+- **Then** the leader asks the PO agent to add a fix story first in the build order
+- **And** the user is not asked
+
+**AC3 — Tier contents** [P]
+- **Given** the grade is computed
+- **Then** Bronze = README, `.gitignore`, Blueprint; Silver = Bronze + CI workflow, PR template, agent-usable app; Gold = Silver + CI passing on staging + all holdout scenarios passing
+
+### FR-4.5 PR grade before merge
+
+Source: CHAT C23 — "The PR evaluate is for checking if the PR can be auto merge or need human to review".
+
+- As the user
+- I want each PR graded before merge
+- So that safe PRs merge alone and only risky PRs come to me
+
+**AC1 — Gold merges alone** [D C23]
+- **Given** a PR passed every check and has no risk flag
+- **Then** it is graded Gold and merges to the staging branch automatically
+
+**AC2 — Silver needs the user** [D C23]
+- **Given** a PR passed every check but has a risk flag
+- **Then** it is graded Silver
+- **And** the leader asks the user to review it, quoting the code each flag is about
+
+**AC3 — Bronze goes back** [D C23]
+- **Given** any check fails
+- **Then** the PR is graded Bronze and goes back to the lab as one review cycle
+
+**AC4 — Checks and risk flags** [P]
+- **Given** the PR grade is computed
+- **Then** the checks are CI green, all acceptance criteria and holdout scenarios pass, supervisor approved with no open findings; PR size and cycle count are not checks (C26)
+- **And** the risk flags are an "always review" area the user lists in the Blueprint (default none), a dependency the Blueprint does not plan or an incompatible upgrade, or a breaking or unsafe database schema or public API change
+
+**Decision (C24):** still Gold: a compatible dependency upgrade, a new dependency the Blueprint plans, a minor and safe schema or API change. A leader-supervisor disagreement is not a risk flag: the leader and the supervisor must talk until they agree before the PR is graded.
+
+## F5 — Release on staging and user test
+
+Terms: **Staging branch** = branch where approved PRs merge; never main (C8). **Release** = one finished feature (MVP or epic) on the staging branch (Q4).
+
+### FR-5.1 Merge approved PRs to staging
+
+Source: CHAT A9 — "The supervisor approves a PR. Then the PR merges into a staging branch, not main."
+
+- As the user
+- I want approved PRs to land on staging, not main
+- So that I test the whole release before it counts
+
+**AC1 — Merge to staging** [D C8]
+- **Given** the supervisor approved a PR
+- **Then** the PR merges into the staging branch
+
+**Decision (C23):** before merge, each PR gets a PR grade. Gold merges automatically; Silver waits for the user's review; Bronze goes back to the lab. See FR-4.5.
+
+**AC2 — Never main** [D C8]
+- **Given** any agent in the factory
+- **Then** it never merges into main
+
+**Decision (Q13):** the user moves a tested release from staging to main by hand.
+
+### FR-5.2 Report a finished epic
+
+Source: IDEA "Communication model" — "Leader agent report the progress to user when it finished epic or feature."
+
+- As the user
+- I want a plain-words report when an epic is done
+- So that I know when to test, without following the details
+
+**AC1 — Report** [S]
+- **Given** all stories of a feature are merged to staging
+- **Then** the leader reports to the user
+
+**Decision (Q4):** a feature is what the user asks for: an MVP or an epic. The leader reports when a feature is finished.
+
+**AC2 — Report content** [D Q14]
+- **Given** a feature report
+- **Then** it says what was built, how to try it on staging, and what to check
+- **And** it uses no deep technical terms
+
+### FR-5.3 User problems become new work
+
+Source: CHAT A9 — "At the end, you test the whole release. Problems you find become new issues". V-DARK Part 3.
+
+- As the user
+- I want each problem I find in a release to go back into the factory
+- So that I only describe the problem, not drive the fix
+
+**AC1 — Problem to issue** [D C8]
+- **Given** the user finds a problem while testing a release
+- **When** the user files it
+- **Then** it becomes a new issue
+- **And** the factory picks it up as new work
+
+## F6 — Communication model
+
+Terms: **Channel** = one file that holds one conversation (IDEA). **User question** = a question from the factory to the user, as a GitHub issue assigned to the user (C12).
+
+### FR-6.1 Look in the documents first
+
+Source: IDEA "Communication model" — "Agents need to try it best to find the answer for their concern/question in project spec, intent, prd, architecture, technical design, knowledge base."
+
+- As the user
+- I want agents to look for answers in my documents first
+- So that I am asked only what is not written down
+
+**AC1 — Search first** [S]
+- **Given** an agent has a question
+- **Then** it looks first in the spec, intent, PRD, architecture, technical design and knowledge base
+
+**AC2 — Show where it looked** [P]
+- **Given** an agent passes a question up
+- **Then** the question says where it looked and what it found
+
+### FR-6.2 Solve as a team; ask the user last
+
+Source: IDEA "Communication model" — "working in team to solving complex problem … Only ask user when cannot found that answer in documents or team cannot decided."
+
+- As the user
+- I want agents to solve problems together and pick the best approach
+- So that only real decisions reach me
+
+**AC1 — Team first** [S]
+- **Given** an answer is not in the documents
+- **Then** the team works together to decide
+
+**AC2 — Ask the user last** [S]
+- **Given** the documents have no answer and the team cannot decide
+- **Then** a question goes to the user
+
+**Decision (Q16):** the leader decides after the team talks. It asks the user only when the choice changes what the Blueprint means or is hard to undo.
+
+### FR-6.3 Chain of who may ask
+
+Source: IDEA "Communication model" — "Only leader, PO or higher level can ask user. Lower level report to their lead".
+
+- As the user
+- I want only senior agents to ask me
+- So that questions are filtered before they reach me
+
+**AC1 — Lower levels report up** [S]
+- **Given** a lab agent has a question it cannot answer
+- **Then** it reports to its leader, not to the user
+
+**AC2 — Senior roles ask** [S]
+- **Given** a question must go to the user
+- **Then** only a leader, the PO agent, or a higher role asks it
+
+**Decision (Q15):** the leader, the supervisor and higher agents (the administrator) may ask the user. Lab agents report to the leader.
+
+**Decision (Q15):** the PO agent and the Architect agent do not ask the user questions. They reach the user only through Blueprint PRs.
+
+### FR-6.7 Help ladder
+
+Source: CHAT C27 — "Follow heralic structure. When agent need help, it should ask in the lab general channel first, then factory leader, then leader escalate higher agents or user".
+
+- As the user
+- I want agents to get help from each other first, step by step up the hierarchy
+- So that only problems the team truly cannot solve reach me
+
+**AC1 — Lab first** [D C27]
+- **Given** a lab agent needs help it cannot find in the documents
+- **Then** it posts a help request in its lab's `general` channel
+
+**AC2 — Then the leader** [D C27]
+- **Given** the lab gives no answer and no "wait" reply within 5 minutes
+- **Then** the request moves up to the leader
+
+**AC3 — Leader escalates** [D C27]
+- **Given** the leader cannot solve it, or gives no answer and no "wait" reply within 5 minutes
+- **Then** the leader escalates to the right higher agent (PO, Architect, supervisor, administrator) or to the user
+
+**AC6 — Never silent** [D C28]
+- **Given** a helper gets a help request
+- **Then** it answers within 5 minutes, or replies within 5 minutes that it needs more time and how long
+- **And** a request with no reply after 5 minutes moves up a step
+
+**AC4 — No stronger-model retry step** [D C27]
+- **Given** an agent is stuck
+- **Then** it does not retry with a stronger model or higher effort instead of asking for help
+
+**AC5 — Help request content** [P]
+- **Given** a help request
+- **Then** it says what is blocked, what was tried, where the agent looked, the options and a recommendation, with a status of open, answered or moved up
+
+### FR-6.4 User questions on GitHub
+
+Source: CHAT A13 — "github issues assign to user to make notification".
+
+- As the user
+- I want each question as a GitHub issue assigned to me
+- So that GitHub notifies me and I answer in one place
+
+**AC1 — Issue per question** [D C12]
+- **Given** a question for the user
+- **Then** it is a GitHub issue assigned to the user
+
+**AC2 — Question content** [D Q18]
+- **Given** a question for the user
+- **Then** it has a plain-words question, short context, options, a recommended choice, a default, and a deadline
+
+**AC3 — Only the user approves** [P]
+- **Given** an agent says "the user said yes"
+- **Then** it does not count; only the user's own written answer counts (RESEARCH)
+
+**Decision (Q17):** the user is notified only when a decision is needed or a rescue is needed. There is no daily limit. Status updates do not notify the user.
+
+**Decision (Q18):** each question has a recommended default and a deadline. After the deadline the factory uses the default only if the question marks it as safe. Else the story waits.
+
+### FR-6.5 Transparent communication
+
+Source: IDEA "Communication model" — "The communication need to transparant in commnication file, and github PR if decision related to github PR. Create github issue if needed".
+
+- As the user
+- I want every agent conversation written where I can read it
+- So that I can trace any decision later
+
+**AC1 — Channel files** [S]
+- **Given** agents talk to each other
+- **Then** the conversation is written in a channel file
+
+**AC2 — PR decisions** [S]
+- **Given** a decision is about a PR
+- **Then** it is written in that PR
+
+**AC3 — Issues** [S]
+- **Given** a decision needs tracking
+- **Then** a GitHub issue is created
+
+**Decision (Q20):** one issue per story, per question to the user, per problem the user finds in a release, and per decision that must last beyond one PR.
+
+**Technical (T3):** channel file format.
+
+### FR-6.6 Plain words for the user
+
+Source: IDEA "Communication model" — "the user never view the factory in detail. Therefore, when talk with user, agents need to not use deep technical term. Or explain detail if they need confirm technical things".
+
+- As the user
+- I want every message to me in plain words
+- So that I can answer fast without the factory's details
+
+**AC1 — No deep terms** [S]
+- **Given** an agent writes to the user
+- **Then** it uses no deep technical terms
+
+**AC2 — Explain when needed** [S]
+- **Given** the agent needs the user to confirm a technical point
+- **Then** it explains the point in detail, in simple words
+
+**Decision (Q19):** every text for the user, PRs included, starts with a plain summary. Technical detail sits below, optional to read.
+
+**Decision (C20):** the user is a developer who reads code, but does not read the factory's code or the project code. Every message must be clear in under 30 seconds. Technical terms are fine. When a message is about code, it quotes the code inline (a short code block or the function); it never gives a file and line alone.
+
+## F7 — Agent settings and memory
+
+Terms: **Diary** = an agent's own memory folder (IDEA "Agent design"; meaning open, Q21). **Wiki** = shared memory in Karpathy wiki style (IDEA).
+
+### FR-7.1 Settings per agent
+
+Source: IDEA "Agent design" — "Each agent have specific config for model, effort and compact percent effecioncy for it."
+
+- As the user
+- I want each agent to have its own model, effort and compact setting
+- So that each job uses the right strength and cost
+
+**AC1 — Own settings** [S]
+- **Given** an agent runs
+- **Then** it uses its own model, effort and compact setting
+
+**Technical (T4):** what "compact percent" means and where settings live.
+
+### FR-7.2 Agent diary
+
+Source: IDEA "Agent design" — "Each agent have a folder to story dairy, journal, decisions (Kind of small memory)".
+
+- As the user
+- I want each agent to keep its own small memory
+- So that it learns and others can see why it acted
+
+**AC1 — Diary folder** [S]
+- **Given** an agent works
+- **Then** it writes its journal and decisions to its own folder
+
+**Decision (Q21):** one folder per agent, called the diary: a dated journal, a list of decisions with reasons, and lessons learned.
+
+**Technical (T2):** where factory files live.
+
+### FR-7.3 Lab channels and lab wiki
+
+Source: IDEA "Lab design".
+
+- As the user
+- I want each lab to keep its talk and its shared memory in files
+- So that the lab's work and reasons stay visible
+
+**AC1 — Lab channels** [S]
+- **Given** a lab
+- **Then** it has a folder of channel files, one file per channel (for example general, dev1->dev2, dev1 -> validator)
+
+**AC2 — Lab wiki** [S]
+- **Given** a lab
+- **Then** it has a Karpathy-style wiki: what it did, why, what it achieved, how, and which decisions it made
+
+**AC3 — One wiki keeper** [P]
+- **Given** a lab wiki
+- **Then** only one agent writes it; others write in their diaries and the keeper moves content in (RESEARCH)
+
+**Decision (C33):** every agent updates the wiki at its final save before a shutdown or restart. Agents outside the labs update their diary, memory and the wiki; lab agents update their diary and the lab wiki. The keeper (curator) keeps the wiki consistent instead of being its only writer.
+
+**Technical (T5):** wiki structure and who writes it.
+
+### FR-7.4 Factory channels and factory wiki
+
+Source: IDEA "Factory design".
+
+- As the user
+- I want the factory to keep its own channels and shared memory
+- So that lessons carry across labs and epics
+
+**AC1 — Factory channels** [S]
+- **Given** the factory
+- **Then** it has a folder of channel files, one file per channel
+
+**AC2 — Factory wiki** [S]
+- **Given** the factory
+- **Then** it has a Karpathy-style wiki: what was done, why, what was achieved, how, and which decisions were made
+
+**Decision (Q22):** the factory wiki holds memory of the whole factory: decisions across labs, lessons, administrator findings.
+
+### FR-7.5 Leader and supervisor restart and handover before each epic
+
+Source: CHAT C30 — "The leader agent need to restarted before each epic, before restart it need to write the thing need to carry on (handover) to the next session into the diary".
+
+- As the user
+- I want the leader and the supervisor to start fresh at each epic without losing what matters
+- So that it works with a clean context and nothing important is dropped
+
+**AC1 — Write the handover** [D C30]
+- **Given** an epic is finished
+- **When** the leader is about to restart
+- **Then** it writes a handover note in its diary with everything the next session must carry on
+
+**AC2 — Restart before the next epic** [D C30]
+- **Given** the handover note is written
+- **Then** the leader starts a new session before it assigns the first story of the next epic
+- **And** the new session reads the handover note first
+
+**Decision (C31):** the supervisor follows the same rule as the leader: it writes a handover note in its diary and restarts before each epic.
+
+**AC3 — Handover content** [P]
+- **Given** a handover note
+- **Then** it lists stories still in progress, open help requests and user questions, decisions with reasons, lessons and risks, and where the next epic starts
+- **And** the supervisor's note lists PRs still in review with their cycle count, open threads, Silver PRs waiting for the user, repeated findings, agreed readings of the Blueprint, and risks
+
+## F8 — Self-improvement
+
+Terms: **Administrator** = the highest agent; studies the factory and proposes changes (IDEA). **Proposal** = a suggested change to the factory or the Blueprint.
+
+### FR-8.1 Daily review by the administrator
+
+Source: IDEA "Imagination" — "looking at the operation history including the progress of feature, lower agents diary …, the metrics of product development. Analyze the efficiency of the factory". CHAT A10 — "Everyday".
+
+- As the user
+- I want the administrator to study how the factory works every day
+- So that the factory gets better over time
+
+**AC1 — Daily** [D C9]
+- **Given** a day has passed
+- **Then** the administrator runs
+
+**AC2 — What it reads** [S]
+- **Given** the administrator runs
+- **Then** it reads the operation history, progress, the diaries of all agents, and development metrics
+- **And** it analyzes the efficiency of the factory
+
+### FR-8.2 Interview agents and research
+
+Source: IDEA "Imagination" — "interview the other agents to understand what they need to do the job better … research the best practices people do on the internet and with it own opinion".
+
+- As the user
+- I want the administrator to ask agents what they need and to check outside best practice
+- So that proposals come from evidence, not guesses
+
+**AC1 — Interview** [S]
+- **Given** the administrator runs
+- **Then** it asks other agents what they need to do the job better
+
+**AC2 — Research** [S]
+- **Given** the administrator has findings
+- **Then** it researches best practice on the internet and adds its own opinion
+
+**Decision (Q25):** interview questions and answers stay in a factory channel. The daily report has a short summary.
+
+**Technical (T9):** how interviews work.
+
+### FR-8.3 Proposals the user approves
+
+Source: IDEA "Imagination" — "create the proposal for update the factory or improve the blueprint". CHAT A11 — "PO and architecture agent update blueprint by create PR for user". V-HARNESS.
+
+- As the user
+- I want changes to the factory and the Blueprint to come to me as proposals
+- So that the factory never changes itself behind my back
+
+**AC1 — Proposal** [S]
+- **Given** the administrator finished its analysis
+- **Then** it creates a proposal to update the factory or improve the Blueprint
+
+**AC2 — Blueprint changes by PR** [D C10]
+- **Given** the Blueprint must change
+- **Then** the PO agent or Architect agent opens a PR for the user
+
+**AC3 — User approval** [D Q24]
+- **Given** a proposal changes factory rules, agent settings or skills
+- **Then** it applies only after the user merges it
+- **And** it can be undone
+
+**Decision (Q24):** the user approves every change to factory rules, agent settings and skills. Every merged change can be undone.
+
+**AC4 — Small with evidence** [P]
+- **Given** a proposal
+- **Then** it holds one small change, links its evidence, and names the measure it should improve (V-HARNESS, RESEARCH)
+
+**Decision (Q23):** the administrator sends a Blueprint finding to the PO or Architect agent, and they open the PR. The administrator opens factory-change PRs itself.
+
+## F9 — Progress on GitHub
+
+Terms: **Progress board** = the GitHub project board for epics and stories (C12).
+
+### FR-9.1 Plan and progress visible on GitHub
+
+Source: CHAT A13 — "using .agents/skills/github-sync to sync epic, ticket, progress board to github. The project implement plan and progress need to visualize on github".
+
+- As the user
+- I want the plan and progress on a GitHub board
+- So that I can see where things are without opening the factory
+
+**AC1 — Sync** [D C12]
+- **Given** the PO agent created or changed epics and stories
+- **Then** they are synced to GitHub with `.agents/skills/github-sync`
+
+**AC2 — Progress** [D C12]
+- **Given** a story changes status
+- **Then** the progress board on GitHub shows the new status
+
+**Technical (T12):** when the board syncs. **Technical (T11):** how GitHub shows which agent did what.
+
+## Not built
+
+| Source | Title | Reason |
+| --- | --- | --- |
+| V-ORG | Agent and skill registry, readiness scorecard, context lake | Built for many teams and repos; this factory has one user (C4). Background only. |
+| V-DARK | Production deploy step | Out of scope (C14). |

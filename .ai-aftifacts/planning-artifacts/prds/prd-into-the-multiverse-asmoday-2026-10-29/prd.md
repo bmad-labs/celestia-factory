@@ -1,0 +1,434 @@
+---
+title: AI Software Factory
+status: final
+created: 2026-10-29
+updated: 2026-10-29
+---
+
+# PRD: AI Software Factory
+*Working title — confirm.*
+
+## 0. Document Purpose
+
+This PRD is for TanNT, the only User, and for the BMAD-METHOD workflows that come next (architecture, technical design, epics). It describes what the Factory must do, not how it is built. Technical choices and research live in `addendum.md`. Terms in §3 Glossary are used exactly; no synonyms. Guesses are tagged `[ASSUMPTION]` inline and listed in §10. Business decisions come from the intent set at `.ai-aftifacts/planning-artifacts/intent/ai-software-factory/` (Q#, C# and T# references point to its `memlog.md` and `confirm-tech.md`).
+
+Inputs: the User's factory idea (inline brief), BMAD-METHOD docs ("Choose a Planning Path", "Build a Change", "Autonomous Development Loops") with four screenshots under `_input/bmad-method/`, five video summaries under `_input/videos/` ("AI Makes Us WAY Faster but Fries Our Focus", "Let Your AI Agent Do ITS OWN Harness Engineering", "My AI Dark Factory Dream Is Dead", "Run Your AI Software Factory Like a Real Engineering Org", "The Most Valuable Skill to Learn in the Age of AI"), nine diagram frames from those videos, and `research-landscape.md`.
+
+## 1. Vision
+
+Today the User runs many agent sessions at once. Each session needs the User to switch in, wait, and watch. Output went up, but focus went down. The agents are good enough to run in parallel, but not good enough to run alone. More sessions only add more switching.
+
+The AI Software Factory turns that around. The User spends focus on one thing: a clear Blueprint, made with BMAD-METHOD. The Factory takes the Blueprint and delivers working, reviewed code to GitHub, Feature by Feature. Inside, Agents work like a small engineering org: Labs build, a Leader coordinates, a Supervisor checks the work against the Blueprint, and an Administrator studies how the Factory runs and proposes how to make it better. Agents find answers in the Blueprint and the Wikis first, solve problems as a team, choose the best approach together, and ask the User only when they truly cannot decide.
+
+The goal is not speed for its own sake. The goal is a product that matches the Blueprint and is built to last, not vibe-coded. Models cannot read the User's mind, so the Factory treats clear communication as its core skill. It follows the User's two working rules: say clearly what you care about, and think clearly and build that clear thinking into the product. It states what it understood before it builds, records every decision where the User can see it, and contacts the User in plain words only when a decision or a rescue is needed.
+
+## 2. Target User
+
+### 2.1 Jobs To Be Done
+
+- **Functional:** Turn a finished Blueprint into merged, tested code without the User driving each step.
+- **Emotional:** Get focus back. Work on one thing at a time; stop feeling guilty while agents wait.
+- **Contextual:** Hear from the Factory only when a decision or a rescue is needed, not every few minutes.
+- **Trust:** Know the result matches the Blueprint, and see why each decision was made, without reading every file.
+- **Growth:** Have a Factory that gets better each week from its own history.
+
+### 2.2 Non-Users (v1)
+
+- Teams or other people. The Factory serves one User.
+- People who want to skip planning and "just build it". The Factory needs a Blueprint.
+
+### 2.3 Key User Journeys
+
+- **UJ-1. TanNT hands over a Blueprint.** TanNT finishes the intent, PRD, architecture and technical design with BMAD-METHOD, writes the Holdout Scenarios, opens Claude Code in the repo, and asks it to start the Factory. The PO Agent reads the Blueprint, writes back in plain words what it understood and which gaps it found, and splits the Blueprint into Epics and Stories. The plan shows up on the GitHub Progress Board. TanNT approves the split once, then goes back to other work.
+- **UJ-2. TanNT answers only real decisions.** TanNT gets a GitHub notification only when the Factory needs a decision or a rescue. The Escalation is short, quotes the code it is about, and gives a recommendation and a default. TanNT understands it in under 30 seconds and answers in a few minutes. The Factory continues; status updates never notify TanNT. **Edge case:** if TanNT does not answer before the deadline, the Factory uses the default only when the Escalation marks the default as safe; otherwise that Story waits and other work continues.
+- **UJ-3. TanNT tests a finished Feature on the Staging Branch.** The Leader reports "The MVP is done" in plain words. TanNT uses the app on the Staging Branch like a customer. Three things feel wrong; TanNT files three short GitHub issues. The Factory picks them up as new Stories.
+- **UJ-4. TanNT reviews the Administrator's Proposal.** Once a day, the Administrator may open a small PR: "Review Cycles doubled on UI Stories; add a screenshot check to the Lab." It links the evidence. TanNT reads the summary, merges it, and the change applies from the next Story.
+
+## 3. Glossary
+
+- **User** — TanNT, the one human who owns the Blueprint and answers Escalations. A developer who reads code well, but who does not read the Factory's code or the project code.
+- **Blueprint** — The planning documents for one project: intent, PRD, spec, architecture, technical design. Made by the User with BMAD-METHOD. Read-only to the Factory except through Blueprint Change PRs. Holdout Scenarios belong to the Blueprint but are kept apart from the documents other Agents read.
+- **User Priorities** — A short file where the User writes what the User cares about most. Every Agent reads it.
+- **Factory** — The whole system of Agents, Labs, rules and files that turns a Blueprint into merged code.
+- **Agent** — One AI worker with one Role, one Agent Profile and one Diary.
+- **Role** — The job an Agent does: PO, Architect, Leader, Dev Agent, App Validator, Supervisor, Administrator.
+- **Agent Profile** — Per-Role settings: model, effort level, and context compaction threshold.
+- **Initiative** — The BMAD-METHOD folder that holds one project's planning documents and its Epics, Stories and tickets.
+- **Feature** — What the User asks for. It can be an MVP or an Epic.
+- **Epic** — A group of Stories.
+- **Story** — One unit of work with a problem statement, acceptance criteria and dependencies. It is one BMAD-METHOD ticket, one GitHub issue and one PR.
+- **Ticket Tree** — The BMAD-METHOD record of Epics and Stories, their build order and their status. The source of truth for the plan.
+- **Release** — One finished Feature, merged on the Staging Branch, ready for the User to test.
+- **PO Agent** — Plays the BMAD-METHOD Product Owner role: writes requirements, splits the Blueprint into Epics and Stories in the Ticket Tree, keeps the plan, proposes Blueprint Change PRs about scope.
+- **Architect Agent** — Answers technical-design questions from the Blueprint, proposes Blueprint Change PRs about design.
+- **Lab** — One Dev Agent and one App Validator. A Lab builds one Story at a time and keeps working Story after Story.
+- **Dev Agent** — The only Agent that writes code for a Story.
+- **App Validator** — Uses the app like a user would, checks the Story's acceptance criteria, and runs the Holdout Scenarios.
+- **Leader** — The one Agent that runs all Labs for the whole Factory. Plans work, routes Supervisor comments, checks Factory health, reports finished Features to the User.
+- **Supervisor** — Reviews each PR against the Blueprint, the Story and the Holdout Scenario results. Approves or sends it back.
+- **Administrator** — Studies the Factory's history and metrics every day and writes Proposals.
+- **Review Cycle** — The Supervisor sends the work back to the start of the Lab loop, and the Story goes through build, app validation and review again.
+- **Holdout Scenario** — A check the User writes (the PO Agent may draft some for the User to approve). The App Validator runs it; the Supervisor sees only the results; the Dev Agent never sees it.
+- **Staging Branch** — The branch where approved PRs merge. Never `main`.
+- **Readiness Grade** — Bronze, Silver or Gold for the repo: how ready it is for the Factory to work alone. Re-graded after every merge to the Staging Branch; a drop adds fix Stories (FR-32).
+- **PR Grade** — Bronze, Silver or Gold for one PR, given before merge: Gold merges automatically, Silver waits for the User's review, Bronze goes back to the Lab (FR-33).
+- **Channel** — A file in `.factory/` that holds one conversation between Agents (e.g. `general`, `dev-to-validator`). It lists its member Agents and whether it is public (any Agent can join) or private (members only).
+- **Diary** — An Agent's own folder: a dated journal, decisions with reasons, and lessons learned.
+- **Agent Memory** — The short, lasting notes an Agent loads at the start of every session (lessons, working preferences). Kept in its Diary folder.
+- **Handover Note** — The Diary entry the Leader or the Supervisor writes before its restart at each Epic boundary: everything its next session must carry on (FR-35).
+- **Wiki** — Shared memory in Karpathy LLM-wiki style. One per Lab, one for the Factory. Each Wiki has one Curator.
+- **Curator** — The one Agent that keeps a Wiki consistent (index, links, duplicates, lint): the Leader for the shared Lab Wikis; the Librarian for the Factory Wiki.
+- **Librarian** — The owner of the Factory Wiki. Other Agents send it Wiki Proposals (files); only the Librarian adds them to the Factory Wiki. The Administrator is the Librarian.
+- **Help Request** — An Agent's request for help inside the Factory: what is blocked, what it tried, where it looked, options, recommendation, status. It moves up the help ladder (FR-34).
+- **Escalation** — A structured question to the User: plain-words question, context, options, recommendation, default, deadline. The last step of the help ladder.
+- **Inbox** — The set of open Escalations and Release reports, delivered as GitHub issues assigned to the User.
+- **Decision Record** — A written answer from the User. The only thing that counts as User approval.
+- **Proposal** — An Administrator PR that changes Factory rules, Agent Profiles or skills.
+- **Blueprint Change PR** — A PR from the PO Agent or Architect Agent that changes the Blueprint. Only the User merges it.
+- **Protected Files** — The Blueprint, Holdout Scenarios, User Priorities, Factory rules, Agent Profiles, skills, CI workflows, and Claude Code permission and hook settings. Agents change them only through a PR the User merges.
+- **Progress Board** — The GitHub Project that shows Epics, Stories and status, kept in sync by the `github-sync` skill.
+
+## 4. Features
+
+### 4.0 Run on BMAD-METHOD
+
+**Description:** The Factory does not invent its own project management or document formats. It follows BMAD-METHOD, the framework the User already uses to make the Blueprint. The Blueprint is a BMAD-METHOD project-sized plan. The PO Agent turns it into a BMAD-METHOD Ticket Tree. Each Lab builds one Story with the BMAD-METHOD build workflow. The Leader plays the BMAD-METHOD orchestrator role: it picks the next ready Story and marks Stories done. The Factory adds only what BMAD-METHOD does not have: the Supervisor, the App Validator, Holdout Scenarios, Channels, Wikis and the Administrator. Realizes UJ-1, UJ-3.
+
+#### FR-29: BMAD-METHOD documents and planning
+The Factory reads and writes planning documents in BMAD-METHOD formats and folders.
+- The Blueprint is read from the BMAD-METHOD Initiative folder; the Factory follows the BMAD-METHOD project-sized path (Initiative → Epics → Stories → build per Story → integrate → retrospective).
+- The PO Agent writes requirements and slices them into Epics and Stories in the Ticket Tree, in build order, in the story format of the installed BMAD-METHOD version.
+- Plans, deferred work and retrospectives land where BMAD-METHOD puts them, so the User can open them with normal BMAD-METHOD tools.
+
+#### FR-30: BMAD-METHOD build per Story
+Each Lab builds one Story per run with the BMAD-METHOD unattended build workflow.
+- Story status follows BMAD-METHOD values (for example `ready-for-dev`, `in-progress`, `in-review`, `built`, `blocked`, `done`).
+- A Lab run ends at `built` or `blocked`. A Lab never marks a Story `done`.
+- The Leader marks a Story `done` only after the Supervisor approves it and it merges to the Staging Branch.
+- A Story `blocked` by an intent gap goes to the Leader, who routes it to the PO Agent or Architect Agent (FR-26) or raises an Escalation.
+- Deferred work found during a build goes to the Leader. The Leader drops it with a reason or asks the PO Agent to add it to the Ticket Tree as Stories.
+
+#### FR-31: Leader as BMAD-METHOD orchestrator
+The Leader picks the next ready Story from the Ticket Tree, respects its build order and dependencies, and starts a Lab on it.
+- The Leader honors each Story's plan and done checkpoints set in the Ticket Tree.
+- At the end of each Epic, the Factory runs the BMAD-METHOD retrospective; the Administrator uses it in its daily review.
+- The Ticket Tree is the source of truth; the Progress Board mirrors it (FR-6).
+
+### 4.1 Start and control the Factory
+
+**Description:** The User runs the Factory from Claude Code through a skill. The User points it at a Blueprint and says "start". The User can also check status, pause and resume. All state lives in files, so the Factory can stop and continue without losing work. Realizes UJ-1.
+
+#### FR-1: Start from a Blueprint
+The User can start the Factory by asking Claude Code, through a Factory skill, with a path to a Blueprint.
+- The Factory checks that intent, PRD, architecture and technical design exist; if any is missing, it tells the User in plain words what is missing and does not start.
+- Spec and Holdout Scenarios are optional at start; if absent, the Factory warns the User once.
+- The Factory checks that the project has CI and a way for an Agent to start and use the app. If either is missing, the PO Agent plans setup Stories first, because the App Validator and the Holdout Scenarios depend on them. This start check uses the Readiness Grade (FR-32): below Silver, setup Stories come first.
+
+#### FR-2: Pause, resume, status
+The User can pause, resume and ask for status in plain words.
+- Pause lets running Stories finish their current loop step; no new Story starts.
+- After a crash or restart, resume continues from the last recorded state with no Story lost or done twice.
+- The Factory keeps working after the User closes Claude Code, while the computer is on.
+
+#### FR-3: Per-Role Agent Profiles
+The User can set model, effort level and context compaction threshold per Role.
+- Each Agent runs with its Role's Agent Profile; the Diary records which Agent Profile ran.
+- Each Role has its own compaction threshold, tuned so the Role works efficiently and keeps good quality.
+
+### 4.2 Plan and split the Blueprint
+
+**Description:** The PO Agent reads the whole Blueprint, says back what it understood, and splits the Blueprint into Epics and Stories, with dependencies, so Labs can work at once without colliding. The plan is pushed to GitHub. Realizes UJ-1.
+
+#### FR-4: Split into Epics and Stories
+The PO Agent can split the Blueprint into Epics and Stories with checkable acceptance criteria and dependency links.
+- Every Story traces to a Blueprint section.
+- Each Story gets its own branch and working copy. Stories that would change the same area of code are ordered to run one after another.
+
+#### FR-5: Read-back and User approval of the split
+The PO Agent sends the first split with a plain-words read-back of what it understood and one list of the gaps it found. The User approves the split once before any code is written.
+- The read-back lists the "always review" areas the Blueprint names (FR-33). If the Blueprint names none, the read-back says so and reminds the User they can add some; the default is none.
+- Approval is a Decision Record; no Lab starts before it exists.
+- Later changes inside an Epic do not need approval; a new Epic does.
+
+#### FR-6: Plan visible on GitHub
+The Factory keeps Epics, Stories and status from the Ticket Tree in sync with the Progress Board, using `.agents/skills/github-sync`.
+- Every Story has a GitHub issue.
+- The PO Agent calls `github-sync` with a custom prompt: Epics and Story text from `epics.md`, build order and status from `stories.yaml` and the story spec files.
+- The board syncs on every Story status change and once per runner loop.
+
+### 4.3 Lab build loop
+
+**Description:** A Lab takes one Story and works like a developer: plan, code, test, self-review, app validation, repeat until its own checks pass. Only the Dev Agent writes code; the App Validator uses the app like a user and runs the Holdout Scenarios. When the Lab is done, it opens a PR. The Leader keeps an eye on all Labs. Realizes UJ-1.
+
+#### FR-7: One Story per Lab, one writer per Story
+A Lab claims one Story at a time; only its Dev Agent writes code on that Story's branch.
+- Two Labs never claim the same Story.
+- The App Validator does not change product code.
+- v1 runs one or two Labs; more are added after the first Feature passes the User's test.
+- The maximum number of Labs at once is a User setting. Default: 5.
+
+#### FR-8: Build until own checks pass
+A Lab can loop plan → code → test → self-review → app validation until the Story's acceptance criteria, the Holdout Scenarios and the project's CI pass, then open a PR linked to the Story.
+- Before coding, the Dev Agent writes in the Story what it understood and what it will build.
+- The App Validator uses the app like a user to check the acceptance criteria and runs the Holdout Scenarios.
+- The PR description states what was built, what was decided and why.
+- `[ASSUMPTION]` After 3 failed loops, the Lab stops and reports to the Leader. The Leader replans once; if the Story still fails, the Leader raises a rescue Escalation.
+- The Leader may send a small Story or fix through a lighter loop. The lighter loop never skips the App Validator or the Supervisor.
+
+#### FR-27: Leader health check
+Every 15 minutes, the Leader checks all Labs: stuck Labs, Story claims with no progress, dependencies changed by a Blueprint Change PR, and a failing Staging Branch.
+- The Leader fixes what it can, or asks the PO Agent to add Stories for it.
+- It raises an Escalation only when it cannot fix the problem itself.
+
+#### FR-35: Leader and Supervisor restart and handover before each Epic
+The Leader and the Supervisor each start a fresh session before each Epic, so they do not carry a full, stale context from Epic to Epic.
+- Before the restart, each writes a Handover Note in its own Diary: what its next session must carry on.
+- `[ASSUMPTION]` The Leader's Handover Note covers: Stories still in progress and their status; open Help Requests and Escalations; answers still owed to or by the User; decisions made during the Epic and why; lessons and risks for the next Epic; and where the next Epic starts in the Ticket Tree.
+- `[ASSUMPTION]` The Supervisor's Handover Note covers: PRs still in review, with their Review Cycle count; open comment threads and disagreements with the Leader; Silver PRs waiting for the User; findings that keep coming back (what the Labs often get wrong); agreed readings of unclear Blueprint sections; and risks for the next Epic.
+- Inside one Epic session, each PR review still sees only the Blueprint, the Story, the diff and the Holdout Scenario results (FR-9).
+- The restart happens after the last Story of the Epic is merged or parked, and before the Leader assigns the first Story of the next Epic.
+- Each new session reads its own Handover Note first, before it reads anything else.
+- The Leader promotes the lasting parts of the Handover Note to the Lab Wikis and asks the Administrator to add Factory-wide lessons to the Factory Wiki (FR-22).
+
+### 4.4 Supervisor review and Review Cycles
+
+**Description:** The Supervisor reviews each PR with fresh eyes. It sees the Blueprint, the Story, the diff and the Holdout Scenario results, not the Lab's Diary and not the Holdout Scenarios themselves. It comments on what is wrong, not good enough, or could be better. The Leader reads the comments and either asks the Supervisor for the deeper reason, contests a comment, or sends a fix plan to the Lab. After the review, each PR gets a PR Grade that decides whether it merges automatically or waits for the User's review. Realizes UJ-1, UJ-2.
+
+#### FR-9: Review against the Blueprint and the Holdout Scenario results
+The Supervisor can approve a PR or send it back, checking it against the Blueprint, the Story's acceptance criteria and the Holdout Scenario results.
+- The Supervisor reviews the whole PR: every changed file and every changed line. It does not stop at the first problems it finds.
+- Each finding is its own comment, placed inline on the code line it is about whenever possible. A finding that fits no single line gets its own separate PR comment.
+- No comment bundles several points. The overall review message stays short: the verdict and the number of findings.
+- Every comment cites the Blueprint section, Story criterion or failed Holdout Scenario result it is based on.
+- The Dev Agent never sees Holdout Scenario content. Holdout Scenarios stay in the repo, and a Claude Code hook blocks every Agent except the App Validator from reading them.
+- The Supervisor uses a different model from the Dev Agent, so the two do not share the same blind spots.
+
+#### FR-10: Leader handles comments
+The Leader can ask the Supervisor why, contest a comment as out of scope, or send a fix plan to the Lab.
+- Each exchange is written in the thread of the comment it is about, so every point is discussed and resolved on its own.
+- When the Leader disagrees with a Supervisor comment, the two talk in that comment's thread to clarify and reach agreement. The PR gets no PR Grade until every thread is agreed.
+- The Leader raises an Escalation that shows both views, with the code quoted (FR-20), when they still disagree after 10 exchanges, or earlier when both see that more discussion will not lead to agreement.
+
+#### FR-11: Cap at five Review Cycles
+If a PR is not approved after five Review Cycles, the Leader raises a rescue Escalation to the User. A Review Cycle (§3) is the red arrow from Code review to Pick in the "Dark Factory" loop diagram.
+- The Escalation shows what was tried and where the Supervisor and Lab disagree, in plain words.
+
+#### FR-12: Merge to Staging Branch only
+A PR merges into the Staging Branch only through its PR Grade (FR-33): a Gold PR merges automatically; a Silver PR merges after the User approves it.
+- Only the reviewed version of the PR merges; any later change needs a new review.
+- No Agent can push to or merge into `main`. The User moves a tested Release from the Staging Branch to `main` by hand.
+
+#### FR-33: PR Grade before merge
+After the Supervisor review, and before any merge, the Factory gives each PR a PR Grade. The PR Grade decides who merges it.
+- **Gold — merges automatically.** All of: CI green; the App Validator passed every acceptance criterion and Holdout Scenario; the Supervisor approved with no open findings; no risk flag. PR size and the number of Review Cycles used are not risk flags.
+- **Silver — the User reviews before merge.** Every Gold check passes, but at least one risk flag is raised:
+  - it touches an area the User lists as "always review" in the Blueprint (for example auth, payments, data migration). Default: none;
+  - it adds a dependency the Blueprint does not plan, or makes an incompatible (major-version) upgrade;
+  - it makes a breaking or unsafe change to a database schema or a public API (removes or renames something, or changes existing data).
+- **Not risk flags (still Gold):** a compatible dependency upgrade; adding a dependency the Blueprint plans; a minor, safe schema or API change (additive and backward-compatible, no data loss).
+- **Bronze — not mergeable.** Any check fails. The PR goes back to the Lab; this counts as a Review Cycle (FR-11).
+- For a Silver PR, the Leader asks the User for a review on the PR. The request follows FR-20: the grade, the risk flags, and the code each flag is about, quoted inline. The User approves (the PR merges) or comments (handled like Supervisor comments, FR-10).
+- The checks and risk flags are written as yes/no rules, so the same PR always gets the same grade.
+
+#### FR-32: Readiness grade after every merge
+After every merge to the Staging Branch, the Factory grades the repo against a Readiness Grade: Bronze, Silver or Gold. The Readiness Grade judges the repo, not one PR: it decides whether the repo needs extra fix Stories. The PR Grade (FR-33) judges each PR before merge.
+- `[ASSUMPTION]` Tiers: **Bronze** — README, `.gitignore`, Blueprint present. **Silver** — Bronze + CI workflow, PR template, a way for an Agent to start and use the app. **Gold** — Silver + CI passing on the Staging Branch + all Holdout Scenarios passing.
+- The checks are scripts with yes/no results, not prompts.
+- If the grade drops, the Leader asks the PO Agent to add a fix Story at the front of the build order. The User is not asked; a fix that fails goes through the normal rescue path (FR-8, FR-11).
+- When the fix merges and the grade is back, the Factory records which merge lowered it and which fix restored it.
+
+### 4.5 Release testing and feedback
+
+**Description:** When all Stories in a Feature are merged, the Leader tells the User in plain words that the Release is ready. The User tests it on the Staging Branch. Anything wrong becomes a GitHub issue that the Factory picks up. Realizes UJ-3.
+
+#### FR-13: Release report
+The Leader can report a finished Feature (MVP or Epic) to the User in plain words: what was built, how to try it, what to look at.
+- The report is a GitHub issue assigned to the User.
+- The report contains no internal Factory detail the User does not need.
+
+#### FR-14: User feedback becomes Stories
+The Factory turns each issue the User files against a Release into a Story and runs it through the normal loop.
+
+### 4.6 Communication model
+
+**Description:** Agents look for answers first in the Blueprint, User Priorities, the Wikis and their Diaries. Next they work as a team to pick the best approach. Only the Leader, the Supervisor and the Administrator may ask the User. Every conversation is written down in a Channel, a PR thread or a GitHub issue. Realizes UJ-2.
+
+#### FR-15: Look before asking
+Before any question goes up a level, the asking Agent records where it looked and what it found.
+- The receiving Agent rejects any question without this record.
+- The documents Agents search never include the Holdout Scenarios.
+
+#### FR-16: Ask up the chain
+The Dev Agent and the App Validator ask their Lab first, then the Leader (FR-34); they never ask other Agents or the User directly. Only the Leader, the Supervisor and the Administrator may raise an Escalation to the User.
+- The PO Agent and Architect Agent reach the User only through Blueprint Change PRs and the split read-back (FR-5).
+- The Leader decides when the team cannot agree. It asks the User only when the choice changes what the Blueprint means or is hard to undo.
+
+#### FR-34: Help ladder
+When an Agent needs help, it follows the Factory's hierarchy, one step at a time. It moves up a step only when the step before cannot help or the time limit runs out.
+1. **Look it up** — the Agent searches the Blueprint, User Priorities, the Wikis and its Diary first (FR-15).
+2. **Ask the Lab** — a Lab Agent posts a Help Request in its Lab's `general` Channel; the other Lab Agent helps. Time limit: 5 minutes.
+3. **Ask the Leader** — the Leader answers, replans, or decides. Time limit: 5 minutes.
+4. **The Leader escalates** — to the right higher Agent (PO Agent for scope, Architect Agent for design, Supervisor for what a review comment means, Administrator for how the Factory works), or to the User as an Escalation (FR-17). A higher Agent has 5 minutes; then the Leader takes it to the User.
+- **When an Agent must ask for help:** its build ends `blocked`; 3 tries failed (FR-8); the goal is unclear; two documents disagree; a tool, access right or secret is missing; the budget is used up (NFR-3); or a discussion is stuck (FR-10).
+- **Never silent:** a helper answers within 5 minutes. If it needs more time, it replies within those 5 minutes that it is working on it, with the time it needs, and the request waits for it. A request with no reply after 5 minutes moves up a step.
+- **Every Help Request has:** what is blocked, what the Agent tried, where it looked, its options, and its recommendation. It carries a status: open, answered, or moved up.
+- Agents outside the Labs (PO Agent, Architect Agent) start at step 3 through the Factory `general` Channel. The Supervisor and the Administrator may also raise an Escalation to the User themselves (FR-16).
+- No Agent skips a step, and no Agent retries with a stronger model as a way to avoid asking for help.
+- The Administrator reads all Help Requests in its daily review (FR-23) to find what Agents keep getting stuck on.
+- Diagram: `.ai-aftifacts/planning-artifacts/intent/ai-software-factory/diagrams/escalation-model.svg`.
+
+#### FR-17: Structured Escalations in one Inbox
+Each Escalation is a GitHub issue assigned to the User with: a plain-words question, short context, options, a recommendation, a default, whether the default is safe, and a deadline.
+- The User is notified only when a decision or a rescue is needed. No daily limit. Status updates never notify the User.
+- The deadline is 24 hours unless the Escalation says otherwise.
+- After the deadline, the Factory uses the default only if the Escalation marks it as safe; otherwise the Story waits.
+- While an Escalation is open, the waiting Story pauses and other work continues.
+
+#### FR-18: Only the User approves
+Only a Decision Record written by the User counts as approval. An Agent relaying "the User said yes" does not count.
+
+#### FR-19: Transparent Channels
+Every Agent-to-Agent conversation is written to a Channel file, a PR thread or a GitHub issue.
+- Decisions about a PR go in that PR. A GitHub issue is opened per Story, per Escalation, per problem the User finds in a Release, and per decision that must last beyond one PR.
+- Channel files are written only through the Factory's channel scripts (create a Channel, add a member, append a message). Claude Code hooks check every write: the Agent must be a member allowed to write, and the write may only append.
+- `[ASSUMPTION]` Each Channel entry has sender, receiver, time, topic and status. Entries link to files instead of pasting them.
+
+#### FR-20: Messages the User understands in 30 seconds
+Every message to the User is clear enough to understand in under 30 seconds. The User is a developer, so technical terms are fine, but the User has not read the project code.
+- When a message is about code, it quotes the relevant code inline (a short code block or the function). It never points to a file and line alone, so the User never has to open the code to check a point.
+- Each message states the point first: what happened, what the Agent needs, and its recommendation.
+- This covers Escalations, Release reports and PRs the User reads; a PR starts with a short summary, and detail sits below.
+
+#### FR-28: Shared priorities and shared terms
+Every Agent reads User Priorities and the Blueprint's terms before it starts work.
+- Agents use the Blueprint's terms the same way in code, Stories, Channels and messages to the User.
+- When an Agent is unsure what the User cares about, it looks in User Priorities first.
+
+### 4.7 Memory: Diaries and Wikis
+
+**Description:** Each Agent keeps a Diary: journal, decisions, lessons. Each Lab and the Factory keep a Wiki in Karpathy style: what was done, why, what it achieved, how, and which decisions were made. Many writers make a Wiki messy, so each Wiki has one Curator who promotes content from Diaries.
+
+#### FR-21: Agent Diary
+Every Agent writes to its own Diary folder: a dated journal, a list of decisions with reasons, and lessons learned.
+
+#### FR-22: Lab and Factory Wikis
+Each Lab and the Factory have a Wiki with an index, an append-only log, and topic pages.
+- Lab Wikis are shared: Lab Agents and the Leader write them directly, with a link back to the Diary entry or source.
+- The Factory Wiki has one owner, the Librarian (the Administrator). Other Agents send it a Wiki Proposal (a file). Each time the Administrator wakes up, it checks all waiting Wiki Proposals, sorts them into categories and organizes them into the Factory Wiki.
+- The Curator keeps each Wiki consistent: index, links, duplicates, and a regular lint.
+- A lesson is promoted only with evidence: a Decision Record, an issue the User filed, or a merged PR that passed all checks.
+- The Factory Wiki holds memory of the whole Factory: decisions across Labs, lessons, Administrator findings.
+- A Lab keeps its Wiki across the Stories it builds; Lab Wikis feed the Factory Wiki.
+
+#### FR-36: Final save before every shutdown or restart
+Before any Agent session ends — a restart at an Epic boundary (FR-35), a pause (FR-2), the end of a Story run, or the end of a daily run — the Agent saves what it learned one last time.
+- **Agents outside the Labs** (PO Agent, Architect Agent, Leader, Supervisor, Administrator) update their Diary and their Agent Memory, and send a Wiki Proposal to the Librarian for the Factory Wiki. The Leader also updates the Lab Wikis directly.
+- **Lab Agents** (Dev Agent, App Validator) update their Diary and their Lab Wiki.
+- A session does not end until its final save is written. A crash skips the save; the next session then starts from the last saved state (NFR-4).
+
+### 4.8 Self-improvement
+
+**Description:** Every day the Administrator reads the Factory's history, Diaries, Channels and metrics. It interviews Agents about what slows them down, researches best practice on the web, and adds its own view. It then writes small Proposals as PRs. Nothing changes until the User merges. Realizes UJ-4.
+
+#### FR-23: Daily review
+The Administrator runs once a day. It analyzes the Factory's efficiency from its history, Feature progress, Diaries and metrics, researches best practice on the web, adds its own opinion, and writes a short report: metrics, what went well, what went wrong.
+
+#### FR-24: Interview Agents
+The Administrator can ask any Agent what it needed and did not have.
+- Questions and answers stay in a Factory Channel; the daily report has a short summary.
+
+#### FR-25: Proposals as small PRs
+The Administrator can open a Proposal to change Factory rules, Agent Profiles or skills. For a Blueprint finding, it asks the PO Agent or Architect Agent to open a Blueprint Change PR.
+- Each Proposal is one small change, links its evidence, and states the expected effect on a metric.
+- `[ASSUMPTION]` Before asking the User, the Administrator checks the Proposal on past cases the Factory already finished.
+- Only the User approves a Proposal, by merging it.
+- After the User merges, the next daily report shows whether the metric moved; every merged Proposal can be rolled back.
+
+#### FR-26: Blueprint Change PRs
+The PO Agent and Architect Agent can open a Blueprint Change PR when the Blueprint is unclear, wrong, or missing something.
+- Work blocked by that gap waits; other work continues.
+- After the User merges it, the PO Agent re-checks the planned Stories and updates the ones it affects (FR-5 rules apply).
+
+## 5. Non-Goals (Explicit)
+
+- The Factory does not create the Blueprint. Planning stays with the User and BMAD-METHOD.
+- The Factory does not deploy to production and does not merge into `main`.
+- The Factory does not plan the User's personal work.
+- The Factory never changes Protected Files without a User merge.
+- Not a "dark factory": human gates at split approval, Escalations, Silver PR reviews, Release testing and Proposals stay.
+- Not a multi-user or team product in v1.
+- No custom web UI; GitHub and Claude Code are the only surfaces.
+- No own project-management or document format; BMAD-METHOD provides them.
+
+## 6. MVP Scope
+
+### 6.1 In Scope
+- BMAD-METHOD documents, Ticket Tree, build per Story, Leader as orchestrator (FR-29 – FR-31).
+- Start, pause, resume, status from Claude Code (FR-1 – FR-3).
+- PO Agent split with read-back, User approval, Progress Board sync (FR-4 – FR-6).
+- Lab loop with one or two Labs, Leader health check, Leader and Supervisor restart and handover per Epic (FR-35), Supervisor review, five-cycle cap, merge to Staging Branch, PR Grade before merge, Readiness Grade after every merge (FR-7 – FR-12, FR-27, FR-32, FR-33).
+- Release report and feedback loop (FR-13, FR-14).
+- Communication model, help ladder, Inbox, shared priorities and terms (FR-15 – FR-20, FR-28, FR-34).
+- Diaries, Wikis and the final save before shutdown (FR-21, FR-22, FR-36).
+- Daily Administrator review, interviews, Proposals, Blueprint Change PRs (FR-23 – FR-26).
+
+### 6.2 Out of Scope for MVP
+- More than two Labs at once: added after the first Feature passes the User's test, up to the User's maximum (default 5).
+- Support for harnesses other than Claude Code (e.g. Codex): v2.
+
+## 7. Success Metrics
+
+**Primary**
+- **SM-1: User interruptions** — Escalations (decisions and rescues) and Silver PR review requests per week. Release reports, split approvals and Proposal PRs are planned User work and are counted in SM-7 and SM-9, not here. Target: ≤ 10 per week after the first Feature. Validates FR-15 – FR-17.
+- **SM-2: Blueprint accuracy** — At Release testing, the App Validator runs every Story acceptance criterion and Holdout Scenario of the Feature on the Staging Branch. SM-2 = passed ÷ total. Target: ≥ 90 %. Validates FR-4, FR-8, FR-9.
+- **SM-3: Product quality** — Issues the User files per Release, plus defects or reverts found within 14 days after merge. Target: falling Feature over Feature. Validates FR-8, FR-9, FR-14.
+- **SM-4: Hands-off merges** — Share of merged PRs graded Gold, so they merged with no User action. Target: ≥ 80 %. Validates FR-8 – FR-12, FR-33.
+
+**Secondary**
+- **SM-5: First-pass approval** — Share of PRs the Supervisor approves with no Review Cycle; share that hits the five-cycle cap. Validates FR-9 – FR-11.
+- **SM-6: Cost per merged PR** — Tokens per merged PR, per Role. Validates FR-3.
+- **SM-7: Proposal impact** — Proposals opened and merged per week, and the metric change after each. Validates FR-23 – FR-25.
+- **SM-8: Holdout pass rate** — Share of Holdout Scenario runs that pass at PR time. Validates FR-8, FR-9.
+- **SM-9: Planned User work** — Release reports and split approvals per week. Read with SM-1. Validates FR-5, FR-13.
+- **SM-10: Merges that keep Gold** — Share of merges to the Staging Branch after which the Readiness Grade stays Gold; time from a drop to the fix. Validates FR-32.
+
+**Counter-metrics (do not optimize)**
+- **SM-C1: PR count and speed** — More PRs or faster PRs are not success; they can hide lower quality. Counterbalances SM-4.
+- **SM-C2: Zero Escalations** — Never asking the User can mean the Factory guesses. Counterbalances SM-1.
+- **SM-C3: Supervisor approval rate alone** — A soft Supervisor raises it. Read with SM-2 and SM-3. Counterbalances SM-5.
+
+## 8. Cross-Cutting Requirements
+
+- **NFR-1 Traceability:** Every decision can be traced from a Story to the Channel, PR or issue where it was made, and to the Blueprint section behind it.
+- **NFR-2 Safety:** No Agent writes to `main` or to secrets. Protected Files (see §3) change only through a PR the User merges, such as a Proposal (FR-25) or a Blueprint Change PR (FR-26). Tool permissions and hooks enforce this, not only instructions. Agents use the User's local tools only inside the project repo.
+- **NFR-3 Cost:** The User sets a daily money or token budget. The amount is a setting with no default; the Factory does not start until it is set. At 90 % of it, the Factory starts no new Story and tells the User. At 100 %, running Stories finish their current loop step and the Factory waits for the next day or the User.
+- **NFR-4 Recoverability:** All state lives in files and GitHub; any Agent session can restart and continue. All of `.factory/` is committed to git. Files that grow too big roll over into an archive; nothing in `.factory/` is ever deleted.
+- **NFR-5 Maintainability:** The Supervisor checks simplicity and maintainability, not only correctness, because agents are trained to pass tests, not to keep code healthy.
+- **NFR-6 Clear thinking:** Every Agent says what it understood before it acts and records why it chose its approach (FR-5, FR-8, FR-21). This carries the User's rules: "Express what you care about clearly" and "Clear thinking and embedded the clear thinking into the product".
+
+## 9. Open Questions
+
+Technical items for the architecture step (from intent `confirm-tech.md`):
+
+1. Decided (T2): all of `.factory/` is committed to git; files that grow too big roll over into an archive; nothing is ever deleted.
+2. Decided (T5): the Administrator is the Librarian of the Factory Wiki.
+3. Decided (T1, T2, T6, T8): a background runner runs each Role as its own Claude Code session in tmux; Factory state lives in `.factory/`; Holdout Scenarios stay in the repo behind a read hook; the Supervisor uses a different model from the Dev Agent. (See addendum N.)
+4. Decided (T3, T4, T7, T9–T12): see addendum N.
+5. Decided: the Factory starts on BMAD-METHOD v6.12.4 (stable) and moves to v7 when v7 leaves preview. Also decided: the PO Agent writes both `epics.md` and `stories.yaml`, and calls `github-sync` with a custom prompt that reads both. (See addendum M.)
+6. Decided: the maximum number of Labs is a User setting, default 5 (FR-7).
+7. Decided: the daily budget amount is a User setting (NFR-3).
+
+## 10. Assumptions Index
+
+- FR-8 — 3 failed loops, then Leader replans once, then rescue.
+- FR-19 — Channel entry fields.
+- FR-25 — Proposals checked on past cases before the User sees them.
+- FR-32 — Readiness Grade tier contents (adapted from the Port scorecard in V-ORG).
+- FR-35 — Handover Note contents for the Leader and the Supervisor.
+
+These items are decided, not assumed:
+
+- **Decided from intent answers (2026-10-29):** Feature = MVP or Epic; one Leader for the whole Factory; Lab = Dev Agent + App Validator; Review Cycle = Supervisor sends work back to the start of the loop; only Leader, Supervisor and Administrator ask the User; notify only for decisions and rescue; User approves every Proposal and every merged Proposal can be rolled back; Factory runs with Claude Code closed; App Validator runs Holdout Scenarios, Dev Agent never sees them, Supervisor sees results; PO Agent and Architect Agent reach the User only through Blueprint Change PRs.
+- **All remaining intent proposals accepted (intent C17):** targets, daily budget rule, split approval, v1 with one or two Labs, Staging Branch to `main` by the User, Escalation defaults, issue rules, Diary contents, Factory Wiki scope, interviews in a Channel.
+- **User OK'd (2026-10-29):** start check for CI and an Agent-usable app, Leader health check, lighter loop, lessons need evidence, Protected Files enforced by permissions and hooks, 24-hour default deadline.
+- **Framework:** The Factory runs on BMAD-METHOD for project management and documents.
