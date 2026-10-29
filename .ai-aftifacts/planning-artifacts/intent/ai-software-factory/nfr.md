@@ -1,0 +1,83 @@
+# AI Software Factory — Non-Functional Requirements
+
+Business intent: [intent.md](intent.md). Functional requirements: [fr.md](fr.md).
+
+Sources:
+- No repeated Definition of Done block exists; the sources are IDEA and CHAT, not stories.
+- Each row cites the source (IDEA section, CHAT C#) or the question (Q# / T#). Tags: **S** IDEA text, **D** CHAT decision, **P** proposal.
+
+## NFR-1 Product quality
+
+| ID | Requirement | Target | Source |
+| --- | --- | --- | --- |
+| NFR-1.1 | The product matches the Blueprint. | 90% or more (Q26) | D C3 |
+| NFR-1.2 | The product has high quality, "not like vibe coding". | Going down each feature (Q26) | D C3 |
+| NFR-1.3 | Clear thinking is built into the product: agents state what they understood before they build, and record why they chose an approach. | — | S (Best practices) |
+| NFR-1.4 | Reviews check that code is simple and easy to change, not only that tests pass. | — | P (V-SKILL, V-DARK) |
+
+## NFR-2 Protect the user's focus
+
+| ID | Requirement | Target | Source |
+| --- | --- | --- | --- |
+| NFR-2.1 | The factory asks the user only when documents and the team cannot answer. | — | S (Communication model) |
+| NFR-2.2 | The user is notified only when a decision or a rescue is needed. Status updates never notify. | No daily limit (Q17) | D Q17 |
+| NFR-2.3 | Rescue requests are fine but rare. | 10 or fewer interruptions a week (Q26) | D C3, P |
+
+## NFR-3 Clear communication
+
+| ID | Requirement | Source |
+| --- | --- | --- |
+| NFR-3.1 | Every text to the user is clear in under 30 seconds. Technical terms are fine; code is quoted inline, never referenced by file and line alone (C20). | S (Communication model) |
+| NFR-3.2 | Agents say clearly what they care about and what they understood; the user's stated priorities are written where all agents read them. | S (Best practices), P (V-SKILL) |
+| NFR-3.3 | Agents use the Blueprint's terms the same way everywhere. | P (V-SKILL) |
+
+## NFR-4 Access control and safety
+
+| ID | Requirement | Source |
+| --- | --- | --- |
+| NFR-4.1 | No agent merges into main. | D C8 |
+| NFR-4.2 | No agent changes the Blueprint directly; changes go by PR to the user. | D C10 |
+| NFR-4.3 | No agent changes factory rules, agent settings or skills without the user's merge. | D Q24 |
+| NFR-4.4 | The dev agent cannot read holdout scenarios. Only the app validator runs them; the supervisor sees the results. | D C11, D Q28, P (T6) |
+| NFR-4.5 | Only the leader, the supervisor and the administrator may ask the user. The PO and Architect agents reach the user only through Blueprint PRs. | S (Communication model), D Q15 |
+
+## NFR-5 Reliability
+
+| ID | Requirement | Source |
+| --- | --- | --- |
+| NFR-5.1 | After a stop or crash, the factory resumes with no story lost or done twice. | P (FR-1.2, T1) |
+| NFR-5.2 | A story waiting for the user does not stop other stories. | D Q11 |
+| NFR-5.3 | The factory stays inside a money or token budget the user sets. | D Q27 |
+
+## NFR-6 Auditability
+
+| ID | Requirement | Source |
+| --- | --- | --- |
+| NFR-6.1 | Every agent conversation is written to a channel file, a PR or a GitHub issue. | S (Communication model) |
+| NFR-6.2 | Every agent keeps a diary of journal and decisions. | S (Agent design) |
+| NFR-6.3 | Each lab and the factory keep a wiki of what was done, why, and which decisions were made. | S (Lab design, Factory design) |
+| NFR-6.4 | Any decision can be traced from a story to where it was made and to the Blueprint part behind it. | P |
+
+## NFR-7 Continuous improvement
+
+| ID | Requirement | Source |
+| --- | --- | --- |
+| NFR-7.1 | The factory gets better over time, from its own history. | S (Imagination), D C3 |
+| NFR-7.2 | The administrator reviews the factory every day. | D C9 |
+| NFR-7.3 | Each merged proposal is checked later against the measure it should improve. | P (V-HARNESS) |
+
+## NFR-8 Success measures
+
+| ID | Measure | Proposed target | Source |
+| --- | --- | --- | --- |
+| NFR-8.1 | User interruptions per week | 10 or fewer | D C13, D Q26 |
+| NFR-8.2 | Share of PRs merged to staging without user help | 80% or more | D C13, D Q26 |
+| NFR-8.3 | Holdout scenario pass rate | open | D C13 |
+| NFR-8.4 | Accuracy: share of acceptance criteria and holdout scenarios that pass in the release test | 90% or more | D C13, D Q26 |
+| NFR-8.5 | Quality: problems the user finds per release, plus defects found within 14 days after merge | Going down each feature | D C13, D Q26 |
+| NFR-8.6 | Do not chase: PR count or speed alone | — | P (RESEARCH) |
+
+## Open items
+
+- Business targets are set (Q26). The daily budget amount is a setting the user fills in (Q27). The maximum number of labs is a setting, default 5 (C36).
+- Technical items still open: runtime, state location, holdout storage ([confirm-tech.md](confirm-tech.md#still-open)).

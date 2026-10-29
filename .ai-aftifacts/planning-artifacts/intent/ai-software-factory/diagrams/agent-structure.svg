@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="940" viewBox="0 0 1200 940" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>AI Software Factory — agent structure</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrGrey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .title { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #475569; }
+      .panel { font-size: 16px; font-weight: 700; fill: #0f172a; }
+      .panelsub { font-size: 12px; fill: #64748b; }
+      .lbl { font-size: 11.5px; fill: #334155; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 1.5; }
+      .line { stroke: #334155; stroke-width: 1.6; fill: none; }
+      .badge { font-size: 11px; font-weight: 600; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="940" fill="#ffffff"/>
+
+  <!-- Top row: Blueprint, User, Holdout scenarios -->
+  <path d="M50,30 h250 l20,20 v60 h-270 z" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="66" y="62" class="title">Blueprint (BMAD-METHOD)</text>
+  <text x="66" y="82" class="sub">intent · PRD · spec · architecture ·</text>
+  <text x="66" y="98" class="sub">technical design</text>
+
+  <rect x="470" y="35" width="170" height="70" rx="35" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+  <text x="555" y="66" class="title" text-anchor="middle">User (TanNT)</text>
+  <text x="555" y="85" class="sub" text-anchor="middle">owns the Blueprint</text>
+
+  <path d="M720,30 h210 l20,20 v60 h-230 z" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
+  <text x="736" y="62" class="title">Holdout scenarios</text>
+  <text x="736" y="82" class="sub">hidden checks the user writes;</text>
+  <text x="736" y="98" class="sub">the dev agent never sees them</text>
+
+  <line x1="470" y1="70" x2="322" y2="70" class="line" marker-end="url(#arr)"/>
+  <text x="396" y="62" class="lbl" text-anchor="middle">makes</text>
+  <line x1="640" y1="70" x2="718" y2="70" class="line" marker-end="url(#arr)"/>
+  <text x="679" y="62" class="lbl" text-anchor="middle">writes</text>
+
+  <!-- User to GitHub -->
+  <path d="M555,105 V140 H1040 V168" class="line" style="stroke:#b45309" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="575" y="134" class="lbl" fill="#92400e">answers issues · merges or rejects PRs · tests staging · watches the board</text>
+
+  <!-- Factory panel -->
+  <rect x="20" y="170" width="825" height="750" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="40" y="198" class="panel">AI Software Factory</text>
+
+  <!-- GitHub panel -->
+  <rect x="905" y="170" width="275" height="750" rx="14" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="925" y="198" class="panel">GitHub</text>
+  <text x="925" y="216" class="panelsub">the only place the user and the factory meet</text>
+
+  <rect x="925" y="235" width="235" height="66" rx="8" class="box"/>
+  <text x="941" y="261" class="title">Issues for the user</text>
+  <text x="941" y="281" class="sub">questions · rescue · feature reports</text>
+
+  <rect x="925" y="325" width="235" height="66" rx="8" class="box"/>
+  <text x="941" y="351" class="title">PRs for the user</text>
+  <text x="941" y="371" class="sub">proposals · Blueprint changes</text>
+
+  <rect x="925" y="415" width="235" height="66" rx="8" class="box"/>
+  <text x="941" y="441" class="title">Progress board</text>
+  <text x="941" y="461" class="sub">epics and stories, live status</text>
+
+  <rect x="925" y="720" width="235" height="66" rx="8" class="box" stroke="#15803d"/>
+  <text x="941" y="746" class="title">Staging branch</text>
+  <text x="941" y="766" class="sub">user tests, then moves to main</text>
+
+  <!-- Legend -->
+  <text x="925" y="818" class="lbl" font-weight="700">Legend</text>
+  <rect x="925" y="828" width="88" height="18" rx="9" fill="#ffedd5"/>
+  <text x="969" y="841" class="badge" fill="#c2410c" text-anchor="middle">asks the user</text>
+  <text x="1020" y="841" class="lbl">opens issues for the user</text>
+  <rect x="925" y="852" width="88" height="18" rx="9" fill="#ede9fe"/>
+  <text x="969" y="865" class="badge" fill="#6d28d9" text-anchor="middle">PR for user</text>
+  <text x="1020" y="865" class="lbl">opens PRs the user merges</text>
+  <rect x="925" y="876" width="88" height="18" rx="9" fill="#e0f2fe"/>
+  <text x="969" y="889" class="badge" fill="#0369a1" text-anchor="middle">syncs board</text>
+  <text x="1020" y="889" class="lbl">github-sync</text>
+  <line x1="925" y1="908" x2="960" y2="908" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <text x="968" y="912" class="lbl">administrator interviews</text>
+
+  <!-- Administrator -->
+  <rect x="360" y="215" width="250" height="85" rx="10" class="box"/>
+  <text x="376" y="241" class="title">Administrator</text>
+  <text x="376" y="259" class="sub">daily review · interviews · research</text>
+  <rect x="376" y="270" width="88" height="18" rx="9" fill="#ffedd5"/>
+  <text x="420" y="283" class="badge" fill="#c2410c" text-anchor="middle">asks the user</text>
+  <rect x="470" y="270" width="80" height="18" rx="9" fill="#ede9fe"/>
+  <text x="510" y="283" class="badge" fill="#6d28d9" text-anchor="middle">PR for user</text>
+
+  <!-- Planning group -->
+  <rect x="40" y="310" width="270" height="250" rx="12" fill="#ffffff" fill-opacity="0.6" stroke="#64748b" stroke-dasharray="6 4"/>
+  <text x="56" y="332" class="lbl" font-weight="700">Planning</text>
+
+  <rect x="60" y="345" width="230" height="85" rx="10" class="box"/>
+  <text x="76" y="371" class="title">PO agent</text>
+  <text x="76" y="389" class="sub">epics.md + stories.yaml</text>
+  <rect x="76" y="400" width="80" height="18" rx="9" fill="#ede9fe"/>
+  <text x="116" y="413" class="badge" fill="#6d28d9" text-anchor="middle">PR for user</text>
+  <rect x="162" y="400" width="80" height="18" rx="9" fill="#e0f2fe"/>
+  <text x="202" y="413" class="badge" fill="#0369a1" text-anchor="middle">syncs board</text>
+
+  <rect x="60" y="455" width="230" height="85" rx="10" class="box"/>
+  <text x="76" y="481" class="title">Architect agent</text>
+  <text x="76" y="499" class="sub">answers design questions</text>
+  <rect x="76" y="510" width="80" height="18" rx="9" fill="#ede9fe"/>
+  <text x="116" y="523" class="badge" fill="#6d28d9" text-anchor="middle">PR for user</text>
+
+  <!-- Supervisor -->
+  <rect x="630" y="330" width="200" height="85" rx="10" class="box"/>
+  <text x="646" y="356" class="title">Supervisor</text>
+  <text x="646" y="374" class="sub">reviews every PR</text>
+  <rect x="646" y="385" width="88" height="18" rx="9" fill="#ffedd5"/>
+  <text x="690" y="398" class="badge" fill="#c2410c" text-anchor="middle">asks the user</text>
+
+  <!-- Leader -->
+  <rect x="380" y="470" width="230" height="85" rx="10" class="box"/>
+  <text x="396" y="496" class="title">Leader (one)</text>
+  <text x="396" y="514" class="sub">runs all labs · health check</text>
+  <rect x="396" y="525" width="88" height="18" rx="9" fill="#ffedd5"/>
+  <text x="440" y="538" class="badge" fill="#c2410c" text-anchor="middle">asks the user</text>
+
+  <!-- Labs -->
+  <rect x="60" y="630" width="760" height="270" rx="12" fill="#ffffff" fill-opacity="0.6" stroke="#64748b" stroke-dasharray="6 4"/>
+  <text x="76" y="652" class="lbl" font-weight="700">Labs (1–2 in v1) · one story per lab</text>
+
+  <rect x="80" y="665" width="350" height="220" rx="10" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="96" y="685" class="lbl" font-weight="700">Lab 1</text>
+  <rect x="100" y="695" width="310" height="70" rx="10" class="box"/>
+  <text x="116" y="721" class="title">Dev agent</text>
+  <text x="116" y="740" class="sub">bmad-build-auto · the only code writer</text>
+  <rect x="100" y="795" width="310" height="70" rx="10" class="box"/>
+  <text x="116" y="821" class="title">App validator</text>
+  <text x="116" y="840" class="sub">uses the app like a user · runs holdouts</text>
+  <line x1="255" y1="767" x2="255" y2="793" class="line" marker-start="url(#arr)" marker-end="url(#arr)"/>
+
+  <rect x="450" y="665" width="350" height="220" rx="10" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="466" y="685" class="lbl" font-weight="700">Lab 2</text>
+  <rect x="470" y="695" width="310" height="70" rx="10" class="box"/>
+  <text x="486" y="721" class="title">Dev agent</text>
+  <text x="486" y="740" class="sub">bmad-build-auto · the only code writer</text>
+  <rect x="470" y="795" width="310" height="70" rx="10" class="box"/>
+  <text x="486" y="821" class="title">App validator</text>
+  <text x="486" y="840" class="sub">uses the app like a user · runs holdouts</text>
+  <line x1="625" y1="767" x2="625" y2="793" class="line" marker-start="url(#arr)" marker-end="url(#arr)"/>
+
+  <!-- Work flow arrows -->
+  <line x1="230" y1="110" x2="230" y2="308" class="line" marker-end="url(#arr)"/>
+  <text x="238" y="160" class="lbl">read</text>
+
+  <line x1="310" y1="512" x2="378" y2="512" class="line" marker-end="url(#arr)"/>
+  <text x="344" y="498" class="lbl" text-anchor="middle">stories</text>
+  <text x="344" y="530" class="lbl" text-anchor="middle">in order</text>
+
+  <line x1="495" y1="555" x2="495" y2="628" class="line" marker-end="url(#arr)"/>
+  <text x="503" y="597" class="lbl">assigns one story</text>
+
+  <line x1="800" y1="630" x2="800" y2="417" class="line" marker-end="url(#arr)"/>
+  <text x="792" y="560" class="lbl" text-anchor="end">PR +</text>
+  <text x="792" y="574" class="lbl" text-anchor="end">holdout results</text>
+
+  <path d="M680,415 V512 H612" class="line" style="stroke:#b91c1c" marker-end="url(#arrRed)"/>
+  <text x="688" y="462" class="lbl" fill="#b91c1c">send back</text>
+  <text x="688" y="476" class="lbl" fill="#b91c1c">max 5 cycles,</text>
+  <text x="688" y="490" class="lbl" fill="#b91c1c">then rescue</text>
+
+  <path d="M830,372 H885 V753 H923" class="line" style="stroke:#15803d" stroke-width="2" marker-end="url(#arrGreen)"/>
+  <text x="878" y="600" class="lbl" fill="#15803d" transform="rotate(-90 878 600)" text-anchor="middle">approve + merge</text>
+
+  <path d="M860,110 V860 H822" class="line" style="stroke:#b91c1c" stroke-dasharray="2 0" marker-end="url(#arrRed)"/>
+  <text x="854" y="250" class="lbl" fill="#b91c1c" transform="rotate(-90 854 250)" text-anchor="middle">to app validators only</text>
+
+  <!-- Administrator interviews (dashed) -->
+  <path d="M610,255 H730 V328" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
+  <path d="M495,300 V468" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
+  <path d="M360,255 H275 V308" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
+  <text x="620" y="248" class="lbl" fill="#64748b">interviews</text>
+</svg>
