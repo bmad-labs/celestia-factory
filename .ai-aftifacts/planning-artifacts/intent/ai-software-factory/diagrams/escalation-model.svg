@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="840" viewBox="0 0 1200 840" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <title>AI Software Factory — escalation model (help ladder)</title>
+  <title>Celestia Factory — escalation model (help ladder)</title>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/>
@@ -34,35 +34,35 @@
 
   <!-- Step 2 -->
   <rect x="60" y="230" width="480" height="70" rx="10" class="box"/>
-  <text x="80" y="258" class="title">2 · Ask the Lab</text>
-  <text x="80" y="280" class="sub">post a Help Request in the Lab general Channel · the lab teammate helps</text>
+  <text x="80" y="258" class="title">2 · Ask the Domain (Lab)</text>
+  <text x="80" y="280" class="sub">post a Help Request in the Domain general Channel · e.g. Albedo ↔ Sucrose</text>
   <rect x="470" y="244" width="56" height="20" rx="10" fill="#fef3c7"/>
   <text x="498" y="258" class="time" text-anchor="middle">5 min</text>
 
   <!-- Step 3 -->
   <rect x="60" y="350" width="480" height="70" rx="10" class="box"/>
-  <text x="80" y="378" class="title">3 · Ask the Leader</text>
-  <text x="80" y="400" class="sub">the Leader answers, replans, or decides</text>
+  <text x="80" y="378" class="title">3 · Ask the Domain Keeper (Leader)</text>
+  <text x="80" y="400" class="sub">the Domain Keeper answers, replans, or decides</text>
   <rect x="470" y="364" width="56" height="20" rx="10" fill="#fef3c7"/>
   <text x="498" y="378" class="time" text-anchor="middle">5 min</text>
 
   <!-- Step 4 -->
   <rect x="60" y="470" width="480" height="120" rx="10" class="box"/>
-  <text x="80" y="496" class="title">4 · The Leader escalates to a higher Agent</text>
+  <text x="80" y="496" class="title">4 · The Domain Keeper escalates</text>
   <rect x="470" y="484" width="56" height="20" rx="10" fill="#fef3c7"/>
   <text x="498" y="498" class="time" text-anchor="middle">5 min</text>
   <rect x="80" y="512" width="215" height="26" rx="6" class="chip"/>
-  <text x="92" y="530" class="txt"><tspan font-weight="700">PO agent</tspan> — scope</text>
+  <text x="92" y="530" class="txt"><tspan font-weight="700">Nahida</tspan> (PO) — scope</text>
   <rect x="305" y="512" width="215" height="26" rx="6" class="chip"/>
-  <text x="317" y="530" class="txt"><tspan font-weight="700">Architect agent</tspan> — design</text>
+  <text x="317" y="530" class="txt"><tspan font-weight="700">Zhongli</tspan> (Architect) — design</text>
   <rect x="80" y="546" width="215" height="26" rx="6" class="chip"/>
-  <text x="92" y="564" class="txt"><tspan font-weight="700">Supervisor</tspan> — review comments</text>
+  <text x="92" y="564" class="txt"><tspan font-weight="700">Neuvillette</tspan> — review comments</text>
   <rect x="305" y="546" width="215" height="26" rx="6" class="chip"/>
-  <text x="317" y="564" class="txt"><tspan font-weight="700">Administrator</tspan> — how it works</text>
+  <text x="317" y="564" class="txt"><tspan font-weight="700">Asmoday</tspan> — how it works</text>
 
   <!-- Step 5 -->
   <rect x="60" y="640" width="480" height="80" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
-  <text x="80" y="668" class="title">5 · The Leader asks the User</text>
+  <text x="80" y="668" class="title">5 · The Domain Keeper asks the Traveler</text>
   <text x="80" y="689" class="sub">GitHub issue · clear in 30 seconds · code quoted inline</text>
   <text x="80" y="706" class="sub">recommendation + default · 24-hour default deadline</text>
 
@@ -101,11 +101,11 @@
   <!-- Panel B: Where each agent starts -->
   <rect x="660" y="240" width="500" height="170" rx="12" class="panel"/>
   <text x="680" y="266" class="head">Where each Agent starts</text>
-  <text x="680" y="292" class="txt"><tspan font-weight="700">Dev agent, App validator</tspan> → step 2</text>
-  <text x="700" y="309" class="sub">Lab general Channel</text>
-  <text x="680" y="335" class="txt"><tspan font-weight="700">PO agent, Architect agent</tspan> → step 3</text>
+  <text x="680" y="292" class="txt"><tspan font-weight="700">Lab agents</tspan> (e.g. Albedo, Sucrose) → step 2</text>
+  <text x="700" y="309" class="sub">Domain general Channel</text>
+  <text x="680" y="335" class="txt"><tspan font-weight="700">Nahida, Zhongli</tspan> (PO, Architect) → step 3</text>
   <text x="700" y="352" class="sub">Factory general Channel; they reach the User only by Blueprint PRs</text>
-  <text x="680" y="378" class="txt"><tspan font-weight="700">Supervisor, Administrator</tspan> → may also ask the User directly</text>
+  <text x="680" y="378" class="txt"><tspan font-weight="700">Neuvillette, Asmoday</tspan> → may also ask the Traveler directly</text>
   <text x="700" y="395" class="sub">same Escalation rules as step 5</text>
 
   <!-- Panel C: When to ask for help -->
@@ -118,7 +118,7 @@
   <text x="920" y="480" class="txt">• a tool, access right or secret is missing</text>
   <text x="920" y="499" class="txt">• the budget is used up</text>
   <text x="920" y="518" class="txt">• a discussion is stuck</text>
-  <text x="680" y="575" class="sub">Leader ↔ Supervisor disagreement: up to 10 exchanges,</text>
+  <text x="680" y="575" class="sub">Domain Keeper ↔ Neuvillette disagreement: up to 10 exchanges,</text>
   <text x="680" y="592" class="sub">or earlier when more talk will not help → step 5</text>
 
   <!-- Panel D: Help Request -->

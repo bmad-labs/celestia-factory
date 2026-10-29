@@ -686,6 +686,42 @@ Source: CHAT A13 — "using .agents/skills/github-sync to sync epic, ticket, pro
 
 **Technical (T12):** when the board syncs. **Technical (T11):** how GitHub shows which agent did what.
 
+## F10 — Term settings
+
+### FR-10.1 Term sets
+
+Source: CHAT C38 — "The factory need to have term setting. That allow user to setting their term if they want. Also create a term version using professional name to be use in enterprise environment. Each lab need to have a name also, the member of the labs need to difference for each lab".
+
+- As the user
+- I want to choose the names the factory shows
+- So that I can use the Teyvat names at home and professional names at work
+
+**AC1 — Choose a term set** [D C38]
+- **Given** the factory has term sets
+- **When** the user picks one in the settings
+- **Then** agents, channels, reports and messages show the names from that term set
+
+**AC2 — Enterprise term set** [D C38]
+- **Given** the factory ships
+- **Then** it has a Teyvat term set and an Enterprise term set with professional names
+
+**AC3 — Own term set** [D C38]
+- **Given** the user wants other names
+- **Then** the user can create their own term set
+
+**AC4 — Named labs, different members** [D C38]
+- **Given** a term set
+- **Then** each lab has its own name
+- **And** no two labs share a member name
+
+**Decision (C39):** the leader generates the lab name and the member names each time it creates a lab, using a naming prompt stored in the term set. Generated names always differ.
+
+**Decision (C40):** the leader creates the labs with new names at the start of each epic, after its restart. A name is never reused in the same project; when the existing places and characters run out, the prompt invents new ones that fit the world of the term set.
+
+**AC5 — Names never break history** [P]
+- **Given** the user switches term sets
+- **Then** stored records keep using fixed agent ids, so only the shown names change
+
 ## Not built
 
 | Source | Title | Reason |
