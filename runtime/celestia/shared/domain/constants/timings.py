@@ -1,0 +1,34 @@
+from datetime import timedelta
+
+HELP_STEP_TIME_LIMIT = timedelta(minutes=5)
+ESCALATION_DEFAULT_DEADLINE = timedelta(hours=24)
+DISAGREEMENT_EXCHANGE_CAP = 10
+REVIEW_CYCLE_CAP = 5
+# After the loop cap a Story gets one replan, then a rescue.
+LAB_LOOP_CAP = 3
+LAB_REPLAN_CAP = 1
+HEALTH_DIGEST_INTERVAL = timedelta(minutes=15)
+PARKED_STORIES_PER_LAB = 2
+# Lab n serves its app on ports from LAB_PORT_BASE + LAB_PORT_STEP * n.
+LAB_PORT_BASE = 4000
+LAB_PORT_STEP = 100
+# A wall clock ahead of the monotonic clock by more than this means the Mac slept.
+SLEEP_GAP = timedelta(seconds=60)
+SHUTDOWN_GRACE = timedelta(seconds=10)
+SEND_KEYS_QUIET_TIME = timedelta(minutes=5)
+# Keeps the meter fresh during long subagent runs and idle time.
+STATUS_LINE_REFRESH_INTERVAL = timedelta(seconds=30)
+# Installation tokens live 1 h; renewing at 55 min leaves 5 min of margin.
+APP_TOKEN_RENEWAL_INTERVAL = timedelta(minutes=55)
+TRANSCRIPT_KEEP = timedelta(days=30)
+# `claude agents --json` takes about 0.19 s; a 5 s tick keeps a wake well inside the
+# 5-minute help clock.
+RUNNER_TICK_INTERVAL = timedelta(seconds=5)
+# Clocks run in minutes; a 60 s loop caps `factory/state` at one commit and push a minute.
+RUNNER_LOOP_INTERVAL = timedelta(seconds=60)
+# A diary, memory and Wiki Proposal save is a few tool calls.
+FINAL_SAVE_TIMEOUT = timedelta(seconds=180)
+# An unacked inbox item older than one tick, on an idle session, means its wake was lost.
+INBOX_REWAKE_AGE = RUNNER_TICK_INTERVAL
+# About 1 + Escalations + 2 x Silver PRs calls a minute, far under GitHub's 5,000 an hour.
+GITHUB_WATCH_INTERVAL = RUNNER_LOOP_INTERVAL

@@ -1,0 +1,42 @@
+from datetime import timedelta
+
+import pytest
+
+from celestia.shared.domain.constants import timings
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("HELP_STEP_TIME_LIMIT", timedelta(minutes=5)),
+        ("ESCALATION_DEFAULT_DEADLINE", timedelta(hours=24)),
+        ("DISAGREEMENT_EXCHANGE_CAP", 10),
+        ("REVIEW_CYCLE_CAP", 5),
+        ("LAB_LOOP_CAP", 3),
+        ("LAB_REPLAN_CAP", 1),
+        ("HEALTH_DIGEST_INTERVAL", timedelta(minutes=15)),
+        ("PARKED_STORIES_PER_LAB", 2),
+        ("LAB_PORT_BASE", 4000),
+        ("LAB_PORT_STEP", 100),
+        ("SLEEP_GAP", timedelta(seconds=60)),
+        ("SHUTDOWN_GRACE", timedelta(seconds=10)),
+        ("SEND_KEYS_QUIET_TIME", timedelta(minutes=5)),
+        ("STATUS_LINE_REFRESH_INTERVAL", timedelta(seconds=30)),
+        ("APP_TOKEN_RENEWAL_INTERVAL", timedelta(minutes=55)),
+        ("TRANSCRIPT_KEEP", timedelta(days=30)),
+        ("RUNNER_TICK_INTERVAL", timedelta(seconds=5)),
+        ("RUNNER_LOOP_INTERVAL", timedelta(seconds=60)),
+        ("FINAL_SAVE_TIMEOUT", timedelta(seconds=180)),
+        ("INBOX_REWAKE_AGE", timedelta(seconds=5)),
+        ("GITHUB_WATCH_INTERVAL", timedelta(seconds=60)),
+    ],
+)
+def test_should_hold_configuration_value_when_constant_is_read(name, expected):
+    # Arrange
+    target = timings
+
+    # Act
+    result = getattr(target, name)
+
+    # Assert
+    assert result == expected

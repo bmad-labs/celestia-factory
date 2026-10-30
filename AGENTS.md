@@ -3,7 +3,7 @@
 
 ## celestia-factory
 
-Celestia Factory: an AI software factory that turns a BMAD-METHOD Blueprint into reviewed, merged code. Planning is complete; no Factory code exists yet. Decided stack: Python 3.14 run with `uv`, Node 26 for the installer only, BMAD-METHOD 6.12.4, Claude Code pinned at 2.1.308. Planning lives in `.ai-aftifacts/planning-artifacts/`; the build plan is `epics.md` there.
+Celestia Factory: an AI software factory that turns a BMAD-METHOD Blueprint into reviewed, merged code. Decided stack: Python 3.14 run with `uv`, Node 26 for the installer only, BMAD-METHOD 6.12.4, Claude Code pinned at 2.1.308. Planning lives in `.ai-aftifacts/planning-artifacts/`; the build plan is `epics.md` there.
 
 ## Policy
 
@@ -21,7 +21,9 @@ Celestia Factory: an AI software factory that turns a BMAD-METHOD Blueprint into
 
 ## Running and verifying
 
-- TODO: no build or test commands exist yet. Apps run as `uv run --no-project <runtime>/celestia/apps/<app>.py` with PEP 723 inline dependencies (design decision). Replace this line with the real test and lint commands once Story 1.1 lands.
+- Test: `uv run --no-project --with pytest pytest` from the repo root. Config in `pyproject.toml`; Python 3.14 from `.python-version`.
+- Format and lint: `uv run --no-project --with ruff ruff format --check`, then `uv run --no-project --with ruff ruff check`.
+- Apps run as `uv run --no-project runtime/celestia/apps/<app>.py` with PEP 723 inline dependencies. Example: `uv run --no-project runtime/celestia/apps/cli_app.py install-check`.
 - Design package checks: run from the `designs/` folder, commands in `designs/tools/README.md`.
 
 ## Conventions that differ from defaults
@@ -233,7 +235,11 @@ Code is written for the standards, never compressed:
 
 ### Commands
 
-No test or lint commands exist yet. See "Running and verifying" above. Story 1.1 sets them; then run them after any implementation or bug fix, in the order the Story fixes.
+Run these after any implementation or bug fix, in this order:
+
+1. `uv run --no-project --with ruff ruff format --check`
+2. `uv run --no-project --with ruff ruff check`
+3. `uv run --no-project --with pytest pytest`
 
 ## 10. Smell Check
 
@@ -284,7 +290,7 @@ Message Chains · Dead Code · Speculative Generality
 
 ## 12. Repo Structure
 
-Today the repo holds planning only. Story 1.1 creates the code tree.
+The repo holds the planning artifacts and the Factory code tree. Story 1.1 created the tree; later Stories fill it.
 
 ```
 .ai-aftifacts/
@@ -308,17 +314,62 @@ AGENTS.md                       This file — agent guidelines
 README.md                       Project overview
 ```
 
-Planned code tree (Story 1.1, full tree in `designs/01-project-structure/README.md`):
+Code tree. Source: `designs/01-project-structure/README.md` (tree, Processes, Module map) and `modules.md`. Folders marked *planned* do not exist yet; the Story named in `epics.md` creates them.
 
 ```
-package.json, installer/        Node 26 installer: npx celestia-factory install
-runtime/celestia/               The one Python 3.14 package: modules/, shared/, utils/, apps/
-runtime/{settings,sandbox,config}/
-skills/                         User skill `factory` + 7 Role skills
-bmad-custom/                    → _bmad/custom/ in the product repo
-workflows/                      → .github/workflows/ in the product repo
-tests/{e2e,smoke}/
+package.json                     npm package celestia-factory; bin → installer (Story 1.2)
+installer/                       Node 26: npx celestia-factory install; checks tools, copies files (Story 1.2)
+pyproject.toml, .python-version  pytest and ruff config; Python 3.14
+runtime/                         → <product>/.factory-runtime/ (Protected)
+  VERSION
+  celestia/                      The one Python package. Clean Architecture + Modular (D18)
+    modules/<module>/            Business modules (planned). One folder each:
+      usecases/                    one class per use case; __init__.py exports USE_CASES
+      commands/handlers/           commands this module handles; __init__.py exports COMMAND_HANDLERS
+      events/handlers/             in-process events; __init__.py exports EVENT_HANDLERS
+      models/{requests,responses,presenters}/
+      <module>_controller.py       ONE controller: every transport entry of the module
+      <module>_module.py           registration of controller and lists
+      Runner modules: control, sessions, clocks, metering, delivery, publishing, observing,
+                      memory, knowledge, talk, help, story, github_writes, reading
+      Hook module:    guarding
+    shared/
+      domain/                    Standard library only: no subprocess, HTTP or file I/O (import test guards it)
+        entities/                Story, Run, Session, Lab, HelpRequest, Escalation, Verdict, Grade, Record
+        types/                   Value objects: AgentId, StoryId, Sha, RequestId, Version, …
+        rules/                   Pure decisions: pr_grade, risk_flags, can_claim, protected_path, tool_check, …
+        repositories/            Repository interfaces (records, snapshots, registry, transcripts)
+        apis/                    Outside-call interfaces (GitHub, git, claude, tmux, macOS, runner, …)
+        enums/
+        constants/               Fixed timings and caps (timings.py), tool minimums (tools.py)
+      common/{models/seedwork,utils}/   Result, Record, Command and Event bases
+      bus/                       In-process CommandBus and EventBus
+      config/                    Config schema and typed config service (Story 1.3)
+      files/repositories/        JSONL and snapshot repository implementations (Story 1.4)
+      api/impl/                  API implementations: github, git, claude, tmux, keychain, …
+      transports/                Drivers into module controllers
+        rpc/                       Unix-socket JSON-RPC 2.0 server (Story 1.6)
+        timers/                    tick 5 s, loop 60 s, daily, token 55 min
+        hooks/                     hook stdin JSON → controller → stdout JSON or exit code
+        cli/                       celestia CLI commands; install_check.py today
+      logger/
+    utils/                       response.py (status, code, message, data), error_codes.py (CF<NNN>)
+    apps/                        One composition root per process
+      cli_app.py                   celestia CLI (install-check today); thin client of the runner socket
+      runner_app.py                runner under launchd (planned, Story 1.6)
+      hook_app.py                  Claude Code hooks (planned, Story 1.10)
+      statusline_app.py            status-line meter (planned, Story 1.15)
+  settings/                      --settings templates per Role (planned, Story 1.8)
+  sandbox/                       [POST-MVP] sandbox profiles; empty in the MVP
+  config/                        Defaults: factory.toml, quality.toml, profiles/, term-sets/ (Story 1.2)
+skills/                          → <product>/.claude/skills/: factory + 7 factory-<role> skills (planned)
+bmad-custom/                     → <product>/_bmad/custom/: bmad-build-auto.toml, bmad-retrospective.toml (planned)
+workflows/                       → <product>/.github/workflows/: factory-quality.yml (planned)
+tests/e2e/                       End-to-end tests against a scratch repo (planned)
+tests/smoke/                     Wake, guard and upgrade smoke tests (planned)
 ```
+
+Unit tests sit beside their subject as `test_<name>.py`. Runtime layout on the User's Mac (`~/.celestia/<repo>/`): `designs/01-project-structure/README.md` "Layout on the User's Mac".
 
 ## 13. Skill Catalog
 
