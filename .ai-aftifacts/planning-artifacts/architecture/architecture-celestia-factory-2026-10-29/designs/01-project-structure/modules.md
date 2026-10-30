@@ -187,6 +187,7 @@ What the runner pushes on its own schedule.
 | --- | --- | --- | --- |
 | `CommitStateUseCase` | timer `loop` | Checks each diff against the runner's own write journal and the class rules; moves refused changes to `archive/rejected/`; commits and pushes `factory/state` (AD-5) | `PublishResponse` |
 | `RenewAppTokenUseCase` | timer `token`, a `401` | Mints an installation token with the key from the keychain; writes `secrets/app-token` | `PublishResponse` |
+| `PrepareStateUseCase` | runner start | Clones the repo to `gate/` when absent; excludes `*.tmp`; prunes stale worktrees; checks out `factory/state` in `gate/state/` (local branch, else from `origin`, else a new parentless branch) | `PublishResponse` |
 
 ### Commands owned (handled here)
 

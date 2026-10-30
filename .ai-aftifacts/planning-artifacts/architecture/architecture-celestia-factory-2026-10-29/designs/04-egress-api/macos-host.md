@@ -43,7 +43,7 @@ that looks like a secret name, and passes the result to every Agent window. A mi
 | Board PAT | `security find-generic-password -s celestia.<repo>.board-pat -a <login> -w` | board writes, only if R68 needs it | runner only |
 | App env values | `security find-generic-password -s celestia.<repo>.app-env -a <key> -w` | `DispatchStoryUseCase` (app start) | written to `secrets/` for the app under test only |
 
-A missing item refuses the start with `CF604` naming it.
+A missing item refuses the start with `CF604` naming it; so does an item that cannot be read (locked keychain, no user to answer its prompt), with the reason. A `-w` answer in hex is decoded only when it holds `-----BEGIN`.
 
 ## Power and processes
 
