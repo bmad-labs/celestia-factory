@@ -58,6 +58,7 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `lab_name_free` | generated names + `labs.jsonl` history → bool | FR-37 |
 | `runner_wrote` | changed state-worktree path, write journal → bool (`.factory/<p>`, `.factory/<p>.tmp`, `.factory/archive/<p minus suffix>/<time><suffix of p>` for a journaled `<p>`; and `.factory/archive/rejected/**`) | AD-5 |
 | `bind_caller` | peer pid chain, registered sessions → nearest session's `Caller`, the User, or none for an empty chain | AD-2 |
+| `blueprint_parts` | file paths under the Blueprint folder → required parts missing (`CF604`), optional parts missing (one warning). A part is present when one path matches one glob: intent `intent/**`; PRD `prds/**`; architecture `architecture/**`; technical design `design/**` or `architecture/**/designs/**`; spec `**/SPEC.md` (optional); Holdout Scenarios `holdouts/**` (optional) | FR-1, AD-9 |
 
 ## Repository interfaces (`repositories/`)
 
@@ -73,6 +74,8 @@ Implemented in `shared/files/repositories/`; wired by the process app (guide §1
 | `TranscriptRepository` | `ClaudeTranscriptRepository` | `slice(session_id, windows) -> entries` (AD-5) |
 | `WriteJournal` | `FileWriteJournal` (`registry/write-journal.txt`) | `note(path)` before each store write, `paths()`, `clear()` after a commit. `JsonlRecordRepository` and `JsonSnapshotRepository` take it |
 | `RejectedChangeRepository` | `RejectedChangeFileRepository` | `keep(path, now) -> str`: moves a stray file to `.factory/archive/rejected/<time>/<path>` |
+| `BlueprintRepository` | `FileBlueprintRepository` | `files(blueprint) -> list[str] \| None`: every file below the folder, relative with `/`; None when it is not a folder. Names only; skips hidden entries and `node_modules/`; never writes |
+| `ConfigRepository` | `TomlConfigRepository` (`shared/config/`) | `load() -> Config`: reads every config file again; `CF604` empty required setting, `CF608` any other problem |
 
 ## API interfaces (`apis/`)
 
@@ -81,9 +84,9 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | Interface | Implementation | Main methods (signatures only) |
 | --- | --- | --- |
 | `GitHubApi` | `GitHubGhApi` (`gh` subprocess; token mint by one HTTPS call) | `open_pr(...)`, `post_review(pr, sha, findings)`, `comment(...)`, `open_issue(...)`, `close_issue(n)`, `merge(pr, sha, subject)`, `post_check(sha, name, conclusion)`, `board_set(item, fields)`, `find_by_key(key)` |
-| `GitApi` | `GitCliApi` | `is_repository(path)`, `remote_url(path) -> str \| None`, `clone(url, path, token)`, `fetch(path, token)`, `ref_sha(path, ref)`, `create_root_branch(path, branch, message, author)`, `worktree_prune(path)`, `exclude(path, pattern)`, `worktree_add(path, worktree, branch, start)`, `worktree_remove(path)`, `status(path) -> list[FileChange]`, `restore(path, file)`, `commit_all(path, message, author)`, `commit(path, message, trailers)`, `push(path, branch, token)`, `rebase(path, onto, author)`, `head(path)`, `diff(base, head)` |
+| `GitApi` | `GitCliApi` | `is_repository(path)`, `remote_url(path) -> str \| None`, `clone(url, path, token)`, `clone_local(source, path, url)`, `fetch(path, token)`, `ref_sha(path, ref)`, `create_root_branch(path, branch, message, author)`, `worktree_prune(path)`, `exclude(path, pattern)`, `worktree_add(path, worktree, branch, start)`, `worktree_add_detached(path, worktree, ref)`, `reset_hard(path, ref)`, `merge(path, ref, author) -> list[str]` (conflicting paths after an abort; empty when merged), `worktree_remove(path)`, `status(path) -> list[FileChange]`, `restore(path, file)`, `commit_all(path, message, author)`, `commit(path, message, trailers)`, `push(path, branch, token)`, `rebase(path, onto, author)`, `head(path)`, `diff(base, head)` |
 | `AppTokenApi` | `GitHubAppTokenApi` (keychain + one HTTPS mint) | `current()` (renews at 55 min), `renew()` (writes `secrets/app-token`, mode `0600`), `identity() -> AppIdentity` (cached in `registry/app-identity.json`, used when GitHub does not answer). Missing or unreadable keychain item: `CF604` naming it; key not an unencrypted RSA PEM: `CF608` |
-| `ClaudeCliApi` | `ClaudeCliProcessApi` | `launch_argv(profile, session) -> list[str]`, `agents() -> list[AgentStatus]`, `version() -> str` |
+| `ClaudeCliApi` | `ClaudeCliProcessApi` | `launch_argv(profile, session) -> list[str]`, `agents() -> list[AgentStatus]`, `binary(pin) -> str` (`~/.celestia/tools/claude/<pin>/claude`), `version(pin) -> str \| None` (first word of `--version`; None when missing, failed or past 10 s) |
 | `TmuxApi` | `TmuxCliApi` | `new_window(name, argv, env)`, `send_keys(window, line)`, `pane_state(window) -> PaneState`, `windows()` |
 | `MessagingApi` | `MessagingSocketApi` | `post_doorbell(socket_path, line) -> bool` (AD-12 step 1) |
 | `DoorbellApi` | `DoorbellFileApi` | `ring(agent_id, line)` (AD-12 step 2) |
@@ -93,6 +96,7 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | `SpoolApi` | `SpoolFileApi` | `append(report)`, `drain() -> list[report]` (D13) |
 | `ProcessTreeApi` | `MacosProcessTreeApi` | `ancestors(pid) -> list[pid]` (`ps -A -o pid=,ppid=`) — caller binding (AD-2). The JSON-RPC transport reads the peer pid itself (`LOCAL_PEERPID`) |
 | `LaunchdApi` | `MacosLaunchdApi` | `write_plist(job) -> path`, `restart(label, plist)` (bootout, wait up to 5 s until `launchctl print` no longer finds the job, then bootstrap in `gui/<uid>`; `CF601` on a failed or hung `launchctl`) — `celestia start` only |
+| `FilePermissionsApi` | `PosixFilePermissionsApi` | `set_read_only(folder, read_only)`: clears the write bits of every file below the folder, or gives the owner write back; folders keep theirs; symbolic links skipped — the read-only `staging/` worktree (AD-8) |
 | `ClockApi` | `SystemClockApi` | `now()`, `monotonic()`, `awake_since(t) -> AwakeDuration` (skips `runner.sleep` intervals) |
 
 ## Enums (`enums/`)

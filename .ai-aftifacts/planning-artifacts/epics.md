@@ -487,7 +487,7 @@ So that it never starts half-ready on my Blueprint.
 
 **Given** all checks pass
 **Then** the runner creates the work clone `~/.celestia/<repo>/work/` with a read-only `staging/` worktree at `staging` HEAD (creating `staging` from `main` when absent) and one worktree per shared Role (`po/`, `architect/`, `delivery-manager/`, `review-lead/`, `operations-director/`)
-**And** it merges `main` into `staging` (`SyncStagingCommand`); on a conflict it aborts the merge and refuses the start with a plain message
+**And** it merges `main` into `staging` (`SyncStagingCommand`); on a conflict it aborts the merge and refuses the start with `CF609` and a plain message
 **And** it never touches the User's own checkout
 
 ### Story 1.8: Launch Agent sessions in tmux with their Profiles

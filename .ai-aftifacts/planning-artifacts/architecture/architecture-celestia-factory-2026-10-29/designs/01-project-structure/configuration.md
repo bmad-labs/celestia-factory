@@ -91,6 +91,8 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Status-line refresh | 30 s | AD-13: updates during long subagent runs and idle time |
 | App token renewal | 55 min | AD-14: tokens live 1 h |
 | git command timeout | 120 s | `04-egress-api/git.md`; a hung call counts as `CF501` |
+| `claude --version` timeout | 10 s | `[ASSUMPTION]`: the first run after an install can wait for the macOS Gatekeeper scan; a timeout gives `CF605` |
+| `celestia start` answer wait | 12 min (6 × git command timeout) | `control.start` runs at most six network git calls before it answers (gate clone, gate fetch, `staging` push, one fetch and push again after a rejected push, work fetch), each ended by the 120 s git timeout; local git commands take seconds. Other commands keep the 30 s answer wait |
 | GitHub call timeout | 30 s | `04-egress-api/github.md`; `gh` commands and the token mint |
 | Transcript keep | 30 days (`cleanupPeriodDays`) | AD-1 |
 | Runner tick | 5 s | D16 `[ASSUMPTION]`: `claude agents --json` takes about 0.19 s (R28); 5 s keeps a wake under the 5-min help clock with room |
