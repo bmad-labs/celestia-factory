@@ -31,3 +31,17 @@ def test_should_report_socket_path_does_not_fit_when_home_is_longer_than_the_uni
 
     # Assert
     assert result == [True, False]
+
+
+def test_should_place_work_and_claude_tools_paths_when_paths_are_read():
+    # Arrange
+    target = FactoryHome(Path("/Users/u/.celestia/acme-shop"))
+
+    # Act
+    result = (target.work, target.claude_tools)
+
+    # Assert
+    assert result == (
+        Path("/Users/u/.celestia/acme-shop/work"),
+        Path("/Users/u/.celestia/tools/claude"),
+    )

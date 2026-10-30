@@ -18,6 +18,13 @@ class GitApi(Protocol):
         """Clone without a checkout: the clone only holds worktrees."""
         ...
 
+    def clone_local(self, source: Path, path: Path, url: str) -> None:
+        """Clone the local repo `source` without a checkout, then point `origin` at `url`.
+
+        Objects come from the local disk, so only a fetch from `url` goes over the network.
+        """
+        ...
+
     def fetch(self, path: Path, token: str) -> None: ...
 
     def ref_sha(self, path: Path, ref: str) -> str | None:
@@ -38,6 +45,21 @@ class GitApi(Protocol):
 
     def worktree_add(self, path: Path, worktree: Path, branch: str, start: str | None) -> None:
         """Check out `branch` in `worktree`; with `start`, first create `branch` at `start`."""
+        ...
+
+    def worktree_add_detached(self, path: Path, worktree: Path, ref: str) -> None:
+        """Check out `ref` in `worktree` on a detached HEAD, so no branch moves with its commits."""
+        ...
+
+    def reset_hard(self, worktree: Path, ref: str) -> None:
+        """Move the worktree's HEAD, index and files to `ref`; a merge left half-done is dropped."""
+        ...
+
+    def merge(self, worktree: Path, ref: str, author: AppIdentity) -> list[str]:
+        """Merge `ref` into HEAD with the default message; return the conflicting paths, after an abort.
+
+        An empty list means the merge is done.
+        """
         ...
 
     def status(self, worktree: Path) -> list[FileChange]: ...

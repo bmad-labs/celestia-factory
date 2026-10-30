@@ -1,11 +1,21 @@
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
 from celestia.modules.control.control_controller import ControlController
+from celestia.modules.control.usecases.fakes import (
+    FakeBlueprints,
+    FakeBus,
+    FakeClaude,
+    FakeConfig,
+    FakePermissions,
+)
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
+from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -22,14 +32,33 @@ class FakeHealth:
         return self._problems
 
 
-def _controller(*problems):
-    health = FakeHealth(*problems)
-    return ControlController(StartFactoryUseCase(health), GetStatusUseCase(health))
+BLUEPRINT = ["intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md", "SPEC.md", "holdouts/h.md"]
 
 
-def test_should_answer_running_with_no_agent_when_status_is_asked():
+@pytest.fixture
+def controller(config):
+    def build(*problems):
+        health = FakeHealth(*problems)
+        start = StartFactoryUseCase(
+            FakeBlueprints({Path("/bp"): BLUEPRINT}),
+            FakeConfig(config),
+            FakeClaude(),
+            FakeBus(),
+            FakeGit(),
+            FakePermissions(),
+            FakeAppToken(),
+            "https://github.com/acme/shop.git",
+            FactoryHome(Path("/home")),
+            health,
+        )
+        return ControlController(start, GetStatusUseCase(health))
+
+    return build
+
+
+def test_should_answer_running_with_no_agent_when_status_is_asked(controller):
     # Arrange
-    target = _controller()
+    target = controller()
 
     # Act
     result = target.status(USER, {})
@@ -49,9 +78,9 @@ def test_should_answer_running_with_no_agent_when_status_is_asked():
     }
 
 
-def test_should_name_open_health_problems_when_status_is_asked():
+def test_should_name_open_health_problems_when_status_is_asked(controller):
     # Arrange
-    target = _controller(
+    target = controller(
         HealthProblem("config", "factory.toml: required settings are empty: budget_usd_per_day", SINCE)
     )
 
@@ -65,15 +94,15 @@ def test_should_name_open_health_problems_when_status_is_asked():
     )
 
 
-def test_should_name_blueprint_when_start_is_called():
+def test_should_name_blueprint_when_start_is_called(controller):
     # Arrange
-    target = _controller()
+    target = controller()
 
     # Act
-    result = target.start(USER, {"blueprint_path": ".ai-aftifacts/planning-artifacts"})
+    result = target.start(USER, {"blueprint_path": "/bp"})
 
     # Assert
-    assert result.data["summary"].startswith("Started on .ai-aftifacts/planning-artifacts.")
+    assert result.data["summary"].startswith("Started on /bp.")
 
 
 @pytest.mark.parametrize(
@@ -82,13 +111,14 @@ def test_should_name_blueprint_when_start_is_called():
         ("start", {}),
         ("start", {"blueprint_path": ""}),
         ("start", {"blueprint_path": 3}),
-        ("start", {"blueprint_path": "x", "extra": 1}),
+        ("start", {"blueprint_path": "/bp", "extra": 1}),
+        ("start", {"blueprint_path": "bp"}),
         ("status", {"extra": 1}),
     ],
 )
-def test_should_raise_cf101_when_params_do_not_match_the_schema(method, params):
+def test_should_raise_cf101_when_params_do_not_match_the_schema(controller, method, params):
     # Arrange
-    target = _controller()
+    target = controller()
 
     # Act
     act = lambda: getattr(target, method)(USER, params)

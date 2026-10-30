@@ -1,11 +1,11 @@
 import base64
-import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from celestia.shared.api.impl.git_cli_api import ISOLATED_ENVIRONMENT, GitCliApi
+from celestia.shared.api.impl.git_test_repos import make_origin, run_git
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.utils.error_codes import ErrorCode
@@ -213,24 +213,29 @@ def test_should_abort_and_raise_cf503_when_the_rebase_conflicts():
     ]
 
 
-def _git(*arguments, cwd=None):
-    environment = {**os.environ, **ISOLATED_ENVIRONMENT}
-    command = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", *arguments]
-    return subprocess.run(
-        command, cwd=cwd, env=environment, capture_output=True, text=True, check=True
-    ).stdout
+def test_should_abort_and_raise_cf999_when_the_merge_fails_with_no_conflict():
+    # Arrange
+    mock_run = FakeRun((128, "", "fatal: refusing to merge unrelated histories"), (0, "", ""), (128, "", ""))
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    act = lambda: target.merge(STATE, "origin/main", AUTHOR)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert "unrelated histories" in raised.value.message
+    assert [argv[-2:] for argv, _ in mock_run.calls] == [
+        ["--no-edit", "origin/main"],
+        ["--name-only", "--diff-filter=U"],
+        ["merge", "--abort"],
+    ]
 
 
 @pytest.fixture
 def origin(tmp_path):
-    """A local bare repo with one commit on `main`, standing in for GitHub."""
-    seed = tmp_path / "seed"
-    _git("init", "--quiet", "--initial-branch=main", str(seed))
-    (seed / "README.md").write_text("product\n")
-    _git("add", "README.md", cwd=seed)
-    _git("commit", "--quiet", "-m", "first", cwd=seed)
-    _git("clone", "--quiet", "--bare", str(seed), str(tmp_path / "origin.git"))
-    return tmp_path / "origin.git"
+    return make_origin(tmp_path)
 
 
 def test_should_start_a_parentless_empty_branch_in_a_worktree_when_no_state_branch_exists(tmp_path, origin):
@@ -246,7 +251,7 @@ def test_should_start_a_parentless_empty_branch_in_a_worktree_when_no_state_bran
     # Assert
     assert sorted(path.name for path in gate.iterdir()) == [".git", "state"]
     assert sorted(path.name for path in (gate / "state").iterdir()) == [".git"]
-    log = _git("log", "--format=%P|%T|%an <%ae>|%s", cwd=gate / "state")
+    log = run_git("log", "--format=%P|%T|%an <%ae>|%s", cwd=gate / "state")
     assert log == (
         "|4b825dc642cb6eb9a060e54bf8d69288fbee4904|"
         "celestia-factory[bot] <4242+celestia-factory[bot]@users.noreply.github.com>|factory state\n"
@@ -256,7 +261,7 @@ def test_should_start_a_parentless_empty_branch_in_a_worktree_when_no_state_bran
 
 def test_should_check_out_the_remote_branch_when_origin_has_factory_state(tmp_path, origin):
     # Arrange
-    _git("branch", "factory/state", "main", cwd=origin)
+    run_git("branch", "factory/state", "main", cwd=origin)
     gate = tmp_path / "gate"
     target = GitCliApi()
     target.clone(str(origin), gate, TOKEN)
@@ -315,7 +320,7 @@ def state(tmp_path, origin):
 def test_should_report_a_staged_new_file_as_untracked_when_status_runs(state):
     # Arrange
     (state / "new.json").write_text("{}\n")
-    _git("add", "new.json", cwd=state)
+    run_git("add", "new.json", cwd=state)
     target = GitCliApi()
 
     # Act
@@ -330,8 +335,8 @@ def test_should_replay_the_local_commit_as_the_bot_when_rebasing_onto_a_moved_or
     target = GitCliApi()
     (state / "theirs.json").write_text("{}\n")
     theirs = target.commit_all(state, "theirs", AUTHOR)
-    _git("update-ref", "refs/remotes/origin/factory/state", theirs, cwd=state)
-    _git("reset", "--quiet", "--hard", "HEAD~1", cwd=state)
+    run_git("update-ref", "refs/remotes/origin/factory/state", theirs, cwd=state)
+    run_git("reset", "--quiet", "--hard", "HEAD~1", cwd=state)
     (state / "ours.json").write_text("{}\n")
     target.commit_all(state, "ours", AUTHOR)
 
@@ -339,7 +344,7 @@ def test_should_replay_the_local_commit_as_the_bot_when_rebasing_onto_a_moved_or
     target.rebase(state, "origin/factory/state", AUTHOR)
 
     # Assert
-    log = _git("log", "--format=%s|%cn <%ce>", cwd=state).splitlines()
+    log = run_git("log", "--format=%s|%cn <%ce>", cwd=state).splitlines()
     assert log == [
         "ours|celestia-factory[bot] <4242+celestia-factory[bot]@users.noreply.github.com>",
         "theirs|celestia-factory[bot] <4242+celestia-factory[bot]@users.noreply.github.com>",
@@ -350,7 +355,7 @@ def test_should_replay_the_local_commit_as_the_bot_when_rebasing_onto_a_moved_or
 def test_should_return_origin_url_when_repo_has_a_remote(tmp_path, origin):
     # Arrange
     checkout = tmp_path / "checkout"
-    _git("clone", "--quiet", str(origin), str(checkout))
+    run_git("clone", "--quiet", str(origin), str(checkout))
     target = GitCliApi()
 
     # Act
@@ -369,3 +374,20 @@ def test_should_return_none_when_folder_has_no_origin(tmp_path):
 
     # Assert
     assert result is None
+
+
+def test_should_clone_from_the_local_repo_and_point_origin_at_github_when_cloning_locally(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    url = "https://github.com/acme/shop.git"
+
+    # Act
+    target.clone_local(gate, tmp_path / "work", url)
+
+    # Assert
+    assert target.remote_url(tmp_path / "work") == url
+    assert target.ref_sha(tmp_path / "work", "refs/remotes/origin/main") == target.ref_sha(
+        gate, "refs/heads/main"
+    )

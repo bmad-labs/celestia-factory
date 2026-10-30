@@ -7,12 +7,15 @@ import sys
 import threading
 import time
 from contextlib import ExitStack, contextmanager
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
+from celestia.apps import cli_app
 from celestia.apps.cli_app import main
 from celestia.apps.runner_app import OutsideCalls, build_runner
+from celestia.modules.control.usecases.fakes import FakeClaude
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -145,7 +148,7 @@ def running_runner():
         HOME,
         GitHubRepo("acme", "shop"),
         Path("no-config"),
-        OutsideCalls(FakeGit(), FakeProcessTree(), lambda config: FakeAppToken()),
+        OutsideCalls(FakeGit(), FakeProcessTree(), lambda config: FakeAppToken(), FakeClaude()),
     )
     loop = asyncio.new_event_loop()
     stop = asyncio.Event()
@@ -262,8 +265,9 @@ def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(prod
         exit_code = target(["start", "bp"], environment=ENVIRONMENT, launchd=launchd)
 
     # Assert
-    assert exit_code == 0
-    assert capsys.readouterr().out.startswith(f"Started on {product_checkout / 'bp'}. No Agent runs yet.")
+    # The runner got the start with an absolute path; `bp` does not exist, so it is not a folder.
+    assert exit_code == 2
+    assert capsys.readouterr().out == f"control.start: {product_checkout / 'bp'} is not a folder\n"
     assert launchd.restarted == ["dev.celestia.acme-shop.runner"]
     plist = plistlib.loads(
         (product_checkout / "LaunchAgents" / "dev.celestia.acme-shop.runner.plist").read_bytes()
@@ -285,3 +289,29 @@ def test_should_exit_two_with_cf101_when_status_runs_outside_a_github_checkout(t
     # Assert
     assert exit_code == 2
     assert json.loads(capsys.readouterr().out)["code"] == "CF101"
+
+
+def test_should_wait_the_start_answer_timeout_only_when_start_calls_the_runner(product_checkout, monkeypatch):
+    # Arrange
+    timeouts = {}
+
+    class RecordingRunner:
+        def __init__(self, socket_path, answer_timeout=None):
+            self.answer_timeout = answer_timeout
+
+        def is_running(self):
+            return True
+
+        def call(self, method, params):
+            timeouts[method] = self.answer_timeout
+            return {"status": "ok", "code": "CF000", "message": "Done", "data": {"summary": "ok"}}
+
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", RecordingRunner)
+    target = main
+
+    # Act
+    target(["status"], environment=ENVIRONMENT)
+    target(["start", "bp"], environment=ENVIRONMENT)
+
+    # Assert
+    assert timeouts == {"control.status": None, "control.start": timedelta(minutes=12)}

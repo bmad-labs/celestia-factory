@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from celestia.apps.runner_app import OutsideCalls, build_runner
+from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
+from celestia.modules.control.usecases.fakes import FakeClaude
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.config.fakes import install_config
@@ -24,17 +25,17 @@ class FakeProcessTree:
 
 
 def _outside(git=None):
-    return OutsideCalls(git or FakeGit(), FakeProcessTree(), lambda config: FakeAppToken())
+    return OutsideCalls(git or FakeGit(), FakeProcessTree(), lambda config: FakeAppToken(), FakeClaude())
 
 
-async def _status_while_serving(runner, home):
+async def _call_while_serving(runner, home, method="control.status", params=None):
     stop = asyncio.Event()
     serving = asyncio.create_task(runner.serve(stop))
     deadline = asyncio.get_running_loop().time() + 5
     while not home.socket.exists() and asyncio.get_running_loop().time() < deadline:
         await asyncio.sleep(0.01)
     assert home.socket.exists(), "the runner did not open its socket within 5 s"
-    result = await asyncio.to_thread(RunnerRpcApi(home.socket).call, "control.status", {})
+    result = await asyncio.to_thread(RunnerRpcApi(home.socket).call, method, params or {})
     mode = stat.S_IMODE(home.socket.stat().st_mode)
     stop.set()
     await serving
@@ -51,7 +52,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     target = build_runner(home, REPO, tmp_path / "no-config", _outside(git))
 
     # Act
-    result, mode = asyncio.run(_status_while_serving(target, home))
+    result, mode = asyncio.run(_call_while_serving(target, home))
 
     # Assert
     assert result["status"] == "ok"
@@ -133,3 +134,52 @@ def test_should_close_timer_problems_when_config_is_invalid_and_no_entry_runs(tm
 
     # Assert
     assert [problem.key for problem in health.problems()] == ["config"]
+
+
+def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start_finds_the_config_fixed(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    blueprint = tmp_path / "blueprint"
+    for part in ["intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md", "SPEC.md", "holdouts/h.md"]:
+        (blueprint / part).parent.mkdir(parents=True, exist_ok=True)
+        (blueprint / part).write_text("text\n")
+    git = FakeGit(refs={"refs/remotes/origin/main": "m1"})
+    built_for = []
+
+    def app_token(config):
+        built_for.append(config.factory.github_app_id)
+        return FakeAppToken()
+
+    outside = OutsideCalls(git, FakeProcessTree(), app_token, FakeClaude())
+    target = build_runner(home, REPO, tmp_path / "config", outside)
+    install_config(tmp_path / "config", "node")
+
+    # Act
+    result, _ = asyncio.run(
+        _call_while_serving(target, home, "control.start", {"blueprint_path": str(blueprint)})
+    )
+
+    # Assert
+    assert result["status"] == "ok"
+    assert result["data"]["summary"] == f"Started on {blueprint}. No Agent runs yet. No health problem."
+    assert built_for == [123456]
+    assert git.calls[0] == ("clone", REPO.url, home.gate, "token1")
+    assert ("clone_local", home.gate, home.work, REPO.url) in git.calls
+    assert [entry.name for timer in target.timers.values() for entry in timer.entries] == [
+        "publishing.loop",
+        "publishing.token",
+    ]
+
+
+def test_should_point_claude_at_the_shared_tools_folder_when_real_outside_calls_are_built():
+    # Arrange
+    home = FactoryHome(Path("/Users/u/.celestia/acme-shop"))
+
+    # Act
+    target = real_outside_calls(home, REPO)
+
+    # Assert
+    assert target.claude.binary("2.1.308") == str(home.root.parent / "tools/claude/2.1.308/claude")

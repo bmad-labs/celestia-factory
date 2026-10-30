@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.modules.publishing.models.responses.publish_response import PublishResponse
-from celestia.modules.publishing.usecases.with_token import with_token
+from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.constants.branches import REMOTE_STATE_BRANCH, STATE_BRANCH
