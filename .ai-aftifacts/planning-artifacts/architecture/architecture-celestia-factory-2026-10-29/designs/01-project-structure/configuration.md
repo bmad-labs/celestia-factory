@@ -96,6 +96,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Final save timeout | 180 s | D16 `[ASSUMPTION]`: a diary, memory and Wiki Proposal save is a few tool calls |
 | Inbox re-wake | an unacked item older than one tick, session `idle` | D16: recovery for a lost wake |
 | GitHub watch | every loop (60 s) | D21: the User hears back within about a minute; about 1 + Escalations + 2 × Silver PRs calls a minute, far under 5,000 an hour |
+| Record lock wait | 1 s, then `CF301` | D16 `[ASSUMPTION]`: an append holds the file lock for milliseconds; 1 s keeps a write inside the runner's 2 s answer to a hook |
 
 ## Environment variables set in every Agent session
 
