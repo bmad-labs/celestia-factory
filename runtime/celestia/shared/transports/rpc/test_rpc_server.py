@@ -1,0 +1,309 @@
+import asyncio
+import json
+import os
+import socket
+import stat
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.caller import Caller
+from celestia.shared.transports.rpc.rpc_server import RpcServer, RunnerAlreadyRunningError
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+from celestia.utils.response import Response
+
+# Relative to the test's working folder (tmp_path): macOS caps a socket path at 104 bytes.
+SOCKET = Path("registry/runner.sock")
+LOCK = Path("registry/runner.lock")
+AGENT = Caller("lab-1-dev", Role.DEV, "s-dev")
+
+
+def _echo(caller, params):
+    return Response.ok("Done", {"agent_id": caller.agent_id, "params": params})
+
+
+def _raise_factory_error(caller, params):
+    raise FactoryError(ErrorCode.INPUT_INVALID, "blueprint_path is required")
+
+
+def _crash(caller, params):
+    raise RuntimeError("boom")
+
+
+METHODS = {
+    "control.status": _echo,
+    "control.start": _raise_factory_error,
+    "control.crash": _crash,
+    "agent.inbox": _echo,
+}
+
+
+@contextmanager
+def serving(bind_caller, methods=METHODS, executor=None):
+    """Runs the server on its own event loop thread, as the runner does."""
+    loop = asyncio.new_event_loop()
+    executor = executor or ThreadPoolExecutor(max_workers=1)
+    target = RpcServer(SOCKET, methods, bind_caller, executor, LOCK, frozenset({"control.status"}))
+    thread = threading.Thread(target=loop.run_forever, daemon=True)
+    thread.start()
+    asyncio.run_coroutine_threadsafe(target.start(), loop).result(5)
+    try:
+        yield target
+    finally:
+        asyncio.run_coroutine_threadsafe(target.close(), loop).result(5)
+        loop.call_soon_threadsafe(loop.stop)
+        thread.join(5)
+        loop.close()
+        executor.shutdown()
+
+
+def _user(peer_pid):
+    return Caller()
+
+
+def _agent(peer_pid):
+    return AGENT if peer_pid == os.getpid() else Caller()
+
+
+def _send_raw(line: bytes) -> list[dict]:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+        connection.settimeout(5)
+        connection.connect(str(SOCKET))
+        connection.sendall(line)
+        data = b""
+        while chunk := connection.recv(65536):
+            data += chunk
+    return [json.loads(reply) for reply in data.splitlines()]
+
+
+@pytest.fixture(autouse=True)
+def short_working_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+
+def test_should_answer_response_shape_in_result_when_user_calls_control_method():
+    # Arrange
+    with serving(_user):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("control.status", {"x": 1})
+
+    # Assert
+    assert result == {
+        "status": "ok",
+        "code": "CF000",
+        "message": "Done",
+        "data": {"agent_id": None, "params": {"x": 1}},
+    }
+
+
+def test_should_create_socket_with_mode_0600_when_server_starts():
+    # Arrange
+    with serving(_user):
+        # Act
+        mode = stat.S_IMODE(SOCKET.stat().st_mode)
+
+    # Assert
+    assert mode == 0o600
+    assert not SOCKET.exists()
+
+
+@pytest.mark.parametrize(
+    ("line", "expected_code"),
+    [
+        (b"{x\n", -32700),
+        (b"[]\n", -32600),
+        (b'{"jsonrpc": "2.0", "method": "control.status"}\n', -32600),
+        (b'{"jsonrpc": "2.0", "id": 1}\n', -32600),
+        (b'{"jsonrpc": "2.0", "id": 1, "method": "control.status", "params": [1]}\n', -32600),
+        (b'{"jsonrpc": "2.0", "id": 1, "method": "control.nope"}\n', -32601),
+    ],
+)
+def test_should_answer_protocol_error_when_line_is_not_a_known_call(line, expected_code):
+    # Arrange
+    with serving(_user):
+        # Act
+        replies = _send_raw(line)
+
+    # Assert
+    assert len(replies) == 1
+    assert replies[0]["error"]["code"] == expected_code
+    assert "result" not in replies[0]
+
+
+def test_should_answer_first_request_and_close_when_two_lines_are_sent():
+    # Arrange
+    call = b'{"jsonrpc": "2.0", "id": 7, "method": "control.status"}\n'
+    with serving(_user):
+        # Act
+        replies = _send_raw(call + call)
+
+    # Assert
+    assert [reply["id"] for reply in replies] == [7]
+
+
+def test_should_refuse_with_cf207_when_user_calls_agent_method():
+    # Arrange
+    with serving(_user):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.inbox", {})
+
+    # Assert
+    assert result["code"] == "CF207"
+
+
+def test_should_refuse_with_cf201_when_registered_session_calls_control_method():
+    # Arrange
+    with serving(_agent):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("control.status", {})
+
+    # Assert
+    assert result == {"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+
+
+def test_should_hand_bound_caller_to_handler_when_registered_session_calls_agent_method():
+    # Arrange
+    with serving(_agent):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.inbox", {})
+
+    # Assert
+    assert result["data"]["agent_id"] == "lab-1-dev"
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [
+        ("control.start", {"status": "invalid", "code": "CF101", "message": "blueprint_path is required"}),
+        (
+            "control.crash",
+            {
+                "status": "failed",
+                "code": "CF999",
+                "message": "Unexpected error; the runner log has the detail",
+            },
+        ),
+    ],
+)
+def test_should_answer_failure_in_result_when_handler_raises(method, expected):
+    # Arrange
+    with serving(_user):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call(method, {})
+
+    # Assert
+    assert result == expected
+
+
+def test_should_raise_cf601_when_no_runner_listens():
+    # Arrange
+    target = RunnerRpcApi(SOCKET)
+
+    # Act
+    act = lambda: target.call("control.status", {})
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.RUNNER_UNAVAILABLE
+    assert raised.value.message.startswith("The Factory runner is not running")
+    assert target.is_running() is False
+
+
+def test_should_refuse_with_cf207_when_peer_exited_before_it_was_bound():
+    # Arrange
+    with serving(lambda peer_pid: None):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("control.status", {})
+
+    # Assert
+    assert result["code"] == "CF207"
+
+
+def test_should_answer_null_id_when_request_id_is_not_valid():
+    # Arrange
+    line = b'{"jsonrpc": "2.0", "id": [1], "method": "control.status"}\n'
+    with serving(_user):
+        # Act
+        replies = _send_raw(line)
+
+    # Assert
+    assert replies[0]["id"] is None
+    assert replies[0]["error"]["code"] == -32600
+
+
+def test_should_answer_one_parse_error_when_line_is_longer_than_the_limit():
+    # Arrange
+    line = b'{"jsonrpc": "2.0", "pad": "' + b"x" * (1024 * 1024) + b'"}\n'
+    with serving(_user):
+        # Act
+        replies = _send_raw(line)
+
+    # Assert
+    assert len(replies) == 1
+    assert replies[0]["error"]["code"] == -32700
+
+
+def test_should_answer_parse_error_when_json_nests_too_deep():
+    # Arrange
+    line = b"[" * 100_000 + b"]" * 100_000 + b"\n"
+    with serving(_user):
+        # Act
+        replies = _send_raw(line)
+
+    # Assert
+    assert replies[0]["error"]["code"] == -32700
+
+
+def test_should_answer_status_while_worker_runs_a_long_entry():
+    # Arrange
+    release = threading.Event()
+    executor = ThreadPoolExecutor(max_workers=1)
+    executor.submit(release.wait, 10)
+    with serving(_user, executor=executor):
+        status_client = RunnerRpcApi(SOCKET, answer_timeout=timedelta(seconds=2))
+        start_client = RunnerRpcApi(SOCKET, answer_timeout=timedelta(milliseconds=200))
+        try:
+            # Act
+            status = status_client.call("control.status", {})
+            act = lambda: start_client.call("control.start", {})
+
+            # Assert
+            assert status["status"] == "ok"
+            with pytest.raises(FactoryError) as raised:
+                act()
+            assert raised.value.error_code is ErrorCode.RUNNER_UNAVAILABLE
+        finally:
+            release.set()
+
+
+def test_should_refuse_second_server_and_keep_first_socket_when_lock_is_held():
+    # Arrange
+    second = RpcServer(SOCKET, METHODS, _user, ThreadPoolExecutor(max_workers=1), LOCK)
+    with serving(_user):
+        # Act
+        act = lambda: asyncio.run(second.start())
+
+        # Assert
+        with pytest.raises(RunnerAlreadyRunningError):
+            act()
+        assert RunnerRpcApi(SOCKET).call("control.status", {})["status"] == "ok"

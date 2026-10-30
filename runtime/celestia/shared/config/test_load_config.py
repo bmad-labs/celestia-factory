@@ -1,28 +1,16 @@
 import dataclasses
 import json
-import re
 import shutil
 from pathlib import Path
 
 import pytest
 
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.config.fakes import STACKS, install_config, set_key
 from celestia.shared.config.load_config import ConfigError, load_config
 from celestia.shared.domain.enums.role import Role
 from celestia.utils.error_codes import ErrorCode
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
-INSTALLED_DEFAULTS = REPO_ROOT / "runtime" / "config"
-PRESETS = REPO_ROOT / "installer" / "presets"
-STACKS = json.loads((PRESETS / "stacks.json").read_text(encoding="utf-8"))
-USER_KEYS = {
-    "budget_usd_per_day": "25",
-    "user_priorities_path": '"docs/priorities.md"',
-    "user_github_login": '"octocat"',
-    "github_app_id": "123456",
-    "github_installation_id": "7890",
-    "board_project_number": "3",
-}
 OPTIONAL_KEYS = [
     "max_labs",
     "active_term_set",
@@ -36,32 +24,9 @@ OPTIONAL_KEYS = [
 ]
 
 
-def _set_key(config_directory: Path, key: str, toml_value: str | None) -> None:
-    """Replace the line of key in factory.toml, add it when absent, or remove it when toml_value is None."""
-    path = config_directory / "factory.toml"
-    text = path.read_text(encoding="utf-8")
-    line = "" if toml_value is None else f"{key} = {toml_value}\n"
-    text, count = re.subn(rf"^{re.escape(key)} = .*\n", line, text, flags=re.MULTILINE)
-    if count == 0:
-        text += line
-    path.write_text(text, encoding="utf-8")
-
-
-def _install(config_directory: Path, stack: str) -> Path:
-    """Lay out config as the installer does for stack, with the 6 User keys filled."""
-    shutil.copytree(
-        INSTALLED_DEFAULTS, config_directory, ignore=shutil.ignore_patterns("*.py", "__pycache__")
-    )
-    shutil.copy(PRESETS / stack / "quality.toml", config_directory / "quality.toml")
-    app_start_command = json.dumps(STACKS[stack]["app_start_command"])
-    for key, value in {**USER_KEYS, "app_start_command": app_start_command}.items():
-        _set_key(config_directory, key, value)
-    return config_directory
-
-
 @pytest.fixture
 def node_config(tmp_path) -> Path:
-    return _install(tmp_path / "config", "node")
+    return install_config(tmp_path / "config", "node")
 
 
 def _load_error(config_directory: Path) -> ConfigError:
@@ -100,7 +65,7 @@ def test_should_return_a_frozen_config_when_the_installed_defaults_are_filled(no
 @pytest.mark.parametrize("stack", list(STACKS))
 def test_should_load_with_the_preset_stack_settings_when_a_stack_is_installed(tmp_path, stack):
     # Arrange
-    config_directory = _install(tmp_path / "config", stack)
+    config_directory = install_config(tmp_path / "config", stack)
     expected_app_start_command = STACKS[stack]["app_start_command"] or None
 
     # Act
@@ -115,7 +80,7 @@ def test_should_load_with_the_preset_stack_settings_when_a_stack_is_installed(tm
 def test_should_use_the_configuration_defaults_when_optional_keys_are_absent(node_config):
     # Arrange
     for key in OPTIONAL_KEYS:
-        _set_key(node_config, key, None)
+        set_key(node_config, key, None)
 
     # Act
     config = load_config(node_config, JsonschemaValidator())
@@ -132,7 +97,7 @@ def test_should_use_the_configuration_defaults_when_optional_keys_are_absent(nod
 
 def test_should_mark_stack_settings_not_set_when_they_hold_only_spaces(node_config):
     # Arrange
-    _set_key(node_config, "app_start_command", '"   "')
+    set_key(node_config, "app_start_command", '"   "')
     quality = node_config / "quality.toml"
     quality.write_text(quality.read_text(encoding="utf-8").replace('"npm run lint"', '" "'))
 
@@ -146,7 +111,7 @@ def test_should_mark_stack_settings_not_set_when_they_hold_only_spaces(node_conf
 
 def test_should_refuse_with_cf604_naming_the_key_when_a_required_key_is_empty(node_config):
     # Arrange
-    _set_key(node_config, "github_app_id", '""')
+    set_key(node_config, "github_app_id", '""')
 
     # Act
     error = _load_error(node_config)
@@ -158,7 +123,7 @@ def test_should_refuse_with_cf604_naming_the_key_when_a_required_key_is_empty(no
 
 def test_should_refuse_with_cf604_naming_the_key_when_a_required_key_holds_only_spaces(node_config):
     # Arrange
-    _set_key(node_config, "user_github_login", '" "')
+    set_key(node_config, "user_github_login", '" "')
 
     # Act
     error = _load_error(node_config)
@@ -170,7 +135,7 @@ def test_should_refuse_with_cf604_naming_the_key_when_a_required_key_holds_only_
 
 def test_should_refuse_with_cf604_naming_the_key_when_a_required_key_is_missing(node_config):
     # Arrange
-    _set_key(node_config, "user_github_login", None)
+    set_key(node_config, "user_github_login", None)
 
     # Act
     error = _load_error(node_config)
@@ -184,8 +149,8 @@ def test_should_check_empty_keys_before_the_schema_when_a_key_is_empty_and_anoth
     node_config,
 ):
     # Arrange
-    _set_key(node_config, "board_project_number", '""')
-    _set_key(node_config, "max_labs", '"five"')
+    set_key(node_config, "board_project_number", '""')
+    set_key(node_config, "max_labs", '"five"')
 
     # Act
     error = _load_error(node_config)
@@ -209,7 +174,7 @@ def test_should_check_empty_keys_before_the_schema_when_a_key_is_empty_and_anoth
 )
 def test_should_refuse_with_cf608_saying_post_mvp_when_a_post_mvp_key_is_set(node_config, key, toml_value):
     # Arrange
-    _set_key(node_config, key, toml_value)
+    set_key(node_config, key, toml_value)
 
     # Act
     error = _load_error(node_config)
@@ -221,7 +186,7 @@ def test_should_refuse_with_cf608_saying_post_mvp_when_a_post_mvp_key_is_set(nod
 
 def test_should_refuse_with_cf608_naming_file_and_key_when_a_value_has_the_wrong_type(node_config):
     # Arrange
-    _set_key(node_config, "max_labs", '"five"')
+    set_key(node_config, "max_labs", '"five"')
 
     # Act
     error = _load_error(node_config)
@@ -233,7 +198,7 @@ def test_should_refuse_with_cf608_naming_file_and_key_when_a_value_has_the_wrong
 
 def test_should_refuse_with_cf608_naming_the_key_when_a_key_is_unknown(node_config):
     # Arrange
-    _set_key(node_config, "budget", "5")
+    set_key(node_config, "budget", "5")
 
     # Act
     error = _load_error(node_config)
@@ -271,7 +236,7 @@ def test_should_refuse_with_cf608_naming_file_and_key_when_a_profile_breaks_its_
 
 def test_should_refuse_with_cf608_naming_the_file_when_the_active_term_set_is_missing(node_config):
     # Arrange
-    _set_key(node_config, "active_term_set", '"galaxy"')
+    set_key(node_config, "active_term_set", '"galaxy"')
 
     # Act
     error = _load_error(node_config)
@@ -286,7 +251,7 @@ def test_should_refuse_with_cf608_naming_the_key_when_the_active_term_set_is_not
     node_config, active_term_set
 ):
     # Arrange
-    _set_key(node_config, "active_term_set", json.dumps(active_term_set))
+    set_key(node_config, "active_term_set", json.dumps(active_term_set))
 
     # Act
     error = _load_error(node_config)
@@ -299,7 +264,7 @@ def test_should_refuse_with_cf608_naming_the_key_when_the_active_term_set_is_not
 def test_should_refuse_with_cf608_naming_the_file_when_the_term_set_name_differs_from_its_file(node_config):
     # Arrange
     shutil.copy(node_config / "term-sets" / "teyvat.toml", node_config / "term-sets" / "galaxy.toml")
-    _set_key(node_config, "active_term_set", '"galaxy"')
+    set_key(node_config, "active_term_set", '"galaxy"')
 
     # Act
     error = _load_error(node_config)
@@ -361,7 +326,7 @@ def test_should_refuse_with_cf608_naming_the_file_when_a_file_is_a_directory(nod
 
 def test_should_use_the_active_term_set_when_enterprise_is_chosen(node_config):
     # Arrange
-    _set_key(node_config, "active_term_set", '"enterprise"')
+    set_key(node_config, "active_term_set", '"enterprise"')
 
     # Act
     config = load_config(node_config, JsonschemaValidator())

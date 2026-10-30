@@ -1,9 +1,22 @@
+import asyncio
 import json
+import os
+import plistlib
 import subprocess
 import sys
+import threading
+import time
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
+import pytest
+
 from celestia.apps.cli_app import main
+from celestia.apps.runner_app import OutsideCalls, build_runner
+from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
+from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.github_repo import GitHubRepo
 
 CLI_SCRIPT = Path(__file__).resolve().parent / "cli_app.py"
 ALL_PRESENT = {
@@ -113,3 +126,162 @@ def test_should_exit_three_with_cf607_when_script_runs_with_no_tools_on_path(tmp
     # Assert
     assert completed.returncode == 3
     assert json.loads(completed.stdout)["code"] == "CF607"
+
+
+# Relative to the test's working folder (tmp_path): macOS caps a socket path at 104 bytes.
+HOME = FactoryHome(Path("h"))
+ENVIRONMENT = {"FACTORY_HOME": "h"}
+
+
+class FakeProcessTree:
+    def ancestors(self, pid):
+        return [pid, 1]
+
+
+@contextmanager
+def running_runner():
+    """The runner app built with fake outside calls and no config, served on its own thread."""
+    runner = build_runner(
+        HOME,
+        GitHubRepo("acme", "shop"),
+        Path("no-config"),
+        OutsideCalls(FakeGit(), FakeProcessTree(), lambda config: FakeAppToken()),
+    )
+    loop = asyncio.new_event_loop()
+    stop = asyncio.Event()
+    thread = threading.Thread(target=loop.run_until_complete, args=(runner.serve(stop),), daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while not HOME.socket.exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert HOME.socket.exists(), "the runner did not open its socket within 5 s"
+    try:
+        yield
+    finally:
+        loop.call_soon_threadsafe(stop.set)
+        thread.join(5)
+        loop.close()
+
+
+class LaunchdStartingRunner:
+    """Writes the real plist into a temp folder; `restart` serves the runner in-process instead of launchctl."""
+
+    def __init__(self, folder, stack):
+        self.plists = MacosLaunchdApi(folder)
+        self.stack = stack
+        self.restarted = []
+
+    def write_plist(self, job):
+        return self.plists.write_plist(job)
+
+    def restart(self, label, plist):
+        self.restarted.append(label)
+        self.stack.enter_context(running_runner())
+
+
+@pytest.fixture
+def product_checkout(tmp_path, monkeypatch):
+    """A git checkout whose origin is a github.com repo; nothing is fetched."""
+    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "remote", "add", "origin", "https://github.com/acme/shop.git"],
+        check=True,
+    )
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def test_should_print_runner_not_running_and_exit_one_when_status_finds_no_runner(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    exit_code = target(["status"], environment=ENVIRONMENT)
+
+    # Assert
+    assert exit_code == 1
+    assert capsys.readouterr().out == "The Factory runner is not running; run the command again in a minute\n"
+
+
+def test_should_print_cf601_object_when_status_finds_no_runner_and_json_is_asked(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    exit_code = target(["status", "--json"], environment=ENVIRONMENT)
+
+    # Assert
+    assert exit_code == 1
+    assert json.loads(capsys.readouterr().out)["code"] == "CF601"
+
+
+def test_should_print_summary_and_exit_zero_when_runner_answers_status(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    with running_runner():
+        exit_code = target(["status"], environment=ENVIRONMENT)
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out.startswith("Running. No Agent runs yet.")
+
+
+def test_should_exit_three_with_cf201_when_registered_session_asks_status(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    HOME.registry.mkdir(parents=True)
+    session = {"agent_id": "po", "role": "po", "session_id": "s-po", "pid": os.getpid()}
+    HOME.sessions_file.write_text(json.dumps({"sessions": [session]}))
+    target = main
+
+    # Act
+    with running_runner():
+        exit_code = target(["status", "--json"], environment=ENVIRONMENT)
+
+    # Assert
+    assert exit_code == 3
+    assert json.loads(capsys.readouterr().out)["code"] == "CF201"
+
+
+def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(product_checkout, capsys):
+    # Arrange
+    with ExitStack() as stack:
+        launchd = LaunchdStartingRunner(product_checkout / "LaunchAgents", stack)
+        target = main
+
+        # Act
+        exit_code = target(["start", "bp"], environment=ENVIRONMENT, launchd=launchd)
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out.startswith(f"Started on {product_checkout / 'bp'}. No Agent runs yet.")
+    assert launchd.restarted == ["dev.celestia.acme-shop.runner"]
+    plist = plistlib.loads(
+        (product_checkout / "LaunchAgents" / "dev.celestia.acme-shop.runner.plist").read_bytes()
+    )
+    assert plist["KeepAlive"] is True
+    assert plist["RunAtLoad"] is True
+    assert plist["StandardErrorPath"] == str(product_checkout / "h" / "logs" / "runner.err.log")
+    assert plist["ProgramArguments"][-4:] == ["--home", str(product_checkout / "h"), "--repo", "acme/shop"]
+
+
+def test_should_exit_two_with_cf101_when_status_runs_outside_a_github_checkout(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    exit_code = target(["status", "--json"], environment={})
+
+    # Assert
+    assert exit_code == 2
+    assert json.loads(capsys.readouterr().out)["code"] == "CF101"

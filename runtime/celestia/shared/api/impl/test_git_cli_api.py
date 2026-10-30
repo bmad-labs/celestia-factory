@@ -345,3 +345,27 @@ def test_should_replay_the_local_commit_as_the_bot_when_rebasing_onto_a_moved_or
         "theirs|celestia-factory[bot] <4242+celestia-factory[bot]@users.noreply.github.com>",
         "factory state|celestia-factory[bot] <4242+celestia-factory[bot]@users.noreply.github.com>",
     ]
+
+
+def test_should_return_origin_url_when_repo_has_a_remote(tmp_path, origin):
+    # Arrange
+    checkout = tmp_path / "checkout"
+    _git("clone", "--quiet", str(origin), str(checkout))
+    target = GitCliApi()
+
+    # Act
+    result = target.remote_url(checkout)
+
+    # Assert
+    assert result == str(origin)
+
+
+def test_should_return_none_when_folder_has_no_origin(tmp_path):
+    # Arrange
+    target = GitCliApi()
+
+    # Act
+    result = target.remote_url(tmp_path)
+
+    # Assert
+    assert result is None

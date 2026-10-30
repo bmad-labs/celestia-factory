@@ -120,6 +120,10 @@ class GitCliApi:
     def push(self, worktree: Path, branch: str, token: str) -> None:
         self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
 
+    def remote_url(self, path: Path) -> str | None:
+        completed = self._call(path, ["remote", "get-url", "origin"])
+        return completed.stdout.strip() if completed.returncode == 0 else None
+
     def rebase(self, worktree: Path, onto: str, author: AppIdentity) -> None:
         completed = self._call(worktree, ["rebase", onto], config=_author(author))
         if completed.returncode != 0:
