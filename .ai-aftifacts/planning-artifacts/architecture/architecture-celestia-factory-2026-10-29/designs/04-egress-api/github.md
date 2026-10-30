@@ -1,0 +1,90 @@
+# Calls — GitHub through the `gh` CLI
+
+The runner calls GitHub with the `gh` CLI (D22): high-level commands where `gh` has them, `gh api` for the rest. Port:
+`GitHubApi` (`shared/domain/apis/`), implementation `GitHubGhApi` (`shared/api/impl/`). Agents read GitHub with `gh`
+too (D12) and write only through `celestia` commands (D20). Owner references: https://cli.github.com/manual and
+https://docs.github.com/en/rest. Every command below is checked against the installed `gh` by
+[`../tools/check_gh.py`](../tools/check_gh.py).
+
+## Common rules
+
+| Item | Value |
+| --- | --- |
+| Binary | `gh` `>= 2.103` (Stack); checked at `control.start` |
+| Environment per call | `GH_TOKEN=<installation token>`, `GH_CONFIG_DIR=~/.celestia/<repo>/gh/` (never the User's `gh` login), `GH_PROMPT_DISABLED=1`, `GH_NO_UPDATE_NOTIFIER=1`, `NO_COLOR=1` |
+| Repository | every command takes `--repo <owner>/<name>`; `gh api` paths spell `repos/<owner>/<name>/…` |
+| Input | bodies go through stdin (`--body-file -`, `gh api --input -`), never through argv, so long text and quotes are safe |
+| Output | `--json <fields>` or `gh api` JSON on stdout; the runner reads only the fields named below |
+| Identity | MVP: one Factory App, for every call (AD-14). Rows say **bot** or **gate**, so the post-MVP split changes no command |
+| Token | the only call outside `gh`: `POST https://api.github.com/app/installations/{id}/access_tokens` with an RS256 JWT (9 min) signed by the App key from the keychain (`RenewAppTokenUseCase`, Python standard library). `gh` cannot sign a JWT. Renewed at 55 min and once on an auth failure |
+| Timeout | 30 s per command; then the process is killed and the call counts as a timeout |
+| Marker | every free-text body ends with `<!-- factory-agent=<fixed id>; key=<outside-action key> -->`; every Agent body starts with `**[<display name> · <Role>]**` |
+| Idempotency | before a write, the runner runs the lookup named per row (AD-16). A match: it returns that object and writes nothing |
+| Pace | GitHub writes go one at a time, at most one per second `[ASSUMPTION]`, to stay under the secondary rate limit |
+
+## Commands
+
+| Operation | Command | Identity | Called by (use case) | Reads | Lookup before write |
+| --- | --- | --- | --- | --- | --- |
+| Open PR | `gh pr create --repo <r> --head <branch> --base <base> --title <title> --body-file -` | bot (Agent PRs), gate (Wiki publish) | `OpenPrUseCase`, `PublishWikiCommand` handler | PR URL on stdout | `gh pr list --repo <r> --head <branch> --state open --json number,url,headRefOid` |
+| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,state,mergedAt` | gate | `ExecuteRequestUseCase` (`grade`, `merge`) | `headRefOid`, `state`, `mergedAt` | — |
+| Review with inline comments | `gh api repos/<r>/pulls/<n>/reviews --method POST --input -` | bot | `SubmitVerdictUseCase` | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/reviews --paginate` (a body holding the key) |
+| Reply in a review thread | `gh api repos/<r>/pulls/<n>/comments/<id>/replies --method POST --input -` | bot | `PostCommentUseCase` (`in_reply_to`) | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/comments --paginate` |
+| Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
+| Open issue | `gh issue create --repo <r> --title <title> --body-file - --label <label> --assignee <login>` | bot | `OpenIssueUseCase`, `OpenEscalationUseCase` | issue URL on stdout | `gh issue list --repo <r> --app <app-slug> --state all --limit 50 --json number,url,body` |
+| Close issue | `gh issue close <n> --repo <r> --reason completed` | bot | `CloseEscalationUseCase` | exit code | — (closing twice is harmless) |
+| CI results by SHA | `gh api repos/<r>/commits/<sha>/check-runs --paginate` | gate | `ExecuteRequestUseCase` (`grade`), `SubmitVerdictUseCase` (`CF304`) | `check_runs[].name`, `status`, `conclusion`, `app.slug` | — |
+| Merge gate check | `gh api repos/<r>/check-runs --method POST --input -` | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | `id`, `conclusion` | none: posted right before the merge |
+| Merge | `gh pr merge <n> --repo <r> --squash --match-head-commit <sha> --subject <title> --body <body>` | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | exit code | `gh pr view` shows `mergedAt` set → done |
+| Board: read ids | `gh project view <number> --owner <login> --format json`, `gh project field-list <number> --owner <login> --format json` | bot, or the board PAT (R68) | `SyncBoardCommand` handler (cached in `board.json`) | project id, field ids, option ids | — |
+| Board: add item | `gh project item-add <number> --owner <login> --url <issue url> --format json` | bot, or the board PAT | `SyncBoardCommand` handler | item `id` | `board.json` |
+| Board: set status | `gh project item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>` | bot, or the board PAT | `ExecuteRequestUseCase` (`board-status`), `SyncBoardCommand` handler | exit code | — (setting twice is harmless) |
+| Watch Escalations | `gh issue view <n> --repo <r> --json comments` | gate | `WatchGitHubUseCase` | `comments[].author.login`, `createdAt`, `body`, `url` | — |
+| Watch Silver PRs | `gh pr view <n> --repo <r> --json reviews,comments` | gate | `WatchGitHubUseCase` | `reviews[]`, `comments[]` by the User | — |
+| Watch new User issues | `gh issue list --repo <r> --author <user login> --state all --limit 50 --json number,url,title,createdAt,body` | gate | `WatchGitHubUseCase` | issues newer than the cursor with no Factory marker | — |
+| Labels | `gh label create <name> --repo <r> --force` | bot | `StartFactoryUseCase` (`factory:story`, `factory:escalation`, `factory:release`) | exit code | `--force` makes it safe to repeat |
+
+## Field sources
+
+| Operation | Field | Source in the Factory | Rule |
+| --- | --- | --- | --- |
+| Open PR | `--title` | `celestia pr open` `title`; Wiki publish `wiki: publish <date>` | Story PRs start with the Factory Story id |
+| Open PR | `--head` | the caller's own branch, or `wiki/<date>` | own branch only (`CF206`) |
+| Open PR | `--base` | the PR kind (AD-23): Story, Plan, Retro, Wiki publish → `staging`; Blueprint, Proposal, Setup → `main` | never chosen by the Agent |
+| Open PR | body | `summary` + blank line + `body` + marker | plain summary first (FR-20) |
+| Review | `commit_id` | `celestia review verdict` `sha` | the graded SHA |
+| Review | `event` | always `COMMENT` | approval is the verdict file, never a GitHub approval (AD-14) |
+| Review | `body` | `summary` + marker | verdict and finding count only |
+| Review | `comments[]` | one per finding with a line: `path`, `line`, `side: RIGHT`, body `<n>. [<severity>] <cites>: <text>` | a finding with no line becomes its own issue comment on the PR (FR-9) |
+| Open issue | `--title` | Escalation `question`; else `celestia issue open` `title` | ≤ 120 characters |
+| Open issue | body | Escalation: FR-17 fields + marker | code quoted inline (FR-20) |
+| Open issue | `--label` | `factory:escalation`, `factory:release`, `factory:story` | |
+| Open issue | `--assignee` | `user_github_login` | only for DM, Review Lead, Operations Director (`CF201` otherwise) |
+| Merge | `--match-head-commit` | the head after the `done` commit (AD-16) | GitHub refuses if the head moved |
+| Merge | `--subject` | `<Factory Story id>: <PR title> (#<n>)` | the retrospective matches commits by Story id |
+| Merge gate check | JSON | `name: factory/graded` (DQ-1), `head_sha`, `status: completed`, `conclusion: success`, `external_id: merge:<pr>:<sha>`, `output.title` = grade, `output.summary` = checks passed | |
+
+## Answer handling
+
+`gh` exits `0` on success, `1` on an error with `HTTP <code>` and GitHub's message on stderr, and `4` when the token is
+missing or refused. The adapter maps stderr to a class:
+
+| Answer | Meaning | The runner does |
+| --- | --- | --- |
+| exit 0 | Done | Writes the command's record and answers the Agent |
+| exit 4, or `HTTP 401` | Token expired or refused | Renews the token once and runs the command again; then `CF502` and a `health.digest` problem |
+| `HTTP 403` with "rate limit" | Primary or secondary rate limit | Waits (≤ 60 s inside one call, else `CF501`); the Agent retries with the same `request_id` |
+| `HTTP 403` other | Missing permission (for example the App on a user-owned board, R68) | `CF502` with GitHub's message; board commands switch to the PAT when one is configured |
+| `HTTP 404` | Not found or not visible | `CF502`; during `merge` the request is refused |
+| merge refused, head moved (`--match-head-commit`) | `stale-base` | `request.refused` `CF402` |
+| merge refused, not mergeable (rules, conflict) | | `request.refused` `CF401`; the DM decides |
+| `HTTP 422` | Validation failed (for example an inline comment on a line outside the diff) | `CF502`; for a review, one retry with that finding moved to an issue comment |
+| timeout, `HTTP 5xx`, network error | Unknown | `CF501`; retry is safe: the lookup finds a write that went through |
+
+## GitHub watch (`WatchGitHubUseCase`, D21)
+
+No webhook reaches the Mac, so the runner polls what the User writes, every loop (60 s), with the three Watch
+commands above. Each new User message becomes one `inbox.item`: `user-reply` to the Escalation's opener,
+`user-review` to the DM for a Silver PR, `user-issue` to the DM for a new issue (FR-14). The cursor lives in the
+snapshot `github-watch.json`; a lost loop loses nothing, because the next loop reads from the same cursor. Cost: about
+1 + (open Escalations) + (waiting Silver PRs) `gh` calls a minute.

@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.issue.open.schema.json",
+  "title": "agent.issue.open — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "body": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "assign_user": {
+            "type": "boolean",
+            "description": "Only the DM, Review Lead and Operations Director"
+          }
+        },
+        "required": [
+          "request_id",
+          "title",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "issue": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/issueNumber"
+                    },
+                    "url": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/url"
+                    }
+                  },
+                  "required": [
+                    "issue",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF201",
+                    "CF501",
+                    "CF502",
+                    "CF301"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

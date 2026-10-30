@@ -1,0 +1,24 @@
+[
+  {
+    "id": "0199a6f0-0700-7000-8000-000000000700",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "lab-1-validator",
+    "kind": "inbox.item",
+    "request_id": "lab-1-validator:inbox:help-0100",
+    "to": "lab-1-dev",
+    "item": "help-reply",
+    "ref": "0199a6f0-0100-7000-8000-000000000100",
+    "summary": "Sucrose answered your question about the test database."
+  },
+  {
+    "id": "0199a6f0-000b-7000-8000-00000000000b",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "inbox.item",
+    "request_id": "runner:notice:pause:2026-11-02T09:00",
+    "to": "lab-1-dev",
+    "item": "notice",
+    "ref": "control.json",
+    "summary": "The Factory is pausing: finish your current step, then wait."
+  }
+]

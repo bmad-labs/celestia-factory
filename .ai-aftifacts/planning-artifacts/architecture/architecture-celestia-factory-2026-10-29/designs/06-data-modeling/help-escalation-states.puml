@@ -1,0 +1,34 @@
+@startuml help-escalation-states
+' Pictures of the canon tables "Help Request" and "Escalation" (../README.md); tools/check_states.py diffs them.
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+  ArrowColor #37474F
+}
+state "Help Request" as HR {
+  state "open" as h_open
+  state "answered" as h_answered
+  state "moved-up" as h_moved_up
+  [*] --> h_open : help-request open at a step
+  h_open --> h_open : wait reply (N min)
+  h_open --> h_answered : helper answers
+  h_open --> h_moved_up : 5 min silent, wait ran out,\nor cannot help → next step opens
+  h_answered --> [*]
+  h_moved_up --> [*]
+}
+state "Escalation" as ES {
+  state "open" as e_open
+  state "answered" as e_answered
+  state "default-used" as e_default_used
+  state "closed" as e_closed
+  [*] --> e_open : escalation open (GitHub issue)
+  e_open --> e_answered : User answered\n(Decision Record)
+  e_open --> e_default_used : deadline passed,\ndefault_safe (runner)
+  e_answered --> e_closed : opener acted
+  e_default_used --> e_closed : opener acted
+  e_closed --> [*]
+}
+@enduml

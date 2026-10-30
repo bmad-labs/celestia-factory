@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.push.schema.json",
+  "title": "agent.push — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Your own branch"
+          }
+        },
+        "required": [
+          "request_id",
+          "branch"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "branch": {
+                      "type": "string"
+                    },
+                    "sha": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha"
+                    }
+                  },
+                  "required": [
+                    "branch",
+                    "sha"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF206",
+                    "CF503",
+                    "CF501",
+                    "CF301"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

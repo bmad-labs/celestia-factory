@@ -1,0 +1,5304 @@
+[
+  {
+    "name": "agent.diary.add",
+    "transport": "rpc",
+    "group": "memory",
+    "module": "memory",
+    "controller": "MemoryController",
+    "useCase": "AddDiaryEntryUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-21, NFR-6",
+    "description": "Add one entry to your own Diary: a journal step, a decision with its reason, or a lesson.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "entry": {
+          "enum": [
+            "journal",
+            "decision",
+            "lesson"
+          ]
+        },
+        "text": {
+          "$ref": "common:text",
+          "description": "The entry, in plain words"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Required for a decision"
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        },
+        "refs": {
+          "$ref": "common:refs"
+        }
+      },
+      "required": [
+        "request_id",
+        "entry",
+        "text"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "entry": {
+                "const": "decision"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Decision",
+        "request": {
+          "request_id": "delivery-manager:diary:0042",
+          "entry": "decision",
+          "text": "Re-dispatch Story 1-2 with the lock counter in the session store.",
+          "reason": "Review finding 2 cites architecture §4.3.",
+          "story_id": "1-2"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-0002-7000-8000-000000000002"
+          }
+        }
+      },
+      {
+        "title": "Decision without reason",
+        "request": {
+          "request_id": "delivery-manager:diary:0043",
+          "entry": "decision",
+          "text": "Skip the audit table."
+        },
+        "response": {
+          "status": "invalid",
+          "code": "CF101",
+          "message": "reason is required for a decision; add it and call again"
+        }
+      }
+    ],
+    "command": "celestia diary add"
+  },
+  {
+    "name": "agent.memory.add",
+    "transport": "rpc",
+    "group": "memory",
+    "module": "memory",
+    "controller": "MemoryController",
+    "useCase": "AddMemoryUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-36",
+    "description": "Add a short lasting note to your Agent Memory; it loads at every session start.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "One- to three-word topic"
+        },
+        "text": {
+          "$ref": "common:text"
+        },
+        "evidence": {
+          "$ref": "common:refs",
+          "description": "Decision Record, issue or merged PR behind a lesson"
+        }
+      },
+      "required": [
+        "request_id",
+        "topic",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Add",
+        "request": {
+          "request_id": "review-lead:memory:0003",
+          "topic": "error messages",
+          "text": "Labs often return raw exception text to the UI; check every new error path."
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-0500-7000-8000-000000000500"
+          }
+        }
+      }
+    ],
+    "command": "celestia memory add"
+  },
+  {
+    "name": "agent.memory.retire",
+    "transport": "rpc",
+    "group": "memory",
+    "module": "memory",
+    "controller": "MemoryController",
+    "useCase": "RetireMemoryUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-36",
+    "description": "Retire one of your own memory notes that no longer holds.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "retires": {
+          "$ref": "common:uuid7",
+          "description": "Record id of your memory.added note"
+        },
+        "reason": {
+          "$ref": "common:text"
+        }
+      },
+      "required": [
+        "request_id",
+        "retires",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF303",
+        "The note belongs to another Agent"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Retire",
+        "request": {
+          "request_id": "review-lead:memory:0009",
+          "retires": "0199a6f0-0500-7000-8000-000000000500",
+          "reason": "The quality contract now has a lint rule for it."
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-0005-7000-8000-000000000005"
+          }
+        }
+      }
+    ],
+    "command": "celestia memory retire"
+  },
+  {
+    "name": "agent.handover.write",
+    "transport": "rpc",
+    "group": "memory",
+    "module": "memory",
+    "controller": "MemoryController",
+    "useCase": "WriteHandoverUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-35, AD-1, D23",
+    "description": "Write your Handover Note, or a state checkpoint when the runner asks for one. Your next session (or this one after a compaction) reads it first.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "scope": {
+          "enum": [
+            "epic",
+            "story",
+            "checkpoint"
+          ],
+          "description": "checkpoint: your state before an active compaction (D23)"
+        },
+        "work_unit": {
+          "$ref": "common:workUnit"
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        },
+        "text": {
+          "$ref": "common:text",
+          "description": "Markdown with the FR-35 headings for your Role"
+        }
+      },
+      "required": [
+        "request_id",
+        "scope",
+        "text"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "epic"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "work_unit"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "story"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "story_id"
+            ]
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Story end",
+        "request": {
+          "request_id": "lab-1-dev:handover:1-2",
+          "scope": "story",
+          "story_id": "1-2",
+          "text": "Story 1-2 is in review at 3f9a1c2. Next Story: reuse the counter helper in auth/lock.py."
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-0007-7000-8000-000000000007"
+          }
+        }
+      },
+      {
+        "title": "Checkpoint",
+        "request": {
+          "request_id": "delivery-manager:checkpoint:0003",
+          "scope": "checkpoint",
+          "text": "## Doing\n- merging 1-2\n## Next\n- claim 1-3"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-0800-7000-8000-000000000800"
+          }
+        }
+      }
+    ],
+    "command": "celestia handover write"
+  },
+  {
+    "name": "agent.final-save",
+    "transport": "rpc",
+    "group": "memory",
+    "module": "sessions",
+    "controller": "SessionsController",
+    "useCase": "ConfirmFinalSaveUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-36, AD-1",
+    "description": "Tell the runner your final save is written (Diary, Memory, Wiki). Call it last, after a shutdown notice.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "acknowledged": {
+          "const": true
+        }
+      },
+      "required": [
+        "acknowledged"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF601",
+        "The runner does not answer; it times the save out itself"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Done",
+        "request": {
+          "request_id": "lab-1-dev:final-save:6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "acknowledged": true
+          }
+        }
+      }
+    ],
+    "command": "celestia final-save"
+  },
+  {
+    "name": "agent.wiki.propose",
+    "transport": "rpc",
+    "group": "wiki",
+    "module": "knowledge",
+    "controller": "KnowledgeController",
+    "useCase": "ProposeWikiChangeUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-22",
+    "description": "File a Wiki Proposal for the Librarian: new knowledge for the Factory Wiki, with evidence for a lesson.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "File name of the proposal"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "text": {
+          "$ref": "common:text",
+          "description": "Markdown body of the proposal"
+        },
+        "evidence": {
+          "$ref": "common:refs"
+        }
+      },
+      "required": [
+        "request_id",
+        "slug",
+        "topic",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        },
+        "proposal_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id",
+        "proposal_path"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF103",
+        "The text or a ref points into the holdout folder"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Propose",
+        "request": {
+          "request_id": "delivery-manager:wiki-propose:test-users",
+          "slug": "test-users",
+          "topic": "test users",
+          "text": "Use the App Validator's seed user in e2e tests.",
+          "evidence": [
+            "https://github.com/tannt/shop/pull/42"
+          ]
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-0600-7000-8000-000000000600",
+            "proposal_path": "wiki-proposals/test-users.md"
+          }
+        }
+      }
+    ],
+    "command": "celestia wiki propose"
+  },
+  {
+    "name": "agent.wiki.write",
+    "transport": "rpc",
+    "group": "wiki",
+    "module": "knowledge",
+    "controller": "KnowledgeController",
+    "useCase": "WriteWikiPageUseCase",
+    "callers": [
+      "operations-director",
+      "delivery-manager",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-22, AD-11",
+    "description": "Replace one Wiki page and log the change. Factory Wiki: the Librarian only. A Lab Wiki: that Lab's Agents and the Delivery Manager (shared, FR-22).",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "wiki": {
+          "type": "string",
+          "pattern": "^(factory|lab-[1-9][0-9]*)$",
+          "description": "factory, or a Lab id for a Lab Wiki"
+        },
+        "page": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9/_-]*\\.md$",
+          "description": "Page path inside the wiki"
+        },
+        "text": {
+          "$ref": "common:text",
+          "description": "Full new page"
+        },
+        "log_line": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "One line for log.md"
+        },
+        "closes": {
+          "type": "array",
+          "items": {
+            "$ref": "common:uuid7"
+          },
+          "description": "Wiki Proposal record ids"
+        }
+      },
+      "required": [
+        "request_id",
+        "wiki",
+        "page",
+        "text",
+        "log_line"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Factory Wiki and you are not the Librarian, or a Lab Wiki that is not your Lab's"
+      ],
+      [
+        "CF103",
+        "The page holds a holdout path"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Librarian writes",
+        "request": {
+          "request_id": "operations-director:wiki:testing-test-users",
+          "wiki": "factory",
+          "page": "testing/test-users.md",
+          "text": "# Test users\n\nUse the App Validator's seed user...",
+          "log_line": "testing/test-users: new page from proposal test-users",
+          "closes": [
+            "0199a6f0-0600-7000-8000-000000000600"
+          ]
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "path": "wiki/testing/test-users.md"
+          }
+        }
+      },
+      {
+        "title": "Wrong Role",
+        "request": {
+          "request_id": "lab-1-dev:wiki:x",
+          "wiki": "factory",
+          "page": "x.md",
+          "text": "x",
+          "log_line": "x"
+        },
+        "response": {
+          "status": "refused",
+          "code": "CF201",
+          "message": "Your Role cannot use this command"
+        }
+      },
+      {
+        "title": "Lab Agent final save",
+        "request": {
+          "request_id": "lab-1-validator:wiki:testing-seed-user",
+          "wiki": "lab-1",
+          "page": "testing/seed-user.md",
+          "text": "# Seed user\n\nHoldout runs and e2e tests share the validator's seed user.",
+          "log_line": "testing/seed-user: why tests share one seed user"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "path": "labs/lab-1/wiki/testing/seed-user.md"
+          }
+        }
+      }
+    ],
+    "command": "celestia wiki write"
+  },
+  {
+    "name": "agent.channel.create",
+    "transport": "rpc",
+    "group": "talk",
+    "module": "talk",
+    "controller": "TalkController",
+    "useCase": "CreateChannelUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-19, T3",
+    "description": "Open a group Channel with its members; you become its owner.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "channel": {
+          "$ref": "common:channelName"
+        },
+        "visibility": {
+          "enum": [
+            "public",
+            "private"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "common:agentId"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "request_id",
+        "channel",
+        "visibility",
+        "members"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF302",
+        "A Channel with this name exists"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Lab channel",
+        "request": {
+          "request_id": "delivery-manager:channel:lab-1-general",
+          "channel": "lab-1-general",
+          "visibility": "private",
+          "members": [
+            "delivery-manager",
+            "lab-1-dev",
+            "lab-1-validator"
+          ]
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-000b-7000-8000-00000000000b"
+          }
+        }
+      }
+    ],
+    "command": "celestia channel create"
+  },
+  {
+    "name": "agent.channel.add-member",
+    "transport": "rpc",
+    "group": "talk",
+    "module": "talk",
+    "controller": "TalkController",
+    "useCase": "AddChannelMemberUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-19, T3",
+    "description": "Add a member to a Channel you own, or join a public Channel yourself.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "channel": {
+          "$ref": "common:channelName"
+        },
+        "member": {
+          "$ref": "common:agentId"
+        }
+      },
+      "required": [
+        "request_id",
+        "channel",
+        "member"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF102",
+        "No such Channel"
+      ],
+      [
+        "CF205",
+        "Private Channel and you are not its owner"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Join general",
+        "request": {
+          "request_id": "architect:channel-join:general",
+          "channel": "general",
+          "member": "architect"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-000c-7000-8000-00000000000c"
+          }
+        }
+      }
+    ],
+    "command": "celestia channel add-member"
+  },
+  {
+    "name": "agent.channel.post",
+    "transport": "rpc",
+    "group": "talk",
+    "module": "talk",
+    "controller": "TalkController",
+    "useCase": "PostToChannelUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-19, FR-24",
+    "description": "Post a message to a Channel you belong to. Point to files with refs; never paste file content.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "channel": {
+          "$ref": "common:channelName"
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "$ref": "common:agentId"
+          },
+          "minItems": 1
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "text": {
+          "$ref": "common:text"
+        },
+        "refs": {
+          "$ref": "common:refs"
+        },
+        "reply_to": {
+          "$ref": "common:uuid7"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "answered",
+            "closed"
+          ]
+        }
+      },
+      "required": [
+        "request_id",
+        "channel",
+        "to",
+        "topic",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        },
+        "delivered_to": {
+          "type": "array",
+          "items": {
+            "$ref": "common:agentId"
+          }
+        }
+      },
+      "required": [
+        "record_id",
+        "delivered_to"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF102",
+        "No such Channel"
+      ],
+      [
+        "CF205",
+        "You are not a member"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Post",
+        "request": {
+          "request_id": "lab-1-dev:post:0012",
+          "channel": "lab-1-general",
+          "to": [
+            "lab-1-validator"
+          ],
+          "topic": "test data",
+          "text": "Which seed user do your holdout runs log in with?"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-000d-7000-8000-00000000000d",
+            "delivered_to": [
+              "lab-1-validator"
+            ]
+          }
+        }
+      },
+      {
+        "title": "Not a member",
+        "request": {
+          "request_id": "lab-2-dev:post:0001",
+          "channel": "lab-1-general",
+          "to": [
+            "lab-1-dev"
+          ],
+          "topic": "hi",
+          "text": "hello"
+        },
+        "response": {
+          "status": "refused",
+          "code": "CF205",
+          "message": "You are not a member of this Channel; ask its owner to add you"
+        }
+      }
+    ],
+    "command": "celestia channel post"
+  },
+  {
+    "name": "agent.inbox",
+    "transport": "rpc",
+    "group": "talk",
+    "module": "talk",
+    "controller": "TalkController",
+    "useCase": "ReadInboxUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-34, AD-12, D10",
+    "description": "Take the work and notices waiting for you. Call it after every '[factory-wake]' doorbell.",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "common:uuid7"
+              },
+              "time": {
+                "$ref": "common:date"
+              },
+              "item": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "time",
+              "item",
+              "ref",
+              "summary"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF301",
+        "The inbox file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "One item",
+        "request": {},
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "items": [
+              {
+                "id": "0199a6f0-0700-7000-8000-000000000700",
+                "time": "2026-11-02T09:00:00Z",
+                "item": "help-reply",
+                "ref": "0199a6f0-0100-7000-8000-000000000100",
+                "summary": "Sucrose answered your question about the test database."
+              }
+            ]
+          }
+        }
+      },
+      {
+        "title": "Nothing waiting",
+        "request": {},
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Nothing waiting",
+          "data": {
+            "items": []
+          }
+        }
+      }
+    ],
+    "command": "celestia inbox"
+  },
+  {
+    "name": "agent.contacts.set",
+    "transport": "rpc",
+    "group": "talk",
+    "module": "talk",
+    "controller": "TalkController",
+    "useCase": "SetContactsUseCase",
+    "callers": [
+      "delivery-manager"
+    ],
+    "requirements": "AD-3",
+    "description": "Delivery Manager only: replace whom each Agent may message with SendMessage.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "contacts": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "common:agentId"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "common:agentId"
+            }
+          }
+        }
+      },
+      "required": [
+        "request_id",
+        "contacts"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Not the Delivery Manager"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Lab 1",
+        "request": {
+          "request_id": "delivery-manager:contacts:epic-1",
+          "contacts": {
+            "lab-1-dev": [
+              "lab-1-validator",
+              "delivery-manager"
+            ],
+            "lab-1-validator": [
+              "lab-1-dev",
+              "delivery-manager"
+            ]
+          }
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "path": "contacts.json"
+          }
+        }
+      }
+    ],
+    "command": "celestia contacts set"
+  },
+  {
+    "name": "agent.help-request.open",
+    "transport": "rpc",
+    "group": "help",
+    "module": "help",
+    "controller": "HelpController",
+    "useCase": "OpenHelpUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-15, FR-34",
+    "description": "Ask for help at your first ladder step. Say what is blocked, what you tried, where you looked, options and your pick.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        },
+        "blocked": {
+          "$ref": "common:text"
+        },
+        "tried": {
+          "$ref": "common:text"
+        },
+        "looked": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Where you looked and what you found"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "recommendation": {
+          "$ref": "common:text"
+        }
+      },
+      "required": [
+        "request_id",
+        "blocked",
+        "tried",
+        "looked",
+        "options",
+        "recommendation"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "help_id": {
+          "$ref": "common:uuid7"
+        },
+        "step": {
+          "$ref": "common:HelpStep"
+        },
+        "helpers": {
+          "type": "array",
+          "items": {
+            "$ref": "common:agentId"
+          }
+        }
+      },
+      "required": [
+        "help_id",
+        "step",
+        "helpers"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Lab step",
+        "request": {
+          "request_id": "lab-1-dev:help:0001",
+          "story_id": "1-2",
+          "blocked": "The e2e test for the lock message cannot log in.",
+          "tried": "Seed users from fixtures/users.json; all get 401.",
+          "looked": [
+            "architecture §5 test data: no seed user named"
+          ],
+          "options": [
+            "Create a seed user",
+            "Use the validator's seed user"
+          ],
+          "recommendation": "Use the validator's seed user."
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "help_id": "0199a6f0-0100-7000-8000-000000000100",
+            "step": "lab",
+            "helpers": [
+              "lab-1-validator"
+            ]
+          }
+        }
+      },
+      {
+        "title": "Nothing looked up",
+        "request": {
+          "request_id": "lab-1-dev:help:0002",
+          "blocked": "x",
+          "tried": "y",
+          "looked": [],
+          "options": [
+            "a"
+          ],
+          "recommendation": "a"
+        },
+        "response": {
+          "status": "invalid",
+          "code": "CF101",
+          "message": "looked needs at least one place: look before asking (FR-15)"
+        }
+      }
+    ],
+    "command": "celestia help-request open"
+  },
+  {
+    "name": "agent.help-request.reply",
+    "transport": "rpc",
+    "group": "help",
+    "module": "help",
+    "controller": "HelpController",
+    "useCase": "ReplyHelpUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-34",
+    "description": "Answer a Help Request you were asked, or say you are on it and how many minutes you need. Never stay silent.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "help_id": {
+          "$ref": "common:uuid7"
+        },
+        "reply": {
+          "enum": [
+            "answer",
+            "wait"
+          ]
+        },
+        "text": {
+          "$ref": "common:text"
+        },
+        "wait_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        }
+      },
+      "required": [
+        "request_id",
+        "help_id",
+        "reply",
+        "text"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reply": {
+                "const": "wait"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "wait_minutes"
+            ]
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF102",
+        "No such Help Request"
+      ],
+      [
+        "CF201",
+        "You are not a helper of this step"
+      ],
+      [
+        "CF302",
+        "The request is no longer open"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Wait",
+        "request": {
+          "request_id": "delivery-manager:help-reply:0101-1",
+          "help_id": "0199a6f0-0101-7000-8000-000000000101",
+          "reply": "wait",
+          "text": "Checking with the Architect.",
+          "wait_minutes": 10
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-0015-7000-8000-000000000015"
+          }
+        }
+      }
+    ],
+    "command": "celestia help-request reply"
+  },
+  {
+    "name": "agent.help-request.move-up",
+    "transport": "rpc",
+    "group": "help",
+    "module": "help",
+    "controller": "HelpController",
+    "useCase": "MoveHelpUpUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-34, D8",
+    "description": "Move your own Help Request up a step now, because the helper said it cannot help.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "help_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "request_id",
+        "help_id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "moved_to": {
+          "$ref": "common:HelpStep"
+        },
+        "next_help_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "moved_to",
+        "next_help_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF303",
+        "Not your request"
+      ],
+      [
+        "CF302",
+        "The request is no longer open"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Move",
+        "request": {
+          "request_id": "lab-1-dev:help-move:0100",
+          "help_id": "0199a6f0-0100-7000-8000-000000000100"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "moved_to": "delivery-manager",
+            "next_help_id": "0199a6f0-0101-7000-8000-000000000101"
+          }
+        }
+      }
+    ],
+    "command": "celestia help-request move-up"
+  },
+  {
+    "name": "agent.escalation.open",
+    "transport": "rpc",
+    "group": "help",
+    "module": "help",
+    "controller": "HelpController",
+    "useCase": "OpenEscalationUseCase, CloseEscalationUseCase",
+    "callers": [
+      "delivery-manager",
+      "review-lead",
+      "operations-director"
+    ],
+    "requirements": "FR-16, FR-17, FR-20",
+    "description": "Ask the User one question as a GitHub issue assigned to them, with options, your pick and a default; or close one you opened.",
+    "input": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "$ref": "common:requestId",
+              "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+            },
+            "escalation_kind": {
+              "$ref": "common:EscalationKind"
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "context": {
+              "$ref": "common:text",
+              "description": "Short; quote the code inline (FR-20)"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 2
+            },
+            "recommendation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "default": {
+              "type": "string",
+              "minLength": 1
+            },
+            "default_safe": {
+              "type": "boolean"
+            },
+            "deadline_hours": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 168,
+              "description": "Default 24"
+            },
+            "story_id": {
+              "$ref": "common:storyId"
+            },
+            "pr": {
+              "$ref": "common:prNumber"
+            },
+            "sha": {
+              "$ref": "common:sha"
+            },
+            "help_id": {
+              "$ref": "common:uuid7"
+            }
+          },
+          "required": [
+            "request_id",
+            "escalation_kind",
+            "question",
+            "context",
+            "options",
+            "recommendation",
+            "default",
+            "default_safe"
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "escalation_kind": {
+                    "const": "silver-review"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "pr",
+                  "sha"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "$ref": "common:requestId",
+              "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+            },
+            "close": {
+              "$ref": "common:uuid7",
+              "description": "The Escalation to close"
+            },
+            "outcome": {
+              "$ref": "common:text"
+            }
+          },
+          "required": [
+            "request_id",
+            "close",
+            "outcome"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "escalation_id": {
+          "$ref": "common:uuid7"
+        },
+        "issue": {
+          "$ref": "common:issueNumber"
+        },
+        "url": {
+          "$ref": "common:url"
+        },
+        "deadline": {
+          "$ref": "common:date"
+        }
+      },
+      "required": [
+        "escalation_id",
+        "issue",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Your Role cannot ask the User"
+      ],
+      [
+        "CF303",
+        "close: you did not open it"
+      ],
+      [
+        "CF501",
+        "GitHub did not answer"
+      ],
+      [
+        "CF502",
+        "GitHub refused"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Rescue",
+        "request": {
+          "request_id": "delivery-manager:escalation:1-2:rescue",
+          "escalation_kind": "rescue",
+          "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
+          "context": "PR 42 failed review 5 times:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```",
+          "options": [
+            "Unlock after 15 minutes",
+            "Admin unlocks only"
+          ],
+          "recommendation": "Unlock after 15 minutes",
+          "default": "Story 1-2 waits; other Stories go on",
+          "default_safe": false,
+          "story_id": "1-2",
+          "pr": 42
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "escalation_id": "0199a6f0-0200-7000-8000-000000000200",
+            "issue": 57,
+            "url": "https://github.com/tannt/shop/issues/57",
+            "deadline": "2026-11-03T09:00:00Z"
+          }
+        }
+      },
+      {
+        "title": "Lab Agent tries",
+        "request": {
+          "request_id": "lab-1-dev:escalation:x",
+          "escalation_kind": "decision",
+          "question": "?",
+          "context": "x",
+          "options": [
+            "a",
+            "b"
+          ],
+          "recommendation": "a",
+          "default": "a",
+          "default_safe": true
+        },
+        "response": {
+          "status": "refused",
+          "code": "CF201",
+          "message": "Your Role cannot use this command"
+        }
+      }
+    ],
+    "command": "celestia escalation open"
+  },
+  {
+    "name": "agent.decision.record",
+    "transport": "rpc",
+    "group": "help",
+    "module": "help",
+    "controller": "HelpController",
+    "useCase": "RecordDecisionUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-5, FR-18, AD-14",
+    "description": "Record what the User said, word for word, as a Decision Record; a copy is posted where the User can correct it.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "subject": {
+          "enum": [
+            "split",
+            "new-epic",
+            "silver-pr",
+            "escalation",
+            "blueprint-reading"
+          ]
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "user_words": {
+          "type": "string",
+          "minLength": 1
+        },
+        "where": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Link, or session id + turn"
+        },
+        "escalation_id": {
+          "$ref": "common:uuid7"
+        },
+        "pr": {
+          "$ref": "common:prNumber"
+        },
+        "sha": {
+          "$ref": "common:sha"
+        },
+        "work_unit": {
+          "$ref": "common:workUnit"
+        },
+        "post_on": {
+          "type": "string",
+          "description": "Issue or PR URL for the copy; default: the Escalation issue or the PR"
+        }
+      },
+      "required": [
+        "request_id",
+        "subject",
+        "question",
+        "user_words",
+        "where"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "subject": {
+                "const": "silver-pr"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "pr",
+              "sha"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "subject": {
+                "enum": [
+                  "split",
+                  "new-epic"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "work_unit"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "subject": {
+                "const": "escalation"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "escalation_id"
+            ]
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "decision_id": {
+          "$ref": "common:uuid7"
+        },
+        "copy_url": {
+          "$ref": "common:url"
+        }
+      },
+      "required": [
+        "decision_id",
+        "copy_url"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF501",
+        "GitHub did not answer"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Silver PR",
+        "request": {
+          "request_id": "delivery-manager:decision:pr-43",
+          "subject": "silver-pr",
+          "question": "PR 43 touches payments. Merge it?",
+          "user_words": "yes",
+          "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001",
+          "pr": 43,
+          "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "decision_id": "0199a6f0-0301-7000-8000-000000000301",
+            "copy_url": "https://github.com/tannt/shop/pull/43#issuecomment-3002"
+          }
+        }
+      }
+    ],
+    "command": "celestia decision record"
+  },
+  {
+    "name": "agent.run.set",
+    "transport": "rpc",
+    "group": "story",
+    "module": "story",
+    "controller": "StoryController",
+    "useCase": "SetRunStateUseCase",
+    "callers": [
+      "delivery-manager",
+      "dev",
+      "validator",
+      "review-lead"
+    ],
+    "requirements": "FR-7, AD-11",
+    "description": "Move a Story to the run state you own (canon Status transitions).",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        },
+        "to": {
+          "$ref": "common:RunState"
+        },
+        "lab_id": {
+          "$ref": "common:labId",
+          "description": "Required for claimed"
+        },
+        "pr": {
+          "$ref": "common:prNumber"
+        },
+        "sha": {
+          "$ref": "common:sha"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "request_id",
+        "story_id",
+        "to"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "to": {
+                "const": "claimed"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "lab_id"
+            ]
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        },
+        "from": {
+          "oneOf": [
+            {
+              "$ref": "common:RunState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "$ref": "common:RunState"
+        }
+      },
+      "required": [
+        "record_id",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF411",
+        "Unknown Story"
+      ],
+      [
+        "CF302",
+        "Move not allowed from the current state"
+      ],
+      [
+        "CF303",
+        "Your Role does not own this state"
+      ],
+      [
+        "CF304",
+        "to reviewing: CI or the App Validator has not passed at this SHA"
+      ],
+      [
+        "CF410",
+        "Paused"
+      ],
+      [
+        "CF408",
+        "Budget at 90 %"
+      ],
+      [
+        "CF409",
+        "Plan limit at 90 %"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Claim",
+        "request": {
+          "request_id": "delivery-manager:run:1-2:claimed:1",
+          "story_id": "1-2",
+          "to": "claimed",
+          "lab_id": "lab-1",
+          "reason": "Next ready Story"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-001f-7000-8000-00000000001f",
+            "from": null,
+            "to": "claimed"
+          }
+        }
+      },
+      {
+        "title": "Over budget",
+        "request": {
+          "request_id": "delivery-manager:run:1-3:claimed:1",
+          "story_id": "1-3",
+          "to": "claimed",
+          "lab_id": "lab-1"
+        },
+        "response": {
+          "status": "refused",
+          "code": "CF408",
+          "message": "The daily budget is at 90 % or more; no new Story starts today"
+        }
+      }
+    ],
+    "command": "celestia run set"
+  },
+  {
+    "name": "agent.holdout.result",
+    "transport": "rpc",
+    "group": "story",
+    "module": "story",
+    "controller": "StoryController",
+    "useCase": "RecordHoldoutResultUseCase",
+    "callers": [
+      "validator"
+    ],
+    "requirements": "FR-8, AD-10",
+    "description": "App Validator only: record one Holdout Scenario result by id. Never write scenario text anywhere.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "target": {
+          "enum": [
+            "story",
+            "staging"
+          ]
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        },
+        "scenario_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "sha": {
+          "$ref": "common:sha"
+        },
+        "result": {
+          "enum": [
+            "pass",
+            "fail"
+          ]
+        }
+      },
+      "required": [
+        "request_id",
+        "target",
+        "scenario_id",
+        "sha",
+        "result"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "target": {
+                "const": "story"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "story_id"
+            ]
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Not the App Validator"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Pass",
+        "request": {
+          "request_id": "lab-1-validator:holdout:1-2:HS-07:3f9a1c2b7d4e",
+          "target": "story",
+          "story_id": "1-2",
+          "scenario_id": "HS-07",
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "result": "pass"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-0029-7000-8000-000000000029"
+          }
+        }
+      }
+    ],
+    "command": "celestia holdout result"
+  },
+  {
+    "name": "agent.review.verdict",
+    "transport": "rpc",
+    "group": "story",
+    "module": "story",
+    "controller": "StoryController",
+    "useCase": "SubmitVerdictUseCase",
+    "callers": [
+      "review-lead"
+    ],
+    "requirements": "FR-9, FR-10, AD-21, D5",
+    "description": "Review Lead only: approve or send back one PR SHA. Posts one GitHub review, one inline comment per finding, and records the verdict.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        },
+        "pr": {
+          "$ref": "common:prNumber"
+        },
+        "sha": {
+          "$ref": "common:sha"
+        },
+        "verdict": {
+          "$ref": "common:Verdict"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Short overall message: verdict and finding count"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "severity": {
+                "enum": [
+                  "blocking",
+                  "should-fix",
+                  "suggestion"
+                ]
+              },
+              "cites": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Blueprint section, Story criterion or failed scenario id"
+              },
+              "text": {
+                "$ref": "common:text"
+              }
+            },
+            "required": [
+              "severity",
+              "cites",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "request_id",
+        "story_id",
+        "pr",
+        "sha",
+        "verdict",
+        "summary",
+        "findings"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "verdict_path": {
+          "type": "string"
+        },
+        "review_url": {
+          "$ref": "common:url"
+        }
+      },
+      "required": [
+        "verdict_path",
+        "review_url"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Not the Review Lead"
+      ],
+      [
+        "CF304",
+        "CI or the App Validator has not passed at this SHA"
+      ],
+      [
+        "CF501",
+        "GitHub did not answer"
+      ],
+      [
+        "CF502",
+        "GitHub refused"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Send back",
+        "request": {
+          "request_id": "review-lead:verdict:42:3f9a1c2b7d4e",
+          "story_id": "1-2",
+          "pr": 42,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "verdict": "send-back",
+          "summary": "Send back: 2 findings.",
+          "findings": [
+            {
+              "path": "src/auth/lock.py",
+              "line": 18,
+              "severity": "blocking",
+              "cites": "PRD FR-12 AC2",
+              "text": "The lock never ends; FR-12 AC2 says the User decides the unlock rule."
+            }
+          ]
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "verdict_path": "reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json",
+            "review_url": "https://github.com/tannt/shop/pull/42#pullrequestreview-1000"
+          }
+        }
+      },
+      {
+        "title": "Too early",
+        "request": {
+          "request_id": "review-lead:verdict:42:8c1d",
+          "story_id": "1-2",
+          "pr": 42,
+          "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+          "verdict": "approve",
+          "summary": "Approve.",
+          "findings": []
+        },
+        "response": {
+          "status": "refused",
+          "code": "CF304",
+          "message": "CI and the App Validator have not passed at this SHA"
+        }
+      }
+    ],
+    "command": "celestia review verdict"
+  },
+  {
+    "name": "agent.worktree.list",
+    "transport": "rpc",
+    "group": "story",
+    "module": "story",
+    "controller": "StoryController",
+    "useCase": "ListWorktreesUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director"
+    ],
+    "requirements": "FR-7, FR-27, AD-8",
+    "description": "Shared Agents: list every Lab worktree, with its Story, branch, HEAD and whether it has uncommitted work. Read them; never write them.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "lab_id": {
+          "$ref": "common:labId"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "worktrees": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "owner": {
+                "$ref": "common:agentId"
+              },
+              "lab_id": {
+                "$ref": "common:labId"
+              },
+              "story_id": {
+                "$ref": "common:storyId"
+              },
+              "branch": {
+                "type": "string"
+              },
+              "head": {
+                "$ref": "common:sha"
+              },
+              "dirty": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path",
+              "owner",
+              "branch",
+              "head",
+              "dirty"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "worktrees"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF201",
+        "Lab Agents cannot list other Labs"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Lab 1",
+        "request": {
+          "lab_id": "lab-1"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "worktrees": [
+              {
+                "path": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2",
+                "owner": "lab-1-dev",
+                "lab_id": "lab-1",
+                "story_id": "1-2",
+                "branch": "story/1-2-login-lockout",
+                "head": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+                "dirty": false
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "command": "celestia worktree list"
+  },
+  {
+    "name": "agent.board.status",
+    "transport": "rpc",
+    "group": "story",
+    "module": "delivery",
+    "controller": "DeliveryController",
+    "useCase": "ExecuteRequestUseCase",
+    "callers": [
+      "delivery-manager"
+    ],
+    "requirements": "FR-6, D15",
+    "description": "Delivery Manager only: set one Story's status column on the Progress Board. The runner writes it.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        },
+        "board_status": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "request_id",
+        "story_id",
+        "board_status"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "request_record_id": {
+          "$ref": "common:uuid7"
+        },
+        "state": {
+          "enum": [
+            "accepted",
+            "done",
+            "refused"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "description": "Set when done"
+        },
+        "code": {
+          "$ref": "common:errorCode"
+        }
+      },
+      "required": [
+        "request_record_id",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Not the Delivery Manager"
+      ],
+      [
+        "CF411",
+        "Unknown Story"
+      ],
+      [
+        "CF601",
+        "The runner does not answer; run the command again in a minute"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "In review",
+        "request": {
+          "request_id": "delivery-manager:board:1-2:in-review",
+          "story_id": "1-2",
+          "board_status": "In review"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Accepted; the outcome comes to your inbox",
+          "data": {
+            "request_record_id": "0199a6f0-0033-7000-8000-000000000033",
+            "state": "accepted"
+          }
+        }
+      }
+    ],
+    "command": "celestia board status"
+  },
+  {
+    "name": "agent.request",
+    "transport": "rpc",
+    "group": "runner",
+    "module": "delivery",
+    "controller": "DeliveryController",
+    "useCase": "ExecuteRequestUseCase",
+    "callers": [
+      "delivery-manager"
+    ],
+    "requirements": "AD-16, D14",
+    "description": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. The runner checks every precondition; the outcome comes to your inbox.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "action": {
+          "enum": [
+            "merge",
+            "grade",
+            "sync-staging",
+            "lab-create",
+            "lab-destroy"
+          ]
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        },
+        "pr": {
+          "$ref": "common:prNumber"
+        },
+        "sha": {
+          "$ref": "common:sha"
+        },
+        "lab_id": {
+          "$ref": "common:labId"
+        },
+        "work_unit": {
+          "$ref": "common:workUnit"
+        },
+        "names": {
+          "type": "object",
+          "properties": {
+            "lab": {
+              "type": "string",
+              "minLength": 1
+            },
+            "dev": {
+              "type": "string",
+              "minLength": 1
+            },
+            "validator": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "lab",
+            "dev",
+            "validator"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request_id",
+        "action"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "lab-create"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "lab_id",
+              "work_unit",
+              "names"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "lab-destroy"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "lab_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "merge",
+                  "grade"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "story_id",
+              "pr",
+              "sha"
+            ]
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "request_record_id": {
+          "$ref": "common:uuid7"
+        },
+        "state": {
+          "enum": [
+            "accepted",
+            "done",
+            "refused"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "description": "Set when done"
+        },
+        "code": {
+          "$ref": "common:errorCode"
+        }
+      },
+      "required": [
+        "request_record_id",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Not the Delivery Manager"
+      ],
+      [
+        "CF410",
+        "Paused"
+      ],
+      [
+        "CF411",
+        "Unknown Story"
+      ],
+      [
+        "CF601",
+        "The runner does not answer; run the command again in a minute"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Merge",
+        "request": {
+          "request_id": "delivery-manager:request:merge:42:3f9a1c2b7d4e",
+          "action": "merge",
+          "story_id": "1-2",
+          "pr": 42,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Accepted; the outcome comes to your inbox",
+          "data": {
+            "request_record_id": "0199a6f0-0400-7000-8000-000000000400",
+            "state": "accepted"
+          }
+        }
+      },
+      {
+        "title": "Lab create",
+        "request": {
+          "request_id": "delivery-manager:request:lab-create:epic-2",
+          "action": "lab-create",
+          "lab_id": "lab-2",
+          "work_unit": "epic-2",
+          "names": {
+            "lab": "Liyue",
+            "dev": "Keqing",
+            "validator": "Ganyu"
+          }
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Accepted; the outcome comes to your inbox",
+          "data": {
+            "request_record_id": "0199a6f0-0401-7000-8000-000000000401",
+            "state": "accepted"
+          }
+        }
+      }
+    ],
+    "command": "celestia request"
+  },
+  {
+    "name": "agent.push",
+    "transport": "rpc",
+    "group": "github",
+    "module": "github_writes",
+    "controller": "GithubWritesController",
+    "useCase": "PushOwnBranchUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "AD-8, AD-14",
+    "description": "Push your own worktree branch to GitHub with the Factory identity.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Your own branch"
+        }
+      },
+      "required": [
+        "request_id",
+        "branch"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "sha": {
+          "$ref": "common:sha"
+        }
+      },
+      "required": [
+        "branch",
+        "sha"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF206",
+        "Not your branch"
+      ],
+      [
+        "CF503",
+        "Push rejected"
+      ],
+      [
+        "CF501",
+        "GitHub did not answer"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Push",
+        "request": {
+          "request_id": "lab-1-dev:push:1-2:3f9a1c2b",
+          "branch": "story/1-2-login-lockout"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "branch": "story/1-2-login-lockout",
+            "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+          }
+        }
+      }
+    ],
+    "command": "celestia push"
+  },
+  {
+    "name": "agent.pr.open",
+    "transport": "rpc",
+    "group": "github",
+    "module": "github_writes",
+    "controller": "GithubWritesController",
+    "useCase": "OpenPrUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-8, FR-20, AD-23",
+    "description": "Open a pull request of your PR kind. The body starts with a plain summary; detail below.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "kind": {
+          "enum": [
+            "story",
+            "plan",
+            "retro",
+            "blueprint",
+            "proposal",
+            "setup"
+          ]
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Plain words, read in 30 seconds"
+        },
+        "body": {
+          "$ref": "common:text",
+          "description": "What was built, what was decided and why"
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        }
+      },
+      "required": [
+        "request_id",
+        "kind",
+        "branch",
+        "title",
+        "summary",
+        "body"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "story"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "story_id"
+            ]
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "pr": {
+          "$ref": "common:prNumber"
+        },
+        "url": {
+          "$ref": "common:url"
+        },
+        "base": {
+          "enum": [
+            "staging",
+            "main"
+          ]
+        }
+      },
+      "required": [
+        "pr",
+        "url",
+        "base"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Your Role cannot open this PR kind (AD-23)"
+      ],
+      [
+        "CF206",
+        "Not your branch"
+      ],
+      [
+        "CF501",
+        "GitHub did not answer"
+      ],
+      [
+        "CF502",
+        "GitHub refused"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Story PR",
+        "request": {
+          "request_id": "lab-1-dev:pr:1-2",
+          "kind": "story",
+          "branch": "story/1-2-login-lockout",
+          "title": "1-2: lock the account after 5 failed logins",
+          "summary": "Login now locks after 5 failed tries and shows when it unlocks.",
+          "body": "## Built\n...\n## Decided\n...",
+          "story_id": "1-2"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "pr": 42,
+            "url": "https://github.com/tannt/shop/pull/42",
+            "base": "staging"
+          }
+        }
+      }
+    ],
+    "command": "celestia pr open"
+  },
+  {
+    "name": "agent.comment",
+    "transport": "rpc",
+    "group": "github",
+    "module": "github_writes",
+    "controller": "GithubWritesController",
+    "useCase": "PostCommentUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-10, FR-19",
+    "description": "Comment on a PR or issue, or reply in a review thread. One point per comment.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "target": {
+          "enum": [
+            "pr",
+            "issue"
+          ]
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "$ref": "common:text"
+        },
+        "in_reply_to": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Review comment id to reply to (PR threads)"
+        }
+      },
+      "required": [
+        "request_id",
+        "target",
+        "number",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "comment_id": {
+          "type": "integer"
+        },
+        "url": {
+          "$ref": "common:url"
+        }
+      },
+      "required": [
+        "comment_id",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF501",
+        "GitHub did not answer"
+      ],
+      [
+        "CF502",
+        "GitHub refused"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Thread reply",
+        "request": {
+          "request_id": "delivery-manager:comment:42:1001",
+          "target": "pr",
+          "number": 42,
+          "text": "The Story has no audit criterion; can this move to a new Story?",
+          "in_reply_to": 1001
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "comment_id": 1003,
+            "url": "https://github.com/tannt/shop/pull/42#discussion_r1003"
+          }
+        }
+      }
+    ],
+    "command": "celestia comment"
+  },
+  {
+    "name": "agent.issue.open",
+    "transport": "rpc",
+    "group": "github",
+    "module": "github_writes",
+    "controller": "GithubWritesController",
+    "useCase": "OpenIssueUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-13, FR-19",
+    "description": "Open a GitHub issue: a Story issue, a lasting decision, or (DM only) a Release report assigned to the User.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "body": {
+          "$ref": "common:text"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "assign_user": {
+          "type": "boolean",
+          "description": "Only the DM, Review Lead and Operations Director"
+        }
+      },
+      "required": [
+        "request_id",
+        "title",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "issue": {
+          "$ref": "common:issueNumber"
+        },
+        "url": {
+          "$ref": "common:url"
+        }
+      },
+      "required": [
+        "issue",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Your Role cannot assign the User"
+      ],
+      [
+        "CF501",
+        "GitHub did not answer"
+      ],
+      [
+        "CF502",
+        "GitHub refused"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Release report",
+        "request": {
+          "request_id": "delivery-manager:release:epic-1",
+          "title": "The login MVP is ready to try",
+          "body": "## What was built\n...\n## How to try it\n...\n## What to check\n...",
+          "labels": [
+            "factory:release"
+          ],
+          "assign_user": true
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "issue": 60,
+            "url": "https://github.com/tannt/shop/issues/60"
+          }
+        }
+      }
+    ],
+    "command": "celestia issue open"
+  },
+  {
+    "name": "agent.records.tail",
+    "transport": "rpc",
+    "group": "read",
+    "module": "reading",
+    "controller": "ReadingController",
+    "useCase": "TailRecordsUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "AD-5",
+    "description": "Read the last records of one record file.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "enum": [
+            "diary",
+            "memory",
+            "handover",
+            "sessions",
+            "inbox",
+            "channel",
+            "help",
+            "escalations",
+            "decisions",
+            "run-state",
+            "holdouts",
+            "staging-holdouts",
+            "cost",
+            "grades",
+            "readiness",
+            "requests",
+            "labs",
+            "wiki-proposals",
+            "health",
+            "alerts",
+            "sleeps"
+          ]
+        },
+        "agent_id": {
+          "$ref": "common:agentId",
+          "description": "diary, memory, handover, sessions, inbox"
+        },
+        "channel": {
+          "$ref": "common:channelName",
+          "description": "channel"
+        },
+        "story_id": {
+          "$ref": "common:storyId",
+          "description": "run-state, holdouts, cost, grades"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "record"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "Records as written (02-factory-records)"
+          }
+        }
+      },
+      "required": [
+        "records"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF102",
+        "No such record file"
+      ],
+      [
+        "CF103",
+        "Holdout paths are not served"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Last diary entries",
+        "request": {
+          "record": "diary",
+          "agent_id": "lab-1-dev",
+          "n": 1
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "records": [
+              {
+                "id": "0199a6f0-0001-7000-8000-000000000001",
+                "time": "2026-11-02T09:00:00Z",
+                "agent": "lab-1-dev",
+                "kind": "diary.journal",
+                "request_id": "lab-1-dev:diary:0001",
+                "text": "Story 1-2: plan...",
+                "story_id": "1-2"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "command": "celestia records tail"
+  },
+  {
+    "name": "agent.records.search",
+    "transport": "rpc",
+    "group": "read",
+    "module": "reading",
+    "controller": "ReadingController",
+    "useCase": "SearchRecordsUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "AD-5",
+    "description": "Search one record file for text, newest first.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "enum": [
+            "diary",
+            "memory",
+            "handover",
+            "sessions",
+            "inbox",
+            "channel",
+            "help",
+            "escalations",
+            "decisions",
+            "run-state",
+            "holdouts",
+            "staging-holdouts",
+            "cost",
+            "grades",
+            "readiness",
+            "requests",
+            "labs",
+            "wiki-proposals",
+            "health",
+            "alerts",
+            "sleeps"
+          ]
+        },
+        "agent_id": {
+          "$ref": "common:agentId",
+          "description": "diary, memory, handover, sessions, inbox"
+        },
+        "channel": {
+          "$ref": "common:channelName",
+          "description": "channel"
+        },
+        "story_id": {
+          "$ref": "common:storyId",
+          "description": "run-state, holdouts, cost, grades"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "record",
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "Records as written (02-factory-records)"
+          }
+        }
+      },
+      "required": [
+        "records"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF102",
+        "No such record file"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Search help",
+        "request": {
+          "record": "help",
+          "query": "seed user",
+          "limit": 5
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "No match",
+          "data": {
+            "records": []
+          }
+        }
+      }
+    ],
+    "command": "celestia records search"
+  },
+  {
+    "name": "agent.records.show",
+    "transport": "rpc",
+    "group": "read",
+    "module": "reading",
+    "controller": "ReadingController",
+    "useCase": "ShowRecordUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "AD-5",
+    "description": "Show one record by id, or one snapshot file (contacts.json, control.json, budget.json, worktrees.json, a review verdict, a Wiki page).",
+    "input": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "enum": [
+            "diary",
+            "memory",
+            "handover",
+            "sessions",
+            "inbox",
+            "channel",
+            "help",
+            "escalations",
+            "decisions",
+            "run-state",
+            "holdouts",
+            "staging-holdouts",
+            "cost",
+            "grades",
+            "readiness",
+            "requests",
+            "labs",
+            "wiki-proposals",
+            "health",
+            "alerts",
+            "sleeps"
+          ]
+        },
+        "id": {
+          "$ref": "common:uuid7"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Snapshot path inside .factory/"
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "record",
+            "id"
+          ]
+        },
+        {
+          "required": [
+            "path"
+          ]
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "type": "object"
+        },
+        "path": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Give id with record, or path"
+      ],
+      [
+        "CF102",
+        "Not found"
+      ],
+      [
+        "CF103",
+        "Holdout paths are not served"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Budget",
+        "request": {
+          "path": "budget.json"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "path": "budget.json",
+            "text": "{\"day\": \"2026-11-02\", \"spent_usd\": 31.4, \"budget_usd\": 80}"
+          }
+        }
+      }
+    ],
+    "command": "celestia records show"
+  },
+  {
+    "name": "agent.session-log",
+    "transport": "rpc",
+    "group": "read",
+    "module": "reading",
+    "controller": "ReadingController",
+    "useCase": "ReadSessionLogUseCase",
+    "callers": [
+      "operations-director"
+    ],
+    "requirements": "FR-23, AD-5",
+    "description": "Operations Director only: cut an Agent's Claude Code transcript to one Story (or one session) into slice files you then read in chunks.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "$ref": "common:agentId"
+        },
+        "session_id": {
+          "$ref": "common:sessionId"
+        },
+        "story_id": {
+          "$ref": "common:storyId"
+        }
+      },
+      "required": [
+        "agent_id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "slices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "session_id": {
+                "$ref": "common:sessionId"
+              },
+              "path": {
+                "type": "string",
+                "description": "Slice file in your worktree's .slices/"
+              },
+              "entries": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "compacted": {
+                "type": "boolean",
+                "description": "The slice crosses a compaction; the summary is kept"
+              }
+            },
+            "required": [
+              "session_id",
+              "path",
+              "entries",
+              "compacted"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "slices"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF201",
+        "Not the Operations Director"
+      ],
+      [
+        "CF102",
+        "No transcript kept (older than 30 days)"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Story slice",
+        "request": {
+          "agent_id": "lab-1-dev",
+          "story_id": "1-2"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "slices": [
+              {
+                "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+                "path": "/Users/tannt/.celestia/tannt-shop/work/operations-director/.slices/lab-1-dev-1-2-0.jsonl",
+                "entries": 412,
+                "compacted": false
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "command": "celestia session-log"
+  },
+  {
+    "name": "control.start",
+    "transport": "rpc",
+    "group": "control",
+    "module": "control",
+    "controller": "ControlController",
+    "useCase": "StartFactoryUseCase",
+    "callers": [
+      "user"
+    ],
+    "requirements": "FR-1, AD-22",
+    "description": "Start the Factory on a Blueprint, or resume a stopped one.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "blueprint_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Initiative folder with intent, PRD, architecture, technical design"
+        }
+      },
+      "required": [
+        "blueprint_path"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "running",
+            "paused",
+            "stopped"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Plain words for the User"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent_id": {
+                "$ref": "common:agentId"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "idle",
+                  "busy",
+                  "waiting",
+                  "blocked",
+                  "down"
+                ]
+              },
+              "hold": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "agent_id",
+              "display_name",
+              "status",
+              "hold"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "budget_used": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Share of today's budget, 0 to 1"
+        },
+        "open_escalations": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "summary",
+        "agents",
+        "budget_used",
+        "open_escalations"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF201",
+        "Called from inside an Agent session: only the User controls the Factory"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF604",
+        "A required setting or Blueprint part is missing"
+      ],
+      [
+        "CF605",
+        "claude version differs from the pin"
+      ],
+      [
+        "CF606",
+        "Upgrade smoke test failed"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Start",
+        "request": {
+          "blueprint_path": ".ai-aftifacts/planning-artifacts"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "state": "running",
+            "summary": "Started. The PO is reading the Blueprint.",
+            "agents": [],
+            "budget_used": 0,
+            "open_escalations": 0
+          }
+        }
+      },
+      {
+        "title": "Budget not set",
+        "request": {
+          "blueprint_path": ".ai-aftifacts/planning-artifacts"
+        },
+        "response": {
+          "status": "refused",
+          "code": "CF604",
+          "message": "A required setting is empty: budget_usd_per_day"
+        }
+      }
+    ]
+  },
+  {
+    "name": "control.status",
+    "transport": "rpc",
+    "group": "control",
+    "module": "control",
+    "controller": "ControlController",
+    "useCase": "GetStatusUseCase",
+    "callers": [
+      "user"
+    ],
+    "requirements": "FR-2",
+    "description": "Plain-words status: state, Agents, budget, open Escalations.",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "running",
+            "paused",
+            "stopped"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Plain words for the User"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent_id": {
+                "$ref": "common:agentId"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "idle",
+                  "busy",
+                  "waiting",
+                  "blocked",
+                  "down"
+                ]
+              },
+              "hold": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "agent_id",
+              "display_name",
+              "status",
+              "hold"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "budget_used": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Share of today's budget, 0 to 1"
+        },
+        "open_escalations": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "summary",
+        "agents",
+        "budget_used",
+        "open_escalations"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF201",
+        "Called from inside an Agent session: only the User controls the Factory"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Status",
+        "request": {},
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "state": "running",
+            "summary": "2 Stories building, 1 in review. No question for you.",
+            "agents": [
+              {
+                "agent_id": "lab-1-dev",
+                "display_name": "Albedo",
+                "status": "busy",
+                "hold": false
+              }
+            ],
+            "budget_used": 0.39,
+            "open_escalations": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "control.pause",
+    "transport": "rpc",
+    "group": "control",
+    "module": "control",
+    "controller": "ControlController",
+    "useCase": "PauseFactoryUseCase",
+    "callers": [
+      "user"
+    ],
+    "requirements": "FR-2, AD-1",
+    "description": "Pause: running steps finish, no new Story starts.",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "running",
+            "paused",
+            "stopped"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Plain words for the User"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent_id": {
+                "$ref": "common:agentId"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "idle",
+                  "busy",
+                  "waiting",
+                  "blocked",
+                  "down"
+                ]
+              },
+              "hold": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "agent_id",
+              "display_name",
+              "status",
+              "hold"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "budget_used": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Share of today's budget, 0 to 1"
+        },
+        "open_escalations": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "summary",
+        "agents",
+        "budget_used",
+        "open_escalations"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF201",
+        "Called from inside an Agent session: only the User controls the Factory"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Pause",
+        "request": {},
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "state": "paused",
+            "summary": "Done.",
+            "agents": [],
+            "budget_used": 0.4,
+            "open_escalations": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "control.resume",
+    "transport": "rpc",
+    "group": "control",
+    "module": "control",
+    "controller": "ControlController",
+    "useCase": "ResumeFactoryUseCase",
+    "callers": [
+      "user"
+    ],
+    "requirements": "FR-2, AD-1",
+    "description": "Resume from the last saved state.",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "running",
+            "paused",
+            "stopped"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Plain words for the User"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent_id": {
+                "$ref": "common:agentId"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "idle",
+                  "busy",
+                  "waiting",
+                  "blocked",
+                  "down"
+                ]
+              },
+              "hold": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "agent_id",
+              "display_name",
+              "status",
+              "hold"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "budget_used": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Share of today's budget, 0 to 1"
+        },
+        "open_escalations": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "summary",
+        "agents",
+        "budget_used",
+        "open_escalations"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF201",
+        "Called from inside an Agent session: only the User controls the Factory"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Resume",
+        "request": {},
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "state": "running",
+            "summary": "Done.",
+            "agents": [],
+            "budget_used": 0.4,
+            "open_escalations": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "control.stop",
+    "transport": "rpc",
+    "group": "control",
+    "module": "control",
+    "controller": "ControlController",
+    "useCase": "StopFactoryUseCase",
+    "callers": [
+      "user"
+    ],
+    "requirements": "FR-2, AD-1",
+    "description": "Stop every session in shutdown order, after each final save.",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "running",
+            "paused",
+            "stopped"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Plain words for the User"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent_id": {
+                "$ref": "common:agentId"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "idle",
+                  "busy",
+                  "waiting",
+                  "blocked",
+                  "down"
+                ]
+              },
+              "hold": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "agent_id",
+              "display_name",
+              "status",
+              "hold"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "budget_used": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Share of today's budget, 0 to 1"
+        },
+        "open_escalations": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "summary",
+        "agents",
+        "budget_used",
+        "open_escalations"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF201",
+        "Called from inside an Agent session: only the User controls the Factory"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Stop",
+        "request": {},
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "state": "stopped",
+            "summary": "Done.",
+            "agents": [],
+            "budget_used": 0.4,
+            "open_escalations": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "control.hold",
+    "transport": "rpc",
+    "group": "control",
+    "module": "control",
+    "controller": "ControlController",
+    "useCase": "SetHoldUseCase",
+    "callers": [
+      "user"
+    ],
+    "requirements": "AD-12",
+    "description": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "$ref": "common:agentId"
+        },
+        "hold": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "agent_id",
+        "hold"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "running",
+            "paused",
+            "stopped"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Plain words for the User"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent_id": {
+                "$ref": "common:agentId"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "idle",
+                  "busy",
+                  "waiting",
+                  "blocked",
+                  "down"
+                ]
+              },
+              "hold": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "agent_id",
+              "display_name",
+              "status",
+              "hold"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "budget_used": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Share of today's budget, 0 to 1"
+        },
+        "open_escalations": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "summary",
+        "agents",
+        "budget_used",
+        "open_escalations"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF201",
+        "Called from inside an Agent session: only the User controls the Factory"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF102",
+        "No such Agent"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Hold",
+        "request": {
+          "agent_id": "review-lead",
+          "hold": true
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "state": "running",
+            "summary": "Neuvillette is on hold.",
+            "agents": [],
+            "budget_used": 0.4,
+            "open_escalations": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "hook.session-start",
+    "transport": "rpc",
+    "group": "hook",
+    "module": "sessions",
+    "controller": "SessionsController",
+    "useCase": "RegisterSessionStartUseCase",
+    "callers": [
+      "hook"
+    ],
+    "requirements": "AD-1, AD-12",
+    "description": "A session started, resumed or compacted. The runner checks the marker and pid, and saves the messaging socket.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common:sessionId",
+          "description": "Claude Code session id from the hook input"
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "enum": [
+            "startup",
+            "resume",
+            "clear",
+            "compact"
+          ]
+        },
+        "marker": {
+          "type": "string",
+          "minLength": 1,
+          "description": "FACTORY_SETTINGS_MARKER from the env"
+        },
+        "messaging_socket": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cwd": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "session_id",
+        "pid",
+        "source",
+        "marker",
+        "cwd"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "enum": [
+            "allow",
+            "deny"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF207",
+        "Marker or pid does not match the registry"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Allowed",
+        "request": {
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "pid": 48211,
+          "source": "startup",
+          "marker": "n-7f3a",
+          "messaging_socket": "/private/tmp/claude-501/msg-48211.sock",
+          "cwd": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "decision": "allow"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "hook.message-sent",
+    "transport": "rpc",
+    "group": "hook",
+    "module": "observing",
+    "controller": "ObservingController",
+    "useCase": "RecordSentMessageUseCase",
+    "callers": [
+      "hook"
+    ],
+    "requirements": "FR-19, AD-3",
+    "description": "A SendMessage was delivered; the runner records it in the dm Channel.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common:sessionId",
+          "description": "Claude Code session id from the hook input"
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Recipient as given to SendMessage"
+        },
+        "text": {
+          "$ref": "common:text"
+        }
+      },
+      "required": [
+        "session_id",
+        "to",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF207",
+        "Unknown session"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Recorded",
+        "request": {
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "to": "Sucrose",
+          "text": "Which seed user do you use?"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {}
+        }
+      }
+    ]
+  },
+  {
+    "name": "hook.alert",
+    "transport": "rpc",
+    "group": "hook",
+    "module": "observing",
+    "controller": "ObservingController",
+    "useCase": "RecordAlertUseCase",
+    "callers": [
+      "hook"
+    ],
+    "requirements": "AD-9, AD-10, D12",
+    "description": "A guard denied a tool call; the runner records a guard.alert.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common:sessionId",
+          "description": "Claude Code session id from the hook input"
+        },
+        "rule": {
+          "enum": [
+            "protected-path",
+            "holdout-read",
+            "gh-write",
+            "not-factory-session"
+          ]
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Path, or the first word of the command"
+        }
+      },
+      "required": [
+        "session_id",
+        "rule",
+        "tool",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF101",
+        "Input does not match the schema"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Holdout read",
+        "request": {
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "rule": "holdout-read",
+          "tool": "Bash",
+          "target": "cat"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {}
+        }
+      }
+    ]
+  },
+  {
+    "name": "hook.stop",
+    "transport": "rpc",
+    "group": "hook",
+    "module": "delivery",
+    "controller": "DeliveryController",
+    "useCase": "ReadBuildResultUseCase",
+    "callers": [
+      "hook"
+    ],
+    "requirements": "FR-30, AD-6",
+    "description": "A Dev Agent turn ended; the runner reads the Lab run result from the worktree.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common:sessionId",
+          "description": "Claude Code session id from the hook input"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF207",
+        "Unknown session"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Stop",
+        "request": {
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {}
+        }
+      }
+    ]
+  },
+  {
+    "name": "hook.pre-compact",
+    "transport": "rpc",
+    "group": "hook",
+    "module": "observing",
+    "controller": "ObservingController",
+    "useCase": "RecordCompactionUseCase",
+    "callers": [
+      "hook"
+    ],
+    "requirements": "AD-1",
+    "description": "A compaction starts; the runner counts it for the restart limits.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common:sessionId",
+          "description": "Claude Code session id from the hook input"
+        },
+        "trigger": {
+          "enum": [
+            "auto",
+            "manual"
+          ]
+        }
+      },
+      "required": [
+        "session_id",
+        "trigger"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF101",
+        "Input does not match the schema"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Auto",
+        "request": {
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "trigger": "auto"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {}
+        }
+      }
+    ]
+  },
+  {
+    "name": "hook.stop-failure",
+    "transport": "rpc",
+    "group": "hook",
+    "module": "metering",
+    "controller": "MeteringController",
+    "useCase": "HandleRateLimitUseCase",
+    "callers": [
+      "hook"
+    ],
+    "requirements": "AD-13",
+    "description": "A turn failed. On rate_limit the runner pauses all Agents until resets_at; it is never a crash.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common:sessionId",
+          "description": "Claude Code session id from the hook input"
+        },
+        "error": {
+          "type": "string",
+          "minLength": 1,
+          "description": "StopFailure matcher value, e.g. rate_limit"
+        },
+        "resets_at": {
+          "$ref": "common:date"
+        }
+      },
+      "required": [
+        "session_id",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF101",
+        "Input does not match the schema"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Rate limit",
+        "request": {
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "error": "rate_limit",
+          "resets_at": "2026-11-02T14:00:00Z"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {}
+        }
+      }
+    ]
+  }
+]

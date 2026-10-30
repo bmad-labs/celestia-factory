@@ -1,0 +1,24 @@
+{
+  "day": "2026-11-02",
+  "budget_usd": 80,
+  "spent_usd": 31.4,
+  "by_role": {
+    "dev": 9.1,
+    "validator": 4.2,
+    "review-lead": 7.7,
+    "delivery-manager": 3.9,
+    "po": 2.5,
+    "architect": 0.8,
+    "operations-director": 3.2
+  },
+  "guard": "normal",
+  "five_hour": {
+    "used_pct": 37.5,
+    "resets_at": "2026-11-02T14:00:00Z"
+  },
+  "seven_day": {
+    "used_pct": 41.2,
+    "resets_at": "2026-11-06T00:00:00Z"
+  },
+  "updated_at": "2026-11-02T09:12:35Z"
+}

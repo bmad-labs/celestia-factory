@@ -1,0 +1,24 @@
+[
+  {
+    "request": {},
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "state": "running",
+        "summary": "2 Stories building, 1 in review. No question for you.",
+        "agents": [
+          {
+            "agent_id": "lab-1-dev",
+            "display_name": "Albedo",
+            "status": "busy",
+            "hold": false
+          }
+        ],
+        "budget_used": 0.39,
+        "open_escalations": 0
+      }
+    }
+  }
+]

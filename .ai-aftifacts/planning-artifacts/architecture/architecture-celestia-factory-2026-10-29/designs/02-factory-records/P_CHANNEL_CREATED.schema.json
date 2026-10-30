@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_CHANNEL_CREATED.schema.json",
+  "title": "P_CHANNEL_CREATED",
+  "description": "Channel header: the first line of the Channel file (T3)",
+  "type": "object",
+  "required": [
+    "channel",
+    "owner",
+    "visibility",
+    "members"
+  ],
+  "properties": {
+    "channel": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/channelName"
+    },
+    "owner": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId",
+      "description": "Agent that closes or summarizes old entries"
+    },
+    "visibility": {
+      "enum": [
+        "public",
+        "private"
+      ],
+      "description": "public: any Agent may join"
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+      },
+      "minItems": 1
+    }
+  }
+}

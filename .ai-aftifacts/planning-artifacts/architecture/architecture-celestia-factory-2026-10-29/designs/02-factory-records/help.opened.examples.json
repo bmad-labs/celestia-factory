@@ -1,0 +1,49 @@
+[
+  {
+    "id": "0199a6f0-0100-7000-8000-000000000100",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "lab-1-dev",
+    "kind": "help.opened",
+    "request_id": "lab-1-dev:help:0001",
+    "step": "lab",
+    "helpers": [
+      "lab-1-validator"
+    ],
+    "story_id": "1-2",
+    "blocked": "The e2e test for the lock message cannot log in.",
+    "tried": "Seed users from fixtures/users.json; all get 401.",
+    "looked": [
+      "architecture §5 test data: no seed user named",
+      "Lab Wiki: no page on test users"
+    ],
+    "options": [
+      "Create a seed user in the test setup",
+      "Use the validator's seed user"
+    ],
+    "recommendation": "Use the validator's seed user, so both checks share one fixture."
+  },
+  {
+    "id": "0199a6f0-0101-7000-8000-000000000101",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "help.opened",
+    "request_id": "runner:help-step:0199a6f0-0100-7000-8000-000000000100",
+    "step": "delivery-manager",
+    "helpers": [
+      "delivery-manager"
+    ],
+    "story_id": "1-2",
+    "blocked": "The e2e test for the lock message cannot log in.",
+    "tried": "Seed users from fixtures/users.json; all get 401.",
+    "looked": [
+      "architecture §5 test data: no seed user named",
+      "Lab Wiki: no page on test users"
+    ],
+    "options": [
+      "Create a seed user in the test setup",
+      "Use the validator's seed user"
+    ],
+    "recommendation": "Use the validator's seed user, so both checks share one fixture.",
+    "parent_id": "0199a6f0-0100-7000-8000-000000000100"
+  }
+]

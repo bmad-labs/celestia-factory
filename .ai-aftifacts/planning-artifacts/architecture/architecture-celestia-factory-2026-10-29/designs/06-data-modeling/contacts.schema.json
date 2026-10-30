@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contacts.schema.json",
+  "title": "contacts",
+  "description": "`.factory/contacts.json`: whom each Agent may message with SendMessage (AD-3). One file. Writer: the DM through `celestia contacts set`. MVP: guidance only; post-MVP a hook blocks other recipients",
+  "type": "object",
+  "required": [
+    "updated_at",
+    "updated_by",
+    "may_message"
+  ],
+  "properties": {
+    "updated_at": {
+      "$ref": "_common.schema.json#/$defs/date"
+    },
+    "updated_by": {
+      "const": "delivery-manager"
+    },
+    "may_message": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "_common.schema.json#/$defs/agentId"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "_common.schema.json#/$defs/agentId"
+        },
+        "uniqueItems": true
+      },
+      "description": "Agent id -> Agent ids it may message"
+    }
+  },
+  "additionalProperties": false
+}

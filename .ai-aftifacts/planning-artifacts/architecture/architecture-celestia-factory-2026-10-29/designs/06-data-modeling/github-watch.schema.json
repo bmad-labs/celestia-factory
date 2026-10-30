@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "github-watch.schema.json",
+  "title": "github-watch",
+  "description": "`.factory/github-watch.json`: cursor of the GitHub watch (D21). Writer: runner (`WatchGitHubUseCase`), every loop",
+  "type": "object",
+  "required": [
+    "issues_since",
+    "escalations",
+    "silver_prs",
+    "updated_at"
+  ],
+  "properties": {
+    "issues_since": {
+      "$ref": "_common.schema.json#/$defs/date",
+      "description": "New User issues are read from this time"
+    },
+    "escalations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "issue",
+          "seen_until"
+        ],
+        "properties": {
+          "issue": {
+            "$ref": "_common.schema.json#/$defs/issueNumber"
+          },
+          "seen_until": {
+            "$ref": "_common.schema.json#/$defs/date"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Open Escalations and the last User comment time read"
+    },
+    "silver_prs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "pr",
+          "seen_until"
+        ],
+        "properties": {
+          "pr": {
+            "$ref": "_common.schema.json#/$defs/prNumber"
+          },
+          "seen_until": {
+            "$ref": "_common.schema.json#/$defs/date"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Silver PRs waiting for the User"
+    },
+    "updated_at": {
+      "$ref": "_common.schema.json#/$defs/date"
+    }
+  },
+  "additionalProperties": false
+}

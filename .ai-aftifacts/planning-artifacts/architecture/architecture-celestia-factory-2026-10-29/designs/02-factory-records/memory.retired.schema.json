@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "memory.retired.schema.json",
+  "title": "memory.retired \u2014 Memory Retired",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_MEMORY_RETIRED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "memory.retired"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

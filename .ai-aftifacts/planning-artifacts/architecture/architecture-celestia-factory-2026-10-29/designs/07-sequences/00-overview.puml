@@ -1,0 +1,65 @@
+@startuml 00-overview
+!include _style.iuml
+title 00 — One Blueprint to merged Stories, end to end (FR-1, FR-4, FR-5, FR-8, FR-9, FR-12, FR-13)
+
+actor "User" as U
+box "Agent sessions (Claude Code)" #E8EAF6
+    participant "PO" as PO
+    participant "Delivery Manager" as DM
+    participant "Lab: Dev Agent +\nApp Validator" as LAB
+    participant "Review Lead" as RL
+end box
+box "runner" #E8F5E9
+    participant "Runner\n(socket, clocks)" as R
+end box
+box "Storage" #FFF3E0
+    database ".factory/\n(factory/state)" as BB
+end box
+box "External" #FFEBEE
+    participant "GitHub" as GH
+end box
+
+== 1 · Start (control.start) ==
+U -> R : factory start <blueprint>
+activate R $CTL
+R -> PO : launch shared Agents (claude in tmux)
+R --> U : started; the CLI opens iTerm2 with tmux -CC (one tab per Agent, D26)
+activate PO $UC
+deactivate R
+
+== 2 · Split and approval ==
+PO -> GH : Plan PR: factory-plan.yaml, epics or spec
+PO -> U : read-back + gaps (in the PR)
+deactivate PO
+U -> GH : "yes" on the PR
+DM -> BB : celestia decision record (split approved)
+activate DM $UC
+
+== 3 · Claim and build (see 01) ==
+DM -> BB : celestia run set claimed
+BB --> R : run.state-changed
+activate R $CTL
+R -> LAB : DispatchStory: worktree + Dev Agent session
+deactivate R
+activate LAB $UC
+LAB -> LAB : bmad-build-auto (plan, code, test, self-review)
+
+== 4 · Validate and review (see 02) ==
+LAB -> BB : holdout results; run set validating, then the reviewer starts
+LAB -> GH : Story PR
+deactivate LAB
+RL -> GH : one review, inline findings (celestia review verdict)
+activate RL $UC
+deactivate RL
+
+== 5 · Grade and merge (see 03) ==
+DM -> R : celestia request grade, then merge
+activate R $CTL
+R -> GH : done commit, factory/graded, squash merge to staging
+deactivate R
+
+== 6 · Release report ==
+DM -> GH : issue factory:release, assigned to the User
+deactivate DM
+U -> GH : tests staging; files problems as issues (FR-14)
+@enduml

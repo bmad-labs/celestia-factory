@@ -1,0 +1,36 @@
+# User control — `factory` skill and `celestia` CLI
+
+The User controls the Factory from their own Claude Code with the `factory` skill (FR-1, FR-2). The skill runs the
+`celestia` CLI; the CLI calls the runner control socket. The User never types the CLI, but may. Agents use the same CLI for their own commands ([`agent-commands.md`](agent-commands.md)); a call from outside any session may use only these User commands.
+
+| User says (skill) | CLI | Socket method | Requirements |
+| --- | --- | --- | --- |
+| "start the factory on `<blueprint>`" | `celestia start <blueprint path>` | `control.start` | FR-1 |
+| "open the factory" | `celestia open` | none: opens the iTerm2 view (D26) | FR-2 |
+| "factory status" | `celestia status` | `control.status` | FR-2 |
+| "pause the factory" | `celestia pause` | `control.pause` | FR-2 |
+| "resume the factory" | `celestia resume` | `control.resume` | FR-2 |
+| "stop the factory" | `celestia stop` | `control.stop` | FR-2, FR-36 |
+| "hold `<agent>`" / "release `<agent>`" | `celestia hold <agent id or display name> [--off]` | `control.hold` | AD-12 |
+| — (install and upgrades) | `celestia install-check` | none: checks `uv`, `tmux`, `git`, `gh`, `claude` against the Stack minimums | AD-22 |
+| — (upgrades) | `celestia smoke-test` | none: runs the wake, guard and upgrade smoke tests (R18, R61) | AD-22 |
+
+## CLI rules
+
+| Item | Rule |
+| --- | --- |
+| Runner not running | `celestia start` writes the launchd plist, bootstraps the runner, waits up to 10 s for the socket, then sends `control.start`. Every other command prints "the Factory runner is not running" and exits 1 |
+| Output | Plain-words `summary` by default (the skill shows it as is); `--json` prints the [`_response.schema.json`](_response.schema.json) object |
+| Exit codes | `0` ok, `2` invalid, `3` refused, `1` failed ([`../01-project-structure/error-codes.md`](../01-project-structure/error-codes.md) Status mapping) |
+| Watching (D26) | After `control.start` answers and the tmux session `factory` exists, `celestia start` opens the view: `osascript -e 'tell application "iTerm2" to create window with default profile command "tmux -L celestia -CC attach -d -t factory"'`. iTerm2 shows each Agent's tmux window as a tab. `celestia open` runs the same step alone. `-d` detaches an older view. Skipped when `open_iterm_on_start = false`; without iTerm2 (no `/Applications/iTerm.app`) or when macOS refuses the automation, the CLI prints the attach command instead and still exits 0 |
+| First run | macOS asks once to let the calling app (Terminal, iTerm2 or Claude Code's shell) control iTerm2; the User allows it |
+
+## Example
+
+```text
+> factory status
+Running. 2 Stories building, 1 in review. Budget used today: 39 %. No question for you.
+
+> start the factory on .ai-aftifacts/planning-artifacts
+Started. The PO is reading the Blueprint. Opened the Factory view in iTerm2 (one tab per Agent).
+```

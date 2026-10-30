@@ -1,0 +1,32 @@
+[
+  {
+    "request": {},
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "items": [
+          {
+            "id": "0199a6f0-0700-7000-8000-000000000700",
+            "time": "2026-11-02T09:00:00Z",
+            "item": "help-reply",
+            "ref": "0199a6f0-0100-7000-8000-000000000100",
+            "summary": "Sucrose answered your question about the test database."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": {},
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Nothing waiting",
+      "data": {
+        "items": []
+      }
+    }
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "0199a6f0-002d-7000-8000-00000000002d",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "operations-director",
+    "kind": "wiki.proposal-closed",
+    "request_id": "operations-director:wiki-close:0199a6f0-0600-7000-8000-000000000600",
+    "proposal_id": "0199a6f0-0600-7000-8000-000000000600",
+    "result": "merged",
+    "page": "testing/test-users.md"
+  }
+]

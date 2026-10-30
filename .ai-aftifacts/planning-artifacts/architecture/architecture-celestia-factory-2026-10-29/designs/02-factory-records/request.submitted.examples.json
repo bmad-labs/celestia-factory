@@ -1,0 +1,28 @@
+[
+  {
+    "id": "0199a6f0-0400-7000-8000-000000000400",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "request.submitted",
+    "request_id": "delivery-manager:request:merge:42:3f9a1c2b7d4e",
+    "action": "merge",
+    "story_id": "1-2",
+    "pr": 42,
+    "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+  },
+  {
+    "id": "0199a6f0-0027-7000-8000-000000000027",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "request.submitted",
+    "request_id": "delivery-manager:request:lab-create:epic-2",
+    "action": "lab-create",
+    "lab_id": "lab-2",
+    "work_unit": "epic-2",
+    "names": {
+      "lab": "Liyue",
+      "dev": "Keqing",
+      "validator": "Ganyu"
+    }
+  }
+]

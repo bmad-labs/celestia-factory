@@ -1,0 +1,16 @@
+[
+  {
+    "id": "0199a6f0-0024-7000-8000-000000000024",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "grade.readiness",
+    "request_id": "runner:readiness:3f9a1c2b7d4e",
+    "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+    "grade": "silver",
+    "previous": "gold",
+    "merge_pr": 42,
+    "failed_checks": [
+      "holdouts-on-staging"
+    ]
+  }
+]

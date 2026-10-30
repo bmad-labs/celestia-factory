@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "inbox.acked.schema.json",
+  "title": "inbox.acked \u2014 Inbox Acked",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_INBOX_ACKED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "inbox.acked"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

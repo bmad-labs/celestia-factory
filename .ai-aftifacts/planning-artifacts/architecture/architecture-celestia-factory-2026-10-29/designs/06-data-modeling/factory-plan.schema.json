@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-plan.schema.json",
+  "title": "factory-plan",
+  "description": "`factory-plan.yaml`: the Factory index of the Ticket Tree (AD-6). Writer: PO Agent, by Plan PR",
+  "type": "object",
+  "required": [
+    "version",
+    "work_units",
+    "stories"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "work_units": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "flow",
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "_common.schema.json#/$defs/workUnit"
+          },
+          "flow": {
+            "$ref": "_common.schema.json#/$defs/Flow"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approved_by": {
+            "$ref": "_common.schema.json#/$defs/uuid7",
+            "description": "Decision Record of the split or new Epic (FR-5)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "stories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "unit",
+          "title",
+          "kind",
+          "depends_on",
+          "touches",
+          "blueprint_refs"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "_common.schema.json#/$defs/storyId"
+          },
+          "unit": {
+            "$ref": "_common.schema.json#/$defs/workUnit"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "$ref": "_common.schema.json#/$defs/StoryKind"
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "$ref": "_common.schema.json#/$defs/storyId"
+            },
+            "uniqueItems": true
+          },
+          "touches": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "blueprint_refs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "doc",
+                "anchor",
+                "sha256"
+              ],
+              "properties": {
+                "doc": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "anchor": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

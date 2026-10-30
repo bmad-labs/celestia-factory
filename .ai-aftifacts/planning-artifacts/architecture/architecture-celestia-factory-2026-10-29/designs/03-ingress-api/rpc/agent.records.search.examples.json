@@ -1,0 +1,17 @@
+[
+  {
+    "request": {
+      "record": "help",
+      "query": "seed user",
+      "limit": 5
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "No match",
+      "data": {
+        "records": []
+      }
+    }
+  }
+]

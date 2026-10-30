@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="660" viewBox="0 0 1400 660" preserveAspectRatio="xMidYMid meet" font-family="'Noto Sans', Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1400" height="660" fill="#FFFFFF"/>
+<text x="40.0" y="66.0" font-size="13.5" font-weight="bold" fill="#37474F" text-anchor="start">Lane 1 &#183; Build &#8212; Delivery Manager, Lab (Dev Agent, App Validator), runner</text>
+<rect x="40.0" y="88.0" width="196" height="84" rx="8" fill="#E8EAF6" stroke="#3949AB" stroke-width="2"/>
+<text x="138.0" y="106.0" font-size="10.5" font-weight="bold" fill="#3949AB" text-anchor="middle">DM</text>
+<text x="138.0" y="126.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">Claim</text>
+<text x="138.0" y="144.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">run set claimed</text>
+<text x="138.0" y="158.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">can_claim</text>
+<polyline points="138.0,174.0 138.0,215.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="138.0,225.0 133.0,215.0 143.0,215.0" fill="#B0BEC5"/>
+<rect x="40.0" y="227.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="138.0" y="251.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">budget, plan limit, paused,</text>
+<text x="138.0" y="267.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">deps open &#8594; stays ready</text>
+<rect x="303.5" y="88.0" width="196" height="84" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="401.5" y="106.0" font-size="10.5" font-weight="bold" fill="#1565C0" text-anchor="middle">RUNNER</text>
+<text x="401.5" y="126.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">Dispatch</text>
+<text x="401.5" y="144.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">worktree + new</text>
+<text x="401.5" y="158.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">Dev Agent session</text>
+<polyline points="401.5,174.0 401.5,215.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="401.5,225.0 396.5,215.0 406.5,215.0" fill="#B0BEC5"/>
+<rect x="303.5" y="227.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="401.5" y="251.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">session lost &#8594;</text>
+<text x="401.5" y="267.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">ReconcileRuns re-dispatches</text>
+<polyline points="238.0,130.0 291.5,130.0" fill="none" stroke="#5F6B7A" stroke-width="1.6"/>
+<polygon points="301.5,130.0 291.5,135.0 291.5,125.0" fill="#5F6B7A"/>
+<rect x="567.0" y="88.0" width="196" height="84" rx="8" fill="#E8EAF6" stroke="#3949AB" stroke-width="2"/>
+<text x="665.0" y="106.0" font-size="10.5" font-weight="bold" fill="#3949AB" text-anchor="middle">DEV AGENT</text>
+<text x="665.0" y="126.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">Build</text>
+<text x="665.0" y="144.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">bmad-build-auto</text>
+<text x="665.0" y="158.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">push, Story PR</text>
+<polyline points="665.0,174.0 665.0,215.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="665.0,225.0 660.0,215.0 670.0,215.0" fill="#B0BEC5"/>
+<rect x="567.0" y="227.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="665.0" y="251.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">blocked &#8594; DM replans</text>
+<text x="665.0" y="267.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">(Lab loop) or parks</text>
+<polyline points="501.5,130.0 555.0,130.0" fill="none" stroke="#5F6B7A" stroke-width="1.6"/>
+<polygon points="565.0,130.0 555.0,135.0 555.0,125.0" fill="#5F6B7A"/>
+<rect x="830.5" y="88.0" width="196" height="84" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="928.5" y="106.0" font-size="10.5" font-weight="bold" fill="#1565C0" text-anchor="middle">RUNNER</text>
+<text x="928.5" y="126.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">Build result</text>
+<text x="928.5" y="144.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">spec status, git,</text>
+<text x="928.5" y="158.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">HEAD (never model text)</text>
+<polyline points="928.5,174.0 928.5,215.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="928.5,225.0 923.5,215.0 933.5,215.0" fill="#B0BEC5"/>
+<rect x="830.5" y="227.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="928.5" y="251.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">no flip to in-review</text>
+<text x="928.5" y="267.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">&#8594; treated as blocked</text>
+<polyline points="765.0,130.0 818.5,130.0" fill="none" stroke="#5F6B7A" stroke-width="1.6"/>
+<polygon points="828.5,130.0 818.5,135.0 818.5,125.0" fill="#5F6B7A"/>
+<rect x="1094.0" y="88.0" width="196" height="84" rx="8" fill="#E8EAF6" stroke="#3949AB" stroke-width="2"/>
+<text x="1192.0" y="106.0" font-size="10.5" font-weight="bold" fill="#3949AB" text-anchor="middle">APP VALIDATOR</text>
+<text x="1192.0" y="126.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">Validate</text>
+<text x="1192.0" y="144.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">criteria + holdouts</text>
+<text x="1192.0" y="158.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">on the SHA</text>
+<polyline points="1192.0,174.0 1192.0,215.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="1192.0,225.0 1187.0,215.0 1197.0,215.0" fill="#B0BEC5"/>
+<rect x="1094.0" y="227.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1192.0" y="251.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">a check fails &#8594; Claim</text>
+<text x="1192.0" y="267.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">(Lab loop; 3 &#8594; rescue)</text>
+<polyline points="1028.5,130.0 1082.0,130.0" fill="none" stroke="#5F6B7A" stroke-width="1.6"/>
+<polygon points="1092.0,130.0 1082.0,135.0 1082.0,125.0" fill="#5F6B7A"/>
+<text x="40.0" y="366.0" font-size="13.5" font-weight="bold" fill="#37474F" text-anchor="start">Lane 2 &#183; Review and merge &#8212; Review Lead, runner, User (read right to left)</text>
+<rect x="1094.0" y="388.0" width="196" height="84" rx="8" fill="#E8EAF6" stroke="#3949AB" stroke-width="2"/>
+<text x="1192.0" y="406.0" font-size="10.5" font-weight="bold" fill="#3949AB" text-anchor="middle">REVIEW LEAD</text>
+<text x="1192.0" y="426.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">Review</text>
+<text x="1192.0" y="444.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">CI + validation</text>
+<text x="1192.0" y="458.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">passed; one review</text>
+<polyline points="1192.0,474.0 1192.0,515.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="1192.0,525.0 1187.0,515.0 1197.0,515.0" fill="#B0BEC5"/>
+<rect x="1094.0" y="527.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1192.0" y="551.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">send-back &#8594; Claim</text>
+<text x="1192.0" y="567.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">(Review Cycle; 5 &#8594; rescue)</text>
+<rect x="830.5" y="388.0" width="196" height="84" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="928.5" y="406.0" font-size="10.5" font-weight="bold" fill="#1565C0" text-anchor="middle">RUNNER</text>
+<text x="928.5" y="426.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">Grade</text>
+<text x="928.5" y="444.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">pr_grade at</text>
+<text x="928.5" y="458.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">the SHA</text>
+<polyline points="928.5,474.0 928.5,515.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="928.5,525.0 923.5,515.0 933.5,515.0" fill="#B0BEC5"/>
+<rect x="830.5" y="527.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="928.5" y="551.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">Bronze &#8594; Claim</text>
+<text x="928.5" y="567.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">(Review Cycle)</text>
+<polyline points="1092.0,430.0 1038.5,430.0" fill="none" stroke="#5F6B7A" stroke-width="1.6"/>
+<polygon points="1028.5,430.0 1038.5,425.0 1038.5,435.0" fill="#5F6B7A"/>
+<rect x="567.0" y="388.0" width="196" height="84" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.8" stroke-dasharray="5 4"/>
+<text x="665.0" y="406.0" font-size="10.5" font-weight="bold" fill="#B45309" text-anchor="middle">USER (Silver only)</text>
+<text x="665.0" y="426.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">User review</text>
+<text x="665.0" y="444.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">Escalation; GitHub</text>
+<text x="665.0" y="458.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">watch brings the yes</text>
+<polyline points="665.0,474.0 665.0,515.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="665.0,525.0 660.0,515.0 670.0,515.0" fill="#B0BEC5"/>
+<rect x="567.0" y="527.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="665.0" y="551.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">no answer by deadline</text>
+<text x="665.0" y="567.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">&#8594; Story waits, parked</text>
+<polyline points="828.5,430.0 775.0,430.0" fill="none" stroke="#5F6B7A" stroke-width="1.6"/>
+<polygon points="765.0,430.0 775.0,425.0 775.0,435.0" fill="#5F6B7A"/>
+<rect x="303.5" y="388.0" width="196" height="84" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="401.5" y="406.0" font-size="10.5" font-weight="bold" fill="#1565C0" text-anchor="middle">RUNNER</text>
+<text x="401.5" y="426.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">Merge</text>
+<text x="401.5" y="444.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">done commit, check,</text>
+<text x="401.5" y="458.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">squash to staging</text>
+<polyline points="401.5,474.0 401.5,515.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="401.5,525.0 396.5,515.0 406.5,515.0" fill="#B0BEC5"/>
+<rect x="303.5" y="527.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="401.5" y="551.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">stale-base &#8594; Claim</text>
+<text x="401.5" y="567.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">(rebase, no cycle)</text>
+<polyline points="565.0,430.0 511.5,430.0" fill="none" stroke="#5F6B7A" stroke-width="1.6"/>
+<polygon points="501.5,430.0 511.5,425.0 511.5,435.0" fill="#5F6B7A"/>
+<rect x="40.0" y="388.0" width="196" height="84" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="138.0" y="406.0" font-size="10.5" font-weight="bold" fill="#1565C0" text-anchor="middle">RUNNER</text>
+<text x="138.0" y="426.0" font-size="14" font-weight="bold" fill="#1F2933" text-anchor="middle">Merged</text>
+<text x="138.0" y="444.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">cost summary,</text>
+<text x="138.0" y="458.0" font-size="11.5" font-weight="normal" fill="#5F6B7A" text-anchor="middle">readiness, board</text>
+<polyline points="138.0,474.0 138.0,515.0" fill="none" stroke="#B0BEC5" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="138.0,525.0 133.0,515.0 143.0,515.0" fill="#B0BEC5"/>
+<rect x="40.0" y="527.0" width="196" height="62" rx="8" fill="#F2F4F7" stroke="#D8DDE5" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="138.0" y="551.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">readiness drops &#8594;</text>
+<text x="138.0" y="567.0" font-size="11.5" font-weight="normal" fill="#37474F" text-anchor="middle">fix Story first</text>
+<polyline points="301.5,430.0 248.0,430.0" fill="none" stroke="#5F6B7A" stroke-width="1.6"/>
+<polygon points="238.0,430.0 248.0,425.0 248.0,435.0" fill="#5F6B7A"/>
+<polyline points="1292.0,130.0 1365.0,130.0 1365.0,430.0 1302.0,430.0" fill="none" stroke="#1565C0" stroke-width="1.6"/>
+<polygon points="1292.0,430.0 1302.0,425.0 1302.0,435.0" fill="#1565C0"/>
+<text x="1357.0" y="315.0" font-size="11.5" font-weight="bold" fill="#1565C0" text-anchor="end">validated</text>
+<text x="1357.0" y="331.0" font-size="11" font-weight="normal" fill="#5F6B7A" text-anchor="end">[channel post &#8594; DM]</text>
+</svg>

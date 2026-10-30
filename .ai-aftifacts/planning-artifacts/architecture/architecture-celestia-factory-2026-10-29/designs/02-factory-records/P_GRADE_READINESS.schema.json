@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_GRADE_READINESS.schema.json",
+  "title": "P_GRADE_READINESS",
+  "description": "Readiness Grade of staging after a merge (FR-32)",
+  "type": "object",
+  "required": [
+    "sha",
+    "grade",
+    "previous",
+    "merge_pr",
+    "failed_checks"
+  ],
+  "properties": {
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
+      "description": "staging SHA graded"
+    },
+    "grade": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/Grade"
+    },
+    "previous": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/Grade"
+    },
+    "merge_pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "The merge that triggered the grade"
+    },
+    "failed_checks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "fix_story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
+      "description": "Set on the grade that comes back up: the fix that restored it"
+    }
+  }
+}

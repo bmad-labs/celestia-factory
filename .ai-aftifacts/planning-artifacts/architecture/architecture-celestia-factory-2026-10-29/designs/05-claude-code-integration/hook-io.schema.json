@@ -1,0 +1,416 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hook-io.schema.json",
+  "title": "Factory hook exchange",
+  "description": "One exchange of a Factory hook script: what Claude Code sends on stdin (input; open, because Claude Code owns it and may add fields), and what the hook answers (exit code, stdout JSON, stderr; strict, because the Factory owns it). Fields marked [ASSUMPTION] are checked by the smoke test (DQ-3).",
+  "type": "object",
+  "required": [
+    "event",
+    "input",
+    "exit_code"
+  ],
+  "properties": {
+    "event": {
+      "enum": [
+        "SessionStart",
+        "CwdChanged",
+        "PreToolUse",
+        "PostToolUse",
+        "Stop",
+        "PreCompact",
+        "StopFailure",
+        "FileChanged"
+      ]
+    },
+    "input": {
+      "type": "object"
+    },
+    "exit_code": {
+      "enum": [
+        0,
+        2
+      ]
+    },
+    "stdout": {
+      "type": "object"
+    },
+    "stderr": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/common"
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "SessionStart"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "enum": [
+                  "startup",
+                  "resume",
+                  "clear",
+                  "compact"
+                ]
+              }
+            }
+          },
+          "exit_code": {
+            "const": 0
+          },
+          "stdout": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/sessionStartAllow"
+              },
+              {
+                "$ref": "#/$defs/stopSession"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stdout"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "CwdChanged"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "const": 0
+          },
+          "stdout": {
+            "$ref": "#/$defs/cwdChanged"
+          }
+        },
+        "required": [
+          "stdout"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "PreToolUse"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "required": [
+              "tool_name",
+              "tool_input"
+            ],
+            "properties": {
+              "tool_name": {
+                "type": "string"
+              },
+              "tool_input": {
+                "type": "object"
+              }
+            }
+          },
+          "exit_code": {
+            "const": 0
+          },
+          "stdout": {
+            "$ref": "#/$defs/preToolUseDeny"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "PostToolUse"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "required": [
+              "tool_name"
+            ],
+            "properties": {
+              "tool_name": {
+                "type": "string"
+              },
+              "tool_input": {
+                "type": "object"
+              }
+            }
+          },
+          "exit_code": {
+            "const": 0
+          },
+          "stdout": {
+            "$ref": "#/$defs/checkpointNote"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "enum": [
+              "Stop",
+              "PreCompact",
+              "StopFailure"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "const": 0
+          }
+        },
+        "not": {
+          "required": [
+            "stdout"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "PreCompact"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "properties": {
+              "trigger": {
+                "enum": [
+                  "auto",
+                  "manual"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "FileChanged"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "const": 2
+          },
+          "stderr": {
+            "type": "string",
+            "pattern": "^\\[factory-wake id=[a-z0-9-]+\\] (New work is waiting\\. Run `celestia inbox`\\.|Your context is near its compaction point\\. Save a state checkpoint with `celestia handover write --scope checkpoint`, then stop\\.|This session was just compacted\\. Restore your state: read checkpoint [0-9a-f-]+ with `celestia records show --record handover --id [0-9a-f-]+` and your recent Diary with `celestia records tail --record diary --agent-id [a-z0-9-]+ --n 20`, then continue your task\\.) Do not reply to this message\\.$"
+          }
+        },
+        "required": [
+          "stderr"
+        ],
+        "not": {
+          "required": [
+            "stdout"
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "common": {
+      "type": "object",
+      "required": [
+        "session_id",
+        "cwd",
+        "hook_event_name"
+      ],
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "transcript_path": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "hook_event_name": {
+          "type": "string"
+        }
+      }
+    },
+    "sessionStartAllow": {
+      "type": "object",
+      "required": [
+        "hookSpecificOutput"
+      ],
+      "properties": {
+        "hookSpecificOutput": {
+          "type": "object",
+          "required": [
+            "hookEventName",
+            "watchPaths"
+          ],
+          "properties": {
+            "hookEventName": {
+              "const": "SessionStart"
+            },
+            "watchPaths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "/registry/doorbell/[a-z0-9-]+\\.bell$"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "stopSession": {
+      "type": "object",
+      "required": [
+        "continue",
+        "stopReason"
+      ],
+      "properties": {
+        "continue": {
+          "const": false
+        },
+        "stopReason": {
+          "type": "string",
+          "pattern": "^CF207 "
+        }
+      },
+      "additionalProperties": false
+    },
+    "cwdChanged": {
+      "type": "object",
+      "required": [
+        "hookSpecificOutput"
+      ],
+      "properties": {
+        "hookSpecificOutput": {
+          "type": "object",
+          "required": [
+            "hookEventName",
+            "watchPaths"
+          ],
+          "properties": {
+            "hookEventName": {
+              "const": "CwdChanged"
+            },
+            "watchPaths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "preToolUseDeny": {
+      "type": "object",
+      "required": [
+        "hookSpecificOutput"
+      ],
+      "properties": {
+        "hookSpecificOutput": {
+          "type": "object",
+          "required": [
+            "hookEventName",
+            "permissionDecision",
+            "permissionDecisionReason"
+          ],
+          "properties": {
+            "hookEventName": {
+              "const": "PreToolUse"
+            },
+            "permissionDecision": {
+              "const": "deny"
+            },
+            "permissionDecisionReason": {
+              "type": "string",
+              "pattern": "^CF20[234] "
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "checkpointNote": {
+      "type": "object",
+      "required": [
+        "hookSpecificOutput"
+      ],
+      "properties": {
+        "hookSpecificOutput": {
+          "type": "object",
+          "required": [
+            "hookEventName",
+            "additionalContext"
+          ],
+          "properties": {
+            "hookEventName": {
+              "const": "PostToolUse"
+            },
+            "additionalContext": {
+              "type": "string",
+              "pattern": "^Context is at [0-9]+ % of its compaction point and no state checkpoint exists yet\\."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

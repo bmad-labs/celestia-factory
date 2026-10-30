@@ -1,0 +1,105 @@
+@startuml 04-active-compaction
+!include _style.iuml
+title 04 — Active compaction: checkpoint, compact, restore (AD-1, D23)
+
+box "Agent session" #E8EAF6
+    participant "Agent\n(e.g. Delivery Manager)" as A
+    participant "hooks\n(guarding)" as H
+end box
+box "runner — sessions" #E8F5E9
+    participant "timer tick (5 s)" as TICK
+    participant "CompactSession\nUseCase" as CS
+    participant "WakeAgent\nCommandHandler" as WK
+end box
+box "Storage" #FFF3E0
+    database "meter + state files\n(~/.celestia/<repo>/meter)" as MET
+    database "JsonlRecord\nRepository" as REPO
+end box
+box "External" #FFEBEE
+    participant "MessagingApi /\nTmuxApi" as MSG
+end box
+
+== Trigger ==
+TICK -> CS : run
+activate CS $UC
+CS -> MET : read meter: context_tokens; registry: status idle
+activate MET $DB
+MET --> CS : 362K of 500K window (72 %), idle
+deactivate MET
+note right of CS : Trigger: context ≥ active_compact_at × window,\nor idle ≥ active_compact_idle_min with > 200K tokens
+opt the session is busy past late_checkpoint_at
+    CS -> MET : state.json checkpoint_due = true
+    A -> H : any tool call → PostToolUse
+    activate H $CTL
+    H -> MET : read state.json
+    H --> A : additionalContext "Context is at 91 % … no state checkpoint exists yet …"
+    deactivate H
+end
+
+== 1 · Checkpoint ==
+CS -> WK : WakeAgentCommand (checkpoint doorbell)
+activate WK $UC
+WK -> MSG : inbox socket line "[factory-wake id=w-31] … Save a state checkpoint …"
+activate MSG $EXT
+MSG --> WK : delivered
+deactivate MSG
+deactivate WK
+CS -> MET : state.json phase checkpoint-requested
+deactivate CS
+activate A $UC
+A -> REPO : celestia handover write {scope checkpoint, text}
+activate REPO $DB
+REPO --> A : record 0199a6f0-0800-…
+deactivate REPO
+deactivate A
+note right of TICK : No checkpoint within checkpoint_wait_min → one more doorbell,\nthen a health.digest problem; never a compaction without it
+
+== 2 · Compact ==
+TICK -> CS : run (checkpoint seen, session idle again)
+activate CS $UC
+CS -> MSG : "/compact Keep the current task … checkpoint 0199a6f0-0800-…"
+activate MSG $EXT
+MSG --> CS : sent (socket; gated send-keys if no compaction starts in 30 s, R83)
+deactivate MSG
+CS -> MET : phase compact-sent
+deactivate CS
+activate A $UC
+A -> H : PreCompact (trigger manual) → hook.pre-compact
+activate H $CTL
+H --> A : nothing
+deactivate H
+A -> H : SessionStart (source compact) → hook.session-start
+activate H $CTL
+H --> A : watchPaths [bell]
+deactivate H
+deactivate A
+
+== 3 · Restore ==
+TICK -> CS : run (compaction reported)
+activate CS $UC
+CS -> WK : WakeAgentCommand (restore message)
+activate WK $UC
+WK -> MSG : "[factory-wake id=w-33] This session was just compacted. Restore your state: read checkpoint … and your recent Diary …"
+activate MSG $EXT
+MSG --> WK : delivered
+deactivate MSG
+deactivate WK
+CS -> MET : phase restore-sent
+deactivate CS
+activate A $UC
+A -> REPO : celestia records show --record handover --id 0199a6f0-0800-…
+activate REPO $DB
+REPO --> A : checkpoint
+deactivate REPO
+A -> REPO : celestia records tail --record diary --agent-id delivery-manager --n 20
+activate REPO $DB
+REPO --> A : recent Diary
+deactivate REPO
+A -> A : continues its task
+deactivate A
+TICK -> CS : run (the read of that checkpoint is seen)
+activate CS $UC
+CS -> MET : phase normal, checkpoint_due false
+note right of CS : Not seen within 5 min → one more restore message, then a health.digest problem
+deactivate CS
+@enduml

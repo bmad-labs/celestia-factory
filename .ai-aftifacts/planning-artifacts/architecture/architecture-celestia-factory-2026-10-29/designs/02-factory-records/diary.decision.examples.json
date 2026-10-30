@@ -1,0 +1,15 @@
+[
+  {
+    "id": "0199a6f0-0002-7000-8000-000000000002",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "diary.decision",
+    "request_id": "delivery-manager:diary:0042",
+    "text": "Re-dispatch Story 1-2 with the lock counter in the session store.",
+    "reason": "Review finding 2 cites architecture §4.3: no new table for session data.",
+    "story_id": "1-2",
+    "refs": [
+      "https://github.com/tannt/shop/pull/42#discussion_r1001"
+    ]
+  }
+]

@@ -1,0 +1,112 @@
+@startuml 03-grade-and-merge
+!include _style.iuml
+title 03 — Grade a PR and merge it to staging (FR-12, FR-30, FR-32, FR-33, AD-16)
+
+actor "User" as U
+box "Agent sessions" #E8EAF6
+    participant "Delivery Manager" as DM
+end box
+box "runner — delivery, metering, publishing, sessions" #E8F5E9
+    participant "DeliveryController" as DC
+    participant "ExecuteRequest\nUseCase" as ER
+    participant "after-merge\ncommands" as AFTER
+end box
+box "Shared domain" #F3E5F5
+    participant "pr_grade, risk_flags,\ndone_diff_only,\nstaging_move_harmless" as RULES
+end box
+box "Storage" #FFF3E0
+    database "JsonlRecord\nRepository" as REPO
+end box
+box "External" #FFEBEE
+    participant "GitApi\n(gate clone)" as GIT
+    participant "GitHubApi (gh)" as GH
+end box
+
+== Grade ==
+activate DM $UC
+DM -> DC : celestia request grade {story 1-2, pr 42, sha 3f9a1c2}
+activate DC $CTL
+DC -> ER : execute
+activate ER $UC
+ER -> REPO : append request.submitted
+activate REPO $DB
+REPO --> ER : id
+deactivate REPO
+ER --> DM : accepted (outcome comes to the inbox)
+ER -> GH : gh pr view 42 (headRefOid); gh api commits/<sha>/check-runs
+activate GH $EXT
+GH --> ER : head 3f9a1c2, CI green
+deactivate GH
+ER -> RULES : pr_grade(CI, holdout results, verdict, risk_flags(diff, always_review, quality))
+activate RULES $SVC
+RULES --> ER : gold | silver (flags) | bronze (failed checks)
+deactivate RULES
+group one append each
+    ER -> REPO : grade.pr; run.state-changed reviewing→grading; request.done
+    activate REPO $DB
+    REPO --> ER : ok
+    deactivate REPO
+end
+ER -> DM : WakeAgentCommand (request-outcome)
+note right of ER : If lost: ReconcileRunsUseCase replays request.submitted with no outcome
+deactivate ER
+deactivate DC
+
+alt gold
+    DM -> DC : celestia request merge {pr 42, sha 3f9a1c2}
+else silver
+    DM -> DC : celestia run set parked; celestia escalation open {silver-review, pr, sha, code quoted}
+    U -> GH : reviews PR 42: "yes"
+    note right of DM : the GitHub watch (D21) brings the reply; DM records it: celestia decision record {silver-pr, pr, sha}
+    DM -> DC : celestia request merge {pr 42, sha 3f9a1c2}
+else bronze
+    DM -> DC : celestia run set claimed (one Review Cycle; back to 01)
+end
+
+== Merge (one PR at a time) ==
+activate DC $CTL
+DC -> ER : execute merge
+activate ER $UC
+ER -> RULES : Gold, or Silver + Decision Record at the graded SHA?\nstaging moved since the grade only by done lines or the wiki path?
+activate RULES $SVC
+RULES --> ER : yes
+deactivate RULES
+note right of ER
+  Refuse: CF401 grade blocks, CF403 SHA not graded,
+  CF402 stale-base (the Lab rebases; validate, review, grade again)
+end note
+ER -> REPO : append run.state-changed grading→merging
+activate REPO $DB
+REPO --> ER : ok
+deactivate REPO
+ER -> GIT : done commit (status lines only), push to story/1-2-…
+activate GIT $EXT
+GIT --> ER : head 8c1d2e3
+deactivate GIT
+ER -> RULES : done_diff_only(3f9a1c2 → 8c1d2e3)
+activate RULES $SVC
+RULES --> ER : yes (else CF404)
+deactivate RULES
+ER -> GH : gh api check-runs {factory/graded, head 8c1d2e3, success}
+activate GH $EXT
+GH --> ER : ok
+ER -> GH : gh pr merge 42 --squash --match-head-commit 8c1d2e3 --subject "1-2: … (#42)"
+GH --> ER : merged
+deactivate GH
+note right of ER : head moved → CF402; not mergeable → CF401
+group one append each
+    ER -> REPO : run.state-changed merging→merged; request.done
+    activate REPO $DB
+    REPO --> ER : ok
+    deactivate REPO
+end
+ER -> AFTER : SummarizeStoryCost; GradeReadiness; SyncBoard (Plan PR);\nPublishWiki + EpicRestart (Retro PR)
+activate AFTER $UC
+note right of AFTER : If lost: ReconcileRunsUseCase replays from the last record; each outside action carries its key and finds done work
+deactivate AFTER
+ER -> DM : WakeAgentCommand (request-outcome: merged)
+deactivate ER
+deactivate DC
+DM -> GH : celestia board status {1-2, Merged}
+deactivate DM
+@enduml

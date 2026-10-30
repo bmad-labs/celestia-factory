@@ -1,0 +1,30 @@
+[
+  {
+    "id": "0199a6f0-001c-7000-8000-00000000001c",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "run.state-changed",
+    "request_id": "delivery-manager:run:1-2:claimed:1",
+    "story_id": "1-2",
+    "from": null,
+    "to": "claimed",
+    "lab_id": "lab-1",
+    "reason": "Next ready Story in the global order",
+    "lab_loop": 0,
+    "review_cycle": 0
+  },
+  {
+    "id": "0199a6f0-001d-7000-8000-00000000001d",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "run.state-changed",
+    "request_id": "runner:run:1-2:merged",
+    "story_id": "1-2",
+    "from": "merging",
+    "to": "merged",
+    "pr": 42,
+    "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+    "lab_loop": 2,
+    "review_cycle": 1
+  }
+]

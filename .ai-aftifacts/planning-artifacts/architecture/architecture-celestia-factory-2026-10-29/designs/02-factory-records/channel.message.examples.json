@@ -1,0 +1,34 @@
+[
+  {
+    "id": "0199a6f0-000f-7000-8000-00000000000f",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "lab-1-dev",
+    "kind": "channel.message",
+    "request_id": "lab-1-dev:post:0012",
+    "channel": "lab-1-general",
+    "from": "lab-1-dev",
+    "to": [
+      "lab-1-validator"
+    ],
+    "topic": "test data",
+    "status": "open",
+    "text": "Which seed user do your holdout runs log in with? I need the same one for my e2e test.",
+    "via": "channel-post"
+  },
+  {
+    "id": "0199a6f0-0010-7000-8000-000000000010",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "channel.message",
+    "request_id": "runner:dm:1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e:0031",
+    "channel": "dm-delivery-manager-review-lead",
+    "from": "delivery-manager",
+    "to": [
+      "review-lead"
+    ],
+    "topic": "PR 42",
+    "status": "open",
+    "text": "Finding 3 asks for a new audit table; the Story does not cover audit. Can we move it to a new Story?",
+    "via": "send-message"
+  }
+]

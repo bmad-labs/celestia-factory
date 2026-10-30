@@ -1,0 +1,18 @@
+# .factory-runtime/config/factory.toml — the User's settings (AD-22). Protected: changed only by a PR the User merges.
+# Read by the runner at start and at every deploy; a missing required key refuses the start (CF604).
+budget_usd_per_day = 80                       # required; list-price USD (NFR-3, AD-13)
+max_labs = 5                                  # FR-7
+active_term_set = "teyvat"                    # FR-37; a file in term-sets/
+always_review = ["src/payments/**", "migrations/**"]   # Silver risk-flag areas (FR-33); default []
+user_priorities_path = ".ai-aftifacts/planning-artifacts/user-priorities.md"   # required (FR-28)
+user_github_login = "tannt"                   # required; assignee of Escalations and reports (FR-17)
+github_app_id = 1234567                       # required; the one Factory App in the MVP (AD-14)
+github_installation_id = 89012345             # required; to mint installation tokens
+board_project_number = 3                      # required; the Projects v2 board (FR-6)
+app_start_command = "make dev"                # required; how the App Validator starts the app (FR-1)
+app_env_keys = ["DATABASE_URL"]               # keychain items loaded for the app under test only (AD-22)
+claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
+factory_wiki_path = "docs/wiki/"              # where the Factory Wiki is published on staging (D17)
+open_iterm_on_start = true                    # D26: celestia start opens the iTerm2 view (tmux -CC); default true
+allow_main_merge = false                      # [POST-MVP] AD-24; the MVP refuses true
+allow_production_deploy = false               # [POST-MVP] AD-24; the MVP refuses true

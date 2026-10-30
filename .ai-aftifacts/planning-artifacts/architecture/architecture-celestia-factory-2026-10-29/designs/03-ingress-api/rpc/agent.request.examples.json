@@ -1,0 +1,42 @@
+[
+  {
+    "request": {
+      "request_id": "delivery-manager:request:merge:42:3f9a1c2b7d4e",
+      "action": "merge",
+      "story_id": "1-2",
+      "pr": 42,
+      "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Accepted; the outcome comes to your inbox",
+      "data": {
+        "request_record_id": "0199a6f0-0400-7000-8000-000000000400",
+        "state": "accepted"
+      }
+    }
+  },
+  {
+    "request": {
+      "request_id": "delivery-manager:request:lab-create:epic-2",
+      "action": "lab-create",
+      "lab_id": "lab-2",
+      "work_unit": "epic-2",
+      "names": {
+        "lab": "Liyue",
+        "dev": "Keqing",
+        "validator": "Ganyu"
+      }
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Accepted; the outcome comes to your inbox",
+      "data": {
+        "request_record_id": "0199a6f0-0401-7000-8000-000000000401",
+        "state": "accepted"
+      }
+    }
+  }
+]

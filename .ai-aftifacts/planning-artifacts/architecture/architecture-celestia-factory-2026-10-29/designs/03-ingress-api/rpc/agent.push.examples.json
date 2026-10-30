@@ -1,0 +1,17 @@
+[
+  {
+    "request": {
+      "request_id": "lab-1-dev:push:1-2:3f9a1c2b",
+      "branch": "story/1-2-login-lockout"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "branch": "story/1-2-login-lockout",
+        "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+      }
+    }
+  }
+]

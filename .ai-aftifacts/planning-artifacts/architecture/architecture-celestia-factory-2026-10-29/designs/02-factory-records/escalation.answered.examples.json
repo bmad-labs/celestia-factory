@@ -1,0 +1,11 @@
+[
+  {
+    "id": "0199a6f0-0017-7000-8000-000000000017",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "escalation.answered",
+    "request_id": "delivery-manager:escalation-answer:57",
+    "escalation_id": "0199a6f0-0200-7000-8000-000000000200",
+    "decision_id": "0199a6f0-0300-7000-8000-000000000300"
+  }
+]

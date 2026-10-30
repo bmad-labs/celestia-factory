@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "disableAllHooks": false,
+  "crossSessionInbound": "accept",
+  "cleanupPeriodDays": 30,
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash",
+      "Edit",
+      "Write",
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "deny": [
+      "Read(//Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2/.ai-aftifacts/planning-artifacts/holdouts/**)"
+    ]
+  },
+  "env": {
+    "FACTORY_SETTINGS_MARKER": "n-7f3a9c",
+    "FACTORY_AGENT_ID": "lab-1-dev",
+    "FACTORY_ROLE": "dev",
+    "FACTORY_HOME": "/Users/tannt/.celestia/tannt-shop",
+    "DISABLE_UPDATES": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "CLAUDE_CODE_RETRY_WATCHDOG": "1",
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0",
+    "GH_CONFIG_DIR": "/Users/tannt/.celestia/tannt-shop/gh"
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-statusline",
+    "refreshInterval": 30
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "CwdChanged": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook cwd-changed",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook pre-tool-use",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook post-tool-use",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook stop",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook pre-compact",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook stop-failure",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "FileChanged": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook file-changed",
+            "asyncRewake": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

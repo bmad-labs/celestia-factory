@@ -1,0 +1,108 @@
+# Shared Domain (`celestia/shared/domain/`)
+
+The Enterprise Business Rules layer of the team guide (§1.4, §1.7). Plain Python 3.14, standard library only: no HTTP
+client, no subprocess, no file I/O. Every business module imports it; it imports none of them.
+
+## Entities (`entities/`)
+
+Shapes, files and examples: [`../06-data-modeling/`](../06-data-modeling/). Record kinds and writers: canon Record
+catalog. An entity holds its own state rules as methods; it never loads or saves itself.
+
+| Entity | Stored in | Rules it holds (who may change what) |
+| --- | --- | --- |
+| `Record` | every `.factory/` log | Envelope (D6) + kind fields. Immutable once appended |
+| `Story` | `factory-plan.yaml` entry + story spec | Plan fields by the PO Agent only; BMAD status by the Dev Agent up to `in-review` / `blocked`; `done` by the runner (AD-11) |
+| `Run` | `runs/<story-id>/` | State = last `run.state-changed`. `move(to, actor_role)` is the only way to change it: refuses a move not in the canon table (`CF302`) or a writer that does not own the target state (`CF303`). `cycles()` → Lab loops and Review Cycles |
+| `Session` | `<agent-dir>/sessions.jsonl` + registry | One live process per session id (AD-1); `needs_restart(profile, rss, compactions, age)` |
+| `Lab` | `labs.jsonl` | Opened and closed by the runner on the DM's request; at most 2 parked Stories (AD-20) |
+| `HelpRequest` | `help/requests.jsonl` | Status from its records. `reply(kind, minutes)`, `move_up(reason)` → the closed step and the next open one, `step_expired(now_awake)` |
+| `Escalation` | `escalations.jsonl` | Status from its records. `answer(decision_id)`, `use_default(now_awake)` (refuses unless `default_safe` and past `deadline`), `close()` |
+| `Verdict` | `reviews/<pr>/<sha>.json` | Written once per PR SHA by the Review Lead |
+| `Grade` | `runs/<story-id>/grades.jsonl`, `grades/readiness.jsonl` | Computed by the runner only, from results keyed by SHA |
+| `Config` | `factory.toml`, `profiles/`, `term-sets/`, `quality.toml` | Read-only; validated at boot by `shared/config/` |
+
+## Value objects (`types/`)
+
+| Type | Holds |
+| --- | --- |
+| `AgentId` | A fixed id (AD-2); `role()`, `lab()` |
+| `StoryId` | A Factory Story id (AD-6); `flow()` |
+| `Sha`, `RequestId`, `OutsideActionKey` | Git SHA; idempotency key of a write; `<kind>:<story-or-pr>:<sha-or-seq>` (AD-16) |
+| `Money` | List-price USD with its basis (`list`) |
+| `AwakeDuration` | Elapsed time with logged sleep intervals removed (AD-12) |
+
+## Pure rules (`rules/`)
+
+Decisions that more than one module needs. Input in, answer out; no I/O.
+
+| Rule | Input → output | Requirements |
+| --- | --- | --- |
+| `pr_grade` | CI results, App Validator results, verdict, risk flags at one SHA → `gold`, `silver` or `bronze` + reasons | FR-33, AD-16 |
+| `risk_flags` | diff, `always_review` globs, Blueprint-planned dependencies, Quality Contract diff → list of flags | FR-33, AD-18 |
+| `readiness_grade` | repo file checks, CI on `staging`, holdout results on the `staging` SHA → `bronze`, `silver` or `gold` | FR-32 |
+| `can_claim` | Story, plan, running Stories, budget, plan limits, `paused` → `yes` or the refusing code | FR-7, AD-13, AD-20 |
+| `touches_overlap` | two `touches` glob lists → bool | AD-20 |
+| `protected_path` | Role, PR kind, path → `allow` or `deny` (AD-9, AD-23 write matrix; `factory_wiki_path` denied to every Agent) | NFR-2, D17 |
+| `holdout_path` | path or `Bash` command text → bool | AD-10 |
+| `gh_write_command` | `Bash` command text → bool (`gh` write subcommands, `gh api` with a write method) | D12 |
+| `done_diff_only` | diff from graded SHA to new head → bool (only allowed status lines) | AD-6, AD-16 |
+| `staging_move_harmless` | diff of `staging` since the graded base → bool (only `done` status lines, or only `factory_wiki_path`), so not `stale-base` | AD-16, D17 |
+| `wiki_publish_only` | PR diff → bool (every path under `factory_wiki_path`) | AD-4, D17 |
+| `blueprint_drift` | `blueprint_refs` + current section hashes → affected Story ids | AD-19 |
+| `lab_name_free` | generated names + `labs.jsonl` history → bool | FR-37 |
+
+## Repository interfaces (`repositories/`)
+
+Implemented in `shared/files/repositories/`; wired by the process app (guide §1.6).
+
+| Interface | Implementation | Main methods (signatures only) |
+| --- | --- | --- |
+| `RecordRepository` | `JsonlRecordRepository` | `append(path, record) -> Result`, `tail(path, n)`, `search(path, query)`, `show(path, record_id)`, `find_by_request_id(path, request_id)` |
+| `SnapshotRepository` | `JsonSnapshotRepository` | `read(name)`, `replace(name, doc, owner) -> Result` (old version to `archive/`) |
+| `RegistryRepository` | `JsonRegistryRepository` | `sessions()`, `put(session)`, `lock(session_id)` (`factory-exec` flock) |
+| `PlanRepository` | `YamlPlanRepository` | `stories()`, `story(story_id)`, `work_units()` — reads `factory-plan.yaml` and BMAD files, never writes them |
+| `TranscriptRepository` | `ClaudeTranscriptRepository` | `slice(session_id, windows) -> entries` (AD-5) |
+
+## API interfaces (`apis/`)
+
+External services. Implemented in `shared/api/impl/`; wired by the process app.
+
+| Interface | Implementation | Main methods (signatures only) |
+| --- | --- | --- |
+| `GitHubApi` | `GitHubGhApi` (`gh` subprocess; token mint by one HTTPS call) | `open_pr(...)`, `post_review(pr, sha, findings)`, `comment(...)`, `open_issue(...)`, `close_issue(n)`, `merge(pr, sha, subject)`, `post_check(sha, name, conclusion)`, `board_set(item, fields)`, `find_by_key(key)` |
+| `GitApi` | `GitCliApi` | `worktree_add(path, ref)`, `worktree_remove(path)`, `commit(path, message, trailers)`, `push(path, ref)`, `status(path)`, `head(path)`, `diff(base, head)` |
+| `ClaudeCliApi` | `ClaudeCliProcessApi` | `launch_argv(profile, session) -> list[str]`, `agents() -> list[AgentStatus]`, `version() -> str` |
+| `TmuxApi` | `TmuxCliApi` | `new_window(name, argv, env)`, `send_keys(window, line)`, `pane_state(window) -> PaneState`, `windows()` |
+| `MessagingApi` | `MessagingSocketApi` | `post_doorbell(socket_path, line) -> bool` (AD-12 step 1) |
+| `DoorbellApi` | `DoorbellFileApi` | `ring(agent_id, line)` (AD-12 step 2) |
+| `KeychainApi` | `MacosKeychainApi` | `read(service, account) -> secret` |
+| `PowerApi` | `MacosPowerApi` | `hold_awake(pid)`, `on_battery() -> bool` |
+| `RunnerApi` | `RunnerRpcApi` | `call(method, params) -> Result` — JSON-RPC to the runner socket; used by the hook app and the `celestia` CLI only |
+| `SpoolApi` | `SpoolFileApi` | `append(report)`, `drain() -> list[report]` (D13) |
+| `ProcessTreeApi` | `MacosProcessTreeApi` | `peer_pid(connection)`, `ancestors(pid) -> list[pid]` (`LOCAL_PEERPID`, `sysctl` kern.proc) — caller binding (AD-2) |
+| `ClockApi` | `SystemClockApi` | `now()`, `monotonic()`, `awake_since(t) -> AwakeDuration` (skips `runner.sleep` intervals) |
+
+## Enums (`enums/`)
+
+One file each; the same strings as the `$defs` in
+[`../06-data-modeling/_common.schema.json`](../06-data-modeling/_common.schema.json).
+
+| Enum | Values |
+| --- | --- |
+| `Role` | `po`, `architect`, `delivery-manager`, `review-lead`, `operations-director`, `dev`, `validator` |
+| `RunState` | `claimed`, `building`, `validating`, `reviewing`, `grading`, `parked`, `merging`, `merged` |
+| `StoryStatus` (BMAD) | `draft`, `ready-for-dev`, `in-progress`, `in-review`, `blocked`, `done` |
+| `HelpStatus` | `open`, `answered`, `moved-up` |
+| `HelpStep` | `lab`, `delivery-manager`, `higher` |
+| `EscalationStatus` | `open`, `answered`, `default-used`, `closed` |
+| `Grade` | `gold`, `silver`, `bronze` |
+| `Verdict` | `approve`, `send-back` |
+| `EndReason` | `epic-restart`, `story-end`, `runtime-update`, `signal-restart`, `window-closed`, `crash`, `lab-destroyed`, `stop` |
+| `StoryKind` | `feature`, `fix`, `setup` |
+| `Flow` | `quick`, `project` |
+| `RequestAction` | `merge`, `grade`, `sync-staging`, `lab-create`, `lab-destroy`, `board-status` |
+| `ResponseStatus` | `ok`, `invalid`, `refused`, `failed` ([`error-codes.md`](error-codes.md)) |
+
+## Constants (`constants/`)
+
+The spine's fixed timings and caps: [`configuration.md`](configuration.md) "Fixed timings and limits".

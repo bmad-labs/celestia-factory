@@ -1,0 +1,11 @@
+[
+  {
+    "id": "0199a6f0-002b-7000-8000-00000000002b",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "lab.destroyed",
+    "request_id": "runner:lab-destroy:lab-1",
+    "lab_id": "lab-1",
+    "work_unit": "epic-1"
+  }
+]

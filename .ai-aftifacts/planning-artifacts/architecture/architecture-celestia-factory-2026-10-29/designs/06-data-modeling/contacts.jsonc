@@ -1,0 +1,12 @@
+// .factory/contacts.json — one file. Whom each Agent may message with SendMessage (AD-3).
+// Writer: the Delivery Manager only, through `celestia contacts set` (replaced whole; old version kept in archive/).
+{
+  "updated_at": "2026-11-02T08:00:00Z",            // when the DM last replaced it
+  "updated_by": "delivery-manager",                 // always the DM (single owner, AD-11)
+  "may_message": {                                  // sender fixed id -> receivers it may message
+    "lab-1-dev": ["lab-1-validator", "delivery-manager"],      // a Lab Agent talks to its Lab and its DM (FR-16)
+    "lab-1-validator": ["lab-1-dev", "delivery-manager"],
+    "delivery-manager": ["review-lead", "po", "architect", "operations-director", "lab-1-dev", "lab-1-validator"]
+  }
+  // Not stored: display name -> fixed id. Derived from the active Term Set (fixed Roles) and labs.jsonl (Lab members).
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "request": {
+      "request_id": "delivery-manager:release:epic-1",
+      "title": "The login MVP is ready to try",
+      "body": "## What was built\n...\n## How to try it\n...\n## What to check\n...",
+      "labels": [
+        "factory:release"
+      ],
+      "assign_user": true
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "issue": 60,
+        "url": "https://github.com/tannt/shop/issues/60"
+      }
+    }
+  }
+]

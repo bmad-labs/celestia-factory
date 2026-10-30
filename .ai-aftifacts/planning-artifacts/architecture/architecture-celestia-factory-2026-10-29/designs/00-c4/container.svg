@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1780" height="960" viewBox="0 0 1780 960" preserveAspectRatio="xMidYMid meet" font-family="'Noto Sans', Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1780" height="960" fill="#FFFFFF"/>
+<rect x="310" y="150" width="980" height="790" rx="14" fill="none" stroke="#1565C0" stroke-width="1.4" stroke-dasharray="8 5"/>
+<text x="326.0" y="174.0" font-size="14" font-weight="700" fill="#1565C0" text-anchor="start">Celestia Factory &#8212; on the User's Mac</text>
+<rect x="360" y="220" width="220" height="140" rx="10" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="470.0" y="246.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">Work clone</text>
+<text x="470.0" y="264.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[Data store: git worktrees]</text>
+<text x="470.0" y="284.0" font-size="12.5" fill="#1F2933" text-anchor="middle">staging &#183; Story &#183; Role</text>
+<text x="470.0" y="301.0" font-size="12.5" fill="#1F2933" text-anchor="middle">worktrees; Agents edit</text>
+<text x="470.0" y="318.0" font-size="12.5" fill="#1F2933" text-anchor="middle">and commit here</text>
+<rect x="760" y="220" width="220" height="140" rx="10" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="870.0" y="246.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">Agent sessions</text>
+<text x="870.0" y="264.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[Claude Code 2.1.308, tmux]</text>
+<text x="870.0" y="284.0" font-size="12.5" fill="#1F2933" text-anchor="middle">one per Agent; Dev per Story</text>
+<text x="870.0" y="301.0" font-size="12.5" fill="#1F2933" text-anchor="middle">run the celestia CLI in Bash</text>
+<text x="870.0" y="318.0" font-size="12.5" fill="#1F2933" text-anchor="middle">+ hooks, status line</text>
+<rect x="360" y="470" width="220" height="180" rx="10" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="470.0" y="496.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">Runner</text>
+<text x="470.0" y="514.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[Python 3.14 &#183; uv &#183; launchd]</text>
+<text x="470.0" y="534.0" font-size="12.5" fill="#1F2933" text-anchor="middle">serves every celestia call</text>
+<text x="470.0" y="551.0" font-size="12.5" fill="#1F2933" text-anchor="middle">clocks &#183; meter &#183; budget</text>
+<text x="470.0" y="568.0" font-size="12.5" fill="#1F2933" text-anchor="middle">grades &#183; merges &#183; commits</text>
+<text x="470.0" y="585.0" font-size="12.5" fill="#1F2933" text-anchor="middle">only writer of .factory/</text>
+<text x="470.0" y="602.0" font-size="12.5" fill="#1F2933" text-anchor="middle">never runs product code</text>
+<rect x="760" y="740" width="220" height="140" rx="10" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="870.0" y="766.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">Gate clone</text>
+<text x="870.0" y="784.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[Data store: git &#183; JSONL]</text>
+<text x="870.0" y="804.0" font-size="12.5" fill="#1F2933" text-anchor="middle">.factory/ on factory/state</text>
+<text x="870.0" y="821.0" font-size="12.5" fill="#1F2933" text-anchor="middle">merge workspace</text>
+<text x="870.0" y="838.0" font-size="12.5" fill="#1F2933" text-anchor="middle">runner only</text>
+<rect x="360" y="40" width="220" height="80" rx="40" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="470.0" y="66.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">User (Phanes)</text>
+<text x="470.0" y="84.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[Person]</text>
+<text x="470.0" y="104.0" font-size="12.5" fill="#1F2933" text-anchor="middle">owns the Blueprint</text>
+<rect x="1480" y="80" width="220" height="80" rx="10" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="1590.0" y="106.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">Product app</text>
+<text x="1590.0" y="124.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[External system]</text>
+<text x="1590.0" y="144.0" font-size="12.5" fill="#1F2933" text-anchor="middle">runs from a Lab worktree</text>
+<rect x="1480" y="245.0" width="220" height="90" rx="10" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="1590.0" y="271.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">Anthropic API</text>
+<text x="1590.0" y="289.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[External system]</text>
+<text x="1590.0" y="309.0" font-size="12.5" fill="#1F2933" text-anchor="middle">Claude models &#183; web search</text>
+<rect x="1480" y="520" width="220" height="150" rx="10" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="1590.0" y="546.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">GitHub</text>
+<text x="1590.0" y="564.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[External system]</text>
+<text x="1590.0" y="584.0" font-size="12.5" fill="#1F2933" text-anchor="middle">repo &#183; issues &#183; PRs</text>
+<text x="1590.0" y="601.0" font-size="12.5" fill="#1F2933" text-anchor="middle">CI &#183; Project board</text>
+<text x="1590.0" y="618.0" font-size="12.5" fill="#1F2933" text-anchor="middle">Factory App identity</text>
+<rect x="20" y="760" width="200" height="110" rx="10" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="120.0" y="786.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">macOS host</text>
+<text x="120.0" y="804.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[External system]</text>
+<text x="120.0" y="824.0" font-size="12.5" fill="#1F2933" text-anchor="middle">launchd &#183; keychain</text>
+<text x="120.0" y="841.0" font-size="12.5" fill="#1F2933" text-anchor="middle">tmux server &#183; caffeinate</text>
+<polyline points="360.0,80.0 280.0,80.0 280.0,530.0 348.0,530.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="360.0,530.0 348.0,535.0 348.0,525.0" fill="#37474F"/>
+<text x="272.0" y="300.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="end">1  controls</text>
+<text x="272.0" y="315.0" font-size="11.5" fill="#5F6B7A" text-anchor="end">[factory skill]</text>
+<text x="272.0" y="330.0" font-size="11.5" fill="#5F6B7A" text-anchor="end">[celestia CLI]</text>
+<polyline points="580.0,80.0 833.3,80.0 833.3,208.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="833.3,220.0 828.3,208.0 838.3,208.0" fill="#37474F"/>
+<text x="706.7" y="72.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">2  watches, answers</text>
+<text x="706.7" y="98.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[tmux -CC in iTerm2]</text>
+<polyline points="470.0,40.0 470.0,18.0 1745.0,18.0 1745.0,595.0 1712.0,595.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="1700.0,595.0 1712.0,590.0 1712.0,600.0" fill="#37474F"/>
+<text x="1130.0" y="36.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">3  answers, reviews, merges main  [HTTPS &#183; web]</text>
+<polyline points="580.0,515.0 833.3,515.0 833.3,372.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="833.3,360.0 838.3,372.0 828.3,372.0" fill="#37474F"/>
+<text x="590.0" y="491.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="start">4  starts, wakes, stops</text>
+<text x="590.0" y="506.0" font-size="11.5" fill="#5F6B7A" text-anchor="start">[tmux &#183; inbox socket &#183; doorbell]</text>
+<polyline points="906.7,360.0 906.7,560.0 592.0,560.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="580.0,560.0 592.0,555.0 592.0,565.0" fill="#37474F"/>
+<text x="590.0" y="576.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="start">5  celestia commands, hook reports</text>
+<text x="590.0" y="591.0" font-size="11.5" fill="#5F6B7A" text-anchor="start">[runner socket &#183; meter files]</text>
+<polyline points="506.7,650.0 506.7,810.0 748.0,810.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="760.0,810.0 748.0,815.0 748.0,805.0" fill="#37474F"/>
+<text x="633.3" y="788.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">6  writes records, commits</text>
+<text x="633.3" y="803.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[files + flock &#183; git]</text>
+<polyline points="470.0,470.0 470.0,372.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="470.0,360.0 475.0,372.0 465.0,372.0" fill="#37474F"/>
+<text x="480.0" y="405.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="start">7  creates worktrees</text>
+<text x="480.0" y="420.0" font-size="11.5" fill="#5F6B7A" text-anchor="start">[git worktree]</text>
+<polyline points="760.0,290.0 592.0,290.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="580.0,290.0 592.0,285.0 592.0,295.0" fill="#37474F"/>
+<text x="670.0" y="268.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">8  edits code, commits</text>
+<text x="670.0" y="283.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[files &#183; git]</text>
+<polyline points="980.0,290.0 1468.0,290.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="1480.0,290.0 1468.0,295.0 1468.0,285.0" fill="#37474F"/>
+<text x="1140.0" y="268.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">9  model turns, web search</text>
+<text x="1140.0" y="283.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[HTTPS]</text>
+<polyline points="906.7,220.0 906.7,120.0 1468.0,120.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="1480.0,120.0 1468.0,125.0 1468.0,115.0" fill="#37474F"/>
+<text x="1160.0" y="98.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">10  uses the app like a user</text>
+<text x="1160.0" y="113.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[Playwright CLI &#183; pexpect &#183; curl]</text>
+<polyline points="433.3,650.0 433.3,915.0 1590.0,915.0 1590.0,682.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="1590.0,670.0 1595.0,682.0 1585.0,682.0" fill="#37474F"/>
+<text x="1110.0" y="893.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">11  PRs, comments, merges, checks, board</text>
+<text x="1110.0" y="908.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[gh CLI &#183; git &#183; bot + gate identity]</text>
+<polyline points="360.0,590.0 120.0,590.0 120.0,748.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="120.0,760.0 115.0,748.0 125.0,748.0" fill="#37474F"/>
+<text x="130.0" y="680.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="start">12  KeepAlive, secrets</text>
+<text x="130.0" y="695.0" font-size="11.5" fill="#5F6B7A" text-anchor="start">[launchd &#183; security]</text>
+</svg>

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "0199a6f0-0600-7000-8000-000000000600",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "wiki.proposed",
+    "request_id": "delivery-manager:wiki-propose:test-users",
+    "proposal_path": "wiki-proposals/test-users.md",
+    "topic": "test users",
+    "evidence": [
+      "https://github.com/tannt/shop/pull/42"
+    ]
+  }
+]

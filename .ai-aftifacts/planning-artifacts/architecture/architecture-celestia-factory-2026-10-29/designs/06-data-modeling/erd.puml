@@ -1,0 +1,164 @@
+@startuml erd
+' Files and record families of the blackboard, and how they relate. Key and relation fields only:
+' full shapes are in the .jsonc / .schema.json files here and in ../02-factory-records/.
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam linetype ortho
+skinparam class {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+}
+hide circle
+hide methods
+set separator none
+
+package "staging branch (Ticket Tree)" #F5F5F5 {
+  entity "factory-plan.yaml: work_units[]" as WU {
+    *id : workUnit <<PK>>
+    --
+    flow, path, reason
+    approved_by : uuid7 <<FK>>
+  }
+  entity "factory-plan.yaml: stories[]" as ST {
+    *id : storyId <<PK>>
+    --
+    *unit : workUnit <<FK>>
+    depends_on[] : storyId <<FK>>
+    touches[], blueprint_refs[], kind
+  }
+  entity "BMAD story spec (read only to the runner, except the done line)" as SPEC {
+    *path <<PK>>
+    --
+    status (BMAD)
+  }
+}
+
+package ".factory/ on factory/state" #F5F5F5 {
+  entity "labs.jsonl" as LAB {
+    *lab_id <<PK>>
+    --
+    *work_unit <<FK>>
+    names (lab, dev, validator)
+  }
+  entity "<agent-dir>/sessions.jsonl" as SES {
+    *session_id <<PK>>
+    --
+    *agent_id <<FK>>
+    end_reason, transcript
+  }
+  entity "runs/<story-id>/state.jsonl" as RUN {
+    *story_id <<FK>>
+    --
+    run.state-changed (from, to, lab_id, sha)
+    run.build-result
+  }
+  entity "runs/<story-id>/{holdouts,cost,grades}.jsonl" as RES {
+    *story_id <<FK>>
+    --
+    holdout.result (scenario_id, sha)
+    cost.reading, cost.summary
+    grade.pr (pr, sha)
+  }
+  entity "reviews/<pr>/<sha>.json" as VER {
+    *pr, sha <<PK>>
+    --
+    *story_id <<FK>>
+    verdict, findings[]
+  }
+  entity "requests.jsonl" as REQ {
+    *id <<PK>>
+    --
+    action, story_id <<FK>>, lab_id <<FK>>
+    request.done / refused: request_ref <<FK>>
+  }
+  entity "help/requests.jsonl" as HELP {
+    *id <<PK>>
+    --
+    parent_id <<FK>>
+    story_id <<FK>>
+    step, helpers[]
+  }
+  entity "escalations.jsonl" as ESC {
+    *id <<PK>>
+    --
+    issue <<FK>>
+    story_id <<FK>>, help_id <<FK>>
+  }
+  entity "decisions.jsonl" as DEC {
+    *id <<PK>>
+    --
+    escalation_id <<FK>>
+    subject, pr, sha, work_unit
+  }
+  entity "channels/ and labs/<lab-id>/channels/" as CH {
+    *channel <<PK>>
+    --
+    members[] : agentId
+    messages (from, to[])
+  }
+  entity "<agent-dir>/inbox.jsonl" as INB {
+    *id <<PK>>
+    --
+    *to : agentId <<FK>>
+    ref (record id or path)
+  }
+  entity "<agent-dir>/{diary,memory,handover}" as MEM {
+    *agent : agentId <<FK>>
+    --
+    diary.*, memory.*, handover.written
+    (scope epic, story, checkpoint)
+  }
+  entity "wiki-proposals/ + wiki/ + labs/<lab-id>/wiki/" as WIKI {
+    *proposal id <<PK>>
+    --
+    pages, log.md
+  }
+  entity "snapshots: contacts, control, budget,\nworktrees, github-watch, board" as SNAP {
+    one file each
+    --
+    worktrees[].story_id <<FK>>
+    board.items[].story_id <<FK>>
+  }
+}
+
+package "runner only: registry/ (outside .factory/)" #FFF8E1 {
+  entity "sessions.json" as REG {
+    *session_id <<PK>>
+    --
+    *agent_id, pid, marker
+  }
+}
+
+package "GitHub (external)" #ECEFF1 {
+  entity "issue / PR" as GH {
+    *number <<PK>>
+    --
+    marker: factory-agent, key
+  }
+}
+
+WU ||--o{ ST : unit
+ST }o--o{ ST : depends_on
+ST ||--o| SPEC : spec
+WU ||--o{ LAB : serves
+ST ||--o{ RUN : run history
+ST ||--o{ RES : results
+ST ||--o{ VER : per PR SHA
+ST |o--o{ REQ : merge, grade
+ST |o--o{ HELP : about
+HELP |o--o{ HELP : parent_id
+HELP |o--o| ESC : moved past higher
+ESC ||--o| DEC : answered by
+DEC |o--o| WU : approves split
+ESC ||--|| GH : issue
+VER ||--|| GH : review on PR
+REG ||--o{ SES : history
+LAB ||--o{ REQ : lab-create
+CH ||--o{ INB : one item per receiver
+LAB ||--o{ CH : Lab channels
+LAB ||--o| WIKI : Lab Wiki
+LAB ||--o{ MEM : Lab Agent folders
+WIKI }o--o{ MEM : lessons promoted
+@enduml

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "registry-sessions.schema.json",
+  "title": "registry-sessions",
+  "description": "`~/.celestia/<repo>/registry/sessions.json`: live sessions, runner only (outside `.factory/`, never committed). Writer: runner",
+  "type": "object",
+  "required": [
+    "sessions",
+    "updated_at"
+  ],
+  "properties": {
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "agent_id",
+          "role",
+          "session_id",
+          "display_name",
+          "pid",
+          "window_id",
+          "marker",
+          "runtime_sha",
+          "started_at",
+          "status",
+          "compactions",
+          "compactions_unplanned"
+        ],
+        "properties": {
+          "agent_id": {
+            "$ref": "_common.schema.json#/$defs/agentId"
+          },
+          "role": {
+            "$ref": "_common.schema.json#/$defs/Role"
+          },
+          "session_id": {
+            "$ref": "_common.schema.json#/$defs/sessionId"
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "claude process id; the caller-binding anchor (AD-2)"
+          },
+          "window_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "messaging_socket": {
+            "type": "string",
+            "minLength": 1
+          },
+          "marker": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Launch nonce set in FACTORY_SETTINGS_MARKER"
+          },
+          "runtime_sha": {
+            "$ref": "_common.schema.json#/$defs/sha"
+          },
+          "started_at": {
+            "$ref": "_common.schema.json#/$defs/date"
+          },
+          "status": {
+            "enum": [
+              "starting",
+              "idle",
+              "busy",
+              "waiting",
+              "blocked",
+              "down"
+            ]
+          },
+          "compactions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "compactions_unplanned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "story_id": {
+            "$ref": "_common.schema.json#/$defs/storyId"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "updated_at": {
+      "$ref": "_common.schema.json#/$defs/date"
+    }
+  },
+  "additionalProperties": false
+}

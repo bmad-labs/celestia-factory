@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="700" viewBox="0 0 1240 700" preserveAspectRatio="xMidYMid meet" font-family="'Noto Sans', Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1240" height="700" fill="#FFFFFF"/>
+<rect x="540" y="50" width="200" height="80" rx="40" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="640.0" y="76.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">User (Phanes)</text>
+<text x="640.0" y="94.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[Person]</text>
+<text x="640.0" y="114.0" font-size="12.5" fill="#1F2933" text-anchor="middle">owns the Blueprint</text>
+<rect x="480" y="290" width="320" height="130" rx="10" fill="#E3F2FD" stroke="#1565C0" stroke-width="2"/>
+<text x="640.0" y="316.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">Celestia Factory</text>
+<text x="640.0" y="334.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[Software system]</text>
+<text x="640.0" y="354.0" font-size="12.5" fill="#1F2933" text-anchor="middle">turns a Blueprint into merged,</text>
+<text x="640.0" y="371.0" font-size="12.5" fill="#1F2933" text-anchor="middle">reviewed code on staging;</text>
+<text x="640.0" y="388.0" font-size="12.5" fill="#1F2933" text-anchor="middle">asks the User only when stuck</text>
+<rect x="1000" y="310" width="220" height="90" rx="10" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="1110.0" y="336.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">GitHub</text>
+<text x="1110.0" y="354.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[External system]</text>
+<text x="1110.0" y="374.0" font-size="12.5" fill="#1F2933" text-anchor="middle">issues &#183; PRs &#183; CI &#183; board</text>
+<rect x="170" y="580" width="220" height="90" rx="10" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="280.0" y="606.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">macOS host</text>
+<text x="280.0" y="624.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[External system]</text>
+<text x="280.0" y="644.0" font-size="12.5" fill="#1F2933" text-anchor="middle">launchd &#183; keychain &#183; tmux</text>
+<rect x="530" y="580" width="220" height="90" rx="10" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="640.0" y="606.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">Product app</text>
+<text x="640.0" y="624.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[External system]</text>
+<text x="640.0" y="644.0" font-size="12.5" fill="#1F2933" text-anchor="middle">the app under test, local</text>
+<rect x="890" y="580" width="220" height="90" rx="10" fill="#F2F4F7" stroke="#37474F" stroke-width="1.6"/>
+<text x="1000.0" y="606.0" font-size="15" font-weight="700" fill="#1F2933" text-anchor="middle">Anthropic API</text>
+<text x="1000.0" y="624.0" font-size="12" fill="#5F6B7A" text-anchor="middle">[External system]</text>
+<text x="1000.0" y="644.0" font-size="12.5" fill="#1F2933" text-anchor="middle">Claude models &#183; web search</text>
+<polyline points="640.0,130.0 640.0,278.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="640.0,290.0 635.0,278.0 645.0,278.0" fill="#37474F"/>
+<text x="650.0" y="190.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="start">1  starts, pauses, watches</text>
+<text x="650.0" y="205.0" font-size="11.5" fill="#5F6B7A" text-anchor="start">[factory skill &#183; tmux -CC]</text>
+<polyline points="740.0,90.0 1110.0,90.0 1110.0,298.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="1110.0,310.0 1105.0,298.0 1115.0,298.0" fill="#37474F"/>
+<text x="925.0" y="82.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">2  answers, reviews, merges main</text>
+<text x="925.0" y="108.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[HTTPS &#183; web]</text>
+<polyline points="800.0,355.0 988.0,355.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="1000.0,355.0 988.0,360.0 988.0,350.0" fill="#37474F"/>
+<text x="900.0" y="347.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">3  delivers work</text>
+<text x="900.0" y="373.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[gh CLI &#183; git]</text>
+<polyline points="560.0,420.0 560.0,500.0 280.0,500.0 280.0,568.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="280.0,580.0 275.0,568.0 285.0,568.0" fill="#37474F"/>
+<text x="420.0" y="478.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">4  runs under, reads secrets</text>
+<text x="420.0" y="493.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[launchd &#183; keychain &#183; tmux]</text>
+<polyline points="640.0,420.0 640.0,568.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="640.0,580.0 635.0,568.0 645.0,568.0" fill="#37474F"/>
+<text x="650.0" y="540.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="start">5  uses the app like a user</text>
+<text x="650.0" y="555.0" font-size="11.5" fill="#5F6B7A" text-anchor="start">[localhost]</text>
+<polyline points="720.0,420.0 720.0,500.0 1000.0,500.0 1000.0,568.0" fill="none" stroke="#37474F" stroke-width="1.6"/>
+<polygon points="1000.0,580.0 995.0,568.0 1005.0,568.0" fill="#37474F"/>
+<text x="860.0" y="478.0" font-size="12.5" font-weight="700" fill="#1F2933" text-anchor="middle">6  model turns, web search</text>
+<text x="860.0" y="493.0" font-size="11.5" fill="#5F6B7A" text-anchor="middle">[HTTPS]</text>
+</svg>

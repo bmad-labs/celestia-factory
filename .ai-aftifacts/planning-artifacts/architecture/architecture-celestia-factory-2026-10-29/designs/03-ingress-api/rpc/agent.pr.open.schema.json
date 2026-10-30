@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.pr.open.schema.json",
+  "title": "agent.pr.open — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          },
+          "kind": {
+            "enum": [
+              "story",
+              "plan",
+              "retro",
+              "blueprint",
+              "proposal",
+              "setup"
+            ]
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "Plain words, read in 30 seconds"
+          },
+          "body": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text",
+            "description": "What was built, what was decided and why"
+          },
+          "story_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId"
+          }
+        },
+        "required": [
+          "request_id",
+          "kind",
+          "branch",
+          "title",
+          "summary",
+          "body"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "story"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "story_id"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "pr": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
+                    },
+                    "url": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/url"
+                    },
+                    "base": {
+                      "enum": [
+                        "staging",
+                        "main"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pr",
+                    "url",
+                    "base"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF201",
+                    "CF206",
+                    "CF501",
+                    "CF502",
+                    "CF301"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

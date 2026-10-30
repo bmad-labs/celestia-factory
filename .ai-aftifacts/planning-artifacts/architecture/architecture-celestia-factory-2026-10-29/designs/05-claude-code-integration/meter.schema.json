@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meter.schema.json",
+  "title": "Meter reading",
+  "description": "One file per Claude Code session, ~/.celestia/<repo>/meter/<session_id>.json, replaced on every status-line refresh. Written by the status line app; read by the runner (AD-13).",
+  "type": "object",
+  "required": [
+    "session_id",
+    "cost_usd",
+    "written_at"
+  ],
+  "properties": {
+    "session_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sessionId"
+    },
+    "cost_usd": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/usd",
+      "description": "cost.total_cost_usd, cumulative for the session"
+    },
+    "model": {
+      "type": "string"
+    },
+    "context_used_pct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "five_hour": {
+      "$ref": "#/$defs/window"
+    },
+    "seven_day": {
+      "$ref": "#/$defs/window"
+    },
+    "cache_write_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "recache_tokens_if_cold": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "written_at": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/date"
+    },
+    "context_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "current context size: context_window.current_usage input + cache tokens; drives active compaction (D23)"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "window": {
+      "type": "object",
+      "required": [
+        "used_pct",
+        "resets_at"
+      ],
+      "properties": {
+        "used_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "resets_at": {
+          "type": "integer",
+          "description": "Unix epoch seconds, as Claude Code gives it"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

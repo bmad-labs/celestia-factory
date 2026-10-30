@@ -1,0 +1,46 @@
+[
+  {
+    "request": {
+      "request_id": "review-lead:verdict:42:3f9a1c2b7d4e",
+      "story_id": "1-2",
+      "pr": 42,
+      "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+      "verdict": "send-back",
+      "summary": "Send back: 2 findings.",
+      "findings": [
+        {
+          "path": "src/auth/lock.py",
+          "line": 18,
+          "severity": "blocking",
+          "cites": "PRD FR-12 AC2",
+          "text": "The lock never ends; FR-12 AC2 says the User decides the unlock rule."
+        }
+      ]
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "verdict_path": "reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json",
+        "review_url": "https://github.com/tannt/shop/pull/42#pullrequestreview-1000"
+      }
+    }
+  },
+  {
+    "request": {
+      "request_id": "review-lead:verdict:42:8c1d",
+      "story_id": "1-2",
+      "pr": 42,
+      "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+      "verdict": "approve",
+      "summary": "Approve.",
+      "findings": []
+    },
+    "response": {
+      "status": "refused",
+      "code": "CF304",
+      "message": "CI and the App Validator have not passed at this SHA"
+    }
+  }
+]

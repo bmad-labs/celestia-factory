@@ -1,0 +1,31 @@
+[
+  {
+    "request": {
+      "request_id": "delivery-manager:diary:0042",
+      "entry": "decision",
+      "text": "Re-dispatch Story 1-2 with the lock counter in the session store.",
+      "reason": "Review finding 2 cites architecture §4.3.",
+      "story_id": "1-2"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-0002-7000-8000-000000000002"
+      }
+    }
+  },
+  {
+    "request": {
+      "request_id": "delivery-manager:diary:0043",
+      "entry": "decision",
+      "text": "Skip the audit table."
+    },
+    "response": {
+      "status": "invalid",
+      "code": "CF101",
+      "message": "reason is required for a decision; add it and call again"
+    }
+  }
+]

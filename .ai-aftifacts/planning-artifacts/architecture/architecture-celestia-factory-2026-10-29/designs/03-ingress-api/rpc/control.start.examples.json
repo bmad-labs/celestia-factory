@@ -1,0 +1,29 @@
+[
+  {
+    "request": {
+      "blueprint_path": ".ai-aftifacts/planning-artifacts"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "state": "running",
+        "summary": "Started. The PO is reading the Blueprint.",
+        "agents": [],
+        "budget_used": 0,
+        "open_escalations": 0
+      }
+    }
+  },
+  {
+    "request": {
+      "blueprint_path": ".ai-aftifacts/planning-artifacts"
+    },
+    "response": {
+      "status": "refused",
+      "code": "CF604",
+      "message": "A required setting is empty: budget_usd_per_day"
+    }
+  }
+]

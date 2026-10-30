@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "compaction-state.schema.json",
+  "title": "Compaction state of one session",
+  "description": "~/.celestia/<repo>/meter/<session_id>.state.json. Written by the runner each tick (CompactSessionUseCase); read by the PostToolUse hook (D23).",
+  "type": "object",
+  "required": [
+    "session_id",
+    "context_pct",
+    "phase",
+    "checkpoint_due",
+    "written_at"
+  ],
+  "properties": {
+    "session_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sessionId"
+    },
+    "context_pct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "context_tokens as a share of the Profile autocompact_window"
+    },
+    "phase": {
+      "enum": [
+        "normal",
+        "checkpoint-requested",
+        "compact-sent",
+        "restore-sent"
+      ],
+      "description": "Where the active compaction stands"
+    },
+    "checkpoint_due": {
+      "type": "boolean",
+      "description": "true past late_checkpoint_at with no checkpoint since the last compaction: the PostToolUse hook adds its note"
+    },
+    "last_checkpoint_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
+      "description": "The latest handover.written with scope checkpoint; the restore message names it"
+    },
+    "written_at": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/date"
+    }
+  },
+  "additionalProperties": false
+}

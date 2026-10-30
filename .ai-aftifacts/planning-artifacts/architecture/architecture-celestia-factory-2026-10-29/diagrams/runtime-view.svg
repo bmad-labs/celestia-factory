@@ -69,10 +69,10 @@
   <text x="571" y="341" class="sub">factory-validator</text>
   <line x1="530" y1="320" x2="555" y2="320" class="line"/>
 
-  <!-- Broker, clones -->
+  <!-- Runner control socket, clones -->
   <rect x="850" y="200" width="300" height="60" rx="10" class="box"/>
-  <text x="866" y="226" class="title">Broker</text>
-  <text x="866" y="245" class="sub">one Factory MCP server per session</text>
+  <text x="866" y="226" class="title">Runner control socket</text>
+  <text x="866" y="245" class="sub">serves celestia calls; same process as the Runner</text>
 
   <path d="M280,460 a120,10 0 0 0 240,0 v50 a120,10 0 0 1 -240,0 z" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
   <ellipse cx="400" cy="460" rx="120" ry="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
@@ -88,11 +88,11 @@
   <line x1="230" y1="190" x2="278" y2="190" class="line" marker-end="url(#arr)"/>
   <line x1="230" y1="340" x2="278" y2="340" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
 
-  <path d="M200,160 V42 H1000 V198" class="line" marker-end="url(#arr)"/>
-  <text x="600" y="36" class="lbl" text-anchor="middle">launch, bind id</text>
+  <path d="M200,160 V42 H1000 V200" class="line" stroke-dasharray="3 3"/>
+  <text x="600" y="36" class="lbl" text-anchor="middle">same process</text>
 
   <line x1="800" y1="230" x2="848" y2="230" class="line" marker-end="url(#arr)"/>
-  <text x="824" y="222" class="lbl" text-anchor="middle">tools</text>
+  <text x="824" y="222" class="lbl" text-anchor="middle">celestia</text>
 
   <line x1="400" y1="400" x2="400" y2="448" class="line" marker-end="url(#arr)"/>
   <text x="408" y="428" class="lbl">works in</text>
@@ -114,7 +114,7 @@
   <path d="M50,200 H35 V665 H58" class="line" marker-end="url(#arr)"/>
   <text x="28" y="430" class="lbl" text-anchor="middle" transform="rotate(-90 28 430)">gate identity</text>
 
-  <!-- Broker -> GitHub (bot identity) -->
+  <!-- Socket -> GitHub (bot identity) -->
   <path d="M1110,260 V580 H330 V628" class="line" marker-end="url(#arr)"/>
   <text x="720" y="574" class="lbl" text-anchor="middle">bot identity</text>
 </svg>

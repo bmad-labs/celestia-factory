@@ -1,0 +1,20 @@
+[
+  {
+    "request": {
+      "agent_id": "review-lead",
+      "hold": true
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "state": "running",
+        "summary": "Neuvillette is on hold.",
+        "agents": [],
+        "budget_used": 0.4,
+        "open_escalations": 0
+      }
+    }
+  }
+]

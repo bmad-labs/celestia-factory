@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_WIKI_PROPOSED.schema.json",
+  "title": "P_WIKI_PROPOSED",
+  "description": "A Wiki Proposal for the Librarian (FR-22)",
+  "type": "object",
+  "required": [
+    "proposal_path",
+    "topic"
+  ],
+  "properties": {
+    "proposal_path": {
+      "type": "string",
+      "pattern": "^wiki-proposals/[a-z0-9-]+\\.md$",
+      "description": "wiki-proposals/<id>.md"
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "evidence": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/refs",
+      "description": "Decision Record, user issue or merged PR (a lesson needs one)"
+    }
+  }
+}

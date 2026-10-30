@@ -1,0 +1,117 @@
+@startuml 01-claim-and-build
+!include _style.iuml
+title 01 — Claim a Story and build it (FR-7, FR-8, FR-30, AD-6, AD-20)
+
+box "Agent sessions" #E8EAF6
+    participant "Delivery Manager\n(Bash: celestia)" as DM
+    participant "Dev Agent\n(new session)" as DEV
+end box
+box "runner — story, delivery, sessions" #E8F5E9
+    participant "JSON-RPC transport\n(caller binding)" as T
+    participant "StoryController" as SC
+    participant "SetRunState\nUseCase" as SRS
+    participant "DispatchStory\nUseCase" as DSU
+    participant "LaunchSession\nCommandHandler" as LSC
+    participant "ReadBuildResult\nUseCase" as RBR
+end box
+box "Shared domain" #F3E5F5
+    participant "Run.move +\ncan_claim" as RUN
+end box
+box "Storage" #FFF3E0
+    database "JsonlRecord\nRepository" as REPO
+end box
+box "External" #FFEBEE
+    participant "GitApi" as GIT
+    participant "TmuxApi +\nClaudeCliApi" as TMX
+end box
+
+== Claim ==
+DM -> T : agent.run.set {story_id 1-2, to claimed, lab_id lab-1, request_id}
+activate T $CTL
+T -> T : peer pid → claude ancestor → delivery-manager
+note right of T : Refuse: CF207 (no registered session)
+T -> SC : runSet(caller, request)
+activate SC $CTL
+SC -> SRS : execute(request)
+activate SRS $UC
+SRS -> RUN : can_claim(story, plan, running, budget, limits, paused)
+activate RUN $SVC
+RUN --> SRS : yes
+deactivate RUN
+note right of SRS
+  Refuse in order: CF411 unknown Story, CF302 move not allowed,
+  CF303 not the writer of claimed, CF410 paused,
+  CF408 budget ≥ 90 %, CF409 plan limit ≥ 90 %
+end note
+group one append (flock)
+    SRS -> REPO : append run.state-changed {from null, to claimed, lab_id}
+    activate REPO $DB
+    REPO --> SRS : record id
+    deactivate REPO
+end
+SRS -> DSU : DispatchStoryCommand {story_id, lab_id}
+activate DSU $UC
+note right of DSU : If lost: ReconcileRunsUseCase (loop) re-dispatches a claimed Story with no live Dev session
+SRS --> SC : RecordWrittenResponse
+deactivate SRS
+SC --> T : ok
+deactivate SC
+T --> DM : {status ok, record_id}
+deactivate T
+
+== Dispatch ==
+DSU -> GIT : worktree add work/lab-1/story-1-2 (branch story/1-2-…)
+activate GIT $EXT
+GIT --> DSU : ok
+deactivate GIT
+DSU -> DSU : touch epic-*-context.md (R56)
+DSU -> LSC : LaunchSessionCommand {lab-1-dev, cwd, first prompt}
+activate LSC $UC
+LSC -> TMX : new-window + factory-exec claude --session-id … (AD-17 flags)
+activate TMX $EXT
+TMX --> LSC : window, pid
+deactivate TMX
+LSC -> REPO : append session.started (registry: pid, marker)
+activate REPO $DB
+REPO --> LSC : ok
+deactivate REPO
+deactivate LSC
+deactivate DSU
+
+== Build ==
+activate DEV $UC
+DEV -> T : SessionStart hook → hook.session-start (marker, socket)
+activate T $CTL
+T --> DEV : allow + watchPaths [bell]
+deactivate T
+DEV -> T : celestia run set building
+activate T $CTL
+T --> DEV : ok
+deactivate T
+DEV -> DEV : bmad-build-auto: plan → code → test → self-review\n(AD-6 override ends at in-review or blocked)
+DEV -> T : celestia push; celestia pr open {kind story} (bot identity, PR 42)
+activate T $CTL
+T --> DEV : PR URL
+deactivate T
+DEV -> T : Stop hook → hook.stop
+activate T $CTL
+T -> RBR : execute(session)
+activate RBR $UC
+RBR -> GIT : status, HEAD vs baseline_revision; spec frontmatter
+activate GIT $EXT
+GIT --> RBR : in-review, head 3f9a1c2, clean
+deactivate GIT
+RBR -> REPO : append run.build-result {status in-review, head}
+activate REPO $DB
+REPO --> RBR : ok
+deactivate REPO
+RBR -> DM : WakeAgentCommand to the App Validator (validate this SHA) and the DM (inbox item build-result)
+note right of RBR : If lost: the loop reads the build result again (ReadBuildResultUseCase, timer loop)
+deactivate RBR
+deactivate T
+DEV -> T : celestia handover write --scope story; celestia final-save
+activate T $CTL
+T --> DEV : ok; session ends (story-end)
+deactivate T
+deactivate DEV
+@enduml

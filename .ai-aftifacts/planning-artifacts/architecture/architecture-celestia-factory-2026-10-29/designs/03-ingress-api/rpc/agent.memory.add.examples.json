@@ -1,0 +1,17 @@
+[
+  {
+    "request": {
+      "request_id": "review-lead:memory:0003",
+      "topic": "error messages",
+      "text": "Labs often return raw exception text to the UI; check every new error path."
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-0500-7000-8000-000000000500"
+      }
+    }
+  }
+]

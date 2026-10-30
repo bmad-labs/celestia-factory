@@ -1,0 +1,33 @@
+@startuml run-states
+' Picture of the canon table "Story run state" (../README.md). Never add or drop an edge here: change the table, then
+' this file; tools/check_states.py diffs the two. Writer of each target state: AD-11.
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+  ArrowColor #37474F
+}
+[*] --> claimed : DM claims the next ready Story
+claimed --> building : Dev Agent session boots
+building --> validating : build result in-review\n(App Validator)
+building --> claimed : blocked, DM replans\n(Lab loop)
+building --> parked : blocked on the User,\npaused, or Escalation open
+validating --> reviewing : CI green, criteria and\nholdouts pass (Review Lead)
+validating --> claimed : validation failed\n(Lab loop)
+validating --> parked : Escalation open
+claimed --> parked : Escalation open
+reviewing --> grading : approve, threads agreed\n(runner)
+reviewing --> claimed : send-back\n(Review Cycle)
+reviewing --> parked : Escalation open
+grading --> merging : Gold, or Silver +\nDecision Record (runner)
+grading --> claimed : Bronze\n(Review Cycle)
+grading --> parked : Silver: waits for the User
+parked --> claimed : answered, DM re-dispatches
+parked --> merging : Silver approved (runner)
+merging --> merged : squash merge done (runner)
+merging --> claimed : stale-base, rebase
+merged --> [*]
+note "5 Review Cycles without approval\n→ rescue Escalation (FR-11)" as N1
+@enduml

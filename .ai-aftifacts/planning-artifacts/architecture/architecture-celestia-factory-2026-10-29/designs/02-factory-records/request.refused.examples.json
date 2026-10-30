@@ -1,0 +1,13 @@
+[
+  {
+    "id": "0199a6f0-0029-7000-8000-000000000029",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "request.refused",
+    "request_id": "runner:request-refused:0199a6f0-0400-7000-8000-000000000400",
+    "request_ref": "0199a6f0-0400-7000-8000-000000000400",
+    "action": "merge",
+    "code": "CF402",
+    "message": "staging moved since the grade; rebase, then validate, review and grade again"
+  }
+]

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "0199a6f0-0013-7000-8000-000000000013",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "help.replied",
+    "request_id": "delivery-manager:help-reply:0101-1",
+    "help_id": "0199a6f0-0101-7000-8000-000000000101",
+    "reply": "wait",
+    "text": "Checking with the Architect which fixture is the standard.",
+    "wait_minutes": 10
+  },
+  {
+    "id": "0199a6f0-0014-7000-8000-000000000014",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "help.replied",
+    "request_id": "delivery-manager:help-reply:0101-2",
+    "help_id": "0199a6f0-0101-7000-8000-000000000101",
+    "reply": "answer",
+    "text": "Use the validator's seed user; I asked the PO to add a fixture Story for epic-2."
+  }
+]

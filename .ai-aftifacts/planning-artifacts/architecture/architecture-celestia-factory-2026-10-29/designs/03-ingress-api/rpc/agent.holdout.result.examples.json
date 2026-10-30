@@ -1,0 +1,20 @@
+[
+  {
+    "request": {
+      "request_id": "lab-1-validator:holdout:1-2:HS-07:3f9a1c2b7d4e",
+      "target": "story",
+      "story_id": "1-2",
+      "scenario_id": "HS-07",
+      "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+      "result": "pass"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-0029-7000-8000-000000000029"
+      }
+    }
+  }
+]

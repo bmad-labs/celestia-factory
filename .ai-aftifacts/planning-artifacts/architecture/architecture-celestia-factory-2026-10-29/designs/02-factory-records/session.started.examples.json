@@ -1,0 +1,20 @@
+[
+  {
+    "id": "0199a6f0-0008-7000-8000-000000000008",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "session.started",
+    "request_id": "runner:session:6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5:start",
+    "agent_id": "lab-1-dev",
+    "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+    "resumed": false,
+    "display_name": "Albedo",
+    "cwd": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "autocompact_window": 500000,
+    "runtime_sha": "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978",
+    "transcript": "/Users/tannt/.celestia/tannt-shop/claude/projects/-Users-tannt--celestia-tannt-shop-work-lab-1-story-1-2/6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5.jsonl",
+    "story_id": "1-2"
+  }
+]

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "board.schema.json",
+  "title": "board",
+  "description": "`.factory/board.json`: ids the board sync needs (D15). Writer: runner (`SyncBoardCommand`)",
+  "type": "object",
+  "required": [
+    "owner",
+    "project_number",
+    "project_id",
+    "status_field_id",
+    "status_options",
+    "items",
+    "synced_at"
+  ],
+  "properties": {
+    "owner": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Board owner login"
+    },
+    "project_number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status_field_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status_options": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Board column name -> option id"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "story_id",
+          "issue",
+          "item_id"
+        ],
+        "properties": {
+          "story_id": {
+            "$ref": "_common.schema.json#/$defs/storyId"
+          },
+          "issue": {
+            "$ref": "_common.schema.json#/$defs/issueNumber"
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "synced_at": {
+      "$ref": "_common.schema.json#/$defs/date"
+    }
+  },
+  "additionalProperties": false
+}
