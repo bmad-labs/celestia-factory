@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_SESSION_ENDED.schema.json",
+  "title": "P_SESSION_ENDED",
+  "description": "A Claude Code session ended (AD-1, D11)",
+  "type": "object",
+  "required": [
+    "agent_id",
+    "session_id",
+    "end_reason",
+    "compactions",
+    "final_save"
+  ],
+  "properties": {
+    "agent_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+    },
+    "session_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sessionId"
+    },
+    "end_reason": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/EndReason"
+    },
+    "compactions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "final_save": {
+      "type": "boolean",
+      "description": "false when the final save timed out or a crash skipped it"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cost.reading.schema.json",
+  "title": "cost.reading \u2014 Cost Reading",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_COST_READING.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "cost.reading"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

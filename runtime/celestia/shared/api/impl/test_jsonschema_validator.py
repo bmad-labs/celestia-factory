@@ -60,3 +60,39 @@ def test_should_name_the_key_at_the_root_when_a_key_is_unknown():
     assert violation is not None
     assert violation.path == ()
     assert "'budget'" in violation.reason
+
+
+def test_should_name_the_failing_field_when_unevaluated_properties_also_fail():
+    # Arrange
+    target = JsonschemaValidator()
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "allOf": [{"properties": {"model": {"type": "string", "minLength": 1}}}],
+        "unevaluatedProperties": False,
+    }
+    document = {"model": ""}
+
+    # Act
+    violation = target.first_violation(document, schema)
+
+    # Assert
+    assert violation == SchemaViolation(("model",), "'' should be non-empty")
+
+
+def test_should_name_the_unknown_field_when_unevaluated_properties_is_the_only_failure():
+    # Arrange
+    target = JsonschemaValidator()
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "allOf": [{"properties": {"model": {"type": "string"}}}],
+        "unevaluatedProperties": False,
+    }
+    document = {"model": "m", "surprise": 1}
+
+    # Act
+    violation = target.first_violation(document, schema)
+
+    # Assert
+    assert violation == SchemaViolation(
+        (), "Unevaluated properties are not allowed ('surprise' was unexpected)"
+    )

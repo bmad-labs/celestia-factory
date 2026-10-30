@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_HELP_OPENED.schema.json",
+  "title": "P_HELP_OPENED",
+  "description": "A Help Request at one step of the ladder (FR-34, D8)",
+  "type": "object",
+  "required": [
+    "step",
+    "helpers",
+    "blocked",
+    "tried",
+    "looked",
+    "options",
+    "recommendation"
+  ],
+  "properties": {
+    "step": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/HelpStep"
+    },
+    "helpers": {
+      "type": "array",
+      "items": {
+        "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+      },
+      "minItems": 1,
+      "description": "Agents asked at this step"
+    },
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "blocked": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
+      "description": "What is blocked"
+    },
+    "tried": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
+      "description": "What the Agent tried"
+    },
+    "looked": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "description": "Where it looked and what it found (FR-15); empty is refused"
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "recommendation": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text"
+    },
+    "parent_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
+      "description": "The moved-up request this one continues"
+    }
+  }
+}

@@ -29,6 +29,7 @@ from celestia.shared.domain.constants import timings
         ("FINAL_SAVE_TIMEOUT", timedelta(seconds=180)),
         ("INBOX_REWAKE_AGE", timedelta(seconds=5)),
         ("GITHUB_WATCH_INTERVAL", timedelta(seconds=60)),
+        ("RECORD_LOCK_WAIT", timedelta(seconds=1)),
     ],
 )
 def test_should_hold_configuration_value_when_constant_is_read(name, expected):

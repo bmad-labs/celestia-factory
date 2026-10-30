@@ -32,3 +32,6 @@ FINAL_SAVE_TIMEOUT = timedelta(seconds=180)
 INBOX_REWAKE_AGE = RUNNER_TICK_INTERVAL
 # About 1 + Escalations + 2 x Silver PRs calls a minute, far under GitHub's 5,000 an hour.
 GITHUB_WATCH_INTERVAL = RUNNER_LOOP_INTERVAL
+# An append holds the record file lock for milliseconds; 1 s keeps a write inside the runner's
+# 2 s answer to a hook.
+RECORD_LOCK_WAIT = timedelta(seconds=1)

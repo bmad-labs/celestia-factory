@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_HELP_REPLIED.schema.json",
+  "title": "P_HELP_REPLIED",
+  "description": "A helper answers, or says it is working on it (never silent)",
+  "type": "object",
+  "required": [
+    "help_id",
+    "reply",
+    "text"
+  ],
+  "properties": {
+    "help_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
+    },
+    "reply": {
+      "enum": [
+        "answer",
+        "wait"
+      ]
+    },
+    "text": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text"
+    },
+    "wait_minutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120,
+      "description": "Required for wait"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "reply": {
+            "const": "wait"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "wait_minutes"
+        ]
+      }
+    }
+  ]
+}

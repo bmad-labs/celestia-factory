@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "request.refused.schema.json",
+  "title": "request.refused \u2014 Request Refused",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_REQUEST_REFUSED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "request.refused"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

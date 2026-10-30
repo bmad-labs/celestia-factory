@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_COST_SUMMARY.schema.json",
+  "title": "P_COST_SUMMARY",
+  "description": "Cost of one merged Story, compared by the Operations Director (FR-23)",
+  "type": "object",
+  "required": [
+    "story_id",
+    "story_kind",
+    "total_usd",
+    "by_role",
+    "lab_loops",
+    "review_cycles",
+    "profiles",
+    "changed_lines",
+    "changed_files"
+  ],
+  "properties": {
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "total_usd": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/usd"
+    },
+    "by_role": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "../06-data-modeling/_common.schema.json#/$defs/Role"
+      },
+      "additionalProperties": {
+        "$ref": "../06-data-modeling/_common.schema.json#/$defs/usd"
+      }
+    },
+    "shared_overhead_usd": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/usd",
+      "description": "DM, PO, Architect, Operations Director share for the Story's days"
+    },
+    "lab_loops": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "review_cycles": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "profiles": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "../06-data-modeling/_common.schema.json#/$defs/Role"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "description": "model / effort / window"
+      }
+    },
+    "changed_lines": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "changed_files": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "story_kind": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/StoryKind"
+    }
+  }
+}

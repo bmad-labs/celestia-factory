@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "request.submitted.schema.json",
+  "title": "request.submitted \u2014 Request Submitted",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_REQUEST_SUBMITTED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "request.submitted"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}
