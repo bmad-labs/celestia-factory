@@ -1,0 +1,197 @@
+import base64
+import os
+import shutil
+import subprocess
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+from celestia.shared.domain.constants.timings import GIT_COMMAND_TIMEOUT
+from celestia.shared.domain.types.app_identity import AppIdentity
+from celestia.shared.domain.types.file_change import FileChange
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+# Hooks and fsmonitor off (04-egress-api/git.md); no credential helper and no signing key, so the
+# User's own credentials and keys never reach a Factory call (AD-14).
+SAFETY_CONFIG = (
+    "core.hooksPath=/dev/null",
+    "core.fsmonitor=false",
+    "credential.helper=",
+    "commit.gpgsign=false",
+)
+# The User's global and system git config must not change what the runner does.
+ISOLATED_ENVIRONMENT = {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_TERMINAL_PROMPT": "0",
+}
+_REJECTED_PUSH = ("[rejected]", "non-fast-forward", "fetch first")
+# With no credential helper and no prompt, a refused token ends in one of these; a protected branch
+# (GH006) or a repo the App cannot see is refused too.
+_GITHUB_REFUSED = (
+    "could not read Username",
+    "Authentication failed",
+    "error: 401",
+    "error: 403",
+    "[remote rejected]",
+    "Repository not found",
+)
+_AUTH_HEADER_KEY = "http.https://github.com/.extraheader"
+
+type Run = Callable[..., subprocess.CompletedProcess[str]]
+
+
+class GitCliApi:
+    """git as an argv list, never a shell.
+
+    The token goes in a per-call header passed through the call's environment, so it is never in
+    git config and never in the argv that `ps` shows.
+    """
+
+    def __init__(self, run: Run = subprocess.run, environment: Mapping[str, str] = os.environ) -> None:
+        self._run = run
+        # Inherited GIT_* variables (GIT_DIR, GIT_AUTHOR_*, GIT_CONFIG_PARAMETERS, …) would redirect
+        # or re-identify a Factory call.
+        inherited = {name: value for name, value in environment.items() if not name.startswith("GIT_")}
+        self._environment = {**inherited, **ISOLATED_ENVIRONMENT}
+
+    def is_repository(self, path: Path) -> bool:
+        return (path / ".git").exists()
+
+    def clone(self, url: str, path: Path, token: str) -> None:
+        try:
+            self._network(None, ["clone", "--no-checkout", url, str(path)], token)
+        except FactoryError:
+            # A clone cut short leaves a `.git` that the next start would take for a whole clone.
+            shutil.rmtree(path, ignore_errors=True)
+            raise
+
+    def fetch(self, path: Path, token: str) -> None:
+        self._network(path, ["fetch", "--prune", "origin"], token)
+
+    def ref_sha(self, path: Path, ref: str) -> str | None:
+        completed = self._call(path, ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"])
+        return completed.stdout.strip() if completed.returncode == 0 else None
+
+    def create_root_branch(self, path: Path, branch: str, message: str, author: AppIdentity) -> None:
+        empty_tree = self._local(path, ["mktree"], input_text="")
+        commit = self._local(path, ["commit-tree", empty_tree, "-m", message], config=_author(author))
+        self._local(path, ["branch", branch, commit])
+
+    def worktree_prune(self, path: Path) -> None:
+        self._local(path, ["worktree", "prune"])
+
+    def exclude(self, path: Path, pattern: str) -> None:
+        exclude_file = path / ".git/info/exclude"
+        lines = exclude_file.read_text(encoding="utf-8").splitlines() if exclude_file.exists() else []
+        if pattern not in lines:
+            exclude_file.parent.mkdir(parents=True, exist_ok=True)
+            exclude_file.write_text("\n".join([*lines, pattern]) + "\n", encoding="utf-8")
+
+    def worktree_add(self, path: Path, worktree: Path, branch: str, start: str | None) -> None:
+        if start is None:
+            self._local(path, ["worktree", "add", str(worktree), branch])
+        else:
+            self._local(path, ["worktree", "add", "-b", branch, str(worktree), start])
+
+    def status(self, worktree: Path) -> list[FileChange]:
+        output = self._local(
+            worktree,
+            ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"],
+            strip=False,
+        )
+        changes = []
+        for entry in output.split("\0"):
+            if not entry:
+                continue
+            code, path = entry[:2], entry[3:]
+            tracked = code != "??" and code[0] != "A"
+            changes.append(FileChange(path, tracked=tracked, deleted="D" in code))
+        return changes
+
+    def restore(self, worktree: Path, path: str) -> None:
+        self._local(worktree, ["checkout", "HEAD", "--", path])
+
+    def commit_all(self, worktree: Path, message: str, author: AppIdentity) -> str:
+        self._local(worktree, ["add", "--all"])
+        self._local(worktree, ["commit", "--quiet", "-m", message], config=_author(author))
+        return self._local(worktree, ["rev-parse", "HEAD"])
+
+    def push(self, worktree: Path, branch: str, token: str) -> None:
+        self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+
+    def rebase(self, worktree: Path, onto: str, author: AppIdentity) -> None:
+        completed = self._call(worktree, ["rebase", onto], config=_author(author))
+        if completed.returncode != 0:
+            self._call(worktree, ["rebase", "--abort"], config=_author(author))
+            raise FactoryError(
+                ErrorCode.PUSH_REJECTED, f"rebase onto {onto} stopped: {completed.stderr.strip()}"
+            )
+
+    def _local(
+        self,
+        path: Path,
+        arguments: list[str],
+        config: tuple[str, ...] = (),
+        input_text: str | None = None,
+        strip: bool = True,
+    ) -> str:
+        completed = self._call(path, arguments, config, input_text)
+        if completed.returncode != 0:
+            raise FactoryError(ErrorCode.UNKNOWN, f"git {arguments[0]} failed: {completed.stderr.strip()}")
+        return completed.stdout.strip() if strip else completed.stdout
+
+    def _network(self, path: Path | None, arguments: list[str], token: str) -> None:
+        completed = self._call(path, arguments, token=token)
+        if completed.returncode == 0:
+            return
+        error = completed.stderr.strip()
+        command = f"git {arguments[0]}"
+        if any(marker in error for marker in _GITHUB_REFUSED):
+            raise FactoryError(ErrorCode.GITHUB_REJECTED, f"{command}: {error}")
+        if arguments[0] == "push" and any(marker in error for marker in _REJECTED_PUSH):
+            raise FactoryError(ErrorCode.PUSH_REJECTED, f"{command}: {error}")
+        raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+
+    def _call(
+        self,
+        path: Path | None,
+        arguments: list[str],
+        config: tuple[str, ...] = (),
+        input_text: str | None = None,
+        token: str | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        argv = ["git"]
+        for setting in (*SAFETY_CONFIG, *config):
+            argv += ["-c", setting]
+        if path is not None:
+            argv += ["-C", str(path)]
+        argv += arguments
+        try:
+            return self._run(
+                argv,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                input=input_text,
+                env=self._environment if token is None else {**self._environment, **_auth_header(token)},
+                timeout=GIT_COMMAND_TIMEOUT.total_seconds(),
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            code = ErrorCode.UNKNOWN if token is None else ErrorCode.GITHUB_UNAVAILABLE
+            raise FactoryError(code, f"git {arguments[0]} timed out") from None
+
+
+def _author(author: AppIdentity) -> tuple[str, str]:
+    return (f"user.name={author.author_name}", f"user.email={author.author_email}")
+
+
+def _auth_header(token: str) -> dict[str, str]:
+    """The header as per-call environment config (`GIT_CONFIG_COUNT`), so it stays out of argv."""
+    credentials = base64.b64encode(f"x-access-token:{token}".encode()).decode("ascii")
+    return {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": _AUTH_HEADER_KEY,
+        "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {credentials}",
+    }

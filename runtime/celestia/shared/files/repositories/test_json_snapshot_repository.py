@@ -13,8 +13,23 @@ OLD_CONTROL = {"paused": False}
 NEW_CONTROL = {"paused": True}
 
 
-def _repository(factory_root):
-    return JsonSnapshotRepository(factory_root, lambda: NOW)
+class FakeWriteJournal:
+    """Records each noted path and, when given the `.factory/` root, the file's content at that moment."""
+
+    def __init__(self, factory_root=None):
+        self.factory_root = factory_root
+        self.noted = []
+        self.content_at_note = []
+
+    def note(self, path):
+        self.noted.append(path)
+        if self.factory_root is not None:
+            file_path = self.factory_root / path
+            self.content_at_note.append(file_path.read_text() if file_path.exists() else None)
+
+
+def _repository(factory_root, journal=None):
+    return JsonSnapshotRepository(factory_root, journal or FakeWriteJournal(), lambda: NOW)
 
 
 def test_should_archive_the_old_version_then_write_the_new_one_when_a_snapshot_is_replaced(tmp_path):
@@ -117,3 +132,28 @@ def test_should_leave_no_archive_entry_when_the_document_cannot_be_serialized(tm
         act()
     assert not (tmp_path / "archive").exists()
     assert target.read("control.json") == OLD_CONTROL
+
+
+def test_should_note_the_name_in_the_write_journal_when_a_snapshot_is_replaced(tmp_path):
+    # Arrange
+    journal = FakeWriteJournal()
+    target = _repository(tmp_path, journal)
+
+    # Act
+    target.replace("control.json", NEW_CONTROL)
+
+    # Assert
+    assert journal.noted == ["control.json"]
+
+
+def test_should_note_the_name_before_the_document_is_on_disk_when_a_snapshot_is_replaced(tmp_path):
+    # Arrange
+    (tmp_path / "control.json").write_text(json.dumps(OLD_CONTROL), encoding="utf-8")
+    journal = FakeWriteJournal(tmp_path)
+    target = _repository(tmp_path, journal)
+
+    # Act
+    target.replace("control.json", NEW_CONTROL)
+
+    # Assert
+    assert journal.content_at_note == [json.dumps(OLD_CONTROL)]

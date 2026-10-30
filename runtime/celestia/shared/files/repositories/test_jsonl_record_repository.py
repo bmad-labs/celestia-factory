@@ -40,8 +40,25 @@ def _session_started(request_id=REQUEST_ID, **changes):
     return Record.create("runner", "session.started", request_id, {**SESSION_FIELDS, **changes}, NOW)
 
 
-def _repository(factory_root, lock_wait=timedelta(seconds=1)):
-    return JsonlRecordRepository(factory_root, JsonschemaValidator(), lambda: NOW, lock_wait)
+class FakeWriteJournal:
+    """Records each noted path and, when given the `.factory/` root, the file's content at that moment."""
+
+    def __init__(self, factory_root=None):
+        self.factory_root = factory_root
+        self.noted = []
+        self.content_at_note = []
+
+    def note(self, path):
+        self.noted.append(path)
+        if self.factory_root is not None:
+            file_path = self.factory_root / path
+            self.content_at_note.append(file_path.read_text() if file_path.exists() else None)
+
+
+def _repository(factory_root, lock_wait=timedelta(seconds=1), journal=None):
+    return JsonlRecordRepository(
+        factory_root, journal or FakeWriteJournal(), JsonschemaValidator(), lambda: NOW, lock_wait
+    )
 
 
 def _lines(path):
@@ -337,7 +354,7 @@ def test_should_wait_record_lock_wait_when_no_lock_wait_is_given(tmp_path, monke
     # Arrange
     waits = []
     monkeypatch.setattr(jsonl_record_repository, "_lock", lambda descriptor, deadline: waits.append(deadline))
-    target = JsonlRecordRepository(tmp_path, JsonschemaValidator())
+    target = JsonlRecordRepository(tmp_path, FakeWriteJournal(), JsonschemaValidator())
     started = jsonl_record_repository.time.monotonic()
 
     # Act
@@ -385,3 +402,43 @@ def test_should_refuse_with_cf101_and_write_nothing_when_a_field_is_not_a_json_n
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert "Out of range float values are not JSON compliant" in raised.value.message
     assert not (tmp_path / "runs/1-2/cost.jsonl").exists()
+
+
+def test_should_note_the_path_in_the_write_journal_when_a_record_is_appended(tmp_path):
+    # Arrange
+    journal = FakeWriteJournal()
+    target = _repository(tmp_path, journal=journal)
+
+    # Act
+    target.append(SESSIONS, _session_started())
+
+    # Assert
+    assert journal.noted == [SESSIONS]
+
+
+def test_should_note_nothing_when_the_record_is_invalid(tmp_path):
+    # Arrange
+    journal = FakeWriteJournal()
+    target = _repository(tmp_path, journal=journal)
+    record = _session_started(model="")
+
+    # Act
+    act = lambda: target.append(SESSIONS, record)
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert journal.noted == []
+
+
+def test_should_note_the_path_before_the_line_is_on_disk_when_a_record_is_appended(tmp_path):
+    # Arrange
+    journal = FakeWriteJournal(tmp_path)
+    target = _repository(tmp_path, journal=journal)
+
+    # Act
+    target.append(SESSIONS, _session_started())
+
+    # Assert
+    assert journal.content_at_note == [""]
+    assert len(_lines(tmp_path / SESSIONS)) == 1

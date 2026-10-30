@@ -1,0 +1,59 @@
+from pathlib import Path
+from typing import Protocol
+
+from celestia.shared.domain.types.app_identity import AppIdentity
+from celestia.shared.domain.types.file_change import FileChange
+
+
+class GitApi(Protocol):
+    """git as the runner runs it. A network call takes the installation token for that call only.
+
+    A failure raises `FactoryError`: `CF503` push rejected or rebase conflict, `CF502` token
+    refused, `CF501` remote did not answer or timeout, `CF999` any other failure.
+    """
+
+    def is_repository(self, path: Path) -> bool: ...
+
+    def clone(self, url: str, path: Path, token: str) -> None:
+        """Clone without a checkout: the clone only holds worktrees."""
+        ...
+
+    def fetch(self, path: Path, token: str) -> None: ...
+
+    def ref_sha(self, path: Path, ref: str) -> str | None:
+        """The commit a ref points to, or None when the ref does not exist."""
+        ...
+
+    def create_root_branch(self, path: Path, branch: str, message: str, author: AppIdentity) -> None:
+        """A new branch whose one commit has no parent and an empty tree."""
+        ...
+
+    def worktree_prune(self, path: Path) -> None:
+        """Forget worktrees whose folder is gone, so their branch can be checked out again."""
+        ...
+
+    def exclude(self, path: Path, pattern: str) -> None:
+        """Add a pattern to the clone's `info/exclude`, shared by all its worktrees."""
+        ...
+
+    def worktree_add(self, path: Path, worktree: Path, branch: str, start: str | None) -> None:
+        """Check out `branch` in `worktree`; with `start`, first create `branch` at `start`."""
+        ...
+
+    def status(self, worktree: Path) -> list[FileChange]: ...
+
+    def restore(self, worktree: Path, path: str) -> None:
+        """Put back the committed version of one path."""
+        ...
+
+    def commit_all(self, worktree: Path, message: str, author: AppIdentity) -> str:
+        """Stage every change and commit it; return the new commit."""
+        ...
+
+    def push(self, worktree: Path, branch: str, token: str) -> None:
+        """Push HEAD to `branch` on origin."""
+        ...
+
+    def rebase(self, worktree: Path, onto: str, author: AppIdentity) -> None:
+        """Replay local commits onto `onto`; on a conflict, abort and raise `CF503`."""
+        ...

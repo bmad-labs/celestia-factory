@@ -11,6 +11,7 @@ from typing import Any
 from celestia.shared.domain.apis.schema_validator import SchemaValidator
 from celestia.shared.domain.constants.timings import RECORD_LOCK_WAIT
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.repositories.write_journal import WriteJournal
 from celestia.shared.files.repositories.factory_files import (
     archive_folder,
     free_archive_path,
@@ -46,11 +47,13 @@ class JsonlRecordRepository:
     def __init__(
         self,
         factory_root: Path,
+        journal: WriteJournal,
         validator: SchemaValidator,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         lock_wait: timedelta = RECORD_LOCK_WAIT,
     ) -> None:
         self._factory_root = factory_root
+        self._journal = journal
         self._validator = validator
         self._now = now
         self._lock_wait = lock_wait
@@ -76,6 +79,7 @@ class JsonlRecordRepository:
                     ErrorCode.REQUEST_ID_REUSED,
                     f"{path}: request id {record.request_id} was used with different input; use a new request id",
                 )
+            self._journal.note(str(relative))
             if os.fstat(descriptor).st_size > ROLLOVER_SIZE_BYTES:
                 archived = free_archive_path(self._factory_root, relative, self._now())
                 os.rename(file_path, archived)

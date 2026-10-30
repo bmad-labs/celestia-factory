@@ -23,6 +23,8 @@ from celestia.shared.domain.constants import timings
         ("SEND_KEYS_QUIET_TIME", timedelta(minutes=5)),
         ("STATUS_LINE_REFRESH_INTERVAL", timedelta(seconds=30)),
         ("APP_TOKEN_RENEWAL_INTERVAL", timedelta(minutes=55)),
+        ("GIT_COMMAND_TIMEOUT", timedelta(seconds=120)),
+        ("GITHUB_CALL_TIMEOUT", timedelta(seconds=30)),
         ("TRANSCRIPT_KEEP", timedelta(days=30)),
         ("RUNNER_TICK_INTERVAL", timedelta(seconds=5)),
         ("RUNNER_LOOP_INTERVAL", timedelta(seconds=60)),
