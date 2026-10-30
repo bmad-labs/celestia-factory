@@ -62,7 +62,7 @@
 
   <!-- Step 5 -->
   <rect x="60" y="640" width="480" height="80" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
-  <text x="80" y="668" class="title">5 · The Domain Keeper asks the Traveler</text>
+  <text x="80" y="668" class="title">5 · The Domain Keeper asks the Phanes</text>
   <text x="80" y="689" class="sub">GitHub issue · clear in 30 seconds · code quoted inline</text>
   <text x="80" y="706" class="sub">recommendation + default · 24-hour default deadline</text>
 
@@ -105,7 +105,7 @@
   <text x="700" y="309" class="sub">Domain general Channel</text>
   <text x="680" y="335" class="txt"><tspan font-weight="700">Nahida, Zhongli</tspan> (PO, Architect) → step 3</text>
   <text x="700" y="352" class="sub">Factory general Channel; they reach the User only by Blueprint PRs</text>
-  <text x="680" y="378" class="txt"><tspan font-weight="700">Neuvillette, Asmoday</tspan> → may also ask the Traveler directly</text>
+  <text x="680" y="378" class="txt"><tspan font-weight="700">Neuvillette, Asmoday</tspan> → may also ask the Phanes directly</text>
   <text x="700" y="395" class="sub">same Escalation rules as step 5</text>
 
   <!-- Panel C: When to ask for help -->

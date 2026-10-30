@@ -102,7 +102,7 @@ Requirements use the Role names above. What Agents, Channels, diagrams, reports 
 | Leader | Domain Keeper | Delivery Manager |
 | PO Agent | Nahida | Product Owner |
 | Architect Agent | Zhongli | Solution Architect |
-| User | Traveler | Sponsor |
+| User | Phanes | Sponsor |
 | Lab | Domain | Squad |
 | Factory Wiki | Irminsul | Knowledge Base |
 
