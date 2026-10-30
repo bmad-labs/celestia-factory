@@ -345,12 +345,14 @@ So that I can turn any repo into a Factory repo in one step.
 **When** the User runs `npx celestia-factory install` in it
 **Then** it runs the tool check from Story 1.1 first and stops on a failure
 **And** it copies `runtime/` to `.factory-runtime/` (with `VERSION`), `skills/` to `.claude/skills/`, `bmad-custom/` to `_bmad/custom/`, `workflows/` to `.github/workflows/`
-**And** it writes default config: `factory.toml` (required keys present and empty), one `profiles/<role>.toml` per Role with the spine default Profiles, `term-sets/teyvat.toml` and `term-sets/enterprise.toml` with the PRD §3.1 names and naming prompts, and `quality.toml`
+**And** it asks for the stack preset (`node`, `python`, `go` or `other`; `--stack <preset>` skips the question; no terminal means `other`) (D28)
+**And** it writes default config: `factory.toml` (required keys present and empty, `app_start_command` from the preset), one `profiles/<role>.toml` per Role with the spine default Profiles, `term-sets/teyvat.toml` and `term-sets/enterprise.toml` with the PRD §3.1 names and naming prompts, and `quality.toml` from the preset; with `other` the stack settings are `""` (not set)
 **And** it prints the iTerm2 tmux setting advice once
 
 **Given** the Factory is already installed and the User changed `factory.toml`
 **When** the User runs the installer again
 **Then** it updates Factory code files and never overwrites the User's config files
+**And** it replaces the Factory-owned folders (`.factory-runtime/` except `config/`, and each shipped skill folder), so a file removed in the new version is gone
 
 ### Story 1.3: Validated Factory settings
 
@@ -364,9 +366,13 @@ So that a wrong or empty setting stops the Factory with a clear message instead 
 **When** `shared/config/` loads them
 **Then** each file is validated against its schema in `designs/06-data-modeling/` and returned as a typed, read-only `Config`
 
-**Given** a required key (`budget_usd_per_day`, `user_priorities_path`, `user_github_login`, `github_app_id`, `github_installation_id`, `board_project_number`, `app_start_command`) is empty
+**Given** a required key (`budget_usd_per_day`, `user_priorities_path`, `user_github_login`, `github_app_id`, `github_installation_id`, `board_project_number`) is empty: missing or `""`, whatever its schema type
 **When** config is loaded for a start
-**Then** the load fails with `CF604` and a message that names the key
+**Then** the load fails with `CF604` and a message that names the key, before any schema type check
+
+**Given** a stack setting is `""`: `app_start_command`, or the `command` of a `quality.toml` check
+**When** config is loaded
+**Then** the load passes and `Config` marks that setting not set (D28)
 
 **Given** `allow_main_merge` or `allow_production_deploy` is `true`
 **When** config is loaded
@@ -475,7 +481,7 @@ So that it never starts half-ready on my Blueprint.
 **Given** the spec or the Holdout Scenarios are missing
 **Then** the Factory warns once and continues
 
-**Given** a required setting is empty (`CF604`), or `~/.celestia/tools/claude/<claude_code_version>/claude --version` differs from the pin (`CF605`)
+**Given** a required setting is empty (`CF604`; stack settings that are not set do not refuse the start, D28), or `~/.celestia/tools/claude/<claude_code_version>/claude --version` differs from the pin (`CF605`)
 **Then** the start is refused with that code and the name of what is wrong
 
 **Given** all checks pass
@@ -1098,6 +1104,9 @@ So that app validation and hidden checks can work from the first real Story (FR-
 **When** the runner runs the readiness checks (`readiness_grade` rule, yes/no scripts): Bronze = README, `.gitignore`, Blueprint present; Silver = Bronze + CI workflow, PR template, `app_start_command` that starts the app
 **Then** the grade is recorded as `grade.readiness`
 
+**Given** a stack setting is not set (the `other` preset, D28)
+**Then** the PO Agent plans one `kind: setup` Story at the front of the build order: read the product repo and set `app_start_command` and every empty Quality Contract command; its PR targets `main`, so the User merges it
+
 **Given** the grade is below Silver
 **Then** the PO Agent plans `kind: setup` Stories for each missing item at the front of the build order, before any feature Story
 
@@ -1438,6 +1447,12 @@ So that code stays simple and healthy and no Agent can pass by weakening the che
 
 **Given** the workflow is not yet on `main`
 **Then** it reaches `main` through a Setup PR the User merges (AD-23)
+
+**Given** a check in `quality.toml` has `command = ""`
+**Then** the workflow reports that check as failed with "not set", so no PR is Gold until the setup Story sets it (D28)
+
+**Given** the shipped stack presets `node`, `python` and `go`
+**Then** each preset's commands produce the result the workflow reads, and a preset is fixed when they do not
 
 ### Story 5.2: The Review Lead reviews each PR with fresh eyes
 

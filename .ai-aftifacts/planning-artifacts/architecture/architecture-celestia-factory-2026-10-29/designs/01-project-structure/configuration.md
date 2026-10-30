@@ -20,11 +20,16 @@ key refuses the start with `CF604`. Shapes and schemas: [`../06-data-modeling/`]
 | `github_app_id` | integer | — (required) | The one Factory App in the MVP, acting as bot and gate (AD-14); post-MVP `bot_app_id` and `gate_app_id` |
 | `github_installation_id` | integer | — (required) | NEW: installation on the product repo, needed to mint tokens |
 | `board_project_number` | integer | — (required) | NEW: the Projects v2 board (FR-6) |
-| `app_start_command` | string | — (required) | How the App Validator starts the app in a Lab worktree (FR-1) |
+| `app_start_command` | string | from the stack preset; `""` = not set (D28) | How the App Validator starts the app in a Lab worktree (FR-1) |
 | `app_env_keys` | list of strings | `[]` | Keychain items the runner loads into `secrets/` for the app under test (AD-22) |
 | `claude_code_version` | string | `2.1.308` | Pinned Claude Code; start refuses on drift (`CF605`) |
 | `allow_main_merge`, `allow_production_deploy` | boolean | `false` | [POST-MVP] AD-24 switches; the MVP refuses `true` |
 | `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
+
+**Stack presets (D28).** The installer asks for the product's stack: `node`, `python`, `go` or `other`. The preset sets
+the stack settings: `app_start_command` and the `quality.toml` check commands. `other` leaves them `""` (not set). A
+not-set stack setting never refuses the start; the PO Agent plans a setup Story that sets it by a PR to `main`. A
+required key that is `""` counts as empty, whatever its type, and refuses the start with `CF604`.
 
 ## `profiles/<role>.toml` — Agent Profiles
 
@@ -65,7 +70,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 
 | Key | Type | Used for |
 | --- | --- | --- |
-| `checks.<name>.command` | string | Lint, types, coverage on changed lines, duplication, architecture rules (AD-18) |
+| `checks.<name>.command` | string | Lint, types, coverage on changed lines, duplication, architecture rules (AD-18). From the stack preset; `""` = not set (D28) |
 | `checks.<name>.threshold` | number or string | Pass line; only the User loosens it |
 
 ## Fixed timings and limits (spine rules, in `shared/domain/constants/`)
