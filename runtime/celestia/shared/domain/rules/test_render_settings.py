@@ -1,0 +1,97 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from celestia.shared.domain.enums.role import SHARED_ROLES
+from celestia.shared.domain.rules.render_settings import broken_pins, permission_mode, render_settings
+
+HOME = Path('/Users/u/.celestia/a"b')
+TEMPLATES = Path(__file__).resolve().parents[4] / "settings"
+GOOD = {
+    "disableAllHooks": False,
+    "crossSessionInbound": "accept",
+    "cleanupPeriodDays": 30,
+    "permissions": {"defaultMode": "acceptEdits"},
+    "env": {"FACTORY_SETTINGS_MARKER": "n-1"},
+}
+
+
+def test_should_fill_every_placeholder_as_json_text_when_the_template_is_rendered():
+    # Arrange
+    template = (
+        '{"allow": ["Read(/{{home}}/work/lab-*/**)"], "env": {"FACTORY_SETTINGS_MARKER": "{{marker}}",'
+        ' "FACTORY_AGENT_ID": "{{agent_id}}", "FACTORY_ROLE": "{{role}}"}}'
+    )
+
+    # Act
+    result = render_settings(template, HOME, "n-1", "lab-1-dev", "dev")
+
+    # Assert
+    assert result == {
+        "allow": ['Read(//Users/u/.celestia/a"b/work/lab-*/**)'],
+        "env": {"FACTORY_SETTINGS_MARKER": "n-1", "FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev"},
+    }
+
+
+@pytest.mark.parametrize(("template", "error"), [("[1]", TypeError), ("{", ValueError)])
+def test_should_raise_when_the_template_is_not_a_json_object(template, error):
+    # Arrange
+    home = HOME
+
+    # Act
+    act = lambda: render_settings(template, home, "n-1", "po", "po")
+
+    # Assert
+    with pytest.raises(error):
+        act()
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({}, []),
+        ({"disableAllHooks": True}, ["disableAllHooks must be false"]),
+        ({"crossSessionInbound": "deny"}, ['crossSessionInbound must be "accept"']),
+        ({"cleanupPeriodDays": 7}, ["cleanupPeriodDays must be 30"]),
+        (
+            {"permissions": {"defaultMode": "bypassPermissions"}},
+            ["permissions.defaultMode must be set and never bypassPermissions"],
+        ),
+        ({"permissions": {}}, ["permissions.defaultMode must be set and never bypassPermissions"]),
+        ({"env": {"FACTORY_SETTINGS_MARKER": "n-2"}}, ["env.FACTORY_SETTINGS_MARKER must be {{marker}}"]),
+    ],
+)
+def test_should_name_each_broken_pin_when_a_rendered_file_is_checked(change, expected):
+    # Arrange
+    settings = json.loads(json.dumps({**GOOD, **change}))
+
+    # Act
+    result = broken_pins(settings, "n-1")
+
+    # Assert
+    assert result == expected
+
+
+def test_should_read_the_default_mode_when_permissions_hold_one():
+    # Arrange
+    settings = GOOD
+
+    # Act
+    result = permission_mode(settings)
+
+    # Assert
+    assert result == "acceptEdits"
+
+
+@pytest.mark.parametrize("role", SHARED_ROLES)
+def test_should_render_the_agent_identity_and_keep_every_pin_when_a_shipped_template_is_rendered(role):
+    # Arrange
+    template = (TEMPLATES / f"{role}.json").read_text()
+
+    # Act
+    result = render_settings(template, HOME, "n-1", str(role), str(role))
+
+    # Assert
+    assert (result["env"]["FACTORY_AGENT_ID"], result["env"]["FACTORY_ROLE"]) == (str(role), str(role))
+    assert broken_pins(result, "n-1") == []

@@ -1,8 +1,39 @@
 import json
+import stat
+from dataclasses import replace
+from datetime import UTC, datetime
 
-from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+
+NOW = datetime(2026, 11, 2, 9, 12, tzinfo=UTC)
+ENTRY = {
+    "agent_id": "lab-1-dev",
+    "role": "dev",
+    "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+    "display_name": "Albedo",
+    "pid": 48211,
+    "window_id": "@7",
+    "marker": "n-7f3a9c",
+    "runtime_sha": SHA,
+    "started_at": "2026-11-02T09:00:00Z",
+    "status": "busy",
+    "compactions": 1,
+    "compactions_unplanned": 0,
+}
+SESSION = make_session(
+    "lab-1-dev",
+    Role.DEV,
+    "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+    48211,
+    display_name="Albedo",
+    window_id="@7",
+    marker="n-7f3a9c",
+    status=SessionStatus.BUSY,
+    compactions=1,
+)
 
 
 def test_should_return_no_session_when_registry_file_is_missing(tmp_path):
@@ -16,41 +47,61 @@ def test_should_return_no_session_when_registry_file_is_missing(tmp_path):
     assert result == []
 
 
-def test_should_read_fixed_id_role_session_and_pid_when_registry_holds_a_session(tmp_path):
+def test_should_read_every_field_when_registry_holds_a_session(tmp_path):
     # Arrange
     sessions_file = tmp_path / "sessions.json"
-    entry = {
-        "agent_id": "lab-1-dev",
-        "role": "dev",
-        "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
-        "display_name": "Albedo",
-        "pid": 48211,
-        "status": "busy",
-    }
-    sessions_file.write_text(json.dumps({"sessions": [entry], "updated_at": "2026-11-02T09:12:00Z"}))
+    sessions_file.write_text(json.dumps({"sessions": [ENTRY], "updated_at": "2026-11-02T09:12:00Z"}))
     target = JsonRegistryRepository(sessions_file)
 
     # Act
     result = target.sessions()
 
     # Assert
-    assert result == [Session("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", 48211)]
+    assert result == [SESSION]
 
 
 def test_should_skip_bad_entry_and_keep_good_ones_when_registry_has_a_broken_entry(tmp_path):
     # Arrange
     sessions_file = tmp_path / "sessions.json"
-    good = {"agent_id": "po", "role": "po", "session_id": "s-po", "pid": 300}
-    broken = [
-        {"agent_id": "x", "role": "king", "session_id": "s", "pid": 1},
-        {"agent_id": "y"},
-        {**good, "pid": "300"},
-    ]
-    sessions_file.write_text(json.dumps({"sessions": [*broken, good]}))
+    broken = [{**ENTRY, "role": "king"}, {"agent_id": "y"}, {**ENTRY, "pid": "300"}, {**ENTRY, "status": "x"}]
+    sessions_file.write_text(json.dumps({"sessions": [*broken, ENTRY]}))
     target = JsonRegistryRepository(sessions_file)
 
     # Act
     result = target.sessions()
 
     # Assert
-    assert result == [Session("po", Role.PO, "s-po", 300)]
+    assert result == [SESSION]
+
+
+def test_should_write_the_schema_entry_with_mode_0600_when_a_session_is_saved_to_no_file(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "registry" / "sessions.json"
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+
+    # Act
+    target.save(SESSION)
+
+    # Assert
+    assert json.loads(sessions_file.read_text()) == {
+        "sessions": [ENTRY],
+        "updated_at": "2026-11-02T09:12:00Z",
+    }
+    assert stat.S_IMODE(sessions_file.stat().st_mode) == 0o600
+
+
+def test_should_replace_the_agent_entry_and_keep_the_others_as_they_are_when_a_session_is_saved(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "sessions.json"
+    other = {"agent_id": "po", "future_field": True}
+    sessions_file.write_text(json.dumps({"sessions": [ENTRY, other], "updated_at": "2026-11-01T00:00:00Z"}))
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+    resumed = replace(SESSION, pid=50000, status=SessionStatus.STARTING)
+
+    # Act
+    target.save(resumed)
+
+    # Assert
+    document = json.loads(sessions_file.read_text())
+    assert document["sessions"] == [other, {**ENTRY, "pid": 50000, "status": "starting"}]
+    assert target.sessions() == [resumed]

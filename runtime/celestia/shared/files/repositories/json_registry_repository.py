@@ -1,35 +1,94 @@
 import json
 import logging
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.files.repositories.factory_files import replace_file
 
 logger = logging.getLogger(__name__)
 
 
 class JsonRegistryRepository:
-    """Reads `registry/sessions.json` (06-data-modeling `registry-sessions`); no file means no session."""
+    """`registry/sessions.json` (06-data-modeling `registry-sessions`); no file means no session.
 
-    def __init__(self, sessions_file: Path) -> None:
+    Mode `0600`: entries hold launch markers (AD-2).
+    """
+
+    def __init__(self, sessions_file: Path, now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self._sessions_file = sessions_file
+        self._now = now
 
     def sessions(self) -> list[Session]:
-        try:
-            document = json.loads(self._sessions_file.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return []
         sessions = []
-        for entry in document["sessions"]:
+        for entry in self._entries():
             try:
                 sessions.append(_session(entry))
             except (KeyError, TypeError, ValueError) as error:
                 logger.warning("skipped a bad entry of %s: %r (%r)", self._sessions_file, entry, error)
         return sessions
 
+    def save(self, session: Session) -> None:
+        # Other entries stay as they are on disk, even one this version cannot read.
+        others = [
+            entry
+            for entry in self._entries()
+            if not (isinstance(entry, dict) and entry.get("agent_id") == session.agent_id)
+        ]
+        document = {"sessions": [*others, _entry(session)], "updated_at": _date(self._now())}
+        replace_file(self._sessions_file, (json.dumps(document, indent=2) + "\n").encode("utf-8"))
+
+    def _entries(self) -> list[Any]:
+        try:
+            document = json.loads(self._sessions_file.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return []
+        return document["sessions"]
+
 
 def _session(entry: dict) -> Session:
-    pid = entry["pid"]
-    if not isinstance(pid, int) or isinstance(pid, bool):
-        raise TypeError("pid must be an integer")
-    return Session(str(entry["agent_id"]), Role(entry["role"]), str(entry["session_id"]), pid)
+    return Session(
+        agent_id=str(entry["agent_id"]),
+        role=Role(entry["role"]),
+        session_id=str(entry["session_id"]),
+        pid=_integer(entry["pid"]),
+        display_name=str(entry["display_name"]),
+        window_id=str(entry["window_id"]),
+        marker=str(entry["marker"]),
+        runtime_sha=str(entry["runtime_sha"]),
+        started_at=datetime.fromisoformat(entry["started_at"]),
+        status=SessionStatus(entry["status"]),
+        compactions=_integer(entry["compactions"]),
+        compactions_unplanned=_integer(entry["compactions_unplanned"]),
+    )
+
+
+def _entry(session: Session) -> dict[str, Any]:
+    return {
+        "agent_id": session.agent_id,
+        "role": str(session.role),
+        "session_id": session.session_id,
+        "display_name": session.display_name,
+        "pid": session.pid,
+        "window_id": session.window_id,
+        "marker": session.marker,
+        "runtime_sha": session.runtime_sha,
+        "started_at": _date(session.started_at),
+        "status": str(session.status),
+        "compactions": session.compactions,
+        "compactions_unplanned": session.compactions_unplanned,
+    }
+
+
+def _integer(value: Any) -> int:
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise TypeError(f"{value!r} is not an integer")
+    return value
+
+
+def _date(moment: datetime) -> str:
+    return moment.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")

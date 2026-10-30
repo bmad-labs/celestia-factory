@@ -1,20 +1,25 @@
 import asyncio
 import stat
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
-from celestia.modules.control.usecases.fakes import FakeClaude
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
+from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
+from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.config.fakes import install_config
+from celestia.shared.domain.entities.fakes import SHA
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
+from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 
 REPO = GitHubRepo("acme", "shop")
 
@@ -24,8 +29,60 @@ class FakeProcessTree:
         return [pid, 1]
 
 
-def _outside(git=None):
-    return OutsideCalls(git or FakeGit(), FakeProcessTree(), lambda config: FakeAppToken(), FakeClaude())
+class FakeLoginEnv:
+    def environment(self):
+        return {"PATH": "/usr/bin"}
+
+
+class ToolsAnswer:
+    """`claude` and tmux of a Mac with no Factory session yet; window n runs pid 1000 + n."""
+
+    def __init__(self):
+        self.windows = 0
+
+    def __call__(self, argv):
+        if argv[1:] == ["--version"]:
+            return (0, "2.1.308 (Claude Code)\n", "")
+        if argv[1:] == ["agents", "--json"]:
+            return (0, "[]", "")
+        if "has-session" in argv:
+            return (1, "", "no server running")
+        if "new-window" in argv:
+            self.windows += 1
+            return (0, f"@{self.windows} {1000 + self.windows}\n", "")
+        return (0, "", "")
+
+
+class WorkCloneWithoutMain(FakeGit):
+    """The gate clone has `origin/main`; the work clone does not."""
+
+    def ref_sha(self, path, ref):
+        return None if path.name == "work" else super().ref_sha(path, ref)
+
+
+@pytest.fixture
+def tools_run():
+    return FakeRun(ToolsAnswer())
+
+
+def _blueprint(root: Path) -> Path:
+    for part in ["intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md"]:
+        (root / part).parent.mkdir(parents=True, exist_ok=True)
+        (root / part).write_text("text\n")
+    return root
+
+
+def _outside(git=None, run=None, tools=Path("/tools")):
+    """Fake git and App token; `claude` and tmux are the real APIs on a fake `run`."""
+    run = run or FakeRun(ToolsAnswer())
+    return OutsideCalls(
+        git or FakeGit(),
+        FakeProcessTree(),
+        lambda config: FakeAppToken(),
+        ClaudeCliProcessApi(tools, Path("/claude"), run),
+        TmuxCliApi(lambda: "", run),
+        FakeLoginEnv(),
+    )
 
 
 async def _call_while_serving(runner, home, method="control.status", params=None):
@@ -146,14 +203,14 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     for part in ["intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md", "SPEC.md", "holdouts/h.md"]:
         (blueprint / part).parent.mkdir(parents=True, exist_ok=True)
         (blueprint / part).write_text("text\n")
-    git = FakeGit(refs={"refs/remotes/origin/main": "m1"})
+    git = FakeGit(refs={"refs/remotes/origin/main": SHA})
     built_for = []
 
     def app_token(config):
         built_for.append(config.factory.github_app_id)
         return FakeAppToken()
 
-    outside = OutsideCalls(git, FakeProcessTree(), app_token, FakeClaude())
+    outside = replace(_outside(git), app_token=app_token)
     target = build_runner(home, REPO, tmp_path / "config", outside)
     install_config(tmp_path / "config", "node")
 
@@ -164,22 +221,128 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
 
     # Assert
     assert result["status"] == "ok"
-    assert result["data"]["summary"] == f"Started on {blueprint}. No Agent runs yet. No health problem."
+    assert result["data"]["summary"].startswith(f"Started on {blueprint}. Agents running: Nahida,")
     assert built_for == [123456]
-    assert git.calls[0] == ("clone", REPO.url, home.gate, "token1")
-    assert ("clone_local", home.gate, home.work, REPO.url) in git.calls
+    absolute = FactoryHome(tmp_path / "h")
+    assert git.calls[0] == ("clone", REPO.url, absolute.gate, "token1")
+    assert ("clone_local", absolute.gate, absolute.work, REPO.url) in git.calls
     assert [entry.name for timer in target.timers.values() for entry in timer.entries] == [
         "publishing.loop",
         "publishing.token",
     ]
 
 
-def test_should_point_claude_at_the_shared_tools_folder_when_real_outside_calls_are_built():
+def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_when_control_start_passes(
+    tmp_path, monkeypatch, tools_run
+):
     # Arrange
-    home = FactoryHome(Path("/Users/u/.celestia/acme-shop"))
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    blueprint = _blueprint(tmp_path / "blueprint")
+    mock_run = tools_run
+    tools = tmp_path / "tools"
+    outside = _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}), mock_run, tools)
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
 
     # Act
-    target = real_outside_calls(home, REPO)
+    result, _ = asyncio.run(
+        _call_while_serving(target, home, "control.start", {"blueprint_path": str(blueprint)})
+    )
+
+    # Assert
+    assert result["status"] == "ok"
+    assert (
+        "Agents running: Nahida, Zhongli, Domain Keeper, Neuvillette, Asmoday." in result["data"]["summary"]
+    )
+    tmux = ["tmux", "-L", "celestia"]
+    windows = [argv for argv in mock_run.argvs if "new-window" in argv]
+    assert mock_run.argvs[3:5] == [
+        [*tmux, "has-session", "-t", "factory"],
+        [*tmux, "new-session", "-d", "-s", "factory", "-n", "runner-log"],
+    ]
+    claude = str(tools / "2.1.308" / "claude")
+    absolute = tmp_path / "h"
+    for window, role in zip(
+        windows, ["po", "architect", "delivery-manager", "review-lead", "operations-director"], strict=True
+    ):
+        command = window[window.index(claude) :]
+        session_id = command[2]
+        assert window[window.index("-c") + 1] == str(absolute / "work" / role)
+        assert window[window.index(claude) - 4].endswith("celestia/apps/factory_exec.py")
+        assert window[window.index(claude) - 3 : window.index(claude)] == [
+            session_id,
+            str(absolute / "registry" / "env" / f"{session_id}.env"),
+            "--",
+        ]
+        assert command[1] == "--session-id"
+        assert command[3:13] == [
+            "--name",
+            window[window.index("-n") + 1],
+            "--settings",
+            str(absolute / "settings" / f"{role}.json"),
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
+            "--permission-mode",
+            "acceptEdits",
+            "--model",
+        ]
+        assert command[-1] == f"Load the factory-{role} skill and follow its boot read order."
+    sessions = JsonRegistryRepository(home.sessions_file).sessions()
+    assert [(session.agent_id, session.pid) for session in sessions] == [
+        ("po", 1001),
+        ("architect", 1002),
+        ("delivery-manager", 1003),
+        ("review-lead", 1004),
+        ("operations-director", 1005),
+    ]
+    assert len(list(home.factory_root.glob("agents/*/sessions.jsonl"))) == 5
+    assert (home.bin / "celestia").read_text().startswith("#!/bin/sh\nexec ")
+
+
+def test_should_refuse_with_cf999_and_open_no_window_when_the_work_clone_has_no_origin_main(
+    tmp_path, monkeypatch, tools_run
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    blueprint = _blueprint(tmp_path / "blueprint")
+    git = WorkCloneWithoutMain(refs={"refs/remotes/origin/main": SHA})
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(git, tools_run))
+
+    # Act
+    result, _ = asyncio.run(
+        _call_while_serving(target, home, "control.start", {"blueprint_path": str(blueprint)})
+    )
+
+    # Assert
+    assert (result["status"], result["code"]) == ("failed", "CF999")
+    assert result["message"] == f"{tmp_path / 'h' / 'work'} has no origin/main"
+    assert not any("new-window" in argv for argv in tools_run.argvs)
+
+
+def test_should_point_claude_at_the_factory_config_and_find_tmux_on_the_login_path_when_real_calls_are_built(
+    tmp_path,
+):
+    # Arrange
+    home = FactoryHome(Path("/Users/u/.celestia/acme-shop"))
+    (tmp_path / "tmux").write_text("#!/bin/sh\nexit 99\n")
+    (tmp_path / "tmux").chmod(0o755)
+
+    def answer(argv):
+        if argv[1] == "-lic":
+            return (0, f"\0celestia-env\0PATH=/nowhere:{tmp_path}\0", "")
+        return (0, "[]", "")
+
+    mock_run = FakeRun(answer)
+    target = real_outside_calls(home, REPO, mock_run)
+
+    # Act
+    target.claude.agents("2.1.308")
+    target.tmux.ensure_session()
 
     # Assert
     assert target.claude.binary("2.1.308") == str(home.root.parent / "tools/claude/2.1.308/claude")
+    [(_, agents_options)] = [(argv, options) for argv, options in mock_run.calls if "agents" in argv]
+    assert agents_options["env"]["CLAUDE_CONFIG_DIR"] == str(home.claude_config)
+    assert mock_run.argvs[-1][0] == str(tmp_path / "tmux")

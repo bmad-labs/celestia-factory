@@ -37,7 +37,10 @@ from celestia.shared.domain.constants import timings
         ("RUNNER_START_WAIT", timedelta(seconds=10)),
         ("TIMER_FAILURES_BEFORE_HEALTH_PROBLEM", 3),
         ("CLAUDE_VERSION_TIMEOUT", timedelta(seconds=10)),
-        ("RUNNER_START_ANSWER_TIMEOUT", timedelta(minutes=12)),
+        ("RUNNER_START_ANSWER_TIMEOUT", timedelta(minutes=14, seconds=52)),
+        ("CLAUDE_AGENTS_TIMEOUT", timedelta(seconds=2)),
+        ("LOGIN_ENV_TIMEOUT", timedelta(seconds=10)),
+        ("TMUX_COMMAND_TIMEOUT", timedelta(seconds=10)),
     ],
 )
 def test_should_hold_configuration_value_when_constant_is_read(name, expected):

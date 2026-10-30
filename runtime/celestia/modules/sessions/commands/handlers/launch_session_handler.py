@@ -1,0 +1,203 @@
+import secrets
+import uuid
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from datetime import UTC, datetime
+from typing import ClassVar
+
+from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
+from celestia.shared.domain.apis.login_env_api import LoginEnvApi
+from celestia.shared.domain.apis.session_lock_api import SessionLockApi
+from celestia.shared.domain.apis.tmux_api import TmuxApi
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
+from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.record_repository import RecordRepository
+from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.repositories.session_env_repository import SessionEnvRepository
+from celestia.shared.domain.repositories.settings_repository import SettingsRepository
+from celestia.shared.domain.rules.render_settings import broken_pins, permission_mode, render_settings
+from celestia.shared.domain.rules.session_environment import session_environment
+from celestia.shared.domain.rules.transcript_path import transcript_path
+from celestia.shared.domain.types.agent_status import AgentStatus
+from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.session_launch import SessionLaunch
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+RUNNER = "runner"
+
+
+def _new_marker() -> str:
+    return f"n-{secrets.token_hex(8)}"
+
+
+class LaunchSessionHandler:
+    """One launch function for start and resume (AD-1, AD-17): the same Profile flags, a new settings
+    marker, the Agent's tmux window, its registry entry and its `session.started` record."""
+
+    command_type: ClassVar[type[LaunchSessionCommand]] = LaunchSessionCommand
+
+    def __init__(
+        self,
+        config: ConfigRepository,
+        claude: ClaudeCliApi,
+        tmux: TmuxApi,
+        login_env: LoginEnvApi,
+        locks: SessionLockApi,
+        settings: SettingsRepository,
+        session_env: SessionEnvRepository,
+        claude_config: ClaudeConfigRepository,
+        registry: RegistryRepository,
+        records: RecordRepository,
+        home: FactoryHome,
+        factory_exec: Sequence[str],
+        runtime_sha: Callable[[], str],
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        new_session_id: Callable[[], str] = lambda: str(uuid.uuid4()),
+        new_marker: Callable[[], str] = _new_marker,
+    ) -> None:
+        self._config = config
+        self._claude = claude
+        self._tmux = tmux
+        self._login_env = login_env
+        self._locks = locks
+        self._settings = settings
+        self._session_env = session_env
+        self._claude_config = claude_config
+        self._registry = registry
+        self._records = records
+        self._home = home
+        self._factory_exec = list(factory_exec)
+        self._runtime_sha = runtime_sha
+        self._now = now
+        self._new_session_id = new_session_id
+        self._new_marker = new_marker
+
+    def execute(self, command: LaunchSessionCommand) -> str:
+        config = self._config.load()
+        pin = config.factory.claude_code_version
+        profile = config.profiles[command.role]
+        display_name = config.term_set.display_name(command.agent_id)
+        resumed = bool(command.resume_session_id)
+        session_id = command.resume_session_id or self._new_session_id()
+        self._check_free(session_id, display_name, self._claude.agents(pin))
+        runtime_sha = self._runtime_sha()
+        marker = self._new_marker()
+        settings = self._render_settings(command, marker)
+        self._claude_config.link_user_skills()
+        self._claude_config.trust([command.cwd])
+        launch = SessionLaunch(
+            session_id,
+            resumed,
+            display_name,
+            self._settings.write(command.agent_id, settings),
+            permission_mode(settings),
+            profile,
+            command.first_prompt,
+        )
+        environment = session_environment(
+            self._login_env.environment(), self._home.root, command.agent_id, command.role
+        )
+        env_file = self._session_env.write(session_id, environment)
+        argv = [*self._factory_exec, session_id, str(env_file), "--", *self._claude.launch_argv(pin, launch)]
+        self._tmux.ensure_session()
+        window = self._tmux.new_window(display_name, command.cwd, argv)
+        try:
+            started = self._now()
+            self._registry.save(
+                self._session(
+                    command, launch, window.window_id, window.pane_pid, marker, runtime_sha, started
+                )
+            )
+            self._record_start(command, launch, marker, runtime_sha, started)
+        except BaseException:
+            # An unregistered live `claude` would hold its display name and refuse every later start.
+            self._tmux.kill_window(window.window_id)
+            raise
+        return display_name
+
+    def _record_start(
+        self,
+        command: LaunchSessionCommand,
+        launch: SessionLaunch,
+        marker: str,
+        runtime_sha: str,
+        started: datetime,
+    ) -> None:
+        """Append `session.started`; a resume gets its own record, keyed by its new marker."""
+        suffix = f"resume:{marker}" if launch.resumed else "start"
+        fields = {
+            "agent_id": command.agent_id,
+            "session_id": launch.session_id,
+            "resumed": launch.resumed,
+            "display_name": launch.display_name,
+            "cwd": str(command.cwd),
+            "model": launch.profile.model,
+            "effort": launch.profile.effort,
+            "autocompact_window": launch.profile.autocompact_window,
+            "runtime_sha": runtime_sha,
+            "transcript": str(transcript_path(self._home.claude_config, command.cwd, launch.session_id)),
+        }
+        request_id = f"runner:session:{launch.session_id}:{suffix}"
+        record = Record.create(RUNNER, "session.started", request_id, fields, started)
+        self._records.append(f"agents/{command.agent_id}/sessions.jsonl", record)
+
+    def _check_free(self, session_id: str, display_name: str, agents: list[AgentStatus]) -> None:
+        live = [agent for agent in agents if agent.is_live]
+        if self._locks.is_held(session_id) or any(agent.session_id == session_id for agent in live):
+            raise FactoryError(
+                ErrorCode.SESSION_RUNNING, f"A live process already holds session {session_id}"
+            )
+        if any(agent.name == display_name and agent.session_id != session_id for agent in live):
+            raise FactoryError(ErrorCode.NAME_TAKEN, f"Another live session is named {display_name}")
+
+    def _render_settings(self, command: LaunchSessionCommand, marker: str) -> dict:
+        try:
+            template = self._settings.template(command.role)
+            settings = render_settings(template, self._home.root, marker, command.agent_id, str(command.role))
+        except (ValueError, TypeError) as error:
+            raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {error}") from None
+        broken = broken_pins(settings, marker)
+        if broken:
+            raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {'; '.join(broken)}")
+        return settings
+
+    def _session(
+        self,
+        command: LaunchSessionCommand,
+        launch: SessionLaunch,
+        window_id: str,
+        pid: int,
+        marker: str,
+        runtime_sha: str,
+        started: datetime,
+    ) -> Session:
+        session = Session(
+            agent_id=command.agent_id,
+            role=command.role,
+            session_id=launch.session_id,
+            pid=pid,
+            display_name=launch.display_name,
+            window_id=window_id,
+            marker=marker,
+            runtime_sha=runtime_sha,
+            started_at=started,
+            status=SessionStatus.STARTING,
+            compactions=0,
+            compactions_unplanned=0,
+        )
+        if not launch.resumed:
+            return session
+        # A resume continues the same session, so its compaction counts carry on (D23).
+        for registered in self._registry.sessions():
+            if registered.session_id == launch.session_id:
+                return replace(
+                    session,
+                    compactions=registered.compactions,
+                    compactions_unplanned=registered.compactions_unplanned,
+                )
+        return session

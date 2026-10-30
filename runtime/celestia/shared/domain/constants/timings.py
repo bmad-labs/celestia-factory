@@ -1,5 +1,7 @@
 from datetime import timedelta
 
+from celestia.shared.domain.enums.role import SHARED_ROLES
+
 HELP_STEP_TIME_LIMIT = timedelta(minutes=5)
 ESCALATION_DEFAULT_DEADLINE = timedelta(hours=24)
 DISAGREEMENT_EXCHANGE_CAP = 10
@@ -50,7 +52,20 @@ TIMER_FAILURES_BEFORE_HEALTH_PROBLEM = 3
 # `claude --version` answers in well under a second; the first run after an install can wait for
 # the macOS Gatekeeper scan of the new binary. [ASSUMPTION], to tune with a real install.
 CLAUDE_VERSION_TIMEOUT = timedelta(seconds=10)
+# `claude agents --json` answers in about 0.19 s.
+CLAUDE_AGENTS_TIMEOUT = timedelta(seconds=2)
+# A login shell that runs the User's profile scripts; a hung one must not stop a launch.
+LOGIN_ENV_TIMEOUT = timedelta(seconds=10)
+# tmux answers in milliseconds; this only guards against a hung server. [ASSUMPTION]
+TMUX_COMMAND_TIMEOUT = timedelta(seconds=10)
 # `control.start` runs git on the runner before it answers: at most six network calls (gate clone,
 # gate fetch, `staging` push, one fetch and push again after a rejected push, work fetch), each
-# ended by GIT_COMMAND_TIMEOUT; its local git commands take seconds.
-RUNNER_START_ANSWER_TIMEOUT = 6 * GIT_COMMAND_TIMEOUT
+# ended by GIT_COMMAND_TIMEOUT; its local git commands take seconds. Then it launches the shared
+# Agents: the login env once, its own `claude agents` call, and per Agent one `claude agents` call and
+# at most three tmux calls (has-session, new-session, new-window), each ended by its timeout.
+RUNNER_START_ANSWER_TIMEOUT = (
+    6 * GIT_COMMAND_TIMEOUT
+    + LOGIN_ENV_TIMEOUT
+    + CLAUDE_AGENTS_TIMEOUT
+    + len(SHARED_ROLES) * (CLAUDE_AGENTS_TIMEOUT + 3 * TMUX_COMMAND_TIMEOUT)
+)

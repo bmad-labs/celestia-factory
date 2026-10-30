@@ -8,8 +8,12 @@ from celestia.modules.control.usecases.fakes import (
     FakeBlueprints,
     FakeBus,
     FakeClaude,
+    FakeClaudeConfig,
+    FakeCliShim,
     FakeConfig,
+    FakeLocks,
     FakePermissions,
+    FakeRegistry,
 )
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
@@ -50,6 +54,10 @@ def controller(config):
             "https://github.com/acme/shop.git",
             FactoryHome(Path("/home")),
             health,
+            FakeRegistry(),
+            FakeLocks(),
+            FakeClaudeConfig(),
+            FakeCliShim(),
         )
         return ControlController(start, GetStatusUseCase(health))
 

@@ -18,3 +18,6 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-7-start-checks-before-any-agent-runs.md`
   summary: Check the Blueprint parts on `origin/main` (or in `work/staging/` after the sync), not only in the User's local folder; refuse when the Blueprint is not committed and pushed.
   evidence: medium. Agents read `staging`; a local-only Blueprint passes the start check and the Agents start without it. Needs the CLI to send a path relative to the repo root.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-8-launch-agent-sessions-in-tmux-with-their-profiles.md`
+  summary: After a launch, confirm the session still runs (launch crash window 10 s, retry once) before reporting it as running.
+  evidence: medium. A pane that dies at once (CF602 race, failed exec, unknown resume id) is still registered and reported as running. Story 1.11 owns the crash window.

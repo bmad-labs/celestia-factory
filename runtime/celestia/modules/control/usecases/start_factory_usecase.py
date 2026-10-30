@@ -4,18 +4,25 @@ from pathlib import Path
 from celestia.modules.control.models.presenters.factory_status_presenter import FactoryStatusPresenter
 from celestia.modules.control.models.requests.start_factory_request import StartFactoryRequest
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
+from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.file_permissions_api import FilePermissionsApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_WORKTREE
-from celestia.shared.domain.enums.role import SHARED_ROLES
+from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.enums.role import SHARED_ROLES, Role
 from celestia.shared.domain.repositories.blueprint_repository import BlueprintRepository
+from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
+from celestia.shared.domain.repositories.cli_shim_repository import CliShimRepository
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
+from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.blueprint_parts import check_blueprint
+from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -25,9 +32,10 @@ logger = logging.getLogger(__name__)
 
 class StartFactoryUseCase:
     """`control.start`: refuse unless the Blueprint, the config and the Claude Code pin are ready (FR-1,
-    AD-22); then bring `staging` up to `main` and prepare the work clone (AD-7, AD-8).
+    AD-22); then bring `staging` up to `main`, prepare the work clone (AD-7, AD-8) and launch the shared
+    Agents (AD-1).
 
-    It launches no Agent yet and changes no Factory record, so it returns the status presenter.
+    Factory records are written by the launch command, so it returns the status presenter.
     """
 
     def __init__(
@@ -42,6 +50,10 @@ class StartFactoryUseCase:
         origin_url: str,
         home: FactoryHome,
         health: HealthProblemRepository,
+        registry: RegistryRepository,
+        locks: SessionLockApi,
+        claude_config: ClaudeConfigRepository,
+        cli_shim: CliShimRepository,
     ) -> None:
         self._blueprints = blueprints
         self._config = config
@@ -53,13 +65,19 @@ class StartFactoryUseCase:
         self._origin_url = origin_url
         self._home = home
         self._health = health
+        self._registry = registry
+        self._locks = locks
+        self._claude_config = claude_config
+        self._cli_shim = cli_shim
 
     def execute(self, request: StartFactoryRequest) -> FactoryStatusPresenter:
         warning = self._check_blueprint(request.blueprint_path)
-        self._check_claude(self._config.load().factory.claude_code_version)
+        pin = self._config.load().factory.claude_code_version
+        self._check_claude(pin)
         self._bus.execute(SyncStagingCommand())
         self._prepare_work_clone()
-        headline = f"Started on {request.blueprint_path}. No Agent runs yet.{warning}"
+        running = self._launch_shared_agents(pin)
+        headline = f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{warning}"
         return FactoryStatusPresenter.running(headline, self._health.problems())
 
     def _check_blueprint(self, blueprint: Path) -> str:
@@ -117,3 +135,45 @@ class StartFactoryUseCase:
             worktree = work / role
             if not self._git.is_repository(worktree):
                 self._git.worktree_add_detached(work, worktree, REMOTE_STAGING_BRANCH)
+
+    def _launch_shared_agents(self, pin: str) -> list[str]:
+        """Keep each shared Agent whose registered session is live, resume a registered one that is not,
+        and start the others (AD-1). Return the display names, in Role order.
+
+        A refusal names the Agents launched before it, which keep running.
+        """
+        self._cli_shim.install()
+        self._claude_config.trust([self._home.work / role for role in SHARED_ROLES])
+        live = {agent.session_id for agent in self._claude.agents(pin) if agent.is_live}
+        registered = {session.agent_id: session for session in self._registry.sessions()}
+        running: list[str] = []
+        for role in SHARED_ROLES:
+            session = registered.get(role)
+            # A held lock means a live `claude` that `claude agents` may not list yet.
+            if session is not None and (
+                session.session_id in live or self._locks.is_held(session.session_id)
+            ):
+                running.append(session.display_name)
+                continue
+            try:
+                running.append(self._bus.execute(self._launch_command(role, session)))
+            except FactoryError as error:
+                if not running:
+                    raise
+                raise FactoryError(
+                    error.error_code, f"{error.message}. Agents running: {', '.join(running)}"
+                ) from None
+        return running
+
+    def _launch_command(self, role: Role, session: Session | None) -> LaunchSessionCommand:
+        cwd = self._home.work / role
+        resume_session_id = None
+        if session is not None:
+            if self._claude_config.has_transcript(cwd, session.session_id):
+                resume_session_id = session.session_id
+            else:
+                # `--resume` of a session with no transcript fails at once, start after start.
+                logger.warning(
+                    "%s: session %s left no transcript; a new session starts", role, session.session_id
+                )
+        return LaunchSessionCommand(role, role, cwd, first_prompt(role), resume_session_id)
