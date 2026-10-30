@@ -20,6 +20,9 @@ SEND_KEYS_QUIET_TIME = timedelta(minutes=5)
 STATUS_LINE_REFRESH_INTERVAL = timedelta(seconds=30)
 # Installation tokens live 1 h; renewing at 55 min leaves 5 min of margin.
 APP_TOKEN_RENEWAL_INTERVAL = timedelta(minutes=55)
+# A hung git or GitHub call is killed after this and counts as GitHub not answering (CF501).
+GIT_COMMAND_TIMEOUT = timedelta(seconds=120)
+GITHUB_CALL_TIMEOUT = timedelta(seconds=30)
 TRANSCRIPT_KEEP = timedelta(days=30)
 # `claude agents --json` takes about 0.19 s; a 5 s tick keeps a wake well inside the
 # 5-minute help clock.

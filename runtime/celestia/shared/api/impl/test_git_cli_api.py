@@ -1,0 +1,347 @@
+import base64
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from celestia.shared.api.impl.git_cli_api import ISOLATED_ENVIRONMENT, GitCliApi
+from celestia.shared.domain.types.app_identity import AppIdentity
+from celestia.shared.domain.types.file_change import FileChange
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+TOKEN = "ghs_secret"
+AUTHOR = AppIdentity("celestia-factory", 4242)
+SAFETY_FLAGS = [
+    "-c",
+    "core.hooksPath=/dev/null",
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "credential.helper=",
+    "-c",
+    "commit.gpgsign=false",
+]
+STATE = Path("/home/gate/state")
+
+
+class FakeRun:
+    """Answers every git call with the next (returncode, stdout, stderr) and records the calls."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.calls = []
+
+    def __call__(self, argv, **options):
+        self.calls.append((argv, options))
+        answer = self.answers.pop(0) if self.answers else (0, "", "")
+        if isinstance(answer, BaseException):
+            raise answer
+        return subprocess.CompletedProcess(argv, *answer)
+
+
+def test_should_pass_safety_flags_and_isolated_config_when_any_command_runs():
+    # Arrange
+    mock_run = FakeRun()
+    target = GitCliApi(mock_run, environment={"PATH": "/usr/bin"})
+
+    # Act
+    target.clone("https://github.com/acme/shop.git", Path("/home/gate"), TOKEN)
+    target.fetch(STATE, TOKEN)
+    target.status(STATE)
+    target.commit_all(STATE, "state", AUTHOR)
+    target.push(STATE, "factory/state", TOKEN)
+
+    # Assert
+    calls = mock_run.calls
+    assert all(argv[: 1 + len(SAFETY_FLAGS)] == ["git", *SAFETY_FLAGS] for argv, _ in calls)
+    assert all(
+        options["env"].items() >= {"PATH": "/usr/bin", **ISOLATED_ENVIRONMENT}.items() for _, options in calls
+    )
+    assert all("config" not in argv for argv, _ in calls)
+    assert all(options["timeout"] == 120 for _, options in calls)
+
+
+def test_should_send_the_token_in_the_call_environment_and_not_in_argv_when_pushing():
+    # Arrange
+    mock_run = FakeRun()
+    target = GitCliApi(mock_run, environment={})
+    header = base64.b64encode(f"x-access-token:{TOKEN}".encode()).decode()
+
+    # Act
+    target.push(STATE, "factory/state", TOKEN)
+
+    # Assert
+    [(argv, options)] = mock_run.calls
+    assert argv[len(SAFETY_FLAGS) + 1 :] == [
+        "-C",
+        str(STATE),
+        "push",
+        "origin",
+        "HEAD:refs/heads/factory/state",
+    ]
+    assert not any(TOKEN in part or header in part for part in argv)
+    assert options["env"]["GIT_CONFIG_COUNT"] == "1"
+    assert options["env"]["GIT_CONFIG_KEY_0"] == "http.https://github.com/.extraheader"
+    assert options["env"]["GIT_CONFIG_VALUE_0"] == f"AUTHORIZATION: basic {header}"
+
+
+def test_should_drop_inherited_git_variables_when_the_environment_is_built():
+    # Arrange
+    mock_run = FakeRun()
+    inherited = {"PATH": "/usr/bin", "GIT_DIR": "/elsewhere", "GIT_AUTHOR_NAME": "User", "GIT_ASKPASS": "x"}
+    target = GitCliApi(mock_run, environment=inherited)
+
+    # Act
+    target.status(STATE)
+
+    # Assert
+    [(_, options)] = mock_run.calls
+    assert options["env"] == {"PATH": "/usr/bin", **ISOLATED_ENVIRONMENT}
+
+
+def test_should_commit_as_the_app_bot_when_commit_all_runs():
+    # Arrange
+    mock_run = FakeRun()
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    target.commit_all(STATE, "state", AUTHOR)
+
+    # Assert
+    commit_argv = mock_run.calls[1][0]
+    assert commit_argv[len(SAFETY_FLAGS) + 1 :] == [
+        "-c",
+        "user.name=celestia-factory[bot]",
+        "-c",
+        "user.email=4242+celestia-factory[bot]@users.noreply.github.com",
+        "-C",
+        str(STATE),
+        "commit",
+        "--quiet",
+        "-m",
+        "state",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ((1, "", " ! [rejected] HEAD -> factory/state (non-fast-forward)"), ErrorCode.PUSH_REJECTED),
+        ((1, "", " ! [rejected] HEAD -> factory/state (fetch first)"), ErrorCode.PUSH_REJECTED),
+        ((128, "", "fatal: could not read Username for 'https://github.com'"), ErrorCode.GITHUB_REJECTED),
+        (
+            (128, "", "fatal: unable to access: The requested URL returned error: 403"),
+            ErrorCode.GITHUB_REJECTED,
+        ),
+        (
+            (1, "", " ! [remote rejected] HEAD -> factory/state (protected branch hook declined)"),
+            ErrorCode.GITHUB_REJECTED,
+        ),
+        ((128, "", "remote: Repository not found."), ErrorCode.GITHUB_REJECTED),
+        (
+            (128, "", "fatal: unable to access: Could not resolve host: github.com"),
+            ErrorCode.GITHUB_UNAVAILABLE,
+        ),
+        (subprocess.TimeoutExpired("git", 120), ErrorCode.GITHUB_UNAVAILABLE),
+    ],
+)
+def test_should_map_the_failure_to_its_code_when_a_push_fails(answer, expected):
+    # Arrange
+    target = GitCliApi(FakeRun(answer), environment={})
+
+    # Act
+    act = lambda: target.push(STATE, "factory/state", TOKEN)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is expected
+    assert TOKEN not in raised.value.message
+
+
+def test_should_name_the_command_with_cf999_when_a_local_command_times_out():
+    # Arrange
+    target = GitCliApi(FakeRun(subprocess.TimeoutExpired("git", 120)), environment={})
+
+    # Act
+    act = lambda: target.commit_all(STATE, "state", AUTHOR)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert raised.value.message == "git add timed out"
+
+
+def test_should_remove_the_partial_clone_when_the_clone_fails(tmp_path):
+    # Arrange
+    gate = tmp_path / "gate"
+
+    def mock_run(argv, **options):
+        (gate / ".git").mkdir(parents=True)
+        raise subprocess.TimeoutExpired("git", 120)
+
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    act = lambda: target.clone("https://github.com/acme/shop.git", gate, TOKEN)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_UNAVAILABLE
+    assert not gate.exists()
+
+
+def test_should_abort_and_raise_cf503_when_the_rebase_conflicts():
+    # Arrange
+    mock_run = FakeRun((1, "", "CONFLICT (content)"), (0, "", ""))
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    act = lambda: target.rebase(STATE, "origin/factory/state", AUTHOR)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PUSH_REJECTED
+    assert [argv[-2:] for argv, _ in mock_run.calls] == [
+        ["rebase", "origin/factory/state"],
+        ["rebase", "--abort"],
+    ]
+
+
+def _git(*arguments, cwd=None):
+    environment = {**os.environ, **ISOLATED_ENVIRONMENT}
+    command = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", *arguments]
+    return subprocess.run(
+        command, cwd=cwd, env=environment, capture_output=True, text=True, check=True
+    ).stdout
+
+
+@pytest.fixture
+def origin(tmp_path):
+    """A local bare repo with one commit on `main`, standing in for GitHub."""
+    seed = tmp_path / "seed"
+    _git("init", "--quiet", "--initial-branch=main", str(seed))
+    (seed / "README.md").write_text("product\n")
+    _git("add", "README.md", cwd=seed)
+    _git("commit", "--quiet", "-m", "first", cwd=seed)
+    _git("clone", "--quiet", "--bare", str(seed), str(tmp_path / "origin.git"))
+    return tmp_path / "origin.git"
+
+
+def test_should_start_a_parentless_empty_branch_in_a_worktree_when_no_state_branch_exists(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+
+    # Act
+    target.create_root_branch(gate, "factory/state", "factory state", AUTHOR)
+    target.worktree_add(gate, gate / "state", "factory/state", None)
+
+    # Assert
+    assert sorted(path.name for path in gate.iterdir()) == [".git", "state"]
+    assert sorted(path.name for path in (gate / "state").iterdir()) == [".git"]
+    log = _git("log", "--format=%P|%T|%an <%ae>|%s", cwd=gate / "state")
+    assert log == (
+        "|4b825dc642cb6eb9a060e54bf8d69288fbee4904|"
+        "celestia-factory[bot] <4242+celestia-factory[bot]@users.noreply.github.com>|factory state\n"
+    )
+    assert TOKEN not in (gate / ".git/config").read_text()
+
+
+def test_should_check_out_the_remote_branch_when_origin_has_factory_state(tmp_path, origin):
+    # Arrange
+    _git("branch", "factory/state", "main", cwd=origin)
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+
+    # Act
+    target.worktree_add(gate, gate / "state", "factory/state", "origin/factory/state")
+
+    # Assert
+    assert target.ref_sha(gate / "state", "HEAD") == target.ref_sha(gate, "refs/remotes/origin/factory/state")
+    assert target.ref_sha(gate, "refs/heads/nothing") is None
+
+
+def test_should_report_restore_and_commit_changes_when_the_state_worktree_changes(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    state = gate / "state"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.create_root_branch(gate, "factory/state", "factory state", AUTHOR)
+    target.worktree_add(gate, state, "factory/state", None)
+    (state / ".factory/runs").mkdir(parents=True)
+    (state / ".factory/control.json").write_text("{}\n")
+    (state / ".factory/budget.json").write_text("{}\n")
+    target.commit_all(state, "state", AUTHOR)
+    (state / ".factory/control.json").write_text('{"paused": true}\n')
+    (state / ".factory/budget.json").unlink()
+    (state / ".factory/runs/log.jsonl").write_text("{}\n")
+
+    # Act
+    changes = sorted(target.status(state), key=lambda change: change.path)
+    target.restore(state, ".factory/budget.json")
+    commit = target.commit_all(state, "state 2", AUTHOR)
+
+    # Assert
+    assert changes == [
+        FileChange(".factory/budget.json", tracked=True, deleted=True),
+        FileChange(".factory/control.json", tracked=True, deleted=False),
+        FileChange(".factory/runs/log.jsonl", tracked=False, deleted=False),
+    ]
+    assert (state / ".factory/budget.json").exists()
+    assert target.status(state) == []
+    assert target.ref_sha(state, "HEAD") == commit
+
+
+@pytest.fixture
+def state(tmp_path, origin):
+    """The gate clone with `state/` on a new root branch, as PrepareStateUseCase leaves it."""
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.create_root_branch(gate, "factory/state", "factory state", AUTHOR)
+    target.worktree_add(gate, gate / "state", "factory/state", None)
+    return gate / "state"
+
+
+def test_should_report_a_staged_new_file_as_untracked_when_status_runs(state):
+    # Arrange
+    (state / "new.json").write_text("{}\n")
+    _git("add", "new.json", cwd=state)
+    target = GitCliApi()
+
+    # Act
+    result = target.status(state)
+
+    # Assert
+    assert result == [FileChange("new.json", tracked=False, deleted=False)]
+
+
+def test_should_replay_the_local_commit_as_the_bot_when_rebasing_onto_a_moved_origin(state):
+    # Arrange
+    target = GitCliApi()
+    (state / "theirs.json").write_text("{}\n")
+    theirs = target.commit_all(state, "theirs", AUTHOR)
+    _git("update-ref", "refs/remotes/origin/factory/state", theirs, cwd=state)
+    _git("reset", "--quiet", "--hard", "HEAD~1", cwd=state)
+    (state / "ours.json").write_text("{}\n")
+    target.commit_all(state, "ours", AUTHOR)
+
+    # Act
+    target.rebase(state, "origin/factory/state", AUTHOR)
+
+    # Assert
+    log = _git("log", "--format=%s|%cn <%ce>", cwd=state).splitlines()
+    assert log == [
+        "ours|celestia-factory[bot] <4242+celestia-factory[bot]@users.noreply.github.com>",
+        "theirs|celestia-factory[bot] <4242+celestia-factory[bot]@users.noreply.github.com>",
+        "factory state|celestia-factory[bot] <4242+celestia-factory[bot]@users.noreply.github.com>",
+    ]

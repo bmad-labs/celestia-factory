@@ -12,3 +12,6 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-4-blackboard-record-and-snapshot-store.md`
   summary: Story 1.6 wiring must call each record repository from one thread, or add an in-process lock; `tail` reads without the file lock and can race a rollover rename.
   evidence: medium. The in-memory request-id index is a plain dict; the runner has a socket server and timers.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-5-github-app-token-and-the-factory-state-branch.md`
+  summary: A rebase conflict that repeats every loop gives CF503 each minute with no stop; raise an Escalation or a health problem after N loops.
+  evidence: medium. Local `factory/state` commits would never reach GitHub. Escalations come in Epic 2; the runner health list in Story 1.6.

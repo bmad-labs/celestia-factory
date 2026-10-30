@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from celestia.shared.domain.repositories.write_journal import WriteJournal
 from celestia.shared.files.repositories.factory_files import (
     free_archive_path,
     fsync_directory,
@@ -18,8 +19,14 @@ SNAPSHOT_SUFFIX = ".json"
 class JsonSnapshotRepository:
     """`.factory/` snapshots, replaced whole: old version to `archive/`, then temp file, `fsync`, rename."""
 
-    def __init__(self, factory_root: Path, now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+    def __init__(
+        self,
+        factory_root: Path,
+        journal: WriteJournal,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
         self._factory_root = factory_root
+        self._journal = journal
         self._now = now
 
     def read(self, name: str) -> dict[str, Any] | None:
@@ -35,6 +42,7 @@ class JsonSnapshotRepository:
         # Serialize first: a document that cannot be written must leave no archive entry.
         content = (json.dumps(document, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         file_path.parent.mkdir(parents=True, exist_ok=True)
+        self._journal.note(str(relative))
         if file_path.exists():
             archived = free_archive_path(self._factory_root, relative, self._now())
             _write_synced(archived, file_path.read_bytes(), os.O_EXCL)
