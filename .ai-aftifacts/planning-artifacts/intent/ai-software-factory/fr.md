@@ -5,7 +5,7 @@ Business intent: [intent.md](intent.md).
 
 **Decision** lines = answers ([memlog.md](memlog.md)). **Technical (T#)** = technical item ([confirm-tech.md](confirm-tech.md)). Open business items point to Q# in [confirm-po.md](confirm-po.md).
 
-**Decision (C18):** the factory runs on BMAD-METHOD for project management and documents (BMAD-DOCS): the PO agent writes the ticket tree, each lab builds one ticket with `bmad-build-auto`, and the leader picks tickets and marks them done.
+**Decision (C18):** the factory runs on BMAD-METHOD for project management and documents (BMAD-DOCS): the PO agent writes the ticket tree, each lab builds one ticket with `bmad-build-auto`, and the delivery manager picks tickets and marks them done.
 
 Background sources (proposals only): V-FOCUS, V-HARNESS, V-DARK, V-ORG, V-SKILL, RESEARCH.
 
@@ -130,17 +130,17 @@ Source: IDEA "Imagination" — "planning -> coding -> review -> testing -> back 
 
 **AC5 — Stuck lab** [P]
 - **Given** the lab loop does not pass after a set number of tries
-- **Then** the lab reports to the leader instead of looping on
+- **Then** the lab reports to the delivery manager instead of looping on
 
 **Decision (Q8):** the loop is plan, code, test, self-review, app validation; back to plan or code when something fails.
 
 **Technical (T10):** which BMAD skills the lab uses. **Technical (T7):** how labs avoid changing the same files.
 
-## F4 — Supervisor review and fix cycles
+## F4 — Review Lead review and fix cycles
 
-Terms: **Supervisor** = higher-level agent that reviews each PR. **Review cycle** = the supervisor sends the work back to the start of the loop, and the story goes round the loop again (Q10). **Holdout scenario** = a check in the Blueprint that labs never see (C11).
+Terms: **Review Lead** = higher-level agent that reviews each PR. **Review cycle** = the review lead sends the work back to the start of the loop, and the story goes round the loop again (Q10). **Holdout scenario** = a check in the Blueprint that labs never see (C11).
 
-### FR-4.1 Supervisor reviews each PR
+### FR-4.1 Review Lead reviews each PR
 
 Source: IDEA "Imagination" — "It will review the pull request against the user blueprint and plan. Commenting the things wrong, not good enough, improvement, suggestions."
 
@@ -150,61 +150,61 @@ Source: IDEA "Imagination" — "It will review the pull request against the user
 
 **AC1 — Review against the Blueprint** [S]
 - **Given** a lab opened a PR
-- **When** the supervisor reviews it
+- **When** the review lead reviews it
 - **Then** it checks the PR against the Blueprint and the plan
 - **And** it comments on what is wrong, not good enough, can improve, and suggestions
 
 **AC2 — Holdout scenarios** [D C11]
 - **Given** the Blueprint has holdout scenarios
-- **When** the supervisor reviews a PR
+- **When** the review lead reviews a PR
 - **Then** the holdout scenarios are checked
 - **And** the lab never sees their content
 
-**Decision (Q28):** the app validator runs the holdout scenarios. The dev agent never sees them. The supervisor sees the results.
+**Decision (Q28):** the app validator runs the holdout scenarios. The dev agent never sees them. The review lead sees the results.
 
 **AC3 — Comment cites its reason** [P]
-- **Given** the supervisor writes a comment
+- **Given** the review lead writes a comment
 - **Then** the comment names the Blueprint section, story criterion or holdout scenario behind it
 
 **AC4 — Full review, one point per inline comment** [D C21]
-- **Given** the supervisor reviews a PR
+- **Given** the review lead reviews a PR
 - **Then** it reviews every changed file and line
 - **And** it posts each finding as its own comment on the code line it is about, when possible
 - **And** no comment holds several points; the overall review message is short
 
-**Decision (Q9):** the supervisor checks the Blueprint, the story's acceptance criteria and the holdout results. Not the lab's own notes.
+**Decision (Q9):** the review lead checks the Blueprint, the story's acceptance criteria and the holdout results. Not the lab's own notes.
 
 **Decision (Q12):** the user writes holdout scenarios as part of the Blueprint. The PO agent may draft some for the user to approve.
 
-**Technical (T6):** where holdout scenarios are kept. **Technical (T8):** what the supervisor reads, and its model.
+**Technical (T6):** where holdout scenarios are kept. **Technical (T8):** what the review lead reads, and its model.
 
-### FR-4.2 Leader handles comments
+### FR-4.2 Delivery Manager handles comments
 
 Source: IDEA "Imagination" — "The leader agent of the lower layer capture the comment, it can feedback to ask the supervisor for deeper intent and reason or update/replan to the labs for implementation."
 
 - As the user
-- I want the leader to sort out review comments with the supervisor and the labs
+- I want the delivery manager to sort out review comments with the review lead and the labs
 - So that I am not pulled into every review
 
 **AC1 — Ask why** [S]
-- **Given** the supervisor commented on a PR
-- **When** the leader needs the deeper intent
-- **Then** the leader asks the supervisor for the reason
+- **Given** the review lead commented on a PR
+- **When** the delivery manager needs the deeper intent
+- **Then** the delivery manager asks the review lead for the reason
 
 **AC2 — Replan** [S]
-- **Given** the supervisor commented on a PR
-- **When** the leader agrees
-- **Then** the leader updates the plan and sends it to the lab
+- **Given** the review lead commented on a PR
+- **When** the delivery manager agrees
+- **Then** the delivery manager updates the plan and sends it to the lab
 
 **AC3 — Push back** [P]
 - **Given** a comment is outside the story's scope
-- **Then** the leader can contest it, with the reason, in the PR
+- **Then** the delivery manager can contest it, with the reason, in the PR
 
 **AC4 — Visible** [S]
 - **Given** a decision is about a PR
 - **Then** it is written in that PR
 
-**Decision (Q6):** one leader for the whole factory. It handles comments for all labs.
+**Decision (Q6):** one delivery manager for the whole factory. It handles comments for all labs.
 
 ### FR-4.3 Cap at five cycles, then ask the user
 
@@ -220,9 +220,9 @@ Source: IDEA "Imagination" — "If the PR cannot merge during 3 feature back and
 
 **AC2 — Rescue request content** [P]
 - **Given** a rescue request is sent
-- **Then** it says in plain words what was tried, where the supervisor and the lab disagree, the options, and a recommendation
+- **Then** it says in plain words what was tried, where the review lead and the lab disagree, the options, and a recommendation
 
-**Decision (Q10):** one cycle = the supervisor's review sends the work back to the start of the loop (the red arrow from Code review to Pick in the V-DARK loop diagram, C16). The story then goes through build, app validation and review again. After 3 such cycles, the user gets a rescue request.
+**Decision (Q10):** one cycle = the review lead's review sends the work back to the start of the loop (the red arrow from Code review to Pick in the V-DARK loop diagram, C16). The story then goes through build, app validation and review again. After 3 such cycles, the user gets a rescue request.
 
 **Decision (C26):** the limit is now 5 cycles, not 3. IDEA said 3; the user raised it.
 
@@ -242,7 +242,7 @@ Source: V-ORG (14:02) — "every single time we have a pull request merged, port
 
 **AC2 — Fix on drop, no user approval** [D C22]
 - **Given** the grade dropped after a merge
-- **Then** the leader asks the PO agent to add a fix story first in the build order
+- **Then** the delivery manager asks the PO agent to add a fix story first in the build order
 - **And** the user is not asked
 
 **AC3 — Tier contents** [P]
@@ -264,7 +264,7 @@ Source: CHAT C23 — "The PR evaluate is for checking if the PR can be auto merg
 **AC2 — Silver needs the user** [D C23]
 - **Given** a PR passed every check but has a risk flag
 - **Then** it is graded Silver
-- **And** the leader asks the user to review it, quoting the code each flag is about
+- **And** the delivery manager asks the user to review it, quoting the code each flag is about
 
 **AC3 — Bronze goes back** [D C23]
 - **Given** any check fails
@@ -272,10 +272,10 @@ Source: CHAT C23 — "The PR evaluate is for checking if the PR can be auto merg
 
 **AC4 — Checks and risk flags** [P]
 - **Given** the PR grade is computed
-- **Then** the checks are CI green, all acceptance criteria and holdout scenarios pass, supervisor approved with no open findings; PR size and cycle count are not checks (C26)
+- **Then** the checks are CI green, all acceptance criteria and holdout scenarios pass, review lead approved with no open findings; PR size and cycle count are not checks (C26)
 - **And** the risk flags are an "always review" area the user lists in the Blueprint (default none), a dependency the Blueprint does not plan or an incompatible upgrade, or a breaking or unsafe database schema or public API change
 
-**Decision (C24):** still Gold: a compatible dependency upgrade, a new dependency the Blueprint plans, a minor and safe schema or API change. A leader-supervisor disagreement is not a risk flag: the leader and the supervisor must talk until they agree before the PR is graded.
+**Decision (C24):** still Gold: a compatible dependency upgrade, a new dependency the Blueprint plans, a minor and safe schema or API change. A delivery manager-review lead disagreement is not a risk flag: the delivery manager and the review lead must talk until they agree before the PR is graded.
 
 ## F5 — Release on staging and user test
 
@@ -290,7 +290,7 @@ Source: CHAT A9 — "The supervisor approves a PR. Then the PR merges into a sta
 - So that I test the whole release before it counts
 
 **AC1 — Merge to staging** [D C8]
-- **Given** the supervisor approved a PR
+- **Given** the review lead approved a PR
 - **Then** the PR merges into the staging branch
 
 **Decision (C23):** before merge, each PR gets a PR grade. Gold merges automatically; Silver waits for the user's review; Bronze goes back to the lab. See FR-4.5.
@@ -311,9 +311,9 @@ Source: IDEA "Communication model" — "Leader agent report the progress to user
 
 **AC1 — Report** [S]
 - **Given** all stories of a feature are merged to staging
-- **Then** the leader reports to the user
+- **Then** the delivery manager reports to the user
 
-**Decision (Q4):** a feature is what the user asks for: an MVP or an epic. The leader reports when a feature is finished.
+**Decision (Q4):** a feature is what the user asks for: an MVP or an epic. The delivery manager reports when a feature is finished.
 
 **AC2 — Report content** [D Q14]
 - **Given** a feature report
@@ -370,7 +370,7 @@ Source: IDEA "Communication model" — "working in team to solving complex probl
 - **Given** the documents have no answer and the team cannot decide
 - **Then** a question goes to the user
 
-**Decision (Q16):** the leader decides after the team talks. It asks the user only when the choice changes what the Blueprint means or is hard to undo.
+**Decision (Q16):** the delivery manager decides after the team talks. It asks the user only when the choice changes what the Blueprint means or is hard to undo.
 
 ### FR-6.3 Chain of who may ask
 
@@ -382,13 +382,13 @@ Source: IDEA "Communication model" — "Only leader, PO or higher level can ask 
 
 **AC1 — Lower levels report up** [S]
 - **Given** a lab agent has a question it cannot answer
-- **Then** it reports to its leader, not to the user
+- **Then** it reports to its delivery manager, not to the user
 
 **AC2 — Senior roles ask** [S]
 - **Given** a question must go to the user
-- **Then** only a leader, the PO agent, or a higher role asks it
+- **Then** only a delivery manager, the PO agent, or a higher role asks it
 
-**Decision (Q15):** the leader, the supervisor and higher agents (the administrator) may ask the user. Lab agents report to the leader.
+**Decision (Q15):** the delivery manager, the review lead and higher agents (the operations director) may ask the user. Lab agents report to the delivery manager.
 
 **Decision (Q15):** the PO agent and the Architect agent do not ask the user questions. They reach the user only through Blueprint PRs.
 
@@ -404,13 +404,13 @@ Source: CHAT C27 — "Follow heralic structure. When agent need help, it should 
 - **Given** a lab agent needs help it cannot find in the documents
 - **Then** it posts a help request in its lab's `general` channel
 
-**AC2 — Then the leader** [D C27]
+**AC2 — Then the delivery manager** [D C27]
 - **Given** the lab gives no answer and no "wait" reply within 5 minutes
-- **Then** the request moves up to the leader
+- **Then** the request moves up to the delivery manager
 
-**AC3 — Leader escalates** [D C27]
-- **Given** the leader cannot solve it, or gives no answer and no "wait" reply within 5 minutes
-- **Then** the leader escalates to the right higher agent (PO, Architect, supervisor, administrator) or to the user
+**AC3 — Delivery Manager escalates** [D C27]
+- **Given** the delivery manager cannot solve it, or gives no answer and no "wait" reply within 5 minutes
+- **Then** the delivery manager escalates to the right higher agent (PO, Architect, review lead, operations director) or to the user
 
 **AC6 — Never silent** [D C28]
 - **Given** a helper gets a help request
@@ -567,51 +567,51 @@ Source: IDEA "Factory design".
 - **Given** the factory
 - **Then** it has a Karpathy-style wiki: what was done, why, what was achieved, how, and which decisions were made
 
-**Decision (Q22):** the factory wiki holds memory of the whole factory: decisions across labs, lessons, administrator findings.
+**Decision (Q22):** the factory wiki holds memory of the whole factory: decisions across labs, lessons, operations director findings.
 
-### FR-7.5 Leader and supervisor restart and handover before each epic
+### FR-7.5 Delivery Manager and review lead restart and handover before each epic
 
 Source: CHAT C30 — "The leader agent need to restarted before each epic, before restart it need to write the thing need to carry on (handover) to the next session into the diary".
 
 - As the user
-- I want the leader and the supervisor to start fresh at each epic without losing what matters
+- I want the delivery manager and the review lead to start fresh at each epic without losing what matters
 - So that it works with a clean context and nothing important is dropped
 
 **AC1 — Write the handover** [D C30]
 - **Given** an epic is finished
-- **When** the leader is about to restart
+- **When** the delivery manager is about to restart
 - **Then** it writes a handover note in its diary with everything the next session must carry on
 
 **AC2 — Restart before the next epic** [D C30]
 - **Given** the handover note is written
-- **Then** the leader starts a new session before it assigns the first story of the next epic
+- **Then** the delivery manager starts a new session before it assigns the first story of the next epic
 - **And** the new session reads the handover note first
 
-**Decision (C31):** the supervisor follows the same rule as the leader: it writes a handover note in its diary and restarts before each epic.
+**Decision (C31):** the review lead follows the same rule as the delivery manager: it writes a handover note in its diary and restarts before each epic.
 
 **AC3 — Handover content** [P]
 - **Given** a handover note
 - **Then** it lists stories still in progress, open help requests and user questions, decisions with reasons, lessons and risks, and where the next epic starts
-- **And** the supervisor's note lists PRs still in review with their cycle count, open threads, Silver PRs waiting for the user, repeated findings, agreed readings of the Blueprint, and risks
+- **And** the review lead's note lists PRs still in review with their cycle count, open threads, Silver PRs waiting for the user, repeated findings, agreed readings of the Blueprint, and risks
 
 ## F8 — Self-improvement
 
-Terms: **Administrator** = the highest agent; studies the factory and proposes changes (IDEA). **Proposal** = a suggested change to the factory or the Blueprint.
+Terms: **Operations Director** = the highest agent; studies the factory and proposes changes (IDEA). **Proposal** = a suggested change to the factory or the Blueprint.
 
-### FR-8.1 Daily review by the administrator
+### FR-8.1 Daily review by the operations director
 
 Source: IDEA "Imagination" — "looking at the operation history including the progress of feature, lower agents diary …, the metrics of product development. Analyze the efficiency of the factory". CHAT A10 — "Everyday".
 
 - As the user
-- I want the administrator to study how the factory works every day
+- I want the operations director to study how the factory works every day
 - So that the factory gets better over time
 
 **AC1 — Daily** [D C9]
 - **Given** a day has passed
-- **Then** the administrator runs
+- **Then** the operations director runs
 
 **AC2 — What it reads** [S]
-- **Given** the administrator runs
+- **Given** the operations director runs
 - **Then** it reads the operation history, progress, the diaries of all agents, and development metrics
 - **And** it analyzes the efficiency of the factory
 
@@ -620,15 +620,15 @@ Source: IDEA "Imagination" — "looking at the operation history including the p
 Source: IDEA "Imagination" — "interview the other agents to understand what they need to do the job better … research the best practices people do on the internet and with it own opinion".
 
 - As the user
-- I want the administrator to ask agents what they need and to check outside best practice
+- I want the operations director to ask agents what they need and to check outside best practice
 - So that proposals come from evidence, not guesses
 
 **AC1 — Interview** [S]
-- **Given** the administrator runs
+- **Given** the operations director runs
 - **Then** it asks other agents what they need to do the job better
 
 **AC2 — Research** [S]
-- **Given** the administrator has findings
+- **Given** the operations director has findings
 - **Then** it researches best practice on the internet and adds its own opinion
 
 **Decision (Q25):** interview questions and answers stay in a factory channel. The daily report has a short summary.
@@ -644,7 +644,7 @@ Source: IDEA "Imagination" — "create the proposal for update the factory or im
 - So that the factory never changes itself behind my back
 
 **AC1 — Proposal** [S]
-- **Given** the administrator finished its analysis
+- **Given** the operations director finished its analysis
 - **Then** it creates a proposal to update the factory or improve the Blueprint
 
 **AC2 — Blueprint changes by PR** [D C10]
@@ -662,7 +662,7 @@ Source: IDEA "Imagination" — "create the proposal for update the factory or im
 - **Given** a proposal
 - **Then** it holds one small change, links its evidence, and names the measure it should improve (V-HARNESS, RESEARCH)
 
-**Decision (Q23):** the administrator sends a Blueprint finding to the PO or Architect agent, and they open the PR. The administrator opens factory-change PRs itself.
+**Decision (Q23):** the operations director sends a Blueprint finding to the PO or Architect agent, and they open the PR. The operations director opens factory-change PRs itself.
 
 ## F9 — Progress on GitHub
 
@@ -714,9 +714,9 @@ Source: CHAT C38 — "The factory need to have term setting. That allow user to 
 - **Then** each lab has its own name
 - **And** no two labs share a member name
 
-**Decision (C39):** the leader generates the lab name and the member names each time it creates a lab, using a naming prompt stored in the term set. Generated names always differ.
+**Decision (C39):** the delivery manager generates the lab name and the member names each time it creates a lab, using a naming prompt stored in the term set. Generated names always differ.
 
-**Decision (C40):** the leader creates the labs with new names at the start of each epic, after its restart. A name is never reused in the same project; when the existing places and characters run out, the prompt invents new ones that fit the world of the term set.
+**Decision (C40):** the delivery manager creates the labs with new names at the start of each epic, after its restart. A name is never reused in the same project; when the existing places and characters run out, the prompt invents new ones that fit the world of the term set.
 
 **AC5 — Names never break history** [P]
 - **Given** the user switches term sets

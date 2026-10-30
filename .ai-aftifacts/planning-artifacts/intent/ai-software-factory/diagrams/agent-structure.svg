@@ -88,11 +88,11 @@
   <text x="969" y="889" class="badge" fill="#0369a1" text-anchor="middle">syncs board</text>
   <text x="1020" y="889" class="lbl">github-sync</text>
   <line x1="925" y1="908" x2="960" y2="908" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 4"/>
-  <text x="968" y="912" class="lbl">administrator interviews</text>
+  <text x="968" y="912" class="lbl">operations director interviews</text>
 
-  <!-- Administrator -->
+  <!-- Operations Director -->
   <rect x="360" y="215" width="250" height="85" rx="10" class="box"/>
-  <text x="376" y="241" class="title">Asmoday <tspan font-size="12" font-weight="400" fill="#64748b">Administrator</tspan></text>
+  <text x="376" y="241" class="title">Asmoday <tspan font-size="12" font-weight="400" fill="#64748b">Operations Director</tspan></text>
   <text x="376" y="259" class="sub">daily review · interviews · research</text>
   <rect x="376" y="270" width="88" height="18" rx="9" fill="#ffedd5"/>
   <text x="420" y="283" class="badge" fill="#c2410c" text-anchor="middle">asks the user</text>
@@ -117,16 +117,16 @@
   <rect x="76" y="510" width="80" height="18" rx="9" fill="#ede9fe"/>
   <text x="116" y="523" class="badge" fill="#6d28d9" text-anchor="middle">PR for user</text>
 
-  <!-- Supervisor -->
+  <!-- Review Lead -->
   <rect x="630" y="330" width="200" height="85" rx="10" class="box"/>
-  <text x="646" y="356" class="title">Neuvillette <tspan font-size="12" font-weight="400" fill="#64748b">Supervisor</tspan></text>
+  <text x="646" y="356" class="title">Neuvillette <tspan font-size="12" font-weight="400" fill="#64748b">Review Lead</tspan></text>
   <text x="646" y="374" class="sub">reviews every PR</text>
   <rect x="646" y="385" width="88" height="18" rx="9" fill="#ffedd5"/>
   <text x="690" y="398" class="badge" fill="#c2410c" text-anchor="middle">asks the user</text>
 
-  <!-- Leader -->
+  <!-- Delivery Manager -->
   <rect x="380" y="470" width="230" height="85" rx="10" class="box"/>
-  <text x="396" y="496" class="title">Domain Keeper <tspan font-size="12" font-weight="400" fill="#64748b">Leader</tspan></text>
+  <text x="396" y="496" class="title">Domain Keeper <tspan font-size="12" font-weight="400" fill="#64748b">Delivery Manager</tspan></text>
   <text x="396" y="514" class="sub">runs all labs · health check</text>
   <rect x="396" y="525" width="88" height="18" rx="9" fill="#ffedd5"/>
   <text x="440" y="538" class="badge" fill="#c2410c" text-anchor="middle">asks the user</text>
@@ -181,7 +181,7 @@
   <path d="M860,110 V860 H822" class="line" style="stroke:#b91c1c" stroke-dasharray="2 0" marker-end="url(#arrRed)"/>
   <text x="854" y="250" class="lbl" fill="#b91c1c" transform="rotate(-90 854 250)" text-anchor="middle">to app validators only</text>
 
-  <!-- Administrator interviews (dashed) -->
+  <!-- Operations Director interviews (dashed) -->
   <path d="M610,255 H730 V328" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
   <path d="M495,300 V468" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
   <path d="M360,255 H275 V308" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
