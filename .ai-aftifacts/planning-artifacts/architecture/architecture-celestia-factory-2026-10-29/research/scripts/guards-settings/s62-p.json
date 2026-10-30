@@ -1,0 +1,26 @@
+{
+  "disableAllHooks": false,
+  "crossSessionInbound": "accept",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/r62/ups.py /private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/logs/r62-ups.jsonl"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/r62/sessionstart.sh /private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/r62/socket.txt"
+          }
+        ]
+      }
+    ]
+  }
+}

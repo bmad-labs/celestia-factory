@@ -15,6 +15,13 @@ sources:
   - .ai-aftifacts/planning-artifacts/intent/ai-software-factory/intent.md
   - .ai-aftifacts/planning-artifacts/intent/ai-software-factory/confirm-tech.md
   - research/runner-tradeoffs.md
+  - research/runner-wake.md
+  - research/guards.md
+  - research/sessions.md
+  - research/bmad-flows.md
+  - research/github.md
+  - research/cost-limits.md
+  - research/platform.md
   - reviews/
 companions:
   - research-backlog.md
@@ -26,11 +33,11 @@ companions:
 
 **Supervised actors on a shared blackboard.**
 
-- **Actors** — one always-on, named Claude Code session per Agent. Mailbox = Claude Code cross-session `SendMessage`. Actors share nothing except the blackboard and messages.
+- **Actors** — one long-lived, named Claude Code session per Agent; the Dev Agent gets a new session per Story. Mailbox = Claude Code cross-session `SendMessage`. Actors share nothing except the blackboard and messages.
 - **Blackboard** — the only shared state: `.factory/` (branch `factory/state`), the Ticket Tree (branch `staging`), and GitHub (issues, PRs, Progress Board).
 - **Broker** — one Factory MCP server per session, launched by the runner with the Agent's identity bound at launch. It is the only path from an actor to the blackboard, to GitHub writes, and to privileged requests.
 - **Process supervisor** — the runner: a Python process that starts, watches, restarts and times the actors in tmux, meters cost, and executes every privileged action. It spends no tokens, makes no product decisions and never runs product code.
-- **Guards** — three walls, each enough alone for its scope: Claude Code hooks (intent rules), the Claude Code OS sandbox (file, network and process reach), GitHub rulesets (what any identity can push or merge).
+- **Guards** — three walls, each enough alone for its scope: Claude Code hooks (intent rules), the Claude Code OS sandbox (file, network and process reach), GitHub rulesets (what any identity can push or merge). In the MVP, only hooks and permission rules are built; the sandbox and rulesets are post-MVP (see MVP scope).
 
 | Layer | Source (Protected, on `main`) | Runs from |
 | --- | --- | --- |
@@ -40,6 +47,32 @@ companions:
 | Actor behavior: Role skills | `.claude/skills/factory-*/` | each worktree's project skills (read-only to Agents) |
 | Configuration: Profiles, Term Sets, User settings, Quality Contract | `.factory-runtime/config/` | locked deploy |
 | Blackboard data | — | `~/.celestia/<repo>/gate/state/.factory/` on `factory/state` |
+
+## MVP scope
+
+The v1 MVP favors a Factory that runs, so the User can experiment first (User, 2026-10-30). A rule tagged `[POST-MVP]` stays decided but is not built in the MVP, and nothing in the MVP depends on it. Each tagged rule names its MVP stand-in. The list is repeated under Deferred → Post-MVP hardening.
+
+- **Built in the MVP:**
+  - Agents run in the User's own environment on the Mac: same OS user, login-shell `PATH` and the CLI tools the User installed, such as Playwright CLI and PlantUML (AD-15);
+  - guards from hooks and permission rules only: `disableAllHooks: false` pin, Protected Files hook, holdout `Read` deny rule and tripwire hook (AD-9, AD-10);
+  - one launch function for start and resume, and the AD-17 flag set (AD-1, AD-17);
+  - the `factory-exec` flock wrapper, the shutdown order, pre-trusted folders, resume of closed tmux windows, `caffeinate` and wake recovery (AD-1, AD-12);
+  - wake by inbox socket, file doorbell and gated `send-keys`, with status from `claude agents --json` (AD-12);
+  - the status-line meter with the budget and `rate_limits` stops; `--autocompact` per Profile; idle compaction with the diary doorbell (AD-1, AD-13);
+  - the `bmad-build-auto` override, the Ticket Tree and `in-review` rules, the epic-context touch, re-dispatch by spec path, a new Dev Agent session per Story (AD-1, AD-6, AD-8);
+  - the Factory board sync, App first with the PAT fallback (AD-11, AD-14);
+  - the pinned Claude Code install and its smoke test (AD-22);
+  - one GitHub App for every Factory write; the runner's merge preconditions and `factory/graded` check (AD-14, AD-16). The User merges `main`.
+- **Post-MVP:**
+  - isolation by running the whole Factory inside a VM or Linux container (AD-15);
+  - the Claude Code OS sandbox and every rule that rests on it: `denyRead`/`denyWrite` lists, keychain and `~/.ssh` blocks, the shared-`.git` deny list and detached HEAD, Lab-to-Lab `denyRead`, socket rules, the Docker ban (AD-8, AD-9, AD-10, AD-15);
+  - broker binding by ancestor pid and secrets from the runner socket (AD-2);
+  - the bot/gate App split, the GitHub rulesets and their plan prerequisite (AD-7, AD-14);
+  - the wake-id ledger and the `UserPromptSubmit` drop (AD-12);
+  - the `SendMessage` contact block (AD-3);
+  - the Operations Director holdout-overlap check (AD-10);
+  - the Release to `main` and production deploy (AD-24).
+- **Accepted MVP risks:** an Agent can read what the User can read (keychain, `~/.ssh`, other Labs), run any local command, write the shared `.git`, claim another Agent's broker id, forge a wake, message any session, and read holdouts through `Bash` or git history.
 
 ## Invariants & Rules
 
@@ -70,44 +103,58 @@ flowchart TD
 
 Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub writes and the runner only through their broker. No identity an Agent can reach writes `main`. The runner never executes product code.
 
-### AD-1 — One always-on session per Agent, in tmux, under the runner [ADOPTED]
+### AD-1 — One long-lived session per Agent, a new Dev Agent session per Story, in tmux, under the runner [ADOPTED, amended]
 
-- **Binds:** FR-2, FR-3, FR-35, FR-36, T1
-- **Prevents:** Roles sharing a session; sessions started outside the runner; two processes resuming one session; lost work at shutdown.
+- **Binds:** FR-2, FR-3, FR-7, FR-35, FR-36, T1
+- **Prevents:** Roles sharing a session; sessions started outside the runner; two processes resuming one session; a resume that silently drops the guards; run state carried from one Story to the next; history lost to compaction without a diary save; lost work at shutdown.
 - **Rule:**
-  - The runner starts every Agent as an interactive `claude` session in its own tmux window, shown in iTerm2 via `tmux -CC`. All Agent sessions share one Factory Claude config folder, `CLAUDE_CONFIG_DIR=~/.celestia/<repo>/claude/`, separate from the User's own `~/.claude`, so cross-session `SendMessage` finds every Agent (R60) [ADOPTED]. Every session has its own working directory (AD-8), so its transcripts land in its own `projects/<cwd-slug>/` folder.
-  - Sessions keep their full history until auto-compaction; Agents never clear their context.
+  - The runner starts every Agent as an interactive `claude` session in its own tmux window, in one tmux session `factory` on socket `-L celestia`. The User watches it in iTerm2 with `tmux -L celestia -CC attach -d -t factory` (R24). All Agent sessions share one Factory Claude config folder, `CLAUDE_CONFIG_DIR=~/.celestia/<repo>/claude/`, separate from the User's own `~/.claude`, so cross-session `SendMessage` finds every Agent (R60) [ADOPTED]. Every session has its own working directory (AD-8), so its transcripts land in its own `projects/<cwd-slug>/` folder.
+  - The runner launches the Factory-owned Claude Code binary of the pinned version (AD-22). Before a first start, it pre-trusts the session's working folder in the Factory config folder, so no trust dialog stops an unattended start (R62).
+  - **Labs** [ADOPTED]. One Lab per work unit (a project-flow Epic or a quick spec folder, AD-6). The App Validator has one session per Lab. The Dev Agent gets a new session for each Story, with its working directory set to that Story's worktree. At the end of each Story session it writes a Handover Note, which the next Story session reads first (Boot). That session ends when the Story reaches `in-review` or `blocked`, or is parked (R35). A parked Story resumes in a new Dev Agent session, dispatched by its spec path (AD-6).
+  - **Context** [ADOPTED]. Agents never clear their context by choice. History shrinks only by auto-compaction at the Profile window or by idle compaction. Idle compaction stays on for every session (Claude Code 2.1.290+: a session over 200K tokens, idle about 54 minutes). Before any compaction, the Agent saves its state with `factory_diary_add`:
+    - the runner sends a "save your diary" doorbell (AD-12) before a session reaches the idle-compaction threshold;
+    - a runner-owned `PreCompact` hook is the backstop.
+    - Whether this works is not yet proven (R67).
   - Sessions stay on until the Factory stops. Exceptions:
     - the Delivery Manager and the Review Lead restart at each Epic boundary with a Handover Note (FR-35);
-    - Lab Agents stop when their Lab is destroyed;
-    - every session restarts at its next safe point when the runner deploys a new runtime SHA.
-  - The runner sets the session id before start. It restarts a dead session with `--resume <id>` and passes every launch flag again. It holds a lock per session id.
-  - **Session tracking.** The runner appends one line per Claude Code session to `.factory/agents/<fixed-id>/sessions.jsonl`: `session_id`, `started`, `ended`, `end_reason` (`epic-restart`, `runtime-update`, `crash`, `lab-destroyed`, `stop`), `model`, `effort`, `autocompact_window`, `runtime_sha` and `transcript` path. A session's Profile never changes while it runs; a Profile change takes effect at the next restart. A resume keeps its line; a new session id adds a line.
-  - Transcripts are kept for 30 days: every `--settings` file pins `cleanupPeriodDays: 30` [ADOPTED]. `sessions.jsonl` lines are kept forever, even after their transcript is gone (R51).
-  - The runner runs under a launchd `KeepAlive` job. On start, it adopts live tmux windows whose `claude` pid matches the registry, and resumes the rest.
+    - a Dev Agent session ends with its Story run;
+    - the App Validator stops when its Lab is destroyed;
+    - every session restarts at its next safe point when the runner deploys a new runtime SHA, or when its compaction count, `claude` RSS or age passes its Profile limit (R29);
+    - a tmux window the User closed is resumed at once (`end_reason: window-closed`, R24).
+  - **Launch and resume.** One runner function builds both, so a resume passes exactly the same flags as the start: `--settings`, `--setting-sources`, `--strict-mcp-config`, `--mcp-config`, `--permission-mode`, `--model`, `--effort`, `--autocompact`. A resume keeps no guard by itself (R12). A runner `SessionStart` hook ends any session that lacks the marker only the Factory `--settings` sets. The runner sets the session id before start and restarts a dead session with `--resume <id>`.
+  - **One process per session id** (R13). Every `claude` starts through the exec wrapper `factory-exec <session-id> -- claude …`, which holds `flock` on `registry/locks/<session-id>.lock` for the life of the process. The runner also refuses a start or resume while `claude agents --json` lists a live process with that session id. The `SessionStart` hook checks its `claude` pid against the registry.
+  - **Session tracking.** The runner appends one line per Claude Code session to `.factory/agents/<fixed-id>/sessions.jsonl`: `session_id`, `started`, `ended`, `end_reason` (`epic-restart`, `story-end`, `runtime-update`, `signal-restart`, `window-closed`, `crash`, `lab-destroyed`, `stop`), `model`, `effort`, `autocompact_window`, `compactions`, `runtime_sha` and `transcript` path. A session's Profile never changes while it runs; a Profile change takes effect at the next restart. A resume keeps its line; a new session id adds a line.
+  - Transcripts are kept for 30 days: every `--settings` file pins `cleanupPeriodDays: 30` [ADOPTED]. Cleanup goes by file mtime, so a session idle 30 days or more can lose its transcript. `sessions.jsonl` lines are kept forever, even after their transcript is gone (R51).
+  - The runner runs under a launchd `KeepAlive` job. On start, it adopts live tmux windows whose `claude` pid matches the registry, and resumes the rest. While the Factory runs and is not paused, the runner holds `caffeinate -i -m -s -w <runner pid>`. On battery, it warns the User once (R17).
   - **Control contract.** The runner talks to a session only through its broker and a wake.
-    - **Boot.** The first prompt names the Role skill. The read order is: Handover Note, Agent Memory, User Priorities, Blueprint terms.
+    - **Boot.** The first prompt names the Role skill. The Role skill loads `SendMessage` with `ToolSearch`. The read order is: Handover Note, Agent Memory, User Priorities, Blueprint terms.
     - **Pause.** The paused state is persisted in `.factory/control.json`. Paused sessions finish their current step and take no new work.
-    - **Shutdown.** The runner sends `shutdown`. The Agent does its final save (FR-36) and calls `factory_final_save_done`. The runner stops the session after that call, or after a timeout. After a timeout, it logs a missed save.
+    - **Shutdown** (R11). The runner sends `shutdown`. The Agent does its final save (FR-36) and calls `factory_final_save_done`. After that call, or after a timeout, the runner sends SIGTERM, then SIGKILL after a 10-second grace. Before a SIGKILL, it records the process tree; after it, it kills leftover children and deletes the stale socket record. After a timeout, it logs a missed save. The final save never depends on a hook: no `Stop` hook runs on a signal.
+    - **Outcome unknown.** After a resume, a tool call cut by a kill shows as "outcome unknown". Role skills check its effect before they run it again.
 
 ### AD-2 — Identity is bound by the runner at launch [ADOPTED, amended]
 
 - **Binds:** FR-9, FR-18, FR-19, NFR-2, T11
-- **Prevents:** an Agent acting as another Agent through env vars, helper scripts or a resumed session.
+- **Prevents:** an Agent acting as another Agent through env vars, helper scripts, a copied broker or a resumed session; secrets read from a broker's environment.
 - **Rule:**
   - The runner launches each session's broker with that session's fixed id and Role. Every broker tool acts as that id and accepts no identity argument.
-  - Hooks resolve the actor from `session_id` and the runner registry (session id, `claude` pid, launch nonce). The registry is deny-read to every session. Session ids alone are not secret (AD-1 records them); the pid and nonce are.
+  - **MVP:** the broker takes its fixed id from the argv the runner sets at launch. A copied broker that claims another id is an accepted MVP risk.
+  - **Broker binding** (R46) [POST-MVP]. At start, the broker finds its nearest `claude` ancestor pid. That pid must be in the runner registry under the same fixed id as the broker's argv. Otherwise the broker refuses every call. A copy of the broker run from a session's shell therefore cannot claim another id.
+  - [POST-MVP] The broker gets no secret through its env or argv (`ps -E` shows both). It fetches tokens and its nonce from the runner over a runner-owned Unix socket. The runner checks the caller with `LOCAL_PEERPID` and the same ancestor rule. Sandboxed `Bash` cannot open Unix sockets (AD-15).
+  - Hooks resolve the actor from `session_id` and the runner registry (session id, `claude` pid, launch nonce). The registry is deny-read to every session [POST-MVP, needs AD-15]. Session ids alone are not secret (AD-1 records them); the pid and nonce are.
   - `FACTORY_AGENT_ID` and `FACTORY_ROLE` exist for display and logging only. Nothing trusts them.
-  - Fixed ids: `po`, `architect`, `delivery-manager`, `review-lead`, `operations-director`, `lab-<n>-dev`, `lab-<n>-validator`.
+  - Fixed ids: `po`, `architect`, `delivery-manager`, `review-lead`, `operations-director`, `lab-<n>-dev`, `lab-<n>-validator`. `lab-<n>-dev` keeps one fixed id across its per-Story sessions.
 
 ### AD-3 — Messages: SendMessage by display name, recorded by fixed id [ADOPTED, amended]
 
 - **Binds:** FR-10, FR-15, FR-16, FR-19, FR-34, FR-37, T3
-- **Prevents:** unrecorded agent talk; messages that skip the help ladder; messages lost to approval prompts; history broken by renamed Labs.
+- **Prevents:** unrecorded agent talk; messages that skip the help ladder; messages lost to approval prompts; history broken by renamed Labs; contacts bypassed by raw socket addresses; reply loops on doorbells.
 - **Rule:**
   - Agents talk 1:1 with `SendMessage`, addressed by the session's display name (`claude --name <display name>`). The runner refuses to start two sessions with one name.
   - `.factory/contacts.json` maps display names to fixed ids and lists whom each Agent may message. Only the Delivery Manager changes it, with `factory_contacts_set`.
-  - A `PreToolUse` hook on `SendMessage` blocks recipients not in the sender's contacts. A `PostToolUse` hook records the delivered message through the broker, in Channel `dm-<id-a>-<id-b>`.
+  - A `PostToolUse` hook records every delivered message through the broker, in Channel `dm-<id-a>-<id-b>`.
+  - [POST-MVP] A `PreToolUse` hook on `SendMessage` blocks recipients not in the sender's contacts. It also blocks raw `uds:` addresses and `name [ref]` forms that do not map to a contact (R60). **MVP:** no blocking; Role skills tell Agents to message only their contacts.
+  - Agents never reply to a runner doorbell (AD-12).
   - Group talk (`general`, `lab-<n>-general`, interviews) uses `factory_channel_post`. The broker records the message and delivers it to each member.
   - Discussion about one PR stays in that PR's GitHub threads (FR-10).
   - Every `--settings` file sets `crossSessionInbound: "accept"` and `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0`.
@@ -117,7 +164,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 - **Binds:** FR-19, FR-21, FR-22, FR-36, NFR-4, T2
 - **Prevents:** per-worktree copies of channels and diaries diverging; Agents moving the state ref; factory history reaching `main`.
 - **Rule:**
-  - The only copy of `.factory/` is the worktree `~/.celestia/<repo>/gate/state/` on `factory/state`. It is in the runner's own clone, which no session can write.
+  - The only copy of `.factory/` is the worktree `~/.celestia/<repo>/gate/state/` on `factory/state`. It is in the runner's own clone. No session writes it: by Role skills in the MVP, by the sandbox post-MVP (AD-15).
   - `factory/state` never merges into `staging` or `main`.
   - Nothing in `.factory/` is deleted. Oversize files roll into `.factory/archive/`.
 
@@ -137,10 +184,14 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     - `factory_run_set`, `factory_contacts_set`
     - `factory_worktree_list` (read-only; shared Agents)
     - `factory_decision_record` (AD-14)
+  - Every write tool is idempotent, keyed by a request id. A call cut by a kill may already have taken effect (R11).
   - Reads go through `factory_<record>_tail`, `_search` and `_show`.
   - `factory_session_log <fixed-id> [--session <id>] [--story <story-id>]` serves an Agent's Claude Code transcript, read-only. Only the Operations Director's broker serves it (AD-10).
-    - `--story` returns only the slice of each session between that Story's run-state changes (AD-11), so a work review never loads a whole long-lived session.
-    - The Operations Director digests a slice with a helper subagent first and reads raw turns only where the digest points.
+    - `--story` returns only the slice of each session inside that Story's run-state windows (AD-11), so a work review never loads a whole long-lived session (R54):
+      - it selects entries by their `timestamp`;
+      - it keeps only `user`, `assistant` and `system` entries, plus the subagent files that a kept tool call started;
+      - it marks a slice that crosses a `compact_boundary` as `compacted: true` and keeps the compaction summary.
+    - The Operations Director digests a slice with a helper subagent first, in chunks under 100K tokens, and reads raw turns only where the digest points.
   - Two record classes:
     - **Logs** (Diary, Channels, Help, runs history, results, verdicts) — append-only. Retiring a Memory entry appends a `retire` entry.
     - **Snapshots** (`contacts.json`, `budget.json`, `control.json`, Wiki pages) — replaced whole by their single owner. The broker keeps the old version in `archive/`.
@@ -149,7 +200,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 ### AD-6 — Ticket Tree: BMAD 6.12.4 quick and project flows, mixed per requirement, on `staging`, changed only by PR [ADOPTED, amended]
 
 - **Binds:** FR-4, FR-5, FR-6, FR-26, FR-29, FR-30, FR-31
-- **Prevents:** a Ticket Tree shape that no BMAD tool reads; two flows in one project fighting over order or ids; two copies of Story status; Labs racing on shared plan files; plan edits bypassing review; `done` written before merge; a plan change pulling the spec out from under a running build.
+- **Prevents:** a Ticket Tree shape that no BMAD tool reads; two flows in one project fighting over order or ids; two copies of Story status; Labs racing on shared plan files; Labs recompiling epic context; plan edits bypassing review; `done` written before merge; a Story spec merged at `in-review`; two spec files for one Story; a runner that guesses results from model text; a plan change pulling the spec out from under a running build.
 - **Rule:**
   - One project mixes both flows. The PO Agent picks the flow **per requirement**: quick flow for a small, self-contained requirement (one spec folder, a few Stories); project flow for a requirement that needs Epics. It records the choice and a one-line reason for each work unit in `factory-plan.yaml`. Each flow uses only BMAD's own files and paths, on `staging`:
 
@@ -161,51 +212,75 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Epic context | — | `.ai-aftifacts/implementation-artifacts/epic-<N>-context.md` |
 | BMAD Story id | `stories.yaml` `id` | `<epic>-<story>` (e.g. `3-2`) |
 | Factory Story id | `<spec-slug>.<id>` | `<epic>-<story>` |
-| Dev Agent dispatch | `bmad-build-auto` folder + id | `bmad-build-auto` epic story |
+| Dev Agent dispatch, first run | `bmad-build-auto` folder + id | `bmad-build-auto` epic story id + pointer to its `### Story <N>.<M>` section in `epics.md` |
+| Dev Agent dispatch, any later run | the existing story spec path | the existing story spec path (found by the prefix `spec-<epic>-<story>-`) |
 
   - BMAD files keep BMAD's format. One Factory index for the whole project, `.ai-aftifacts/implementation-artifacts/factory-plan.yaml`, lists:
     - every **work unit** — a project-flow Epic or a quick-flow spec folder — with its `flow`, its BMAD path and the reason for the flow;
     - every Story across both flows, in one global build order, by Factory Story id, with `depends_on` (Factory Story ids, across flows), `touches` (path globs), `blueprint_refs` (AD-19) and `kind` (`feature`, `fix`, `setup`).
   - A work unit is the Factory's "Epic" in both flows: it gets the User's approval as a new Epic (FR-5), a retrospective, and the Delivery Manager and Review Lead restart at its end (FR-35). Units run one after another in `factory-plan.yaml` order; only look-ahead (AD-20) overlaps them (R58).
   - The Ticket Tree changes only through two kinds of PR:
-    - **Story PR** — carries only that Story's own spec file. A Lab run ends at `in-review` or `blocked`. A `_bmad/custom/` override stops `bmad-build-auto` from writing `done` (R39). A Story PR never touches `sprint-status.yaml`, `epics.md`, epic context or `factory-plan.yaml`.
+    - **Story PR** — carries only that Story's own spec file. A Lab run ends at `in-review` or `blocked`. A Story PR never touches `sprint-status.yaml`, `epics.md`, epic context or `factory-plan.yaml`. The Delivery Manager rejects a Story PR that adds a second `spec-<epic>-<story>-*` file: BMAD picks the slug, so the Factory keys only on that prefix (R57).
     - **Plan PR** from the PO Agent — Ticket Tree files only. In the project flow, it also carries `sprint-status.yaml` (from `bmad-sprint-planning`) and each new Epic's compiled `epic-<N>-context.md`, so Labs never build it themselves (R56). The first split and each new Epic need a User Decision Record (FR-5). In-Epic changes merge after Review Lead review. A Plan PR that changes the spec of a claimed Story is Bronze until the Delivery Manager parks that Story.
-  - `done` is written by the merge action (AD-16): one commit on top of the graded SHA that changes only status lines. These are the story spec `status: done` and, in the project flow, that Story's line in `sprint-status.yaml` (and its Epic's line when it is the Epic's last Story).
-  - Live states (`claimed`, `building`, and so on) stay in `.factory/runs/`. `sprint-status.yaml` holds only plan states and `done`.
+    - **Retro PR** from the Delivery Manager — the retrospective outputs only (AD-23).
+  - **Lab run override** (R39, R56, R57). `_bmad/custom/bmad-build-auto.toml` (Protected) does three things:
+    - its `on_complete` flips the final `done` to `in-review` in a second local commit and prints one `FACTORY_RESULT status=… spec=… head=…` line;
+    - its persistent facts tell the run to trust the committed epic context, never compile it, and halt `blocked` with `epic context missing` when it is absent or invalid;
+    - its persistent facts tell the run to ignore `factory-plan.yaml`.
+    - The full file is in `research/bmad-flows.md` (R39).
+  - **Run result** (R6). The runner reads the result from the spec frontmatter `status`, `git status` and `HEAD` against `baseline_revision` in the Story worktree. It reads them on the Dev Agent's `Stop` hook or at the next runner loop. The `FACTORY_RESULT` line is only an echo. The runner never parses model text. A flip to `in-review` that did not happen is a `blocked` result.
+  - Run evidence files (`bmad-build-auto-result-*.md`, saved `intent gap` patches) go to `.factory/runs/<story-id>/`. The runner moves them there. They never enter a Story PR.
+  - The Factory never re-dispatches a `done` spec: that starts a paid follow-up review.
+  - `done` is written by the merge action (AD-16): one commit on top of the graded SHA that changes only status lines. These are the story spec frontmatter `status:` line and, in the project flow, that Story's line in `sprint-status.yaml` (and its Epic's line when it is the Epic's last Story). It never touches `last_updated:` or the `## Auto Run Result` text (R22). A Story spec never reaches `staging` at `in-review`: the next Story of that Epic would halt `blocked`.
+  - **Retrospective** (R58). At each unit's end, the Delivery Manager runs `bmad-retrospective` headless with an explicit target: `-H <N>` for an Epic, `-H <spec folder path>` for a quick unit. It passes the previous unit's retro document path (from `factory-plan.yaml` order) as extra context. A persistent fact in `_bmad/custom/bmad-retrospective.toml` tells the retro to match commits by Factory Story id. The gate's squash-merge subject starts with that id, so the match is exact.
+  - Plan PRs and Retro PRs merge one at a time. The runner never text-merges `sprint-status.yaml`. On a conflict, the PR goes back to its author, who re-runs its BMAD script on the new `staging` (R22).
+  - Live states (`claimed`, `building`, and so on) stay in `.factory/runs/`. `sprint-status.yaml` holds only plan states, retro keys and `done`.
 
 ### AD-7 — Branch topology, enforced by GitHub rulesets [ADOPTED, amended]
 
 - **Binds:** FR-12, FR-26, FR-29, NFR-2
-- **Prevents:** Agents writing `main`; merges that skip grading; Labs building on a stale Blueprint.
+- **Prevents:** Agents writing `main`; merges that skip grading; a push after grading that merges without a new grade; a Factory installed on a repo where rulesets do not apply; Labs building on a stale Blueprint.
 - **Rule:**
-  - Branches: `main`, `staging`, `factory/state`, `story/<id>-<slug>`, `plan/<slug>`, `blueprint/<slug>`, `proposal/<slug>`.
-  - Rulesets:
-    - `main` — only the User may merge; the gate identity may also merge `staging` into `main` when `allow_main_merge` is on (AD-24).
-    - `staging` — merges only by the gate identity, after its required status check.
-    - `factory/state` — only the gate identity may push; no force-push.
-    - `story/*` — the bot and the gate may push.
-    - `plan/*`, `blueprint/*`, `proposal/*` — the bot may push.
+  - **MVP:** GitHub rulesets are optional. The runner's own merge preconditions and its `factory/graded` check run (AD-16) are the merge gate for `staging`. No Factory code merges `main`; the User does. The rulesets and the plan prerequisite below are [POST-MVP].
+  - **Plan prerequisite** (R40) [POST-MVP]. Rulesets apply only to a public repo, or to a private repo on Pro (personal account) or Team (organization). The installer reads `GET /repos/<owner>/<repo>/rulesets` and refuses to start when the rulesets are missing or cannot apply.
+  - Rulesets cannot name who may merge. Merge rights come only from bypass lists, App-pinned required checks and approvals (R40).
+  - Branches: `main`, `staging`, `factory/state`, `story/<id>-<slug>`, `plan/<slug>`, `retro/<slug>`, `blueprint/<slug>`, `proposal/<slug>`.
+  - Rulesets [POST-MVP]:
+    - `main` — pull request required, 1 approval from someone other than the last pusher, required check `release-guard` (AD-24), no force push, no deletion. Bypass: the gate App, for pull requests only. The Bot never satisfies the approval for its own PRs, so its PRs wait for the User.
+    - `staging` — pull request required (0 approvals), required check `factory/graded` pinned to the gate App (AD-16), no force push, no deletion, "require up to date" off. No bypass.
+    - `factory/state` — restrict updates and deletions, no force push. Bypass: the gate App, always.
+    - `story/*`, `plan/*`, `retro/*`, `blueprint/*`, `proposal/*` — no deletion. The bot pushes; the gate may push `story/*`.
+  - No merge queue and no auto-merge: both ignore App bypass. The gate merges with the plain merge API.
   - Blueprint Change PRs and Proposal PRs target `main`; only the User merges them.
   - The runner merges `main` into `staging` at start, and after any merged Blueprint Change PR or Proposal.
   - `staging` reaches `main` only by the User, or by the runner under AD-24.
 
-### AD-8 — Factory-owned clones outside the product repo
+### AD-8 — Factory-owned clones outside the product repo [amended]
 
 - **Binds:** FR-4, FR-7, FR-25, FR-26, T7
-- **Prevents:** Labs sharing a working copy; shared Agents deciding or helping without seeing a Lab's current state; one Role switching a branch under another; Agents writing the shared `.git` (refs, config, hooks) that the runner pushes from; Agents disturbing the User's checkout.
+- **Prevents:** Labs sharing a working copy; shared Agents deciding or helping without seeing a Lab's current state; one Role switching a branch under another; Agents writing the shared `.git` (refs, config, hooks) that the runner pushes from; Lab Agents reading other Labs; stale-looking epic context in fresh worktrees; Agents disturbing the User's checkout.
 - **Rule:**
   - The User's checkout is never used by Agents or the runner.
   - **Gate clone** — `~/.celestia/<repo>/gate/`. Runner only. It holds `state/` (`factory/state`) and the merge workspace.
   - **Work clone** — `~/.celestia/<repo>/work/`, with one worktree set per actor:
     - `staging/` — `staging` HEAD, read-only to every Agent, updated only by the runner;
-    - `lab-<n>/story-<id>/` — one per active or parked Story of Lab `n`;
-    - `<role>/` — for the PO, Architect and Operations Director, on their own `plan/`, `blueprint/` or `proposal/` branch;
-    - `delivery-manager/`, `review-lead/` and `lab-<n>/validator/` — the session working directories of those Agents, so no two sessions share a transcript folder.
-  - Each session's sandbox may write only its own worktree set. Writes to `.git/config`, `.git/hooks` and refs other than its own branches are denied.
+    - `lab-<n>/story-<id>/` — one per active or parked Story of Lab `n`; the working directory of that Story's Dev Agent session;
+    - `<role>/` — for the PO, Architect and Operations Director, for their own `plan/`, `blueprint/` or `proposal/` branch;
+    - `delivery-manager/` — the Delivery Manager's working directory and its `retro/` branch work;
+    - `review-lead/` and `lab-<n>/validator/` — the session working directories of those Agents, so no two sessions share a transcript folder.
+  - Each session writes only its own worktree set: by Role skills and the Protected Files hook in the MVP; by its sandbox profile post-MVP.
+  - **MVP:** each Agent worktree is on the Agent's own branch. Agents commit there; `factory_push` pushes it. An Agent that writes the shared `.git` is an accepted MVP risk.
+  - **Shared `.git`** (R50) [POST-MVP, with AD-15]. Claude Code makes the whole shared git dir writable for a worktree session, and `allowWrite` cannot narrow that. So:
+    - every Agent worktree is checked out on a detached HEAD. A commit then writes only `objects/` and the worktree's own admin dir;
+    - only the runner and the broker's `factory_push` move or push branch refs (`HEAD:refs/heads/<own branch>`);
+    - each sandbox profile `denyWrite`s, in the shared git dir: `config`, `hooks`, `refs`, `packed-refs`, `logs`, `info`, `HEAD`, `objects/pack`, `objects/info`, and every other worktree's admin dir;
+    - admin dirs use fixed slot names per Lab and Role, created before any session starts, so every deny list is complete;
+    - residual risk: a session can still delete loose objects. The runner pushes and repacks often.
+  - After it creates a worktree, the runner touches the committed `epic-*-context.md` files, so BMAD's file-time check sees them as current (R56).
   - **Lab visibility.** The runner keeps `.factory/worktrees.json`: for each worktree, its owner (fixed id), Lab, Story, branch, path, HEAD SHA, and whether it has uncommitted changes. It updates the file on every worktree create, park, remove and runner loop.
   - The shared Agents (Delivery Manager, Review Lead, PO, Architect, Operations Director) may **read** every Lab worktree, including uncommitted work, to decide or to help (FR-27, FR-34). They never write to it. They find it with `factory_worktree_list` or `worktrees.json`.
-  - Read access comes from permission rules (`Read`, `Grep`, `Glob` and read-only `git` on `work/lab-*/**`), not from `--add-dir`, so the sandbox never makes those paths writable (R59).
-  - The holdout hook (AD-10) still applies inside every Lab worktree. The Review Lead's per-PR reviewer subagent still sees only its review packet (AD-21), never a Lab worktree. Lab Agents read only their own Lab.
+  - Read access comes from the permission rule `Read(//<home>/.celestia/<repo>/work/lab-*/**)` (double slash; a single slash is silently ignored) and from sandboxed `Bash`, which reads with no rule. It never comes from `--add-dir`, so the sandbox never makes those paths writable (R59).
+  - The holdout guards (AD-10) still apply inside every Lab worktree. The Review Lead's per-PR reviewer subagent still sees only its review packet (AD-21), never a Lab worktree. Lab Agents read only their own Lab: by Role skills in the MVP; post-MVP their sandbox `denyRead`s every other `work/lab-*/` (AD-15).
   - The runner runs git with hooks and fsmonitor disabled.
 
 ### AD-9 — Protected Files: explicit globs, Role-scoped write rights, pinned settings [ADOPTED, amended]
@@ -216,24 +291,31 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - Protected globs:
     - Blueprint: `.ai-aftifacts/planning-artifacts/{intent,prds,architecture,design}/**`, `.ai-aftifacts/planning-artifacts/holdouts/**`;
     - User Priorities: the path set in `factory.toml`;
-    - Factory: `.factory-runtime/**`, `.claude/**`, `.mcp.json`, `_bmad/custom/**`;
+    - Factory: `.factory-runtime/**`, `.claude/**`, `.mcp.json`, `_bmad/custom/**` (including `bmad-build-auto.toml`, AD-6);
     - CI: `.github/workflows/**`.
-  - Ticket Tree files are not Protected. Only the PO Agent writes them (AD-23).
-  - Write rights per Role and PR kind are fixed in AD-23. Each sandbox profile denies all other Protected globs.
+  - Ticket Tree files are not Protected. Only the PO Agent writes them (AD-23). The Protected Files hook denies Lab `Write` and `Edit` calls on every Ticket Tree file except the Story's own spec, `epic-*-context.md` included, so a Lab run that tries to recompile epic context halts `blocked` (R56). Post-MVP, the Lab sandbox profile also denies them, which covers `Bash`.
+  - Worktree `.claude/settings*.json` stay Protected: a hook placed there would run outside the sandbox, and a `crossSessionInbound` change there would break messaging (R46, R60).
+  - Write rights per Role and PR kind are fixed in AD-23. A `PreToolUse` hook (the Protected Files hook) denies `Write` and `Edit` calls on Protected globs outside the Role's AD-23 row. [POST-MVP] Each sandbox profile also denies all other Protected globs, which covers `Bash`.
   - After each merge to `main`, the runner deploys `.factory-runtime/` to `~/.celestia/<repo>/runtime/<sha>/`. The deploy is read-only to sessions. The runner checks its hash every loop.
   - Every `--settings` file pins `disableAllHooks: false`, the sandbox profile and the permission mode. Hooks fail closed: if a hook errors, the call is denied.
   - A PR that touches Protected paths outside its AD-23 row is Bronze.
 
-### AD-10 — Holdout Scenarios: plain files in the repo, read-blocked by hook for all but the App Validator [ADOPTED, amended]
+### AD-10 — Holdout Scenarios: plain files in the repo, guarded on disk for all but the App Validator; git-history leak accepted [ADOPTED, amended]
 
 - **Binds:** FR-8, FR-9, FR-15, FR-32, T6
-- **Prevents:** holdout content reaching the Dev Agent or the Review Lead through tool calls, transcripts, the app under test, or messages.
+- **Prevents:** holdout content reaching the Dev Agent or the Review Lead through file tools, `Bash` file reads, transcripts, the app under test, or messages; anyone believing the holdouts are secret from git.
 - **Rule:**
-  - Holdouts stay in the repo at `.ai-aftifacts/planning-artifacts/holdouts/` as plain files. They are not encrypted [ADOPTED].
-  - A `PreToolUse` hook denies every tool call that reads or names the holdout path (`Read`, `Grep`, `Glob`, `Bash`, subagents) unless the actor is an App Validator (AD-2). The hook fails closed.
-  - The App Validator reads holdouts directly from its own worktree. It runs them in every Lab loop (FR-8). Each run tests a clean checkout of a committed SHA, started in a separate sandbox that cannot read the holdout path.
-  - Each session's transcript folder (`~/.celestia/<repo>/claude/projects/<its cwd-slug>/`) is deny-read to every other session. The one exception is the Operations Director, through `factory_session_log`, with full access to every log, the App Validator's included [ADOPTED].
-  - So the Operations Director is a holdout reader. It never writes holdout content anywhere. Its broker rejects any Wiki, Proposal, Channel, message or GitHub write whose text overlaps holdout scenario text [ASSUMPTION].
+  - Holdouts stay in the repo at `.ai-aftifacts/planning-artifacts/holdouts/` as plain files. They are not encrypted and not moved [ADOPTED].
+  - **Accepted risk** [ADOPTED, User 2026-10-30]. Holdouts are in the git history of the shared work clone. `git log -p`, `git show`, `git cat-file` and `git grep <rev>` print them, and no hook or sandbox rule can stop that (R3). The User accepts this risk. The guards below stop honest mistakes and plain file reads. They do not stop an Agent that reads git history on purpose.
+  - **Guards on disk**, for every Agent except the App Validator, in every worktree:
+    - a permission deny rule `Read(//<abs>/holdouts/**)` for the `Read` tool and subagents. The path needs the double slash; a single slash is silently ignored;
+    - [POST-MVP] sandbox `denyRead` on the holdout path for everything that runs in `Bash` (AD-15). In the MVP, `Bash` can read holdouts: an accepted risk.
+  - The `PreToolUse` hook is a tripwire only. It matches the `Bash` `command` field (never the `description`) and other tools' paths, denies, logs, and alerts the runner. It fails closed.
+  - The broker refuses any holdout path in its own tools: MCP servers run outside the sandbox.
+  - A transcript that holds holdout text is never resumed by a non-Validator Role (R12).
+  - The App Validator reads holdouts directly from its own worktree. It runs them in every Lab loop (FR-8). Each run tests a clean checkout of a committed SHA, started in a separate sandbox that cannot read the holdout path [POST-MVP; in the MVP the app runs unsandboxed]. Browser output (traces, video, screenshots) goes outside the holdout path and is deleted when the run ends (R8).
+  - [POST-MVP] Each session's transcript folder (`~/.celestia/<repo>/claude/projects/<its cwd-slug>/`) is deny-read to every other session. The one exception is the Operations Director, through `factory_session_log`, with full access to every log, the App Validator's included [ADOPTED].
+  - So the Operations Director is a holdout reader. It never writes holdout content anywhere. [POST-MVP] Its broker rejects any Wiki, Proposal, Channel, message or GitHub write whose text overlaps holdout scenario text [ASSUMPTION] (R52).
   - Results go out only through `factory_holdout_result`: `{scenario_id, sha, pass|fail}`. Scenario ids and one-line titles are public.
   - The App Validator never writes holdout content to a Channel, Wiki, Diary, message or PR.
 
@@ -246,6 +328,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Record | Only writer |
 | --- | --- |
 | Ticket Tree plan (quick: `SPEC.md`, `stories.yaml`; project: `epics.md`, `sprint-status.yaml` plan states, `epic-<N>-context.md`; both: `factory-plan.yaml`) | PO Agent, via Plan PR |
+| Retro outputs (`epic-<N>-retro-*.md`, `spec-<slug>/RETROSPECTIVE.md`, `sprint-status.yaml` retro keys and `action_items`) | Delivery Manager (`bmad-retrospective`), via Retro PR |
 | Story spec status up to `in-review` / `blocked` | Dev Agent (`bmad-build-auto`), in the Story PR |
 | Run state `claimed`, `parked` | Delivery Manager |
 | Run state `building` | Dev Agent |
@@ -253,9 +336,9 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Run state `reviewing` | Review Lead |
 | Run states `grading`, `merging`, `merged` | runner |
 | `contacts.json`, Lab names | Delivery Manager |
-| Story `done`, merge to `staging` | runner, on the Delivery Manager's request (AD-16) |
+| Story `done` (spec and `sprint-status.yaml` status lines), merge to `staging` | runner, on the Delivery Manager's request (AD-16) |
 | Progress Board status | Delivery Manager, through `factory_board_status` |
-| Progress Board text and structure | PO Agent, `github-sync` after a merged Plan PR (project flow: reads `epics.md`; quick flow: custom prompt over `SPEC.md` and `stories.yaml`). It never writes status. |
+| Progress Board text and structure | runner, with the Factory board sync script after each merged Plan PR. It reads `factory-plan.yaml` (both flows, global order), `epics.md` (project text), `SPEC.md` and `stories.yaml` (quick text). It never writes BMAD files and never writes status. `github-sync` is not used: it finds no 6.12.4 story files and writes into them (R58). |
 | Review verdict (`.factory/reviews/<pr>/<sha>.json`): approve or send back, findings, blocking flags | Review Lead, through `factory_review_verdict` |
 | PR Grade, Readiness Grade | grade scripts in the runner, from CI results and verdicts |
 | Holdout results | App Validator |
@@ -268,39 +351,54 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 ### AD-12 — The runner owns every clock and wakes Agents [amended]
 
 - **Binds:** FR-17, FR-23, FR-27, FR-34, NFR-3
-- **Prevents:** each Agent measuring timeouts its own way; timer-driven LLM turns.
+- **Prevents:** each Agent measuring timeouts its own way; timer-driven LLM turns; false Escalations after the Mac slept; a wake typed into the User's draft; a session left with a dead broker.
 - **Rule:**
   - The runner computes all clocks from `.factory/` timestamps: Help Request ages (each 5-minute step starts when the request is recorded), Escalation deadlines, and the daily Operations Director run. Agents keep no timers.
-  - Every 15 minutes, the runner runs the health digest script. It wakes the Delivery Manager only when the digest finds a problem (FR-27).
-  - **Wake** (R20, tested on 2.1.308) [ADOPTED]. A wake is only a doorbell: `[factory-wake id=<id>] New work is waiting. Call factory_inbox.` The work itself comes through the broker. The runner records each wake id in a wake ledger, so hooks can tell a runner wake from an Agent message or a User turn, and a wake never counts as a Decision Record. The runner tries, in order:
-    1. **Inbox socket** — it writes one JSON line, `{"type":"user","message":{"role":"user","content":"<doorbell>"}}`, to the session's messaging socket. A runner-owned `SessionStart` hook saves the socket path (`$CLAUDE_CODE_MESSAGING_SOCKET`) to the registry. This wakes an idle session in under a second, costs no tokens, and does not touch a half-typed User draft.
-    2. **Hook doorbell** — a runner-owned `asyncRewake` hook, armed from `Stop`, waits on a FIFO only the runner can write, and exits 2 to wake the session. The runner re-arms it before its timeout (R63).
-    3. **`send-keys`** — one short fixed line, only when `claude agents --json` shows the session idle and no tmux client is attached to that window, so it cannot glue onto the User's typing [ADOPTED].
+  - **Sleep** (R17). Each loop, the runner compares the wall clock with its monotonic clock. A gap over 60 seconds is a sleep; the runner logs it in `.factory/` as a `sleep` interval. Clocks skip logged sleep intervals. After a sleep, the runner runs a recovery pass: it pings each broker, checks each `claude` pid and status, and resumes every session whose broker is dead.
+  - Every 15 minutes, the runner runs the health digest script. It wakes the Delivery Manager only when the digest finds a problem (FR-27). Each loop, the runner also reads the RSS of every `claude` pid (AD-1 restart limits).
+  - **Status source** (R28). The runner reads `claude agents --json`, at most every few seconds. It matches entries by the registry pid, never by name. It never wakes a `waiting` session; it marks that Agent `blocked`.
+  - **Wake** (R20, tested on 2.1.308) [ADOPTED]. A wake is only a doorbell: `[factory-wake id=<id>] New work is waiting. Call factory_inbox. Do not reply to this message.` The work itself comes through the broker. A wake never counts as a Decision Record. [POST-MVP] The runner records each wake id in a wake ledger, so hooks can tell a runner wake from an Agent message or a User turn. **MVP:** the doorbell has no ledger; a forged wake is an accepted risk. The same path carries the "save your diary" doorbell before idle compaction (AD-1). The runner tries, in order:
+    1. **Inbox socket** — it writes one JSON line, `{"type":"user","message":{"role":"user","content":"<doorbell>"}}`, to the session's messaging socket. A runner-owned `SessionStart` hook saves the socket path (`$CLAUDE_CODE_MESSAGING_SOCKET`) to the registry. This wakes an idle session in under a second, costs no tokens, and does not touch a half-typed User draft. The runner sends no auth line: the token gives no trust (R64).
+    2. **File doorbell** (R66) — the runner appends one line to `registry/doorbell/<fixed-id>.bell`. Runner-owned `SessionStart` and `CwdChanged` hooks register that path with `watchPaths`. A `FileChanged` `asyncRewake` hook exits 2 with the line. Nothing stays armed, so nothing disarms. Sessions cannot write the bell path [POST-MVP, needs AD-15].
+    3. **`send-keys`** — one short fixed line, only when all hold [ADOPTED]: the session is `idle`; no tmux client has had key activity (`client_activity`) for 5 minutes, or no client is attached; `pane_in_mode` is `0`; the prompt line holds no draft; and the Agent's `hold` flag in `control.json` (set by the User) is off (R27).
     4. **Resume** — stop the session and resume it with the doorbell as its first prompt.
-  - Every `--settings` file keeps `crossSessionInbound: "accept"`. A `UserPromptSubmit` hook drops wakes whose id is not in the ledger or is already used (R62).
+  - Every `--settings` file keeps `crossSessionInbound: "accept"`. [POST-MVP] A `UserPromptSubmit` hook drops wakes whose id is not in the ledger or is already used [TESTED for idle sessions, R62]. A blocked `SendMessage` sender still sees success, so the hook alerts the runner itself.
+  - After every Claude Code upgrade, the runner runs the wake smoke test (R61). It refuses to restart Agents on the new version until the test passes.
 
 ### AD-13 — Budget is metered by the runner from the status line [amended]
 
 - **Binds:** NFR-3, SM-6, FR-23, FR-25
-- **Prevents:** Roles counting cost differently; a Story starting over budget; cost judged per turn instead of per finished Story.
+- **Prevents:** Roles counting cost differently; a Story starting over budget; cost judged per turn instead of per finished Story; sessions failing on a plan limit the runner could see coming; a limit hit treated as a crash.
 - **Rule:**
-  - Every `--settings` file sets a status-line command that reports `cost.total_cost_usd` per session to the runner. The runner sums the cost per Role, per Story and per day into `.factory/budget.json`.
-  - **Story cost ledger.** Sessions live across many Stories, so the runner takes each session's cost reading at every run-state change (AD-11). It records the cost per Story in `.factory/runs/<story-id>/cost.jsonl`:
-    - Lab Agent cost while the Lab works on that Story, and the Review Lead's reviewer subagent for its PR, count exactly;
+  - **Meter** (R5, R26, R53). Every `--settings` file sets one status-line script with `refreshInterval: 30`. The script writes the latest status-line JSON atomically to `~/.celestia/<repo>/meter/<session_id>.json`, then prints the visible line. The runner sums the cost per Role, per Story and per day into `.factory/budget.json`.
+    - `cost.total_cost_usd` is cumulative per session, survives `--resume`, and includes subagent cost (tested on 2.1.308).
+    - Readings are keyed by `session_id`. A new session id starts at $0. A reading that drops for the same id starts a new baseline and is logged.
+    - Each stored reading also keeps `prompt_cache.cache_write_tokens` and `recache_tokens_if_cold`, so the Operations Director can find cold-wake waste.
+  - **Story cost ledger.** The runner takes each session's reading at every run-state change (AD-11). It records the cost per Story in `.factory/runs/<story-id>/cost.jsonl`:
+    - Lab Agent cost while the Lab works on that Story counts exactly (a Dev Agent session is one Story);
+    - the Review Lead's reviewer subagent for its PR counts exactly: it is inside the Review Lead's reading. When two reviews overlap, the runner splits them from the subagent transcripts;
     - Delivery Manager, PO, Architect and Operations Director cost counts as shared overhead per day, split across the Stories active that day.
   - When a Story merges, the runner writes its summary: cost per Role, total cost, Lab loops, Review Cycles, the Profile each Role used (model, effort, window), changed lines and files, and the Story kind (`feature`, `fix`, `setup`). The Operations Director compares Stories by this summary (FR-23).
-  - The unit is list-price USD (R14). The day boundary is local midnight.
+  - The unit is list-price USD (R14). On a plan login it is notional (`costBasis: list`). The day boundary is local midnight.
   - The Factory refuses to start while the budget setting is empty.
-  - At 90 %, the runner refuses new claims. At 100 %, the runner tells all Agents to finish their current step and wait.
+  - **Budget guard.** At 90 % of the daily budget, the runner refuses new claims. At 100 %, the runner tells all Agents to finish their current step and wait.
+  - **Plan-limit guard** (R41). The binding limit on a plan is the seat's `rate_limits` (5-hour and 7-day), shared by every session and the User's own chat. The runner logs them in `budget.json`. When either reaches 90 %, it refuses new claims. At 100 %, or on a `StopFailure` hook with matcher `rate_limit`, it pauses all Agents until the earliest `resets_at`.
+  - Every session's env sets `CLAUDE_CODE_RETRY_WATCHDOG=1`. The runner treats `StopFailure: rate_limit` as "wait", never as a crash (R10).
 
 ### AD-14 — Separate GitHub identities; Agent writes go through the broker [amended]
 
 - **Binds:** FR-12, FR-17, FR-18, FR-33, NFR-1, NFR-2, T11
-- **Prevents:** Agents acting as the User on GitHub; one Agent posting as another; Escalations that never notify the User; untraceable approvals.
-- **Rule:** Three identities.
+- **Prevents:** Agents acting as the User on GitHub; one Agent posting as another; App keys inside an Agent's reach; Escalations that never notify the User; untraceable approvals.
+- **Rule:** Three identities, plus one fallback credential.
+  - **MVP:** one GitHub App, the Factory App, does every Factory write: Agents through their broker; the runner for merges to `staging`, `done` commits, the `factory/graded` check and `factory/state` pushes. Wherever this spine says bot or gate identity, the MVP uses that App; brokers and the runner keep their separate duties. The runner writes a fresh installation token to `~/.celestia/<repo>/secrets/app-token` every 55 minutes, and brokers read it there. The bot/gate split, the permission sets, the socket token request and the read-only `Bash` token below are [POST-MVP].
   - **User** — the User's own login. It merges Blueprint Change PRs and Proposals to `main`, and Releases unless AD-24 is on.
-  - **Bot** (GitHub App) — every Agent PR, comment, issue and branch push. Only brokers hold its write token, and they refresh it. Agents write to GitHub only through broker tools: `factory_push` (own branches only), `factory_pr_open`, `factory_comment`, `factory_issue_open`. Each write carries the bound fixed id in a marker that the broker records in `.factory/`. Sandboxed `Bash` gets a read-only token.
-  - **Gate** (GitHub App, runner only) — merges to `staging`, the required status check, `done` commits and `factory/state` pushes.
+  - **Bot** (GitHub App) [split POST-MVP] — every Agent PR, comment, issue and branch push. Agents write to GitHub only through broker tools: `factory_push` (own branches only), `factory_pr_open`, `factory_comment`, `factory_issue_open`. Each write carries the bound fixed id in a marker that the broker records in `.factory/`. No broker tool merges.
+    - Permissions: Contents, Pull requests and Issues write; Metadata read. No Actions, Administration, Workflows, Deployments, Checks or Statuses (R49).
+    - Commits: author `<bot-slug>[bot]` with the bot user's noreply email. No `Co-authored-by` for Agents (R9). "Require signed commits" stays off.
+  - **Gate** (GitHub App, runner only) [split POST-MVP] — merges to `staging`, the `factory/graded` check run, `done` commits, `factory/state` pushes, and under AD-24 the Release merge and the deploy dispatch. It bypasses `main` for pull requests only and never pushes `main` directly.
+    - Permissions: Contents, Pull requests and Checks write; Actions write only with `deploy_workflow`; Metadata read. No Issues, no Administration (R49).
+  - **Tokens** (R49) [POST-MVP beyond the MVP line above]. The App private keys never leave the runner (AD-22). The runner's token service mints 1-hour installation tokens and renews them at 55 minutes or on a `401`. A broker asks the runner for a scoped Bot token over the runner socket (AD-2). The Gate token never leaves the runner. Sandboxed `Bash` gets a read-only token (Contents, Pull requests, Issues, Metadata read).
+  - **Progress Board** (R68). Board writes use the Bot App. If an App cannot write a user-owned Projects v2 board, the runner does every board write with a fine-grained PAT (Projects only). The PAT lives in the keychain, is read only by the runner, and is never visible to an Agent. Board edits then show as the User.
   - The User's credentials are never reachable from an Agent session.
   - **Decision Records** [ADOPTED]:
     - The User approves in plain words ("yes"), anywhere: a GitHub comment or review, or an Agent's tmux window.
@@ -308,49 +406,62 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     - The broker stores it in `.factory/decisions.jsonl` and posts a copy on the related issue or PR, so the User sees every recorded approval and can correct it.
     - The Agent's record counts as approval. No author check is made.
     - It approves Silver PRs, the split (FR-5), Escalation answers and new Epics. It never merges a PR to `main`. With AD-24 on, it can approve one Release merge to `main` and its deploy.
-  - The Review Lead's approval is its verdict file (AD-11), not a GitHub approval.
+  - The Review Lead's approval is its verdict file (AD-11), not a GitHub approval. No GitHub approval gates a Story PR; the Gate check `factory/graded` does (AD-16).
 
-### AD-15 — Every Agent session runs in the Claude Code OS sandbox [amended]
+### AD-15 — Agent environment: the User's Mac in the MVP, a VM or Linux container after it [amended]
 
 - **Binds:** FR-9, NFR-2
-- **Prevents:** `Bash` getting around path-matching hooks; secrets leaving the machine; Agents reaching other sessions, the runner or the User's Claude login.
-- **Rule:** Each Role has a sandbox profile in the locked deploy:
-  - Write access only to its own worktree set (AD-8), within its AD-23 globs. Shared Agents also get read access to `work/lab-*/` (AD-8).
+- **Prevents:** Agents missing the tools the User relies on; `Bash` getting around path-matching hooks; secrets leaving the machine; Agents reaching other sessions, other Labs, the runner, the App keys or the User's Claude login.
+- **Rule:**
+  - **MVP:** Agents run in the User's own environment. Same OS user, the User's login-shell `PATH`, and every CLI tool the User installed (for example Playwright CLI, PlantUML, `gh`). The runner runs under launchd, which has a minimal `PATH`, so it reads the User's login-shell environment once at start (`$SHELL -lic env`) and passes it to every session. A tool is available to Agents only if it is on that `PATH` (R81).
+  - **MVP:** no OS sandbox. Each `--settings` file allows `Bash`, `Edit` and `Write` with no prompt, keeps the deny rules and hooks of AD-9 and AD-10, and never uses `bypassPermissions`. Docker is allowed as the User sets it up. Every risk this AD blocks is an accepted MVP risk.
+  - **Post-MVP** `[POST-MVP]`: the whole Factory (runner, tmux, sessions, clones) runs inside a VM or Linux container that holds only the tools the Factory needs (User, 2026-10-30). The VM or container is the isolation boundary; the User's Mac keychain, `~/.ssh` and other projects stay outside it. Choice of VM or container, Linux support for the runner (systemd instead of launchd), secrets without the macOS keychain, and how the User watches tmux from the Mac are open (R80).
+  - **Post-MVP, optional inner layer:** each Role has a Claude Code sandbox profile in the locked deploy:
+  - Write access only to its own worktree set (AD-8), within its AD-23 globs, with the shared-`.git` `denyWrite` list of AD-8. Shared Agents also get read access to `work/lab-*/` (AD-8).
   - `denyRead` on:
     - `~/.celestia/<repo>/{registry,secrets,gate,runtime/*/secrets}`;
     - other sessions' transcript folders in the Factory config folder;
-    - the holdout path, for every Role except the App Validator (backs up the AD-10 hook);
-    - the User's credentials, `~/.ssh` and the keychain.
-  - A network allowlist for `Bash`: GitHub read, plus package registries. The Anthropic API is not on it. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` strips auth variables from child processes.
-  - No access to the tmux socket, the Docker socket, or other sessions' messaging sockets: `allowUnixSockets` unset, `allowAllUnixSockets: false`, `allowUnsandboxedCommands: false`, no `excludedCommands`, and no mods except the runner's (R37, R47).
+    - the holdout path, for every Role except the App Validator (AD-10);
+    - for Lab Agents, every `work/lab-*/` except their own Lab (R59);
+    - the User's credentials: `~/Library/Keychains`, `~/.ssh` and any key file (`*.pem`), also as `credentials.files` deny entries. The default sandbox lets `security find-generic-password` print the Claude login token (R37).
+  - At start, the runner's smoke test checks that a sandboxed `security find-generic-password -s "Claude Code-credentials"` fails.
+  - Nothing Factory-owned lives in Claude Code's temp dir `/private/tmp/claude-<uid>/`, and no guard depends on it: every session of the OS user can write there (R37).
+  - A network allowlist for `Bash`: GitHub read, plus package registries. The Anthropic API is not on it. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` strips auth variables from child processes. The App Validator profile also sets `network.allowLocalBinding`, so it can reach its Lab's app.
+  - No access to the tmux socket, the Docker socket, or other sessions' messaging sockets: `allowUnixSockets` unset, `allowAllUnixSockets: false`, `allowUnsandboxedCommands: false` (an unsandboxed retry fails at once, with no prompt), no `excludedCommands`, and no mods except the runner's (R37). Docker is denied in v1 (R47).
+  - The only Agent-facing process outside the `Bash` sandbox, besides the broker, is the App Validator's Playwright MCP for web apps. The runner launches it per Lab with `--headless --isolated --allowed-origins <Lab app origin>` (R8). Origin lists are not a boundary, so its traffic goes through a runner-owned allowlist proxy [ASSUMPTION].
   - Sessions never use `bypassPermissions`. A permission prompt makes the Agent `blocked`.
 
 ### AD-16 — Privileged actions are executed by the runner on request [amended]
 
 - **Binds:** FR-12, FR-30, FR-32, FR-33, NFR-2
-- **Prevents:** an LLM pressing merge; merging anything but the graded SHA; racing merges; double actions after a crash; product code running with the gate identity.
+- **Prevents:** an LLM pressing merge; merging anything but the graded SHA; a push after grading that merges without a new grade; racing merges; double actions after a crash; product code running with the gate identity.
 - **Rule:**
-  - The Delivery Manager decides. It calls `factory_request` with `merge`, `grade`, `sync-staging`, `lab-create` or `lab-destroy`. The runner checks every precondition itself, and executes or refuses with a reason.
+  - The Delivery Manager decides. It calls `factory_request` with `merge`, `grade`, `sync-staging`, `lab-create` or `lab-destroy`. The runner checks every precondition itself, and executes or refuses with a reason. A Lab is destroyed only when it has no active or parked Story.
   - Grades are computed only from results keyed by SHA: CI checks (tests and Quality Contract, AD-18), App Validator results, and the Review Lead verdict. The runner never executes product code.
-  - Merge:
+  - Merge (R23):
     1. Preconditions: Gold, or Silver with a User approval, at the graded SHA.
     2. The runner pushes the status-only `done` commit with the gate identity.
-    3. It merges with the head equal to that commit.
-    4. It merges one PR at a time.
+    3. It checks that the diff from the graded SHA to the new head changes only the allowed status lines (AD-6).
+    4. It posts the check run `factory/graded` on that new head SHA, then merges at once with the plain merge API, as a squash whose subject starts with the Factory Story id.
+    5. It merges one PR at a time.
+  - No GitHub approval is used. The Gate check is the only merge gate. Any other push makes a new SHA with no check, so it cannot merge once the AD-7 ruleset is on (post-MVP). In the MVP, only the runner merges `staging`.
   - If `staging` moved since the grade, the runner refuses the merge with `stale-base`. The Lab rebases, and the PR is validated, reviewed and graded again. A move that changed only Ticket Tree status lines (the `done` commits of other Stories) is not `stale-base`.
   - Every outside action (create a PR, issue, Escalation or comment; merge) carries an idempotency key `<kind>:<story-or-pr>:<sha-or-seq>`. The runner and the broker look for the key on GitHub before they act.
 
-### AD-17 — Agent sessions do not load the User's personal Claude setup
+### AD-17 — Agent sessions load the User's skills, not the rest of the User's Claude setup [amended]
 
 - **Binds:** NFR-2, FR-3
-- **Prevents:** the User's global CLAUDE.md, plugins, MCP servers or hooks changing Agent behavior or cost.
-- **Rule:** The runner starts every session with:
-  - `--setting-sources project` (only the worktree's project skills and CLAUDE.md);
+- **Prevents:** Agents that have the User's tools but not the skills that explain them; the User's global CLAUDE.md, plugins, MCP servers or hooks changing Agent behavior or cost; a flag that also silences the Factory's own hooks.
+- **Rule:** The runner starts and resumes every session (AD-1) with:
+  - `--setting-sources project` (only the worktree's project skills, CLAUDE.md and settings);
   - `--settings` from the locked deploy;
-  - `--strict-mcp-config` with only the Factory broker;
-  - the Profile's `--model` and `--effort`.
+  - `--strict-mcp-config --mcp-config <broker.json>`: the Factory broker only. In the MVP the App Validator drives web apps with the User's Playwright CLI through `Bash` (R8); a runner-launched Playwright MCP is post-MVP. Strict mode with no config loads no server at all;
+  - `--permission-mode <mode>` on the command line, equal to the mode pinned in the settings (AD-9);
+  - the Profile's `--model`, `--effort` and `--autocompact <tokens>`.
 
-  The User's own settings, plugins and MCP servers never load (R43).
+  - **User skills load** (User, 2026-10-30). Every skill in the User's `~/.claude/skills/` is available in every Agent session. The runner links that folder into the shared Factory config folder as `claude/skills/`, so a skill the User adds or changes reaches Agents at their next start. Accepted: a change to a User skill can change Agent behavior and cost. A skill that comes from a User plugin loads only if the User enables that plugin in the Factory config, and its hooks then load too. The exact load path under `--setting-sources` is R82.
+
+  The User's own settings, plugins, hooks, CLAUDE.md, sandbox rules and MCP servers never load (R43). The User's installed CLI tools are not Claude setup: they stay available through `PATH` (AD-15). Still loaded: Claude Code's built-in plugins, skills and agents, the auto-memory folder, managed and remote org settings, and the worktree's project files. `--safe-mode` and `--bare` are never used: both drop the `--settings` hooks.
 
 ### AD-18 — Quality gates are deterministic, protected, and run in CI [ASSUMPTION]
 
@@ -372,67 +483,71 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     - an open PR on an affected Story is Bronze (`stale-blueprint`) until it is revalidated;
     - a `done` Story that is affected gets a re-check Story.
 
-### AD-20 — Flow rules
+### AD-20 — Flow rules [amended]
 
 - **Binds:** FR-4, FR-5, FR-7, FR-17, FR-32
-- **Prevents:** a whole Lab idling on one human wait; empty pipelines at Epic edges; Labs colliding at run time; a Readiness Grade that can never reach Gold.
+- **Prevents:** a whole Lab idling on one human wait; a Lab destroyed with a parked Story; empty pipelines at Epic edges; Labs colliding at run time; a Readiness Grade that can never reach Gold.
 - **Rule:**
-  - **Park and pull.** A Story waiting on the User is parked; its worktree stays under `lab-<n>/`. The Lab takes the next ready Story. A Lab holds at most 2 parked Stories. Parked Stories move with their Lab at an Epic restart.
+  - **Park and pull.** A Story waiting on the User is parked; its worktree stays under `lab-<n>/` and its Dev Agent session ends. The Lab takes the next ready Story. A Lab holds at most 2 parked Stories. A Lab lives for one work unit (AD-1) and stays open while it holds a parked Story; a parked Story resumes in a new Dev Agent session in that Lab.
   - **Look ahead.** The PO Agent opens the next Epic's Plan PR when the current Epic's last Story starts.
   - **Order.** The Delivery Manager claims the next Story by the global order in `factory-plan.yaml` and `depends_on`, across both flows. Inside a unit, that order matches BMAD's own order (`stories.yaml` or `epics.md`). Stories with overlapping `touches` globs never run at the same time.
   - **Lab isolation.** Each Lab gets its own port range (`4000 + 100·n`), database name and container project name, `lab-<n>`.
   - **Staging validation.** After each merge to `staging`, the Delivery Manager asks an idle App Validator to run all Holdout Scenarios on the new `staging` SHA. The Readiness Grade reads those results.
 
-### AD-21 — Review protocol
+### AD-21 — Review protocol [amended]
 
 - **Binds:** FR-9, FR-10, FR-11, NFR-5
-- **Prevents:** stale reviewer context; duplicated review work; findings handled one by one.
+- **Prevents:** stale reviewer context; duplicated review work; findings handled one by one; Lab self-review spending tokens on the Review Lead's lens.
 - **Rule:**
   - The review starts only after CI is green and the App Validator has passed for that SHA.
   - For each PR, the Review Lead starts one fresh reviewer subagent on the graded SHA. The input packet is the Blueprint refs, the Story, the diff, the CI results and the holdout results.
   - Each cycle's findings are posted as one GitHub review (one inline comment per finding) and recorded in the verdict file. They go to the Lab as one list.
   - Lens charter:
-    - `bmad-build-auto` self-review keeps only edge cases and verification gaps;
+    - `bmad-build-auto` self-review keeps only edge cases and verification gaps: `_bmad/custom/bmad-build-auto.toml` blanks the `blind-hunter` and `intent-alignment` layers (R39);
     - the App Validator judges behavior;
     - the Review Lead judges Blueprint fit and maintainability.
   - The 10-exchange disagreement cap (FR-10) and the 5-cycle cap (FR-11) stand.
 
-### AD-22 — User settings and secrets have one home
+### AD-22 — User settings and secrets have one home [amended]
 
 - **Binds:** FR-1, FR-7, FR-28, FR-33, FR-37, NFR-2, NFR-3
-- **Prevents:** settings scattered and read differently; secrets inside reach of sessions.
+- **Prevents:** settings scattered and read differently; secrets inside reach of sessions; App keys written to disk; a Claude Code update that changes or deletes the binary under running Agents.
 - **Rule:**
   - `.factory-runtime/config/factory.toml` (Protected) holds:
     - `budget_usd_per_day`, `max_labs`, `active_term_set`;
     - the `always_review` globs, `user_priorities_path` and `user_github_login`;
     - the bot and gate app ids;
     - `app_start_command`, `app_env_keys`, `claude_code_version`;
-    - `allow_main_merge` and `allow_production_deploy` (both `false` by default), and `deploy_command` or `deploy_workflow`.
+    - `allow_main_merge` and `allow_production_deploy` (both `false` by default), `deploy_mode` (`workflow` or `local`), and `deploy_command` or `deploy_workflow` (all AD-24, post-MVP).
   - The Factory refuses to start while a required key is empty, or while `claude --version` differs from the pin.
-  - Secrets live in the macOS keychain. The runner loads them into `~/.celestia/<repo>/secrets/`, which is deny-read to every session:
-    - the bot write token — only brokers get it;
-    - the gate token;
-    - the app secrets named in `app_env_keys` — the runner passes them only into the app-under-test sandbox.
+  - **Claude Code version** (R18). The Factory owns its own install per version, `~/.celestia/tools/claude/<version>/`, apart from the User's. Every `--settings` file sets `env.DISABLE_UPDATES=1`. An upgrade is a Proposal PR that changes the pin. The runner runs the upgrade smoke test (R18, R61) before it restarts any Agent on the new version. A rollback points the pin back at the old folder.
+  - Secrets live in the macOS keychain, read only by the runner:
+    - the bot and gate App private keys — the runner keeps them in process memory only and never writes them to disk. Brokers get short-lived Bot tokens from the runner (AD-14). Keys rotate at least every 90 days;
+    - the Progress Board PAT, only if R68 needs it (AD-14);
+    - deploy credentials for `deploy_mode = local` (AD-24);
+    - the app secrets named in `app_env_keys` — the runner loads them into `~/.celestia/<repo>/secrets/`, which is deny-read to every session post-MVP, and passes them only into the app under test.
 
-### AD-23 — Write matrix: PR kind × Role × paths × identity × target
+### AD-23 — Write matrix: PR kind × Role × paths × identity × target [amended]
 
 - **Binds:** FR-1, FR-4, FR-12, FR-25, FR-26, NFR-2
-- **Prevents:** walls that block a Role's assigned work; any Role writing outside its kind of change.
+- **Prevents:** walls that block a Role's assigned work; any Role writing outside its kind of change; retro outputs with no route to `staging`.
 - **Rule:**
 
 | PR kind | Author Role | Writable globs in its worktree | Pushed by | Target | Merged by |
 | --- | --- | --- | --- | --- | --- |
 | Story | Dev Agent | everything except Protected globs and other Ticket Tree files; its own Story spec file | bot | `staging` | gate, by grade |
 | Plan | PO Agent | `epics.md`, `.ai-aftifacts/specs/**`, `.ai-aftifacts/implementation-artifacts/{sprint-status.yaml,epic-*-context.md,factory-plan.yaml}` | bot | `staging` | gate, after Review Lead verdict (+ User for first split and new Epic) |
+| Retro | Delivery Manager | `.ai-aftifacts/implementation-artifacts/epic-*-retro-*.md`, `.ai-aftifacts/specs/*/RETROSPECTIVE.md`, retro keys in `sprint-status.yaml` | bot | `staging` | gate, after Review Lead verdict; one at a time with Plan PRs |
 | Blueprint Change | PO Agent (scope) or Architect Agent (design) | Blueprint globs; PO holdout drafts go to `holdouts/` (write only, the PO cannot read them back) | bot | `main` | User |
 | Proposal | Operations Director | `.factory-runtime/**`, `.claude/**`, `_bmad/custom/**`, `.github/workflows/**` | bot | `main` | User |
 | Setup (FR-1: CI, app start) | Dev Agent | as Story, plus `.github/workflows/**` | bot | `main` | User |
 
-### AD-24 — Optional Release to `main` and production deploy, off by default
+### AD-24 — Optional Release to `main` and production deploy, off by default [amended] [POST-MVP]
 
 - **Binds:** FR-12, FR-13, FR-18, FR-38, NFR-2
-- **Prevents:** an Agent merging to `main` or deploying; a deploy without the User's "yes" for that Release; a deploy of anything but the checked SHA.
+- **Prevents:** an Agent merging to `main` or deploying; a `staging` → `main` merge while the switch is off; deploy secrets inside an Agent's reach; a deploy without the User's "yes" for that Release; a deploy of anything but the checked SHA.
 - **Rule:**
+  - **MVP:** not built (FR-38). `allow_main_merge` and `allow_production_deploy` stay `false`; the User merges every Release to `main` and deploys by hand.
   - The two switches in `factory.toml` are `allow_main_merge` and `allow_production_deploy`. Both are `false` by default. Deploy requires `allow_main_merge`. Only the User turns them on, by merging a Proposal or an edit to `main`.
   - When a switch is on, the Delivery Manager's Release report asks for "merge to `main`" and "deploy". The answer is a Decision Record for that Release's `staging` SHA.
   - The Delivery Manager calls `factory_request release-main` and then `deploy`. The runner checks:
@@ -441,6 +556,10 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     - `staging` HEAD still equals that SHA;
     - CI is green and all Holdout Scenarios pass on that SHA.
   - Then the runner merges `staging` into `main` with the gate identity, and starts `deploy_command` or `deploy_workflow`, outside every Agent sandbox.
+  - **Two layers on `main`** (R55):
+    - a Protected workflow `.github/workflows/release-guard.yml` gives the required check `release-guard`. It fails a `staging` → `main` PR unless `allow_main_merge` is `true` in `factory.toml` on `main`. It stops a merge by the User's own mistake;
+    - the gate bypasses `main` for pull requests only, which also skips `release-guard`. So the runner checks above are the only control on the gate.
+  - **Deploy credentials.** With `deploy_mode = workflow`, `deploy_workflow` runs in the GitHub Environment `production`: deployment branch `main` only, environment secrets, admin bypass off. The gate dispatches it. The installer refuses `workflow` on a private repo without Pro or Team, where Environments are ignored. With `deploy_mode = local`, `deploy_command` runs on the Mac with credentials from the keychain, read only by the runner.
   - A failed deploy becomes an Escalation. The runner never retries a deploy without a new Decision Record.
 
 ## Consistency Conventions
@@ -454,10 +573,11 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Channel files | `.factory/channels/<name>.jsonl`. The header line holds `members` and `visibility` (`public`, `private`). Messages hold `from`, `to`, `topic`, `status` (`open`, `answered`, `closed`), `text`, and optional `refs` (paths or links, only when the message is about a file; file content is never pasted). |
 | Help Requests | `topic: help` with `blocked`, `tried`, `looked`, `options`, `recommendation`, `status` (`open`, `answered`, `moved-up`). |
 | Story statuses (BMAD 6.12.4) | Story spec frontmatter: `draft`, `ready-for-dev`, `in-progress`, `in-review`, `blocked`, `done`. `sprint-status.yaml` (project flow): Story `backlog`, `ready-for-dev`, `done`; Epic `backlog`, `in-progress`, `done`. Run states in `.factory/runs/`: `claimed`, `building`, `validating`, `reviewing`, `grading`, `parked`, `merging`, `merged`. |
-| Commits | Trailers `Factory-Agent: <fixed id>` and `Factory-Role: <role>` on every Agent commit. |
+| Commits | Trailers `Factory-Agent: <fixed id>` and `Factory-Role: <role>` on every Agent commit. No `Co-authored-by` for Agents. Bot commit author `<bot-slug>[bot]` with the bot user's noreply email. Gate squash-merge subject starts with the Factory Story id. |
 | PR and issue comments | Start with `**[<display name> · <Role>]**`, posted by the bot through the broker, with a hidden marker `factory-agent=<fixed id>; key=<idempotency key>`. |
 | Escalations, reports | GitHub issue assigned to the User. Labels: `factory:escalation` (FR-17 fields), `factory:release`. |
-| Agent Profiles | `.factory-runtime/config/profiles/<role>.toml`: `model`, `effort`, `autocompact_window`. |
+| Agent Profiles | `.factory-runtime/config/profiles/<role>.toml`: `model`, `effort`, `autocompact_window` (passed as `--autocompact <tokens>` on every start and resume; helper subagents set `autoCompactWindow` in their agent definition), and the restart limits `max_compactions`, `max_rss`, `max_age` (AD-1; starting values in `research/platform.md`, R29). Idle compaction is on for every Role (AD-1). |
+| App Validator tooling | Web: Playwright (MVP: CLI or MCP in `Bash`; post-MVP: runner-launched MCP, AD-15). CLI: `pexpect` in `Bash`. API: `httpx` or `curl` in `Bash`. Set per product repo during FR-1 setup (R8). |
 | Time | ISO-8601 UTC everywhere. |
 | Scripts | Python, run with `uv run --no-project` from the locked deploy. JSON on stdout. Non-zero exit on refusal. Subprocesses take argv lists only. |
 
@@ -478,7 +598,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 
 | Name | Version |
 | --- | --- |
-| Claude Code CLI | 2.1.308 (npm `stable`; pinned in `factory.toml`; smoke test per upgrade, R18) |
+| Claude Code CLI | 2.1.308 (npm `stable`; Factory-owned install per version under `~/.celestia/tools/claude/<version>/`, updates off; pinned in `factory.toml`; smoke test per upgrade, R18) |
 | Python | 3.14 |
 | uv | >=0.11 (tested on 0.13) |
 | tmux | >=3.6b (tested on 3.8) |
@@ -502,8 +622,8 @@ flowchart LR
       L[Delivery Manager] --- S[Review Lead]
       P[PO] --- A[Architect]
       AD[Operations Director]
-      subgraph Lab1[Lab 1]
-        D1[Dev Agent] --- V1[App Validator]
+      subgraph Lab1[Lab 1 - one per Epic or quick spec unit]
+        D1[Dev Agent - new session per Story] --- V1[App Validator - one per Lab]
       end
     end
     B[Broker per session]
@@ -531,19 +651,25 @@ flowchart LR
     config/ factory.toml quality.toml profiles/ term-sets/
     VERSION
   .github/workflows/factory-quality.yml   # Quality Contract + tests (Protected)
-  .ai-aftifacts/planning-artifacts/   # Blueprint + holdouts/ (Protected, read-blocked by hook), epics.md
+  .github/workflows/release-guard.yml     # AD-24 switch check on `main` (Protected); deploy.yml if deploy_mode = workflow
+  _bmad/custom/bmad-build-auto.toml       # Lab run override, AD-6 (Protected)
+  .ai-aftifacts/planning-artifacts/   # Blueprint + holdouts/ (Protected; deny rule + sandbox denyRead; git history readable, AD-10), epics.md
   .ai-aftifacts/specs/spec-<slug>/    # SPEC.md, stories.yaml, stories/
+~/.celestia/tools/claude/<version>/   # Factory-owned Claude Code install per version (AD-22)
 ~/.celestia/<repo>/                   # outside every Agent write scope unless stated
   runtime/<sha>/                      # locked deploy
-  registry/  secrets/  logs/          # runner only
+  registry/  secrets/  logs/          # runner only; registry/ holds locks/ and doorbell/<fixed-id>.bell
+  meter/<session_id>.json             # status-line readings (AD-13), written by Claude Code, read by the runner
   gate/                               # runner clone: state/ (factory/state) + merge workspace
     state/.factory/  contacts.json budget.json control.json worktrees.json runs/ reviews/ channels/ help/
                      agents/<id>/{diary,memory,handover}/ agents/<id>/sessions.jsonl
                      wikis/<lab-id>/ wiki/ wiki-proposals/ archive/
   work/                               # Agent clone
-    staging/  lab-<n>/story-<id>/  po/  architect/  operations-director/
-  claude/                             # shared Factory CLAUDE_CONFIG_DIR; projects/<cwd-slug>/ per session
+    staging/  lab-<n>/{story-<id>,validator}/  po/  architect/  operations-director/  delivery-manager/  review-lead/
+  claude/                             # shared Factory CLAUDE_CONFIG_DIR; projects/<cwd-slug>/ per session; skills/ -> ~/.claude/skills (AD-17)
 ```
+
+Installer (R34): the npm tarball bundles the runner, broker, hooks and config. The installer checks `uv`, `tmux`, `git`, `gh` and `claude` against the Stack minimums and prints the `brew install` line for a missing tool. It never installs them. It also runs the AD-7 plan prerequisite check.
 
 ## Capability → Architecture Map
 
@@ -551,9 +677,9 @@ flowchart LR
 | --- | --- | --- |
 | Start, pause, resume, status (FR-1, FR-2) | Factory skill, runner, `control.json` | AD-1, AD-7, AD-12, AD-22 |
 | Agent Profiles, Term Sets (FR-3, FR-37) | `config/profiles/`, `config/term-sets/` | AD-1, AD-3, AD-9, AD-17, Profiles table |
-| Split, Plan PR, board (FR-4 – FR-6, FR-29) | `factory-po`, `factory-delivery-manager`, `factory_board_status`, `github-sync` | AD-6, AD-11, AD-19, AD-20, AD-23 |
+| Split, Plan PR, board (FR-4 – FR-6, FR-29) | `factory-po`, `factory-delivery-manager`, `factory_board_status`, Factory board sync (runner) | AD-6, AD-11, AD-14, AD-19, AD-20, AD-23 |
 | Lab loop (FR-7, FR-8, FR-30) | `factory-dev`, `factory-validator`, Lab worktrees | AD-1, AD-8, AD-10, AD-20, AD-21 |
-| Delivery Manager orchestration, health check (FR-27, FR-31) | `factory-delivery-manager`, runner digest | AD-11, AD-12, AD-16 |
+| Delivery Manager orchestration, health check, retrospective (FR-27, FR-31) | `factory-delivery-manager`, runner digest, `bmad-retrospective`, Retro PR | AD-6, AD-11, AD-12, AD-16, AD-23 |
 | Handover (FR-35), final save (FR-36) | broker tools, control contract | AD-1, AD-5 |
 | Review, cycles, merge, grades (FR-9 – FR-12, FR-32, FR-33) | `factory-review-lead`, CI, runner grade and merge | AD-6, AD-7, AD-14, AD-16, AD-18, AD-21 |
 | Release report, feedback (FR-13, FR-14) | `factory-delivery-manager`, GitHub issues via broker | AD-14, AD-16, Conventions |
@@ -565,12 +691,22 @@ flowchart LR
 
 ## Deferred
 
-- **Wake method for idle sessions** — open until R20 lands (AD-12 states the preference order).
-- **Separate macOS user for Agents** — only if the sandbox fails R3, R37 or R47.
-- **Docker for Lab apps** — denied by default. A product that needs containers waits for a decided runtime (R47).
-- **App Validator tooling per app type** (web, CLI, API) — R8; set per product repo during FR-1 setup.
-- **Driver swap to the Claude Agent SDK** — only if always-on sessions fail in v1 (R19).
+- **Mod-based wake** — closed for v1; revisit only for plan-limit visibility (R65, R21).
+- **Holdouts out of git history** — the User accepted the leak (AD-10). Revisit if an Agent is seen reading holdouts from history.
+- **Post-MVP hardening** (User, 2026-10-30). Decided, tagged `[POST-MVP]` in place, not built in the MVP:
+  - the whole Factory inside a VM or Linux container (AD-15) — R80;
+  - the Claude Code OS sandbox as an optional inner layer, with all its rules (AD-15; AD-8 shared `.git` list and Lab `denyRead`; AD-9 sandbox deny of Protected globs; AD-10 holdout `denyRead`, app-under-test sandbox, transcript-folder `denyRead`) — R37, R50, R59, R71, R72;
+  - broker binding by ancestor pid and secrets from the runner socket (AD-2) — R46, R72;
+  - the bot/gate App split, permission sets, read-only `Bash` token (AD-14) — R49;
+  - GitHub rulesets and the plan prerequisite (AD-7) — R23, R40, R74;
+  - the wake-id ledger and `UserPromptSubmit` drop (AD-12) — R62, R75;
+  - the `SendMessage` contact block (AD-3) — R60;
+  - the Operations Director holdout-overlap check (AD-10) — R52;
+  - Release to `main` and production deploy, with `release-guard` and Environments (AD-24) — R55, R73.
+- **Separate macOS user for Agents** — dropped: the post-MVP VM or Linux container replaces it (User, 2026-10-30).
+- **Docker for Lab apps** — MVP: allowed as the User sets it up. With the sandbox (post-MVP): denied (R47); later a runner-owned `factory_request lab-services` that runs `docker compose` in a per-Lab Colima profile, with a compose lint.
+- **Driver swap to the Claude Agent SDK** — only if long-lived interactive sessions fail in v1 (R19).
 - **BMAD-METHOD v7 move** — when v7 is stable (addendum M).
 - **Auth fallback to an API key** — only if plan limits or plan terms block parallel sessions (R15, R41).
-- **Deployment** — the Factory runs only on the User's Mac against one GitHub remote. Production deploy is off by default and runs only through AD-24. Mac sleep handling is R17.
+- **Deployment** — the Factory runs only on the User's Mac against one GitHub remote. Production deploy is off by default and runs only through AD-24. Long unattended runs need AC power; sleep handling is in AD-1 and AD-12 (R17).
 - **Backups** — `factory/state` and all branches are pushed to GitHub. `~/.celestia/<repo>/secrets` is rebuilt from the keychain. No other backup in v1.

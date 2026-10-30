@@ -56,8 +56,8 @@
   <!-- Agent sessions -->
   <rect x="460" y="355" width="260" height="80" rx="10" class="box"/>
   <text x="476" y="383" class="title">Agent sessions</text>
-  <text x="476" y="402" class="sub">always-on Claude Code,</text>
-  <text x="476" y="418" class="sub">one per Agent, in tmux</text>
+  <text x="476" y="402" class="sub">Claude Code, one per Agent,</text>
+  <text x="476" y="418" class="sub">Dev Agent per Story, in tmux</text>
 
   <!-- Blackboard -->
   <path d="M460,535 a130,10 0 0 0 260,0 v60 a130,10 0 0 1 -260,0 z" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>

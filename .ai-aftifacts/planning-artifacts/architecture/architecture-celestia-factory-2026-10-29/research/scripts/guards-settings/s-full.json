@@ -1,0 +1,7 @@
+{
+  "disableAllHooks": false,
+  "permissions": { "allow": ["Bash", "Read", "Agent", "Task"], "deny": ["Read(/private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/r3/repo/holdouts/**)"] },
+  "sandbox": { "enabled": true, "autoAllowBashIfSandboxed": true, "allowUnsandboxedCommands": false,
+    "filesystem": { "denyRead": ["/private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/r3/repo/holdouts"] } },
+  "hooks": { "PreToolUse": [ { "matcher": "*", "hooks": [ { "type": "command", "command": "GUARD_LOG=/private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/logs/r3c.jsonl /private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/hooks/holdout_guard.py" } ] } ] }
+}

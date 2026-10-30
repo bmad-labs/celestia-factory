@@ -2,7 +2,7 @@
 title: Celestia Factory (AI Software Factory)
 status: final
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-10-30
 ---
 
 # PRD: Celestia Factory
@@ -88,7 +88,7 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **Blueprint Change PR** — A PR from the PO Agent or Architect Agent that changes the Blueprint. Only the User merges it.
 - **Protected Files** — The Blueprint, Holdout Scenarios, User Priorities, Factory rules, Agent Profiles, Term Sets, the Quality Contract, skills, CI workflows, and Claude Code permission and hook settings. Agents change them only through a PR the User merges.
 - **Quality Contract** — A Protected file per product repo that lists the deterministic quality checks and their thresholds (NFR-5).
-- **Progress Board** — The GitHub Project that shows Epics, Stories and status. The PO Agent fully syncs it with the `github-sync` skill after each merged Plan PR; the Delivery Manager updates Story status on it (FR-6).
+- **Progress Board** — The GitHub Project that shows Epics, Stories and status. The runner fully syncs it with the Factory board sync after each merged Plan PR; the Delivery Manager updates Story status on it (FR-6).
 
 ### 3.1 Display names (Term Sets)
 
@@ -203,10 +203,11 @@ The PO Agent sends the first split with a plain-words read-back of what it under
 - Later changes inside an Epic do not need approval; a new Epic does.
 
 #### FR-6: Plan visible on GitHub
-The Factory keeps Epics, Stories and status from the Ticket Tree in sync with the Progress Board, using `.agents/skills/github-sync`.
+The Factory keeps Epics, Stories and status from the Ticket Tree in sync with the Progress Board, using its own board sync script. Changed in architecture (2026-10-30): `.agents/skills/github-sync` is not used, because it does not read BMAD 6.12.4 story files and writes into them (spine AD-11).
 - Every Story has a GitHub issue.
-- After each merged Plan PR, the PO Agent runs a full sync with `github-sync`. In the project flow, it reads `epics.md` and `sprint-status.yaml`. In the quick flow, it uses a custom prompt over `SPEC.md`, `stories.yaml` and the story spec files.
-- The Delivery Manager updates a Story's board status on every Story status change, through a status script, not through `github-sync`.
+- After each merged Plan PR, the runner runs a full board sync. It reads `factory-plan.yaml` for both flows and the global order, `epics.md` for project-flow text, and `SPEC.md` and `stories.yaml` for quick-flow text. It never writes BMAD files.
+- The Delivery Manager updates a Story's board status on every Story status change, through a status script.
+- `[ASSUMPTION]` Board writes use the Factory's bot identity. If a GitHub App cannot write a Project owned by a personal account, the runner writes the board with a Projects-only token from the keychain that no Agent can see (spine AD-14).
 
 ### 4.3 Lab build loop
 
@@ -253,7 +254,7 @@ The Review Lead can approve a PR or send it back, checking it against the Bluepr
 - Each finding is its own comment, placed inline on the code line it is about whenever possible. A finding that fits no single line gets its own separate PR comment.
 - No comment bundles several points. The overall review message stays short: the verdict and the number of findings.
 - Every comment cites the Blueprint section, Story criterion or failed Holdout Scenario result it is based on.
-- The Dev Agent never sees Holdout Scenario content. Holdout Scenarios stay in the repo as plain files. A Claude Code hook blocks every Agent except the App Validator from reading them. The one exception is the Operations Director, which may read the App Validator's session logs (FR-23) and must never write holdout content anywhere. The App Validator shares only each scenario's id and pass or fail.
+- The Dev Agent never sees Holdout Scenario content. Holdout Scenarios stay in the repo as plain files. A permission rule (and, post-MVP, the OS sandbox) blocks every Agent except the App Validator from reading the files; a Claude Code hook logs any attempt. `[POST-MVP]` In the v1 MVP an Agent can still read them through shell commands. The files are still in git history, which these guards cannot block: the User accepts this risk (2026-10-30, spine AD-10). The one exception is the Operations Director, which may read the App Validator's session logs (FR-23) and must never write holdout content anywhere. The App Validator shares only each scenario's id and pass or fail.
 - The Review Lead uses a different model from the Dev Agent, so the two do not share the same blind spots.
 
 #### FR-10: Delivery Manager handles comments
@@ -305,6 +306,7 @@ The Factory turns each issue the User files against a Release into a Story and r
 
 #### FR-38: Optional merge to `main` and production deploy
 The User can let the Factory merge a Release into `main`, and deploy it to production. Both are off by default.
+- `[POST-MVP]` Not built in the v1 MVP (User, 2026-10-30). Both settings stay off; the User merges and deploys by hand.
 - Two separate settings: `allow_main_merge` and `allow_production_deploy`. Only the User turns them on, by merging a change to the Factory settings (a Protected File). Deploy needs `allow_main_merge` too.
 - The deploy uses the product's own deploy command or deploy workflow, named in the Factory settings.
 - When a setting is on, the Release report (FR-13) asks the User: merge to `main`? deploy? The User's "yes" becomes a Decision Record (FR-18) for that one Release.
@@ -453,12 +455,14 @@ The PO Agent and Architect Agent can open a Blueprint Change PR when the Bluepri
 - Start, pause, resume, status from Claude Code; Term Sets (FR-1 – FR-3, FR-37).
 - PO Agent split with read-back, User approval, Progress Board sync (FR-4 – FR-6).
 - Lab loop with one or two Labs, Delivery Manager health check, Delivery Manager and Review Lead restart and handover per Epic (FR-35), Review Lead review, five-cycle cap, merge to Staging Branch, PR Grade before merge, Readiness Grade after every merge (FR-7 – FR-12, FR-27, FR-32, FR-33).
-- Release report and feedback loop (FR-13, FR-14); optional merge to `main` and production deploy, off by default (FR-38).
+- Release report and feedback loop (FR-13, FR-14).
 - Communication model, help ladder, Inbox, shared priorities and terms (FR-15 – FR-20, FR-28, FR-34).
 - Diaries, Wikis and the final save before shutdown (FR-21, FR-22, FR-36).
 - Daily Operations Director review, interviews, Proposals, Blueprint Change PRs (FR-23 – FR-26).
 
 ### 6.2 Out of Scope for MVP
+- Hardening that makes the MVP much harder (User, 2026-10-30). The v1 MVP favors a runnable Factory the User can experiment with first. The OS sandbox, separate bot and gate GitHub identities, branch rulesets, broker identity binding, forged-wake and contact blocking, and the holdout overlap check are post-MVP. The architecture spine lists them under "MVP scope" and "Post-MVP hardening".
+- Optional merge to `main` and production deploy (FR-38): post-MVP.
 - More than two Labs at once: added after the first Feature passes the User's test, up to the User's maximum (default 5).
 - Support for harnesses other than Claude Code (e.g. Codex): v2.
 
@@ -486,7 +490,7 @@ The PO Agent and Architect Agent can open a Blueprint Change PR when the Bluepri
 ## 8. Cross-Cutting Requirements
 
 - **NFR-1 Traceability:** Every decision can be traced from a Story to the Channel, PR or issue where it was made, and to the Blueprint section behind it.
-- **NFR-2 Safety:** No Agent writes to `main` or to secrets. When the User turns on FR-38, only the runner merges a Release to `main` or deploys, never an Agent. Protected Files (see §3) change only through a PR the User merges, such as a Proposal (FR-25) or a Blueprint Change PR (FR-26). Tool permissions, hooks, the OS sandbox and GitHub branch rules enforce this, not only instructions. Agents use the User's local tools only inside the project repo. Agents act on GitHub with their own bot identity, never with the User's account, so the User is notified and only the User's login can approve.
+- **NFR-2 Safety:** No Agent writes to `main` or to secrets. When the User turns on FR-38, only the runner merges a Release to `main` or deploys, never an Agent. Protected Files (see §3) change only through a PR the User merges, such as a Proposal (FR-25) or a Blueprint Change PR (FR-26). Tool permissions, hooks, the OS sandbox and GitHub branch rules enforce this, not only instructions. `[POST-MVP]` In the v1 MVP only tool permissions and hooks enforce it; the OS sandbox and GitHub branch rules come after the MVP (User, 2026-10-30). In the v1 MVP, Agents run in the User's own Mac environment and can use every tool the User installed. Post-MVP, the whole Factory runs inside a VM or Linux container, which is the isolation boundary. Agents act on GitHub with their own bot identity, never with the User's account, so the User is notified and only the User's login can approve.
 - **NFR-3 Cost:** The User sets a daily money or token budget. The amount is a setting with no default; the Factory does not start until it is set. At 90 % of it, the Factory starts no new Story and tells the User. At 100 %, running Stories finish their current loop step and the Factory waits for the next day or the User.
 - **NFR-4 Recoverability:** All state lives in files and GitHub; any Agent session can restart and continue. All of `.factory/` is committed to git. Files that grow too big roll over into an archive; nothing in `.factory/` is ever deleted.
 - **NFR-5 Maintainability:** The Review Lead checks simplicity and maintainability, not only correctness, because agents are trained to pass tests, not to keep code healthy. Each product repo has a Quality Contract: deterministic checks (lint, types, coverage on changed lines, duplication, architecture rules) with thresholds. Grade scripts run it on every PR. Only the User can loosen a threshold.
@@ -498,9 +502,9 @@ Technical items for the architecture step (from intent `confirm-tech.md`):
 
 1. Decided (T2): all of `.factory/` is committed to git; files that grow too big roll over into an archive; nothing is ever deleted.
 2. Decided (T5): the Operations Director is the Librarian of the Factory Wiki.
-3. Decided (T1, T2, T6, T8): a background runner runs each Role as its own Claude Code session in tmux; Factory state lives in `.factory/`; Holdout Scenarios stay in the repo behind a read hook; the Review Lead uses a different model from the Dev Agent. (See addendum N.)
+3. Decided (T1, T2, T6, T8): a background runner runs each Role as its own Claude Code session in tmux; Factory state lives in `.factory/`; Holdout Scenarios stay in the repo behind read guards, with the git-history leak accepted; the Review Lead uses a different model from the Dev Agent. (See addendum N.)
 4. Decided (T3, T4, T7, T9–T12): see addendum N.
-5. Decided: the Factory starts on BMAD-METHOD v6.12.4 (stable) and moves to v7 when v7 leaves preview. Changed in architecture (2026-10-30): the Factory supports both BMAD flows, quick (`SPEC.md` + `stories.yaml`) and project (`epics.md` + `sprint-status.yaml` + epic context); mixed in one project; the PO Agent picks the flow per requirement and runs `github-sync` after each merged Plan PR. (See addendum M and architecture AD-6.)
+5. Decided: the Factory starts on BMAD-METHOD v6.12.4 (stable) and moves to v7 when v7 leaves preview. Changed in architecture (2026-10-30): the Factory supports both BMAD flows, quick (`SPEC.md` + `stories.yaml`) and project (`epics.md` + `sprint-status.yaml` + epic context); mixed in one project; the PO Agent picks the flow per requirement, and the runner syncs the Progress Board after each merged Plan PR. (See addendum M and architecture AD-6.)
 8. Decided in architecture (2026-10-29): Agents use their own GitHub bot identity in v1 (T11 moved forward from v2). See the architecture spine, AD-14.
 6. Decided: the maximum number of Labs is a User setting, default 5 (FR-7).
 7. Decided: the daily budget amount is a User setting (NFR-3).
