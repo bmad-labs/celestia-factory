@@ -457,7 +457,7 @@ So that the Factory runs without an open chat and I can always ask it what it is
 
 **Given** a call arrives
 **When** the runner reads the peer pid (`LOCAL_PEERPID`) and walks its parents
-**Then** a caller with no registered `claude` ancestor may use only `control.*`, and gets `CF201` for anything else
+**Then** a caller with no registered `claude` ancestor may use only `control.*`, and gets `CF207` for anything else
 **And** a caller inside a registered session is bound to that session's fixed id and Role, and gets `CF201` for `control.*`
 
 **Given** any `celestia` command

@@ -33,6 +33,9 @@ catalog. An entity holds its own state rules as methods; it never loads or saves
 | `GitHubRepo` | `<owner>/<name>`; `slug` = `<owner>-<name>` (`<repo>`), `url` |
 | `AppIdentity` | App `slug` and bot user id; commit author name and noreply email |
 | `FileChange` | One changed worktree path: `tracked`, `deleted` |
+| `FactoryHome` | `~/.celestia/<repo>/` and every runner path under it: `socket`, `runner_lock`, `sessions_file`, `health_file`, `write_journal`, `logs`, `gate`, `state_worktree`, `factory_root` (= `gate/state/.factory`); `socket_path_fits` (at most 103 bytes) |
+| `Caller` | Fixed id, Role and session id of a runner call; none of them for the User |
+| `HealthProblem` | `key` (its source, e.g. `timer:publishing.loop`, `config`), `message`, `since` |
 
 ## Pure rules (`rules/`)
 
@@ -54,6 +57,7 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `blueprint_drift` | `blueprint_refs` + current section hashes → affected Story ids | AD-19 |
 | `lab_name_free` | generated names + `labs.jsonl` history → bool | FR-37 |
 | `runner_wrote` | changed state-worktree path, write journal → bool (`.factory/<p>`, `.factory/<p>.tmp`, `.factory/archive/<p minus suffix>/<time><suffix of p>` for a journaled `<p>`; and `.factory/archive/rejected/**`) | AD-5 |
+| `bind_caller` | peer pid chain, registered sessions → nearest session's `Caller`, the User, or none for an empty chain | AD-2 |
 
 ## Repository interfaces (`repositories/`)
 
@@ -64,6 +68,7 @@ Implemented in `shared/files/repositories/`; wired by the process app (guide §1
 | `RecordRepository` | `JsonlRecordRepository` | `append(path, record) -> Record` (the first record on a same-field repeat), `tail(path, n)`, `search(path, query)`, `show(path, record_id)`, `find_by_request_id(path, request_id)`. A refusal raises `FactoryError` (`utils/`) with `CF101`, `CF104` or `CF301` |
 | `SnapshotRepository` | `JsonSnapshotRepository` | `read(name)`, `replace(name, doc)` (old version to `archive/`) |
 | `RegistryRepository` | `JsonRegistryRepository` | `sessions()`, `put(session)`, `lock(session_id)` (`factory-exec` flock) |
+| `HealthProblemRepository` | `JsonHealthProblemRepository` (`registry/health.json`) | `problems()`, `add(key, message, now)` (keeps `since` of an open key), `remove(key)`. A timer entry that fails 3 runs in a row opens `timer:<entry>`; any good run closes it, also one left by an earlier runner, and runner start closes `timer:*` problems of entries it does not run. Invalid config at runner start opens `config`; valid config closes it. A corrupt file is logged and rewritten empty. A write error is logged and never stops a timer |
 | `PlanRepository` | `YamlPlanRepository` | `stories()`, `story(story_id)`, `work_units()` — reads `factory-plan.yaml` and BMAD files, never writes them |
 | `TranscriptRepository` | `ClaudeTranscriptRepository` | `slice(session_id, windows) -> entries` (AD-5) |
 | `WriteJournal` | `FileWriteJournal` (`registry/write-journal.txt`) | `note(path)` before each store write, `paths()`, `clear()` after a commit. `JsonlRecordRepository` and `JsonSnapshotRepository` take it |
@@ -76,7 +81,7 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | Interface | Implementation | Main methods (signatures only) |
 | --- | --- | --- |
 | `GitHubApi` | `GitHubGhApi` (`gh` subprocess; token mint by one HTTPS call) | `open_pr(...)`, `post_review(pr, sha, findings)`, `comment(...)`, `open_issue(...)`, `close_issue(n)`, `merge(pr, sha, subject)`, `post_check(sha, name, conclusion)`, `board_set(item, fields)`, `find_by_key(key)` |
-| `GitApi` | `GitCliApi` | `is_repository(path)`, `clone(url, path, token)`, `fetch(path, token)`, `ref_sha(path, ref)`, `create_root_branch(path, branch, message, author)`, `worktree_prune(path)`, `exclude(path, pattern)`, `worktree_add(path, worktree, branch, start)`, `worktree_remove(path)`, `status(path) -> list[FileChange]`, `restore(path, file)`, `commit_all(path, message, author)`, `commit(path, message, trailers)`, `push(path, branch, token)`, `rebase(path, onto, author)`, `head(path)`, `diff(base, head)` |
+| `GitApi` | `GitCliApi` | `is_repository(path)`, `remote_url(path) -> str \| None`, `clone(url, path, token)`, `fetch(path, token)`, `ref_sha(path, ref)`, `create_root_branch(path, branch, message, author)`, `worktree_prune(path)`, `exclude(path, pattern)`, `worktree_add(path, worktree, branch, start)`, `worktree_remove(path)`, `status(path) -> list[FileChange]`, `restore(path, file)`, `commit_all(path, message, author)`, `commit(path, message, trailers)`, `push(path, branch, token)`, `rebase(path, onto, author)`, `head(path)`, `diff(base, head)` |
 | `AppTokenApi` | `GitHubAppTokenApi` (keychain + one HTTPS mint) | `current()` (renews at 55 min), `renew()` (writes `secrets/app-token`, mode `0600`), `identity() -> AppIdentity` (cached in `registry/app-identity.json`, used when GitHub does not answer). Missing or unreadable keychain item: `CF604` naming it; key not an unencrypted RSA PEM: `CF608` |
 | `ClaudeCliApi` | `ClaudeCliProcessApi` | `launch_argv(profile, session) -> list[str]`, `agents() -> list[AgentStatus]`, `version() -> str` |
 | `TmuxApi` | `TmuxCliApi` | `new_window(name, argv, env)`, `send_keys(window, line)`, `pane_state(window) -> PaneState`, `windows()` |
@@ -84,9 +89,10 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | `DoorbellApi` | `DoorbellFileApi` | `ring(agent_id, line)` (AD-12 step 2) |
 | `KeychainApi` | `MacosKeychainApi` | `read(service, account) -> secret \| None` (None: item missing) |
 | `PowerApi` | `MacosPowerApi` | `hold_awake(pid)`, `on_battery() -> bool` |
-| `RunnerApi` | `RunnerRpcApi` | `call(method, params) -> Result` — JSON-RPC to the runner socket; used by the hook app and the `celestia` CLI only |
+| `RunnerApi` | `RunnerRpcApi` | `is_running() -> bool`, `call(method, params) -> response object` (`CF601` when the runner does not answer) — JSON-RPC to the runner socket; used by the hook app and the `celestia` CLI only |
 | `SpoolApi` | `SpoolFileApi` | `append(report)`, `drain() -> list[report]` (D13) |
-| `ProcessTreeApi` | `MacosProcessTreeApi` | `peer_pid(connection)`, `ancestors(pid) -> list[pid]` (`LOCAL_PEERPID`, `sysctl` kern.proc) — caller binding (AD-2) |
+| `ProcessTreeApi` | `MacosProcessTreeApi` | `ancestors(pid) -> list[pid]` (`ps -A -o pid=,ppid=`) — caller binding (AD-2). The JSON-RPC transport reads the peer pid itself (`LOCAL_PEERPID`) |
+| `LaunchdApi` | `MacosLaunchdApi` | `write_plist(job) -> path`, `restart(label, plist)` (bootout, wait up to 5 s until `launchctl print` no longer finds the job, then bootstrap in `gui/<uid>`; `CF601` on a failed or hung `launchctl`) — `celestia start` only |
 | `ClockApi` | `SystemClockApi` | `now()`, `monotonic()`, `awake_since(t) -> AwakeDuration` (skips `runner.sleep` intervals) |
 
 ## Enums (`enums/`)

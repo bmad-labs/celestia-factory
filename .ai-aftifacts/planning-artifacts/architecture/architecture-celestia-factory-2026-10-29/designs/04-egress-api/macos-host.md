@@ -6,16 +6,16 @@ Ports: `KeychainApi`, `PowerApi`, `ProcessTreeApi`, and the launchd and login-en
 ## launchd (runner under `KeepAlive`, AD-1)
 
 `celestia start` writes `~/Library/LaunchAgents/dev.celestia.<repo>.runner.plist` and runs
-`launchctl bootstrap gui/<uid> <plist>`; `celestia stop` sends `control.stop`, then `launchctl bootout`.
+`launchctl bootstrap gui/<uid> <plist>` when the runner socket does not answer (first `launchctl bootout gui/<uid>/<label>`, whose failure is ignored, so a changed plist takes effect, then up to 5 s until `launchctl print gui/<uid>/<label>` fails, because a bootstrap right after a bootout fails with "Bootstrap failed: 5"). The launchd job is built only on this path, so a running runner needs neither `uv` nor the `origin` remote, and the CLI sends `blueprint_path` as an absolute path; it creates `logs/` first, because launchd does not create the folder of its log files. `celestia stop` sends `control.stop`, then `launchctl bootout`.
 
 | Key | Value |
 | --- | --- |
 | `Label` | `dev.celestia.<repo>.runner` |
-| `ProgramArguments` | `uv run --no-project <runtime>/celestia/apps/runner_app.py --home ~/.celestia/<repo>` |
+| `ProgramArguments` | `<absolute uv> run --no-project <runtime>/celestia/apps/runner_app.py --home ~/.celestia/<repo> --repo <owner>/<name>` (`<owner>/<name>` from the checkout's `origin` remote) |
 | `KeepAlive` | `true` |
 | `RunAtLoad` | `true` |
 | `StandardOutPath`, `StandardErrorPath` | `~/.celestia/<repo>/logs/runner.{out,err}.log` |
-| `EnvironmentVariables` | `PATH` with `uv` only; the full login env is captured at start (below) |
+| `EnvironmentVariables` | `PATH` = the `uv` folder + `/usr/bin:/bin:/usr/sbin:/sbin`; the full login env is captured at start (below) |
 
 ## iTerm2 view (D26)
 
