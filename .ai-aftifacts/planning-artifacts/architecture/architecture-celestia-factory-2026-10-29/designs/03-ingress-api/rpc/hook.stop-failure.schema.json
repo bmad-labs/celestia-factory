@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hook.stop-failure.schema.json",
+  "title": "hook.stop-failure — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sessionId",
+            "description": "Claude Code session id from the hook input"
+          },
+          "error": {
+            "type": "string",
+            "minLength": 1,
+            "description": "StopFailure matcher value, e.g. rate_limit"
+          },
+          "resets_at": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/date"
+          }
+        },
+        "required": [
+          "session_id",
+          "error"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF101"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

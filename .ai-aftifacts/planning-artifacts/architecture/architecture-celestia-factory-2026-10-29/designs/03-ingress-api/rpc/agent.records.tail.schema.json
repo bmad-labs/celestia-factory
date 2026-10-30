@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.records.tail.schema.json",
+  "title": "agent.records.tail — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "enum": [
+              "diary",
+              "memory",
+              "handover",
+              "sessions",
+              "inbox",
+              "channel",
+              "help",
+              "escalations",
+              "decisions",
+              "run-state",
+              "holdouts",
+              "staging-holdouts",
+              "cost",
+              "grades",
+              "readiness",
+              "requests",
+              "labs",
+              "wiki-proposals",
+              "health",
+              "alerts",
+              "sleeps"
+            ]
+          },
+          "agent_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/agentId",
+            "description": "diary, memory, handover, sessions, inbox"
+          },
+          "channel": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/channelName",
+            "description": "channel"
+          },
+          "story_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId",
+            "description": "run-state, holdouts, cost, grades"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "Records as written (02-factory-records)"
+                      }
+                    }
+                  },
+                  "required": [
+                    "records"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF102",
+                    "CF103"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -42,11 +42,11 @@
   <text x="76" y="220" class="sub">clocks · meter · restarts</text>
   <text x="76" y="236" class="sub">privileged actions</text>
 
-  <!-- Broker -->
+  <!-- Runner control socket -->
   <rect x="460" y="175" width="260" height="70" rx="10" class="box"/>
-  <text x="476" y="201" class="title">Factory MCP broker</text>
-  <text x="476" y="220" class="sub">one per session</text>
-  <text x="476" y="236" class="sub">identity bound at launch</text>
+  <text x="476" y="201" class="title">Runner control socket</text>
+  <text x="476" y="220" class="sub">serves every celestia call</text>
+  <text x="476" y="236" class="sub">caller bound by process tree</text>
 
   <!-- Guards -->
   <rect x="60" y="355" width="220" height="70" rx="10" class="box" stroke-dasharray="6 4"/>
@@ -89,19 +89,19 @@
   <path d="M170,175 V105 H990 V173" class="line" marker-end="url(#arr)"/>
   <text x="580" y="98" class="lbl" text-anchor="middle">gate identity: merge, done, status check, factory/state push</text>
 
-  <!-- Runner <-> Broker -->
-  <line x1="280" y1="195" x2="458" y2="195" class="line" marker-end="url(#arr)"/>
-  <text x="369" y="188" class="lbl" text-anchor="middle">launch, bind id</text>
+  <!-- Runner <-> socket -->
+  <line x1="280" y1="195" x2="460" y2="195" class="line" stroke-dasharray="3 3"/>
+  <text x="369" y="188" class="lbl" text-anchor="middle">same process</text>
   <line x1="460" y1="228" x2="282" y2="228" class="line" marker-end="url(#arr)"/>
-  <text x="371" y="244" class="lbl" text-anchor="middle">privileged request</text>
+  <text x="371" y="244" class="lbl" text-anchor="middle">privileged actions</text>
 
   <!-- Runner -> Agent sessions -->
   <path d="M240,245 V300 H500 V353" class="line" marker-end="url(#arr)"/>
   <text x="370" y="293" class="lbl" text-anchor="middle">start · restart · clock · wake</text>
 
-  <!-- Agent sessions -> Broker -->
+  <!-- Agent sessions -> socket -->
   <line x1="620" y1="355" x2="620" y2="247" class="line" marker-end="url(#arr)"/>
-  <text x="628" y="305" class="lbl">helper tools</text>
+  <text x="628" y="305" class="lbl">celestia CLI</text>
 
   <!-- Guards -.-> Agent sessions -->
   <line x1="280" y1="390" x2="458" y2="390" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
@@ -112,11 +112,11 @@
   <path d="M490,435 C490,488 560,488 560,438" class="line" marker-end="url(#arr)"/>
   <text x="572" y="478" class="lbl">SendMessage</text>
 
-  <!-- Broker -> Blackboard -->
+  <!-- Socket -> Blackboard -->
   <path d="M720,225 H745 V565 H722" class="line" marker-end="url(#arr)"/>
   <text x="753" y="400" class="lbl" text-anchor="middle" transform="rotate(-90 753 400)">locked writes</text>
 
-  <!-- Broker -> GitHub (bot identity) -->
+  <!-- Socket -> GitHub (bot identity) -->
   <line x1="720" y1="200" x2="848" y2="200" class="line" marker-end="url(#arr)"/>
   <text x="784" y="193" class="lbl" text-anchor="middle">bot identity</text>
 

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "quality.schema.json",
+  "title": "quality",
+  "description": "`quality.toml`: the Quality Contract (AD-18, NFR-5). Protected",
+  "type": "object",
+  "required": [
+    "checks"
+  ],
+  "properties": {
+    "checks": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "command",
+          "rule"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule": {
+            "enum": [
+              "zero",
+              "min",
+              "max",
+              "no-new"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "rule": {
+                  "enum": [
+                    "min",
+                    "max"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "threshold"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false
+}

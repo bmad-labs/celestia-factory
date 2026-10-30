@@ -1,0 +1,22 @@
+[
+  {
+    "request": {
+      "request_id": "delivery-manager:channel:lab-1-general",
+      "channel": "lab-1-general",
+      "visibility": "private",
+      "members": [
+        "delivery-manager",
+        "lab-1-dev",
+        "lab-1-validator"
+      ]
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-000b-7000-8000-00000000000b"
+      }
+    }
+  }
+]

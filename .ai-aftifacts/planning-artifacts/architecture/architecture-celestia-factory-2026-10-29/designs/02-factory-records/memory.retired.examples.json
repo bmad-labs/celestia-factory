@@ -1,0 +1,11 @@
+[
+  {
+    "id": "0199a6f0-0005-7000-8000-000000000005",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "review-lead",
+    "kind": "memory.retired",
+    "request_id": "review-lead:memory:0009",
+    "retires": "0199a6f0-0500-7000-8000-000000000500",
+    "reason": "The quality contract now has a lint rule for raw exception text."
+  }
+]

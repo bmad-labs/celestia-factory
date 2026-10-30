@@ -1,0 +1,47 @@
+# .ai-aftifacts/implementation-artifacts/factory-plan.yaml — the Factory index of the Ticket Tree (AD-6).
+# One file per project, on `staging`. Writer: the PO Agent only, through a Plan PR (AD-11, AD-23).
+# Lists every work unit with its BMAD flow, and every Story of both flows in ONE global build order.
+# BMAD files keep BMAD's format; bmad-build-auto ignores this file (R57).
+version: 1
+work_units:                                   # in run order; units run one after another (look-ahead aside, AD-20)
+  - id: epic-1                                # project flow: epic-<N>
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Login and accounts need several Stories with shared design.   # why this flow (FR-29)
+    approved_by: 0199a6f0-0310-7000-8000-000000000310                    # Decision Record of the split (FR-5); absent until approved
+  - id: spec-password-reset                   # quick flow: spec-<slug>
+    flow: quick
+    path: .ai-aftifacts/specs/spec-password-reset/SPEC.md
+    reason: One small, self-contained requirement.
+stories:                                      # global build order across both flows
+  - id: 1-1                                   # project flow: <epic>-<story>
+    unit: epic-1
+    title: Login form
+    kind: feature                             # feature | fix | setup
+    depends_on: []
+    touches: ["src/auth/**", "web/login/**"]  # Stories with overlapping globs never run at once (AD-20)
+    blueprint_refs:                           # AD-19: section hash, re-checked after every main -> staging sync
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-12-login
+        sha256: 9f2c1b7e4a6d8c0b3e5f7a9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e
+  - id: 1-2
+    unit: epic-1
+    title: Lock the account after 5 failed logins
+    kind: feature
+    depends_on: ["1-1"]
+    touches: ["src/auth/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-12-login
+        sha256: 9f2c1b7e4a6d8c0b3e5f7a9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e
+  - id: password-reset.1                      # quick flow: <spec-slug>.<id>
+    unit: spec-password-reset
+    title: Reset password by email link
+    kind: feature
+    depends_on: ["1-2"]                       # dependencies may cross flows
+    touches: ["src/auth/reset/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-14-reset
+        sha256: 1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c
+# Not stored here: Story status (BMAD story spec frontmatter, sprint-status.yaml) and run state (.factory/runs/).

@@ -1,0 +1,32 @@
+# 09 — Story pipeline
+
+[`pipeline.svg`](pipeline.svg): the life of one Story from claim to merge, on one page, with every exit (hand SVG,
+generated). It follows the canon's run-state table and the sequences in [`../07-sequences/`](../07-sequences/).
+
+| Lane | Steps | Detail |
+| --- | --- | --- |
+| 1 · Build | Claim → Dispatch → Build → Build result → Validate | [`01-claim-and-build`](../07-sequences/01-claim-and-build.puml), [`02-validate-and-review`](../07-sequences/02-validate-and-review.puml) |
+| 2 · Review and merge (right to left) | Review → Grade → User review (Silver only) → Merge → Merged | [`02-validate-and-review`](../07-sequences/02-validate-and-review.puml), [`03-grade-and-merge`](../07-sequences/03-grade-and-merge.puml) |
+
+A Gold PR skips "User review" and goes from Grade straight to Merge.
+
+Each dashed box under a step is an exit. Every exit ends somewhere visible: back to Claim (a Lab loop or a Review
+Cycle, counted), a re-dispatch by the runner, a parked Story waiting for the User, or a fix Story first in the order.
+After 3 failed Lab loops (one replan) or 5 Review Cycles, the DM raises a rescue Escalation (FR-8, FR-11).
+
+## Colour code
+
+| Fill and stroke | Meaning |
+| --- | --- |
+| Indigo border, light indigo fill | An Agent session does the step |
+| Blue border, light blue fill | The runner does the step |
+| Dashed amber border, amber fill | A wait for the User |
+| Dashed light border, grey fill | An exit branch |
+| Blue elbow on the right | The hand-off between lanes |
+
+## Change the diagram
+
+```sh
+python3 tools/render_pipeline.py 09-story-pipeline/pipeline.svg
+xmllint --noout 09-story-pipeline/pipeline.svg
+```

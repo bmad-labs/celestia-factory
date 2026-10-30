@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "worktrees.schema.json",
+  "title": "worktrees",
+  "description": "`.factory/worktrees.json`: every Agent worktree and its state (AD-8). Writer: runner (create, park, remove, every loop)",
+  "type": "object",
+  "required": [
+    "updated_at",
+    "worktrees"
+  ],
+  "properties": {
+    "updated_at": {
+      "$ref": "_common.schema.json#/$defs/date"
+    },
+    "worktrees": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "kind",
+          "branch",
+          "head",
+          "dirty"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "staging",
+              "story",
+              "validator",
+              "role"
+            ]
+          },
+          "owner": {
+            "$ref": "_common.schema.json#/$defs/agentId"
+          },
+          "lab_id": {
+            "$ref": "_common.schema.json#/$defs/labId"
+          },
+          "story_id": {
+            "$ref": "_common.schema.json#/$defs/storyId"
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "head": {
+            "$ref": "_common.schema.json#/$defs/sha"
+          },
+          "dirty": {
+            "type": "boolean",
+            "description": "Uncommitted changes"
+          },
+          "parked": {
+            "type": "boolean",
+            "description": "A parked Story keeps its worktree (AD-20)"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

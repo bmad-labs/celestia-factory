@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.review.verdict.schema.json",
+  "title": "agent.review.verdict — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          },
+          "story_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId"
+          },
+          "pr": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
+          },
+          "sha": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha"
+          },
+          "verdict": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/Verdict"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Short overall message: verdict and finding count"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "severity": {
+                  "enum": [
+                    "blocking",
+                    "should-fix",
+                    "suggestion"
+                  ]
+                },
+                "cites": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Blueprint section, Story criterion or failed scenario id"
+                },
+                "text": {
+                  "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text"
+                }
+              },
+              "required": [
+                "severity",
+                "cites",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "story_id",
+          "pr",
+          "sha",
+          "verdict",
+          "summary",
+          "findings"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "verdict_path": {
+                      "type": "string"
+                    },
+                    "review_url": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/url"
+                    }
+                  },
+                  "required": [
+                    "verdict_path",
+                    "review_url"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF201",
+                    "CF304",
+                    "CF501",
+                    "CF502",
+                    "CF301"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

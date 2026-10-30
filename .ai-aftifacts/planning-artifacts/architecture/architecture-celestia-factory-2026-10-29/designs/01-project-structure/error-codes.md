@@ -1,0 +1,61 @@
+# Error Codes
+
+Codes are `CF<NNN>`, grouped by hundreds (D7), sequential inside each group, never reused. Every runner socket result
+(Agent commands, control, hooks) and every `celestia` CLI output uses one shape:
+
+- Success: `{"status": "ok", "code": "CF000", "message": "<short>", "data": {...}}`
+- Failure: `{"status": "<invalid | refused | failed>", "code": "CF<NNN>", "message": "<sentence>"}` — no `data`.
+
+A message is one sentence an Agent can act on: what was wrong, and what to do next.
+
+| Status | Code | Name | Message | Raised by |
+| --- | --- | --- | --- | --- |
+| ok | CF000 | `OK` | Done | every call |
+| invalid | CF101 | `INPUT_INVALID` | The input does not match the command schema; fix the named field and call again; `celestia <command> --help` prints it | every method |
+| invalid | CF102 | `RECORD_UNKNOWN` | No record or file with that name exists; list names with `celestia records tail` | `celestia records tail`, `celestia records search`, `celestia records show` |
+| refused | CF103 | `HOLDOUT_PATH_REFUSED` | Holdout files are not served by Factory commands | every command that takes a path or text ref |
+| invalid | CF104 | `REQUEST_ID_REUSED` | This request id was used with different input; use a new request id | every write command |
+| refused | CF201 | `ROLE_NOT_ALLOWED` | Your Role cannot use this command | every Agent command |
+| refused | CF202 | `PROTECTED_PATH` | This path is Protected for your Role and PR kind; propose the change through the right PR | `PreToolUse` hook (AD-9) |
+| refused | CF203 | `HOLDOUT_READ_DENIED` | Holdout Scenarios are hidden from your Role | `PreToolUse` hook (AD-10) |
+| refused | CF204 | `GH_WRITE_DENIED` | Write to GitHub through `celestia` commands, not `gh` | `PreToolUse` hook (D12) |
+| refused | CF205 | `NOT_CHANNEL_MEMBER` | You are not a member of this Channel; ask its owner to add you | `celestia channel post` |
+| refused | CF206 | `BRANCH_NOT_OWN` | You can push only your own branch | `celestia push` |
+| refused | CF207 | `SESSION_NOT_FACTORY` | This process is not inside a session the Factory runner started | `SessionStart` hook, `hook.session-start`, every `agent.*` call from an unregistered process tree |
+| failed | CF301 | `LOCK_TIMEOUT` | The record file is busy; call again with the same request id | `JsonlRecordRepository` (every write) |
+| refused | CF302 | `STATE_MOVE_INVALID` | This state change is not allowed from the current state | `celestia run set`, `celestia help-request *`, `celestia escalation open`, runner |
+| refused | CF303 | `NOT_OWNER` | Another Agent owns this record or state | every write |
+| refused | CF304 | `REVIEW_NOT_READY` | CI and the App Validator have not passed at this SHA | `celestia run set reviewing`, `celestia review verdict`, `grade` |
+| refused | CF401 | `GRADE_BLOCKS_MERGE` | The PR is not Gold, or Silver with a User approval, at this SHA | `merge` |
+| refused | CF402 | `STALE_BASE` | `staging` moved since the grade; rebase, then validate, review and grade again | `merge` |
+| refused | CF403 | `SHA_NOT_GRADED` | This SHA has no grade; request `grade` first | `merge` |
+| refused | CF404 | `DONE_DIFF_INVALID` | The `done` commit changes more than status lines | `merge` |
+| refused | CF405 | `LAB_BUSY` | The Lab still holds an active or parked Story | `lab-destroy` |
+| refused | CF406 | `LAB_LIMIT` | The Factory already runs the maximum number of Labs | `lab-create` |
+| refused | CF407 | `LAB_NAME_USED` | A generated name was used before in this project; generate new names | `lab-create` |
+| refused | CF408 | `BUDGET_LIMIT` | The daily budget is at 90 % or more; no new Story starts today | `celestia run set claimed`, `can_claim` |
+| refused | CF409 | `PLAN_LIMIT` | The plan rate limit is at 90 % or more; wait for the reset | `celestia run set claimed`, `can_claim` |
+| refused | CF410 | `PAUSED` | The Factory is paused; finish your current step and wait | `celestia run set`, `celestia request` |
+| refused | CF411 | `UNKNOWN_STORY` | No Story with this Factory Story id is in `factory-plan.yaml` | `celestia run set`, `celestia request` |
+| failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer; call again with the same request id | `GitHubGhApi` |
+| failed | CF502 | `GITHUB_REJECTED` | GitHub refused the call; the message carries GitHub's reason | `GitHubGhApi` |
+| failed | CF503 | `PUSH_REJECTED` | The push was rejected; fetch, rebase and push again | `celestia push`, runner |
+| failed | CF601 | `RUNNER_UNAVAILABLE` | The runner does not answer; run the command again in a minute | hooks (spool), CLI |
+| refused | CF602 | `SESSION_RUNNING` | A live process already holds this session id | `launch` |
+| refused | CF603 | `NAME_TAKEN` | Another live session uses this display name | `launch` |
+| refused | CF604 | `CONFIG_MISSING` | A required setting is empty; the message names it | `start` |
+| refused | CF605 | `CLAUDE_VERSION_MISMATCH` | `claude --version` differs from the pinned version | `start`, `launch` |
+| failed | CF606 | `SMOKE_TEST_FAILED` | The upgrade smoke test failed; Agents stay on the old version | `start`, upgrade |
+| failed | CF999 | `UNKNOWN` | Unexpected error; the runner log has the detail | any unhandled error |
+
+## Status mapping
+
+| Status | Meaning | JSON-RPC (runner socket) | `celestia` exit code |
+| --- | --- | --- | --- |
+| `ok` | Done | `result` | 0 |
+| `invalid` | The caller's input is wrong | `result` | 2 |
+| `refused` | A rule or a precondition says no | `result` | 3 |
+| `failed` | Something outside the caller broke | `result` | 1 |
+
+JSON-RPC `error` objects are used only for protocol faults (parse error, unknown method). Every Factory outcome travels
+in `result`.

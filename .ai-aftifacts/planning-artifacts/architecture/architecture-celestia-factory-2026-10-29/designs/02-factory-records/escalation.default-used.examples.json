@@ -1,0 +1,12 @@
+[
+  {
+    "id": "0199a6f0-0018-7000-8000-000000000018",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "escalation.default-used",
+    "request_id": "runner:escalation-default:0199a6f0-0200-7000-8000-000000000200",
+    "escalation_id": "0199a6f0-0200-7000-8000-000000000200",
+    "default": "Story 1-2 waits; other Stories go on",
+    "awake_hours": 24.0
+  }
+]

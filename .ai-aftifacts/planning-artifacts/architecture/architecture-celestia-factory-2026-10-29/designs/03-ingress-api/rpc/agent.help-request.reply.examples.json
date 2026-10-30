@@ -1,0 +1,19 @@
+[
+  {
+    "request": {
+      "request_id": "delivery-manager:help-reply:0101-1",
+      "help_id": "0199a6f0-0101-7000-8000-000000000101",
+      "reply": "wait",
+      "text": "Checking with the Architect.",
+      "wait_minutes": 10
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-0015-7000-8000-000000000015"
+      }
+    }
+  }
+]

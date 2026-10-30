@@ -1,0 +1,23 @@
+[
+  {
+    "request": {
+      "request_id": "lab-1-dev:pr:1-2",
+      "kind": "story",
+      "branch": "story/1-2-login-lockout",
+      "title": "1-2: lock the account after 5 failed logins",
+      "summary": "Login now locks after 5 failed tries and shows when it unlocks.",
+      "body": "## Built\n...\n## Decided\n...",
+      "story_id": "1-2"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "pr": 42,
+        "url": "https://github.com/tannt/shop/pull/42",
+        "base": "staging"
+      }
+    }
+  }
+]

@@ -1,0 +1,2076 @@
+[
+  {
+    "kind": "diary.journal",
+    "name": "Diary Journal",
+    "path": "<agent-dir>/diary/entries.jsonl",
+    "class": "log",
+    "schema": "P_DIARY",
+    "writer": "owner Agent (`celestia diary add`)",
+    "module": "memory",
+    "when": "The Agent recorded a step of its work.",
+    "readers": "The owner at boot (recent entries); the Operations Director in its daily review.",
+    "requirements": "FR-21, NFR-6",
+    "examples": [
+      {
+        "title": "Dev Agent notes its plan",
+        "message": {
+          "id": "0199a6f0-0001-7000-8000-000000000001",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "lab-1-dev",
+          "kind": "diary.journal",
+          "request_id": "lab-1-dev:diary:0001",
+          "text": "Story 1-2: understood the login form must lock after 5 failed tries; plan: add a counter in the auth service, then the UI message.",
+          "story_id": "1-2"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "diary.decision",
+    "name": "Diary Decision",
+    "path": "<agent-dir>/diary/entries.jsonl",
+    "class": "log",
+    "schema": "P_DIARY",
+    "writer": "owner Agent (`celestia diary add`)",
+    "module": "memory",
+    "when": "The Agent made a decision and recorded why.",
+    "readers": "The owner; the Operations Director; FR-35 Handover Notes cite them.",
+    "requirements": "FR-21, NFR-1, NFR-6",
+    "examples": [
+      {
+        "title": "DM replans a Story",
+        "message": {
+          "id": "0199a6f0-0002-7000-8000-000000000002",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "diary.decision",
+          "request_id": "delivery-manager:diary:0042",
+          "text": "Re-dispatch Story 1-2 with the lock counter in the session store.",
+          "reason": "Review finding 2 cites architecture §4.3: no new table for session data.",
+          "story_id": "1-2",
+          "refs": [
+            "https://github.com/tannt/shop/pull/42#discussion_r1001"
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ],
+    "dataRequired": [
+      "reason"
+    ]
+  },
+  {
+    "kind": "diary.lesson",
+    "name": "Diary Lesson",
+    "path": "<agent-dir>/diary/entries.jsonl",
+    "class": "log",
+    "schema": "P_DIARY",
+    "writer": "owner Agent (`celestia diary add`)",
+    "module": "memory",
+    "when": "The Agent learned something worth keeping.",
+    "readers": "The owner; the Operations Director, who may promote it with evidence (FR-22).",
+    "requirements": "FR-21, FR-22",
+    "examples": [
+      {
+        "title": "App Validator lesson",
+        "message": {
+          "id": "0199a6f0-0003-7000-8000-000000000003",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "lab-1-validator",
+          "kind": "diary.lesson",
+          "request_id": "lab-1-validator:diary:0007",
+          "text": "Start the app with a fresh database name per run, or the lock counter from the last run leaks in."
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "memory.added",
+    "name": "Memory Added",
+    "path": "<agent-dir>/memory/entries.jsonl",
+    "class": "log",
+    "schema": "P_MEMORY_ADDED",
+    "writer": "owner Agent (`celestia memory add`)",
+    "module": "memory",
+    "when": "The Agent added a lasting note to its Agent Memory.",
+    "readers": "The owner, at every session start (Boot read order, AD-1).",
+    "requirements": "FR-36, PRD §3 Agent Memory",
+    "examples": [
+      {
+        "title": "Review Lead memory",
+        "message": {
+          "id": "0199a6f0-0500-7000-8000-000000000500",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "review-lead",
+          "kind": "memory.added",
+          "request_id": "review-lead:memory:0003",
+          "topic": "error messages",
+          "text": "Labs often return raw exception text to the UI; check every new error path.",
+          "evidence": [
+            "https://github.com/tannt/shop/pull/40"
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "memory.retired",
+    "name": "Memory Retired",
+    "path": "<agent-dir>/memory/entries.jsonl",
+    "class": "log",
+    "schema": "P_MEMORY_RETIRED",
+    "writer": "owner Agent (`celestia memory retire`)",
+    "module": "memory",
+    "when": "A memory note no longer holds; it is skipped at boot.",
+    "readers": "The owner at session start.",
+    "requirements": "FR-36",
+    "examples": [
+      {
+        "title": "Retire a note",
+        "message": {
+          "id": "0199a6f0-0005-7000-8000-000000000005",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "review-lead",
+          "kind": "memory.retired",
+          "request_id": "review-lead:memory:0009",
+          "retires": "0199a6f0-0500-7000-8000-000000000500",
+          "reason": "The quality contract now has a lint rule for raw exception text."
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "handover.written",
+    "name": "Handover Written",
+    "path": "<agent-dir>/handover/notes.jsonl",
+    "class": "log",
+    "schema": "P_HANDOVER",
+    "writer": "owner Agent (`celestia handover write`)",
+    "module": "memory",
+    "when": "The DM or Review Lead before an Epic restart, a Dev Agent at the end of a Story session, or any Agent as a state checkpoint before an active compaction (D23) wrote what must carry on.",
+    "readers": "The next session of the same Agent, first thing at boot (FR-35); the same session after a compaction (checkpoint); the runner, which compacts only after it sees the checkpoint.",
+    "requirements": "FR-35, AD-1, D23",
+    "examples": [
+      {
+        "title": "DM at the end of epic-1",
+        "message": {
+          "id": "0199a6f0-0006-7000-8000-000000000006",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "handover.written",
+          "request_id": "delivery-manager:handover:epic-1",
+          "scope": "epic",
+          "work_unit": "epic-1",
+          "text": "## In progress\n- none\n## Open help and escalations\n- none\n## Decisions\n- lock counter lives in the session store (diary decision 0042)\n## Lessons and risks\n- UI Stories need two Lab loops on average\n## Next start\n- epic-2, Story 2-1"
+        }
+      },
+      {
+        "title": "Dev Agent at the end of Story 1-2",
+        "message": {
+          "id": "0199a6f0-0007-7000-8000-000000000007",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "lab-1-dev",
+          "kind": "handover.written",
+          "request_id": "lab-1-dev:handover:1-2",
+          "scope": "story",
+          "story_id": "1-2",
+          "text": "Story 1-2 is in review at 3f9a1c2. Next Story: reuse the counter helper in auth/lock.py."
+        }
+      },
+      {
+        "title": "Checkpoint before compaction",
+        "message": {
+          "id": "0199a6f0-0800-7000-8000-000000000800",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "handover.written",
+          "request_id": "delivery-manager:checkpoint:0003",
+          "scope": "checkpoint",
+          "text": "## Doing\n- merging 1-2; waiting for the merge outcome\n## Decisions in progress\n- PR 43 Silver: waiting for the User (issue 61)\n## Next\n- claim 1-3 when the budget allows\n## Open threads\n- help 0101 answered; close it"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "session.started",
+    "name": "Session Started",
+    "path": "<agent-dir>/sessions.jsonl",
+    "class": "log",
+    "schema": "P_SESSION_STARTED",
+    "writer": "runner",
+    "module": "sessions",
+    "when": "A Claude Code session started or was resumed by the runner (D11).",
+    "readers": "The Operations Director (session logs, cost); `celestia session-log`.",
+    "requirements": "FR-3, FR-23, AD-1",
+    "examples": [
+      {
+        "title": "Dev Agent session for Story 1-2",
+        "message": {
+          "id": "0199a6f0-0008-7000-8000-000000000008",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "session.started",
+          "request_id": "runner:session:6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5:start",
+          "agent_id": "lab-1-dev",
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "resumed": false,
+          "display_name": "Albedo",
+          "cwd": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "autocompact_window": 500000,
+          "runtime_sha": "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978",
+          "transcript": "/Users/tannt/.celestia/tannt-shop/claude/projects/-Users-tannt--celestia-tannt-shop-work-lab-1-story-1-2/6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5.jsonl",
+          "story_id": "1-2"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "session.ended",
+    "name": "Session Ended",
+    "path": "<agent-dir>/sessions.jsonl",
+    "class": "log",
+    "schema": "P_SESSION_ENDED",
+    "writer": "runner",
+    "module": "sessions",
+    "when": "A Claude Code session ended, with its reason (D11).",
+    "readers": "The Operations Director; the runner's restart rules.",
+    "requirements": "FR-23, FR-36, AD-1",
+    "examples": [
+      {
+        "title": "Story session ends",
+        "message": {
+          "id": "0199a6f0-0009-7000-8000-000000000009",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "session.ended",
+          "request_id": "runner:session:6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5:end",
+          "agent_id": "lab-1-dev",
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "end_reason": "story-end",
+          "compactions": 0,
+          "final_save": true
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "inbox.item",
+    "name": "Inbox Item",
+    "path": "<agent-dir>/inbox.jsonl",
+    "class": "log",
+    "schema": "P_INBOX_ITEM",
+    "writer": "runner (for the sender's command, or its own notice)",
+    "module": "talk, help, story, sessions, clocks, delivery",
+    "when": "Work or a notice waits for one Agent (D10).",
+    "readers": "The owner, through `celestia inbox`; the runner's re-wake check.",
+    "requirements": "FR-34, AD-12, D10",
+    "examples": [
+      {
+        "title": "Help reply waiting",
+        "message": {
+          "id": "0199a6f0-0700-7000-8000-000000000700",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "lab-1-validator",
+          "kind": "inbox.item",
+          "request_id": "lab-1-validator:inbox:help-0100",
+          "to": "lab-1-dev",
+          "item": "help-reply",
+          "ref": "0199a6f0-0100-7000-8000-000000000100",
+          "summary": "Sucrose answered your question about the test database."
+        }
+      },
+      {
+        "title": "Runner notice",
+        "message": {
+          "id": "0199a6f0-000b-7000-8000-00000000000b",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "inbox.item",
+          "request_id": "runner:notice:pause:2026-11-02T09:00",
+          "to": "lab-1-dev",
+          "item": "notice",
+          "ref": "control.json",
+          "summary": "The Factory is pausing: finish your current step, then wait."
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "inbox.acked",
+    "name": "Inbox Acked",
+    "path": "<agent-dir>/inbox.jsonl",
+    "class": "log",
+    "schema": "P_INBOX_ACKED",
+    "writer": "owner Agent (`celestia inbox`)",
+    "module": "talk",
+    "when": "The owner took its waiting items.",
+    "readers": "The runner's re-wake check.",
+    "requirements": "D10",
+    "examples": [
+      {
+        "title": "Dev Agent takes its item",
+        "message": {
+          "id": "0199a6f0-000c-7000-8000-00000000000c",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "lab-1-dev",
+          "kind": "inbox.acked",
+          "request_id": "lab-1-dev:inbox-ack:0001",
+          "items": [
+            "0199a6f0-0700-7000-8000-000000000700"
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "channel.created",
+    "name": "Channel Created",
+    "path": "channels/<name>.jsonl; a Lab channel: labs/<lab-id>/channels/<name without lab-<n>->.jsonl (D24)",
+    "class": "log",
+    "schema": "P_CHANNEL_CREATED",
+    "writer": "runner, for the creator's command (`celestia channel create`)",
+    "module": "talk",
+    "when": "A Channel opened; this is its first line (T3).",
+    "readers": "Every member; the runner checks membership against it.",
+    "requirements": "FR-19, T3",
+    "examples": [
+      {
+        "title": "Lab 1 general",
+        "message": {
+          "id": "0199a6f0-000d-7000-8000-00000000000d",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "channel.created",
+          "request_id": "delivery-manager:channel:lab-1-general",
+          "channel": "lab-1-general",
+          "owner": "delivery-manager",
+          "visibility": "private",
+          "members": [
+            "delivery-manager",
+            "lab-1-dev",
+            "lab-1-validator"
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "channel.member-added",
+    "name": "Channel Member Added",
+    "path": "channels/<name>.jsonl; a Lab channel: labs/<lab-id>/channels/<name without lab-<n>->.jsonl (D24)",
+    "class": "log",
+    "schema": "P_CHANNEL_MEMBER",
+    "writer": "runner, for the owner's or joiner's command (`celestia channel add-member`)",
+    "module": "talk",
+    "when": "An Agent joined a Channel.",
+    "readers": "Every member.",
+    "requirements": "FR-19, T3",
+    "examples": [
+      {
+        "title": "Architect joins general",
+        "message": {
+          "id": "0199a6f0-000e-7000-8000-00000000000e",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "architect",
+          "kind": "channel.member-added",
+          "request_id": "architect:channel-join:general",
+          "channel": "general",
+          "member": "architect"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "channel.message",
+    "name": "Channel Message",
+    "path": "channels/<name>.jsonl; a Lab channel: labs/<lab-id>/channels/<name without lab-<n>->.jsonl (D24)",
+    "class": "log",
+    "schema": "P_CHANNEL_MESSAGE",
+    "writer": "runner, for `celestia channel post`; for `dm-*`, from the `PostToolUse` hook",
+    "module": "talk, observing",
+    "when": "A message was posted to a Channel, or a SendMessage was delivered.",
+    "readers": "The receivers (through their inbox); the Operations Director.",
+    "requirements": "FR-19, FR-24, AD-3",
+    "examples": [
+      {
+        "title": "Group post",
+        "message": {
+          "id": "0199a6f0-000f-7000-8000-00000000000f",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "lab-1-dev",
+          "kind": "channel.message",
+          "request_id": "lab-1-dev:post:0012",
+          "channel": "lab-1-general",
+          "from": "lab-1-dev",
+          "to": [
+            "lab-1-validator"
+          ],
+          "topic": "test data",
+          "status": "open",
+          "text": "Which seed user do your holdout runs log in with? I need the same one for my e2e test.",
+          "via": "channel-post"
+        }
+      },
+      {
+        "title": "SendMessage seen by the hook",
+        "message": {
+          "id": "0199a6f0-0010-7000-8000-000000000010",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "channel.message",
+          "request_id": "runner:dm:1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e:0031",
+          "channel": "dm-delivery-manager-review-lead",
+          "from": "delivery-manager",
+          "to": [
+            "review-lead"
+          ],
+          "topic": "PR 42",
+          "status": "open",
+          "text": "Finding 3 asks for a new audit table; the Story does not cover audit. Can we move it to a new Story?",
+          "via": "send-message"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "help.opened",
+    "name": "Help Opened",
+    "path": "help/requests.jsonl",
+    "class": "log",
+    "schema": "P_HELP_OPENED",
+    "writer": "requester (`celestia help-request open`)",
+    "module": "help",
+    "when": "A Help Request opened at one step of the ladder.",
+    "readers": "The helpers at that step (inbox); the runner's 5-minute clock; the Operations Director.",
+    "requirements": "FR-15, FR-34, D8",
+    "examples": [
+      {
+        "title": "Lab step",
+        "message": {
+          "id": "0199a6f0-0100-7000-8000-000000000100",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "lab-1-dev",
+          "kind": "help.opened",
+          "request_id": "lab-1-dev:help:0001",
+          "step": "lab",
+          "helpers": [
+            "lab-1-validator"
+          ],
+          "story_id": "1-2",
+          "blocked": "The e2e test for the lock message cannot log in.",
+          "tried": "Seed users from fixtures/users.json; all get 401.",
+          "looked": [
+            "architecture §5 test data: no seed user named",
+            "Lab Wiki: no page on test users"
+          ],
+          "options": [
+            "Create a seed user in the test setup",
+            "Use the validator's seed user"
+          ],
+          "recommendation": "Use the validator's seed user, so both checks share one fixture."
+        }
+      },
+      {
+        "title": "Moved up to the DM",
+        "message": {
+          "id": "0199a6f0-0101-7000-8000-000000000101",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "help.opened",
+          "request_id": "runner:help-step:0199a6f0-0100-7000-8000-000000000100",
+          "step": "delivery-manager",
+          "helpers": [
+            "delivery-manager"
+          ],
+          "story_id": "1-2",
+          "blocked": "The e2e test for the lock message cannot log in.",
+          "tried": "Seed users from fixtures/users.json; all get 401.",
+          "looked": [
+            "architecture §5 test data: no seed user named",
+            "Lab Wiki: no page on test users"
+          ],
+          "options": [
+            "Create a seed user in the test setup",
+            "Use the validator's seed user"
+          ],
+          "recommendation": "Use the validator's seed user, so both checks share one fixture.",
+          "parent_id": "0199a6f0-0100-7000-8000-000000000100"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "`looked` is empty",
+        "Refuse: look before asking (FR-15)",
+        "`CF101`"
+      ]
+    ]
+  },
+  {
+    "kind": "help.replied",
+    "name": "Help Replied",
+    "path": "help/requests.jsonl",
+    "class": "log",
+    "schema": "P_HELP_REPLIED",
+    "writer": "helper (`celestia help-request reply`)",
+    "module": "help",
+    "when": "A helper answered, or said it needs N more minutes.",
+    "readers": "The requester (inbox); the runner's clock (a wait reply resets the step limit to N minutes).",
+    "requirements": "FR-34",
+    "examples": [
+      {
+        "title": "Wait reply",
+        "message": {
+          "id": "0199a6f0-0013-7000-8000-000000000013",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "help.replied",
+          "request_id": "delivery-manager:help-reply:0101-1",
+          "help_id": "0199a6f0-0101-7000-8000-000000000101",
+          "reply": "wait",
+          "text": "Checking with the Architect which fixture is the standard.",
+          "wait_minutes": 10
+        }
+      },
+      {
+        "title": "Answer",
+        "message": {
+          "id": "0199a6f0-0014-7000-8000-000000000014",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "help.replied",
+          "request_id": "delivery-manager:help-reply:0101-2",
+          "help_id": "0199a6f0-0101-7000-8000-000000000101",
+          "reply": "answer",
+          "text": "Use the validator's seed user; I asked the PO to add a fixture Story for epic-2."
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "`reply` is `wait` without `wait_minutes`",
+        "Refuse",
+        "`CF101`"
+      ]
+    ]
+  },
+  {
+    "kind": "help.moved-up",
+    "name": "Help Moved Up",
+    "path": "help/requests.jsonl",
+    "class": "log",
+    "schema": "P_HELP_MOVED_UP",
+    "writer": "runner (clock) or requester (`celestia help-request move-up`)",
+    "module": "clocks, help",
+    "when": "A Help Request left its step: no reply in 5 minutes, its wait ran out, or the helper could not help.",
+    "readers": "The next step's helpers; the Operations Director.",
+    "requirements": "FR-34, D8",
+    "examples": [
+      {
+        "title": "Timeout",
+        "message": {
+          "id": "0199a6f0-0015-7000-8000-000000000015",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "help.moved-up",
+          "request_id": "runner:help-move:0199a6f0-0100-7000-8000-000000000100",
+          "help_id": "0199a6f0-0100-7000-8000-000000000100",
+          "reason": "timeout",
+          "next_help_id": "0199a6f0-0101-7000-8000-000000000101"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "escalation.opened",
+    "name": "Escalation Opened",
+    "path": "escalations.jsonl",
+    "class": "log",
+    "schema": "P_ESCALATION_OPENED",
+    "writer": "DM, Review Lead or Operations Director (`celestia escalation open`)",
+    "module": "help",
+    "when": "A GitHub issue assigned to the User now asks one question (FR-17).",
+    "readers": "The runner (deadline clock); the opener; SM-1.",
+    "requirements": "FR-17, FR-20, SM-1",
+    "examples": [
+      {
+        "title": "Rescue after 5 cycles",
+        "message": {
+          "id": "0199a6f0-0200-7000-8000-000000000200",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "escalation.opened",
+          "request_id": "delivery-manager:escalation:1-2:rescue",
+          "issue": 57,
+          "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
+          "context": "PR 42 failed review 5 times. The Review Lead reads PRD FR-12 as admin-only; the Lab built a timer:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```",
+          "options": [
+            "Unlock after 15 minutes",
+            "Admin unlocks only"
+          ],
+          "recommendation": "Unlock after 15 minutes",
+          "default": "Story 1-2 waits; other Stories go on",
+          "default_safe": false,
+          "deadline": "2026-11-03T09:00:00Z",
+          "story_id": "1-2",
+          "pr": 42,
+          "escalation_kind": "rescue"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "escalation.answered",
+    "name": "Escalation Answered",
+    "path": "escalations.jsonl",
+    "class": "log",
+    "schema": "P_ESCALATION_ANSWERED",
+    "writer": "the Agent that recorded the User's answer (`celestia decision record`)",
+    "module": "help",
+    "when": "The User answered; a Decision Record holds the words.",
+    "readers": "The opener (inbox); the runner stops the deadline clock.",
+    "requirements": "FR-17, FR-18",
+    "examples": [
+      {
+        "title": "User answered",
+        "message": {
+          "id": "0199a6f0-0017-7000-8000-000000000017",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "escalation.answered",
+          "request_id": "delivery-manager:escalation-answer:57",
+          "escalation_id": "0199a6f0-0200-7000-8000-000000000200",
+          "decision_id": "0199a6f0-0300-7000-8000-000000000300"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "escalation.default-used",
+    "name": "Escalation Default Used",
+    "path": "escalations.jsonl",
+    "class": "log",
+    "schema": "P_ESCALATION_DEFAULT",
+    "writer": "runner",
+    "module": "clocks",
+    "when": "The deadline passed (sleep skipped) and the default was marked safe, so the Factory used it.",
+    "readers": "The opener (inbox); the User sees the comment on the issue.",
+    "requirements": "FR-17, AD-12",
+    "examples": [
+      {
+        "title": "Safe default used",
+        "message": {
+          "id": "0199a6f0-0018-7000-8000-000000000018",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "escalation.default-used",
+          "request_id": "runner:escalation-default:0199a6f0-0200-7000-8000-000000000200",
+          "escalation_id": "0199a6f0-0200-7000-8000-000000000200",
+          "default": "Story 1-2 waits; other Stories go on",
+          "awake_hours": 24.0
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "`default_safe` is false on the Escalation",
+        "Never written; the Story waits",
+        "`CF302`"
+      ]
+    ]
+  },
+  {
+    "kind": "escalation.closed",
+    "name": "Escalation Closed",
+    "path": "escalations.jsonl",
+    "class": "log",
+    "schema": "P_ESCALATION_CLOSED",
+    "writer": "opener (`celestia escalation open` with `close`)",
+    "module": "help",
+    "when": "The opener acted on the answer and closed the issue.",
+    "readers": "SM-1; the Operations Director.",
+    "requirements": "FR-17",
+    "examples": [
+      {
+        "title": "Closed after the answer",
+        "message": {
+          "id": "0199a6f0-0019-7000-8000-000000000019",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "escalation.closed",
+          "request_id": "delivery-manager:escalation-close:57",
+          "escalation_id": "0199a6f0-0200-7000-8000-000000000200",
+          "outcome": "Story 1-2 re-dispatched with a 15-minute unlock; PRD FR-12 clarified by Blueprint PR 58."
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "decision.recorded",
+    "name": "Decision Recorded",
+    "path": "decisions.jsonl",
+    "class": "log",
+    "schema": "P_DECISION",
+    "writer": "the Agent that heard the User (`celestia decision record`)",
+    "module": "help",
+    "when": "The User approved or answered in words; this record is the only approval that counts (FR-18).",
+    "readers": "The runner (merge preconditions for Silver, split approval); every Agent; the User sees the posted copy.",
+    "requirements": "FR-5, FR-18, AD-14",
+    "examples": [
+      {
+        "title": "Answer on an issue",
+        "message": {
+          "id": "0199a6f0-0300-7000-8000-000000000300",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "decision.recorded",
+          "request_id": "delivery-manager:decision:57",
+          "subject": "escalation",
+          "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
+          "user_words": "unlock after 15 min is fine",
+          "where": "https://github.com/tannt/shop/issues/57#issuecomment-2001",
+          "escalation_id": "0199a6f0-0200-7000-8000-000000000200",
+          "copy_url": "https://github.com/tannt/shop/issues/57#issuecomment-2002"
+        }
+      },
+      {
+        "title": "Silver PR approval",
+        "message": {
+          "id": "0199a6f0-001b-7000-8000-00000000001b",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "decision.recorded",
+          "request_id": "delivery-manager:decision:pr-43",
+          "subject": "silver-pr",
+          "question": "PR 43 touches payments (always review). Merge it?",
+          "user_words": "yes",
+          "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001",
+          "pr": 43,
+          "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+          "copy_url": "https://github.com/tannt/shop/pull/43#issuecomment-3002"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "`subject` is `silver-pr` without `sha`",
+        "Refuse: an approval covers one SHA",
+        "`CF101`"
+      ]
+    ]
+  },
+  {
+    "kind": "run.state-changed",
+    "name": "Run State Changed",
+    "path": "runs/<story-id>/state.jsonl",
+    "class": "log",
+    "schema": "P_RUN_STATE",
+    "writer": "the writer of the target state (canon Status transitions)",
+    "module": "story, delivery",
+    "when": "A Story moved to a new run state.",
+    "readers": "The runner (dispatch, cost readings); the DM; the Progress Board status.",
+    "requirements": "FR-7, FR-11, AD-11",
+    "examples": [
+      {
+        "title": "DM claims Story 1-2",
+        "message": {
+          "id": "0199a6f0-001c-7000-8000-00000000001c",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "run.state-changed",
+          "request_id": "delivery-manager:run:1-2:claimed:1",
+          "story_id": "1-2",
+          "from": null,
+          "to": "claimed",
+          "lab_id": "lab-1",
+          "reason": "Next ready Story in the global order",
+          "lab_loop": 0,
+          "review_cycle": 0
+        }
+      },
+      {
+        "title": "Runner merges",
+        "message": {
+          "id": "0199a6f0-001d-7000-8000-00000000001d",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "run.state-changed",
+          "request_id": "runner:run:1-2:merged",
+          "story_id": "1-2",
+          "from": "merging",
+          "to": "merged",
+          "pr": 42,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "lab_loop": 2,
+          "review_cycle": 1
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "The move is not in the canon table",
+        "Refuse",
+        "`CF302`"
+      ],
+      [
+        "The writer does not own the target state",
+        "Refuse",
+        "`CF303`"
+      ]
+    ]
+  },
+  {
+    "kind": "run.build-result",
+    "name": "Run Build Result",
+    "path": "runs/<story-id>/state.jsonl",
+    "class": "log",
+    "schema": "P_BUILD_RESULT",
+    "writer": "runner",
+    "module": "delivery",
+    "when": "The runner read the result of a Lab run from the spec, `git status` and `HEAD` (AD-6).",
+    "readers": "The DM (inbox): it validates, re-dispatches or parks.",
+    "requirements": "FR-30, AD-6",
+    "examples": [
+      {
+        "title": "Built",
+        "message": {
+          "id": "0199a6f0-001e-7000-8000-00000000001e",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "run.build-result",
+          "request_id": "runner:build:1-2:3f9a1c2b7d4e",
+          "story_id": "1-2",
+          "status": "in-review",
+          "spec_path": ".ai-aftifacts/implementation-artifacts/spec-1-2-login-lockout.md",
+          "head": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "baseline_revision": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+          "dirty": false,
+          "evidence": [
+            "runs/1-2/bmad-build-auto-result-1.md"
+          ]
+        }
+      },
+      {
+        "title": "Flip missing",
+        "message": {
+          "id": "0199a6f0-001f-7000-8000-00000000001f",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "run.build-result",
+          "request_id": "runner:build:1-2:8c1d2e3f4a5b",
+          "story_id": "1-2",
+          "status": "blocked",
+          "spec_path": ".ai-aftifacts/implementation-artifacts/spec-1-2-login-lockout.md",
+          "head": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+          "baseline_revision": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+          "dirty": true,
+          "reason": "status stayed in-progress: no flip to in-review"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "holdout.result",
+    "name": "Holdout Result",
+    "path": "runs/<story-id>/holdouts.jsonl (target story); grades/staging-holdouts.jsonl (target staging)",
+    "class": "log",
+    "schema": "P_HOLDOUT_RESULT",
+    "writer": "App Validator (`celestia holdout result`)",
+    "module": "story",
+    "when": "One Holdout Scenario ran on one SHA.",
+    "readers": "The Review Lead's packet; the runner's grades; SM-2, SM-8.",
+    "requirements": "FR-8, FR-9, AD-10",
+    "examples": [
+      {
+        "title": "Story run",
+        "message": {
+          "id": "0199a6f0-0020-7000-8000-000000000020",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "lab-1-validator",
+          "kind": "holdout.result",
+          "request_id": "lab-1-validator:holdout:1-2:HS-07:3f9a1c2b7d4e",
+          "story_id": "1-2",
+          "target": "story",
+          "scenario_id": "HS-07",
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "result": "pass"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "The record carries scenario text",
+        "Not possible: the schema has no text field",
+        "`CF101`"
+      ]
+    ]
+  },
+  {
+    "kind": "cost.reading",
+    "name": "Cost Reading",
+    "path": "runs/<story-id>/cost.jsonl",
+    "class": "log",
+    "schema": "P_COST_READING",
+    "writer": "runner",
+    "module": "metering",
+    "when": "A run state changed; the runner read every session working on the Story (AD-13).",
+    "readers": "The runner's cost summary.",
+    "requirements": "SM-6, AD-13",
+    "examples": [
+      {
+        "title": "At validating",
+        "message": {
+          "id": "0199a6f0-0021-7000-8000-000000000021",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "cost.reading",
+          "request_id": "runner:cost:1-2:validating:1",
+          "story_id": "1-2",
+          "state": "validating",
+          "readings": [
+            {
+              "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+              "agent_id": "lab-1-dev",
+              "cost_usd": 3.41
+            },
+            {
+              "session_id": "7a2b3c4d-5e6f-4a7b-9c8d-0e1f2a3b4c5d",
+              "agent_id": "lab-1-validator",
+              "cost_usd": 12.08
+            }
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "cost.summary",
+    "name": "Cost Summary",
+    "path": "runs/<story-id>/cost.jsonl",
+    "class": "log",
+    "schema": "P_COST_SUMMARY",
+    "writer": "runner",
+    "module": "metering",
+    "when": "The Story merged; the runner wrote its full cost (AD-13).",
+    "readers": "The Operations Director's daily review; SM-6.",
+    "requirements": "FR-23, SM-6",
+    "examples": [
+      {
+        "title": "Story 1-2",
+        "message": {
+          "id": "0199a6f0-0022-7000-8000-000000000022",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "cost.summary",
+          "request_id": "runner:cost-summary:1-2",
+          "story_id": "1-2",
+          "total_usd": 9.12,
+          "by_role": {
+            "dev": 4.02,
+            "validator": 1.95,
+            "review-lead": 2.1
+          },
+          "shared_overhead_usd": 1.05,
+          "lab_loops": 2,
+          "review_cycles": 1,
+          "profiles": {
+            "dev": "claude-sonnet-5-5 / high / 500K",
+            "validator": "claude-sonnet-5-5 / medium / 1M",
+            "review-lead": "claude-opus-5-5 / high / 1M"
+          },
+          "changed_lines": 212,
+          "changed_files": 7,
+          "story_kind": "feature"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "grade.pr",
+    "name": "PR Graded",
+    "path": "runs/<story-id>/grades.jsonl",
+    "class": "log",
+    "schema": "P_GRADE_PR",
+    "writer": "runner",
+    "module": "delivery",
+    "when": "A PR SHA got its PR Grade (FR-33).",
+    "readers": "The DM; the runner's merge check; SM-4.",
+    "requirements": "FR-33, AD-16",
+    "examples": [
+      {
+        "title": "Silver",
+        "message": {
+          "id": "0199a6f0-0023-7000-8000-000000000023",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "grade.pr",
+          "request_id": "runner:grade:43:8c1d2e3f4a5b",
+          "story_id": "2-1",
+          "pr": 43,
+          "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+          "grade": "silver",
+          "failed_checks": [],
+          "risk_flags": [
+            {
+              "flag": "always-review",
+              "path": "src/payments/refund.py"
+            }
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "grade.readiness",
+    "name": "Readiness Graded",
+    "path": "grades/readiness.jsonl",
+    "class": "log",
+    "schema": "P_GRADE_READINESS",
+    "writer": "runner",
+    "module": "delivery",
+    "when": "`staging` was graded after a merge (FR-32).",
+    "readers": "The DM (a drop adds a fix Story); SM-10.",
+    "requirements": "FR-32, SM-10",
+    "examples": [
+      {
+        "title": "Drop after a merge",
+        "message": {
+          "id": "0199a6f0-0024-7000-8000-000000000024",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "grade.readiness",
+          "request_id": "runner:readiness:3f9a1c2b7d4e",
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "grade": "silver",
+          "previous": "gold",
+          "merge_pr": 42,
+          "failed_checks": [
+            "holdouts-on-staging"
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "review.verdict",
+    "name": "Review Verdict",
+    "path": "reviews/<pr>/<sha>.json",
+    "class": "snap, written once",
+    "schema": "P_VERDICT",
+    "writer": "Review Lead (`celestia review verdict`)",
+    "module": "story",
+    "when": "The reviewer finished one PR SHA (AD-21, D5).",
+    "readers": "The DM (inbox); the runner's grade.",
+    "requirements": "FR-9, FR-10, AD-21",
+    "examples": [
+      {
+        "title": "Send back",
+        "message": {
+          "id": "0199a6f0-0025-7000-8000-000000000025",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "review-lead",
+          "kind": "review.verdict",
+          "request_id": "review-lead:verdict:42:3f9a1c2b7d4e",
+          "story_id": "1-2",
+          "pr": 42,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "verdict": "send-back",
+          "review_url": "https://github.com/tannt/shop/pull/42#pullrequestreview-1000",
+          "findings": [
+            {
+              "n": 1,
+              "path": "src/auth/lock.py",
+              "line": 18,
+              "severity": "blocking",
+              "cites": "PRD FR-12 AC2",
+              "text": "The lock never ends; FR-12 AC2 says the User decides the unlock rule."
+            },
+            {
+              "n": 2,
+              "path": "src/auth/lock.py",
+              "line": 7,
+              "severity": "should-fix",
+              "cites": "architecture §4.3",
+              "text": "Keep the counter in the session store, not a new table."
+            }
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "CI or the App Validator has not passed at this SHA",
+        "Refuse",
+        "`CF304`"
+      ]
+    ]
+  },
+  {
+    "kind": "request.submitted",
+    "name": "Request Submitted",
+    "path": "requests.jsonl",
+    "class": "log",
+    "schema": "P_REQUEST_SUBMITTED",
+    "writer": "DM (`celestia request`, `celestia board status`)",
+    "module": "story",
+    "when": "The DM asked the runner for a privileged action (AD-16).",
+    "readers": "The runner; its loop replays a request with no outcome.",
+    "requirements": "AD-16, D14, D15",
+    "examples": [
+      {
+        "title": "Merge",
+        "message": {
+          "id": "0199a6f0-0400-7000-8000-000000000400",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "request.submitted",
+          "request_id": "delivery-manager:request:merge:42:3f9a1c2b7d4e",
+          "action": "merge",
+          "story_id": "1-2",
+          "pr": 42,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+        }
+      },
+      {
+        "title": "Lab create",
+        "message": {
+          "id": "0199a6f0-0027-7000-8000-000000000027",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "request.submitted",
+          "request_id": "delivery-manager:request:lab-create:epic-2",
+          "action": "lab-create",
+          "lab_id": "lab-2",
+          "work_unit": "epic-2",
+          "names": {
+            "lab": "Liyue",
+            "dev": "Keqing",
+            "validator": "Ganyu"
+          }
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "`lab-create` without `names`",
+        "Refuse",
+        "`CF101`"
+      ]
+    ]
+  },
+  {
+    "kind": "request.done",
+    "name": "Request Done",
+    "path": "requests.jsonl",
+    "class": "log",
+    "schema": "P_REQUEST_DONE",
+    "writer": "runner",
+    "module": "delivery",
+    "when": "The runner carried out a request.",
+    "readers": "The DM (inbox).",
+    "requirements": "AD-16",
+    "examples": [
+      {
+        "title": "Merged",
+        "message": {
+          "id": "0199a6f0-0028-7000-8000-000000000028",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "request.done",
+          "request_id": "runner:request-done:0199a6f0-0400-7000-8000-000000000400",
+          "request_ref": "0199a6f0-0400-7000-8000-000000000400",
+          "action": "merge",
+          "outcome": "PR 42 squash-merged to staging as 1-2: login lockout",
+          "outside_key": "merge:42:3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "request.refused",
+    "name": "Request Refused",
+    "path": "requests.jsonl",
+    "class": "log",
+    "schema": "P_REQUEST_REFUSED",
+    "writer": "runner",
+    "module": "delivery",
+    "when": "The runner refused a request; nothing was done.",
+    "readers": "The DM (inbox).",
+    "requirements": "AD-16",
+    "examples": [
+      {
+        "title": "Stale base",
+        "message": {
+          "id": "0199a6f0-0029-7000-8000-000000000029",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "request.refused",
+          "request_id": "runner:request-refused:0199a6f0-0400-7000-8000-000000000400",
+          "request_ref": "0199a6f0-0400-7000-8000-000000000400",
+          "action": "merge",
+          "code": "CF402",
+          "message": "staging moved since the grade; rebase, then validate, review and grade again"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "lab.created",
+    "name": "Lab Created",
+    "path": "labs.jsonl",
+    "class": "log",
+    "schema": "P_LAB_CREATED",
+    "writer": "runner, on the DM's `lab-create`",
+    "module": "delivery",
+    "when": "A Lab slot opened with the names the DM generated (D14).",
+    "readers": "Every Agent (display names); history keeps the names per slot.",
+    "requirements": "FR-37, AD-20, D14",
+    "examples": [
+      {
+        "title": "Lab 2 for epic-2",
+        "message": {
+          "id": "0199a6f0-002a-7000-8000-00000000002a",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "lab.created",
+          "request_id": "runner:lab-create:lab-2",
+          "lab_id": "lab-2",
+          "work_unit": "epic-2",
+          "term_set": "teyvat",
+          "lab_name": "Liyue",
+          "dev_name": "Keqing",
+          "validator_name": "Ganyu",
+          "port_base": 4200
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "A name was used before in the project",
+        "Refuse",
+        "`CF407`"
+      ]
+    ]
+  },
+  {
+    "kind": "lab.destroyed",
+    "name": "Lab Destroyed",
+    "path": "labs.jsonl",
+    "class": "log",
+    "schema": "P_LAB_DESTROYED",
+    "writer": "runner, on the DM's `lab-destroy`",
+    "module": "delivery",
+    "when": "A Lab slot closed; it held no active or parked Story.",
+    "readers": "Every Agent.",
+    "requirements": "FR-7, AD-20",
+    "examples": [
+      {
+        "title": "Lab 1 after epic-1",
+        "message": {
+          "id": "0199a6f0-002b-7000-8000-00000000002b",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "lab.destroyed",
+          "request_id": "runner:lab-destroy:lab-1",
+          "lab_id": "lab-1",
+          "work_unit": "epic-1"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ],
+      [
+        "The Lab still holds an active or parked Story",
+        "Refuse",
+        "`CF405`"
+      ]
+    ]
+  },
+  {
+    "kind": "wiki.proposed",
+    "name": "Wiki Proposed",
+    "path": "wiki-proposals/index.jsonl",
+    "class": "log",
+    "schema": "P_WIKI_PROPOSED",
+    "writer": "any Agent (`celestia wiki propose`)",
+    "module": "knowledge",
+    "when": "A Wiki Proposal file waits for the Librarian (FR-22).",
+    "readers": "The Operations Director at each wake.",
+    "requirements": "FR-22, FR-36",
+    "examples": [
+      {
+        "title": "DM proposal",
+        "message": {
+          "id": "0199a6f0-0600-7000-8000-000000000600",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "delivery-manager",
+          "kind": "wiki.proposed",
+          "request_id": "delivery-manager:wiki-propose:test-users",
+          "proposal_path": "wiki-proposals/test-users.md",
+          "topic": "test users",
+          "evidence": [
+            "https://github.com/tannt/shop/pull/42"
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "wiki.proposal-closed",
+    "name": "Wiki Proposal Closed",
+    "path": "wiki-proposals/index.jsonl",
+    "class": "log",
+    "schema": "P_WIKI_CLOSED",
+    "writer": "Librarian (`celestia wiki write`)",
+    "module": "knowledge",
+    "when": "The Librarian merged or declined a Wiki Proposal.",
+    "readers": "The proposer; the next Wiki publish (D17).",
+    "requirements": "FR-22, D17",
+    "examples": [
+      {
+        "title": "Merged",
+        "message": {
+          "id": "0199a6f0-002d-7000-8000-00000000002d",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "operations-director",
+          "kind": "wiki.proposal-closed",
+          "request_id": "operations-director:wiki-close:0199a6f0-0600-7000-8000-000000000600",
+          "proposal_id": "0199a6f0-0600-7000-8000-000000000600",
+          "result": "merged",
+          "page": "testing/test-users.md"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "health.digest",
+    "name": "Health Digest",
+    "path": "health.jsonl",
+    "class": "log",
+    "schema": "P_HEALTH",
+    "writer": "runner",
+    "module": "clocks",
+    "when": "The 15-minute health script ran (FR-27).",
+    "readers": "The DM (inbox, only on a problem).",
+    "requirements": "FR-27",
+    "examples": [
+      {
+        "title": "Stuck Lab",
+        "message": {
+          "id": "0199a6f0-002e-7000-8000-00000000002e",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "health.digest",
+          "request_id": "runner:health:2026-11-02T09:15",
+          "ok": false,
+          "problems": [
+            {
+              "check": "stale-claim",
+              "subject": "1-3",
+              "detail": "claimed 50 minutes ago; no building move"
+            }
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "guard.alert",
+    "name": "Guard Alert",
+    "path": "alerts.jsonl",
+    "class": "log",
+    "schema": "P_ALERT",
+    "writer": "runner, from a hook report",
+    "module": "observing",
+    "when": "A hook denied a call (AD-9, AD-10, D12).",
+    "readers": "The DM (holdout alerts); the Operations Director.",
+    "requirements": "AD-9, AD-10, D12",
+    "examples": [
+      {
+        "title": "Holdout read",
+        "message": {
+          "id": "0199a6f0-002f-7000-8000-00000000002f",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "guard.alert",
+          "request_id": "runner:alert:6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5:0003",
+          "rule": "holdout-read",
+          "agent_id": "lab-1-dev",
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "tool": "Bash",
+          "target": "cat"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "runner.sleep",
+    "name": "Runner Sleep",
+    "path": "runner/sleeps.jsonl",
+    "class": "log",
+    "schema": "P_SLEEP",
+    "writer": "runner",
+    "module": "sessions",
+    "when": "The runner saw a wall-clock gap over 60 seconds (AD-12).",
+    "readers": "Every runner clock skips the interval.",
+    "requirements": "AD-12",
+    "examples": [
+      {
+        "title": "Night sleep",
+        "message": {
+          "id": "0199a6f0-0030-7000-8000-000000000030",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "runner",
+          "kind": "runner.sleep",
+          "request_id": "runner:sleep:2026-11-01T23:10",
+          "from": "2026-11-01T23:10:00Z",
+          "to": "2026-11-02T07:02:00Z",
+          "seconds": 28320
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "—"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  }
+]

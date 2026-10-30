@@ -1,0 +1,16 @@
+[
+  {
+    "request": {
+      "path": "budget.json"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "path": "budget.json",
+        "text": "{\"day\": \"2026-11-02\", \"spent_usd\": 31.4, \"budget_usd\": 80}"
+      }
+    }
+  }
+]

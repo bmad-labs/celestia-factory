@@ -1,0 +1,4345 @@
+{
+  "openrpc": "1.3.2",
+  "info": {
+    "title": "Celestia Factory runner control socket",
+    "version": "2.0.0",
+    "description": "JSON-RPC 2.0 over the Unix socket ~/.celestia/<repo>/registry/runner.sock, one JSON object per line. agent.* methods are called by the celestia CLI from inside an Agent session; the caller is bound by the socket peer's process tree (AD-2, D20)."
+  },
+  "methods": [
+    {
+      "name": "agent.diary.add",
+      "summary": "Add one entry to your own Diary: a journal step, a decision with its reason, or a lesson.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "entry",
+          "required": true,
+          "schema": {
+            "enum": [
+              "journal",
+              "decision",
+              "lesson"
+            ]
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text",
+            "description": "The entry, in plain words"
+          }
+        },
+        {
+          "name": "reason",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Required for a decision"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        },
+        {
+          "name": "refs",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/refs"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "record_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.memory.add",
+      "summary": "Add a short lasting note to your Agent Memory; it loads at every session start.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "topic",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "One- to three-word topic"
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        },
+        {
+          "name": "evidence",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/refs",
+            "description": "Decision Record, issue or merged PR behind a lesson"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "record_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.memory.retire",
+      "summary": "Retire one of your own memory notes that no longer holds.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "retires",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/uuid7",
+            "description": "Record id of your memory.added note"
+          }
+        },
+        {
+          "name": "reason",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "record_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.handover.write",
+      "summary": "Write your Handover Note, or a state checkpoint when the runner asks for one. Your next session (or this one after a compaction) reads it first.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "scope",
+          "required": true,
+          "schema": {
+            "enum": [
+              "epic",
+              "story",
+              "checkpoint"
+            ],
+            "description": "checkpoint: your state before an active compaction (D23)"
+          }
+        },
+        {
+          "name": "work_unit",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/workUnit"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text",
+            "description": "Markdown with the FR-35 headings for your Role"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "record_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.final-save",
+      "summary": "Tell the runner your final save is written (Diary, Memory, Wiki). Call it last, after a shutdown notice.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "acknowledged": {
+                  "const": true
+                }
+              },
+              "required": [
+                "acknowledged"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.wiki.propose",
+      "summary": "File a Wiki Proposal for the Librarian: new knowledge for the Factory Wiki, with evidence for a lesson.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "slug",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$",
+            "description": "File name of the proposal"
+          }
+        },
+        {
+          "name": "topic",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text",
+            "description": "Markdown body of the proposal"
+          }
+        },
+        {
+          "name": "evidence",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/refs"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                },
+                "proposal_path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "record_id",
+                "proposal_path"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.wiki.write",
+      "summary": "Replace one Wiki page and log the change. Factory Wiki: the Librarian only. A Lab Wiki: that Lab's Agents and the Delivery Manager (shared, FR-22).",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "wiki",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^(factory|lab-[1-9][0-9]*)$",
+            "description": "factory, or a Lab id for a Lab Wiki"
+          }
+        },
+        {
+          "name": "page",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9/_-]*\\.md$",
+            "description": "Page path inside the wiki"
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text",
+            "description": "Full new page"
+          }
+        },
+        {
+          "name": "log_line",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "One line for log.md"
+          }
+        },
+        {
+          "name": "closes",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/uuid7"
+            },
+            "description": "Wiki Proposal record ids"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.channel.create",
+      "summary": "Open a group Channel with its members; you become its owner.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "channel",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/channelName"
+          }
+        },
+        {
+          "name": "visibility",
+          "required": true,
+          "schema": {
+            "enum": [
+              "public",
+              "private"
+            ]
+          }
+        },
+        {
+          "name": "members",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/agentId"
+            },
+            "minItems": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "record_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.channel.add-member",
+      "summary": "Add a member to a Channel you own, or join a public Channel yourself.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "channel",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/channelName"
+          }
+        },
+        {
+          "name": "member",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/agentId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "record_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.channel.post",
+      "summary": "Post a message to a Channel you belong to. Point to files with refs; never paste file content.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "channel",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/channelName"
+          }
+        },
+        {
+          "name": "to",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/agentId"
+            },
+            "minItems": 1
+          }
+        },
+        {
+          "name": "topic",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        },
+        {
+          "name": "refs",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/refs"
+          }
+        },
+        {
+          "name": "reply_to",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/uuid7"
+          }
+        },
+        {
+          "name": "status",
+          "required": false,
+          "schema": {
+            "enum": [
+              "open",
+              "answered",
+              "closed"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                },
+                "delivered_to": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/agentId"
+                  }
+                }
+              },
+              "required": [
+                "record_id",
+                "delivered_to"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.inbox",
+      "summary": "Take the work and notices waiting for you. Call it after every '[factory-wake]' doorbell.",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "$ref": "#/components/schemas/uuid7"
+                      },
+                      "time": {
+                        "$ref": "#/components/schemas/date"
+                      },
+                      "item": {
+                        "type": "string"
+                      },
+                      "ref": {
+                        "type": "string"
+                      },
+                      "summary": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "time",
+                      "item",
+                      "ref",
+                      "summary"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.contacts.set",
+      "summary": "Delivery Manager only: replace whom each Agent may message with SendMessage.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "contacts",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/components/schemas/agentId"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/agentId"
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.help-request.open",
+      "summary": "Ask for help at your first ladder step. Say what is blocked, what you tried, where you looked, options and your pick.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        },
+        {
+          "name": "blocked",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        },
+        {
+          "name": "tried",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        },
+        {
+          "name": "looked",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "description": "Where you looked and what you found"
+          }
+        },
+        {
+          "name": "options",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        {
+          "name": "recommendation",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "help_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                },
+                "step": {
+                  "$ref": "#/components/schemas/HelpStep"
+                },
+                "helpers": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/agentId"
+                  }
+                }
+              },
+              "required": [
+                "help_id",
+                "step",
+                "helpers"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.help-request.reply",
+      "summary": "Answer a Help Request you were asked, or say you are on it and how many minutes you need. Never stay silent.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "help_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/uuid7"
+          }
+        },
+        {
+          "name": "reply",
+          "required": true,
+          "schema": {
+            "enum": [
+              "answer",
+              "wait"
+            ]
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        },
+        {
+          "name": "wait_minutes",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "record_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.help-request.move-up",
+      "summary": "Move your own Help Request up a step now, because the helper said it cannot help.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "help_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/uuid7"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "moved_to": {
+                  "$ref": "#/components/schemas/HelpStep"
+                },
+                "next_help_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "moved_to",
+                "next_help_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.escalation.open",
+      "summary": "Ask the User one question as a GitHub issue assigned to them, with options, your pick and a default; or close one you opened.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "escalation_kind",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/EscalationKind"
+          }
+        },
+        {
+          "name": "question",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        {
+          "name": "context",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/text",
+            "description": "Short; quote the code inline (FR-20)"
+          }
+        },
+        {
+          "name": "options",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 2
+          }
+        },
+        {
+          "name": "recommendation",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "default",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "default_safe",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "deadline_hours",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "description": "Default 24"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        },
+        {
+          "name": "pr",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/prNumber"
+          }
+        },
+        {
+          "name": "sha",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/sha"
+          }
+        },
+        {
+          "name": "help_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/uuid7"
+          }
+        },
+        {
+          "name": "close",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/uuid7",
+            "description": "The Escalation to close"
+          }
+        },
+        {
+          "name": "outcome",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "escalation_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                },
+                "issue": {
+                  "$ref": "#/components/schemas/issueNumber"
+                },
+                "url": {
+                  "$ref": "#/components/schemas/url"
+                },
+                "deadline": {
+                  "$ref": "#/components/schemas/date"
+                }
+              },
+              "required": [
+                "escalation_id",
+                "issue",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.decision.record",
+      "summary": "Record what the User said, word for word, as a Decision Record; a copy is posted where the User can correct it.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "enum": [
+              "split",
+              "new-epic",
+              "silver-pr",
+              "escalation",
+              "blueprint-reading"
+            ]
+          }
+        },
+        {
+          "name": "question",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "user_words",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "where",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Link, or session id + turn"
+          }
+        },
+        {
+          "name": "escalation_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/uuid7"
+          }
+        },
+        {
+          "name": "pr",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/prNumber"
+          }
+        },
+        {
+          "name": "sha",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/sha"
+          }
+        },
+        {
+          "name": "work_unit",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/workUnit"
+          }
+        },
+        {
+          "name": "post_on",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "Issue or PR URL for the copy; default: the Escalation issue or the PR"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "decision_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                },
+                "copy_url": {
+                  "$ref": "#/components/schemas/url"
+                }
+              },
+              "required": [
+                "decision_id",
+                "copy_url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.run.set",
+      "summary": "Move a Story to the run state you own (canon Status transitions).",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        },
+        {
+          "name": "to",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/RunState"
+          }
+        },
+        {
+          "name": "lab_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/labId",
+            "description": "Required for claimed"
+          }
+        },
+        {
+          "name": "pr",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/prNumber"
+          }
+        },
+        {
+          "name": "sha",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/sha"
+          }
+        },
+        {
+          "name": "reason",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                },
+                "from": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RunState"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "to": {
+                  "$ref": "#/components/schemas/RunState"
+                }
+              },
+              "required": [
+                "record_id",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.holdout.result",
+      "summary": "App Validator only: record one Holdout Scenario result by id. Never write scenario text anywhere.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "target",
+          "required": true,
+          "schema": {
+            "enum": [
+              "story",
+              "staging"
+            ]
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        },
+        {
+          "name": "scenario_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        {
+          "name": "sha",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/sha"
+          }
+        },
+        {
+          "name": "result",
+          "required": true,
+          "schema": {
+            "enum": [
+              "pass",
+              "fail"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "record_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.review.verdict",
+      "summary": "Review Lead only: approve or send back one PR SHA. Posts one GitHub review, one inline comment per finding, and records the verdict.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        },
+        {
+          "name": "pr",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/prNumber"
+          }
+        },
+        {
+          "name": "sha",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/sha"
+          }
+        },
+        {
+          "name": "verdict",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        {
+          "name": "summary",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Short overall message: verdict and finding count"
+          }
+        },
+        {
+          "name": "findings",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "severity": {
+                  "enum": [
+                    "blocking",
+                    "should-fix",
+                    "suggestion"
+                  ]
+                },
+                "cites": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Blueprint section, Story criterion or failed scenario id"
+                },
+                "text": {
+                  "$ref": "#/components/schemas/text"
+                }
+              },
+              "required": [
+                "severity",
+                "cites",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "verdict_path": {
+                  "type": "string"
+                },
+                "review_url": {
+                  "$ref": "#/components/schemas/url"
+                }
+              },
+              "required": [
+                "verdict_path",
+                "review_url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.worktree.list",
+      "summary": "Shared Agents: list every Lab worktree, with its Story, branch, HEAD and whether it has uncommitted work. Read them; never write them.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "lab_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/labId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "worktrees": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string"
+                      },
+                      "owner": {
+                        "$ref": "#/components/schemas/agentId"
+                      },
+                      "lab_id": {
+                        "$ref": "#/components/schemas/labId"
+                      },
+                      "story_id": {
+                        "$ref": "#/components/schemas/storyId"
+                      },
+                      "branch": {
+                        "type": "string"
+                      },
+                      "head": {
+                        "$ref": "#/components/schemas/sha"
+                      },
+                      "dirty": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "owner",
+                      "branch",
+                      "head",
+                      "dirty"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "worktrees"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.board.status",
+      "summary": "Delivery Manager only: set one Story's status column on the Progress Board. The runner writes it.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        },
+        {
+          "name": "board_status",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "request_record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                },
+                "state": {
+                  "enum": [
+                    "accepted",
+                    "done",
+                    "refused"
+                  ]
+                },
+                "outcome": {
+                  "type": "string",
+                  "description": "Set when done"
+                },
+                "code": {
+                  "$ref": "#/components/schemas/errorCode"
+                }
+              },
+              "required": [
+                "request_record_id",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.request",
+      "summary": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. The runner checks every precondition; the outcome comes to your inbox.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "action",
+          "required": true,
+          "schema": {
+            "enum": [
+              "merge",
+              "grade",
+              "sync-staging",
+              "lab-create",
+              "lab-destroy"
+            ]
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        },
+        {
+          "name": "pr",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/prNumber"
+          }
+        },
+        {
+          "name": "sha",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/sha"
+          }
+        },
+        {
+          "name": "lab_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/labId"
+          }
+        },
+        {
+          "name": "work_unit",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/workUnit"
+          }
+        },
+        {
+          "name": "names",
+          "required": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "lab": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dev": {
+                "type": "string",
+                "minLength": 1
+              },
+              "validator": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "lab",
+              "dev",
+              "validator"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "request_record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                },
+                "state": {
+                  "enum": [
+                    "accepted",
+                    "done",
+                    "refused"
+                  ]
+                },
+                "outcome": {
+                  "type": "string",
+                  "description": "Set when done"
+                },
+                "code": {
+                  "$ref": "#/components/schemas/errorCode"
+                }
+              },
+              "required": [
+                "request_record_id",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.push",
+      "summary": "Push your own worktree branch to GitHub with the Factory identity.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "branch",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Your own branch"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "branch": {
+                  "type": "string"
+                },
+                "sha": {
+                  "$ref": "#/components/schemas/sha"
+                }
+              },
+              "required": [
+                "branch",
+                "sha"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.pr.open",
+      "summary": "Open a pull request of your PR kind. The body starts with a plain summary; detail below.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "kind",
+          "required": true,
+          "schema": {
+            "enum": [
+              "story",
+              "plan",
+              "retro",
+              "blueprint",
+              "proposal",
+              "setup"
+            ]
+          }
+        },
+        {
+          "name": "branch",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "title",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        {
+          "name": "summary",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "Plain words, read in 30 seconds"
+          }
+        },
+        {
+          "name": "body",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text",
+            "description": "What was built, what was decided and why"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "pr": {
+                  "$ref": "#/components/schemas/prNumber"
+                },
+                "url": {
+                  "$ref": "#/components/schemas/url"
+                },
+                "base": {
+                  "enum": [
+                    "staging",
+                    "main"
+                  ]
+                }
+              },
+              "required": [
+                "pr",
+                "url",
+                "base"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.comment",
+      "summary": "Comment on a PR or issue, or reply in a review thread. One point per comment.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "target",
+          "required": true,
+          "schema": {
+            "enum": [
+              "pr",
+              "issue"
+            ]
+          }
+        },
+        {
+          "name": "number",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        },
+        {
+          "name": "in_reply_to",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Review comment id to reply to (PR threads)"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "comment_id": {
+                  "type": "integer"
+                },
+                "url": {
+                  "$ref": "#/components/schemas/url"
+                }
+              },
+              "required": [
+                "comment_id",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.issue.open",
+      "summary": "Open a GitHub issue: a Story issue, a lasting decision, or (DM only) a Release report assigned to the User.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "title",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        {
+          "name": "body",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        },
+        {
+          "name": "labels",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "name": "assign_user",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "description": "Only the DM, Review Lead and Operations Director"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "issue": {
+                  "$ref": "#/components/schemas/issueNumber"
+                },
+                "url": {
+                  "$ref": "#/components/schemas/url"
+                }
+              },
+              "required": [
+                "issue",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.records.tail",
+      "summary": "Read the last records of one record file.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "record",
+          "required": true,
+          "schema": {
+            "enum": [
+              "diary",
+              "memory",
+              "handover",
+              "sessions",
+              "inbox",
+              "channel",
+              "help",
+              "escalations",
+              "decisions",
+              "run-state",
+              "holdouts",
+              "staging-holdouts",
+              "cost",
+              "grades",
+              "readiness",
+              "requests",
+              "labs",
+              "wiki-proposals",
+              "health",
+              "alerts",
+              "sleeps"
+            ]
+          }
+        },
+        {
+          "name": "agent_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/agentId",
+            "description": "diary, memory, handover, sessions, inbox"
+          }
+        },
+        {
+          "name": "channel",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/channelName",
+            "description": "channel"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId",
+            "description": "run-state, holdouts, cost, grades"
+          }
+        },
+        {
+          "name": "n",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "records": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "Records as written (02-factory-records)"
+                  }
+                }
+              },
+              "required": [
+                "records"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.records.search",
+      "summary": "Search one record file for text, newest first.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "record",
+          "required": true,
+          "schema": {
+            "enum": [
+              "diary",
+              "memory",
+              "handover",
+              "sessions",
+              "inbox",
+              "channel",
+              "help",
+              "escalations",
+              "decisions",
+              "run-state",
+              "holdouts",
+              "staging-holdouts",
+              "cost",
+              "grades",
+              "readiness",
+              "requests",
+              "labs",
+              "wiki-proposals",
+              "health",
+              "alerts",
+              "sleeps"
+            ]
+          }
+        },
+        {
+          "name": "agent_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/agentId",
+            "description": "diary, memory, handover, sessions, inbox"
+          }
+        },
+        {
+          "name": "channel",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/channelName",
+            "description": "channel"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId",
+            "description": "run-state, holdouts, cost, grades"
+          }
+        },
+        {
+          "name": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "records": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "Records as written (02-factory-records)"
+                  }
+                }
+              },
+              "required": [
+                "records"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.records.show",
+      "summary": "Show one record by id, or one snapshot file (contacts.json, control.json, budget.json, worktrees.json, a review verdict, a Wiki page).",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "record",
+          "required": false,
+          "schema": {
+            "enum": [
+              "diary",
+              "memory",
+              "handover",
+              "sessions",
+              "inbox",
+              "channel",
+              "help",
+              "escalations",
+              "decisions",
+              "run-state",
+              "holdouts",
+              "staging-holdouts",
+              "cost",
+              "grades",
+              "readiness",
+              "requests",
+              "labs",
+              "wiki-proposals",
+              "health",
+              "alerts",
+              "sleeps"
+            ]
+          }
+        },
+        {
+          "name": "id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/uuid7"
+          }
+        },
+        {
+          "name": "path",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Snapshot path inside .factory/"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record": {
+                  "type": "object"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "agent.session-log",
+      "summary": "Operations Director only: cut an Agent's Claude Code transcript to one Story (or one session) into slice files you then read in chunks.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "agent_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/agentId"
+          }
+        },
+        {
+          "name": "session_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/sessionId"
+          }
+        },
+        {
+          "name": "story_id",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/storyId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "slices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "session_id": {
+                        "$ref": "#/components/schemas/sessionId"
+                      },
+                      "path": {
+                        "type": "string",
+                        "description": "Slice file in your worktree's .slices/"
+                      },
+                      "entries": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "compacted": {
+                        "type": "boolean",
+                        "description": "The slice crosses a compaction; the summary is kept"
+                      }
+                    },
+                    "required": [
+                      "session_id",
+                      "path",
+                      "entries",
+                      "compacted"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "slices"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "control.start",
+      "summary": "Start the Factory on a Blueprint, or resume a stopped one.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "blueprint_path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Initiative folder with intent, PRD, architecture, technical design"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "running",
+                    "paused",
+                    "stopped"
+                  ]
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "Plain words for the User"
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "agent_id": {
+                        "$ref": "#/components/schemas/agentId"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "idle",
+                          "busy",
+                          "waiting",
+                          "blocked",
+                          "down"
+                        ]
+                      },
+                      "hold": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "agent_id",
+                      "display_name",
+                      "status",
+                      "hold"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "budget_used": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Share of today's budget, 0 to 1"
+                },
+                "open_escalations": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "state",
+                "summary",
+                "agents",
+                "budget_used",
+                "open_escalations"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "control.status",
+      "summary": "Plain-words status: state, Agents, budget, open Escalations.",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "running",
+                    "paused",
+                    "stopped"
+                  ]
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "Plain words for the User"
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "agent_id": {
+                        "$ref": "#/components/schemas/agentId"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "idle",
+                          "busy",
+                          "waiting",
+                          "blocked",
+                          "down"
+                        ]
+                      },
+                      "hold": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "agent_id",
+                      "display_name",
+                      "status",
+                      "hold"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "budget_used": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Share of today's budget, 0 to 1"
+                },
+                "open_escalations": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "state",
+                "summary",
+                "agents",
+                "budget_used",
+                "open_escalations"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "control.pause",
+      "summary": "Pause: running steps finish, no new Story starts.",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "running",
+                    "paused",
+                    "stopped"
+                  ]
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "Plain words for the User"
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "agent_id": {
+                        "$ref": "#/components/schemas/agentId"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "idle",
+                          "busy",
+                          "waiting",
+                          "blocked",
+                          "down"
+                        ]
+                      },
+                      "hold": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "agent_id",
+                      "display_name",
+                      "status",
+                      "hold"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "budget_used": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Share of today's budget, 0 to 1"
+                },
+                "open_escalations": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "state",
+                "summary",
+                "agents",
+                "budget_used",
+                "open_escalations"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "control.resume",
+      "summary": "Resume from the last saved state.",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "running",
+                    "paused",
+                    "stopped"
+                  ]
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "Plain words for the User"
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "agent_id": {
+                        "$ref": "#/components/schemas/agentId"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "idle",
+                          "busy",
+                          "waiting",
+                          "blocked",
+                          "down"
+                        ]
+                      },
+                      "hold": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "agent_id",
+                      "display_name",
+                      "status",
+                      "hold"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "budget_used": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Share of today's budget, 0 to 1"
+                },
+                "open_escalations": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "state",
+                "summary",
+                "agents",
+                "budget_used",
+                "open_escalations"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "control.stop",
+      "summary": "Stop every session in shutdown order, after each final save.",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "running",
+                    "paused",
+                    "stopped"
+                  ]
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "Plain words for the User"
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "agent_id": {
+                        "$ref": "#/components/schemas/agentId"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "idle",
+                          "busy",
+                          "waiting",
+                          "blocked",
+                          "down"
+                        ]
+                      },
+                      "hold": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "agent_id",
+                      "display_name",
+                      "status",
+                      "hold"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "budget_used": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Share of today's budget, 0 to 1"
+                },
+                "open_escalations": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "state",
+                "summary",
+                "agents",
+                "budget_used",
+                "open_escalations"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "control.hold",
+      "summary": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "agent_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/agentId"
+          }
+        },
+        {
+          "name": "hold",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "running",
+                    "paused",
+                    "stopped"
+                  ]
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "Plain words for the User"
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "agent_id": {
+                        "$ref": "#/components/schemas/agentId"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "idle",
+                          "busy",
+                          "waiting",
+                          "blocked",
+                          "down"
+                        ]
+                      },
+                      "hold": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "agent_id",
+                      "display_name",
+                      "status",
+                      "hold"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "budget_used": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Share of today's budget, 0 to 1"
+                },
+                "open_escalations": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "state",
+                "summary",
+                "agents",
+                "budget_used",
+                "open_escalations"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "hook.session-start",
+      "summary": "A session started, resumed or compacted. The runner checks the marker and pid, and saves the messaging socket.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/sessionId",
+            "description": "Claude Code session id from the hook input"
+          }
+        },
+        {
+          "name": "pid",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "source",
+          "required": true,
+          "schema": {
+            "enum": [
+              "startup",
+              "resume",
+              "clear",
+              "compact"
+            ]
+          }
+        },
+        {
+          "name": "marker",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "FACTORY_SETTINGS_MARKER from the env"
+          }
+        },
+        {
+          "name": "messaging_socket",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "cwd",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "decision": {
+                  "enum": [
+                    "allow",
+                    "deny"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "decision"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "hook.message-sent",
+      "summary": "A SendMessage was delivered; the runner records it in the dm Channel.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/sessionId",
+            "description": "Claude Code session id from the hook input"
+          }
+        },
+        {
+          "name": "to",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Recipient as given to SendMessage"
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "hook.alert",
+      "summary": "A guard denied a tool call; the runner records a guard.alert.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/sessionId",
+            "description": "Claude Code session id from the hook input"
+          }
+        },
+        {
+          "name": "rule",
+          "required": true,
+          "schema": {
+            "enum": [
+              "protected-path",
+              "holdout-read",
+              "gh-write",
+              "not-factory-session"
+            ]
+          }
+        },
+        {
+          "name": "tool",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "target",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Path, or the first word of the command"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "hook.stop",
+      "summary": "A Dev Agent turn ended; the runner reads the Lab run result from the worktree.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/sessionId",
+            "description": "Claude Code session id from the hook input"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "hook.pre-compact",
+      "summary": "A compaction starts; the runner counts it for the restart limits.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/sessionId",
+            "description": "Claude Code session id from the hook input"
+          }
+        },
+        {
+          "name": "trigger",
+          "required": true,
+          "schema": {
+            "enum": [
+              "auto",
+              "manual"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "hook.stop-failure",
+      "summary": "A turn failed. On rate_limit the runner pauses all Agents until resets_at; it is never a crash.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/sessionId",
+            "description": "Claude Code session id from the hook input"
+          }
+        },
+        {
+          "name": "error",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "StopFailure matcher value, e.g. rate_limit"
+          }
+        },
+        {
+          "name": "resets_at",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/date"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  ],
+  "components": {
+    "schemas": {
+      "uuid7": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+        "description": "UUIDv7, lower-case hex; sorts by time"
+      },
+      "date": {
+        "type": "string",
+        "format": "date-time",
+        "description": "ISO-8601 UTC"
+      },
+      "agentId": {
+        "type": "string",
+        "pattern": "^(po|architect|delivery-manager|review-lead|operations-director|lab-[1-9][0-9]*-(dev|validator))$",
+        "description": "Fixed Agent id (AD-2). Never a display name"
+      },
+      "writerId": {
+        "type": "string",
+        "pattern": "^(runner|po|architect|delivery-manager|review-lead|operations-director|lab-[1-9][0-9]*-(dev|validator))$",
+        "description": "Who wrote a record: the caller's fixed Agent id, bound by its process tree (AD-2), or runner"
+      },
+      "labId": {
+        "type": "string",
+        "pattern": "^lab-[1-9][0-9]*$",
+        "description": "Lab slot id, never reused in a project"
+      },
+      "storyId": {
+        "type": "string",
+        "pattern": "^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$",
+        "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6)"
+      },
+      "workUnit": {
+        "type": "string",
+        "pattern": "^(epic-[1-9][0-9]*|spec-[a-z0-9][a-z0-9-]*)$",
+        "description": "Work unit id: epic-<N> or spec-<slug> (the Factory's Epic)"
+      },
+      "sha": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$",
+        "description": "Full git commit SHA"
+      },
+      "requestId": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9:._/-]+$",
+        "description": "Idempotency key of a write, unique per writer (AD-5)"
+      },
+      "sessionId": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "description": "Claude Code session id"
+      },
+      "channelName": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]*$",
+        "description": "Channel name: general, interviews, lab-<n>-general, dm-<id-a>-<id-b> (ids sorted). File: .factory/channels/<name>.jsonl, or labs/lab-<n>/channels/ for a Lab channel (D24)"
+      },
+      "prNumber": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "GitHub pull request number"
+      },
+      "issueNumber": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "GitHub issue number"
+      },
+      "url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "refs": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Paths or links, only when the entry is about a file; file content is never pasted"
+      },
+      "usd": {
+        "type": "number",
+        "minimum": 0,
+        "description": "List-price USD (AD-13)"
+      },
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20000
+      },
+      "Role": {
+        "enum": [
+          "po",
+          "architect",
+          "delivery-manager",
+          "review-lead",
+          "operations-director",
+          "dev",
+          "validator"
+        ],
+        "description": "Agent Role"
+      },
+      "RunState": {
+        "enum": [
+          "claimed",
+          "building",
+          "validating",
+          "reviewing",
+          "grading",
+          "parked",
+          "merging",
+          "merged"
+        ],
+        "description": "Story run state; moves only as the canon table says"
+      },
+      "StoryStatus": {
+        "enum": [
+          "draft",
+          "ready-for-dev",
+          "in-progress",
+          "in-review",
+          "blocked",
+          "done"
+        ],
+        "description": "BMAD 6.12.4 story spec status"
+      },
+      "HelpStatus": {
+        "enum": [
+          "open",
+          "answered",
+          "moved-up"
+        ],
+        "description": "Help Request status"
+      },
+      "HelpStep": {
+        "enum": [
+          "lab",
+          "delivery-manager",
+          "higher"
+        ],
+        "description": "Help ladder step"
+      },
+      "EscalationStatus": {
+        "enum": [
+          "open",
+          "answered",
+          "default-used",
+          "closed"
+        ],
+        "description": "Escalation status"
+      },
+      "EscalationKind": {
+        "enum": [
+          "decision",
+          "rescue",
+          "silver-review"
+        ],
+        "description": "Why the User is asked"
+      },
+      "Grade": {
+        "enum": [
+          "gold",
+          "silver",
+          "bronze"
+        ],
+        "description": "PR Grade or Readiness Grade"
+      },
+      "Verdict": {
+        "enum": [
+          "approve",
+          "send-back"
+        ],
+        "description": "Review Lead verdict"
+      },
+      "EndReason": {
+        "enum": [
+          "epic-restart",
+          "story-end",
+          "runtime-update",
+          "signal-restart",
+          "window-closed",
+          "crash",
+          "lab-destroyed",
+          "stop"
+        ],
+        "description": "Why a session ended (AD-1)"
+      },
+      "StoryKind": {
+        "enum": [
+          "feature",
+          "fix",
+          "setup"
+        ],
+        "description": "Story kind (AD-6)"
+      },
+      "Flow": {
+        "enum": [
+          "quick",
+          "project"
+        ],
+        "description": "BMAD flow of a work unit"
+      },
+      "RequestAction": {
+        "enum": [
+          "merge",
+          "grade",
+          "sync-staging",
+          "lab-create",
+          "lab-destroy",
+          "board-status"
+        ],
+        "description": "Privileged action the DM asks the runner for (AD-16, D15)"
+      },
+      "ResponseStatus": {
+        "enum": [
+          "ok",
+          "invalid",
+          "refused",
+          "failed"
+        ],
+        "description": "Outcome class of a call"
+      },
+      "errorCode": {
+        "type": "string",
+        "pattern": "^CF[0-9]{3}$",
+        "description": "Factory code (01-project-structure/error-codes.md)"
+      }
+    }
+  }
+}

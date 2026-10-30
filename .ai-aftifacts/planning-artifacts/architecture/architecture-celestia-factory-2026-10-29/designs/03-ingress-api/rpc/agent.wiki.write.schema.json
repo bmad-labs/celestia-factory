@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.wiki.write.schema.json",
+  "title": "agent.wiki.write — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          },
+          "wiki": {
+            "type": "string",
+            "pattern": "^(factory|lab-[1-9][0-9]*)$",
+            "description": "factory, or a Lab id for a Lab Wiki"
+          },
+          "page": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9/_-]*\\.md$",
+            "description": "Page path inside the wiki"
+          },
+          "text": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text",
+            "description": "Full new page"
+          },
+          "log_line": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "One line for log.md"
+          },
+          "closes": {
+            "type": "array",
+            "items": {
+              "$ref": "../../06-data-modeling/_common.schema.json#/$defs/uuid7"
+            },
+            "description": "Wiki Proposal record ids"
+          }
+        },
+        "required": [
+          "request_id",
+          "wiki",
+          "page",
+          "text",
+          "log_line"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF201",
+                    "CF103",
+                    "CF301"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

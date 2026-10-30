@@ -1,0 +1,112 @@
+# `agent.review.verdict`
+
+| Item | Value |
+| --- | --- |
+| Method | `agent.review.verdict` |
+| Command | `celestia review verdict` (JSON on stdin; `celestia review verdict --help` prints this contract) |
+| Description | Review Lead only: approve or send back one PR SHA. Posts one GitHub review, one inline comment per finding, and records the verdict. |
+| Group | story |
+| Called by | `review-lead` |
+| Handled by | `story` · `StoryController` → `SubmitVerdictUseCase` |
+| Protocol file | [`openrpc.json`](openrpc.json) `agent.review.verdict` |
+| Schema | [`agent.review.verdict.schema.json`](agent.review.verdict.schema.json) |
+| Requirements | FR-9, FR-10, AD-21, D5 |
+
+## Request
+
+| Field | | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `request_id` |  | string (requestId) | Yes | Idempotency key you choose, unique per call. Retry with the same key after a cut call |
+| `story_id` |  | string (storyId) | Yes | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
+| `pr` |  | integer (prNumber) | Yes | GitHub pull request number |
+| `sha` |  | string (sha) | Yes | Full git commit SHA |
+| `verdict` |  | string | Yes | Review Lead verdict. Values: `approve`, `send-back` |
+| `summary` |  | string | Yes | Short overall message: verdict and finding count |
+| `findings` |  | array of object | Yes |  |
+|  | `path` | string | No |  |
+|  | `line` | integer | No |  |
+|  | `severity` | string | Yes | Values: `blocking`, `should-fix`, `suggestion` |
+|  | `cites` | string | Yes | Blueprint section, Story criterion or failed scenario id |
+|  | `text` | string (text) | Yes |  |
+
+## Result
+
+Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `verdict_path` | string | Yes |  |
+| `review_url` | string (url) | Yes |  |
+
+## Errors
+
+In the order the handler checks them.
+
+| Status | Code | Name | When |
+| --- | --- | --- | --- |
+| refused | CF207 | `SESSION_NOT_FACTORY` | The caller is not inside a session the runner started |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema |
+| invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
+| refused | CF201 | `ROLE_NOT_ALLOWED` | Not the Review Lead |
+| refused | CF304 | `REVIEW_NOT_READY` | CI or the App Validator has not passed at this SHA |
+| failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer |
+| failed | CF502 | `GITHUB_REJECTED` | GitHub refused |
+| failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |
+
+## Examples
+
+### Send back
+
+**Command**
+
+```sh
+celestia review verdict <<'JSON'
+{"request_id": "review-lead:verdict:42:3f9a1c2b7d4e", "story_id": "1-2", "pr": 42, "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "verdict": "send-back", "summary": "Send back: 2 findings.", "findings": [{"path": "src/auth/lock.py", "line": 18, "severity": "blocking", "cites": "PRD FR-12 AC2", "text": "The lock never ends; FR-12 AC2 says the User decides the unlock rule."}]}
+JSON
+```
+
+**On the socket**
+
+```json
+{"jsonrpc": "2.0", "id": 7, "method": "agent.review.verdict", "params": {"request_id": "review-lead:verdict:42:3f9a1c2b7d4e", "story_id": "1-2", "pr": 42, "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "verdict": "send-back", "summary": "Send back: 2 findings.", "findings": [{"path": "src/auth/lock.py", "line": 18, "severity": "blocking", "cites": "PRD FR-12 AC2", "text": "The lock never ends; FR-12 AC2 says the User decides the unlock rule."}]}}
+```
+
+**Result** (stdout, and the JSON-RPC `result`)
+
+```json
+{
+  "status": "ok",
+  "code": "CF000",
+  "message": "Done",
+  "data": {
+    "verdict_path": "reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json",
+    "review_url": "https://github.com/tannt/shop/pull/42#pullrequestreview-1000"
+  }
+}
+```
+
+### Too early
+
+**Command**
+
+```sh
+celestia review verdict <<'JSON'
+{"request_id": "review-lead:verdict:42:8c1d", "story_id": "1-2", "pr": 42, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "verdict": "approve", "summary": "Approve.", "findings": []}
+JSON
+```
+
+**On the socket**
+
+```json
+{"jsonrpc": "2.0", "id": 7, "method": "agent.review.verdict", "params": {"request_id": "review-lead:verdict:42:8c1d", "story_id": "1-2", "pr": 42, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "verdict": "approve", "summary": "Approve.", "findings": []}}
+```
+
+**Result** (stdout, and the JSON-RPC `result`)
+
+```json
+{
+  "status": "refused",
+  "code": "CF304",
+  "message": "CI and the App Validator have not passed at this SHA"
+}
+```

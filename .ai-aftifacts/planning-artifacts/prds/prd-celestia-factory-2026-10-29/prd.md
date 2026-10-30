@@ -386,6 +386,7 @@ Each Lab and the Factory have a Wiki with an index, an append-only log, and topi
 - A lesson is promoted only with evidence: a Decision Record, an issue the User filed, or a merged PR that passed all checks.
 - The Factory Wiki holds memory of the whole Factory: decisions across Labs, lessons, Operations Director findings.
 - A Lab keeps its Wiki across the Stories it builds; Lab Wikis feed the Factory Wiki.
+- The Factory Wiki is shared knowledge of the product repo: the Factory publishes it to the Staging Branch, so it reaches `main` with each Release (User, 2026-10-30; spine AD-4). Lab Wikis are not published.
 
 #### FR-36: Final save before every shutdown or restart
 Before any Agent session ends — a restart at an Epic boundary (FR-35), a pause (FR-2), the end of a Story run, or the end of a daily run — the Agent saves what it learned one last time.
@@ -461,7 +462,7 @@ The PO Agent and Architect Agent can open a Blueprint Change PR when the Bluepri
 - Daily Operations Director review, interviews, Proposals, Blueprint Change PRs (FR-23 – FR-26).
 
 ### 6.2 Out of Scope for MVP
-- Hardening that makes the MVP much harder (User, 2026-10-30). The v1 MVP favors a runnable Factory the User can experiment with first. The OS sandbox, separate bot and gate GitHub identities, branch rulesets, broker identity binding, forged-wake and contact blocking, and the holdout overlap check are post-MVP. The architecture spine lists them under "MVP scope" and "Post-MVP hardening".
+- Hardening that makes the MVP much harder (User, 2026-10-30). The v1 MVP favors a runnable Factory the User can experiment with first. The OS sandbox, separate bot and gate GitHub identities, branch rulesets, the sandbox exception for the runner socket, forged-wake and contact blocking, and the holdout overlap check are post-MVP. The architecture spine lists them under "MVP scope" and "Post-MVP hardening".
 - Optional merge to `main` and production deploy (FR-38): post-MVP.
 - More than two Labs at once: added after the first Feature passes the User's test, up to the User's maximum (default 5).
 - Support for harnesses other than Claude Code (e.g. Codex): v2.

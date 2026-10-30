@@ -1,0 +1,56 @@
+# Calls — macOS host
+
+Ports: `KeychainApi`, `PowerApi`, `ProcessTreeApi`, and the launchd and login-env helpers, all in
+`shared/api/impl/macos_*`. Only the runner app and the `celestia` CLI call them.
+
+## launchd (runner under `KeepAlive`, AD-1)
+
+`celestia start` writes `~/Library/LaunchAgents/dev.celestia.<repo>.runner.plist` and runs
+`launchctl bootstrap gui/<uid> <plist>`; `celestia stop` sends `control.stop`, then `launchctl bootout`.
+
+| Key | Value |
+| --- | --- |
+| `Label` | `dev.celestia.<repo>.runner` |
+| `ProgramArguments` | `uv run --no-project <runtime>/celestia/apps/runner_app.py --home ~/.celestia/<repo>` |
+| `KeepAlive` | `true` |
+| `RunAtLoad` | `true` |
+| `StandardOutPath`, `StandardErrorPath` | `~/.celestia/<repo>/logs/runner.{out,err}.log` |
+| `EnvironmentVariables` | `PATH` with `uv` only; the full login env is captured at start (below) |
+
+## iTerm2 view (D26)
+
+| Item | Value |
+| --- | --- |
+| Caller | the `celestia` CLI (`start`, `open`), in the User's own session; never the runner (a launchd agent should not drive the GUI) |
+| Command | `osascript -e 'tell application "iTerm2" to create window with default profile command "tmux -L celestia -CC attach -d -t factory"'` |
+| Before | `tmux -L celestia has-session -t factory` must succeed (the runner made it); else the CLI waits up to 10 s, then prints the attach command |
+| iTerm2 setting | "When attaching, restore windows as: Tabs in the attaching window" (iTerm2 → Settings → General → tmux; name to confirm on 3.6.10, R24); the installer prints this advice once |
+| Result | one iTerm2 window, one tab per tmux window (one per Agent, named by display name) |
+| Failure | iTerm2 missing, or automation refused (`osascript` exit ≠ 0): print `tmux -L celestia -CC attach -d -t factory` and the reason; the Factory keeps running |
+| Close | closing the iTerm2 window detaches the view (Esc or Shell → tmux → Detach); Agents keep running. Closing a single tab closes that tmux window: the runner resumes it (`window-closed`, AD-1) |
+
+## Login environment (AD-15, R81)
+
+At start the runner runs `$SHELL -lic env` once (10 s timeout), keeps `PATH` and the tool variables, drops anything
+that looks like a secret name, and passes the result to every Agent window. A missing tool then shows as
+`command not found` in the Agent's own `Bash`, not as a runner error.
+
+## Keychain
+
+| Item | Command | Called by | Rule |
+| --- | --- | --- | --- |
+| App private key | `security find-generic-password -s celestia.<repo>.app-key -a <app id> -w` | `RenewAppTokenUseCase` at start | kept in runner memory only, never written to disk (AD-22) |
+| Board PAT | `security find-generic-password -s celestia.<repo>.board-pat -a <login> -w` | board writes, only if R68 needs it | runner only |
+| App env values | `security find-generic-password -s celestia.<repo>.app-env -a <key> -w` | `DispatchStoryUseCase` (app start) | written to `secrets/` for the app under test only |
+
+A missing item refuses the start with `CF604` naming it.
+
+## Power and processes
+
+| Operation | Command or call | Called by | Reads |
+| --- | --- | --- | --- |
+| Stay awake | `caffeinate -i -m -s -w <runner pid>` while running and not paused | `StartFactoryUseCase`, `ResumeFactoryUseCase` | — |
+| Battery | `pmset -g batt` | each loop | `AC Power` or `Battery Power`; on battery, warn the User once (R17) |
+| Caller pid | `getsockopt(SOL_LOCAL, LOCAL_PEERPID)` on the accepted socket | JSON-RPC transport | peer pid (AD-2) |
+| Ancestors | `sysctl kern.proc.pid.<pid>` (`kp_eproc.e_ppid`) up to pid 1, or `ps -o ppid= -p <pid>` as fallback | JSON-RPC transport | the nearest registered `claude` pid |
+| RSS | `ps -o rss= -p <claude pid>` | `RestartOnSignalUseCase` | kB, compared with `max_rss_mb` |

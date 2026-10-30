@@ -1,0 +1,21 @@
+{
+  "sessions": [
+    {
+      "agent_id": "lab-1-dev",
+      "role": "dev",
+      "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+      "display_name": "Albedo",
+      "pid": 48211,
+      "window_id": "@7",
+      "messaging_socket": "/private/tmp/claude-501/msg-48211.sock",
+      "marker": "n-7f3a9c",
+      "runtime_sha": "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "busy",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "story_id": "1-2"
+    }
+  ],
+  "updated_at": "2026-11-02T09:12:00Z"
+}

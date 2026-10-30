@@ -1,0 +1,9 @@
+// .factory/control.json — one file. The User's switches (AD-1, AD-12).
+// Writer: runner only, from control.pause, control.resume and control.hold.
+{
+  "paused": false,                                  // true: no new Story starts; running steps finish (FR-2)
+  // "paused_at": "2026-11-02T18:00:00Z",           // present while paused
+  // "pause_reason": "User asked",                  // present while paused; plain words for status
+  "holds": ["review-lead"],                         // Agents the User is typing to: no send-keys wake (AD-12)
+  "updated_at": "2026-11-02T09:00:00Z"
+}

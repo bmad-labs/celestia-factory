@@ -1,0 +1,29 @@
+[
+  {
+    "id": "0199a6f0-0300-7000-8000-000000000300",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "decision.recorded",
+    "request_id": "delivery-manager:decision:57",
+    "subject": "escalation",
+    "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
+    "user_words": "unlock after 15 min is fine",
+    "where": "https://github.com/tannt/shop/issues/57#issuecomment-2001",
+    "escalation_id": "0199a6f0-0200-7000-8000-000000000200",
+    "copy_url": "https://github.com/tannt/shop/issues/57#issuecomment-2002"
+  },
+  {
+    "id": "0199a6f0-001b-7000-8000-00000000001b",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "decision.recorded",
+    "request_id": "delivery-manager:decision:pr-43",
+    "subject": "silver-pr",
+    "question": "PR 43 touches payments (always review). Merge it?",
+    "user_words": "yes",
+    "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001",
+    "pr": 43,
+    "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+    "copy_url": "https://github.com/tannt/shop/pull/43#issuecomment-3002"
+  }
+]

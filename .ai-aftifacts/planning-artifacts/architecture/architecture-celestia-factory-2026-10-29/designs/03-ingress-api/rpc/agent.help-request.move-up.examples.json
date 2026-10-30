@@ -1,0 +1,17 @@
+[
+  {
+    "request": {
+      "request_id": "lab-1-dev:help-move:0100",
+      "help_id": "0199a6f0-0100-7000-8000-000000000100"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "moved_to": "delivery-manager",
+        "next_help_id": "0199a6f0-0101-7000-8000-000000000101"
+      }
+    }
+  }
+]

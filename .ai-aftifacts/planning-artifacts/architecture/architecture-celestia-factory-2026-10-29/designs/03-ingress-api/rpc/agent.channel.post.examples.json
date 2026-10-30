@@ -1,0 +1,40 @@
+[
+  {
+    "request": {
+      "request_id": "lab-1-dev:post:0012",
+      "channel": "lab-1-general",
+      "to": [
+        "lab-1-validator"
+      ],
+      "topic": "test data",
+      "text": "Which seed user do your holdout runs log in with?"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-000d-7000-8000-00000000000d",
+        "delivered_to": [
+          "lab-1-validator"
+        ]
+      }
+    }
+  },
+  {
+    "request": {
+      "request_id": "lab-2-dev:post:0001",
+      "channel": "lab-1-general",
+      "to": [
+        "lab-1-dev"
+      ],
+      "topic": "hi",
+      "text": "hello"
+    },
+    "response": {
+      "status": "refused",
+      "code": "CF205",
+      "message": "You are not a member of this Channel; ask its owner to add you"
+    }
+  }
+]

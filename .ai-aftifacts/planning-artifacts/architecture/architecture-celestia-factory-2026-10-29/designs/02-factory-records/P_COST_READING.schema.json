@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_COST_READING.schema.json",
+  "title": "P_COST_READING",
+  "description": "Cost readings at one run-state change (AD-13)",
+  "type": "object",
+  "required": [
+    "story_id",
+    "state",
+    "readings"
+  ],
+  "properties": {
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "state": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/RunState"
+    },
+    "readings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "session_id",
+          "agent_id",
+          "cost_usd"
+        ],
+        "properties": {
+          "session_id": {
+            "$ref": "../06-data-modeling/_common.schema.json#/$defs/sessionId"
+          },
+          "agent_id": {
+            "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+          },
+          "cost_usd": {
+            "$ref": "../06-data-modeling/_common.schema.json#/$defs/usd",
+            "description": "Cumulative session cost at this moment"
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  }
+}

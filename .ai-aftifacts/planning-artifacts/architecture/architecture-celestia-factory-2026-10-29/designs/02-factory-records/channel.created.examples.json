@@ -1,0 +1,17 @@
+[
+  {
+    "id": "0199a6f0-000d-7000-8000-00000000000d",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "delivery-manager",
+    "kind": "channel.created",
+    "request_id": "delivery-manager:channel:lab-1-general",
+    "channel": "lab-1-general",
+    "owner": "delivery-manager",
+    "visibility": "private",
+    "members": [
+      "delivery-manager",
+      "lab-1-dev",
+      "lab-1-validator"
+    ]
+  }
+]

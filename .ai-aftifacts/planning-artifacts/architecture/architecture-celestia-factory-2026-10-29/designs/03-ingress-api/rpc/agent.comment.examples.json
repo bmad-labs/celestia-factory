@@ -1,0 +1,20 @@
+[
+  {
+    "request": {
+      "request_id": "delivery-manager:comment:42:1001",
+      "target": "pr",
+      "number": 42,
+      "text": "The Story has no audit criterion; can this move to a new Story?",
+      "in_reply_to": 1001
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "comment_id": 1003,
+        "url": "https://github.com/tannt/shop/pull/42#discussion_r1003"
+      }
+    }
+  }
+]

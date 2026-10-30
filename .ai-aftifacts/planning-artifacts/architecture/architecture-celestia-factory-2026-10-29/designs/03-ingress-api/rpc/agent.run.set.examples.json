@@ -1,0 +1,34 @@
+[
+  {
+    "request": {
+      "request_id": "delivery-manager:run:1-2:claimed:1",
+      "story_id": "1-2",
+      "to": "claimed",
+      "lab_id": "lab-1",
+      "reason": "Next ready Story"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-001f-7000-8000-00000000001f",
+        "from": null,
+        "to": "claimed"
+      }
+    }
+  },
+  {
+    "request": {
+      "request_id": "delivery-manager:run:1-3:claimed:1",
+      "story_id": "1-3",
+      "to": "claimed",
+      "lab_id": "lab-1"
+    },
+    "response": {
+      "status": "refused",
+      "code": "CF408",
+      "message": "The daily budget is at 90 % or more; no new Story starts today"
+    }
+  }
+]

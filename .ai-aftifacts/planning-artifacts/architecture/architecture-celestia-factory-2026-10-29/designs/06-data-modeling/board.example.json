@@ -1,0 +1,20 @@
+{
+  "owner": "tannt",
+  "project_number": 3,
+  "project_id": "PVT_kwHOAB12cd",
+  "status_field_id": "PVTSSF_lAHOAB12",
+  "status_options": {
+    "Planned": "f75ad846",
+    "Building": "47fc9ee4",
+    "In review": "98236657",
+    "Merged": "0aa1b2c3"
+  },
+  "items": [
+    {
+      "story_id": "1-2",
+      "issue": 40,
+      "item_id": "PVTI_lAHOAB12cd4F"
+    }
+  ],
+  "synced_at": "2026-11-02T08:30:00Z"
+}

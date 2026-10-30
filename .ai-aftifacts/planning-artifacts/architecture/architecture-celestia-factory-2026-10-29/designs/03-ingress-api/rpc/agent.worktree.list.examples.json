@@ -1,0 +1,25 @@
+[
+  {
+    "request": {
+      "lab_id": "lab-1"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "worktrees": [
+          {
+            "path": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2",
+            "owner": "lab-1-dev",
+            "lab_id": "lab-1",
+            "story_id": "1-2",
+            "branch": "story/1-2-login-lockout",
+            "head": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+            "dirty": false
+          }
+        ]
+      }
+    }
+  }
+]

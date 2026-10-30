@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "control.schema.json",
+  "title": "control",
+  "description": "`.factory/control.json`: the User's switches (AD-1, AD-12). Writer: runner (from `control.*`)",
+  "type": "object",
+  "required": [
+    "paused",
+    "holds",
+    "updated_at"
+  ],
+  "properties": {
+    "paused": {
+      "type": "boolean",
+      "description": "No new Story starts; running steps finish (FR-2)"
+    },
+    "paused_at": {
+      "$ref": "_common.schema.json#/$defs/date"
+    },
+    "pause_reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "holds": {
+      "type": "array",
+      "items": {
+        "$ref": "_common.schema.json#/$defs/agentId"
+      },
+      "uniqueItems": true,
+      "description": "Agents the User is typing to: no send-keys wake (AD-12)"
+    },
+    "updated_at": {
+      "$ref": "_common.schema.json#/$defs/date"
+    }
+  },
+  "additionalProperties": false
+}

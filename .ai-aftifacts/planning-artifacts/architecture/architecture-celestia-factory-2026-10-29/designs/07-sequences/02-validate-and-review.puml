@@ -1,0 +1,105 @@
+@startuml 02-validate-and-review
+!include _style.iuml
+title 02 — Validate a build and review the PR (FR-8, FR-9, FR-10, FR-11, AD-10, AD-21)
+
+box "Agent sessions" #E8EAF6
+    participant "App Validator" as VAL
+    participant "Delivery Manager" as DM
+    participant "Review Lead\n(+ reviewer subagent)" as RL
+end box
+box "runner — story" #E8F5E9
+    participant "StoryController" as SC
+    participant "RecordHoldoutResult /\nSetRunState / SubmitVerdict\nUseCases" as UC
+end box
+box "Storage" #FFF3E0
+    database "JsonlRecord\nRepository" as REPO
+end box
+box "External" #FFEBEE
+    participant "Product app\n(localhost, Lab ports)" as APP
+    participant "GitHubApi (gh)" as GH
+end box
+
+== Validate (App Validator, woken by build-result) ==
+activate VAL $UC
+VAL -> SC : celestia run set validating {sha 3f9a1c2}
+activate SC $CTL
+SC -> UC : SetRunState
+activate UC $UC
+UC -> REPO : append run.state-changed building→validating
+activate REPO $DB
+REPO --> UC : ok
+deactivate REPO
+deactivate UC
+deactivate SC
+VAL -> APP : app_start_command on a clean checkout of 3f9a1c2
+activate APP $EXT
+VAL -> APP : acceptance criteria and Holdout Scenarios (Playwright CLI, curl)
+APP --> VAL : results
+deactivate APP
+loop each scenario
+    VAL -> SC : celestia holdout result {scenario_id, sha, pass|fail}
+    activate SC $CTL
+    SC -> REPO : append holdout.result (id and result only, AD-10)
+    activate REPO $DB
+    REPO --> SC : ok
+    deactivate REPO
+    deactivate SC
+end
+alt all pass
+    VAL -> DM : celestia channel post lab-1-general → "validated 3f9a1c2"
+else a check failed
+    VAL -> DM : post what failed, in plain words (never holdout text)
+    DM -> SC : celestia run set claimed (Lab loop; 3 loops → replan → rescue, FR-8)
+    note right of DM : back to 01 with a new Dev Agent session (re-dispatch by spec path)
+end
+deactivate VAL
+
+== Review (Review Lead) ==
+activate DM $UC
+DM -> RL : SendMessage "PR 42 ready at 3f9a1c2" (recorded by the PostToolUse hook)
+deactivate DM
+activate RL $UC
+RL -> SC : celestia run set reviewing {sha}
+activate SC $CTL
+SC -> UC : SetRunState: CI green and validation passed at this SHA?
+activate UC $UC
+UC -> GH : gh api commits/3f9a1c2/check-runs
+activate GH $EXT
+GH --> UC : factory-quality success
+deactivate GH
+note right of UC : Refuse: CF304 when CI or the App Validator has not passed at this SHA
+UC -> REPO : append validating→reviewing
+activate REPO $DB
+REPO --> UC : ok
+deactivate REPO
+deactivate UC
+deactivate SC
+RL -> RL : fresh reviewer subagent: Blueprint refs, Story, diff, CI, holdout results (AD-21)
+RL -> SC : celestia review verdict {verdict, summary, findings[]}
+activate SC $CTL
+SC -> UC : SubmitVerdict
+activate UC $UC
+UC -> GH : gh api pulls/42/reviews (COMMENT, one inline comment per finding)
+activate GH $EXT
+GH --> UC : review url
+deactivate GH
+UC -> REPO : write reviews/42/3f9a1c2.json (once per SHA)
+activate REPO $DB
+REPO --> UC : ok
+deactivate REPO
+UC -> DM : WakeAgentCommand (inbox item verdict)
+note right of UC : If lost: RewakeInboxesUseCase (tick) re-wakes the DM; a retry of the command finds the review by its key
+deactivate UC
+deactivate SC
+deactivate RL
+
+== DM handles the verdict ==
+activate DM $UC
+alt send-back
+    DM -> GH : celestia comment in_reply_to (ask why, or contest out of scope; ≤ 10 exchanges, FR-10)
+    DM -> SC : celestia run set claimed (one Review Cycle; 5 → rescue Escalation, FR-11)
+else approve, every thread agreed
+    DM -> SC : celestia request grade (see 03)
+end
+deactivate DM
+@enduml

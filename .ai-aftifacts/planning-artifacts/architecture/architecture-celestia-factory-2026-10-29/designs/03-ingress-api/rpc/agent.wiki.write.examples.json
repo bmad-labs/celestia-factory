@@ -1,0 +1,53 @@
+[
+  {
+    "request": {
+      "request_id": "operations-director:wiki:testing-test-users",
+      "wiki": "factory",
+      "page": "testing/test-users.md",
+      "text": "# Test users\n\nUse the App Validator's seed user...",
+      "log_line": "testing/test-users: new page from proposal test-users",
+      "closes": [
+        "0199a6f0-0600-7000-8000-000000000600"
+      ]
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "path": "wiki/testing/test-users.md"
+      }
+    }
+  },
+  {
+    "request": {
+      "request_id": "lab-1-dev:wiki:x",
+      "wiki": "factory",
+      "page": "x.md",
+      "text": "x",
+      "log_line": "x"
+    },
+    "response": {
+      "status": "refused",
+      "code": "CF201",
+      "message": "Your Role cannot use this command"
+    }
+  },
+  {
+    "request": {
+      "request_id": "lab-1-validator:wiki:testing-seed-user",
+      "wiki": "lab-1",
+      "page": "testing/seed-user.md",
+      "text": "# Seed user\n\nHoldout runs and e2e tests share the validator's seed user.",
+      "log_line": "testing/seed-user: why tests share one seed user"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "path": "labs/lab-1/wiki/testing/seed-user.md"
+      }
+    }
+  }
+]

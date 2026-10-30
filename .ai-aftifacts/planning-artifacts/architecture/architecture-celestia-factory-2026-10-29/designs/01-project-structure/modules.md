@@ -1,0 +1,341 @@
+# Modules
+
+Business modules under `celestia/modules/`, shaped as the team guide says (D18). Rules for every module:
+
+- **One controller per module** (guide §7.6). It holds every entry of the module, whatever the transport: JSON-RPC
+  method (Agent commands, control, hooks), timer, status line.
+- A use case is called only by its module's controller or by a command handler, never by another use case.
+- A command is owned by the module that **handles** it; the sender imports only the command class (guide §3.3).
+  - Shared logic (guide Pattern 2): the handler holds the logic itself.
+  - Cross-module call (guide Pattern 3): the handler delegates to its module's use case and returns that use case's
+    Presenter.
+- Return types (guide §1.5): a use case that changes state returns a `…Response`; a read, or a use case behind a
+  command, returns a `…Presenter`. Never a raw entity.
+- Every business module except `guarding` runs in the runner app, so cross-module calls are in-process commands.
+  The hook app reaches the runner through the `RunnerApi` interface, whose implementation sends a JSON-RPC method
+  ([`../03-ingress-api/runner-socket.md`](../03-ingress-api/runner-socket.md)) to a runner module's controller. The
+  `celestia` CLI holds no use case: it forwards each command to its `agent.*` method (D20).
+- The runner's JSON-RPC transport resolves the caller from the socket peer's process tree (AD-2) and hands each
+  controller a `Caller` (fixed id, Role, session id), or the User for `control.*`.
+- Each record kind has one writing module (canon Record catalog).
+- "After commit" means after the record is appended under its lock. Each such step ends with "If lost:" and what
+  re-runs it when the process dies first.
+
+Domain, repository and API interfaces: [`shared-domain.md`](shared-domain.md).
+
+---
+
+## `control` — runner app
+
+Start, stop and steer the whole Factory for the User.
+
+| Item | Value |
+| --- | --- |
+| Controller | `ControlController`: JSON-RPC `control.start`, `control.status`, `control.pause`, `control.resume`, `control.stop`, `control.hold` |
+| Writes | `control.json` |
+
+### Use cases
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `StartFactoryUseCase` | `control.start` | Validates config (`CF604`), the Claude Code pin (`CF605`) and the smoke test on a new version (`CF606`); runs `SyncStagingCommand`; sends `LaunchSessionCommand` for the five shared Agents; holds `caffeinate` | `FactoryStatusResponse` |
+| `GetStatusUseCase` | `control.status` | Reads registry, `control.json`, `budget.json` and open Escalations into a plain-words summary | `FactoryStatusPresenter` |
+| `PauseFactoryUseCase`, `ResumeFactoryUseCase` | `control.pause`, `control.resume` | Sets `paused`; after commit sends `WakeAgentCommand` with a `notice` item to every Agent. If lost: `RewakeInboxesUseCase` (clocks) wakes owners of unacked items | `FactoryStatusResponse` |
+| `StopFactoryUseCase` | `control.stop` | Sends `StopSessionCommand` to every session in shutdown order (AD-1) | `FactoryStatusResponse` |
+| `SetHoldUseCase` | `control.hold` | Sets or clears one Agent's `hold` flag (AD-12) | `FactoryStatusResponse` |
+
+### Commands sent (owned elsewhere)
+
+| Command | Owner | When |
+| --- | --- | --- |
+| `LaunchSessionCommand`, `StopSessionCommand`, `WakeAgentCommand` | `sessions` | start, stop, pause, resume |
+| `SyncStagingCommand` | `delivery` | start |
+
+## `sessions` — runner app
+
+Every Claude Code session's life: launch, resume, wake, stop, restart (AD-1, AD-12).
+
+| Item | Value |
+| --- | --- |
+| Controller | `SessionsController`: JSON-RPC `hook.session-start`, `agent.final-save`; timer `tick` |
+| Writes | `session.started`, `session.ended`, `inbox.item` (runner notices); registry |
+
+### Use cases
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `RegisterSessionStartUseCase` | `hook.session-start` | Checks the settings marker and the `claude` pid against the registry; saves the messaging socket path; on source `compact`, moves the session's compaction to the restore step (D23) | `HookDecisionResponse` (allow, or `CF207`) |
+| `ConfirmFinalSaveUseCase` | `agent.final-save` (`celestia final-save`) | Marks the shutdown step done, so the stop goes on before its timeout | `NotifyResponse` |
+| `RefreshSessionStatusUseCase` | timer `tick` | Reads `claude agents --json`; marks `waiting` sessions `blocked`; resumes a closed window (`window-closed`) or a crashed one (`crash`) | `TickResponse` |
+| `RecoverAfterSleepUseCase` | timer `tick`, on a sleep gap | Writes `runner.sleep`; checks each `claude` pid and status; resumes sessions that died or hang (AD-12) | `TickResponse` |
+| `RestartOnSignalUseCase` | timer `tick` | At a safe point, restarts a session past its compaction, RSS or age limit (`signal-restart`) | `TickResponse` |
+| `CompactSessionUseCase` | timer `tick` | Active compaction (D23): when a session passes `active_compact_at` or its idle limit and is `idle`, rings the checkpoint doorbell; when the checkpoint record arrives and the session is idle again, sends `/compact <focus note>`; after the `SessionStart` report with source `compact` (also after an unplanned one), sends the restore message: read the checkpoint and the recent Diary, then continue; writes the session's `meter/<session_id>.state.json` (`checkpoint_due`) for the hooks. If lost: the next tick sees the same trigger and the same step | `TickResponse` |
+
+### Commands owned (handled here)
+
+| Command | Sent by | Handler pattern | Payload |
+| --- | --- | --- | --- |
+| `LaunchSessionCommand` | `control`, `delivery`, this module's restarts | Logic in handler: one launch function for start and resume — AD-17 flags, `factory-exec` lock, pre-trust, display name, `--strict-mcp-config` with no server; registers the `claude` pid for caller binding; writes `session.started` | `{agent_id, role, cwd, resume_session_id?, first_prompt}` |
+| `StopSessionCommand` | `control`, `delivery`, `EpicRestartHandler` | Logic in handler: `shutdown` notice → final save or 180 s → SIGTERM → SIGKILL after 10 s; writes `session.ended` | `{agent_id, end_reason}` |
+| `WakeAgentCommand` | `control`, `clocks`, `delivery`, `metering`, `observing`, `talk`, `help`, `story`, this module | Logic in handler: doorbell order inbox socket → file doorbell → gated `send-keys` → resume (AD-12). No live session: nothing to wake (dispatch starts Dev Agents) | `{agent_id, item?}` |
+| `EpicRestartCommand` | `delivery` (Retro PR merged) | Logic in handler: `StopSessionCommand` (`epic-restart`) then `LaunchSessionCommand` for the DM and the Review Lead; each new session reads its Handover Note first (FR-35) | `{work_unit}` |
+
+## `clocks` — runner app
+
+Every timer of the Factory (AD-12). Agents keep no timers.
+
+| Item | Value |
+| --- | --- |
+| Controller | `ClocksController`: timers `loop` (60 s), `tick` (inbox re-wake part), `daily` |
+| Writes | `help.moved-up` (clock moves), `escalation.default-used`, `health.digest` |
+
+### Use cases
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `AdvanceHelpClocksUseCase` | timer `loop` | Moves every Help Request whose 5-min step (or its wait reply) ran out, skipping sleep; after commit `WakeAgentCommand` to the next helper. If lost: the next loop re-checks open requests | `ClockResponse` |
+| `ApplyEscalationDeadlinesUseCase` | timer `loop` | Uses the safe default of each Escalation past its deadline; after commit `WakeAgentCommand` to the opener. If lost: next loop | `ClockResponse` |
+| `RewakeInboxesUseCase` | timer `tick` | Sends `WakeAgentCommand` for each idle Agent with an unacked `inbox.item` older than one tick (D16) | `ClockResponse` |
+| `RunHealthDigestUseCase` | timer `loop`, every 15 min | Runs the digest script; writes `health.digest`; on a problem `WakeAgentCommand` to the DM (FR-27). If lost: the next digest | `ClockResponse` |
+| `StartDailyReviewUseCase` | timer `daily` | Sends `PublishWikiCommand`, then `WakeAgentCommand` with a `daily-review` item to the Operations Director (FR-23). If lost: the first loop of a day with no `daily-review` item runs it | `ClockResponse` |
+
+### Commands sent (owned elsewhere)
+
+| Command | Owner | When |
+| --- | --- | --- |
+| `WakeAgentCommand` | `sessions` | clock moves, deadlines, digests, daily review |
+| `PublishWikiCommand` | `publishing` | daily review |
+
+## `metering` — runner app, status line app
+
+Cost and limits (AD-13).
+
+| Item | Value |
+| --- | --- |
+| Controller | `MeteringController`: status line entry; timer `tick`; JSON-RPC `hook.stop-failure` |
+| Writes | meter files (status line app); `cost.reading`, `cost.summary`, `budget.json` (runner app) |
+
+### Use cases
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `WriteMeterReadingUseCase` | status line | Writes the status-line JSON atomically to `meter/<session_id>.json` | `StatusLinePresenter` (the visible line) |
+| `SumMetersUseCase` | timer `tick` | Sums readings per Role, Story and day into `budget.json`; at 100 % sends `WakeAgentCommand` with a `finish-step` notice to all | `MeterResponse` |
+| `HandleRateLimitUseCase` | `hook.stop-failure` (`rate_limit`) | Pauses all Agents until the earliest `resets_at`; never a crash (AD-13) | `MeterResponse` |
+| `RecordRunCostUseCase` | `RecordRunCostHandler` | Writes `cost.reading` for every session working on the Story | `CostPresenter` |
+| `SummarizeStoryCostUseCase` | `SummarizeStoryCostHandler` | Writes `cost.summary`: cost per Role, loops, cycles, Profiles, size, kind (AD-13) | `CostPresenter` |
+
+### Commands owned (handled here)
+
+| Command | Sent by | Handler pattern | Payload |
+| --- | --- | --- | --- |
+| `RecordRunCostCommand` | `story`, `delivery` | Delegates to `RecordRunCostUseCase` | `{story_id, state}` |
+| `SummarizeStoryCostCommand` | `delivery` | Delegates to `SummarizeStoryCostUseCase` | `{story_id}` |
+
+## `delivery` — runner app
+
+Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
+
+| Item | Value |
+| --- | --- |
+| Controller | `DeliveryController`: JSON-RPC `agent.request`, `agent.board.status`, `hook.stop`; timer `loop` |
+| Writes | `run.build-result`, `run.state-changed` (`grading`, `merging`, `merged`), `grade.pr`, `grade.readiness`, `request.done`, `request.refused`, `lab.created`, `lab.destroyed`, `worktrees.json`; `done` commits |
+
+### Use cases
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `ExecuteRequestUseCase` | `agent.request` (`celestia request <action>`), `agent.board.status` | DM only (`CF201`); writes `request.submitted`, answers `accepted`, then checks preconditions itself (AD-16) and runs the action below; writes `request.done` or `request.refused`; after commit `WakeAgentCommand` to the DM. If lost: `ReconcileRunsUseCase` replays `request.submitted` records with no outcome | `RequestOutcomeResponse` |
+| — `grade` | inside `ExecuteRequestUseCase` | PR Grade from results keyed by SHA (`pr_grade`, `risk_flags`); writes `grade.pr` and `grading` | |
+| — `merge` | inside `ExecuteRequestUseCase` | Gold, or Silver + Decision Record, at the graded SHA; `stale-base` check (`staging_move_harmless`); `done` commit (`done_diff_only`); `factory/graded`; squash merge; writes `merging`, `merged`. After commit: `SummarizeStoryCostCommand`, readiness grade, `SyncBoardCommand` (Plan PR), `PublishWikiCommand` and `EpicRestartCommand` (Retro PR). If lost: `ReconcileRunsUseCase` replays from the last record; outside-action keys find done work | |
+| — `sync-staging` | inside `ExecuteRequestUseCase` | Runs `SyncStagingCommand` | |
+| — `lab-create`, `lab-destroy` | inside `ExecuteRequestUseCase` | Checks `max_labs`, name reuse (`lab_name_free`), active or parked Stories; writes `lab.*`; launches or stops the App Validator | |
+| — `board-status` | inside `ExecuteRequestUseCase` | Writes one Story's status on the Progress Board (D15) | |
+| `ReadBuildResultUseCase` | `hook.stop` (Dev Agent), timer `loop` | Reads spec status, `git status` and `HEAD` vs `baseline_revision`; writes `run.build-result`; moves evidence to `runs/<story-id>/`; `WakeAgentCommand` to the DM. If lost: the next loop reads it again | `BuildResultResponse` |
+| `ReconcileRunsUseCase` | timer `loop` | Re-dispatches a `claimed` Story with no live Dev Agent session; replays `request.submitted` records with no outcome | `ReconcileResponse` |
+| `DispatchStoryUseCase` | `DispatchStoryHandler` | Creates or reuses the Story worktree, touches epic context, sends `LaunchSessionCommand` for `lab-<n>-dev` with the dispatch prompt (AD-6) | `DispatchPresenter` |
+| `GradeReadinessUseCase` | `GradeReadinessHandler` | Grades `staging` (`readiness_grade`); writes `grade.readiness`; on a drop `WakeAgentCommand` to the DM | `GradePresenter` |
+
+### Commands owned (handled here)
+
+| Command | Sent by | Handler pattern | Payload |
+| --- | --- | --- | --- |
+| `DispatchStoryCommand` | `story` (a `claimed` move) | Delegates to `DispatchStoryUseCase` | `{story_id, lab_id}` |
+| `GradeReadinessCommand` | this module after a merge | Delegates to `GradeReadinessUseCase` | `{staging_sha}` |
+| `SyncStagingCommand` | `control`, this module | Logic in handler: merges `main` into `staging`; lists Stories hit by Blueprint drift (`blueprint_drift`, AD-19) | `{}` |
+
+### Commands sent (owned elsewhere)
+
+| Command | Owner | When |
+| --- | --- | --- |
+| `LaunchSessionCommand`, `StopSessionCommand`, `WakeAgentCommand`, `EpicRestartCommand` | `sessions` | dispatch, Labs, outcomes, Retro PR merged |
+| `RecordRunCostCommand`, `SummarizeStoryCostCommand` | `metering` | runner-written states, merge |
+| `SyncBoardCommand`, `PublishWikiCommand` | `publishing` | Plan PR merged, Retro PR merged |
+
+## `publishing` — runner app
+
+What the runner pushes on its own schedule.
+
+| Item | Value |
+| --- | --- |
+| Controller | `PublishingController`: timers `loop`, `token` (55 min) |
+| Writes | `factory/state` commits; `secrets/app-token`; Progress Board text; `factory_wiki_path` on `staging` |
+
+### Use cases
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `CommitStateUseCase` | timer `loop` | Checks each diff against the runner's own write journal and the class rules; moves refused changes to `archive/rejected/`; commits and pushes `factory/state` (AD-5) | `PublishResponse` |
+| `RenewAppTokenUseCase` | timer `token`, a `401` | Mints an installation token with the key from the keychain; writes `secrets/app-token` | `PublishResponse` |
+
+### Commands owned (handled here)
+
+| Command | Sent by | Handler pattern | Payload |
+| --- | --- | --- | --- |
+| `PublishWikiCommand` | `clocks`, `delivery` | Logic in handler: when `.factory/wiki/` changed since the last publish, Wiki publish PR on `wiki/<date>`, path check (`wiki_publish_only`), `factory/graded`, squash merge (D17). If lost: the next sender; key `wiki:<date>:<sha>` finds an open PR | `{reason}` |
+| `SyncBoardCommand` | `delivery` | Logic in handler: reads `factory-plan.yaml`, `epics.md`, `SPEC.md`, `stories.yaml`; writes board text and structure, never status (AD-11) | `{}` |
+
+## `observing` — runner app
+
+Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
+
+| Item | Value |
+| --- | --- |
+| Controller | `ObservingController`: JSON-RPC `hook.message-sent`, `hook.alert`, `hook.pre-compact`; timer `loop` |
+| Writes | `channel.message` (`dm-*` Channels), `guard.alert`, `inbox.item` (`user-*`), `github-watch.json`; compaction counts in the registry |
+
+### Use cases
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `RecordSentMessageUseCase` | `hook.message-sent` | Maps display names to fixed ids (`contacts.json`); appends to `dm-<id-a>-<id-b>` | `ObserveResponse` |
+| `RecordAlertUseCase` | `hook.alert` | Appends `guard.alert`; a holdout alert also sends `WakeAgentCommand` to the DM | `ObserveResponse` |
+| `RecordCompactionUseCase` | `hook.pre-compact` | Counts the compaction for `RestartOnSignalUseCase` | `ObserveResponse` |
+| `WatchGitHubUseCase` | timer `loop` | Polls comments on open Escalations, reviews and comments on waiting Silver PRs, and new issues by the User (D21); writes one `inbox.item` per new User message and moves the cursor; after commit `WakeAgentCommand` to the owner. If lost: the next loop reads from the same cursor | `ObserveResponse` |
+| `DrainSpoolUseCase` | timer `loop`, app start | Replays `spool/hooks.jsonl` through the use cases above, then truncates the replayed lines | `ObserveResponse` |
+
+---
+
+## `memory` — runner app
+
+| Item | Value |
+| --- | --- |
+| Controller | `MemoryController`: JSON-RPC `agent.diary.add`, `agent.memory.add`, `agent.memory.retire`, `agent.handover.write` (`agent.final-save` is served by `sessions`) |
+| Writes | `diary.*`, `memory.*`, `handover.written` (own Agent only) |
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `AddDiaryEntryUseCase`, `AddMemoryUseCase`, `RetireMemoryUseCase`, `WriteHandoverUseCase` | the tool of the same name | Appends one record, stamped with the bound id | `RecordWrittenResponse` |
+
+## `knowledge` — runner app
+
+| Item | Value |
+| --- | --- |
+| Controller | `KnowledgeController`: JSON-RPC `agent.wiki.propose`, `agent.wiki.write` |
+| Writes | `wiki.proposed`, `wiki.proposal-closed`; Wiki pages and `log.md` (Curator, Librarian) |
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `ProposeWikiChangeUseCase` | `agent.wiki.propose` | Writes the proposal file and `wiki.proposed`; refuses holdout refs (`CF103`) | `RecordWrittenResponse` |
+| `WriteWikiPageUseCase` | `agent.wiki.write` | Factory Wiki: Librarian only; a Lab Wiki: that Lab's Agents and the DM (`CF201` otherwise): replaces a page, keeps the old one in `archive/`, appends to `log.md`, closes the linked proposals | `RecordWrittenResponse` |
+
+## `talk` — runner app
+
+| Item | Value |
+| --- | --- |
+| Controller | `TalkController`: JSON-RPC `agent.channel.create`, `agent.channel.add-member`, `agent.channel.post`, `agent.inbox`, `agent.contacts.set` |
+| Writes | `channel.*`, `inbox.item`, `inbox.acked`, `contacts.json` (DM) |
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `CreateChannelUseCase`, `AddChannelMemberUseCase` | the tool | Writes the Channel header or a member line | `RecordWrittenResponse` |
+| `PostToChannelUseCase` | `agent.channel.post` | Members only (`CF205`); writes the message and one `inbox.item` per receiver; after commit `WakeAgentCommand` per receiver. If lost: `RewakeInboxesUseCase` | `RecordWrittenResponse` |
+| `ReadInboxUseCase` | `agent.inbox` | Returns the caller's unacked items and acks them | `InboxPresenter` |
+| `SetContactsUseCase` | `agent.contacts.set` | DM only; replaces `contacts.json` | `RecordWrittenResponse` |
+
+## `help` — runner app
+
+| Item | Value |
+| --- | --- |
+| Controller | `HelpController`: JSON-RPC `agent.help-request.open`, `agent.help-request.reply`, `agent.help-request.move-up`, `agent.escalation.open`, `agent.decision.record` |
+| Writes | `help.*` (requester, helper), `escalation.opened`, `escalation.answered`, `escalation.closed`, `decision.recorded` |
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `OpenHelpUseCase` | `agent.help-request.open` | Requires `looked` (FR-15); writes `help.opened` at the caller's start step and `inbox.item` to the helpers; after commit `WakeAgentCommand` per receiver. If lost: `RewakeInboxesUseCase` | `RecordWrittenResponse` |
+| `ReplyHelpUseCase` | `agent.help-request.reply` | Answer, or "working on it, N min" (`HelpRequest.reply`); `inbox.item` to the requester | `RecordWrittenResponse` |
+| `MoveHelpUpUseCase` | `agent.help-request.move-up` | Requester moves early when the helper cannot help (`HelpRequest.move_up`) | `RecordWrittenResponse` |
+| `OpenEscalationUseCase` | `agent.escalation.open` | DM, Review Lead, Operations Director only; opens the GitHub issue (FR-17 fields, code quoted inline), then writes `escalation.opened`. If lost: retry with the same request id; the key finds the issue | `EscalationResponse` |
+| `CloseEscalationUseCase` | `agent.escalation.open` with `close: true` | Opener only; writes `escalation.closed`; closes the issue | `EscalationResponse` |
+| `RecordDecisionUseCase` | `agent.decision.record` | Writes `decision.recorded`; posts its copy on the issue or PR; writes `escalation.answered` for a linked Escalation | `RecordWrittenResponse` |
+
+## `story` — runner app
+
+| Item | Value |
+| --- | --- |
+| Controller | `StoryController`: JSON-RPC `agent.run.set`, `agent.holdout.result`, `agent.review.verdict`, `agent.worktree.list` |
+| Writes | `run.state-changed` (Agent-owned states), `holdout.result`, `review.verdict` |
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `SetRunStateUseCase` | `agent.run.set` | `Run.move` checks the move and the writer; `claimed` also runs `can_claim`; `reviewing` also needs CI green and the App Validator passed at that SHA (`CF304`, read through `GitHubApi`); after commit `RecordRunCostCommand`, and on `claimed` `DispatchStoryCommand`. If lost: `ReconcileRunsUseCase` (delivery) | `RecordWrittenResponse` |
+| `RecordHoldoutResultUseCase` | `agent.holdout.result` | App Validator only; `{scenario_id, sha, result}` | `RecordWrittenResponse` |
+| `SubmitVerdictUseCase` | `agent.review.verdict` | Review Lead only; refuses before CI and validation passed (`CF304`); posts one GitHub review with one inline comment per finding, then writes the verdict file (D5). If lost: retry; the key finds the review | `VerdictResponse` |
+| `ListWorktreesUseCase` | `agent.worktree.list` | Reads `worktrees.json` | `WorktreeListPresenter` |
+
+### Commands sent (owned elsewhere)
+
+| Command | Owner | When |
+| --- | --- | --- |
+| `DispatchStoryCommand` | `delivery` | a `claimed` move |
+| `RecordRunCostCommand` | `metering` | every run-state move |
+| `WakeAgentCommand` | `sessions` | a move that hands work to another Agent (also sent by `talk` and `help` for new inbox items) |
+
+## `github_writes` — runner app
+
+| Item | Value |
+| --- | --- |
+| Controller | `GithubWritesController`: JSON-RPC `agent.push`, `agent.pr.open`, `agent.comment`, `agent.issue.open` |
+| Writes | GitHub objects with the bound id marker; no `.factory/` record of their own |
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `PushOwnBranchUseCase` | `agent.push` | Own branch only (`CF206`); `HEAD:refs/heads/<branch>` | `PushResponse` |
+| `OpenPrUseCase`, `PostCommentUseCase`, `OpenIssueUseCase` | the tool | Adds the `**[<display name> · <Role>]**` prefix and the hidden marker with the outside-action key; checks the key first (AD-16) | `GitHubObjectResponse` |
+
+## `reading` — runner app
+
+| Item | Value |
+| --- | --- |
+| Controller | `ReadingController`: JSON-RPC `agent.records.tail`, `agent.records.search`, `agent.records.show`, `agent.session-log` |
+| Writes | nothing |
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `TailRecordsUseCase`, `SearchRecordsUseCase`, `ShowRecordUseCase` | the tool | Reads one record file by canon name (`CF102` if unknown); never a holdout path | `RecordsPresenter` |
+| `ReadSessionLogUseCase` | `agent.session-log` | Operations Director only; with `story_id`, slices each session to that Story's run-state windows (AD-5) | `TranscriptSlicePresenter` |
+
+---
+
+## `guarding` — hook app
+
+One process per hook event. Contracts: [`../05-claude-code-integration/hooks.md`](../05-claude-code-integration/hooks.md).
+
+| Item | Value |
+| --- | --- |
+| Controller | `GuardingController`: hook events `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`, `PreCompact`, `StopFailure`, `FileChanged`, `CwdChanged` |
+| Writes | `spool/hooks.jsonl` only, when the runner is down (D13) |
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `CheckSessionStartUseCase` | `SessionStart` | Ends a session without the Factory marker (`CF207`); reports to the runner; registers the doorbell `watchPaths` | `HookDecisionResponse` |
+| `CheckToolUseUseCase` | `PreToolUse` | Denies Protected writes (`protected_path`), holdout reads (`holdout_path`) and `gh` writes (`gh_write_command`); fails closed; reports each deny as an alert | `HookDecisionResponse` |
+| `ReportMessageSentUseCase` | `PostToolUse` on `SendMessage` | Reports sender, receiver, text | `HookDecisionResponse` |
+| `NoteCheckpointDueUseCase` | `PostToolUse` on any tool | Reads `meter/<session_id>.state.json`; when `checkpoint_due`, returns the "checkpoint due" note (D23) | `HookDecisionResponse` |
+| `ReportStopUseCase` | `Stop` | Dev Agent only: asks the runner to read the build result | `HookDecisionResponse` |
+| `ReportPreCompactUseCase` | `PreCompact` | Reports the compaction (`manual` = active, `auto` = unplanned, D23) | `HookDecisionResponse` |
+| `ReportStopFailureUseCase` | `StopFailure` | Reports the failure kind and `resets_at` | `HookDecisionResponse` |
+| `RingDoorbellUseCase` | `FileChanged` | Exit 2 with the doorbell line (AD-12 step 2) | `HookDecisionResponse` |
+| `WatchDoorbellUseCase` | `CwdChanged` | Re-registers the doorbell `watchPaths` | `HookDecisionResponse` |
+
+Every report goes through `RunnerApi` (JSON-RPC `hook.*`); when the socket is down it goes to `SpoolApi` (D13).

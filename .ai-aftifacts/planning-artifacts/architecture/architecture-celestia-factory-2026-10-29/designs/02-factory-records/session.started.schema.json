@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "session.started.schema.json",
+  "title": "session.started \u2014 Session Started",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_SESSION_STARTED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "session.started"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

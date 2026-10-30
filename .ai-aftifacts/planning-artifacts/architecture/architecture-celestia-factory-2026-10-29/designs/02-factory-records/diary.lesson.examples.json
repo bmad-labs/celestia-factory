@@ -1,0 +1,10 @@
+[
+  {
+    "id": "0199a6f0-0003-7000-8000-000000000003",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "lab-1-validator",
+    "kind": "diary.lesson",
+    "request_id": "lab-1-validator:diary:0007",
+    "text": "Start the app with a fresh database name per run, or the lock counter from the last run leaks in."
+  }
+]

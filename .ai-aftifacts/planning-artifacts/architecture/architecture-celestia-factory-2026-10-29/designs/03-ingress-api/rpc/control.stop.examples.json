@@ -1,0 +1,17 @@
+[
+  {
+    "request": {},
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "state": "stopped",
+        "summary": "Done.",
+        "agents": [],
+        "budget_used": 0.4,
+        "open_escalations": 0
+      }
+    }
+  }
+]

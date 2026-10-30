@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.escalation.open.schema.json",
+  "title": "agent.escalation.open — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+                "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+              },
+              "escalation_kind": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/EscalationKind"
+              },
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "context": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text",
+                "description": "Short; quote the code inline (FR-20)"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 2
+              },
+              "recommendation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "default": {
+                "type": "string",
+                "minLength": 1
+              },
+              "default_safe": {
+                "type": "boolean"
+              },
+              "deadline_hours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 168,
+                "description": "Default 24"
+              },
+              "story_id": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId"
+              },
+              "pr": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
+              },
+              "sha": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha"
+              },
+              "help_id": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/uuid7"
+              }
+            },
+            "required": [
+              "request_id",
+              "escalation_kind",
+              "question",
+              "context",
+              "options",
+              "recommendation",
+              "default",
+              "default_safe"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "escalation_kind": {
+                      "const": "silver-review"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "pr",
+                    "sha"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+                "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+              },
+              "close": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/uuid7",
+                "description": "The Escalation to close"
+              },
+              "outcome": {
+                "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text"
+              }
+            },
+            "required": [
+              "request_id",
+              "close",
+              "outcome"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "escalation_id": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/uuid7"
+                    },
+                    "issue": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/issueNumber"
+                    },
+                    "url": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/url"
+                    },
+                    "deadline": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/date"
+                    }
+                  },
+                  "required": [
+                    "escalation_id",
+                    "issue",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF201",
+                    "CF303",
+                    "CF501",
+                    "CF502",
+                    "CF301"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

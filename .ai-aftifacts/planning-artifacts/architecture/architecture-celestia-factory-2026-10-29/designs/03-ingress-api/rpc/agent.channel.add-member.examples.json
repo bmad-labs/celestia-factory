@@ -1,0 +1,17 @@
+[
+  {
+    "request": {
+      "request_id": "architect:channel-join:general",
+      "channel": "general",
+      "member": "architect"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-000c-7000-8000-00000000000c"
+      }
+    }
+  }
+]

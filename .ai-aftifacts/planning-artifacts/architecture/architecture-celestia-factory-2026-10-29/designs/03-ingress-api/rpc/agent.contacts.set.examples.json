@@ -1,0 +1,25 @@
+[
+  {
+    "request": {
+      "request_id": "delivery-manager:contacts:epic-1",
+      "contacts": {
+        "lab-1-dev": [
+          "lab-1-validator",
+          "delivery-manager"
+        ],
+        "lab-1-validator": [
+          "lab-1-dev",
+          "delivery-manager"
+        ]
+      }
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "path": "contacts.json"
+      }
+    }
+  }
+]

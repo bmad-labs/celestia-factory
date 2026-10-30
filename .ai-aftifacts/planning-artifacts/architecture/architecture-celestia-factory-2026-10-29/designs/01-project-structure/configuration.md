@@ -1,0 +1,130 @@
+# Configuration
+
+Every setting lives in a Protected file under `.factory-runtime/config/` on `main` (AD-22) and reaches the runner
+through the locked deploy. Agents read config; only the User changes it, by merging a PR. Secrets live in the macOS
+keychain, read only by the runner. The runner validates every file at `start` and at every deploy; a missing required
+key refuses the start with `CF604`. Shapes and schemas: [`../06-data-modeling/`](../06-data-modeling/).
+
+## `factory.toml` — User settings
+
+| Key | Type | Default | Used for |
+| --- | --- | --- | --- |
+| `budget_usd_per_day` | number | — (required) | Daily list-price USD budget; claims stop at 90 %, steps stop at 100 % (NFR-3, AD-13) |
+| `max_labs` | integer | `5` | Upper bound of Labs at once (FR-7). v1 runs 1–2 until the first Feature passes |
+| `active_term_set` | string | `teyvat` | Display names and the Lab naming prompt (FR-37) |
+| `always_review` | list of globs | `[]` | Silver risk flag areas (FR-33) |
+| `user_priorities_path` | path | — (required) | The User Priorities file every Agent reads (FR-28) |
+| `user_github_login` | string | — (required) | Assignee of Escalations and Release reports (FR-17) |
+| `open_iterm_on_start` | boolean | `true` | `celestia start` opens the iTerm2 view, one tab per Agent (D26) |
+| `factory_wiki_path` | path | `docs/wiki/` | Where the runner publishes the Factory Wiki on `staging` (D17, AD-4) |
+| `github_app_id` | integer | — (required) | The one Factory App in the MVP, acting as bot and gate (AD-14); post-MVP `bot_app_id` and `gate_app_id` |
+| `github_installation_id` | integer | — (required) | NEW: installation on the product repo, needed to mint tokens |
+| `board_project_number` | integer | — (required) | NEW: the Projects v2 board (FR-6) |
+| `app_start_command` | string | — (required) | How the App Validator starts the app in a Lab worktree (FR-1) |
+| `app_env_keys` | list of strings | `[]` | Keychain items the runner loads into `secrets/` for the app under test (AD-22) |
+| `claude_code_version` | string | `2.1.308` | Pinned Claude Code; start refuses on drift (`CF605`) |
+| `allow_main_merge`, `allow_production_deploy` | boolean | `false` | [POST-MVP] AD-24 switches; the MVP refuses `true` |
+| `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
+
+## `profiles/<role>.toml` — Agent Profiles
+
+One file per Role (spine Default Agent Profiles). Restart limits start from `research/platform.md` R29 (judgment, to be
+tuned with SM-6 data). Active-compaction keys (D23) are shares of `autocompact_window`, which stays Claude Code's own
+threshold: the runner compacts at `active_compact_at`, a busy session is told to checkpoint at `late_checkpoint_at`,
+and an idle session over 200K tokens is compacted after `active_compact_idle_min` minutes, before Claude Code's idle
+compaction at about 54. Starting values are judgment `[ASSUMPTION]`, to be tuned with SM-6 data.
+
+| Key | Type | PO, Architect, Operations Director | Review Lead | Delivery Manager | Dev Agent | App Validator |
+| --- | --- | --- | --- | --- | --- | --- |
+| `model` | string | Opus 5.5 | Opus 5.5 | Sonnet 5.5 | Sonnet 5.5 | Sonnet 5.5 |
+| `effort` | string | `high` | `high` | `medium` | `high` | `medium` |
+| `autocompact_window` | integer | `1000000` | `1000000` | `500000` | `500000` | `1000000` |
+| `max_compactions` | integer | `2` | `3` | `3` | `3` | `2` |
+| `active_compact_at` | number | `0.70` | `0.70` | `0.75` | `0.80` | `0.75` |
+| `active_compact_idle_min` | integer | `40` | `40` | `40` | `40` | `40` |
+| `late_checkpoint_at` | number | `0.90` | `0.90` | `0.90` | `0.90` | `0.90` |
+| `checkpoint_wait_min` | integer | `10` | `10` | `10` | `10` | `10` |
+| `max_age_hours` | integer | `168` | absent (Epic restart only) | absent (Epic restart only) | `72` | `72` |
+| `max_rss_mb` | integer | `6144` | `6144` | `6144` | `6144` | `6144` |
+
+Helper subagents: Haiku 5.5, effort `low`, `autoCompactWindow: 100000` in their agent definition (the Haiku price step
+at 100K, R44). The Review Lead's model differs from the Dev Agent's (T8).
+
+## `term-sets/<name>.toml` — Term Sets
+
+| Key | Type | Used for |
+| --- | --- | --- |
+| `names.<role or term>` | string | Display name per fixed Role and term (Factory, Lab, Factory Wiki, User) |
+| `lab_naming_prompt` | string | Prompt the DM uses to generate Lab and member names (PRD §3.1) |
+
+Ships: `teyvat.toml`, `enterprise.toml`.
+
+## `quality.toml` — Quality Contract
+
+| Key | Type | Used for |
+| --- | --- | --- |
+| `checks.<name>.command` | string | Lint, types, coverage on changed lines, duplication, architecture rules (AD-18) |
+| `checks.<name>.threshold` | number or string | Pass line; only the User loosens it |
+
+## Fixed timings and limits (spine rules, in `shared/domain/constants/`)
+
+| Name | Value | Why this value |
+| --- | --- | --- |
+| Help step time limit | 5 min per step | FR-34, C28 |
+| Escalation default deadline | 24 h | FR-17 |
+| Disagreement cap | 10 exchanges | FR-10 |
+| Review Cycle cap | 5 | FR-11 |
+| Lab loop cap | 3, then one replan, then rescue | FR-8 `[ASSUMPTION]` in the PRD |
+| Health digest | every 15 min | FR-27, C32 |
+| Parked Stories per Lab | 2 | AD-20 |
+| Lab port range | `4000 + 100·n` | AD-20 |
+| Sleep gap | 60 s | AD-12 |
+| Shutdown grace | 10 s SIGTERM → SIGKILL | AD-1 |
+| `send-keys` quiet time | 5 min of no client key activity | AD-12 |
+| Status-line refresh | 30 s | AD-13: updates during long subagent runs and idle time |
+| App token renewal | 55 min | AD-14: tokens live 1 h |
+| Transcript keep | 30 days (`cleanupPeriodDays`) | AD-1 |
+| Runner tick | 5 s | D16 `[ASSUMPTION]`: `claude agents --json` takes about 0.19 s (R28); 5 s keeps a wake under the 5-min help clock with room |
+| Runner loop | 60 s | D16 `[ASSUMPTION]`: clocks run in minutes; one `factory/state` commit and push per minute at most |
+| Final save timeout | 180 s | D16 `[ASSUMPTION]`: a diary, memory and Wiki Proposal save is a few tool calls |
+| Inbox re-wake | an unacked item older than one tick, session `idle` | D16: recovery for a lost wake |
+| GitHub watch | every loop (60 s) | D21: the User hears back within about a minute; about 1 + Escalations + 2 × Silver PRs calls a minute, far under 5,000 an hour |
+
+## Environment variables set in every Agent session
+
+Set by the runner's launch function, the same on start and resume (AD-1).
+
+| Variable | Type | Value | Used for |
+| --- | --- | --- | --- |
+| `CLAUDE_CONFIG_DIR` | path | `~/.celestia/<repo>/claude/` | One shared Factory config, so `SendMessage` finds every Agent (AD-1) |
+| `CLAUDE_CODE_RETRY_WATCHDOG` | string | `1` | Wait out plan limits instead of failing (AD-13) |
+| `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | string | `0` | Keep cross-session messaging separate from agent teams (AD-3) |
+| `DISABLE_UPDATES`, `DISABLE_AUTOUPDATER` | string | `1` | Pinned version (AD-22); also in `--settings` `env` |
+| `FACTORY_AGENT_ID`, `FACTORY_ROLE` | string | fixed id, Role | Display and logs only; nothing trusts them (AD-2) |
+| `FACTORY_HOME` | path | `~/.celestia/<repo>/` | Where hooks and the `celestia` CLI find the runner socket and the spool |
+| `PATH` prefix | path | `~/.celestia/<repo>/bin` | Holds the `celestia` shim (and the `gh` read wrapper, D12) ahead of the User's tools |
+| `GH_TOKEN` | secret | read from `secrets/app-token` by a `gh` wrapper at call time | Agent reads of GitHub with `gh` (D12) |
+| `GH_CONFIG_DIR` | path | `~/.celestia/<repo>/gh/` | Factory `gh` calls never use the User's own `gh` login (D22); also set for Agents' `gh` |
+| `PATH` and the login env | string | captured once with `$SHELL -lic env` | The User's CLI tools (AD-15) |
+
+## Pinned in every `--settings` file
+
+| Setting | Value | Used for |
+| --- | --- | --- |
+| `disableAllHooks` | `false` | A project setting cannot silence Factory hooks (AD-9) |
+| `permissions.defaultMode` | the Role's mode (never `bypassPermissions`) | AD-15 |
+| `permissions.deny` | `Read(//<abs>/holdouts/**)` for every Role but the App Validator | AD-10 |
+| `permissions.allow` | `Bash`, `Edit`, `Write`; `Read(//<home>/.celestia/<repo>/work/lab-*/**)` for shared Agents | AD-8, AD-15 |
+| `crossSessionInbound` | `accept` | AD-3, AD-12 |
+| `cleanupPeriodDays` | `30` | AD-1 |
+| `statusLine` | `~/.celestia/<repo>/bin/celestia-statusline` (runs `apps/statusline_app.py`), `refreshInterval: 30` | AD-13 |
+| `hooks` | the 8 events of [`../05-claude-code-integration/hooks.md`](../05-claude-code-integration/hooks.md) | AD-9, AD-10, AD-12 |
+| marker | `env.FACTORY_SETTINGS_MARKER` = launch nonce | The `SessionStart` check that ends sessions started without Factory settings (AD-1) |
+
+## Secrets (keychain, runner only)
+
+| Item | Type | Used for |
+| --- | --- | --- |
+| Factory App private key | secret | Minting installation tokens; kept in runner memory only (AD-22) |
+| Progress Board PAT | secret | Only if R68 shows the App cannot write the board (AD-14) |
+| App env values named in `app_env_keys` | secret | The app under test only |

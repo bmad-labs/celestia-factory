@@ -1,0 +1,14 @@
+[
+  {
+    "id": "0199a6f0-0500-7000-8000-000000000500",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "review-lead",
+    "kind": "memory.added",
+    "request_id": "review-lead:memory:0003",
+    "topic": "error messages",
+    "text": "Labs often return raw exception text to the UI; check every new error path.",
+    "evidence": [
+      "https://github.com/tannt/shop/pull/40"
+    ]
+  }
+]

@@ -1,0 +1,27 @@
+[
+  {
+    "id": "0199a6f0-0022-7000-8000-000000000022",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "runner",
+    "kind": "cost.summary",
+    "request_id": "runner:cost-summary:1-2",
+    "story_id": "1-2",
+    "total_usd": 9.12,
+    "by_role": {
+      "dev": 4.02,
+      "validator": 1.95,
+      "review-lead": 2.1
+    },
+    "shared_overhead_usd": 1.05,
+    "lab_loops": 2,
+    "review_cycles": 1,
+    "profiles": {
+      "dev": "claude-sonnet-5-5 / high / 500K",
+      "validator": "claude-sonnet-5-5 / medium / 1M",
+      "review-lead": "claude-opus-5-5 / high / 1M"
+    },
+    "changed_lines": 212,
+    "changed_files": 7,
+    "story_kind": "feature"
+  }
+]

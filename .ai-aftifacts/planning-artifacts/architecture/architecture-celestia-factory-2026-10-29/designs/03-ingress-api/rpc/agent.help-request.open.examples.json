@@ -1,0 +1,47 @@
+[
+  {
+    "request": {
+      "request_id": "lab-1-dev:help:0001",
+      "story_id": "1-2",
+      "blocked": "The e2e test for the lock message cannot log in.",
+      "tried": "Seed users from fixtures/users.json; all get 401.",
+      "looked": [
+        "architecture §5 test data: no seed user named"
+      ],
+      "options": [
+        "Create a seed user",
+        "Use the validator's seed user"
+      ],
+      "recommendation": "Use the validator's seed user."
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "help_id": "0199a6f0-0100-7000-8000-000000000100",
+        "step": "lab",
+        "helpers": [
+          "lab-1-validator"
+        ]
+      }
+    }
+  },
+  {
+    "request": {
+      "request_id": "lab-1-dev:help:0002",
+      "blocked": "x",
+      "tried": "y",
+      "looked": [],
+      "options": [
+        "a"
+      ],
+      "recommendation": "a"
+    },
+    "response": {
+      "status": "invalid",
+      "code": "CF101",
+      "message": "looked needs at least one place: look before asking (FR-15)"
+    }
+  }
+]

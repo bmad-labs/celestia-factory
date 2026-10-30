@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "request.done.schema.json",
+  "title": "request.done \u2014 Request Done",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_REQUEST_DONE.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "request.done"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

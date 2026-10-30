@@ -1,0 +1,19 @@
+# .factory-runtime/config/term-sets/teyvat.toml — display names (FR-37, PRD §3.1). Protected.
+# Only display changes with a Term Set; records keep fixed ids.
+name = "teyvat"
+lab_naming_prompt = """Name this Domain after a nation, city or landmark of Teyvat that no Domain in this project has used yet. \
+Pick two Genshin Impact characters tied to that place who have not been used in this project: the first, a maker or \
+builder, is the Dev Agent; the second, a careful checker, detective or enforcer, is the App Validator. Never use the \
+fixed Role names (Asmoday, Neuvillette, Nahida, Zhongli). If every fitting place or character is already used, invent \
+a new place or character that fits Teyvat's world. Give one line on why each fits."""
+
+[names]
+factory = "Celestia Factory"
+operations-director = "Asmoday"
+review-lead = "Neuvillette"
+delivery-manager = "Domain Keeper"
+po = "Nahida"
+architect = "Zhongli"
+user = "Phanes"
+lab = "Domain"
+factory-wiki = "Irminsul"

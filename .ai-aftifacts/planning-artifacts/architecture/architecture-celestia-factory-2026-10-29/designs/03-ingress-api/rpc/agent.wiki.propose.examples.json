@@ -1,0 +1,22 @@
+[
+  {
+    "request": {
+      "request_id": "delivery-manager:wiki-propose:test-users",
+      "slug": "test-users",
+      "topic": "test users",
+      "text": "Use the App Validator's seed user in e2e tests.",
+      "evidence": [
+        "https://github.com/tannt/shop/pull/42"
+      ]
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-0600-7000-8000-000000000600",
+        "proposal_path": "wiki-proposals/test-users.md"
+      }
+    }
+  }
+]

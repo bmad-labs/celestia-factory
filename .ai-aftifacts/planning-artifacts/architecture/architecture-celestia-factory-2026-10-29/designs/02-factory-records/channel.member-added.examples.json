@@ -1,0 +1,11 @@
+[
+  {
+    "id": "0199a6f0-000e-7000-8000-00000000000e",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "architect",
+    "kind": "channel.member-added",
+    "request_id": "architect:channel-join:general",
+    "channel": "general",
+    "member": "architect"
+  }
+]

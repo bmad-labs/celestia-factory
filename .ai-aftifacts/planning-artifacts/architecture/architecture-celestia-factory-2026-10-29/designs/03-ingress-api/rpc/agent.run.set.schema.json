@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.run.set.schema.json",
+  "title": "agent.run.set — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          },
+          "story_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId"
+          },
+          "to": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/RunState"
+          },
+          "lab_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/labId",
+            "description": "Required for claimed"
+          },
+          "pr": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
+          },
+          "sha": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "request_id",
+          "story_id",
+          "to"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "to": {
+                  "const": "claimed"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "lab_id"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "record_id": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/uuid7"
+                    },
+                    "from": {
+                      "oneOf": [
+                        {
+                          "$ref": "../../06-data-modeling/_common.schema.json#/$defs/RunState"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "to": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/RunState"
+                    }
+                  },
+                  "required": [
+                    "record_id",
+                    "from",
+                    "to"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF411",
+                    "CF302",
+                    "CF303",
+                    "CF304",
+                    "CF410",
+                    "CF408",
+                    "CF409",
+                    "CF301"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

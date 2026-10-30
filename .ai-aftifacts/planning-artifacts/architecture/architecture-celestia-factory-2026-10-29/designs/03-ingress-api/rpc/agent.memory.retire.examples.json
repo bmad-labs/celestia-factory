@@ -1,0 +1,17 @@
+[
+  {
+    "request": {
+      "request_id": "review-lead:memory:0009",
+      "retires": "0199a6f0-0500-7000-8000-000000000500",
+      "reason": "The quality contract now has a lint rule for it."
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-0005-7000-8000-000000000005"
+      }
+    }
+  }
+]

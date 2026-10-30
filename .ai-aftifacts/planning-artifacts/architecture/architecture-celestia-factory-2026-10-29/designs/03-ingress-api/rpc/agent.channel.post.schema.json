@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.channel.post.schema.json",
+  "title": "agent.channel.post — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          },
+          "channel": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/channelName"
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "$ref": "../../06-data-modeling/_common.schema.json#/$defs/agentId"
+            },
+            "minItems": 1
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "text": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text"
+          },
+          "refs": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/refs"
+          },
+          "reply_to": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/uuid7"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "answered",
+              "closed"
+            ]
+          }
+        },
+        "required": [
+          "request_id",
+          "channel",
+          "to",
+          "topic",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "record_id": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/uuid7"
+                    },
+                    "delivered_to": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "../../06-data-modeling/_common.schema.json#/$defs/agentId"
+                      }
+                    }
+                  },
+                  "required": [
+                    "record_id",
+                    "delivered_to"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF102",
+                    "CF205",
+                    "CF301"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "_response.schema.json",
+  "title": "Factory call result",
+  "description": "One shape for every runner socket result (JSON-RPC result) and every celestia CLI output (01-project-structure/error-codes.md).",
+  "$defs": {
+    "success": {
+      "type": "object",
+      "required": ["status", "code", "message", "data"],
+      "properties": {
+        "status": { "const": "ok" },
+        "code": { "const": "CF000" },
+        "message": { "type": "string", "minLength": 1 },
+        "data": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "failure": {
+      "type": "object",
+      "required": ["status", "code", "message"],
+      "properties": {
+        "status": { "enum": ["invalid", "refused", "failed"] },
+        "code": { "$ref": "../06-data-modeling/_common.schema.json#/$defs/errorCode" },
+        "message": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

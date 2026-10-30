@@ -1,0 +1,83 @@
+# `review.verdict` — Review Verdict
+
+| Item | Value |
+| --- | --- |
+| Kind | `review.verdict` |
+| File | `.factory/reviews/<pr>/<sha>.json` |
+| Class | snap, written once |
+| Writer | Review Lead (`celestia review verdict`) |
+| Module | `story` |
+| Schema | [`P_VERDICT`](P_VERDICT.schema.json); record schema [`review.verdict.schema.json`](review.verdict.schema.json) |
+| Written when | The reviewer finished one PR SHA (AD-21, D5). |
+| Read by | The DM (inbox); the runner's grade. |
+| Requirements | FR-9, FR-10, AD-21 |
+
+## Fields
+
+| Field | | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| **Envelope** |  |  |  | [`_envelope.schema.json`](_envelope.schema.json) |
+| `id` |  | string (uuid7) | Yes | Record id (UUIDv7) |
+| `time` |  | string (date) | Yes | When the writer appended it |
+| `agent` |  | string (writerId) | Yes | The writer: the caller's fixed id, bound by its process tree (AD-2), or runner. Never taken from command input |
+| `kind` |  | string | Yes | Record kind; the code in the canon Record catalog |
+| `request_id` |  | string (requestId) | Yes | Idempotency key. A second write with the same key and the same fields returns the first record |
+| **P_VERDICT** |  |  |  | Review Lead verdict for one PR SHA (AD-21). Snapshot file, written once |
+| `story_id` |  | string (storyId) | Yes | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
+| `pr` |  | integer (prNumber) | Yes | GitHub pull request number |
+| `sha` |  | string (sha) | Yes | Full git commit SHA |
+| `verdict` |  | string | Yes | Review Lead verdict. Values: `approve`, `send-back` |
+| `review_url` |  | string (url) | Yes | The GitHub review that carries the inline comments (D5) |
+| `findings` |  | array of object | Yes |  |
+|  | `n` | integer | Yes |  |
+|  | `path` | string | No |  |
+|  | `line` | integer | No |  |
+|  | `severity` | string | Yes | Values: `blocking`, `should-fix`, `suggestion` |
+|  | `cites` | string | Yes | Blueprint section, Story criterion or failed holdout scenario id |
+|  | `text` | string (text) | Yes |  |
+
+## Errors
+
+| Case | Handling | Code |
+| --- | --- | --- |
+| Reader gets an unknown `kind` or field | Ignore it | — |
+| Writer repeats a `request_id` with the same fields | Return the first record; write nothing | — |
+| Writer repeats a `request_id` with different fields | Refuse | `CF104` |
+| CI or the App Validator has not passed at this SHA | Refuse | `CF304` |
+
+## Examples
+
+### Send back
+
+```json
+{
+  "id": "0199a6f0-0025-7000-8000-000000000025",
+  "time": "2026-11-02T09:00:00Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:42:3f9a1c2b7d4e",
+  "story_id": "1-2",
+  "pr": 42,
+  "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+  "verdict": "send-back",
+  "review_url": "https://github.com/tannt/shop/pull/42#pullrequestreview-1000",
+  "findings": [
+    {
+      "n": 1,
+      "path": "src/auth/lock.py",
+      "line": 18,
+      "severity": "blocking",
+      "cites": "PRD FR-12 AC2",
+      "text": "The lock never ends; FR-12 AC2 says the User decides the unlock rule."
+    },
+    {
+      "n": 2,
+      "path": "src/auth/lock.py",
+      "line": 7,
+      "severity": "should-fix",
+      "cites": "architecture §4.3",
+      "text": "Keep the counter in the session store, not a new table."
+    }
+  ]
+}
+```

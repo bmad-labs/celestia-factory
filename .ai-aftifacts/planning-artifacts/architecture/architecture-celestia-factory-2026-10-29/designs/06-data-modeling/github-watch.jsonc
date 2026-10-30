@@ -1,0 +1,8 @@
+// .factory/github-watch.json — one file. Cursor of the GitHub watch (D21).
+// Writer: runner (WatchGitHubUseCase), every loop. A lost loop re-reads from the same cursor.
+{
+  "issues_since": "2026-11-02T09:11:00Z",           // new User issues are read from here (FR-14)
+  "escalations": [ { "issue": 57, "seen_until": "2026-11-02T09:10:42Z" } ],   // open Escalations: last User comment read
+  "silver_prs": [ { "pr": 43, "seen_until": "2026-11-02T09:05:00Z" } ],      // Silver PRs waiting for the User
+  "updated_at": "2026-11-02T09:12:00Z"
+}

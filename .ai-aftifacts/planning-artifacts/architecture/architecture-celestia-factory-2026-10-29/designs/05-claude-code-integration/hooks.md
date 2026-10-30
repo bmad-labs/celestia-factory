@@ -1,0 +1,48 @@
+# Hooks
+
+Claude Code runs a Factory hook script on 8 events. Each script is `~/.celestia/<repo>/bin/celestia-hook <event>`
+(the `guarding` module in the hook app). It reads one JSON object on stdin, may call the runner socket, and answers
+with an exit code, stdout JSON or stderr. Contract per exchange: [`hook-io.schema.json`](hook-io.schema.json), examples
+[`hook-io.examples.json`](hook-io.examples.json). Registered by the Role's `--settings` file
+([`settings/dev.settings.json`](settings/dev.settings.json)).
+
+## Rules for every hook
+
+| Rule | Detail |
+| --- | --- |
+| Answer form | Exit `0` with JSON on stdout for a decision (PreToolUse deny, SessionStart, CwdChanged); exit `2` with stderr only for the doorbell. Never both: Claude Code ignores JSON on exit 2 |
+| Time | 5 s (10 s for SessionStart). The runner call inside a hook has a 1 s connect and 2 s answer limit |
+| Fail closed | A deny hook that crashes or times out denies (AD-9). Report-only hooks never block on a failure |
+| Runner down | Deny hooks decide from local data (the rules in `shared/domain/rules/`, the role in env, the paths in config); reports go to `spool/hooks.jsonl` (D13) |
+| No writes | A hook never writes `.factory/` (D9); the runner writes the records it reports |
+| Identity | The hook sends `session_id` and its own pid; the runner finds the registered `claude` ancestor (AD-2) |
+
+## Events
+
+| Event | Matcher | Reads from input | Does | Answers | Runner method |
+| --- | --- | --- | --- | --- | --- |
+| `SessionStart` | — (all sources) | `session_id`, `source`, `cwd`; env `FACTORY_SETTINGS_MARKER`, `CLAUDE_CODE_MESSAGING_SOCKET` | Registers the session and its messaging socket; on `compact`, the report lets the runner send the restore message ([`compaction.md`](compaction.md)) | `watchPaths: [<bell>]`, or `continue: false` with `CF207` | `hook.session-start` |
+| `CwdChanged` | — | `cwd` | Registers the bell again: `CwdChanged` replaces the watch list (R66) | `watchPaths: [<bell>]` | none |
+| `PreToolUse` | one regex over Bash, Read, Edit, Write, MultiEdit, NotebookEdit, Grep, Glob | `tool_name`, `tool_input.file_path`, `.path`, `.pattern`, `.command` | Denies a Protected write (`protected_path`, `CF202`), a holdout read (`holdout_path`, `CF203`) or a `gh` write (`gh_write_command`, `CF204`); reports each deny | nothing (no decision), or `permissionDecision: deny` with the code and message | `hook.alert` |
+| `PostToolUse` | `*` (every tool) | `tool_name`; for `SendMessage`: `tool_input.to`, `tool_input.message`; the session's `meter/<session_id>.state.json` | `SendMessage`: reports the delivered message so the runner records it in `dm-<a>-<b>` (AD-3). Any tool: when `checkpoint_due` is true, adds the "checkpoint due" note (D23) | nothing, or `additionalContext` with the note | `hook.message-sent` |
+| `Stop` | — | `session_id` | Dev Agent sessions only: asks the runner to read the Lab run result (AD-6) | nothing | `hook.stop` |
+| `PreCompact` | — | `trigger` | Reports the compaction: `manual` confirms an active compaction, `auto` counts as unplanned (D23) | nothing | `hook.pre-compact` |
+| `StopFailure` | — | `error` `[ASSUMPTION]` (DQ-3) | Reports the failure; `rate_limit` pauses the Factory until the reset (AD-13) | nothing | `hook.stop-failure` |
+| `FileChanged` | — (`asyncRewake`, 30 s) | `file_path` `[ASSUMPTION]` (DQ-3) | Reads the last line of the bell file | exit `2`, stderr = the doorbell line ([`wake.md`](wake.md)) | none |
+
+`MultiEdit` and `NotebookEdit` are covered because they write files. Holdout reads through `Bash` are matched on the
+`command` text, never the `description` (AD-10); `git show` and `git log -p` of holdout history stay an accepted MVP
+risk.
+
+## The project guard (`settings/project.settings.json`)
+
+A `claude` started in a Factory worktree **without** the Factory `--settings` (for example a hand-run
+`claude --resume`) would run with no Factory hooks. So the product repo's own `.claude/settings.json` (Protected)
+carries one `SessionStart` hook, `~/.celestia/bin/celestia-guard session-start`:
+
+| Case | Answer |
+| --- | --- |
+| `cwd` is not under `~/.celestia/*/work/` (the User's own sessions in the checkout) | allow, no output |
+| `cwd` is under a Factory worktree and `FACTORY_SETTINGS_MARKER` is set | allow (the Role hook does the full check) |
+| `cwd` is under a Factory worktree and the marker is missing | `continue: false`, `CF207` |
+| the guard binary is missing (Factory not installed on this Mac) | allow |

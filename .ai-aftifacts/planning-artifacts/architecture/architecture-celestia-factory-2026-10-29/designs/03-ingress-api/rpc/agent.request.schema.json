@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.request.schema.json",
+  "title": "agent.request — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          },
+          "action": {
+            "enum": [
+              "merge",
+              "grade",
+              "sync-staging",
+              "lab-create",
+              "lab-destroy"
+            ]
+          },
+          "story_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId"
+          },
+          "pr": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
+          },
+          "sha": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha"
+          },
+          "lab_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/labId"
+          },
+          "work_unit": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/workUnit"
+          },
+          "names": {
+            "type": "object",
+            "properties": {
+              "lab": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dev": {
+                "type": "string",
+                "minLength": 1
+              },
+              "validator": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "lab",
+              "dev",
+              "validator"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "request_id",
+          "action"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "lab-create"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "lab_id",
+                "work_unit",
+                "names"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "lab-destroy"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "lab_id"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "merge",
+                    "grade"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "story_id",
+                "pr",
+                "sha"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "request_record_id": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/uuid7"
+                    },
+                    "state": {
+                      "enum": [
+                        "accepted",
+                        "done",
+                        "refused"
+                      ]
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "description": "Set when done"
+                    },
+                    "code": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/errorCode"
+                    }
+                  },
+                  "required": [
+                    "request_record_id",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF201",
+                    "CF410",
+                    "CF411",
+                    "CF601",
+                    "CF301"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

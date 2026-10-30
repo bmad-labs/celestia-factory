@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "budget.schema.json",
+  "title": "budget",
+  "description": "`.factory/budget.json`: today's spend and limits (AD-13). Writer: runner, every meter pass",
+  "type": "object",
+  "required": [
+    "day",
+    "budget_usd",
+    "spent_usd",
+    "by_role",
+    "guard",
+    "updated_at"
+  ],
+  "properties": {
+    "day": {
+      "type": "string",
+      "format": "date",
+      "description": "Local date"
+    },
+    "budget_usd": {
+      "$ref": "_common.schema.json#/$defs/usd"
+    },
+    "spent_usd": {
+      "$ref": "_common.schema.json#/$defs/usd"
+    },
+    "by_role": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "_common.schema.json#/$defs/Role"
+      },
+      "additionalProperties": {
+        "$ref": "_common.schema.json#/$defs/usd"
+      }
+    },
+    "guard": {
+      "enum": [
+        "normal",
+        "claims-stopped",
+        "steps-stopped",
+        "rate-limited"
+      ],
+      "description": "normal; claims-stopped at 90 % of budget or plan limit; steps-stopped at 100 % of budget; rate-limited until rate_limited_until"
+    },
+    "five_hour": {
+      "type": "object",
+      "required": [
+        "used_pct",
+        "resets_at"
+      ],
+      "properties": {
+        "used_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "resets_at": {
+          "$ref": "_common.schema.json#/$defs/date"
+        }
+      },
+      "additionalProperties": false
+    },
+    "seven_day": {
+      "type": "object",
+      "required": [
+        "used_pct",
+        "resets_at"
+      ],
+      "properties": {
+        "used_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "resets_at": {
+          "$ref": "_common.schema.json#/$defs/date"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rate_limited_until": {
+      "$ref": "_common.schema.json#/$defs/date"
+    },
+    "updated_at": {
+      "$ref": "_common.schema.json#/$defs/date"
+    }
+  },
+  "additionalProperties": false
+}
