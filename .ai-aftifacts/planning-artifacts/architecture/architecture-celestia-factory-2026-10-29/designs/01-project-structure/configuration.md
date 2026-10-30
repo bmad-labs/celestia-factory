@@ -92,7 +92,10 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | App token renewal | 55 min | AD-14: tokens live 1 h |
 | git command timeout | 120 s | `04-egress-api/git.md`; a hung call counts as `CF501` |
 | `claude --version` timeout | 10 s | `[ASSUMPTION]`: the first run after an install can wait for the macOS Gatekeeper scan; a timeout gives `CF605` |
-| `celestia start` answer wait | 12 min (6 × git command timeout) | `control.start` runs at most six network git calls before it answers (gate clone, gate fetch, `staging` push, one fetch and push again after a rejected push, work fetch), each ended by the 120 s git timeout; local git commands take seconds. Other commands keep the 30 s answer wait |
+| `claude agents --json` timeout | 2 s | R28: it answers in about 0.19 s; a launch refuses when it fails |
+| Login env capture timeout | 10 s | `[ASSUMPTION]`: profile scripts of an interactive login shell |
+| tmux command timeout | 10 s | `[ASSUMPTION]`: tmux answers in milliseconds; this only guards against a hung server |
+| `celestia start` answer wait | 14 min 52 s (6 × git command timeout + login env + 6 × `claude agents` + 15 × tmux) | `control.start` runs at most six network git calls before it answers (gate clone, gate fetch, `staging` push, one fetch and push again after a rejected push, work fetch), each ended by the 120 s git timeout; local git commands take seconds. Then it launches the five shared Agents: the login env once (10 s), its own `claude agents` call, and per Agent one `claude agents` call (2 s) and at most three tmux calls (10 s each). Other commands keep the 30 s answer wait |
 | GitHub call timeout | 30 s | `04-egress-api/github.md`; `gh` commands and the token mint |
 | Transcript keep | 30 days (`cleanupPeriodDays`) | AD-1 |
 | Runner tick | 5 s | D16 `[ASSUMPTION]`: `claude agents --json` takes about 0.19 s (R28); 5 s keeps a wake under the 5-min help clock with room |
@@ -104,7 +107,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 
 ## Environment variables set in every Agent session
 
-Set by the runner's launch function, the same on start and resume (AD-1).
+Set by the runner's launch function, the same on start and resume (AD-1). The runner writes them to `registry/env/<session-id>.env` (mode `0600`); `factory-exec` reads and deletes that file, so no value shows in `ps`.
 
 | Variable | Type | Value | Used for |
 | --- | --- | --- | --- |
@@ -114,7 +117,7 @@ Set by the runner's launch function, the same on start and resume (AD-1).
 | `DISABLE_UPDATES`, `DISABLE_AUTOUPDATER` | string | `1` | Pinned version (AD-22); also in `--settings` `env` |
 | `FACTORY_AGENT_ID`, `FACTORY_ROLE` | string | fixed id, Role | Display and logs only; nothing trusts them (AD-2) |
 | `FACTORY_HOME` | path | `~/.celestia/<repo>/` | Where hooks and the `celestia` CLI find the runner socket and the spool |
-| `PATH` prefix | path | `~/.celestia/<repo>/bin` | Holds the `celestia` shim (and the `gh` read wrapper, D12) ahead of the User's tools |
+| `PATH` prefix | path | `~/.celestia/<repo>/bin` | Holds the `celestia` shim, written at each start (`exec <absolute uv> run --no-project <runtime>/celestia/apps/cli_app.py "$@"`), and the `gh` read wrapper (D12), ahead of the User's tools |
 | `GH_TOKEN` | secret | read from `secrets/app-token` by a `gh` wrapper at call time | Agent reads of GitHub with `gh` (D12) |
 | `GH_CONFIG_DIR` | path | `~/.celestia/<repo>/gh/` | Factory `gh` calls never use the User's own `gh` login (D22); also set for Agents' `gh` |
 | `PATH` and the login env | string | captured once with `$SHELL -lic env` | The User's CLI tools (AD-15) |

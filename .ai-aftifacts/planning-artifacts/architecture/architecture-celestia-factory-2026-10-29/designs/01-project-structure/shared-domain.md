@@ -68,7 +68,11 @@ Implemented in `shared/files/repositories/`; wired by the process app (guide §1
 | --- | --- | --- |
 | `RecordRepository` | `JsonlRecordRepository` | `append(path, record) -> Record` (the first record on a same-field repeat), `tail(path, n)`, `search(path, query)`, `show(path, record_id)`, `find_by_request_id(path, request_id)`. A refusal raises `FactoryError` (`utils/`) with `CF101`, `CF104` or `CF301` |
 | `SnapshotRepository` | `JsonSnapshotRepository` | `read(name)`, `replace(name, doc)` (old version to `archive/`) |
-| `RegistryRepository` | `JsonRegistryRepository` | `sessions()`, `put(session)`, `lock(session_id)` (`factory-exec` flock) |
+| `RegistryRepository` | `JsonRegistryRepository` | `sessions()`, `save(session)` (the `factory-exec` lock probe is `SessionLockApi`) |
+| `ClaudeConfigRepository` | `FileClaudeConfigRepository` | `trust(folders)` (one write), `link_user_skills()`, `has_transcript(folder, session_id)` |
+| `SessionEnvRepository` | `FileSessionEnvRepository` | `write(session_id, env) -> path` (`registry/env/<session-id>.env`, `0600`) |
+| `CliShimRepository` | `FileCliShimRepository` | `install()` (`bin/celestia`, `0755`, runs the CLI app with the absolute `uv`) |
+| `SettingsRepository` | `FileSettingsRepository` | `template(role)`, `write(agent_id, settings) -> path` |
 | `HealthProblemRepository` | `JsonHealthProblemRepository` (`registry/health.json`) | `problems()`, `add(key, message, now)` (keeps `since` of an open key), `remove(key)`. A timer entry that fails 3 runs in a row opens `timer:<entry>`; any good run closes it, also one left by an earlier runner, and runner start closes `timer:*` problems of entries it does not run. Invalid config at runner start opens `config`; valid config closes it. A corrupt file is logged and rewritten empty. A write error is logged and never stops a timer |
 | `PlanRepository` | `YamlPlanRepository` | `stories()`, `story(story_id)`, `work_units()` — reads `factory-plan.yaml` and BMAD files, never writes them |
 | `TranscriptRepository` | `ClaudeTranscriptRepository` | `slice(session_id, windows) -> entries` (AD-5) |
@@ -86,8 +90,8 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | `GitHubApi` | `GitHubGhApi` (`gh` subprocess; token mint by one HTTPS call) | `open_pr(...)`, `post_review(pr, sha, findings)`, `comment(...)`, `open_issue(...)`, `close_issue(n)`, `merge(pr, sha, subject)`, `post_check(sha, name, conclusion)`, `board_set(item, fields)`, `find_by_key(key)` |
 | `GitApi` | `GitCliApi` | `is_repository(path)`, `remote_url(path) -> str \| None`, `clone(url, path, token)`, `clone_local(source, path, url)`, `fetch(path, token)`, `ref_sha(path, ref)`, `create_root_branch(path, branch, message, author)`, `worktree_prune(path)`, `exclude(path, pattern)`, `worktree_add(path, worktree, branch, start)`, `worktree_add_detached(path, worktree, ref)`, `reset_hard(path, ref)`, `merge(path, ref, author) -> list[str]` (conflicting paths after an abort; empty when merged), `worktree_remove(path)`, `status(path) -> list[FileChange]`, `restore(path, file)`, `commit_all(path, message, author)`, `commit(path, message, trailers)`, `push(path, branch, token)`, `rebase(path, onto, author)`, `head(path)`, `diff(base, head)` |
 | `AppTokenApi` | `GitHubAppTokenApi` (keychain + one HTTPS mint) | `current()` (renews at 55 min), `renew()` (writes `secrets/app-token`, mode `0600`), `identity() -> AppIdentity` (cached in `registry/app-identity.json`, used when GitHub does not answer). Missing or unreadable keychain item: `CF604` naming it; key not an unencrypted RSA PEM: `CF608` |
-| `ClaudeCliApi` | `ClaudeCliProcessApi` | `launch_argv(profile, session) -> list[str]`, `agents() -> list[AgentStatus]`, `binary(pin) -> str` (`~/.celestia/tools/claude/<pin>/claude`), `version(pin) -> str \| None` (first word of `--version`; None when missing, failed or past 10 s) |
-| `TmuxApi` | `TmuxCliApi` | `new_window(name, argv, env)`, `send_keys(window, line)`, `pane_state(window) -> PaneState`, `windows()` |
+| `ClaudeCliApi` | `ClaudeCliProcessApi` | `launch_argv(pin, launch: SessionLaunch) -> list[str]`, `agents(pin) -> list[AgentStatus]` (`CF999` when it fails), `binary(pin) -> str` (`~/.celestia/tools/claude/<pin>/claude`), `version(pin) -> str \| None` (first word of `--version`; None when missing, failed or past 10 s) |
+| `TmuxApi` | `TmuxCliApi` | `ensure_session()`, `new_window(name, cwd, argv) -> TmuxWindow` (window id, pane pid), `kill_window(window)`, `send_keys(window, line)`, `pane_state(window) -> PaneState`, `windows()` |
 | `MessagingApi` | `MessagingSocketApi` | `post_doorbell(socket_path, line) -> bool` (AD-12 step 1) |
 | `DoorbellApi` | `DoorbellFileApi` | `ring(agent_id, line)` (AD-12 step 2) |
 | `KeychainApi` | `MacosKeychainApi` | `read(service, account) -> secret \| None` (None: item missing) |
@@ -98,6 +102,8 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | `LaunchdApi` | `MacosLaunchdApi` | `write_plist(job) -> path`, `restart(label, plist)` (bootout, wait up to 5 s until `launchctl print` no longer finds the job, then bootstrap in `gui/<uid>`; `CF601` on a failed or hung `launchctl`) — `celestia start` only |
 | `FilePermissionsApi` | `PosixFilePermissionsApi` | `set_read_only(folder, read_only)`: clears the write bits of every file below the folder, or gives the owner write back; folders keep theirs; symbolic links skipped — the read-only `staging/` worktree (AD-8) |
 | `ClockApi` | `SystemClockApi` | `now()`, `monotonic()`, `awake_since(t) -> AwakeDuration` (skips `runner.sleep` intervals) |
+| `LoginEnvApi` | `LoginShellEnvApi` | `environment() -> dict` (`$SHELL -lic`, captured once; runner env on failure) |
+| `SessionLockApi` | `FlockSessionLockApi` | `is_held(session_id) -> bool` (probes the `factory-exec` lock) |
 
 ## Enums (`enums/`)
 

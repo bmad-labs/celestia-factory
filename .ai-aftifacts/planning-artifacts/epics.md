@@ -501,11 +501,11 @@ So that every Role runs with the right strength and cost, separately from my own
 **Given** the start checks passed
 **When** the runner starts the Factory
 **Then** it creates tmux server `-L celestia`, session `factory`, and one window per shared Agent named by its display name
-**And** it launches the PO, Architect, Delivery Manager, Review Lead and Operations Director with `factory-exec <session-id> -- <claude> --session-id <id> --name <display name> --settings <runtime>/settings/<role>.json --setting-sources project --strict-mcp-config --permission-mode <mode> --model <m> --effort <e> --autocompact <window> "<first prompt>"`
+**And** it launches the PO, Architect, Delivery Manager, Review Lead and Operations Director with `factory-exec <session-id> -- <claude> --session-id <id> --name <display name> --settings ~/.celestia/<repo>/settings/<agent-id>.json --setting-sources project --strict-mcp-config --permission-mode <mode> --model <m> --effort <e> --autocompact <window> "<first prompt>"`
 
 **Given** a session is launched
 **Then** its env has `CLAUDE_CONFIG_DIR=~/.celestia/<repo>/claude/`, `CLAUDE_CODE_RETRY_WATCHDOG=1`, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0`, `DISABLE_UPDATES=1`, `FACTORY_AGENT_ID`, `FACTORY_ROLE`, `FACTORY_HOME`, `GH_CONFIG_DIR`, the `bin/` shim on `PATH`, and the User's login env captured once with `$SHELL -lic env` (secret-looking names dropped)
-**And** its `--settings` file is rendered per Role with `disableAllHooks: false`, `crossSessionInbound: accept`, `cleanupPeriodDays: 30`, the permission mode (never `bypassPermissions`), and a per-launch `FACTORY_SETTINGS_MARKER`
+**And** its `--settings` file is rendered per launch from the Role template in `<runtime>/settings/<role>.json` with `disableAllHooks: false`, `crossSessionInbound: accept`, `cleanupPeriodDays: 30`, the permission mode (never `bypassPermissions`), and a per-launch `FACTORY_SETTINGS_MARKER`
 **And** its working folder is pre-trusted in the Factory Claude config before the first start
 **And** `~/.claude/skills/` is linked as `claude/skills/`, and no User settings, plugins, hooks, CLAUDE.md or MCP servers load
 **And** the first prompt names the Role skill; each Role skill exists as a stub that states the Role and the boot read order (later epics fill it in)
