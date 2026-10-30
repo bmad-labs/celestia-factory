@@ -11,6 +11,6 @@ project_knowledge: "{project-root}/docs"
 # Core Configuration Values
 user_name: TanNT
 communication_language: English
-project_name: into-the-multiverse-asmoday
+project_name: celestia-factory
 document_output_language: English
 output_folder: "{project-root}/.ai-aftifacts"

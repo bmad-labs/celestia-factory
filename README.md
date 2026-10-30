@@ -138,9 +138,9 @@ These are the planned runtime dependencies; they will be confirmed in the archit
 ## Documentation
 
 - **Business intent** — [`intent.md`](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/intent.md), with functional ([`fr.md`](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/fr.md)) and non-functional ([`nfr.md`](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/nfr.md)) requirements
-- **PRD** — [`prd.md`](.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/prd.md) and its [`addendum.md`](.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/addendum.md) (technical notes, BMAD-METHOD mapping, technical decisions)
-- **Decisions** — every decision and its reason: [intent log](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/memlog.md), [PRD log](.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/.memlog.md)
-- **Research** — [landscape of comparable systems](.ai-aftifacts/planning-artifacts/prds/prd-into-the-multiverse-asmoday-2026-10-29/research-landscape.md)
+- **PRD** — [`prd.md`](.ai-aftifacts/planning-artifacts/prds/prd-celestia-factory-2026-10-29/prd.md) and its [`addendum.md`](.ai-aftifacts/planning-artifacts/prds/prd-celestia-factory-2026-10-29/addendum.md) (technical notes, BMAD-METHOD mapping, technical decisions)
+- **Decisions** — every decision and its reason: [intent log](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/memlog.md), [PRD log](.ai-aftifacts/planning-artifacts/prds/prd-celestia-factory-2026-10-29/.memlog.md)
+- **Research** — [landscape of comparable systems](.ai-aftifacts/planning-artifacts/prds/prd-celestia-factory-2026-10-29/research-landscape.md)
 
 ## Contributing
 
