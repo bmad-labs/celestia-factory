@@ -1,0 +1,16 @@
+# .factory-runtime/config/term-sets/enterprise.toml — display names (FR-37, PRD §3.1). Protected.
+# Only display changes with a Term Set; records keep fixed ids.
+name = "enterprise"
+lab_naming_prompt = """Name this Squad with a short, neutral codename (for example a NATO phonetic word or a star name) \
+not used yet in this project. Name its members `<Squad> Engineer` and `<Squad> QA`."""
+
+[names]
+factory = "Software Factory"
+operations-director = "Operations Director"
+review-lead = "Review Lead"
+delivery-manager = "Delivery Manager"
+po = "Product Owner"
+architect = "Solution Architect"
+user = "Sponsor"
+lab = "Squad"
+factory-wiki = "Knowledge Base"

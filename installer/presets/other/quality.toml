@@ -1,0 +1,23 @@
+# .factory-runtime/config/quality.toml (other preset) — the Quality Contract of the product repo (AD-18, NFR-5). Protected:
+# only the User loosens a threshold. Run by the Protected CI workflow on every PR SHA, compared with the merge base.
+# Every command is "" (not set): a setup Story sets them on the first start (D28).
+[checks.lint]
+command = ""
+rule = "zero"                                 # zero: no findings | min: value >= threshold | max: value <= threshold | no-new: not worse than base
+
+[checks.types]
+command = ""
+rule = "zero"
+
+[checks.coverage-changed-lines]
+command = ""
+rule = "min"
+threshold = 80                                # percent of changed lines covered
+
+[checks.duplication]
+command = ""
+rule = "no-new"
+
+[checks.architecture]
+command = ""
+rule = "zero"

@@ -30,13 +30,13 @@ Build the Factory's base from an empty repo. The User installs the Factory into 
 ## Requirements & Constraints
 
 - **Start refuses when not ready.** Missing intent, PRD, architecture or technical design under the Blueprint path: refuse, name the missing parts in plain words. Missing spec or Holdout Scenarios: warn once, continue. Empty required setting: `CF604`. Claude Code version drift: `CF605`. Failed smoke test on a new version: `CF606`.
-- **Required `factory.toml` keys:** `budget_usd_per_day`, `user_priorities_path`, `user_github_login`, `github_app_id`, `github_installation_id`, `board_project_number`, `app_start_command`. `allow_main_merge` / `allow_production_deploy` = `true` is refused as post-MVP.
+- **Required `factory.toml` keys:** `budget_usd_per_day`, `user_priorities_path`, `user_github_login`, `github_app_id`, `github_installation_id`, `board_project_number`; empty = missing or `""`, whatever the type (`CF604`). Stack settings (`app_start_command`, `quality.toml` commands) come from the installer's stack preset (`node`, `python`, `go`, `other`); `""` = not set, which never refuses the start and makes a setup Story (D28). `allow_main_merge` / `allow_production_deploy` = `true` is refused as post-MVP.
 - **Per-Role Profiles** set model, effort, `autocompact_window`, active-compaction keys and restart limits (`max_compactions`, `max_rss_mb`, `max_age_hours`). A running session keeps its Profile; a change applies at its next restart.
 - **Fixed ids vs display names.** Stored data uses fixed ids only: `po`, `architect`, `delivery-manager`, `review-lead`, `operations-director`, `lab-<n>-dev`, `lab-<n>-validator`. The active Term Set (`teyvat` default, `enterprise`) gives display names.
 - **Recoverability.** All state lives in files and GitHub. Resume continues from the last recorded state, with no record lost or written twice. Nothing is deleted: logs roll to `archive/`, rejected changes go to `archive/rejected/`.
 - **Safety.** No Agent writes `main`, secrets or Protected Files. MVP enforcement is tool permissions and hooks only (no OS sandbox, no GitHub rulesets). Agents act on GitHub only as the Factory App, never as the User.
 - **Cost.** 90 % of today's budget or of a 5-hour / 7-day plan limit refuses new claims (`CF408`, `CF409`). 100 % of budget: running steps finish, then wait. A `rate_limit` stop failure pauses until the earliest reset; never treated as a crash.
-- **Installer** checks `uv` ≥ 0.11, `tmux` ≥ 3.6b, `git`, `gh` ≥ 2.103, `claude`. It prints the `brew install` line for a missing tool and never installs it. A re-install updates Factory code and never overwrites the User's config files.
+- **Installer** checks `uv` ≥ 0.11, `tmux` ≥ 3.6b, `git`, `gh` ≥ 2.103, `claude`. It prints the `brew install` line for a missing or too-old tool, never installs it, and fails with `CF607`. A re-install updates Factory code and never overwrites the User's config files.
 - **CLI output:** plain summary by default, response object with `--json`. Exit codes: 0 ok, 2 invalid, 3 refused, 1 failed. Runner down: every command but `start` prints "the Factory runner is not running" (`CF601`), exit 1.
 - **Status** fits in under three short lines: running or paused, each Agent's state (working, idle, blocked, held), budget % and active guard, open health problems, and whether a question waits for the User. Name an Agent blocked on a permission prompt.
 
@@ -84,7 +84,7 @@ The CLI app is `apps/cli_app.py`. Ignore the older `runner/cli.py` mention in th
 - CF301 `LOCK_TIMEOUT`, CF302 `STATE_MOVE_INVALID`, CF303 `NOT_OWNER`, CF304 `REVIEW_NOT_READY`
 - CF401–CF411: `GRADE_BLOCKS_MERGE`, `STALE_BASE`, `SHA_NOT_GRADED`, `DONE_DIFF_INVALID`, `LAB_BUSY`, `LAB_LIMIT`, `LAB_NAME_USED`, `BUDGET_LIMIT` (408), `PLAN_LIMIT` (409), `PAUSED` (410), `UNKNOWN_STORY` (411)
 - CF501 `GITHUB_UNAVAILABLE`, CF502 `GITHUB_REJECTED`, CF503 `PUSH_REJECTED`
-- CF601 `RUNNER_UNAVAILABLE`, CF602 `SESSION_RUNNING`, CF603 `NAME_TAKEN`, CF604 `CONFIG_MISSING`, CF605 `CLAUDE_VERSION_MISMATCH`, CF606 `SMOKE_TEST_FAILED`
+- CF601 `RUNNER_UNAVAILABLE`, CF602 `SESSION_RUNNING`, CF603 `NAME_TAKEN`, CF604 `CONFIG_MISSING`, CF605 `CLAUDE_VERSION_MISMATCH`, CF606 `SMOKE_TEST_FAILED`, CF607 `TOOL_CHECK_FAILED` (refused, exit 3)
 - CF999 `UNKNOWN`
 
 Messages and statuses are in `designs/01-project-structure/error-codes.md`.

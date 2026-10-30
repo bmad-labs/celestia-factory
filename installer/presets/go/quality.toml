@@ -1,0 +1,22 @@
+# .factory-runtime/config/quality.toml (go preset) — the Quality Contract of the product repo (AD-18, NFR-5). Protected:
+# only the User loosens a threshold. Run by the Protected CI workflow on every PR SHA, compared with the merge base.
+[checks.lint]
+command = "golangci-lint run"
+rule = "zero"                                 # zero: no findings | min: value >= threshold | max: value <= threshold | no-new: not worse than base
+
+[checks.types]
+command = "go vet ./..."
+rule = "zero"
+
+[checks.coverage-changed-lines]
+command = "diff-cover coverage.xml"
+rule = "min"
+threshold = 80                                # percent of changed lines covered
+
+[checks.duplication]
+command = "npx jscpd . --reporters json"
+rule = "no-new"
+
+[checks.architecture]
+command = "go-arch-lint check"
+rule = "zero"

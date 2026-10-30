@@ -1,0 +1,377 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { PassThrough } from "node:stream";
+import { afterEach, beforeEach, test } from "node:test";
+
+import { ITERM_ADVICE, STACK_PRESETS, TREES, askPresetOn, install, runToolCheckWithUv } from "./install.mjs";
+
+const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+const CLI = path.join(PACKAGE_ROOT, "installer", "cli.mjs");
+const ROLES = ["po", "architect", "operations-director", "review-lead", "delivery-manager", "dev", "validator"];
+const TOOLS_PASS = async () => ({ exitCode: 0, output: "All 5 tools pass." });
+
+let targetRoot;
+let printed;
+
+beforeEach(() => {
+  targetRoot = fs.mkdtempSync(path.join(os.tmpdir(), "celestia-install-"));
+  printed = [];
+});
+
+afterEach(() => {
+  fs.rmSync(targetRoot, { recursive: true, force: true });
+});
+
+function options(overrides = {}) {
+  return {
+    packageRoot: PACKAGE_ROOT,
+    targetRoot,
+    runToolCheck: TOOLS_PASS,
+    askPreset: async () => "other",
+    stack: undefined,
+    print: (line) => printed.push(line),
+    ...overrides,
+  };
+}
+
+function listFiles(directory) {
+  return fs.readdirSync(directory, { recursive: true }).map((entry) => entry.toString());
+}
+
+function inTarget(...parts) {
+  return path.join(targetRoot, ...parts);
+}
+
+function read(...parts) {
+  return fs.readFileSync(path.join(...parts), "utf8");
+}
+
+function copyPackage() {
+  const packageRoot = fs.mkdtempSync(path.join(os.tmpdir(), "celestia-package-"));
+  for (const folder of ["installer", "runtime", "skills", "bmad-custom", "workflows"]) {
+    fs.cpSync(path.join(PACKAGE_ROOT, folder), path.join(packageRoot, folder), { recursive: true });
+  }
+  return packageRoot;
+}
+
+const FACTORY_TOML = [".factory-runtime", "config", "factory.toml"];
+const QUALITY_TOML = [".factory-runtime", "config", "quality.toml"];
+
+test("should copy the 4 trees, write config and print the iTerm2 advice when installing into an empty dir", async () => {
+  // Arrange
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.equal(read(inTarget(".factory-runtime", "VERSION")), read(PACKAGE_ROOT, "runtime", "VERSION"));
+  assert.ok(fs.existsSync(inTarget(".factory-runtime", "celestia", "apps", "cli_app.py")));
+  for (const tree of [".claude/skills", "_bmad/custom", ".github/workflows", ".factory-runtime/sandbox"]) {
+    assert.ok(fs.statSync(inTarget(tree)).isDirectory(), tree);
+  }
+  const config = inTarget(".factory-runtime", "config");
+  assert.ok(fs.existsSync(path.join(config, "factory.toml")));
+  assert.ok(fs.existsSync(path.join(config, "quality.toml")));
+  for (const role of ROLES) assert.ok(fs.existsSync(path.join(config, "profiles", `${role}.toml`)), role);
+  for (const termSet of ["teyvat", "enterprise"]) {
+    assert.ok(fs.existsSync(path.join(config, "term-sets", `${termSet}.toml`)), termSet);
+  }
+  const copied = listFiles(targetRoot);
+  assert.deepEqual(
+    copied.filter((file) => /(^|\/)(test_[^/]*\.py|conftest\.py|__pycache__|\.gitkeep)$/.test(file)),
+    [],
+  );
+  assert.ok(printed.includes(ITERM_ADVICE));
+});
+
+test("should update Factory files, keep factory.toml and skip the iTerm2 advice when installing again", async () => {
+  // Arrange
+  await install(options());
+  const factoryToml = inTarget(".factory-runtime", "config", "factory.toml");
+  const factoryFile = inTarget(".factory-runtime", "celestia", "apps", "cli_app.py");
+  const qualityToml = inTarget(".factory-runtime", "config", "quality.toml");
+  fs.writeFileSync(factoryToml, "budget_usd_per_day = 80\n");
+  fs.writeFileSync(qualityToml, "# mine\n");
+  fs.writeFileSync(factoryFile, "# changed\n");
+  printed = [];
+  const askPreset = async () => assert.fail("the preset question must not be asked again");
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ askPreset, stack: "python" }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.equal(read(qualityToml), "# mine\n");
+  assert.ok(printed.includes("quality.toml and factory.toml exist, so --stack python was not used."));
+  assert.equal(read(factoryFile), read(PACKAGE_ROOT, "runtime", "celestia", "apps", "cli_app.py"));
+  assert.equal(read(factoryToml), "budget_usd_per_day = 80\n");
+  assert.ok(!printed.includes(ITERM_ADVICE));
+});
+
+test("should remove files the package dropped and keep User skills and config when installing again", async (t) => {
+  // Arrange
+  const packageRoot = copyPackage();
+  t.after(() => fs.rmSync(packageRoot, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(packageRoot, "skills", "factory"));
+  fs.writeFileSync(path.join(packageRoot, "skills", "factory", "SKILL.md"), "factory skill\n");
+  await install(options({ packageRoot }));
+  const droppedModule = inTarget(".factory-runtime", "celestia", "old.py");
+  const droppedSkillFile = inTarget(".claude", "skills", "factory", "old.md");
+  const userSkill = inTarget(".claude", "skills", "my-skill", "SKILL.md");
+  fs.writeFileSync(droppedModule, "# removed upstream\n");
+  fs.writeFileSync(droppedSkillFile, "removed upstream\n");
+  fs.mkdirSync(path.dirname(userSkill));
+  fs.writeFileSync(userSkill, "mine\n");
+  fs.writeFileSync(inTarget(...FACTORY_TOML), "budget_usd_per_day = 80\n");
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ packageRoot }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.ok(!fs.existsSync(droppedModule));
+  assert.ok(!fs.existsSync(droppedSkillFile));
+  assert.equal(read(inTarget(".claude", "skills", "factory", "SKILL.md")), "factory skill\n");
+  assert.equal(read(userSkill), "mine\n");
+  assert.equal(read(inTarget(...FACTORY_TOML)), "budget_usd_per_day = 80\n");
+});
+
+test("should use the preset only for factory.toml when quality.toml exists and factory.toml is absent", async () => {
+  // Arrange
+  await install(options());
+  fs.writeFileSync(inTarget(...QUALITY_TOML), "# mine\n");
+  fs.rmSync(inTarget(...FACTORY_TOML));
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ askPreset: async () => "node" }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.equal(read(inTarget(...QUALITY_TOML)), "# mine\n");
+  assert.match(read(inTarget(...FACTORY_TOML)), /^app_start_command = "npm run dev"/m);
+  assert.ok(printed.includes("Stack preset node: wrote factory.toml."));
+});
+
+test("should write a default config file again when the User deleted it", async () => {
+  // Arrange
+  await install(options());
+  const devProfile = inTarget(".factory-runtime", "config", "profiles", "dev.toml");
+  fs.rmSync(devProfile);
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.equal(read(devProfile), read(PACKAGE_ROOT, "runtime", "config", "profiles", "dev.toml"));
+});
+
+test("should print the check output, copy nothing and exit 3 with CF607 when the tool check fails", async () => {
+  // Arrange
+  const checkOutput = "tmux: found 3.5, minimum 3.6b, too old. Install: brew install tmux";
+  const runToolCheck = async () => ({ exitCode: 3, output: checkOutput });
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ runToolCheck }));
+
+  // Assert
+  assert.equal(exitCode, 3);
+  assert.ok(printed.includes(checkOutput));
+  assert.ok(printed.some((line) => line.startsWith("CF607")));
+  assert.deepEqual(listFiles(targetRoot), []);
+});
+
+test("should name uv with its brew line, copy nothing and exit 3 with CF607 when uv is not on PATH", async () => {
+  // Arrange
+  const mockSpawn = () => ({ error: Object.assign(new Error("spawn uv ENOENT"), { code: "ENOENT" }) });
+  const runToolCheck = async () => runToolCheckWithUv(PACKAGE_ROOT, mockSpawn);
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ runToolCheck }));
+
+  // Assert
+  assert.equal(exitCode, 3);
+  assert.ok(printed.some((line) => line.includes("uv: missing") && line.includes("brew install uv")));
+  assert.ok(printed.some((line) => line.startsWith("CF607")));
+  assert.deepEqual(listFiles(targetRoot), []);
+});
+
+test("should write the python quality.toml and app_start_command when the User picks python", async () => {
+  // Arrange
+  const askPreset = async () => "python";
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ askPreset }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.equal(
+    read(inTarget(".factory-runtime", "config", "quality.toml")),
+    read(PACKAGE_ROOT, "installer", "presets", "python", "quality.toml"),
+  );
+  assert.match(read(inTarget(...FACTORY_TOML)), /^app_start_command = "uv run main.py"/m);
+});
+
+test("should write the other preset when stdin is not a terminal and no --stack is given", async () => {
+  // Arrange
+  const pipedStdin = { isTTY: false };
+  const askPreset = () => askPresetOn(pipedStdin, process.stdout);
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ askPreset }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.equal(
+    read(inTarget(".factory-runtime", "config", "quality.toml")),
+    read(PACKAGE_ROOT, "installer", "presets", "other", "quality.toml"),
+  );
+  assert.match(read(inTarget(...FACTORY_TOML)), /^app_start_command = ""/m);
+});
+
+test("should name the valid presets, copy nothing and exit 2 with CF101 when --stack is unknown", async () => {
+  // Arrange
+  let toolCheckRan = false;
+  const runToolCheck = async () => {
+    toolCheckRan = true;
+    return { exitCode: 0, output: "" };
+  };
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ runToolCheck, stack: "rust" }));
+
+  // Assert
+  assert.equal(exitCode, 2);
+  assert.ok(printed.some((line) => line.startsWith("CF101") && line.includes("node, python, go, other")));
+  assert.equal(toolCheckRan, false);
+  assert.deepEqual(listFiles(targetRoot), []);
+});
+
+test("should print the usage line and exit 2 with CF101 when the command is unknown", () => {
+  // Arrange
+  const argv = [CLI, "foo"];
+  const target = () => spawnSync(process.execPath, argv, { cwd: targetRoot, encoding: "utf8" });
+
+  // Act
+  const result = target();
+
+  // Assert
+  assert.equal(result.status, 2);
+  assert.match(result.stdout, /CF101/);
+  assert.match(result.stdout, /Usage: npx celestia-factory install/);
+  assert.deepEqual(listFiles(targetRoot), []);
+});
+
+test("should run the Story 1.1 check through uv and pass its exit code and output when uv runs", () => {
+  // Arrange
+  const calls = [];
+  const mockSpawn = (command, argv) => {
+    calls.push([command, argv]);
+    return calls.length === 1 ? { status: 3, stdout: "x\n" } : { status: 0, stdout: "ok\n" };
+  };
+  const target = () => runToolCheckWithUv(PACKAGE_ROOT, mockSpawn);
+
+  // Act
+  const refused = target();
+  const passed = target();
+
+  // Assert
+  const cliApp = path.join(PACKAGE_ROOT, "runtime", "celestia", "apps", "cli_app.py");
+  assert.deepEqual(calls[0], ["uv", ["run", "--no-project", cliApp, "install-check"]]);
+  assert.ok(fs.existsSync(cliApp));
+  assert.deepEqual(refused, { exitCode: 3, output: "x" });
+  assert.equal(passed.exitCode, 0);
+});
+
+for (const [condition, spawnResult] of [
+  ["the tool check is killed", { status: null, signal: "SIGKILL" }],
+  ["uv cannot be started", { error: Object.assign(new Error("spawn uv EACCES"), { code: "EACCES" }) }],
+]) {
+  test(`should copy nothing and exit 1 with CF999 when ${condition}`, async () => {
+    // Arrange
+    const runToolCheck = async () => runToolCheckWithUv(PACKAGE_ROOT, () => spawnResult);
+    const target = install;
+
+    // Act
+    const exitCode = await target(options({ runToolCheck }));
+
+    // Assert
+    assert.equal(exitCode, 1);
+    assert.ok(printed.some((line) => line.startsWith("CF999")));
+    assert.deepEqual(listFiles(targetRoot), []);
+  });
+}
+
+for (const [argv, expected] of [
+  [["install", "--stack", "rust"], /node, python, go, other/],
+  [["install", "--stak", "x"], /Usage: npx celestia-factory install/],
+]) {
+  test(`should exit 2 with CF101 and copy nothing when the CLI gets ${argv.join(" ")}`, () => {
+    // Arrange
+    const target = () => spawnSync(process.execPath, [CLI, ...argv], { cwd: targetRoot, encoding: "utf8" });
+
+    // Act
+    const result = target();
+
+    // Assert
+    assert.equal(result.status, 2);
+    assert.match(result.stdout, /CF101/);
+    assert.match(result.stdout, expected);
+    assert.deepEqual(listFiles(targetRoot), []);
+  });
+}
+
+for (const [typed, expected] of [
+  ["rust\npython\n", "python"],
+  ["\n", "other"],
+]) {
+  test(`should return ${expected} when the User types ${JSON.stringify(typed)} on a terminal`, async () => {
+    // Arrange
+    const input = Object.assign(new PassThrough(), { isTTY: true });
+    const output = new PassThrough();
+    input.end(typed);
+    const target = askPresetOn;
+
+    // Act
+    const preset = await target(input, output);
+
+    // Assert
+    assert.equal(preset, expected);
+  });
+}
+
+test("should pack the Factory trees and presets but no test files when npm packs the package", () => {
+  // Arrange
+  const argv = ["pack", "--dry-run", "--json"];
+  const target = () => spawnSync("npm", argv, { cwd: PACKAGE_ROOT, encoding: "utf8" });
+
+  // Act
+  const result = target();
+
+  // Assert
+  assert.equal(result.status, 0, result.stderr);
+  const packed = JSON.parse(result.stdout)[0].files.map((file) => file.path);
+  for (const [source] of TREES) assert.ok(packed.some((file) => file.startsWith(`${source}/`)), source);
+  assert.ok(packed.includes("installer/presets/stacks.json"));
+  for (const stack of STACK_PRESETS) {
+    assert.ok(packed.includes(`installer/presets/${stack}/quality.toml`), stack);
+  }
+  assert.deepEqual(
+    packed.filter((file) => /(^|\/)(test_[^/]*|conftest\.py)$/.test(file)),
+    [],
+  );
+});
