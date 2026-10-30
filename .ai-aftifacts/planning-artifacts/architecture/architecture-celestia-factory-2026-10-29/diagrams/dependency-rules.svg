@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="670" viewBox="0 0 1200 670" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Celestia Factory — allowed dependencies</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrGrey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b45309"/>
+    </marker>
+    <style>
+      .title { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #475569; }
+      .panel { font-size: 16px; font-weight: 700; fill: #0f172a; }
+      .lbl { font-size: 11.5px; fill: #334155; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 1.5; }
+      .line { stroke: #334155; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="670" fill="#ffffff"/>
+
+  <!-- User -->
+  <rect x="1000" y="24" width="160" height="48" rx="24" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+  <text x="1080" y="53" class="title" text-anchor="middle">User</text>
+  <text x="990" y="52" class="lbl" text-anchor="end" fill="#92400e">User login: approve, merge, answer</text>
+
+  <!-- Panels -->
+  <rect x="20" y="125" width="740" height="525" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="40" y="152" class="panel">User's Mac</text>
+  <rect x="800" y="125" width="380" height="525" rx="14" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="820" y="152" class="panel">GitHub</text>
+
+  <!-- Runner -->
+  <rect x="60" y="175" width="220" height="70" rx="10" class="box"/>
+  <text x="76" y="201" class="title">Runner</text>
+  <text x="76" y="220" class="sub">clocks · meter · restarts</text>
+  <text x="76" y="236" class="sub">privileged actions</text>
+
+  <!-- Broker -->
+  <rect x="460" y="175" width="260" height="70" rx="10" class="box"/>
+  <text x="476" y="201" class="title">Factory MCP broker</text>
+  <text x="476" y="220" class="sub">one per session</text>
+  <text x="476" y="236" class="sub">identity bound at launch</text>
+
+  <!-- Guards -->
+  <rect x="60" y="355" width="220" height="70" rx="10" class="box" stroke-dasharray="6 4"/>
+  <text x="76" y="381" class="title">Guards</text>
+  <text x="76" y="400" class="sub">hooks + OS sandbox</text>
+
+  <!-- Agent sessions -->
+  <rect x="460" y="355" width="260" height="80" rx="10" class="box"/>
+  <text x="476" y="383" class="title">Agent sessions</text>
+  <text x="476" y="402" class="sub">always-on Claude Code,</text>
+  <text x="476" y="418" class="sub">one per Agent, in tmux</text>
+
+  <!-- Blackboard -->
+  <path d="M460,535 a130,10 0 0 0 260,0 v60 a130,10 0 0 1 -260,0 z" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <ellipse cx="590" cy="535" rx="130" ry="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="590" y="570" class="title" text-anchor="middle">.factory/</text>
+  <text x="590" y="588" class="sub" text-anchor="middle">branch factory/state</text>
+
+  <!-- GitHub boxes -->
+  <rect x="850" y="175" width="300" height="60" rx="8" class="box"/>
+  <text x="866" y="210" class="title">Issues · PRs · comments</text>
+
+  <rect x="850" y="265" width="300" height="60" rx="8" class="box"/>
+  <text x="866" y="291" class="title">CI</text>
+  <text x="866" y="310" class="sub">tests + Quality Contract</text>
+
+  <path d="M850,430 a150,10 0 0 0 300,0 v52 a150,10 0 0 1 -300,0 z" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/>
+  <ellipse cx="1000" cy="430" rx="150" ry="10" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/>
+  <text x="1000" y="463" class="title" text-anchor="middle">staging</text>
+  <text x="1000" y="480" class="sub" text-anchor="middle">code + Ticket Tree</text>
+
+  <path d="M850,565 a150,10 0 0 0 300,0 v52 a150,10 0 0 1 -300,0 z" fill="#fff7ed" stroke="#b45309" stroke-width="1.5"/>
+  <ellipse cx="1000" cy="565" rx="150" ry="10" fill="#fff7ed" stroke="#b45309" stroke-width="1.5"/>
+  <text x="1000" y="604" class="title" text-anchor="middle">main</text>
+
+  <!-- User -> GitHub -->
+  <path d="M1080,72 V173" class="line" style="stroke:#b45309" stroke-width="2" marker-end="url(#arrAmber)"/>
+
+  <!-- Runner -> GitHub (gate identity) -->
+  <path d="M170,175 V105 H990 V173" class="line" marker-end="url(#arr)"/>
+  <text x="580" y="98" class="lbl" text-anchor="middle">gate identity: merge, done, status check, factory/state push</text>
+
+  <!-- Runner <-> Broker -->
+  <line x1="280" y1="195" x2="458" y2="195" class="line" marker-end="url(#arr)"/>
+  <text x="369" y="188" class="lbl" text-anchor="middle">launch, bind id</text>
+  <line x1="460" y1="228" x2="282" y2="228" class="line" marker-end="url(#arr)"/>
+  <text x="371" y="244" class="lbl" text-anchor="middle">privileged request</text>
+
+  <!-- Runner -> Agent sessions -->
+  <path d="M240,245 V300 H500 V353" class="line" marker-end="url(#arr)"/>
+  <text x="370" y="293" class="lbl" text-anchor="middle">start · restart · clock · wake</text>
+
+  <!-- Agent sessions -> Broker -->
+  <line x1="620" y1="355" x2="620" y2="247" class="line" marker-end="url(#arr)"/>
+  <text x="628" y="305" class="lbl">helper tools</text>
+
+  <!-- Guards -.-> Agent sessions -->
+  <line x1="280" y1="390" x2="458" y2="390" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
+  <text x="369" y="382" class="lbl" text-anchor="middle" fill="#64748b">allow or block</text>
+  <text x="369" y="406" class="lbl" text-anchor="middle" fill="#64748b">every tool call</text>
+
+  <!-- SendMessage loop -->
+  <path d="M490,435 C490,488 560,488 560,438" class="line" marker-end="url(#arr)"/>
+  <text x="572" y="478" class="lbl">SendMessage</text>
+
+  <!-- Broker -> Blackboard -->
+  <path d="M720,225 H745 V565 H722" class="line" marker-end="url(#arr)"/>
+  <text x="753" y="400" class="lbl" text-anchor="middle" transform="rotate(-90 753 400)">locked writes</text>
+
+  <!-- Broker -> GitHub (bot identity) -->
+  <line x1="720" y1="200" x2="848" y2="200" class="line" marker-end="url(#arr)"/>
+  <text x="784" y="193" class="lbl" text-anchor="middle">bot identity</text>
+
+  <!-- CI -> Issues/PRs -->
+  <line x1="1000" y1="265" x2="1000" y2="237" class="line" marker-end="url(#arr)"/>
+  <text x="1008" y="256" class="lbl">results by SHA</text>
+
+  <!-- PRs -> staging -->
+  <path d="M850,220 H838 V455 H848" class="line" style="stroke:#15803d" stroke-width="2" marker-end="url(#arrGreen)"/>
+  <text x="826" y="340" class="lbl" text-anchor="middle" fill="#15803d" transform="rotate(-90 826 340)">ruleset-gated merge</text>
+
+  <!-- main -> staging (sync) -->
+  <line x1="960" y1="555" x2="960" y2="494" class="line" marker-end="url(#arr)"/>
+  <text x="952" y="520" class="lbl" text-anchor="end">sync at start,</text>
+  <text x="952" y="534" class="lbl" text-anchor="end">after Blueprint /</text>
+  <text x="952" y="548" class="lbl" text-anchor="end">Proposal merge</text>
+
+  <!-- staging -> main (optional, AD-24) -->
+  <line x1="1080" y1="494" x2="1080" y2="553" class="line" style="stroke:#b45309" stroke-dasharray="5 4" marker-end="url(#arrAmber)"/>
+  <text x="1088" y="520" class="lbl" fill="#92400e">Release merge</text>
+  <text x="1088" y="534" class="lbl" fill="#92400e">AD-24, opt-in</text>
+</svg>

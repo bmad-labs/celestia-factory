@@ -41,7 +41,7 @@
 
   <!-- Step 3 -->
   <rect x="60" y="350" width="480" height="70" rx="10" class="box"/>
-  <text x="80" y="378" class="title">3 · Ask the Domain Keeper (Leader)</text>
+  <text x="80" y="378" class="title">3 · Ask the Domain Keeper (Delivery Manager)</text>
   <text x="80" y="400" class="sub">the Domain Keeper answers, replans, or decides</text>
   <rect x="470" y="364" width="56" height="20" rx="10" fill="#fef3c7"/>
   <text x="498" y="378" class="time" text-anchor="middle">5 min</text>
@@ -130,7 +130,7 @@
   <text x="920" y="675" class="txt">• options</text>
   <text x="920" y="694" class="txt">• its recommendation</text>
   <text x="920" y="713" class="txt">• status: open · answered · moved up</text>
-  <text x="680" y="745" class="sub">The Administrator reads all Help Requests in its daily review.</text>
+  <text x="680" y="745" class="sub">The Operations Director reads all Help Requests in its daily review.</text>
 
   <!-- Footer -->
   <text x="60" y="790" class="sub">Moving down this ladder = moving up the Factory hierarchy. Source: PRD FR-34, FR-10, FR-16, FR-17; intent FR-6.7, C27, C28.</text>

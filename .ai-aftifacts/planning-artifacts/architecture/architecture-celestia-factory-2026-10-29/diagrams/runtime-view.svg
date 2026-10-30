@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Celestia Factory — runtime view</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrGrey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .title { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #475569; }
+      .panel { font-size: 16px; font-weight: 700; fill: #0f172a; }
+      .grp { font-size: 12px; font-weight: 700; fill: #334155; }
+      .lbl { font-size: 11.5px; fill: #334155; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 1.5; }
+      .line { stroke: #334155; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="750" fill="#ffffff"/>
+
+  <!-- Mac panel -->
+  <rect x="20" y="20" width="1160" height="540" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="40" y="46" class="panel">User's Mac</text>
+
+  <!-- launchd, runner, runtime -->
+  <rect x="50" y="70" width="110" height="50" rx="10" class="box"/>
+  <text x="66" y="92" class="title">launchd</text>
+  <text x="66" y="110" class="sub">KeepAlive</text>
+  <line x1="105" y1="120" x2="105" y2="158" class="line" marker-end="url(#arr)"/>
+
+  <rect x="50" y="160" width="180" height="60" rx="10" class="box"/>
+  <text x="66" y="186" class="title">Runner</text>
+  <text x="66" y="205" class="sub">Python, uv</text>
+
+  <rect x="50" y="300" width="180" height="80" rx="10" class="box" stroke-dasharray="6 4"/>
+  <text x="66" y="326" class="title">runtime/&lt;sha&gt;</text>
+  <text x="66" y="345" class="sub">read-only deploy</text>
+  <text x="66" y="362" class="sub">settings · hooks · sandbox</text>
+
+  <!-- tmux panel -->
+  <rect x="280" y="70" width="520" height="330" rx="12" fill="#ffffff" fill-opacity="0.6" stroke="#64748b" stroke-dasharray="6 4"/>
+  <text x="296" y="92" class="grp">tmux server — viewed in iTerm2 (tmux -CC)</text>
+
+  <rect x="300" y="110" width="150" height="50" rx="10" class="box"/>
+  <text x="375" y="140" class="title" text-anchor="middle">Delivery Manager</text>
+  <rect x="470" y="110" width="150" height="50" rx="10" class="box"/>
+  <text x="545" y="140" class="title" text-anchor="middle">Review Lead</text>
+  <rect x="640" y="110" width="145" height="50" rx="10" class="box"/>
+  <text x="712" y="140" class="title" text-anchor="middle" style="font-size:13px">Operations Director</text>
+  <line x1="450" y1="135" x2="470" y2="135" class="line"/>
+
+  <rect x="300" y="180" width="150" height="50" rx="10" class="box"/>
+  <text x="375" y="210" class="title" text-anchor="middle">PO</text>
+  <rect x="470" y="180" width="150" height="50" rx="10" class="box"/>
+  <text x="545" y="210" class="title" text-anchor="middle">Architect</text>
+  <line x1="450" y1="205" x2="470" y2="205" class="line"/>
+
+  <rect x="300" y="250" width="485" height="130" rx="10" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="316" y="270" class="grp">Lab 1</text>
+  <rect x="320" y="285" width="210" height="60" rx="10" class="box"/>
+  <text x="336" y="310" class="title">Dev Agent</text>
+  <text x="336" y="329" class="sub">factory-dev · bmad-build-auto</text>
+  <rect x="555" y="285" width="210" height="60" rx="10" class="box"/>
+  <text x="571" y="310" class="title">App Validator</text>
+  <text x="571" y="329" class="sub">factory-validator</text>
+  <line x1="530" y1="315" x2="555" y2="315" class="line"/>
+
+  <!-- Broker, clones -->
+  <rect x="850" y="200" width="300" height="60" rx="10" class="box"/>
+  <text x="866" y="226" class="title">Broker</text>
+  <text x="866" y="245" class="sub">one Factory MCP server per session</text>
+
+  <path d="M280,460 a120,10 0 0 0 240,0 v50 a120,10 0 0 1 -240,0 z" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <ellipse cx="400" cy="460" rx="120" ry="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="400" y="491" class="title" text-anchor="middle">work clone</text>
+  <text x="400" y="508" class="sub" text-anchor="middle">worktrees per Lab and Role</text>
+
+  <path d="M850,460 a105,10 0 0 0 210,0 v50 a105,10 0 0 1 -210,0 z" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <ellipse cx="955" cy="460" rx="105" ry="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="955" y="491" class="title" text-anchor="middle">gate clone</text>
+  <text x="955" y="508" class="sub" text-anchor="middle">factory/state · merges</text>
+
+  <!-- Edges inside the Mac -->
+  <line x1="230" y1="190" x2="278" y2="190" class="line" marker-end="url(#arr)"/>
+  <line x1="230" y1="340" x2="278" y2="340" class="line" style="stroke:#64748b" stroke-dasharray="5 4" marker-end="url(#arrGrey)"/>
+
+  <path d="M200,160 V42 H1000 V198" class="line" marker-end="url(#arr)"/>
+  <text x="600" y="36" class="lbl" text-anchor="middle">launch, bind id</text>
+
+  <line x1="800" y1="230" x2="848" y2="230" class="line" marker-end="url(#arr)"/>
+  <text x="824" y="222" class="lbl" text-anchor="middle">tools</text>
+
+  <line x1="400" y1="400" x2="400" y2="448" class="line" marker-end="url(#arr)"/>
+  <text x="408" y="428" class="lbl">works in</text>
+
+  <line x1="955" y1="260" x2="955" y2="448" class="line" marker-end="url(#arr)"/>
+  <text x="963" y="360" class="lbl">locked writes</text>
+
+  <!-- GitHub panel -->
+  <rect x="20" y="600" width="1160" height="130" rx="14" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="44" y="624" class="panel">GitHub</text>
+  <rect x="60" y="630" width="540" height="70" rx="8" class="box"/>
+  <text x="76" y="671" class="title">Repo · issues · PRs · Project board</text>
+  <rect x="660" y="630" width="490" height="70" rx="8" class="box"/>
+  <text x="676" y="656" class="title">CI</text>
+  <text x="676" y="675" class="sub">tests + Quality Contract, by SHA</text>
+  <line x1="660" y1="665" x2="602" y2="665" class="line" marker-end="url(#arr)"/>
+
+  <!-- Runner -> GitHub (gate identity) -->
+  <path d="M50,200 H35 V665 H58" class="line" marker-end="url(#arr)"/>
+  <text x="28" y="430" class="lbl" text-anchor="middle" transform="rotate(-90 28 430)">gate identity</text>
+
+  <!-- Broker -> GitHub (bot identity) -->
+  <path d="M1110,260 V580 H330 V628" class="line" marker-end="url(#arr)"/>
+  <text x="720" y="574" class="lbl" text-anchor="middle">bot identity</text>
+</svg>

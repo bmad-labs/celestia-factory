@@ -38,8 +38,8 @@ Sources:
 | NFR-4.1 | No agent merges into main. | D C8 |
 | NFR-4.2 | No agent changes the Blueprint directly; changes go by PR to the user. | D C10 |
 | NFR-4.3 | No agent changes factory rules, agent settings or skills without the user's merge. | D Q24 |
-| NFR-4.4 | The dev agent cannot read holdout scenarios. Only the app validator runs them; the supervisor sees the results. | D C11, D Q28, P (T6) |
-| NFR-4.5 | Only the leader, the supervisor and the administrator may ask the user. The PO and Architect agents reach the user only through Blueprint PRs. | S (Communication model), D Q15 |
+| NFR-4.4 | The dev agent cannot read holdout scenarios. Only the app validator runs them; the review lead sees the results. | D C11, D Q28, P (T6) |
+| NFR-4.5 | Only the delivery manager, the review lead and the operations director may ask the user. The PO and Architect agents reach the user only through Blueprint PRs. | S (Communication model), D Q15 |
 
 ## NFR-5 Reliability
 
@@ -63,7 +63,7 @@ Sources:
 | ID | Requirement | Source |
 | --- | --- | --- |
 | NFR-7.1 | The factory gets better over time, from its own history. | S (Imagination), D C3 |
-| NFR-7.2 | The administrator reviews the factory every day. | D C9 |
+| NFR-7.2 | The operations director reviews the factory every day. | D C9 |
 | NFR-7.3 | Each merged proposal is checked later against the measure it should improve. | P (V-HARNESS) |
 
 ## NFR-8 Success measures
