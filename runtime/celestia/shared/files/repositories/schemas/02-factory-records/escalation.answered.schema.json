@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "escalation.answered.schema.json",
+  "title": "escalation.answered \u2014 Escalation Answered",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_ESCALATION_ANSWERED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "escalation.answered"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

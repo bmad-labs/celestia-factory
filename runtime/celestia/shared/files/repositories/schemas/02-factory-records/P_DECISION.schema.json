@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_DECISION.schema.json",
+  "title": "P_DECISION",
+  "description": "Decision Record: the User's own words, the only User approval (FR-18)",
+  "type": "object",
+  "required": [
+    "subject",
+    "question",
+    "user_words",
+    "where",
+    "copy_url"
+  ],
+  "properties": {
+    "subject": {
+      "enum": [
+        "split",
+        "new-epic",
+        "silver-pr",
+        "escalation",
+        "blueprint-reading"
+      ],
+      "description": "What was approved or answered"
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "user_words": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Exactly what the User said"
+    },
+    "where": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Link to the GitHub comment or review, or session id + turn"
+    },
+    "escalation_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
+    },
+    "pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
+      "description": "silver-pr: the graded SHA the approval covers"
+    },
+    "work_unit": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/workUnit",
+      "description": "split or new-epic"
+    },
+    "copy_url": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/url",
+      "description": "The copy posted on the issue or PR"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "subject": {
+            "const": "silver-pr"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "pr",
+          "sha"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "subject": {
+            "enum": [
+              "split",
+              "new-epic"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "work_unit"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "subject": {
+            "const": "escalation"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "escalation_id"
+        ]
+      }
+    }
+  ]
+}

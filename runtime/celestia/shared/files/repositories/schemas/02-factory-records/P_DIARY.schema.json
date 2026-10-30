@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_DIARY.schema.json",
+  "title": "P_DIARY",
+  "description": "Diary entry of the writing Agent: what it did, a decision with its reason, or a lesson",
+  "type": "object",
+  "required": [
+    "text"
+  ],
+  "properties": {
+    "text": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
+      "description": "The entry, in plain words"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Why the decision was made; required for diary.decision"
+    },
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
+      "description": "Story the entry is about, when there is one"
+    },
+    "refs": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/refs"
+    }
+  }
+}

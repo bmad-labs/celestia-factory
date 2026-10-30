@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_ESCALATION_ANSWERED.schema.json",
+  "title": "P_ESCALATION_ANSWERED",
+  "description": "The User answered an Escalation",
+  "type": "object",
+  "required": [
+    "escalation_id",
+    "decision_id"
+  ],
+  "properties": {
+    "escalation_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
+    },
+    "decision_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
+      "description": "The decision.recorded record"
+    }
+  }
+}

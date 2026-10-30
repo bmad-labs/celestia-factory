@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_VERDICT.schema.json",
+  "title": "P_VERDICT",
+  "description": "Review Lead verdict for one PR SHA (AD-21). Snapshot file, written once",
+  "type": "object",
+  "required": [
+    "story_id",
+    "pr",
+    "sha",
+    "verdict",
+    "review_url",
+    "findings"
+  ],
+  "properties": {
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "verdict": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/Verdict"
+    },
+    "review_url": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/url",
+      "description": "The GitHub review that carries the inline comments (D5)"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "severity",
+          "cites",
+          "text"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "severity": {
+            "enum": [
+              "blocking",
+              "should-fix",
+              "suggestion"
+            ]
+          },
+          "cites": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blueprint section, Story criterion or failed holdout scenario id"
+          },
+          "text": {
+            "$ref": "../06-data-modeling/_common.schema.json#/$defs/text"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

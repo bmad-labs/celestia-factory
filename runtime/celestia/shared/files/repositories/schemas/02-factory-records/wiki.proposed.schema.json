@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wiki.proposed.schema.json",
+  "title": "wiki.proposed \u2014 Wiki Proposed",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_WIKI_PROPOSED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "wiki.proposed"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

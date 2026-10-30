@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cost.summary.schema.json",
+  "title": "cost.summary \u2014 Cost Summary",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_COST_SUMMARY.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "cost.summary"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

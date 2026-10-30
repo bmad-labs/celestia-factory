@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_LAB_DESTROYED.schema.json",
+  "title": "P_LAB_DESTROYED",
+  "description": "A Lab slot closes; it held no active or parked Story",
+  "type": "object",
+  "required": [
+    "lab_id",
+    "work_unit"
+  ],
+  "properties": {
+    "lab_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/labId"
+    },
+    "work_unit": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/workUnit"
+    }
+  }
+}

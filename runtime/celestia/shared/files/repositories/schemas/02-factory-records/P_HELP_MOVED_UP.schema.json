@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_HELP_MOVED_UP.schema.json",
+  "title": "P_HELP_MOVED_UP",
+  "description": "A Help Request leaves its step; the next step's request links back with parent_id",
+  "type": "object",
+  "required": [
+    "help_id",
+    "reason"
+  ],
+  "properties": {
+    "help_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
+    },
+    "reason": {
+      "enum": [
+        "timeout",
+        "wait-expired",
+        "cannot-help"
+      ]
+    },
+    "next_help_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
+      "description": "The new request at the next step; absent when the DM escalates to the User"
+    },
+    "escalation_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
+      "description": "The Escalation that replaced the step after higher"
+    }
+  }
+}

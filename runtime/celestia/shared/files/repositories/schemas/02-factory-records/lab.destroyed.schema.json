@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lab.destroyed.schema.json",
+  "title": "lab.destroyed \u2014 Lab Destroyed",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_LAB_DESTROYED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "lab.destroyed"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

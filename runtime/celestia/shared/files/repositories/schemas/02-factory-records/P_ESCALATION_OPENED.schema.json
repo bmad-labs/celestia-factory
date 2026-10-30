@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_ESCALATION_OPENED.schema.json",
+  "title": "P_ESCALATION_OPENED",
+  "description": "A structured question to the User, as a GitHub issue assigned to the User (FR-17)",
+  "type": "object",
+  "required": [
+    "issue",
+    "escalation_kind",
+    "question",
+    "context",
+    "options",
+    "recommendation",
+    "default",
+    "default_safe",
+    "deadline"
+  ],
+  "properties": {
+    "issue": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/issueNumber"
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "Plain-words question"
+    },
+    "context": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
+      "description": "Short context; code quoted inline (FR-20)"
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 2
+    },
+    "recommendation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "default": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the Factory does if the deadline passes"
+    },
+    "default_safe": {
+      "type": "boolean",
+      "description": "Only a safe default is used after the deadline"
+    },
+    "deadline": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/date",
+      "description": "24 h after opening unless stated"
+    },
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "Silver review: the PR"
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
+      "description": "Silver review: the graded SHA"
+    },
+    "help_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
+      "description": "The Help Request it came from"
+    },
+    "escalation_kind": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/EscalationKind"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "escalation_kind": {
+            "const": "silver-review"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "pr",
+          "sha"
+        ]
+      }
+    }
+  ]
+}

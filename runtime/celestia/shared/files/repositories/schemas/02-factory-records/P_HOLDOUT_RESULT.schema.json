@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_HOLDOUT_RESULT.schema.json",
+  "title": "P_HOLDOUT_RESULT",
+  "description": "One Holdout Scenario run on one SHA. Ids and titles only; never content (AD-10)",
+  "type": "object",
+  "required": [
+    "target",
+    "scenario_id",
+    "sha",
+    "result"
+  ],
+  "properties": {
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
+      "description": "Absent for a staging validation run"
+    },
+    "target": {
+      "enum": [
+        "story",
+        "staging"
+      ]
+    },
+    "scenario_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "result": {
+      "enum": [
+        "pass",
+        "fail"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "story"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "story_id"
+        ]
+      }
+    }
+  ]
+}
