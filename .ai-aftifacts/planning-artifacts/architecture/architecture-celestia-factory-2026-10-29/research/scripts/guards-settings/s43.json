@@ -1,0 +1,3 @@
+{ "disableAllHooks": false,
+  "hooks": { "SessionStart": [ { "hooks": [ { "type": "command", "command": "echo \"$(date +%s) factory-sessionstart\" >> /private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/logs/r43-marker.log" } ] } ],
+             "UserPromptSubmit": [ { "hooks": [ { "type": "command", "command": "echo \"$(date +%s) factory-userpromptsubmit\" >> /private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/logs/r43-marker.log" } ] } ] } }

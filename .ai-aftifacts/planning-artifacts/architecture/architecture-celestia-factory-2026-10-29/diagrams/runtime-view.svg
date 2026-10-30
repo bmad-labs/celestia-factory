@@ -58,14 +58,16 @@
   <line x1="450" y1="205" x2="470" y2="205" class="line"/>
 
   <rect x="300" y="250" width="485" height="130" rx="10" fill="#f8fafc" stroke="#94a3b8"/>
-  <text x="316" y="270" class="grp">Lab 1</text>
-  <rect x="320" y="285" width="210" height="60" rx="10" class="box"/>
-  <text x="336" y="310" class="title">Dev Agent</text>
-  <text x="336" y="329" class="sub">factory-dev · bmad-build-auto</text>
-  <rect x="555" y="285" width="210" height="60" rx="10" class="box"/>
-  <text x="571" y="310" class="title">App Validator</text>
-  <text x="571" y="329" class="sub">factory-validator</text>
-  <line x1="530" y1="315" x2="555" y2="315" class="line"/>
+  <text x="316" y="270" class="grp">Lab 1 — one per Epic or quick spec unit</text>
+  <rect x="320" y="282" width="210" height="76" rx="10" class="box"/>
+  <text x="336" y="305" class="title">Dev Agent</text>
+  <text x="336" y="324" class="sub">new session per Story</text>
+  <text x="336" y="341" class="sub">factory-dev · bmad-build-auto</text>
+  <rect x="555" y="282" width="210" height="76" rx="10" class="box"/>
+  <text x="571" y="305" class="title">App Validator</text>
+  <text x="571" y="324" class="sub">one session per Lab</text>
+  <text x="571" y="341" class="sub">factory-validator</text>
+  <line x1="530" y1="320" x2="555" y2="320" class="line"/>
 
   <!-- Broker, clones -->
   <rect x="850" y="200" width="300" height="60" rx="10" class="box"/>

@@ -1,0 +1,1 @@
+{ "permissions": { "allow": ["Bash"] }, "sandbox": { "enabled": true, "autoAllowBashIfSandboxed": true } }

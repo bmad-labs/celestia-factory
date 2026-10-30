@@ -21,7 +21,7 @@ Section K maps the same Factory parts to the BMAD-METHOD docs.
 | Review Lead review | `bmad-code-review`, `bmad-review` |
 | Blueprint changes | `bmad-correct-course` |
 | Release retro / Operations Director input | `bmad-retrospective` |
-| Progress Board | `.agents/skills/github-sync` |
+| Progress Board | `.agents/skills/github-sync` (replaced by a Factory board sync, 2026-10-30; spine AD-11) |
 | Wikis | `.agents/skills/to-wiki` (Karpathy wiki) |
 | Manual release checks | `.agents/skills/manual-testing` |
 
@@ -122,7 +122,7 @@ Decided by the User on 2026-10-29 for the Delivery Manager, App Validator, Revie
 | Review Lead | **Custom skill** (decided) | Inspired by `bmad-code-review` and `bmad-review` |
 | Operations Director | **Custom skill** (decided) | Uses `bmad-deep-recon` for web research and `bmad-customize` for Proposals that change skill settings; reads the `bmad-retrospective` output from each Epic (FR-31) |
 
-Shared, non-BMAD: `.agents/skills/github-sync` (Progress Board), `.agents/skills/to-wiki` (Wikis).
+Shared, non-BMAD: `.agents/skills/to-wiki` (Wikis). The Progress Board uses a Factory board sync, not `.agents/skills/github-sync` (spine AD-11).
 
 Four custom skills to build: Delivery Manager, App Validator, Review Lead, Operations Director. They are Protected Files (PRD §3): after first install, changes go through Proposals the User merges.
 
@@ -144,7 +144,9 @@ Changed in architecture (User, 2026-10-29): the PO Agent runs this full sync onl
 
 Changed in architecture (User, 2026-10-30): the Factory supports **both** BMAD 6.12.4 flows instead of the `epics.md` + `stories.yaml` mix above. Quick flow: `bmad-spec` folder (`SPEC.md`, `stories.yaml`, `stories/<id>-<slug>.md`), Dev Agent dispatched by folder + id. Project flow: `epics.md`, `implementation-artifacts/sprint-status.yaml`, `epic-<N>-context.md` (compiled once by the PO Agent in the Plan PR), story specs `implementation-artifacts/spec-<epic>-<story>-<slug>.md`, Dev Agent dispatched as an epic story. Both flows mix in one project: the PO Agent picks the flow per requirement (User, 2026-10-30). One `implementation-artifacts/factory-plan.yaml` lists every work unit and every Story in one global order, with the Factory-only fields. `bmad-build-auto` does not update `sprint-status.yaml`; the merge action does. Architecture spine AD-6.
 
-Change to section L for v6: PO Agent = custom skill that creates `epics.md` and `stories.yaml` and drives `github-sync` with a custom prompt, with `bmad-correct-course` for re-plans; Sofia (`bmad-agent-po`) replaces it after the v7 move.
+Changed in architecture (2026-10-30): `github-sync` is dropped. It finds no BMAD 6.12.4 story files and writes into them. The runner syncs the Progress Board with a Factory script over `factory-plan.yaml`, `epics.md`, `SPEC.md` and `stories.yaml` after each merged Plan PR. Architecture spine AD-11.
+
+Change to section L for v6: PO Agent = custom skill that creates `epics.md` and `stories.yaml`, with `bmad-correct-course` for re-plans (the board sync is a runner script, spine AD-11); Sofia (`bmad-agent-po`) replaces it after the v7 move.
 
 ## N. Technical decisions from the tech lead (2026-10-29)
 
@@ -157,10 +159,10 @@ Source: intent `confirm-tech.md` T1–T12 (answers verbatim there).
 | T3 Channels | One file per Channel in `.factory/`. The file lists member Agents and public/private settings (public = any Agent can join). **Scripts** control the files (create, add member, append). **Claude Code hooks** check each write: member allowed to write, append-only. |
 | T4 Profiles | Per-Role model, effort and compaction threshold; the threshold differs per Role to balance efficiency and quality. |
 | T5 Wikis | Lab Wikis shared (Lab Agents and Delivery Manager write). Factory Wiki owned by the **Librarian = Operations Director**: at each wake-up it checks all waiting Wiki Proposal files, categorizes them and organizes them into the Factory Wiki. |
-| T6 Holdouts | Stay inside the repo; a **Claude Code hook** blocks reads by every Agent except the App Validator. Not encrypted (User, 2026-10-30): plain files, read blocked by the hook, with the sandbox as backup (spine AD-10). |
+| T6 Holdouts | Stay inside the repo; reads are blocked for every Agent except the App Validator. Not encrypted (User, 2026-10-30): plain files. Changed in architecture (User, 2026-10-30): a permission deny rule and (post-MVP) the OS sandbox block file reads; the hook only logs attempts. Git history still shows the files to any Agent with git; the User accepts this risk (spine AD-10). |
 | T7 Parallel work | Branch + working copy per Story; same-area Stories run one after another. |
 | T8 Review Lead | Session per Epic with Handover Note; each review sees only Blueprint, Story, diff, holdout results; different model from the Dev Agent. |
 | T9 Interviews | Operations Director posts questions in a Factory Channel; each Role answers in its next session. |
 | T10 BMAD reuse | Per section L/M; e.g. `bmad-deep-recon` for research, `bmad-architecture` for the Architect Agent. |
-| T11 Identity | Each commit and PR comment names the Role that wrote it. Changed in architecture (User, 2026-10-29): Agents use their own GitHub bot identity in v1, and a gate identity held only by the runner merges to staging (spine AD-14). |
+| T11 Identity | Each commit and PR comment names the Role that wrote it. Changed in architecture (User, 2026-10-29): Agents use their own GitHub bot identity in v1, and a gate identity held only by the runner merges to staging (spine AD-14). In the v1 MVP one GitHub App plays both parts; the split is post-MVP (User, 2026-10-30). |
 | T12 Board | Sync on every Story status change and once per runner loop; board shows BMAD statuses (FR-30). |

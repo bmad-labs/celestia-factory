@@ -1,0 +1,1 @@
+{ "permissions": { "allow": ["Bash", "Read", "Agent", "Task"], "deny": ["Read(/private/tmp/claude-1803062617/-Users-tannt-Work-GIT-Personal-Sources-celestia-factory/315ce485-3701-4a11-99e6-d23de20d8995/scratchpad/exp-guards/r3/repo/holdouts/**)"] } }

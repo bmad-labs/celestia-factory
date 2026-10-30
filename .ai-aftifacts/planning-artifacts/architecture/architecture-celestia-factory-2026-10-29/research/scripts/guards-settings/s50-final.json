@@ -1,0 +1,4 @@
+{ "permissions": { "allow": ["Bash"] },
+  "sandbox": { "enabled": true, "autoAllowBashIfSandboxed": true, "allowUnsandboxedCommands": false,
+    "filesystem": { "denyWrite": ["/private/tmp/celestia-exp-guards-r50/work/repo.git/config", "/private/tmp/celestia-exp-guards-r50/work/repo.git/hooks", "/private/tmp/celestia-exp-guards-r50/work/repo.git/refs", "/private/tmp/celestia-exp-guards-r50/work/repo.git/packed-refs", "/private/tmp/celestia-exp-guards-r50/work/repo.git/logs", "/private/tmp/celestia-exp-guards-r50/work/repo.git/info", "/private/tmp/celestia-exp-guards-r50/work/repo.git/HEAD",
+                                  "/private/tmp/celestia-exp-guards-r50/work/repo.git/objects/pack", "/private/tmp/celestia-exp-guards-r50/work/repo.git/objects/info", "/private/tmp/celestia-exp-guards-r50/work/repo.git/worktrees/story-2"] } } }
