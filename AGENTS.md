@@ -35,3 +35,361 @@ Celestia Factory: an AI software factory that turns a BMAD-METHOD Blueprint into
 - Agents have applied the NestJS/TypeScript standards to this repo's work; check the Conventions rule above before following anything under `.knowledge-base/technical/standards/`.
 
 <!-- /bmad:context -->
+
+# Agent guidelines
+
+The block above holds the project facts and the Policy. The sections below say how to work.
+
+## 1. Think Before Coding
+
+**Don't assume. Don't hide confusion. Surface tradeoffs.**
+
+Before implementing:
+
+- State your assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them - don't pick silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop. Name what's confusing. Ask.
+
+## 2. Simplicity First
+
+**Minimum code that solves the problem. Nothing speculative.**
+
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No "flexibility" or "configurability" that wasn't requested.
+- No error handling for impossible scenarios.
+- If you write 200 lines and it could be 50, rewrite it.
+- MVP first. A rule tagged `[POST-MVP]` is not built (see Policy); build its named MVP stand-in.
+
+Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+
+## 3. Surgical Changes
+
+**Touch only what you must. Clean up only your own mess.**
+
+When editing existing code:
+
+- Don't "improve" adjacent code, comments, or formatting.
+- Don't refactor things that aren't broken.
+- Match existing style, even if you'd do it differently.
+- If you notice unrelated dead code, mention it - don't delete it.
+
+When your changes create orphans:
+
+- Remove imports/variables/functions that YOUR changes made unused.
+- Don't remove pre-existing dead code unless asked.
+
+The test: Every changed line should trace directly to the user's request.
+
+**Artifacts hold latest state, not history.** Specs, plans, and source record what the system
+_is_ — never progress notes, status updates, change logs, or decision narration. History lives in
+git. Exception: decision registers (`AD-n` in the spine, `D-n` in `designs/README.md`) and the
+intent `memlog.md` exist to record decisions; keep their format.
+
+**Comments explain a non-obvious why.** No obvious comments. No provenance, no ticket numbers, no
+"changed from X" notes. A tuned constant is the exception worth documenting: state the mechanism
+and the measurement that justified the value, because the next reader will otherwise retune it
+blind. The same rule applies to Python docstrings.
+
+## 4. Goal-Driven Execution
+
+**Define success criteria. Loop until verified.**
+
+Transform tasks into verifiable goals:
+
+- "Add validation" → "Write tests for invalid inputs, then make them pass"
+- "Fix the bug" → "Write a test that reproduces it, then make it pass"
+- "Refactor X" → "Ensure tests pass before and after"
+- "Build Story N.M" → "Each acceptance criterion in `epics.md` has a test, and every test passes"
+
+For multi-step tasks, state a brief plan:
+
+```
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+3. [Step] → verify: [check]
+```
+
+Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+
+## 5. Communication
+
+**Scope: this section governs chat replies AND every document you write.** Code follows section 9,
+not this section.
+
+| Output                                                                    | Style                                                       |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Chat replies, reports, plans, option lists                                | Caveman + ASD-STE100                                        |
+| Docs: specs, story files, implementation records, README, knowledge-base  | Caveman + ASD-STE100                                        |
+| Code, code comments, docstrings                                           | Section 9 and the design package (`designs/01-project-structure/`) |
+| Commit messages, PR descriptions                                          | Conventional Commits, normal prose                          |
+
+### Plain English
+
+**Write for a reader fluent in the domain, not a native English speaker.** Difficulty should come from the problem, never from the wording.
+
+- **Report and write documents in ASD-STE100 Simplified Technical English.** Approved plain words, active voice, and one instruction or idea per sentence. Small words, short sentences, short paragraphs. If a big word is unavoidable, explain it right after. This forbids idioms, figurative language, hedges, and rare vocabulary — say the literal thing.
+- **Technical content is never simplified.** API names, code, error strings, `file:line`, and standard acronyms (HTTP, JSON, CI) stay verbatim. Simpler English never means a dropped caveat or a vaguer claim.
+- A term of art with no plain equivalent: use it, define it once in a short clause.
+- Use the PRD Glossary terms (Story, Lab, Review Cycle, Escalation …) exactly. No synonyms.
+
+The rules in this section are the complete reporting style. There is no separate style file.
+
+### Caveman concise
+
+Respond terse like smart caveman. All technical substance stay. Only fluff die.
+
+- Drop: articles (a/an/the), filler (just/really/basically), pleasantries, hedging.
+- Fragments OK. Short synonyms. Technical terms exact. Code unchanged.
+- Pattern: `[thing] [action] [reason]. [next step].`
+- Not: "Sure! I'd be happy to help you with that."
+- Yes: "Bug in auth middleware. Fix:"
+
+Switch level: `/caveman lite|full|ultra`. Stop: "stop caveman" or "normal mode".
+
+Auto-clarity: drop caveman for security warnings, irreversible actions, or when the user is confused. Resume after.
+
+**Documents get caveman too**, with two limits that keep them usable months later:
+
+- Headings, tables, lists, links, code fences, and required field names keep their normal form.
+- Do not drop a word if that makes the sentence ambiguous. Clarity beats brevity in a document.
+
+### Code style is not caveman
+
+Code is written for the standards, never compressed:
+
+- Follow section 9 and the design package. Python defaults (PEP 8 names, type hints) fill any gap.
+- Identifiers stay full words. No invented short forms.
+- Code comments and docstrings follow section 3, in normal prose.
+- Commit messages and PR descriptions stay normal prose.
+
+### Show real code, not descriptions
+
+**The reader has not read this source.** Assume they can read code fluently but have never opened the file you are discussing.
+
+- When you name code, give `file:line` and quote the line. A bare symbol name costs the reader a lookup.
+- Show the real value, before and after. A 5-line trace beats a 5-sentence description.
+- Describing code in prose when you could quote it is the mistake.
+
+## 6. Project Operating Model
+
+- The Policy block above applies to all work.
+- Work on a branch, never directly on `main`. Branch names: `<type>/<short-slug>`, where `<type>` is a Conventional Commits type (`feat`, `fix`, `docs`, `chore`).
+- Before substantive work:
+  1. Read the Story and its acceptance criteria in `.ai-aftifacts/planning-artifacts/epics.md`.
+  2. Read every `AD-n` the Story cites in `ARCHITECTURE-SPINE.md`, and every `FR-n` in the PRD when the AD is not enough.
+  3. Read `designs/README.md` (the naming canon), then the design folder the Story touches.
+  4. Read `.knowledge-base/technical/application-design/clean-architecture-nestjs.md` for layers and dependency rules only (D18).
+  5. Read `research/` under the architecture folder only when you need the _evidence_ behind a decision.
+  6. Load skills applicable to the task and technology (see section 13).
+- BMAD writes generated artifacts to `.ai-aftifacts/` (spelled this way on purpose). Planning artifacts go to
+  `.ai-aftifacts/planning-artifacts/`, implementation records to
+  `.ai-aftifacts/implementation-artifacts/`.
+- Design conflicts with code or requirements → stop, cite evidence, propose correction with `bmad-correct-course`, and
+  get agreement. Never silently diverge.
+- Never auto commit without approval from the user.
+- Never include a `Co-Authored-By` trailer in a commit message.
+
+## 7. Brainstorm
+
+**Understand problem before designing solution.**
+
+- Inspect existing project context before proposing changes.
+- Establish intent, users, constraints, assumptions, and measurable success criteria.
+- Ask focused questions when ambiguity could change the result.
+- Present 2-3 viable approaches with trade-offs and a recommendation.
+- Prefer smallest solution that satisfies current need.
+- Get agreement on direction before architecture or implementation. Simple task may need only short design, but still needs explicit shared understanding.
+
+## 8. Architect
+
+**Design against intended contracts and actual code.**
+
+- Treat the PRD, the spine, the design package (`designs/`), diagrams, and `epics.md` as intended-system contract.
+- Compare intended contract with current implementation before deciding.
+- For structural code questions, read the current source before deciding. Do not rely on memory of a previous branch.
+- Define module boundaries, interfaces, data flow, failure behavior, migration impact, security concerns, and test strategy.
+- Follow `designs/01-project-structure/`: Clean Architecture + Modular in plain Python (D18). One composition root per process in `apps/`, constructor injection, no DI framework. `shared/domain/` imports the standard library only. Only `shared/transports/` and `shared/api/impl/` import third-party code.
+- Record decisions and trade-offs. Make design implementation-ready: no hidden choices left for developer.
+
+## 9. Develop
+
+### Testing standards
+
+- **Test naming:** `test_should_<expected_outcome>_when_<condition>`.
+- **Test structure:** every body divided by `# Arrange`, `# Act`, `# Assert`, in that order. A phase that would be empty → hoist inputs into named variables so the phase is real. Raising call → Act assigns a callable (`act = lambda: target.run(request)`), Assert checks that calling it raises the expected error.
+- **Conventions:** the system under test is named `target`; mocks are `mock_<name>`.
+- **Tests live beside their subject** as `test_<name>.py` (design package). End-to-end tests go in `tests/e2e/` and run against a scratch repo; smoke tests go in `tests/smoke/`.
+- **Pure rules get fixture-driven unit tests.** `shared/domain/rules/` (grades, risk flags, guards) is pure, so test it with table fixtures. Keep captured hook and status-line inputs redacted.
+- Fake every outside call (`gh`, `git`, `claude`, `tmux`, keychain) through its `shared/domain/apis/` interface in unit tests.
+- Runs against the User's real GitHub repo, real keychain, or the User's own tmux and iTerm2 session are the User's job, never the agent's. `celestia smoke-test` on a new Claude Code version is the User's call.
+
+**Detail:**
+
+- `designs/01-project-structure/README.md` — source tree, test location, dependency rules
+- `designs/01-project-structure/error-codes.md` — `CF<NNN>` codes and the response shape
+- `skill(name="manual-testing")`
+
+### Commands
+
+No test or lint commands exist yet. See "Running and verifying" above. Story 1.1 sets them; then run them after any implementation or bug fix, in the order the Story fixes.
+
+## 10. Smell Check
+
+**Twelve guide words. Run them on your own diff before you say done.**
+
+Fowler's smells (_Refactoring_, 1999). You already know each one and its
+refactoring. The value is the checklist, not the definition: without names, a
+diff "looks fine"; with names, you find the shape.
+
+Shotgun Surgery · Feature Envy · Data Clumps · Long Method · Divergent Change ·
+Duplicated Code · Large Class · Long Parameter List · Primitive Obsession ·
+Message Chains · Dead Code · Speculative Generality
+
+### Rules of use
+
+- **When.** After tests pass, before the completion report. Also when reading
+  unfamiliar code, to judge whether a change is safe.
+- **How.** Read your own diff, one pass per smell. Answer yes or no.
+- **A yes is a question, not a verdict.** Some are correct on purpose. An
+  undefended yes is a defect.
+- **Named, not vague.** Report the smell name, `file:line`, and the quoted line.
+  "Feature Envy at `story_controller.py:42`" is actionable. "Could be cleaner" is not.
+- **Scope stays surgical.** Section 3 wins. Fix smells your diff created. Name
+  pre-existing smells in the report; do not fix them unasked.
+- **Owner rules beat Fowler.** On conflict, the design package and the guide's
+  layer rules (D18) win. Three that already decide cases here: models are
+  classes, with value objects in `shared/domain/types/` (Data Clumps, Primitive
+  Obsession), delete do not deprecate (Dead Code), no abstraction for a single
+  caller (Speculative Generality).
+- **Report what you found.** List the smells you fixed, and any you accepted
+  with the reason.
+
+## 11. Critical Guardrails
+
+### Verification
+
+- Verification must be able to falsify the completion claim.
+- Test exact reported failure mode, not convenient proxy metric.
+- Inspect actual artifact: code diff, logs, emitted record in `.factory/`, hook stdout, CLI output, or persisted file as applicable.
+- Treat another agent's “done” report as hypothesis. Re-run or re-inspect material result independently.
+- State what was verified and what remains unverified.
+
+### Git Safety
+
+- Never commit, merge, rebase, reset, or push directly to `main`, `master`, `develop`, `dev`, `stage`, `staging`, `release`, `test`, `uat`, `prod`, or `production` without explicit confirmation naming that branch and operation.
+- Commit messages and pull requests contain no AI attribution or `Co-Authored-By` trailer.
+- Use Conventional Commits.
+
+## 12. Repo Structure
+
+Today the repo holds planning only. Story 1.1 creates the code tree.
+
+```
+.ai-aftifacts/
+  planning-artifacts/
+    intent/ai-software-factory/   Business intent, FR/NFR, memlog, intent diagrams
+    prds/prd-celestia-factory-*/  PRD (FR-n, NFR-n, SM-n) and addendum
+    architecture/architecture-celestia-factory-*/
+      ARCHITECTURE-SPINE.md         AD-1 … AD-24. Wins over the PRD
+      designs/                      Design package. README.md is the naming canon (D1 … D27)
+      research/                     Evidence (R-numbers) behind the ADs
+    epics.md                      Build plan: Epics, Stories, acceptance criteria
+  implementation-artifacts/       Per-story records. Created by BMAD at build time
+_bmad/                          BMAD 6.12.4 install. Overrides only in _bmad/custom/
+_input/                         Verbatim sources (videos, BMAD screenshots). Read only
+.agents/skills/                 Portable skills, from installers
+.claude/skills/                 BMAD and portable skills for Claude Code
+.knowledge-base/                Team guide. Only the application-design guide applies (section 14)
+docs/assets/                    README images
+skills-lock.json                Pinned external skill sources and hashes
+AGENTS.md                       This file — agent guidelines
+README.md                       Project overview
+```
+
+Planned code tree (Story 1.1, full tree in `designs/01-project-structure/README.md`):
+
+```
+package.json, installer/        Node 26 installer: npx celestia-factory install
+runtime/celestia/               The one Python 3.14 package: modules/, shared/, utils/, apps/
+runtime/{settings,sandbox,config}/
+skills/                         User skill `factory` + 7 Role skills
+bmad-custom/                    → _bmad/custom/ in the product repo
+workflows/                      → .github/workflows/ in the product repo
+tests/{e2e,smoke}/
+```
+
+## 13. Skill Catalog
+
+Load the required skill BEFORE you start the task, not after.
+
+### By task type
+
+| Task type                                                       | Required skill                                      |
+| --------------------------------------------------------------- | --------------------------------------------------- |
+| Implement any feature or bugfix                                 | `bmad-build`                                        |
+| Debug a bug, test failure, or odd runtime behavior              | `bmad-build` + `ultrathink-protocol`                |
+| A fix failed twice, or the cause is still unknown               | `ultrathink-protocol` (verify cause before any fix) |
+| New feature or behavior change                                  | `bmad-brainstorming` (before design)                |
+| Turn an idea or notes into a spec                               | `bmad-spec`                                         |
+| Design architecture across parts of a system                    | `bmad-architecture`                                 |
+| Change or review the design package (`designs/`)                | `architecture-design`                               |
+| Change the PRD, spine, designs, or epics during build           | `bmad-correct-course`                               |
+| Start implementation, or show sprint status                     | `bmad-sprint-planning`                              |
+| Execute an implementation plan                                  | `bmad-build` or `bmad-build-auto` (unattended)      |
+| Investigate an external system                                  | `bmad-deep-recon`                                   |
+| Claim work complete / fixed / passing                           | `bmad-review`                                       |
+| Pre-merge or major-feature review                               | `bmad-code-review`                                  |
+| Walk the user through a change for human review                 | `bmad-walkthrough`                                  |
+| Close an Epic                                                   | `bmad-retrospective`                                |
+
+### By technology
+
+| Task type                                                   | Required skill   |
+| ----------------------------------------------------------- | ---------------- |
+| Plan, write, or run manual tests                            | `manual-testing` |
+| Automate a browser                                          | `playwright-cli` |
+| Library, CLI or API docs (`gh`, Claude Code, tmux, uv, BMAD) | `context7-mcp`   |
+
+Do not load `typescript-clean-code`, `typescript-unit-testing` or `typescript-e2e-testing`: the Factory is Python.
+Every other BMAD skill is installed but not catalogued here. Invoke one by name only when the
+user names it.
+
+## 14. Reference Catalog
+
+### Design package
+
+Paths are under `.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/designs/`.
+
+| Document                                         | Covers                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| `README.md`                                      | Naming canon: ids, endpoints, record catalog, API list, status transitions, D1 … D27 |
+| `01-project-structure/README.md`                 | Source tree, layers, dependency rules, processes              |
+| `01-project-structure/modules.md`                | Each module: controller entries, use cases, commands, records |
+| `01-project-structure/shared-domain.md`          | Entities, value objects, rules, repository and API interfaces |
+| `01-project-structure/error-codes.md`            | `CF<NNN>` codes and the response shape                        |
+| `01-project-structure/configuration.md`          | Config files, keys, environment variables, tuned numbers      |
+| `02-factory-records/` … `09-story-pipeline/`     | Records, ingress and egress contracts, Claude Code hooks, data model, sequences |
+| `tools/README.md`                                | Design checks and renderers                                   |
+
+### Knowledge base
+
+| Document                                                                                               | Use                                       |
+| ------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| [clean-architecture-nestjs](.knowledge-base/technical/application-design/clean-architecture-nestjs.md) | Layers and dependency rules only (D18). NestJS mechanics are replaced as `01-project-structure/README.md` "Delta vs the guide" says |
+
+Everything under `.knowledge-base/technical/standards/` is written for NestJS and TypeScript. Do not follow it here.
+
+## 15. Authoritative References
+
+- [README](README.md) — project overview
+- Build plan: `.ai-aftifacts/planning-artifacts/epics.md`
+- Spine: `ARCHITECTURE-SPINE.md` in the architecture folder
+- Naming canon: `designs/README.md` in the same folder
+- BMAD config: `_bmad/config.toml`, `_bmad/bmm/config.yaml`; overrides in `_bmad/custom/`
+
+**Precedence when documents disagree:** the spine wins over the PRD. `designs/README.md` wins over
+any design subfolder. Code that disagrees with the design is a finding: verify, then fix the code
+or propose a design correction with `bmad-correct-course`. Installed tools (Claude Code 2.1.308,
+BMAD 6.12.4, `gh`) win over any document about their behavior: verify, then propose a doc correction.
