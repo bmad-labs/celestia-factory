@@ -12,7 +12,7 @@ The User controls the Factory from their own Claude Code with the `factory` skil
 | "resume the factory" | `celestia resume` | `control.resume` | FR-2 |
 | "stop the factory" | `celestia stop` | `control.stop` | FR-2, FR-36 |
 | "hold `<agent>`" / "release `<agent>`" | `celestia hold <agent id or display name> [--off]` | `control.hold` | AD-12 |
-| — (install and upgrades) | `celestia install-check` | none: checks `uv`, `tmux`, `git`, `gh`, `claude` against the Stack minimums | AD-22 |
+| — (install and upgrades) | `celestia install-check` | none: checks `uv`, `tmux`, `git`, `gh`, `claude` against the Stack minimums; a missing or too-old tool fails with `CF607` | AD-22 |
 | — (upgrades) | `celestia smoke-test` | none: runs the wake, guard and upgrade smoke tests (R18, R61) | AD-22 |
 
 ## CLI rules

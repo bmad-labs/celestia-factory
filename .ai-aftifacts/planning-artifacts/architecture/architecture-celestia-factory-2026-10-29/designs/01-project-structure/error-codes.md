@@ -46,6 +46,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF604 | `CONFIG_MISSING` | A required setting is empty; the message names it | `start` |
 | refused | CF605 | `CLAUDE_VERSION_MISMATCH` | `claude --version` differs from the pinned version | `start`, `launch` |
 | failed | CF606 | `SMOKE_TEST_FAILED` | The upgrade smoke test failed; Agents stay on the old version | `start`, upgrade |
+| refused | CF607 | `TOOL_CHECK_FAILED` | A required tool is missing or too old; install it with the printed `brew install` line and run the check again | `celestia install-check`, installer |
 | failed | CF999 | `UNKNOWN` | Unexpected error; the runner log has the detail | any unhandled error |
 
 ## Status mapping

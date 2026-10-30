@@ -331,7 +331,7 @@ So that every later story has one agreed home and I can see at once whether my M
 
 **Given** a tool is missing or below its minimum
 **When** the User runs `celestia install-check`
-**Then** it names the tool, prints the `brew install` line for it, never installs anything, and exits non-zero
+**Then** it names the tool, prints the `brew install` line for it, never installs anything, and fails with `CF607` (exit 3)
 
 ### Story 1.2: Install the Factory into a product repo
 
