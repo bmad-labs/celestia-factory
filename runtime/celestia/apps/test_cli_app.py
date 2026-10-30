@@ -17,9 +17,15 @@ from celestia.apps.cli_app import main
 from celestia.apps.runner_app import OutsideCalls, build_runner
 from celestia.modules.control.usecases.fakes import FakeClaude
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
+from celestia.shared.api.impl.run_fakes import FakeRun
+from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 
 CLI_SCRIPT = Path(__file__).resolve().parent / "cli_app.py"
 ALL_PRESENT = {
@@ -148,7 +154,14 @@ def running_runner():
         HOME,
         GitHubRepo("acme", "shop"),
         Path("no-config"),
-        OutsideCalls(FakeGit(), FakeProcessTree(), lambda config: FakeAppToken(), FakeClaude()),
+        OutsideCalls(
+            FakeGit(),
+            FakeProcessTree(),
+            lambda config: FakeAppToken(),
+            FakeClaude(),
+            TmuxCliApi(lambda: "", FakeRun(lambda argv: (0, "", ""))),
+            LoginShellEnvApi({}, FakeRun(lambda argv: (1, "", ""))),
+        ),
     )
     loop = asyncio.new_event_loop()
     stop = asyncio.Event()
@@ -242,8 +255,7 @@ def test_should_exit_three_with_cf201_when_registered_session_asks_status(tmp_pa
     # Arrange
     monkeypatch.chdir(tmp_path)
     HOME.registry.mkdir(parents=True)
-    session = {"agent_id": "po", "role": "po", "session_id": "s-po", "pid": os.getpid()}
-    HOME.sessions_file.write_text(json.dumps({"sessions": [session]}))
+    JsonRegistryRepository(HOME.sessions_file).save(make_session("po", Role.PO, "s-po", os.getpid()))
     target = main
 
     # Act
@@ -314,4 +326,4 @@ def test_should_wait_the_start_answer_timeout_only_when_start_calls_the_runner(p
     target(["start", "bp"], environment=ENVIRONMENT)
 
     # Assert
-    assert timeouts == {"control.status": None, "control.start": timedelta(minutes=12)}
+    assert timeouts == {"control.status": None, "control.start": timedelta(minutes=14, seconds=52)}

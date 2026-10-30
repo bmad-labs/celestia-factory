@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "disableAllHooks": false,
+  "crossSessionInbound": "accept",
+  "cleanupPeriodDays": 30,
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash",
+      "Edit",
+      "Write",
+      "Read",
+      "Grep",
+      "Glob",
+      "Read(/{{home}}/work/lab-*/**)"
+    ]
+  },
+  "env": {
+    "FACTORY_SETTINGS_MARKER": "{{marker}}",
+    "FACTORY_AGENT_ID": "{{agent_id}}",
+    "FACTORY_ROLE": "{{role}}",
+    "FACTORY_HOME": "{{home}}",
+    "DISABLE_UPDATES": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "CLAUDE_CODE_RETRY_WATCHDOG": "1",
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0",
+    "GH_CONFIG_DIR": "{{home}}/gh"
+  }
+}

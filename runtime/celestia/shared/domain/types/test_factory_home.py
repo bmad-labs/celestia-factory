@@ -45,3 +45,20 @@ def test_should_place_work_and_claude_tools_paths_when_paths_are_read():
         Path("/Users/u/.celestia/acme-shop/work"),
         Path("/Users/u/.celestia/tools/claude"),
     )
+
+
+def test_should_place_session_paths_inside_home_when_paths_are_read():
+    # Arrange
+    target = FactoryHome(Path("/h"))
+
+    # Act
+    result = (target.claude_config, target.settings, target.bin, target.gh_config, target.session_lock("s1"))
+
+    # Assert
+    assert result == (
+        Path("/h/claude"),
+        Path("/h/settings"),
+        Path("/h/bin"),
+        Path("/h/gh"),
+        Path("/h/registry/locks/s1.lock"),
+    )

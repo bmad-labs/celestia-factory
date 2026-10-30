@@ -1,0 +1,313 @@
+import json
+import stat
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from celestia.modules.control.usecases.fakes import FakeConfig, FakeLocks
+from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
+from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.api.impl.run_fakes import FakeRun
+from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
+from celestia.shared.domain.entities.fakes import SHA, make_session
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.transcript_path import transcript_path
+from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
+from celestia.shared.files.repositories.file_session_env_repository import FileSessionEnvRepository
+from celestia.shared.files.repositories.file_settings_repository import FileSettingsRepository
+from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
+from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+TEMPLATES = Path(__file__).resolve().parents[5] / "settings"
+SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+FACTORY_EXEC = ["/py", "/rt/factory_exec.py"]
+PROMPT = "Load the factory-po skill and follow its boot read order."
+LOGIN = {"PATH": "/opt/homebrew/bin:/usr/bin", "GITHUB_TOKEN": "secret", "LANG": "C"}
+
+
+class FakeLoginEnv:
+    def environment(self):
+        return dict(LOGIN)
+
+
+class Launcher:
+    """The handler with real file stores under `tmp_path`; tmux and `claude` answer through one fake run."""
+
+    def __init__(self, tmp_path, config, agents="[]", held=(), template_folder=TEMPLATES, records=None):
+        self.home = FactoryHome(tmp_path / "home")
+        self.run = FakeRun(self._answer)
+        self.agents = agents
+        self.registry = JsonRegistryRepository(self.home.sessions_file, lambda: NOW)
+        self.records = records or JsonlRecordRepository(
+            self.home.factory_root, FileWriteJournal(self.home.write_journal), JsonschemaValidator()
+        )
+        self.user_skills = tmp_path / "user" / ".claude" / "skills"
+        self.target = LaunchSessionHandler(
+            FakeConfig(config),
+            ClaudeCliProcessApi(tmp_path / "tools", self.home.claude_config, self.run, own_environment={}),
+            TmuxCliApi(lambda: "", self.run),
+            FakeLoginEnv(),
+            FakeLocks(held),
+            FileSettingsRepository(template_folder, self.home.settings),
+            FileSessionEnvRepository(self.home.session_env),
+            FileClaudeConfigRepository(self.home.claude_config, self.user_skills),
+            self.registry,
+            self.records,
+            self.home,
+            FACTORY_EXEC,
+            lambda: SHA,
+            now=lambda: NOW,
+            new_session_id=lambda: SESSION,
+            new_marker=lambda: "n-1",
+        )
+
+    def _answer(self, argv):
+        if "agents" in argv:
+            return (0, self.agents, "")
+        if "has-session" in argv:
+            return (1, "", "no server running on /tmp/tmux-501/celestia")
+        if "new-window" in argv:
+            return (0, "@3 48211\n", "")
+        return (0, "", "")
+
+    @property
+    def claude(self):
+        return str(self.home.root.parent / "tools" / "2.1.308" / "claude")
+
+
+def _command(home: FactoryHome, resume_session_id=None) -> LaunchSessionCommand:
+    return LaunchSessionCommand("po", Role.PO, home.work / "po", PROMPT, resume_session_id)
+
+
+def test_should_open_the_window_register_the_pane_pid_and_record_the_start_when_a_new_session_launches(
+    tmp_path, config
+):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    cwd = home.work / "po"
+
+    # Act
+    result = launcher.target.execute(_command(home))
+
+    # Assert
+    assert result == "Nahida"
+    tmux = ["tmux", "-L", "celestia"]
+    claude = str(tmp_path / "tools" / "2.1.308" / "claude")
+    assert launcher.run.argvs[:3] == [
+        [claude, "agents", "--json"],
+        [*tmux, "has-session", "-t", "factory"],
+        [*tmux, "new-session", "-d", "-s", "factory", "-n", "runner-log"],
+    ]
+    env_file = home.session_env(SESSION)
+    assert launcher.run.argvs[3] == [
+        *tmux,
+        "new-window",
+        "-d",
+        "-P",
+        "-F",
+        "#{window_id} #{pane_pid}",
+        "-t",
+        "factory:",
+        "-n",
+        "Nahida",
+        "-c",
+        str(cwd),
+        *FACTORY_EXEC,
+        SESSION,
+        str(env_file),
+        "--",
+        claude,
+        "--session-id",
+        SESSION,
+        "--name",
+        "Nahida",
+        "--settings",
+        str(home.settings / "po.json"),
+        "--setting-sources",
+        "project",
+        "--strict-mcp-config",
+        "--permission-mode",
+        "acceptEdits",
+        "--model",
+        config.profiles[Role.PO].model,
+        "--effort",
+        config.profiles[Role.PO].effort,
+        "--autocompact",
+        str(config.profiles[Role.PO].autocompact_window),
+        PROMPT,
+    ]
+    environment = json.loads(env_file.read_text())
+    assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+    assert environment["LANG"] == "C"
+    assert environment["CLAUDE_CONFIG_DIR"] == str(home.claude_config)
+    assert environment["PATH"] == f"{home.bin}:/opt/homebrew/bin:/usr/bin"
+    assert "GITHUB_TOKEN" not in environment
+    assert launcher.registry.sessions() == [
+        make_session("po", Role.PO, SESSION, 48211, display_name="Nahida", window_id="@3", marker="n-1")
+    ]
+    [record] = launcher.records.tail("agents/po/sessions.jsonl", 5)
+    assert record.request_id == f"runner:session:{SESSION}:start"
+    assert dict(record.fields) == {
+        "agent_id": "po",
+        "session_id": SESSION,
+        "resumed": False,
+        "display_name": "Nahida",
+        "cwd": str(cwd),
+        "model": config.profiles[Role.PO].model,
+        "effort": config.profiles[Role.PO].effort,
+        "autocompact_window": config.profiles[Role.PO].autocompact_window,
+        "runtime_sha": SHA,
+        "transcript": str(transcript_path(home.claude_config, cwd, SESSION)),
+    }
+
+
+def test_should_render_the_role_settings_pre_trust_the_folder_and_link_user_skills_when_a_session_launches(
+    tmp_path, config
+):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+
+    # Act
+    launcher.target.execute(_command(home))
+
+    # Assert
+    settings_file = home.settings / "po.json"
+    settings = json.loads(settings_file.read_text())
+    assert stat.S_IMODE(settings_file.stat().st_mode) == 0o600
+    assert (settings["disableAllHooks"], settings["crossSessionInbound"], settings["cleanupPeriodDays"]) == (
+        False,
+        "accept",
+        30,
+    )
+    assert settings["permissions"]["defaultMode"] == "acceptEdits"
+    assert f"Read(/{home.root}/work/lab-*/**)" in settings["permissions"]["allow"]
+    assert settings["env"]["FACTORY_SETTINGS_MARKER"] == "n-1"
+    assert settings["env"]["FACTORY_HOME"] == str(home.root)
+    trusted = json.loads((home.claude_config / ".claude.json").read_text())["projects"]
+    assert trusted == {str(home.work / "po"): {"hasTrustDialogAccepted": True}}
+    assert (home.claude_config / "skills").readlink() == launcher.user_skills
+    assert sorted(path.name for path in home.claude_config.iterdir()) == [".claude.json", "skills"]
+
+
+def test_should_resume_with_the_same_flags_keep_compaction_counts_and_record_a_resume_when_an_id_is_given(
+    tmp_path, config
+):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    launcher.registry.save(
+        make_session("po", Role.PO, SESSION, 100, compactions=2, status=SessionStatus.DOWN)
+    )
+
+    # Act
+    launcher.target.execute(_command(launcher.home, resume_session_id=SESSION))
+
+    # Assert
+    window = launcher.run.argvs[-1]
+    assert window[window.index("--", window.index(FACTORY_EXEC[1])) + 2 : window.index("--name")] == [
+        "--resume",
+        SESSION,
+    ]
+    [session] = launcher.registry.sessions()
+    assert (session.pid, session.compactions, session.status) == (48211, 2, SessionStatus.STARTING)
+    [record] = launcher.records.tail("agents/po/sessions.jsonl", 5)
+    assert record.request_id == f"runner:session:{SESSION}:resume:n-1"
+    assert record.fields["resumed"] is True
+
+
+@pytest.mark.parametrize(
+    ("agents", "held", "code"),
+    [
+        ("[]", {SESSION}, ErrorCode.SESSION_RUNNING),
+        (f'[{{"sessionId": "{SESSION}", "pid": 7, "status": "idle"}}]', (), ErrorCode.SESSION_RUNNING),
+        ('[{"sessionId": "other", "name": "Nahida", "pid": 7, "status": "busy"}]', (), ErrorCode.NAME_TAKEN),
+    ],
+    ids=["lock-held", "live-process", "name-taken"],
+)
+def test_should_refuse_and_launch_nothing_when_the_session_or_its_name_is_in_use(
+    tmp_path, config, agents, held, code
+):
+    # Arrange
+    launcher = Launcher(tmp_path, config, agents=agents, held=held)
+
+    # Act
+    act = lambda: launcher.target.execute(_command(launcher.home, resume_session_id=SESSION))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code == code
+    assert launcher.run.argvs == [[launcher.claude, "agents", "--json"]]
+    assert launcher.registry.sessions() == []
+
+
+@pytest.mark.parametrize(
+    "agents",
+    [
+        '[{"sessionId": "other", "name": "Nahida", "status": "idle"}]',
+        f'[{{"sessionId": "{SESSION}", "name": "Nahida"}}]',
+    ],
+    ids=["other-gone", "own-gone"],
+)
+def test_should_launch_when_the_listed_session_of_that_name_or_id_has_no_process(tmp_path, config, agents):
+    # Arrange
+    launcher = Launcher(tmp_path, config, agents=agents)
+
+    # Act
+    result = launcher.target.execute(_command(launcher.home, resume_session_id=SESSION))
+
+    # Assert
+    assert result == "Nahida"
+
+
+def test_should_refuse_with_cf608_naming_the_pin_when_the_template_allows_bypass_permissions(
+    tmp_path, config
+):
+    # Arrange
+    templates = tmp_path / "templates"
+    templates.mkdir()
+    template = json.loads((TEMPLATES / "po.json").read_text())
+    template["permissions"]["defaultMode"] = "bypassPermissions"
+    (templates / "po.json").write_text(json.dumps(template))
+    launcher = Launcher(tmp_path, config, template_folder=templates)
+
+    # Act
+    act = lambda: launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert (raised.value.error_code, raised.value.message) == (
+        ErrorCode.CONFIG_INVALID,
+        "settings/po.json: permissions.defaultMode must be set and never bypassPermissions",
+    )
+    assert not any("new-window" in argv for argv in launcher.run.argvs)
+
+
+class FailingRecords:
+    def append(self, path, record):
+        raise FactoryError(ErrorCode.LOCK_TIMEOUT)
+
+
+def test_should_kill_the_new_window_and_pass_the_error_on_when_recording_the_start_fails(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config, records=FailingRecords())
+
+    # Act
+    act = lambda: launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code == ErrorCode.LOCK_TIMEOUT
+    assert launcher.run.argvs[-1] == ["tmux", "-L", "celestia", "kill-window", "-t", "@3"]

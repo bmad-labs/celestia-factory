@@ -74,6 +74,34 @@ class FactoryHome:
         return self.root / "work"
 
     @property
+    def claude_config(self) -> Path:
+        """`CLAUDE_CONFIG_DIR` of every Agent session: one Factory config, apart from the User's
+        `~/.claude`."""
+        return self.root / "claude"
+
+    @property
+    def settings(self) -> Path:
+        """Rendered `--settings` files, one per Agent; each holds its session's launch marker."""
+        return self.root / "settings"
+
+    @property
+    def bin(self) -> Path:
+        return self.root / "bin"
+
+    @property
+    def gh_config(self) -> Path:
+        """`GH_CONFIG_DIR` of the Factory's and the Agents' `gh`, never the User's login (D22)."""
+        return self.root / "gh"
+
+    def session_env(self, session_id: str) -> Path:
+        """The launch environment `factory-exec` reads and deletes before it starts `claude`."""
+        return self.registry / "env" / f"{session_id}.env"
+
+    def session_lock(self, session_id: str) -> Path:
+        """Held with `flock` by `factory-exec` for the life of the session's `claude` process."""
+        return self.registry / "locks" / f"{session_id}.lock"
+
+    @property
     def claude_tools(self) -> Path:
         """`~/.celestia/tools/claude/`: one Factory-owned Claude Code install per version, shared by every repo."""
         return self.root.parent / "tools" / "claude"

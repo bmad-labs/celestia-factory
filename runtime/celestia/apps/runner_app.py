@@ -5,7 +5,9 @@
 import argparse
 import asyncio
 import logging
+import shutil
 import signal
+import subprocess
 import sys
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -28,20 +30,28 @@ from celestia.modules.publishing.publishing_controller import PublishingControll
 from celestia.modules.publishing.usecases.commit_state_usecase import CommitStateUseCase
 from celestia.modules.publishing.usecases.prepare_state_usecase import PrepareStateUseCase
 from celestia.modules.publishing.usecases.renew_app_token_usecase import RenewAppTokenUseCase
+from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
+from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
 from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
+from celestia.shared.api.impl.flock_session_lock_api import FlockSessionLockApi
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.github_app_token_api import GitHubAppTokenApi
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
 from celestia.shared.api.impl.macos_process_tree_api import MacosProcessTreeApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
+from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.login_env_api import LoginEnvApi
 from celestia.shared.domain.apis.process_tree_api import ProcessTreeApi
+from celestia.shared.domain.apis.tmux_api import TmuxApi
+from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH
 from celestia.shared.domain.constants.timings import (
     APP_TOKEN_RENEWAL_INTERVAL,
     RUNNER_LOOP_INTERVAL,
@@ -54,18 +64,26 @@ from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
+from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
+from celestia.shared.files.repositories.file_cli_shim_repository import FileCliShimRepository
+from celestia.shared.files.repositories.file_session_env_repository import FileSessionEnvRepository
+from celestia.shared.files.repositories.file_settings_repository import FileSettingsRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.rejected_change_file_repository import RejectedChangeFileRepository
 from celestia.shared.transports.rpc.rpc_server import RpcServer, RunnerAlreadyRunningError
 from celestia.shared.transports.timers.timers import TIMER_PROBLEM_PREFIX, Timer, TimerEntry
+from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 CONFIG_PROBLEM = "config"
 PUBLISHING_PREFIX = "publishing."
 
 logger = logging.getLogger("celestia.runner")
+
+type Run = Callable[..., subprocess.CompletedProcess[str]]
 
 
 @dataclass(frozen=True)
@@ -76,6 +94,8 @@ class OutsideCalls:
     process_tree: ProcessTreeApi
     app_token: Callable[[Config], AppTokenApi]
     claude: ClaudeCliApi
+    tmux: TmuxApi
+    login_env: LoginEnvApi
 
 
 @dataclass(frozen=True)
@@ -98,7 +118,16 @@ class Runner:
             self.executor.shutdown()
 
 
-def real_outside_calls(home: FactoryHome, repo: GitHubRepo) -> OutsideCalls:
+@dataclass(frozen=True)
+class _SessionStores:
+    """The session stores that the start and the launch share."""
+
+    registry: JsonRegistryRepository
+    locks: FlockSessionLockApi
+    claude_config: FileClaudeConfigRepository
+
+
+def real_outside_calls(home: FactoryHome, repo: GitHubRepo, run: Run = subprocess.run) -> OutsideCalls:
     def app_token(config: Config) -> AppTokenApi:
         return GitHubAppTokenApi(
             MacosKeychainApi(),
@@ -109,7 +138,15 @@ def real_outside_calls(home: FactoryHome, repo: GitHubRepo) -> OutsideCalls:
             home.app_identity_file,
         )
 
-    return OutsideCalls(GitCliApi(), MacosProcessTreeApi(), app_token, ClaudeCliProcessApi(home.claude_tools))
+    login_env = LoginShellEnvApi(run=run)
+    return OutsideCalls(
+        GitCliApi(),
+        MacosProcessTreeApi(),
+        app_token,
+        ClaudeCliProcessApi(home.claude_tools, home.claude_config, run),
+        TmuxCliApi(lambda: login_env.environment().get("PATH", ""), run),
+        login_env,
+    )
 
 
 class _ConfigWithGoodLoadHook:
@@ -128,11 +165,20 @@ class _ConfigWithGoodLoadHook:
 def build_runner(
     home: FactoryHome, repo: GitHubRepo, config_directory: Path, outside: OutsideCalls
 ) -> Runner:
+    # The socket keeps the given path, which must fit the Unix socket limit; everything else is absolute,
+    # since sessions and tmux do not share the runner's working folder.
+    socket = home.socket
+    home = FactoryHome(home.root.absolute())
     # One worker thread runs every controller call, from the socket and from the timers: the stores
     # keep in-memory indexes and are not thread-safe, and a state commit must see no write mid-way.
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="runner-worker")
     health = JsonHealthProblemRepository(home.health_file)
     registry = JsonRegistryRepository(home.sessions_file)
+    sessions = _SessionStores(
+        registry,
+        FlockSessionLockApi(home.session_lock),
+        FileClaudeConfigRepository(home.claude_config, Path.home() / ".claude" / "skills"),
+    )
     config_repository = TomlConfigRepository(config_directory, JsonschemaValidator())
     app_token = AppTokenOnFirstUse(config_repository, outside.app_token)
     # The timers hold these lists, so entries added after the runner started run from their next tick.
@@ -156,16 +202,16 @@ def build_runner(
     _close_problems_of_unregistered_entries(health, entries)
     # One command bus per runner process; every module's handlers are on it.
     bus = CommandBus()
-    for handler in _command_handlers(home, repo, outside, app_token):
+    for handler in _command_handlers(home, repo, outside, app_token, config_repository, sessions):
         bus.register(handler.command_type, handler.execute)
     start_config = _ConfigWithGoodLoadHook(config_repository, config_is_good)
-    control = _control_controller(home, repo, outside, start_config, app_token, bus, health)
+    control = _control_controller(home, repo, outside, start_config, app_token, bus, health, sessions)
 
     def bind(peer_pid: int) -> Caller:
         return bind_caller(outside.process_tree.ancestors(peer_pid), registry.sessions())
 
     server = RpcServer(
-        home.socket,
+        socket,
         control_module.rpc_methods(control),
         bind,
         executor,
@@ -192,11 +238,50 @@ def _close_problems_of_unregistered_entries(
 
 
 def _command_handlers(
-    home: FactoryHome, repo: GitHubRepo, outside: OutsideCalls, app_token: AppTokenApi
-) -> list[SyncStagingHandler]:
+    home: FactoryHome,
+    repo: GitHubRepo,
+    outside: OutsideCalls,
+    app_token: AppTokenApi,
+    config: ConfigRepository,
+    sessions: _SessionStores,
+) -> list[SyncStagingHandler | LaunchSessionHandler]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
-    built = {SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate)}
-    return [built[handler] for handler in DELIVERY_COMMAND_HANDLERS]
+    built = {
+        SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate),
+        LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions),
+    }
+    return [built[handler] for handler in [*DELIVERY_COMMAND_HANDLERS, *SESSIONS_COMMAND_HANDLERS]]
+
+
+def _launch_session_handler(
+    home: FactoryHome, outside: OutsideCalls, config: ConfigRepository, sessions: _SessionStores
+) -> LaunchSessionHandler:
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+
+    def runtime_sha() -> str:
+        """Until the locked deploy exists, sessions run the runtime of `main` as the start fetched it."""
+        sha = outside.git.ref_sha(home.work, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        if sha is None:
+            raise FactoryError(ErrorCode.UNKNOWN, f"{home.work} has no {REMOTE_MAIN_BRANCH}")
+        return sha
+
+    return LaunchSessionHandler(
+        config,
+        outside.claude,
+        outside.tmux,
+        outside.login_env,
+        sessions.locks,
+        FileSettingsRepository(RUNTIME / "settings", home.settings),
+        FileSessionEnvRepository(home.session_env),
+        sessions.claude_config,
+        sessions.registry,
+        records,
+        home,
+        [sys.executable, str(RUNTIME / "celestia" / "apps" / "factory_exec.py")],
+        runtime_sha,
+    )
 
 
 def _control_controller(
@@ -207,6 +292,7 @@ def _control_controller(
     app_token: AppTokenApi,
     bus: CommandBus,
     health: JsonHealthProblemRepository,
+    sessions: _SessionStores,
 ) -> ControlController:
     start = StartFactoryUseCase(
         FileBlueprintRepository(),
@@ -219,6 +305,12 @@ def _control_controller(
         repo.url,
         home,
         health,
+        sessions.registry,
+        sessions.locks,
+        sessions.claude_config,
+        FileCliShimRepository(
+            home.bin, shutil.which("uv") or "uv", RUNTIME / "celestia" / "apps" / "cli_app.py"
+        ),
     )
     return ControlController(start, GetStatusUseCase(health))
 

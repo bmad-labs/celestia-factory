@@ -8,17 +8,25 @@ from celestia.modules.control.usecases.fakes import (
     FakeBlueprints,
     FakeBus,
     FakeClaude,
+    FakeClaudeConfig,
+    FakeCliShim,
     FakeConfig,
+    FakeLocks,
     FakePermissions,
+    FakeRegistry,
 )
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.utils.error_codes import ErrorCode
@@ -45,7 +53,17 @@ class FakeHealth:
 
 
 def _target(
-    config, blueprint=FULL_BLUEPRINT, claude=None, git=None, bus=None, config_error=None, permissions=None
+    config,
+    blueprint=FULL_BLUEPRINT,
+    claude=None,
+    git=None,
+    bus=None,
+    config_error=None,
+    permissions=None,
+    registry=None,
+    locks=None,
+    claude_config=None,
+    cli_shim=None,
 ):
     return StartFactoryUseCase(
         FakeBlueprints({BLUEPRINT: list(blueprint)}),
@@ -58,6 +76,20 @@ def _target(
         URL,
         HOME,
         FakeHealth(),
+        registry or FakeRegistry(),
+        locks or FakeLocks(),
+        claude_config or FakeClaudeConfig(),
+        cli_shim or FakeCliShim(),
+    )
+
+
+def _launch(role: str, resume_session_id: str | None = None) -> LaunchSessionCommand:
+    return LaunchSessionCommand(
+        agent_id=role,
+        role=Role(role),
+        cwd=WORK / role,
+        first_prompt=f"Load the factory-{role} skill and follow its boot read order.",
+        resume_session_id=resume_session_id,
     )
 
 
@@ -78,8 +110,11 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
     result = target.execute(StartFactoryRequest(BLUEPRINT))
 
     # Assert
-    assert result.summary == f"Started on {BLUEPRINT}. No Agent runs yet. No health problem."
-    assert mock_bus.commands == [SyncStagingCommand()]
+    assert result.summary == (
+        f"Started on {BLUEPRINT}. Agents running: po, architect, delivery-manager, review-lead, "
+        "operations-director. No health problem."
+    )
+    assert mock_bus.commands == [SyncStagingCommand(), *[_launch(role) for role in ROLES]]
     assert mock_git.calls == [
         ("clone_local", HOME.gate, WORK, URL),
         ("fetch", WORK, "token1"),
@@ -147,8 +182,8 @@ def test_should_start_with_one_warning_when_spec_and_holdouts_are_missing(config
     # Assert
     assert result.state == "running"
     assert result.summary == (
-        f"Started on {BLUEPRINT}. No Agent runs yet. Warning: the Blueprint has no spec and no "
-        "Holdout Scenarios; the Factory goes on without them. No health problem."
+        f"Started on {BLUEPRINT}. Agents running: po, architect, delivery-manager, review-lead, "
+        "operations-director. Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them. No health problem."
     )
 
 
@@ -228,6 +263,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
     bus = CommandBus()
     handler = SyncStagingHandler(git, app_token, str(origin), home / "gate")
     bus.register(handler.command_type, handler.execute)
+    bus.register(LaunchSessionCommand, lambda command: command.agent_id)
     return StartFactoryUseCase(
         FileBlueprintRepository(),
         FakeConfig(config),
@@ -239,6 +275,10 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         str(origin),
         FactoryHome(home),
         FakeHealth(),
+        FakeRegistry(),
+        FakeLocks(),
+        FakeClaudeConfig(),
+        FakeCliShim(),
     )
 
 
@@ -300,3 +340,85 @@ def test_should_move_staging_and_keep_role_work_when_started_again(tmp_path, con
     assert stat.S_IMODE((home / "work/staging/intent.md").stat().st_mode) & 0o222 == 0
     assert run_git("rev-parse", "HEAD", cwd=home / "work/po") == po_head
     assert (home / "work/po/plan.md").read_text() == "draft\n"
+
+
+def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_when_started(config):
+    # Arrange
+    registry = FakeRegistry(
+        [
+            make_session("po", Role.PO, "s-po", 41, display_name="Nahida"),
+            make_session("architect", Role.ARCHITECT, "s-architect", 42),
+            make_session("delivery-manager", Role.DELIVERY_MANAGER, "s-dm", 43, display_name="Domain Keeper"),
+            make_session("review-lead", Role.REVIEW_LEAD, "s-rl", 44),
+        ]
+    )
+    claude = FakeClaude(
+        agents=[
+            AgentStatus(session_id="s-po", name="Nahida", pid=41, status="idle"),
+            AgentStatus(session_id="s-architect", name="Zhongli", pid=None, status=None),
+        ]
+    )
+    mock_bus = FakeBus()
+    mock_claude_config = FakeClaudeConfig(transcripts={"s-architect"})
+    mock_cli_shim = FakeCliShim()
+    target = _target(
+        config,
+        claude=claude,
+        bus=mock_bus,
+        registry=registry,
+        locks=FakeLocks({"s-dm"}),
+        claude_config=mock_claude_config,
+        cli_shim=mock_cli_shim,
+    )
+
+    # Act
+    result = target.execute(StartFactoryRequest(BLUEPRINT))
+
+    # Assert
+    assert mock_bus.commands == [
+        SyncStagingCommand(),
+        _launch("architect", resume_session_id="s-architect"),
+        _launch("review-lead"),
+        _launch("operations-director"),
+    ]
+    assert (
+        "Agents running: Nahida, architect, Domain Keeper, review-lead, operations-director."
+        in result.summary
+    )
+    assert mock_claude_config.trusted == [[WORK / role for role in ROLES]]
+    assert mock_cli_shim.installed == 1
+
+
+def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(config):
+    # Arrange
+    mock_bus = FakeBus()
+    mock_bus.failures += [
+        None,
+        None,
+        FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Zhongli"),
+    ]
+    target = _target(config, bus=mock_bus)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert (error.error_code, error.message) == (
+        ErrorCode.NAME_TAKEN,
+        "Another live session is named Zhongli. Agents running: po",
+    )
+    assert mock_bus.commands == [SyncStagingCommand(), _launch("po"), _launch("architect")]
+
+
+def test_should_pass_the_refusal_on_unchanged_when_the_first_launch_is_refused(config):
+    # Arrange
+    mock_bus = FakeBus()
+    taken = FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Nahida")
+    mock_bus.failures += [None, taken]
+    target = _target(config, bus=mock_bus)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert error is taken
