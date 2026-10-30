@@ -31,7 +31,8 @@ key refuses the start with `CF604`. Shapes and schemas: [`../06-data-modeling/`]
 One file per Role (spine Default Agent Profiles). Restart limits start from `research/platform.md` R29 (judgment, to be
 tuned with SM-6 data). Active-compaction keys (D23) are shares of `autocompact_window`, which stays Claude Code's own
 threshold: the runner compacts at `active_compact_at`, a busy session is told to checkpoint at `late_checkpoint_at`,
-and an idle session over 200K tokens is compacted after `active_compact_idle_min` minutes, before Claude Code's idle
+and an idle session with at least `active_compact_idle_min_tokens` tokens and new activity since its last compaction
+is compacted after `active_compact_idle_min` minutes (D27), before Claude Code's idle
 compaction at about 54. Starting values are judgment `[ASSUMPTION]`, to be tuned with SM-6 data.
 
 | Key | Type | PO, Architect, Operations Director | Review Lead | Delivery Manager | Dev Agent | App Validator |
@@ -42,6 +43,7 @@ compaction at about 54. Starting values are judgment `[ASSUMPTION]`, to be tuned
 | `max_compactions` | integer | `2` | `3` | `3` | `3` | `2` |
 | `active_compact_at` | number | `0.70` | `0.70` | `0.75` | `0.80` | `0.75` |
 | `active_compact_idle_min` | integer | `40` | `40` | `40` | `40` | `40` |
+| `active_compact_idle_min_tokens` | integer | `100000` | `100000` | `100000` | `100000` | `100000` |
 | `late_checkpoint_at` | number | `0.90` | `0.90` | `0.90` | `0.90` | `0.90` |
 | `checkpoint_wait_min` | integer | `10` | `10` | `10` | `10` | `10` |
 | `max_age_hours` | integer | `168` | absent (Epic restart only) | absent (Epic restart only) | `72` | `72` |

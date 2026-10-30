@@ -38,6 +38,11 @@
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
       "description": "The latest handover.written with scope checkpoint; the restore message names it"
     },
+    "quiet_baseline_cost_usd": {
+      "type": "number",
+      "minimum": 0,
+      "description": "D27: meter cost.total_cost_usd when the session first went idle after its last restore. The idle trigger needs cost above it. Absent = no compaction yet in this session"
+    },
     "written_at": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/date"
     }
