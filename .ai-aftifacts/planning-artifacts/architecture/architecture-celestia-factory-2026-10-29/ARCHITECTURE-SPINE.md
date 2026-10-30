@@ -75,7 +75,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 - **Binds:** FR-2, FR-3, FR-35, FR-36, T1
 - **Prevents:** Roles sharing a session; sessions started outside the runner; two processes resuming one session; lost work at shutdown.
 - **Rule:**
-  - The runner starts every Agent as an interactive `claude` session in its own tmux window, shown in iTerm2 via `tmux -CC`. Each session has its own `CLAUDE_CONFIG_DIR` under `~/.celestia/<repo>/sessions/<fixed-id>/`.
+  - The runner starts every Agent as an interactive `claude` session in its own tmux window, shown in iTerm2 via `tmux -CC`. All Agent sessions share one Factory Claude config folder, `CLAUDE_CONFIG_DIR=~/.celestia/<repo>/claude/`, separate from the User's own `~/.claude`, so cross-session `SendMessage` finds every Agent (R60) [ADOPTED]. Every session has its own working directory (AD-8), so its transcripts land in its own `projects/<cwd-slug>/` folder.
   - Sessions keep their full history until auto-compaction; Agents never clear their context.
   - Sessions stay on until the Factory stops. Exceptions:
     - the Delivery Manager and the Review Lead restart at each Epic boundary with a Handover Note (FR-35);
@@ -199,7 +199,8 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - **Work clone** — `~/.celestia/<repo>/work/`, with one worktree set per actor:
     - `staging/` — `staging` HEAD, read-only to every Agent, updated only by the runner;
     - `lab-<n>/story-<id>/` — one per active or parked Story of Lab `n`;
-    - `<role>/` — for the PO, Architect and Operations Director, on their own `plan/`, `blueprint/` or `proposal/` branch.
+    - `<role>/` — for the PO, Architect and Operations Director, on their own `plan/`, `blueprint/` or `proposal/` branch;
+    - `delivery-manager/`, `review-lead/` and `lab-<n>/validator/` — the session working directories of those Agents, so no two sessions share a transcript folder.
   - Each session's sandbox may write only its own worktree set. Writes to `.git/config`, `.git/hooks` and refs other than its own branches are denied.
   - **Lab visibility.** The runner keeps `.factory/worktrees.json`: for each worktree, its owner (fixed id), Lab, Story, branch, path, HEAD SHA, and whether it has uncommitted changes. It updates the file on every worktree create, park, remove and runner loop.
   - The shared Agents (Delivery Manager, Review Lead, PO, Architect, Operations Director) may **read** every Lab worktree, including uncommitted work, to decide or to help (FR-27, FR-34). They never write to it. They find it with `factory_worktree_list` or `worktrees.json`.
@@ -231,7 +232,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - Holdouts stay in the repo at `.ai-aftifacts/planning-artifacts/holdouts/` as plain files. They are not encrypted [ADOPTED].
   - A `PreToolUse` hook denies every tool call that reads or names the holdout path (`Read`, `Grep`, `Glob`, `Bash`, subagents) unless the actor is an App Validator (AD-2). The hook fails closed.
   - The App Validator reads holdouts directly from its own worktree. It runs them in every Lab loop (FR-8). Each run tests a clean checkout of a committed SHA, started in a separate sandbox that cannot read the holdout path.
-  - Each session's `CLAUDE_CONFIG_DIR`, with its transcripts, is deny-read to every other session. The one exception is the Operations Director, through `factory_session_log`, with full access to every log, the App Validator's included [ADOPTED].
+  - Each session's transcript folder (`~/.celestia/<repo>/claude/projects/<its cwd-slug>/`) is deny-read to every other session. The one exception is the Operations Director, through `factory_session_log`, with full access to every log, the App Validator's included [ADOPTED].
   - So the Operations Director is a holdout reader. It never writes holdout content anywhere. Its broker rejects any Wiki, Proposal, Channel, message or GitHub write whose text overlaps holdout scenario text [ASSUMPTION].
   - Results go out only through `factory_holdout_result`: `{scenario_id, sha, pass|fail}`. Scenario ids and one-line titles are public.
   - The App Validator never writes holdout content to a Channel, Wiki, Diary, message or PR.
@@ -271,7 +272,12 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 - **Rule:**
   - The runner computes all clocks from `.factory/` timestamps: Help Request ages (each 5-minute step starts when the request is recorded), Escalation deadlines, and the daily Operations Director run. Agents keep no timers.
   - Every 15 minutes, the runner runs the health digest script. It wakes the Delivery Manager only when the digest finds a problem (FR-27).
-  - The wake method stays open (R20): a cross-session message from the runner is preferred; a short fixed `send-keys` line to an idle session is the fallback.
+  - **Wake** (R20, tested on 2.1.308) [ADOPTED]. A wake is only a doorbell: `[factory-wake id=<id>] New work is waiting. Call factory_inbox.` The work itself comes through the broker. The runner records each wake id in a wake ledger, so hooks can tell a runner wake from an Agent message or a User turn, and a wake never counts as a Decision Record. The runner tries, in order:
+    1. **Inbox socket** — it writes one JSON line, `{"type":"user","message":{"role":"user","content":"<doorbell>"}}`, to the session's messaging socket. A runner-owned `SessionStart` hook saves the socket path (`$CLAUDE_CODE_MESSAGING_SOCKET`) to the registry. This wakes an idle session in under a second, costs no tokens, and does not touch a half-typed User draft.
+    2. **Hook doorbell** — a runner-owned `asyncRewake` hook, armed from `Stop`, waits on a FIFO only the runner can write, and exits 2 to wake the session. The runner re-arms it before its timeout (R63).
+    3. **`send-keys`** — one short fixed line, only when `claude agents --json` shows the session idle and no tmux client is attached to that window, so it cannot glue onto the User's typing [ADOPTED].
+    4. **Resume** — stop the session and resume it with the doorbell as its first prompt.
+  - Every `--settings` file keeps `crossSessionInbound: "accept"`. A `UserPromptSubmit` hook drops wakes whose id is not in the ledger or is already used (R62).
 
 ### AD-13 — Budget is metered by the runner from the status line [amended]
 
@@ -312,11 +318,11 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - Write access only to its own worktree set (AD-8), within its AD-23 globs. Shared Agents also get read access to `work/lab-*/` (AD-8).
   - `denyRead` on:
     - `~/.celestia/<repo>/{registry,secrets,gate,runtime/*/secrets}`;
-    - other sessions' config directories;
+    - other sessions' transcript folders in the Factory config folder;
     - the holdout path, for every Role except the App Validator (backs up the AD-10 hook);
     - the User's credentials, `~/.ssh` and the keychain.
   - A network allowlist for `Bash`: GitHub read, plus package registries. The Anthropic API is not on it. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` strips auth variables from child processes.
-  - No access to the tmux socket or the Docker socket (R37, R47).
+  - No access to the tmux socket, the Docker socket, or other sessions' messaging sockets: `allowUnixSockets` unset, `allowAllUnixSockets: false`, `allowUnsandboxedCommands: false`, no `excludedCommands`, and no mods except the runner's (R37, R47).
   - Sessions never use `bypassPermissions`. A permission prompt makes the Agent `blocked`.
 
 ### AD-16 — Privileged actions are executed by the runner on request [amended]
@@ -536,7 +542,7 @@ flowchart LR
                      wikis/<lab-id>/ wiki/ wiki-proposals/ archive/
   work/                               # Agent clone
     staging/  lab-<n>/story-<id>/  po/  architect/  operations-director/
-  sessions/<fixed-id>/                # CLAUDE_CONFIG_DIR per session
+  claude/                             # shared Factory CLAUDE_CONFIG_DIR; projects/<cwd-slug>/ per session
 ```
 
 ## Capability → Architecture Map
