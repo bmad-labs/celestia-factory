@@ -1,0 +1,110 @@
+import plistlib
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
+from celestia.shared.domain.apis.launchd_api import LaunchdJob
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+LABEL = "dev.celestia.acme-shop.runner"
+
+
+class FakeRun:
+    """Answers each launchctl call with the next return code (or raises it) and records the argv."""
+
+    def __init__(self, *return_codes):
+        self.return_codes = list(return_codes)
+        self.calls = []
+
+    def __call__(self, argv, **options):
+        self.calls.append(argv)
+        answer = self.return_codes.pop(0) if self.return_codes else 0
+        if isinstance(answer, BaseException):
+            raise answer
+        return subprocess.CompletedProcess(argv, answer, "", "Bootstrap failed: 5")
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def _target(tmp_path, mock_run, clock=None):
+    clock = clock or FakeClock()
+    return MacosLaunchdApi(tmp_path, mock_run, uid=501, monotonic=clock.monotonic, sleep=clock.sleep)
+
+
+def test_should_write_keep_alive_job_with_logs_when_plist_is_written(tmp_path):
+    # Arrange
+    job = LaunchdJob(
+        LABEL,
+        ("/opt/uv", "run", "--no-project", "/r/celestia/apps/runner_app.py"),
+        Path("/h/logs/runner.out.log"),
+        Path("/h/logs/runner.err.log"),
+        "/opt:/usr/bin:/bin",
+    )
+    target = _target(tmp_path / "LaunchAgents", FakeRun())
+
+    # Act
+    plist = target.write_plist(job)
+
+    # Assert
+    assert plist == tmp_path / "LaunchAgents" / f"{LABEL}.plist"
+    assert plistlib.loads(plist.read_bytes()) == {
+        "Label": LABEL,
+        "ProgramArguments": ["/opt/uv", "run", "--no-project", "/r/celestia/apps/runner_app.py"],
+        "KeepAlive": True,
+        "RunAtLoad": True,
+        "StandardOutPath": "/h/logs/runner.out.log",
+        "StandardErrorPath": "/h/logs/runner.err.log",
+        "EnvironmentVariables": {"PATH": "/opt:/usr/bin:/bin"},
+    }
+
+
+def test_should_boot_out_wait_until_unloaded_then_bootstrap_when_job_is_restarted(tmp_path):
+    # Arrange
+    mock_run = FakeRun(0, 0, 113, 0)
+    target = _target(tmp_path, mock_run)
+
+    # Act
+    target.restart(LABEL, tmp_path / "job.plist")
+
+    # Assert
+    assert mock_run.calls == [
+        ["launchctl", "bootout", f"gui/501/{LABEL}"],
+        ["launchctl", "print", f"gui/501/{LABEL}"],
+        ["launchctl", "print", f"gui/501/{LABEL}"],
+        ["launchctl", "bootstrap", "gui/501", str(tmp_path / "job.plist")],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("return_codes", "reason"),
+    [
+        ((3, 113, 5), "Bootstrap failed: 5"),
+        ((0, *[0] * 100), "did not unload the old Factory runner within 5 s"),
+        ((subprocess.TimeoutExpired(["launchctl"], 30),), "launchctl bootout did not run"),
+        ((3, 113, FileNotFoundError("launchctl")), "launchctl bootstrap did not run"),
+    ],
+)
+def test_should_raise_cf601_with_reason_when_restart_fails(tmp_path, return_codes, reason):
+    # Arrange
+    target = _target(tmp_path, FakeRun(*return_codes))
+
+    # Act
+    act = lambda: target.restart(LABEL, tmp_path / "job.plist")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.RUNNER_UNAVAILABLE
+    assert reason in raised.value.message

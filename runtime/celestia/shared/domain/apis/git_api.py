@@ -54,6 +54,10 @@ class GitApi(Protocol):
         """Push HEAD to `branch` on origin."""
         ...
 
+    def remote_url(self, path: Path) -> str | None:
+        """The URL of `origin` in the repo at `path`, or None when there is none."""
+        ...
+
     def rebase(self, worktree: Path, onto: str, author: AppIdentity) -> None:
         """Replay local commits onto `onto`; on a conflict, abort and raise `CF503`."""
         ...

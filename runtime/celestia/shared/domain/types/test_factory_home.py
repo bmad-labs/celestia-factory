@@ -1,0 +1,33 @@
+from pathlib import Path
+
+from celestia.shared.domain.types.factory_home import FactoryHome
+
+
+def test_should_put_factory_root_inside_state_worktree_when_paths_are_read():
+    # Arrange
+    target = FactoryHome(Path("/h"))
+
+    # Act
+    result = (target.state_worktree, target.factory_root, target.write_journal, target.socket)
+
+    # Assert
+    assert result == (
+        Path("/h/gate/state"),
+        Path("/h/gate/state/.factory"),
+        Path("/h/registry/write-journal.txt"),
+        Path("/h/registry/runner.sock"),
+    )
+
+
+def test_should_report_socket_path_does_not_fit_when_home_is_longer_than_the_unix_limit():
+    # Arrange
+    homes = [
+        FactoryHome(Path("/Users/u/.celestia/acme-shop")),
+        FactoryHome(Path("/Users/u/.celestia/" + "a" * 80)),
+    ]
+
+    # Act
+    result = [home.socket_path_fits for home in homes]
+
+    # Assert
+    assert result == [True, False]

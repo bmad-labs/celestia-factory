@@ -1,0 +1,121 @@
+import time
+from collections.abc import Callable, Mapping
+from datetime import timedelta
+from pathlib import Path
+
+from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
+from celestia.shared.domain.apis.runner_api import RunnerApi
+from celestia.shared.domain.constants.timings import RUNNER_START_WAIT
+from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, FactoryHome
+from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+from celestia.utils.response import Response
+
+START_POLL_SECONDS = 0.1
+# launchd starts the runner with a bare PATH; git and the system tools live here.
+SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+
+
+def product_repo(git: GitApi, cwd: Path) -> GitHubRepo:
+    """The GitHub repo of the checkout the CLI runs in, from its `origin` remote."""
+    url = git.remote_url(cwd)
+    try:
+        return GitHubRepo.from_remote_url(url or "")
+    except ValueError:
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID,
+            "Run celestia inside the product repo: its origin remote must be a github.com repo",
+        ) from None
+
+
+def factory_home(environment: Mapping[str, str], repo: Callable[[], GitHubRepo]) -> FactoryHome:
+    """`FACTORY_HOME` inside an Agent session; else `~/.celestia/<repo>/` of the current checkout."""
+    if environment.get("FACTORY_HOME"):
+        home = FactoryHome(Path(environment["FACTORY_HOME"]))
+    else:
+        home = FactoryHome(Path.home() / ".celestia" / repo().slug)
+    if not home.socket_path_fits:
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID,
+            f"The runner socket path {home.socket} is longer than {MAX_SOCKET_PATH_BYTES} bytes; "
+            "use a shorter FACTORY_HOME or repo name",
+        )
+    return home
+
+
+def runner_job(repo: GitHubRepo, home: FactoryHome, runtime: Path, uv: str) -> LaunchdJob:
+    root = home.root.absolute()
+    return LaunchdJob(
+        label=f"dev.celestia.{repo.slug}.runner",
+        program_arguments=(
+            uv,
+            "run",
+            "--no-project",
+            str(runtime.absolute() / "celestia" / "apps" / "runner_app.py"),
+            "--home",
+            str(root),
+            "--repo",
+            str(repo),
+        ),
+        standard_out=root / "logs" / "runner.out.log",
+        standard_error=root / "logs" / "runner.err.log",
+        path=f"{Path(uv).parent}:{SYSTEM_PATH}",
+    )
+
+
+def call_runner(runner: RunnerApi, method: str, params: dict) -> Response:
+    try:
+        return Response.from_dict(runner.call(method, params))
+    except FactoryError as error:
+        return Response.failure(error.error_code, error.message)
+
+
+def start(
+    blueprint_path: str,
+    runner: RunnerApi,
+    launchd: LaunchdApi,
+    job: Callable[[], LaunchdJob],
+    wait: timedelta = RUNNER_START_WAIT,
+    monotonic: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Response:
+    """`celestia start`: when the runner does not answer, (re)load its launchd job and wait for its socket.
+
+    `job` is built only then, so a running runner needs neither `uv` nor the repo's origin.
+    """
+    try:
+        if not runner.is_running():
+            launchd_job = job()
+            # launchd does not create the folder of its log files.
+            launchd_job.standard_error.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            launchd.restart(launchd_job.label, launchd.write_plist(launchd_job))
+            _wait_until_running(runner, launchd_job, wait, monotonic, sleep)
+    except FactoryError as error:
+        return Response.failure(error.error_code, error.message)
+    return call_runner(runner, "control.start", {"blueprint_path": blueprint_path})
+
+
+def plain_summary(response: Response) -> str:
+    if response.data and isinstance(response.data.get("summary"), str):
+        return response.data["summary"]
+    return response.message
+
+
+def _wait_until_running(
+    runner: RunnerApi,
+    job: LaunchdJob,
+    wait: timedelta,
+    monotonic: Callable[[], float],
+    sleep: Callable[[float], None],
+) -> None:
+    deadline = monotonic() + wait.total_seconds()
+    while not runner.is_running():
+        if monotonic() >= deadline:
+            raise FactoryError(
+                ErrorCode.RUNNER_UNAVAILABLE,
+                f"The Factory runner did not start within {int(wait.total_seconds())} s; "
+                f"its log is {job.standard_error}",
+            )
+        sleep(START_POLL_SECONDS)

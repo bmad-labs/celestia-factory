@@ -38,3 +38,12 @@ GITHUB_WATCH_INTERVAL = RUNNER_LOOP_INTERVAL
 # An append holds the record file lock for milliseconds; 1 s keeps a write inside the runner's
 # 2 s answer to a hook.
 RECORD_LOCK_WAIT = timedelta(seconds=1)
+# The CLI connects to the runner socket in 1 s and waits 30 s for the answer; every method answers
+# within that time.
+RUNNER_CONNECT_TIMEOUT = timedelta(seconds=1)
+RUNNER_ANSWER_TIMEOUT = timedelta(seconds=30)
+# How long `celestia start` waits for a freshly bootstrapped runner to open its socket.
+RUNNER_START_WAIT = timedelta(seconds=10)
+# A GitHub hiccup fails one run and the next succeeds; 3 failed runs in a row (3 minutes of `loop`)
+# is a lasting problem worth a health problem. [ASSUMPTION], to tune with real runs.
+TIMER_FAILURES_BEFORE_HEALTH_PROBLEM = 3
