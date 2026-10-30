@@ -57,8 +57,8 @@ Implemented in `shared/files/repositories/`; wired by the process app (guide §1
 
 | Interface | Implementation | Main methods (signatures only) |
 | --- | --- | --- |
-| `RecordRepository` | `JsonlRecordRepository` | `append(path, record) -> Result`, `tail(path, n)`, `search(path, query)`, `show(path, record_id)`, `find_by_request_id(path, request_id)` |
-| `SnapshotRepository` | `JsonSnapshotRepository` | `read(name)`, `replace(name, doc, owner) -> Result` (old version to `archive/`) |
+| `RecordRepository` | `JsonlRecordRepository` | `append(path, record) -> Record` (the first record on a same-field repeat), `tail(path, n)`, `search(path, query)`, `show(path, record_id)`, `find_by_request_id(path, request_id)`. A refusal raises `FactoryError` (`utils/`) with `CF101`, `CF104` or `CF301` |
+| `SnapshotRepository` | `JsonSnapshotRepository` | `read(name)`, `replace(name, doc)` (old version to `archive/`) |
 | `RegistryRepository` | `JsonRegistryRepository` | `sessions()`, `put(session)`, `lock(session_id)` (`factory-exec` flock) |
 | `PlanRepository` | `YamlPlanRepository` | `stories()`, `story(story_id)`, `work_units()` — reads `factory-plan.yaml` and BMAD files, never writes them |
 | `TranscriptRepository` | `ClaudeTranscriptRepository` | `slice(session_id, windows) -> entries` (AD-5) |
