@@ -64,7 +64,7 @@ Display names come from a term set the user can change (C37, C38). Requirements 
 | Leader | Domain Keeper | Delivery Manager |
 | PO agent | Nahida | Product Owner |
 | Architect agent | Zhongli | Solution Architect |
-| User | Traveler | Sponsor |
+| User | Phanes | Sponsor |
 | Lab | Domain | Squad |
 | Factory wiki | Irminsul | Knowledge Base |
 

@@ -34,7 +34,7 @@
   <text x="66" y="98" class="sub">technical design</text>
 
   <rect x="470" y="35" width="170" height="70" rx="35" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
-  <text x="555" y="66" class="title" text-anchor="middle">Traveler (TanNT)</text>
+  <text x="555" y="66" class="title" text-anchor="middle">Phanes (User)</text>
   <text x="555" y="85" class="sub" text-anchor="middle">the user · owns the Blueprint</text>
 
   <path d="M720,30 h210 l20,20 v60 h-230 z" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
