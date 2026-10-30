@@ -18,7 +18,7 @@ Hand over a BMAD-METHOD Blueprint, and a court of agents builds, judges and ship
 ---
 
 > [!NOTE]
-> Celestia Factory is in the **planning stage**. The requirements, the architecture and the design package are complete; the factory itself is not built yet. Nothing in this repository can be installed or run today. See [Project status](#project-status).
+> Celestia Factory is in the **planning stage**. The requirements, the architecture, the design package and the build plan (epics and stories) are complete; the factory itself is not built yet. Nothing in this repository can be installed or run today. See [Project status](#project-status).
 
 ## Table of contents
 
@@ -125,7 +125,8 @@ These versions are fixed in the [architecture spine](.ai-aftifacts/planning-arti
 | PRD (product requirements) | ✅ Done |
 | Architecture (spine and decisions) | ✅ Done |
 | Design package (C4, contracts, data model, sequences) | ✅ Done |
-| Build plan (epics and stories for the factory itself) | ⏳ Next |
+| Build plan (epics and stories for the factory itself) | ✅ Done — 7 epics, 72 stories |
+| Sprint planning (readiness check, sprint status) | ⏳ Next |
 | Custom skills: PO agent, delivery manager, app validator, review lead, operations director | 🔜 Planned |
 | First end-to-end factory run | 🔜 Planned |
 
@@ -134,6 +135,7 @@ These versions are fixed in the [architecture spine](.ai-aftifacts/planning-arti
 ```
 .
 ├── .ai-aftifacts/planning-artifacts/
+│   ├── epics.md                         # Build plan: epics and stories with acceptance criteria
 │   ├── intent/ai-software-factory/      # Business intent, requirements, decisions, diagrams
 │   ├── prds/prd-…-2026-10-29/           # PRD, addendum, research and review reports
 │   └── architecture/architecture-…-2026-10-29/
@@ -147,6 +149,7 @@ These versions are fixed in the [architecture spine](.ai-aftifacts/planning-arti
 ├── _bmad/                               # BMAD-METHOD installation and configuration
 ├── _input/                              # Source material: video notes and BMAD-METHOD references
 ├── docs/assets/                         # README banner and diagrams
+├── AGENTS.md                            # Instructions for coding agents working in this repo
 └── LICENSE
 ```
 
@@ -157,6 +160,7 @@ These versions are fixed in the [architecture spine](.ai-aftifacts/planning-arti
 - **Decisions** — every decision and its reason: [intent log](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/memlog.md), [PRD log](.ai-aftifacts/planning-artifacts/prds/prd-celestia-factory-2026-10-29/.memlog.md), [architecture log](.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/.memlog.md)
 - **Architecture** — [`ARCHITECTURE-SPINE.md`](.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/ARCHITECTURE-SPINE.md): the decisions that keep every part consistent, with the [runtime view](.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/diagrams/runtime-view.svg)
 - **Design package** — [`designs/README.md`](.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/designs/README.md): terms, records, APIs, decisions D1–D26 and open items, then one folder each for C4, project structure, records, the `celestia` CLI and runner socket, outside calls (`gh`, git, tmux, macOS), Claude Code hooks, the data model, sequences and the story pipeline
+- **Build plan** — [`epics.md`](.ai-aftifacts/planning-artifacts/epics.md): 7 epics and 72 stories for the MVP, each with Given/When/Then acceptance criteria that cite the PRD (`FR-n`) and the architecture (`AD-n`)
 - **Research** — [landscape of comparable systems](.ai-aftifacts/planning-artifacts/prds/prd-celestia-factory-2026-10-29/research-landscape.md), [architecture research](.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/research/) and its [backlog](.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/research-backlog.md)
 - **Engineering guides** — [`.knowledge-base/technical/`](.knowledge-base/technical/): Clean Architecture and the coding and testing standards the factory code follows
 
