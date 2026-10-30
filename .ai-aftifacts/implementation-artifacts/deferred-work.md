@@ -6,4 +6,6 @@
   evidence: Story 1.1 created the code tree; the fix edits an agent-context file.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-1-repo-scaffold-and-tool-check.md`
   summary: Pin the pytest and ruff versions used by the test and lint commands.
-  evidence: `--with pytest` and `--with ruff` resolve the newest release each run, so lint or format results can change with no code change; the fix edits AGENTS.md.
+  evidence: `--with pytest` and `--with ruff` resolve the newest release each run, so lint or format results can change with no code change; the fix edits AGENTS.md.- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-3-validated-factory-settings.md`
+  summary: Pin `jsonschema` in the test command, and declare it in the PEP 723 header of every app that loads config (runner, Story 1.6).
+  evidence: medium. Three tests assert jsonschema's English messages; a new release can reword them. The fix edits AGENTS.md.
