@@ -6,14 +6,16 @@ Agent named by its display name (AD-1, R24). Version `>= 3.6b`.
 | Operation | Command (argv) | Called by | Reads |
 | --- | --- | --- | --- |
 | Start server and session | `tmux -L celestia new-session -d -s factory -n runner-log` | `StartFactoryUseCase` | exit code |
-| New Agent window | `tmux -L celestia new-window -d -t factory -n <display name> -c <cwd> -e KEY=VALUE … <launch argv>` | `LaunchSessionCommand` | window id |
+| New Agent window | `tmux -L celestia new-window -d -P -F '#{window_id} #{pane_pid}' -t factory: -n <display name> -c <cwd> <launch argv>` | `LaunchSessionCommand` | window id, pane pid (= claude pid); other output: `CF999` |
 | List windows | `tmux -L celestia list-windows -t factory -F '#{window_id} #{window_name} #{pane_pid} #{pane_dead}'` | `RefreshSessionStatusUseCase` | closed or dead windows (`window-closed`) |
 | User activity | `tmux -L celestia list-clients -F '#{client_activity} #{client_control_mode}'` | `WakeAgentCommand` (`send-keys` gate) | last key press time of a human client |
 | Pane mode | `tmux -L celestia display -p -t <window> '#{pane_in_mode}'` | `WakeAgentCommand` | `1` = the User scrolls: no `send-keys` |
 | Draft check | `tmux -L celestia capture-pane -p -e -t <window> -S -3` | `WakeAgentCommand` | text after the prompt marker (ignore the grey hint, R27) |
 | Doorbell by keys | `tmux -L celestia send-keys -t <window> -l '<doorbell line>'` then `send-keys -t <window> Enter` | `WakeAgentCommand`, step 3 only | exit code |
 | Compact by keys | `tmux -L celestia send-keys -t <window> -l '/compact <focus note>'` then `send-keys -t <window> Enter`, same gates | `CompactSessionUseCase`, when the socket line did not start a compaction (R83) | a `PreCompact` report with `trigger: manual` within 30 s |
-| Stop window | `tmux -L celestia kill-window -t <window>` after the session ended | `StopSessionCommand` | exit code |
+| Stop window | `tmux -L celestia kill-window -t <window>` after the session ended, or after a launch that failed once its window opened | `StopSessionCommand`, `LaunchSessionCommand` | exit code |
+
+The tmux binary is looked up once on the User's login PATH; launchd gives the runner a bare one. Every tmux call has a 10 s timeout. A start runs has-session -t factory first and makes the session only when it fails.
 
 The User watches with `tmux -L celestia -CC attach -d -t factory` in iTerm2; `celestia start` and `celestia open` open that
 view (D26, [`macos-host.md`](macos-host.md)). The runner never attaches.

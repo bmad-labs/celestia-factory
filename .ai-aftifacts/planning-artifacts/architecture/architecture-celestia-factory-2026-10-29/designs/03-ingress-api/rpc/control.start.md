@@ -45,6 +45,8 @@ In the order the handler checks them.
 | refused | CF608 | `CONFIG_INVALID` | A setting is invalid: wrong value, unknown key, or missing Profile or Term Set file |
 | refused | CF605 | `CLAUDE_VERSION_MISMATCH` | claude version differs from the pin |
 | refused | CF609 | `STAGING_CONFLICT` | main does not merge into staging; the merge is aborted |
+| refused | CF602 | `SESSION_RUNNING` | A live process already holds the session id of a shared Agent |
+| refused | CF603 | `NAME_TAKEN` | Another live session uses the display name of a shared Agent |
 | failed | CF606 | `SMOKE_TEST_FAILED` | Upgrade smoke test failed |
 
 ## Examples

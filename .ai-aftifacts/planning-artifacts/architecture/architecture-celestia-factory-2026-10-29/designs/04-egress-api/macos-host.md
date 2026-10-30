@@ -35,6 +35,8 @@ At start the runner runs `$SHELL -lic env` once (10 s timeout), keeps `PATH` and
 that looks like a secret name, and passes the result to every Agent window. A missing tool then shows as
 `command not found` in the Agent's own `Bash`, not as a runner error.
 
+Command: $SHELL -lic "printf '\0celestia-env\0'; env -0" ($SHELL unset: /bin/zsh); the env is read after the mark, so text from profile scripts is skipped. Dropped names: any matching TOKEN|SECRET|PASSW|PASSPHRASE|CREDENTIAL|PRIVATE|API_?KEY|ACCESS_?KEY|AUTH (any case), and PWD, OLDPWD, SHLVL, _, TMUX, TMUX_PANE, TERM, TERM_PROGRAM, TERM_PROGRAM_VERSION, COLORTERM (the Agent window sets its own). A failure or timeout gives the runner's own env, with a warning, kept for the runner's life.
+
 ## Keychain
 
 | Item | Command | Called by | Rule |

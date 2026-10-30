@@ -4257,6 +4257,14 @@
         "main does not merge into staging; the merge is aborted"
       ],
       [
+        "CF602",
+        "A live process already holds the session id of a shared Agent"
+      ],
+      [
+        "CF603",
+        "Another live session uses the display name of a shared Agent"
+      ],
+      [
         "CF606",
         "Upgrade smoke test failed"
       ]

@@ -10,10 +10,10 @@ One function builds both. The runner starts it inside the Agent's tmux window ([
 wrapper:
 
 ```text
-factory-exec <session-id> -- \
+<python> <runtime>/celestia/apps/factory_exec.py <session-id> <env-file> -- \
   <claude> [--session-id <id> | --resume <id>] \
   --name <display name> \
-  --settings <runtime>/settings/<role>.json \
+  --settings ~/.celestia/<repo>/settings/<agent-id>.json \
   --setting-sources project \
   --strict-mcp-config \
   --permission-mode <mode from settings> \
@@ -25,11 +25,26 @@ factory-exec <session-id> -- \
 | --- | --- | --- |
 | `--session-id` / `--resume` | registry: new UUID for a start; the saved id for a resume | never both; refuse when `claude agents --json` lists a live process with that id (AD-1) |
 | `--name` | active Term Set display name | unique among live sessions (`CF603`) |
-| `--settings` | locked deploy, per Role ([`../05-claude-code-integration/README.md`](../05-claude-code-integration/README.md)) | pins hooks, permissions, marker, status line |
+| `--settings` | rendered at each launch from the Role template into `~/.celestia/<repo>/settings/<agent-id>.json`, mode `0600` ([`../05-claude-code-integration/README.md`](../05-claude-code-integration/README.md)) | pins hooks, permissions, marker, status line; a broken pin refuses with `CF608` |
 | `--strict-mcp-config` with no `--mcp-config` | fixed | no MCP server at all (D20) |
 | Profile flags | `profiles/<role>.toml` | equal on start and resume |
 | env | `CLAUDE_CONFIG_DIR`, `FACTORY_*`, `PATH`, login env ([`../01-project-structure/configuration.md`](../01-project-structure/configuration.md)) | set by the tmux window command |
 | cwd | the Agent's worktree (AD-8) | Dev Agent: the Story worktree |
+
+`factory_exec.py` reads and deletes `<env-file>` (`registry/env/<session-id>.env`, a JSON object, mode `0600`, so no
+env value shows in `ps`), holds `flock` on `registry/locks/<session-id>.lock` (home from the file's `FACTORY_HOME`),
+keeps the descriptor across `os.execve`, and replaces itself with `claude` under the window's env with the file's laid
+over it, so the tmux pane pid is the `claude` pid. A held lock: exit 3; a bad file or a command that cannot run: exit 2.
+Before a launch the runner refuses with `CF602` when the lock is held or `claude agents --json` lists a live process
+(an entry with `pid`) with that `sessionId`, and with `CF603` when a live entry has the display name as `name` and
+another `sessionId`. `claude agents --json` failing or passing 2 s refuses the launch (`CF999`). The call runs with
+`CLAUDE_CONFIG_DIR` = the Factory config folder. Until Story 1.17, `runtime_sha` is `origin/main` of `work/`; it is
+read before the window opens. When the registry save or the `session.started` append fails after the window opened,
+the runner kills that window and passes the error on. At start, a registered session counts as live when `claude agents`
+lists it or its lock is held; a registered session that is not live is resumed only when its transcript file exists,
+else a new session starts. A start refusal after some launches names the Agents already running. The start pre-trusts
+the five shared folders in one write of `.claude.json`; a file that does not parse twice in a row, or is not an
+object, refuses with `CF999` naming it.
 
 Pre-trust: before the first start in a folder, the runner sets `projects["<abs cwd>"].hasTrustDialogAccepted = true`
 in `<CLAUDE_CONFIG_DIR>/.claude.json` `[ASSUMPTION]` (key name checked by the smoke test, DQ-2).
