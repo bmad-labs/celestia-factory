@@ -26,7 +26,7 @@ CS -> MET : read meter: context_tokens; registry: status idle
 activate MET $DB
 MET --> CS : 362K of 500K window (72 %), idle
 deactivate MET
-note right of CS : Trigger: context ≥ active_compact_at × window,\nor idle ≥ active_compact_idle_min with > 200K tokens
+note right of CS : Trigger: context ≥ active_compact_at × window,\nor idle ≥ active_compact_idle_min with ≥ active_compact_idle_min_tokens\nand new activity since the last compaction (D27)
 opt the session is busy past late_checkpoint_at
     CS -> MET : state.json checkpoint_due = true
     A -> H : any tool call → PostToolUse
@@ -100,6 +100,7 @@ deactivate A
 TICK -> CS : run (the read of that checkpoint is seen)
 activate CS $UC
 CS -> MET : phase normal, checkpoint_due false
+CS -> MET : quiet_baseline_cost_usd (first idle tick after the restore, D27)
 note right of CS : Not seen within 5 min → one more restore message, then a health.digest problem
 deactivate CS
 @enduml

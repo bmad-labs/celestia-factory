@@ -10,7 +10,8 @@ Profile `autocompact_window` and its idle compaction stay on, as the backstop.
 | --- | --- | --- |
 | `autocompact_window` | Claude Code's own threshold (unchanged, `--autocompact`) | per Role (spine Profiles) |
 | `active_compact_at` | share of the window at which the runner starts a planned compaction | 0.70 PO, Architect, Operations Director, Review Lead; 0.75 DM, App Validator; 0.80 Dev Agent |
-| `active_compact_idle_min` | idle minutes after which a session over 200K tokens is compacted | 40 (Claude Code's idle compaction comes at about 54) |
+| `active_compact_idle_min` | idle minutes before the idle trigger (D27 conditions in Quiet sessions) | 40 (Claude Code's idle compaction comes at about 54) |
+| `active_compact_idle_min_tokens` | minimum context for the idle trigger (D27) | 100000 |
 | `late_checkpoint_at` | share of the window at which a busy session is told a checkpoint is due | 0.90 |
 | `checkpoint_wait_min` | how long the runner waits for the checkpoint | 10 |
 
@@ -18,7 +19,9 @@ Profile `autocompact_window` and its idle compaction stay on, as the backstop.
 
 ```text
 tick: context_tokens >= active_compact_at × window      (from meter/<session_id>.json)
-      or idle >= active_compact_idle_min and context_tokens > 200K
+      or idle >= active_compact_idle_min
+         and context_tokens >= active_compact_idle_min_tokens
+         and activity since the last compaction           (D27: cost > quiet_baseline_cost_usd, or no baseline)
   │
   ├─ session busy? ── wait for idle (the next ticks)
   │                    past late_checkpoint_at: state.json checkpoint_due = true
@@ -39,10 +42,28 @@ tick: context_tokens >= active_compact_at × window      (from meter/<session_id
          the runner sees the Agent's `celestia records show` of that checkpoint → phase normal
          not seen within 5 min → one more restore message; then a health.digest problem
          state.json checkpoint_due = false
+         the first tick that sees the session idle with phase normal
+         → state.json quiet_baseline_cost_usd = meter cost.total_cost_usd (D27)
 ```
 
 The focus note is fixed text plus the checkpoint id:
 `/compact Keep the current task, open threads and decisions in progress. The full state is in checkpoint <record id> (celestia records show --record handover --id <record id>).`
+
+## Quiet sessions (D27)
+
+A session that compacted, restored and then got no new work is not compacted again (User, 2026-10-30). When the
+session first goes `idle` after its restore (phase back to `normal`), the runner saves the meter's
+`cost.total_cost_usd` as `quiet_baseline_cost_usd` in the state file. Any new turn (a wake, a `SendMessage`, the User
+typing) raises that cost. The idle trigger fires only when the cost is above the baseline, or when the session has no
+baseline yet (no compaction in this session). The cost is exact and already read every tick; `claude agents --json`
+is polled and can miss a short turn. The `active_compact_at` trigger has no such check: reaching it already means new
+work.
+
+Trade-offs:
+- A quiet session between `active_compact_idle_min_tokens` and 200K tokens keeps its context past the one-hour prompt
+  cache, so its next wake pays one cold cache write. Accepted: smaller than a wasted checkpoint, compact and restore.
+- Claude Code's own idle compaction (backstop, about 54 minutes, 200K+ tokens) can still compact a quiet session. After
+  a compaction a session is almost always far below 200K, so this is rare; it is logged as unplanned.
 
 ## What the Agent sees
 

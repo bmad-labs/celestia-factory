@@ -233,6 +233,7 @@ Upstream decisions live in the spine (AD-n). This register holds only the decisi
 | D24 | Each Lab has one folder, `.factory/labs/<lab-id>/`, holding its channels (`channels/`, every member in that Lab; a `lab-<n>-` name prefix is dropped from the file name) and its Lab Wiki (`wiki/`). Factory channels stay in `.factory/channels/`. A Lab folder is kept after the Lab closes. Channel names and commands do not change | User, 2026-10-30 | spine Conventions; `06-data-modeling/README.md` |
 | D25 | A Lab Agent's folder (Diary, Memory, Handover Notes, inbox, sessions) lives in its Lab's folder, `.factory/labs/<lab-id>/agents/<agent-id>/`; shared Agents keep `.factory/agents/<agent-id>/`. Paths write it as `<agent-dir>` | User, 2026-10-30 | canon Identifiers; `06-data-modeling/README.md` |
 | D26 | `celestia start` opens the Factory view itself: after the tmux session is up, it tells iTerm2 (AppleScript) to open a window running `tmux -L celestia -CC attach -d -t factory`, so each Agent window is a tab. `celestia open` (skill: `factory open`) reopens it. Setting `open_iterm_on_start`, default true. Without iTerm2 the CLI prints the attach command | User, 2026-10-30 | spine AD-1; `03-ingress-api/user-control.md`; `04-egress-api/macos-host.md` |
+| D27 | Smarter idle compaction: the runner's idle trigger needs at least `active_compact_idle_min_tokens` tokens (Profile key, default 100K, was a fixed 200K) and new activity since the session's last compaction. Activity = the meter's `cost.total_cost_usd` above `quiet_baseline_cost_usd`, saved when the session first goes idle after its restore. The `active_compact_at` trigger is unchanged | User, 2026-10-30 | spine AD-1; `05-claude-code-integration/compaction.md`; `06-data-modeling/profile.schema.json` |
 
 ## Open items
 
@@ -255,5 +256,5 @@ Places where this package (and the spine) now say something different from the P
 | P2 | FR-37: "The Delivery Manager records each generated name next to the Lab's fixed id in `.factory/`" | The DM generates the names and passes them in `celestia request lab-create`; the runner records `lab.created` | D14 |
 | P3 | FR-6: "The Delivery Manager updates a Story's board status … through a status script" | Through `celestia board status`; the runner makes the board write | D15, D20 |
 | P4 | FR-22 and FR-36 (Lab Wikis shared) | Unchanged in the PRD; the spine (AD-11) and this package now match it: that Lab's Agents and the DM write the Lab Wiki | T5 |
-| P5 | (new, no PRD text) The runner polls GitHub for the User's answers and issues; active compaction with a checkpoint; the iTerm2 view opens on start; one folder per Lab | D21, D23, D24, D25, D26 | — |
+| P5 | (new, no PRD text) The runner polls GitHub for the User's answers and issues; active compaction with a checkpoint; the iTerm2 view opens on start; one folder per Lab; idle compaction only after new activity, from 100K tokens | D21, D23, D24, D25, D26, D27 | — |
 

@@ -10,6 +10,7 @@
     "autocompact_window",
     "active_compact_at",
     "active_compact_idle_min",
+    "active_compact_idle_min_tokens",
     "late_checkpoint_at",
     "checkpoint_wait_min",
     "max_compactions",
@@ -43,6 +44,11 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 53
+    },
+    "active_compact_idle_min_tokens": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 1000000
     },
     "late_checkpoint_at": {
       "type": "number",

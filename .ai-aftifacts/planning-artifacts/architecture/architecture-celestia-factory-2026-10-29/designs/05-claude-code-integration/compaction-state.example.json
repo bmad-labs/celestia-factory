@@ -4,5 +4,6 @@
   "phase": "normal",
   "checkpoint_due": true,
   "last_checkpoint_id": "0199a6f0-0800-7000-8000-000000000800",
+  "quiet_baseline_cost_usd": 4.21,
   "written_at": "2026-11-02T09:12:35Z"
 }

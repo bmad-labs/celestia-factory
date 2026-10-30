@@ -126,7 +126,7 @@ From the architecture spine (AD-1 … AD-24) and the design package. Only MVP ru
 - Shutdown order: `shutdown` notice → final save (`celestia final-save`) or 180 s → SIGTERM → SIGKILL after 10 s; leftover children killed.
 - Session tracking: `session.started` / `session.ended` records per Agent folder, with Profile, compactions, runtime SHA, transcript path, end reason. Transcripts kept 30 days (`cleanupPeriodDays: 30`); session ids kept forever.
 - Restart triggers: Epic boundary (DM, RL), Story end (Dev Agent), Lab destroyed (App Validator), runtime deploy, compaction count / RSS / age past the Profile limit, window closed by the User, crash.
-- Active compaction (D23): runner triggers at `active_compact_at` or idle limit, at an idle safe point, after a checkpoint (`celestia handover write --scope checkpoint`); sends `/compact <focus note>`; sends a restore message after. Busy session past `late_checkpoint_at` gets a "checkpoint due" note from the `PostToolUse` hook. Claude Code's own compaction stays on as backstop; unplanned compactions are logged.
+- Active compaction (D23): runner triggers at `active_compact_at`, or at the idle limit with at least `active_compact_idle_min_tokens` (100K) and new activity since the last compaction (D27), at an idle safe point, after a checkpoint (`celestia handover write --scope checkpoint`); sends `/compact <focus note>`; sends a restore message after. Busy session past `late_checkpoint_at` gets a "checkpoint due" note from the `PostToolUse` hook. Claude Code's own compaction stays on as backstop; unplanned compactions are logged.
 - Wake = doorbell only; work comes from `celestia inbox`. Order: inbox socket → file doorbell (`FileChanged` `asyncRewake`) → gated `send-keys` (idle, 5 min no human keys, no scroll mode, no draft, no `hold`) → resume. Re-wake idle Agents with unacked items every tick. Status from `claude agents --json`; `waiting` = `blocked`, never woken.
 - Runner owns every clock (help steps, Escalation deadlines, daily run, 15-min health digest). Sleep detection (gap over 60 s) logs a `runner.sleep` interval; clocks skip sleep; recovery pass after sleep.
 - Cadences: tick 5 s, loop 60 s, token renewal 55 min, final-save timeout 180 s (D16).
@@ -819,7 +819,7 @@ So that a long session never loses decisions in progress to an automatic compact
 
 **Acceptance Criteria:**
 
-**Given** a session's `context_tokens` reach `active_compact_at` × `autocompact_window`, or it is idle `active_compact_idle_min` minutes with more than 200K tokens
+**Given** a session's `context_tokens` reach `active_compact_at` × `autocompact_window`, or it is idle `active_compact_idle_min` minutes with at least `active_compact_idle_min_tokens` tokens and its meter cost is above `quiet_baseline_cost_usd` (or it has no baseline yet)
 **When** the session is `idle` and has no checkpoint since its last compaction
 **Then** the runner rings the checkpoint doorbell (exact text in `compaction.md`) and waits up to `checkpoint_wait_min` for a `handover.written` record with `scope: checkpoint`
 
@@ -831,6 +831,12 @@ So that a long session never loses decisions in progress to an automatic compact
 
 **Given** the `SessionStart` report with source `compact` arrives
 **Then** the runner sends the restore message (read the checkpoint and the last 20 Diary entries, then continue); with no `celestia records show` of that checkpoint in 5 minutes it sends it once more, then records a health problem
+
+**Given** a session finished its restore and then stays idle with no new turn
+**Then** the runner saves `quiet_baseline_cost_usd` at its first idle tick after the restore, and the idle trigger does not fire again until the meter cost rises above that baseline, even after `active_compact_idle_min` minutes
+
+**Given** an idle session below `active_compact_idle_min_tokens` tokens
+**Then** the idle trigger does not fire
 
 **Given** a busy session passes `late_checkpoint_at` with no checkpoint
 **Then** the runner writes `checkpoint_due: true` to `meter/<session_id>.state.json`, and the `PostToolUse` hook adds the "checkpoint due" note after each tool call until it is saved
