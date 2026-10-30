@@ -1,0 +1,6 @@
+{
+  "node": { "app_start_command": "npm run dev" },
+  "python": { "app_start_command": "uv run main.py" },
+  "go": { "app_start_command": "go run ." },
+  "other": { "app_start_command": "" }
+}

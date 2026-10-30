@@ -1,0 +1,22 @@
+# .factory-runtime/config/quality.toml (node preset) — the Quality Contract of the product repo (AD-18, NFR-5). Protected:
+# only the User loosens a threshold. Run by the Protected CI workflow on every PR SHA, compared with the merge base.
+[checks.lint]
+command = "npm run lint"
+rule = "zero"                                 # zero: no findings | min: value >= threshold | max: value <= threshold | no-new: not worse than base
+
+[checks.types]
+command = "npm run typecheck"
+rule = "zero"
+
+[checks.coverage-changed-lines]
+command = "npm run coverage:changed"
+rule = "min"
+threshold = 80                                # percent of changed lines covered
+
+[checks.duplication]
+command = "npx jscpd src --reporters json"
+rule = "no-new"
+
+[checks.architecture]
+command = "npx depcruise src --config .dependency-cruiser.js"
+rule = "zero"

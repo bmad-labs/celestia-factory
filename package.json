@@ -1,6 +1,20 @@
 {
   "name": "celestia-factory",
   "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "celestia-factory": "installer/cli.mjs"
+  },
+  "files": [
+    "installer",
+    "runtime",
+    "skills",
+    "bmad-custom",
+    "workflows",
+    "!**/__pycache__",
+    "!**/test_*",
+    "!**/conftest.py"
+  ],
   "engines": {
     "node": ">=26"
   }

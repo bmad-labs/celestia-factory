@@ -1,0 +1,220 @@
+import json
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CONFIG = REPO_ROOT / "runtime" / "config"
+PRESETS = REPO_ROOT / "installer" / "presets"
+PLANNING = REPO_ROOT / ".ai-aftifacts" / "planning-artifacts"
+DESIGNS = PLANNING / "architecture" / "architecture-celestia-factory-2026-10-29" / "designs"
+PRD = PLANNING / "prds" / "prd-celestia-factory-2026-10-29" / "prd.md"
+
+# The 6 User keys and the stack setting app_start_command ship as "" (D28).
+EMPTY_KEYS = [
+    "budget_usd_per_day",
+    "user_priorities_path",
+    "user_github_login",
+    "github_app_id",
+    "github_installation_id",
+    "board_project_number",
+    "app_start_command",
+]
+OPTIONAL_DEFAULTS = {
+    "max_labs": 5,
+    "active_term_set": "teyvat",
+    "always_review": [],
+    "app_env_keys": [],
+    "claude_code_version": "2.1.308",
+    "factory_wiki_path": "docs/wiki/",
+    "open_iterm_on_start": True,
+    "allow_main_merge": False,
+    "allow_production_deploy": False,
+}
+# configuration.md Profile table column → Role skill names.
+PROFILE_COLUMNS = {
+    "PO, Architect, Operations Director": ["po", "architect", "operations-director"],
+    "Review Lead": ["review-lead"],
+    "Delivery Manager": ["delivery-manager"],
+    "Dev Agent": ["dev"],
+    "App Validator": ["validator"],
+}
+MODEL_IDS = {"Opus 5.5": "claude-opus-5-5", "Sonnet 5.5": "claude-sonnet-5-5"}
+# PRD §3.1 table row → Term Set names key.
+TERM_ROWS = {
+    "Factory": "factory",
+    "Operations Director": "operations-director",
+    "Review Lead": "review-lead",
+    "Delivery Manager": "delivery-manager",
+    "PO Agent": "po",
+    "Architect Agent": "architect",
+    "User": "user",
+    "Lab": "lab",
+    "Factory Wiki": "factory-wiki",
+}
+QUALITY_CHECKS = ["lint", "types", "coverage-changed-lines", "duplication", "architecture"]
+
+
+def _load(path: Path) -> dict:
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def _table_rows(markdown: str, header_start: str) -> list[list[str]]:
+    """Cells of the Markdown table whose header row starts with header_start, header row included."""
+    lines = markdown.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"| {header_start}"))
+    rows = []
+    for line in lines[start:]:
+        if not line.startswith("|"):
+            break
+        if not re.fullmatch(r"\|[-| ]+\|", line):
+            rows.append([cell.strip() for cell in line.strip("|").split("|")])
+    return rows
+
+
+def _cell_value(cell: str) -> str | int | float:
+    if cell in MODEL_IDS:
+        return MODEL_IDS[cell]
+    text = cell.strip("`")
+    for number in (int, float):
+        try:
+            return number(text)
+        except ValueError:
+            pass
+    return text
+
+
+def _expected_profiles() -> dict[str, dict]:
+    header, *rows = _table_rows(
+        (DESIGNS / "01-project-structure" / "configuration.md").read_text(encoding="utf-8"),
+        "Key | Type | PO,",
+    )
+    profiles: dict[str, dict] = {role: {} for roles in PROFILE_COLUMNS.values() for role in roles}
+    for key_cell, _type, *values in rows:
+        key = key_cell.strip("`")
+        for column, value in zip(header[2:], values, strict=True):
+            for role in PROFILE_COLUMNS[column]:
+                if value.startswith("absent"):
+                    continue
+                profiles[role][key] = _cell_value(value)
+    return profiles
+
+
+def _expected_term_sets() -> dict[str, dict]:
+    prd = PRD.read_text(encoding="utf-8")
+    _header, *rows = _table_rows(prd, "Role / term |")
+    term_sets: dict[str, dict] = {"teyvat": {"names": {}}, "enterprise": {"names": {}}}
+    for term, teyvat, enterprise in rows:
+        term_sets["teyvat"]["names"][TERM_ROWS[term]] = teyvat
+        term_sets["enterprise"]["names"][TERM_ROWS[term]] = enterprise
+    for name, term_set in term_sets.items():
+        match = re.search(rf'^- \*\*{name.capitalize()}:\*\* "(.+)"$', prd, re.MULTILINE)
+        term_set["lab_naming_prompt"] = match.group(1)
+    return term_sets
+
+
+DEFAULT_FILES = sorted(CONFIG.rglob("*.toml")) + sorted(PRESETS.glob("*/quality.toml"))
+
+
+@pytest.mark.parametrize("path", DEFAULT_FILES, ids=lambda path: str(path.relative_to(REPO_ROOT)))
+def test_should_parse_as_toml_when_a_default_file_ships(path):
+    # Arrange
+    target = _load
+
+    # Act
+    parsed = target(path)
+
+    # Assert
+    assert parsed
+
+
+def test_should_hold_user_keys_and_app_start_command_empty_and_others_at_their_default_when_factory_toml_ships():
+    # Arrange
+    path = CONFIG / "factory.toml"
+
+    # Act
+    target = _load(path)
+
+    # Assert
+    assert {key: target[key] for key in EMPTY_KEYS} == dict.fromkeys(EMPTY_KEYS, "")
+    assert {key: value for key, value in target.items() if key not in EMPTY_KEYS} == OPTIONAL_DEFAULTS
+
+
+@pytest.mark.parametrize("role", [role for roles in PROFILE_COLUMNS.values() for role in roles])
+def test_should_match_the_configuration_table_when_a_profile_ships(role):
+    # Arrange
+    expected = _expected_profiles()[role]
+
+    # Act
+    target = _load(CONFIG / "profiles" / f"{role}.toml")
+
+    # Assert
+    assert target == expected
+
+
+def test_should_ship_one_profile_per_role_when_profiles_are_listed():
+    # Arrange
+    roles = {role for roles in PROFILE_COLUMNS.values() for role in roles}
+
+    # Act
+    target = {path.stem for path in (CONFIG / "profiles").glob("*.toml")}
+
+    # Assert
+    assert target == roles
+
+
+@pytest.mark.parametrize("name", ["teyvat", "enterprise"])
+def test_should_match_prd_names_and_prompt_when_a_term_set_ships(name):
+    # Arrange
+    expected = {"name": name, **_expected_term_sets()[name]}
+
+    # Act
+    target = _load(CONFIG / "term-sets" / f"{name}.toml")
+
+    # Assert
+    assert target == expected
+
+
+STACKS = ["node", "python", "go", "other"]
+
+
+@pytest.mark.parametrize("preset", STACKS)
+def test_should_hold_five_checks_that_follow_the_quality_schema_when_a_preset_ships(preset):
+    # Arrange
+    schema = json.loads((DESIGNS / "06-data-modeling" / "quality.schema.json").read_text(encoding="utf-8"))
+    check_schema = schema["properties"]["checks"]["additionalProperties"]
+    allowed_keys = set(check_schema["properties"])
+    allowed_rules = check_schema["properties"]["rule"]["enum"]
+
+    # Act
+    target = _load(PRESETS / preset / "quality.toml")
+
+    # Assert
+    assert set(target) == {"checks"}
+    assert list(target["checks"]) == QUALITY_CHECKS
+    for check in target["checks"].values():
+        assert set(check) <= allowed_keys
+        assert check["rule"] in allowed_rules
+        assert isinstance(check["command"], str)
+        assert (check["command"] == "") == (preset == "other")
+        if check["rule"] in ("min", "max"):
+            assert isinstance(check["threshold"], int | float)
+
+
+def test_should_set_app_start_command_for_each_stack_when_stacks_json_ships():
+    # Arrange
+    path = PRESETS / "stacks.json"
+
+    # Act
+    target = json.loads(path.read_text(encoding="utf-8"))
+
+    # Assert
+    assert list(target) == STACKS
+    assert {stack: preset["app_start_command"] for stack, preset in target.items()} == {
+        "node": "npm run dev",
+        "python": "uv run main.py",
+        "go": "go run .",
+        "other": "",
+    }

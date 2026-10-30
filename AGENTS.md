@@ -22,6 +22,7 @@ Celestia Factory: an AI software factory that turns a BMAD-METHOD Blueprint into
 ## Running and verifying
 
 - Test: `uv run --no-project --with pytest pytest` from the repo root. Config in `pyproject.toml`; Python 3.14 from `.python-version`.
+- Installer test: `node --test "installer/**/test_*.mjs"` from the repo root.
 - Format and lint: `uv run --no-project --with ruff ruff format --check`, then `uv run --no-project --with ruff ruff check`.
 - Apps run as `uv run --no-project runtime/celestia/apps/<app>.py` with PEP 723 inline dependencies. Example: `uv run --no-project runtime/celestia/apps/cli_app.py install-check`.
 - Design package checks: run from the `designs/` folder, commands in `designs/tools/README.md`.
@@ -240,6 +241,7 @@ Run these after any implementation or bug fix, in this order:
 1. `uv run --no-project --with ruff ruff format --check`
 2. `uv run --no-project --with ruff ruff check`
 3. `uv run --no-project --with pytest pytest`
+4. `node --test "installer/**/test_*.mjs"`
 
 ## 10. Smell Check
 
@@ -299,7 +301,7 @@ The repo holds the planning artifacts and the Factory code tree. Story 1.1 creat
     prds/prd-celestia-factory-*/  PRD (FR-n, NFR-n, SM-n) and addendum
     architecture/architecture-celestia-factory-*/
       ARCHITECTURE-SPINE.md         AD-1 … AD-24. Wins over the PRD
-      designs/                      Design package. README.md is the naming canon (D1 … D27)
+      designs/                      Design package. README.md is the naming canon (D1 … D28)
       research/                     Evidence (R-numbers) behind the ADs
     epics.md                      Build plan: Epics, Stories, acceptance criteria
   implementation-artifacts/       Per-story records. Created by BMAD at build time
@@ -318,7 +320,7 @@ Code tree. Source: `designs/01-project-structure/README.md` (tree, Processes, Mo
 
 ```
 package.json                     npm package celestia-factory; bin → installer (Story 1.2)
-installer/                       Node 26: npx celestia-factory install; checks tools, copies files (Story 1.2)
+installer/                       Node: npx celestia-factory install; runs install-check, copies files; presets/<stack>/
 pyproject.toml, .python-version  pytest and ruff config; Python 3.14
 runtime/                         → <product>/.factory-runtime/ (Protected)
   VERSION
@@ -361,7 +363,7 @@ runtime/                         → <product>/.factory-runtime/ (Protected)
       statusline_app.py            status-line meter (planned, Story 1.15)
   settings/                      --settings templates per Role (planned, Story 1.8)
   sandbox/                       [POST-MVP] sandbox profiles; empty in the MVP
-  config/                        Defaults: factory.toml, quality.toml, profiles/, term-sets/ (Story 1.2)
+  config/                        Defaults: factory.toml, profiles/, term-sets/; quality.toml comes from a preset
 skills/                          → <product>/.claude/skills/: factory + 7 factory-<role> skills (planned)
 bmad-custom/                     → <product>/_bmad/custom/: bmad-build-auto.toml, bmad-retrospective.toml (planned)
 workflows/                       → <product>/.github/workflows/: factory-quality.yml (planned)
@@ -415,7 +417,7 @@ Paths are under `.ai-aftifacts/planning-artifacts/architecture/architecture-cele
 
 | Document                                         | Covers                                                        |
 | ------------------------------------------------ | ------------------------------------------------------------- |
-| `README.md`                                      | Naming canon: ids, endpoints, record catalog, API list, status transitions, D1 … D27 |
+| `README.md`                                      | Naming canon: ids, endpoints, record catalog, API list, status transitions, D1 … D28 |
 | `01-project-structure/README.md`                 | Source tree, layers, dependency rules, processes              |
 | `01-project-structure/modules.md`                | Each module: controller entries, use cases, commands, records |
 | `01-project-structure/shared-domain.md`          | Entities, value objects, rules, repository and API interfaces |

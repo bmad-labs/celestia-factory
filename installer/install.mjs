@@ -1,0 +1,165 @@
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline/promises";
+
+export const STACK_PRESETS = ["node", "python", "go", "other"];
+
+export const EXIT_OK = 0;
+export const EXIT_FAILED = 1;
+export const EXIT_INVALID = 2;
+export const EXIT_REFUSED = 3;
+
+export const TREES = [
+  ["runtime", ".factory-runtime"],
+  ["skills", ".claude/skills"],
+  ["bmad-custom", "_bmad/custom"],
+  ["workflows", ".github/workflows"],
+];
+const RUNTIME_DIRECTORY = ".factory-runtime";
+const CONFIG_DIRECTORY = path.join(RUNTIME_DIRECTORY, "config");
+const VERSION_FILE = path.join(RUNTIME_DIRECTORY, "VERSION");
+const QUALITY_FILE = path.join(CONFIG_DIRECTORY, "quality.toml");
+const FACTORY_FILE = path.join(CONFIG_DIRECTORY, "factory.toml");
+const SKIPPED_NAMES = new Set(["__pycache__", "conftest.py", ".gitkeep"]);
+
+export const ITERM_ADVICE =
+  'iTerm2: in Settings → General → tmux, set "When attaching, restore windows as" to ' +
+  '"Tabs in the attaching window". The Factory view then shows one tab per Agent.';
+
+/**
+ * Install the Factory trees from packageRoot into targetRoot and return the exit code.
+ * Factory-owned folders are replaced, so a file a new version removes is gone. Files under
+ * .factory-runtime/config/ are written only when absent, so the User's config survives a re-install.
+ */
+export async function install({ packageRoot, targetRoot, runToolCheck, askPreset, stack, print }) {
+  if (stack !== undefined && !STACK_PRESETS.includes(stack)) {
+    print(`CF101: --stack must be one of ${STACK_PRESETS.join(", ")}; got "${stack}". Nothing was copied.`);
+    return EXIT_INVALID;
+  }
+
+  const check = await runToolCheck();
+  if (check.output) print(check.output);
+  if (check.exitCode === EXIT_REFUSED) {
+    print("CF607: Install stopped: the tool check did not pass. Nothing was copied.");
+    return EXIT_REFUSED;
+  }
+  if (check.exitCode !== EXIT_OK) {
+    print("CF999: Install stopped: the tool check did not finish. Nothing was copied.");
+    return EXIT_FAILED;
+  }
+
+  const firstInstall = !fs.existsSync(path.join(targetRoot, VERSION_FILE));
+  const qualityPath = path.join(targetRoot, QUALITY_FILE);
+  const factoryPath = path.join(targetRoot, FACTORY_FILE);
+  const writeQuality = !fs.existsSync(qualityPath);
+  const writeFactory = !fs.existsSync(factoryPath);
+  const preset = writeQuality || writeFactory ? (stack ?? (await askPreset())) : undefined;
+
+  removeFactoryOwned(packageRoot, targetRoot);
+  const kept = [];
+  for (const [source, destination] of TREES) {
+    copyTree(path.join(packageRoot, source), path.join(targetRoot, destination), targetRoot, kept);
+  }
+  const presets = path.join(packageRoot, "installer", "presets");
+  if (writeQuality) fs.copyFileSync(path.join(presets, preset, "quality.toml"), qualityPath);
+  if (writeFactory) {
+    const { app_start_command } = JSON.parse(fs.readFileSync(path.join(presets, "stacks.json"), "utf8"))[preset];
+    // A TOML basic string accepts every JSON string escape, so JSON.stringify writes a valid TOML value.
+    const factoryToml = fs
+      .readFileSync(factoryPath, "utf8")
+      .replace(/^app_start_command = "" */m, (line) =>
+        `app_start_command = ${JSON.stringify(app_start_command)} `.padEnd(line.length),
+      );
+    fs.writeFileSync(factoryPath, factoryToml);
+  }
+
+  const version = fs.readFileSync(path.join(targetRoot, VERSION_FILE), "utf8").trim();
+  print(`Installed Celestia Factory ${version} into ${targetRoot}.`);
+  if (preset !== undefined) {
+    const files = [writeQuality && "quality.toml", writeFactory && "factory.toml"].filter(Boolean);
+    print(`Stack preset ${preset}: wrote ${files.join(" and ")}.`);
+  } else if (stack !== undefined) {
+    print(`quality.toml and factory.toml exist, so --stack ${stack} was not used.`);
+  }
+  if (kept.length > 0) print(`Kept ${kept.length} config files you already have.`);
+  if (firstInstall) print(ITERM_ADVICE);
+  return EXIT_OK;
+}
+
+/** Remove .factory-runtime/ except config/, and each skill folder the package ships; User files elsewhere stay. */
+function removeFactoryOwned(packageRoot, targetRoot) {
+  const runtime = path.join(targetRoot, RUNTIME_DIRECTORY);
+  if (fs.existsSync(runtime)) {
+    for (const name of fs.readdirSync(runtime)) {
+      if (name !== "config") fs.rmSync(path.join(runtime, name), { recursive: true, force: true });
+    }
+  }
+  for (const entry of fs.readdirSync(path.join(packageRoot, "skills"), { withFileTypes: true })) {
+    if (entry.isDirectory() && !SKIPPED_NAMES.has(entry.name)) {
+      fs.rmSync(path.join(targetRoot, ".claude", "skills", entry.name), { recursive: true, force: true });
+    }
+  }
+}
+
+function copyTree(sourceDirectory, destinationDirectory, targetRoot, kept) {
+  fs.mkdirSync(destinationDirectory, { recursive: true });
+  for (const entry of fs.readdirSync(sourceDirectory, { withFileTypes: true })) {
+    if (SKIPPED_NAMES.has(entry.name) || /^test_.*\.py$/.test(entry.name)) continue;
+    const source = path.join(sourceDirectory, entry.name);
+    const destination = path.join(destinationDirectory, entry.name);
+    if (entry.isDirectory()) {
+      copyTree(source, destination, targetRoot, kept);
+    } else if (isConfigFile(destination, targetRoot) && fs.existsSync(destination)) {
+      kept.push(destination);
+    } else {
+      fs.copyFileSync(source, destination);
+    }
+  }
+}
+
+function isConfigFile(destination, targetRoot) {
+  const relative = path.relative(path.join(targetRoot, CONFIG_DIRECTORY), destination);
+  return !relative.startsWith("..") && !path.isAbsolute(relative);
+}
+
+/** Run the Python tool check of Story 1.1, so the tool list and minimums live in one place. */
+export function runToolCheckWithUv(packageRoot, run = spawnSync) {
+  const cliApp = path.join(packageRoot, "runtime", "celestia", "apps", "cli_app.py");
+  const result = run("uv", ["run", "--no-project", cliApp, "install-check"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  if (result.error?.code === "ENOENT") {
+    return { exitCode: EXIT_REFUSED, output: "uv: missing. Install: brew install uv" };
+  }
+  if (result.error || result.status === null) {
+    return { exitCode: EXIT_FAILED, output: `The tool check did not run: ${result.error ?? result.signal}` };
+  }
+  return { exitCode: result.status, output: result.stdout.trimEnd() };
+}
+
+/** Ask for the stack preset on a terminal; with no terminal or at end of input, use "other". */
+export async function askPresetOn(input, output) {
+  if (!input.isTTY) return "other";
+  // The line iterator keeps lines typed ahead; question() drops a line that arrives before the next call.
+  const lines = readline.createInterface({ input, output });
+  lines.setPrompt(`Stack preset (${STACK_PRESETS.join(", ")}) [other]: `);
+  let closed = false;
+  lines.once("close", () => {
+    closed = true;
+  });
+  try {
+    lines.prompt();
+    for await (const line of lines) {
+      const answer = line.trim();
+      if (answer === "") return "other";
+      if (STACK_PRESETS.includes(answer)) return answer;
+      output.write(`"${answer}" is not a preset. Pick one of ${STACK_PRESETS.join(", ")}.\n`);
+      if (!closed) lines.prompt();
+    }
+    return "other";
+  } finally {
+    lines.close();
+  }
+}
