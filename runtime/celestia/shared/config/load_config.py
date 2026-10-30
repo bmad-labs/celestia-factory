@@ -1,0 +1,159 @@
+import json
+import re
+import tomllib
+from pathlib import Path
+from types import MappingProxyType
+from typing import Any
+
+from celestia.shared.domain.apis.schema_validator import SchemaValidator
+from celestia.shared.domain.entities.config import Config, FactorySettings, Profile, QualityCheck, TermSet
+from celestia.shared.domain.enums.role import Role
+from celestia.utils.error_codes import ErrorCode
+
+SCHEMAS = Path(__file__).resolve().parent / "schemas"
+FACTORY_FILE = "factory.toml"
+QUALITY_FILE = "quality.toml"
+# Empty means missing or "", whatever the schema type, so these are checked before the schema (CF604).
+REQUIRED_USER_KEYS = (
+    "budget_usd_per_day",
+    "user_priorities_path",
+    "user_github_login",
+    "github_app_id",
+    "github_installation_id",
+    "board_project_number",
+)
+POST_MVP_SWITCHES = ("allow_main_merge", "allow_production_deploy")
+POST_MVP_DEPLOY_KEYS = ("deploy_mode", "deploy_command", "deploy_workflow")
+# The Term Set name becomes a file name, so it may not hold a path separator or "..".
+TERM_SET_NAME = re.compile(r"[a-z0-9-]+")
+
+
+class ConfigError(Exception):
+    def __init__(self, error_code: ErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.error_code = error_code
+        self.message = message
+
+
+def load_config(config_directory: Path, validator: SchemaValidator) -> Config:
+    """Load and check every file in .factory-runtime/config/; raise ConfigError on the first problem."""
+    factory = _read_toml(config_directory, FACTORY_FILE)
+    _check_required_keys_filled(factory)
+    _check_post_mvp_switches_off(factory)
+    _validate(validator, factory, "factory-config", FACTORY_FILE)
+    settings = _factory_settings(factory)
+    profiles = {role: _load_profile(config_directory, validator, role) for role in Role}
+    term_set = _load_term_set(config_directory, validator, settings.active_term_set)
+    quality = _read_toml(config_directory, QUALITY_FILE)
+    _validate(validator, quality, "quality", QUALITY_FILE)
+    return Config(
+        factory=settings,
+        profiles=MappingProxyType(profiles),
+        term_set=term_set,
+        quality_checks=tuple(
+            QualityCheck(
+                name=name,
+                command=_stack_setting(check["command"]),
+                rule=check["rule"],
+                threshold=check.get("threshold"),
+            )
+            for name, check in quality["checks"].items()
+        ),
+    )
+
+
+def _read_toml(config_directory: Path, relative_path: str) -> dict[str, Any]:
+    path = config_directory / relative_path
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise ConfigError(ErrorCode.CONFIG_INVALID, f"{relative_path} is missing") from None
+    except (UnicodeDecodeError, OSError) as error:
+        raise ConfigError(ErrorCode.CONFIG_INVALID, f"{relative_path} cannot be read: {error}") from None
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(ErrorCode.CONFIG_INVALID, f"{relative_path} is not valid TOML: {error}") from None
+
+
+def _check_required_keys_filled(factory: dict[str, Any]) -> None:
+    empty = [
+        key
+        for key in REQUIRED_USER_KEYS
+        if isinstance(value := factory.get(key, ""), str) and not value.strip()
+    ]
+    if empty:
+        raise ConfigError(
+            ErrorCode.CONFIG_MISSING,
+            f"{FACTORY_FILE}: required settings are empty: {', '.join(empty)}",
+        )
+
+
+def _check_post_mvp_switches_off(factory: dict[str, Any]) -> None:
+    for key in POST_MVP_SWITCHES:
+        if key in factory and factory[key] is not False:
+            raise ConfigError(
+                ErrorCode.CONFIG_INVALID,
+                f"{FACTORY_FILE}: {key} is post-MVP; the MVP needs false",
+            )
+    for key in POST_MVP_DEPLOY_KEYS:
+        if key in factory:
+            raise ConfigError(
+                ErrorCode.CONFIG_INVALID,
+                f"{FACTORY_FILE}: {key} is post-MVP; the MVP needs it removed",
+            )
+
+
+def _validate(
+    validator: SchemaValidator, document: dict[str, Any], schema_name: str, relative_path: str
+) -> None:
+    schema = json.loads((SCHEMAS / f"{schema_name}.schema.json").read_text(encoding="utf-8"))
+    violation = validator.first_violation(document, schema)
+    if violation is None:
+        return
+    location = ".".join(str(part) for part in violation.path)
+    where = f"{relative_path}: {location}" if location else relative_path
+    raise ConfigError(ErrorCode.CONFIG_INVALID, f"{where}: {violation.reason}")
+
+
+def _load_profile(config_directory: Path, validator: SchemaValidator, role: Role) -> Profile:
+    relative_path = f"profiles/{role}.toml"
+    profile = _read_toml(config_directory, relative_path)
+    _validate(validator, profile, "profile", relative_path)
+    return Profile(**profile)
+
+
+def _load_term_set(config_directory: Path, validator: SchemaValidator, active_term_set: str) -> TermSet:
+    if not TERM_SET_NAME.fullmatch(active_term_set):
+        raise ConfigError(
+            ErrorCode.CONFIG_INVALID,
+            f"{FACTORY_FILE}: active_term_set: {active_term_set!r} may use only a-z, 0-9 and -",
+        )
+    relative_path = f"term-sets/{active_term_set}.toml"
+    term_set = _read_toml(config_directory, relative_path)
+    _validate(validator, term_set, "term-set", relative_path)
+    if term_set["name"] != active_term_set:
+        raise ConfigError(
+            ErrorCode.CONFIG_INVALID,
+            f"{relative_path}: name: {term_set['name']!r} differs from active_term_set {active_term_set!r}",
+        )
+    return TermSet(
+        name=term_set["name"],
+        lab_naming_prompt=term_set["lab_naming_prompt"],
+        names=MappingProxyType(dict(term_set["names"])),
+    )
+
+
+def _stack_setting(value: str) -> str | None:
+    """A stack setting that is blank is not set (D28)."""
+    return value.strip() or None
+
+
+def _factory_settings(factory: dict[str, Any]) -> FactorySettings:
+    # The post-MVP check leaves the switches only as false, so Config does not keep them.
+    settings = {key: value for key, value in factory.items() if key not in POST_MVP_SWITCHES}
+    for key in ("always_review", "app_env_keys"):
+        if key in settings:
+            settings[key] = tuple(settings[key])
+    settings["app_start_command"] = _stack_setting(settings.get("app_start_command", ""))
+    return FactorySettings(**settings)

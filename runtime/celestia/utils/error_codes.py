@@ -176,6 +176,14 @@ class ErrorCode(Enum):
             "and run the check again"
         ),
     )
+    CONFIG_INVALID = (
+        "CF608",
+        Status.REFUSED,
+        (
+            "A setting has a wrong value, an unknown key, or a missing Profile or Term Set file; "
+            "the message names the file and key; fix it by a PR and start again"
+        ),
+    )
     UNKNOWN = ("CF999", Status.FAILED, "Unexpected error; the runner log has the detail")
 
     def __init__(self, code: str, status: Status, message: str) -> None:
