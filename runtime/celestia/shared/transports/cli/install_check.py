@@ -1,0 +1,98 @@
+import shutil
+import subprocess
+from collections.abc import Callable
+
+from celestia.shared.domain.constants.tools import REQUIRED_TOOLS
+from celestia.shared.domain.rules.tool_check import check_tool
+from celestia.shared.domain.types.tool_check_result import ToolCheckResult
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.response import Response
+
+# A version command answers in well under 1 s; the 5 probes run one after another, so the
+# worst case stays near 50 s.
+VERSION_COMMAND_TIMEOUT_SECONDS = 10
+# tmux has no --version flag; it prints its version for -V.
+_VERSION_ARGUMENTS: dict[str, tuple[str, ...]] = {"tmux": ("-V",)}
+_DEFAULT_VERSION_ARGUMENTS = ("--version",)
+
+type VersionProbe = Callable[[str], str | None]
+
+
+def probe_tool_version(name: str) -> str | None:
+    """Run the tool's version command; None when it is not on PATH, "" when it does not answer."""
+    path = shutil.which(name)
+    if path is None:
+        return None
+    arguments = _VERSION_ARGUMENTS.get(name, _DEFAULT_VERSION_ARGUMENTS)
+    try:
+        completed = subprocess.run(
+            [path, *arguments],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=VERSION_COMMAND_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except OSError, subprocess.TimeoutExpired:
+        return ""
+    if completed.returncode != 0:
+        return ""
+    return completed.stdout + completed.stderr
+
+
+def run_install_check(probe: VersionProbe) -> tuple[Response, str]:
+    """Check every required tool and return the response object and its plain summary."""
+    results = [check_tool(requirement, probe(requirement.name)) for requirement in REQUIRED_TOOLS]
+    lines = [_describe(result) for result in results]
+    failed = [result for result in results if not result.passed]
+    if failed:
+        response = Response.failure(ErrorCode.TOOL_CHECK_FAILED, _failure_message(failed))
+        lines.append("Nothing was installed. Run the install lines above, then run the check again.")
+    else:
+        response = Response.ok(
+            f"All {len(results)} tools pass",
+            {"tools": [_to_data(result) for result in results]},
+        )
+        lines.append(f"All {len(results)} tools pass.")
+    return response, "\n".join(lines)
+
+
+def _minimum_text(result: ToolCheckResult) -> str:
+    return result.requirement.minimum_version or "any"
+
+
+def _describe(result: ToolCheckResult) -> str:
+    name = result.requirement.name
+    minimum = _minimum_text(result)
+    install = f"Install: {result.requirement.brew_install_line}"
+    if not result.found:
+        return f"{name}: missing, minimum {minimum}. {install}"
+    if result.found_version is None:
+        state = f"{name}: found, version unreadable, minimum {minimum}"
+        return f"{state}, ok" if result.passed else f"{state}. {install}"
+    state = f"{name}: found {result.found_version}, minimum {minimum}"
+    return f"{state}, ok" if result.passed else f"{state}, too old. {install}"
+
+
+def _problem(result: ToolCheckResult) -> str:
+    if not result.found:
+        found = "missing"
+    elif result.found_version is None:
+        found = "found, version unreadable"
+    else:
+        found = f"found {result.found_version}"
+    return f"{result.requirement.name} {found} (minimum {_minimum_text(result)})"
+
+
+def _failure_message(failed: list[ToolCheckResult]) -> str:
+    problems = ", ".join(_problem(result) for result in failed)
+    install_lines = ", ".join(f"`{result.requirement.brew_install_line}`" for result in failed)
+    return f"A required tool is missing or too old: {problems}; run {install_lines} and run the check again"
+
+
+def _to_data(result: ToolCheckResult) -> dict[str, str | None]:
+    return {
+        "name": result.requirement.name,
+        "found_version": str(result.found_version) if result.found_version else None,
+        "minimum_version": result.requirement.minimum_version,
+    }
