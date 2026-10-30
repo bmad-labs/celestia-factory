@@ -90,6 +90,8 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | `send-keys` quiet time | 5 min of no client key activity | AD-12 |
 | Status-line refresh | 30 s | AD-13: updates during long subagent runs and idle time |
 | App token renewal | 55 min | AD-14: tokens live 1 h |
+| git command timeout | 120 s | `04-egress-api/git.md`; a hung call counts as `CF501` |
+| GitHub call timeout | 30 s | `04-egress-api/github.md`; `gh` commands and the token mint |
 | Transcript keep | 30 days (`cleanupPeriodDays`) | AD-1 |
 | Runner tick | 5 s | D16 `[ASSUMPTION]`: `claude agents --json` takes about 0.19 s (R28); 5 s keeps a wake under the 5-min help clock with room |
 | Runner loop | 60 s | D16 `[ASSUMPTION]`: clocks run in minutes; one `factory/state` commit and push per minute at most |

@@ -30,6 +30,9 @@ catalog. An entity holds its own state rules as methods; it never loads or saves
 | `Sha`, `RequestId`, `OutsideActionKey` | Git SHA; idempotency key of a write; `<kind>:<story-or-pr>:<sha-or-seq>` (AD-16) |
 | `Money` | List-price USD with its basis (`list`) |
 | `AwakeDuration` | Elapsed time with logged sleep intervals removed (AD-12) |
+| `GitHubRepo` | `<owner>/<name>`; `slug` = `<owner>-<name>` (`<repo>`), `url` |
+| `AppIdentity` | App `slug` and bot user id; commit author name and noreply email |
+| `FileChange` | One changed worktree path: `tracked`, `deleted` |
 
 ## Pure rules (`rules/`)
 
@@ -50,6 +53,7 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `wiki_publish_only` | PR diff → bool (every path under `factory_wiki_path`) | AD-4, D17 |
 | `blueprint_drift` | `blueprint_refs` + current section hashes → affected Story ids | AD-19 |
 | `lab_name_free` | generated names + `labs.jsonl` history → bool | FR-37 |
+| `runner_wrote` | changed state-worktree path, write journal → bool (`.factory/<p>`, `.factory/<p>.tmp`, `.factory/archive/<p minus suffix>/<time><suffix of p>` for a journaled `<p>`; and `.factory/archive/rejected/**`) | AD-5 |
 
 ## Repository interfaces (`repositories/`)
 
@@ -62,6 +66,8 @@ Implemented in `shared/files/repositories/`; wired by the process app (guide §1
 | `RegistryRepository` | `JsonRegistryRepository` | `sessions()`, `put(session)`, `lock(session_id)` (`factory-exec` flock) |
 | `PlanRepository` | `YamlPlanRepository` | `stories()`, `story(story_id)`, `work_units()` — reads `factory-plan.yaml` and BMAD files, never writes them |
 | `TranscriptRepository` | `ClaudeTranscriptRepository` | `slice(session_id, windows) -> entries` (AD-5) |
+| `WriteJournal` | `FileWriteJournal` (`registry/write-journal.txt`) | `note(path)` before each store write, `paths()`, `clear()` after a commit. `JsonlRecordRepository` and `JsonSnapshotRepository` take it |
+| `RejectedChangeRepository` | `RejectedChangeFileRepository` | `keep(path, now) -> str`: moves a stray file to `.factory/archive/rejected/<time>/<path>` |
 
 ## API interfaces (`apis/`)
 
@@ -70,12 +76,13 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | Interface | Implementation | Main methods (signatures only) |
 | --- | --- | --- |
 | `GitHubApi` | `GitHubGhApi` (`gh` subprocess; token mint by one HTTPS call) | `open_pr(...)`, `post_review(pr, sha, findings)`, `comment(...)`, `open_issue(...)`, `close_issue(n)`, `merge(pr, sha, subject)`, `post_check(sha, name, conclusion)`, `board_set(item, fields)`, `find_by_key(key)` |
-| `GitApi` | `GitCliApi` | `worktree_add(path, ref)`, `worktree_remove(path)`, `commit(path, message, trailers)`, `push(path, ref)`, `status(path)`, `head(path)`, `diff(base, head)` |
+| `GitApi` | `GitCliApi` | `is_repository(path)`, `clone(url, path, token)`, `fetch(path, token)`, `ref_sha(path, ref)`, `create_root_branch(path, branch, message, author)`, `worktree_prune(path)`, `exclude(path, pattern)`, `worktree_add(path, worktree, branch, start)`, `worktree_remove(path)`, `status(path) -> list[FileChange]`, `restore(path, file)`, `commit_all(path, message, author)`, `commit(path, message, trailers)`, `push(path, branch, token)`, `rebase(path, onto, author)`, `head(path)`, `diff(base, head)` |
+| `AppTokenApi` | `GitHubAppTokenApi` (keychain + one HTTPS mint) | `current()` (renews at 55 min), `renew()` (writes `secrets/app-token`, mode `0600`), `identity() -> AppIdentity` (cached in `registry/app-identity.json`, used when GitHub does not answer). Missing or unreadable keychain item: `CF604` naming it; key not an unencrypted RSA PEM: `CF608` |
 | `ClaudeCliApi` | `ClaudeCliProcessApi` | `launch_argv(profile, session) -> list[str]`, `agents() -> list[AgentStatus]`, `version() -> str` |
 | `TmuxApi` | `TmuxCliApi` | `new_window(name, argv, env)`, `send_keys(window, line)`, `pane_state(window) -> PaneState`, `windows()` |
 | `MessagingApi` | `MessagingSocketApi` | `post_doorbell(socket_path, line) -> bool` (AD-12 step 1) |
 | `DoorbellApi` | `DoorbellFileApi` | `ring(agent_id, line)` (AD-12 step 2) |
-| `KeychainApi` | `MacosKeychainApi` | `read(service, account) -> secret` |
+| `KeychainApi` | `MacosKeychainApi` | `read(service, account) -> secret \| None` (None: item missing) |
 | `PowerApi` | `MacosPowerApi` | `hold_awake(pid)`, `on_battery() -> bool` |
 | `RunnerApi` | `RunnerRpcApi` | `call(method, params) -> Result` — JSON-RPC to the runner socket; used by the hook app and the `celestia` CLI only |
 | `SpoolApi` | `SpoolFileApi` | `append(report)`, `drain() -> list[report]` (D13) |
