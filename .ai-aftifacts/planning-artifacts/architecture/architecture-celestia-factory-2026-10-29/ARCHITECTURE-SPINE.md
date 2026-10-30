@@ -124,7 +124,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - **Launch and resume.** One runner function builds both, so a resume passes exactly the same flags as the start: `--settings`, `--setting-sources`, `--strict-mcp-config`, `--mcp-config`, `--permission-mode`, `--model`, `--effort`, `--autocompact`. A resume keeps no guard by itself (R12). A runner `SessionStart` hook ends any session that lacks the marker only the Factory `--settings` sets. The runner sets the session id before start and restarts a dead session with `--resume <id>`.
   - **One process per session id** (R13). Every `claude` starts through the exec wrapper `factory-exec <session-id> -- claude …`, which holds `flock` on `registry/locks/<session-id>.lock` for the life of the process. The runner also refuses a start or resume while `claude agents --json` lists a live process with that session id. The `SessionStart` hook checks its `claude` pid against the registry.
   - **Session tracking.** The runner appends one line per Claude Code session to `.factory/agents/<fixed-id>/sessions.jsonl`: `session_id`, `started`, `ended`, `end_reason` (`epic-restart`, `story-end`, `runtime-update`, `signal-restart`, `window-closed`, `crash`, `lab-destroyed`, `stop`), `model`, `effort`, `autocompact_window`, `compactions`, `runtime_sha` and `transcript` path. A session's Profile never changes while it runs; a Profile change takes effect at the next restart. A resume keeps its line; a new session id adds a line.
-  - Transcripts are kept for 30 days: every `--settings` file pins `cleanupPeriodDays: 30` [ADOPTED]. Cleanup goes by file mtime, so a session idle 30 days or more can lose its transcript. `sessions.jsonl` lines are kept forever, even after their transcript is gone (R51).
+  - Transcripts are kept for 30 days: every `--settings` file pins `cleanupPeriodDays: 30` [ADOPTED]. Cleanup goes by file mtime, so a session idle 30 days or more can lose its transcript. No copy of a transcript is kept: after 30 days it is gone (User, 2026-10-30). `sessions.jsonl` lines are kept forever, even after their transcript is gone (R51).
   - The runner runs under a launchd `KeepAlive` job. On start, it adopts live tmux windows whose `claude` pid matches the registry, and resumes the rest. While the Factory runs and is not paused, the runner holds `caffeinate -i -m -s -w <runner pid>`. On battery, it warns the User once (R17).
   - **Control contract.** The runner talks to a session only through its broker and a wake.
     - **Boot.** The first prompt names the Role skill. The Role skill loads `SendMessage` with `ToolSearch`. The read order is: Handover Note, Agent Memory, User Priorities, Blueprint terms.
@@ -592,7 +592,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Delivery Manager | Sonnet 5.5 | medium | 500K |
 | Dev Agent | Sonnet 5.5 | high | 500K |
 | App Validator | Sonnet 5.5 | medium | 1M |
-| Helper subagents | Haiku 5.5 | low | 200K |
+| Helper subagents | Haiku 5.5 | low | 100K |
 
 ## Stack
 
