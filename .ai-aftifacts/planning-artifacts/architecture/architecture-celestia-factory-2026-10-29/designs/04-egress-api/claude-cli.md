@@ -51,7 +51,7 @@ Entries of sessions the runner did not start (the User's own) are ignored.
 
 | Call | Command | Called by | Reads |
 | --- | --- | --- | --- |
-| Version check | `<claude> --version` | `StartFactoryUseCase`, before every launch | must equal the pin (`CF605`) |
+| Version check | `~/.celestia/tools/claude/<pin>/claude --version`, 10 s timeout | `StartFactoryUseCase`, before every launch | first word must equal the pin; a missing binary, a failure or a timeout also gives `CF605` |
 | Smoke test | `celestia smoke-test` runs `tools/smoke_wake.py` and the guard tests against a scratch session | upgrade, `control.start` on a new version | pass or fail (`CF606`) |
 | Transcript slice | reads `<CLAUDE_CONFIG_DIR>/projects/<cwd-slug>/<session>.jsonl` as a file | `ReadSessionLogUseCase` | `timestamp`, `type`, `compact_boundary` (AD-5) |
 

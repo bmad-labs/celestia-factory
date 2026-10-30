@@ -40,10 +40,11 @@ In the order the handler checks them.
 | Status | Code | Name | When |
 | --- | --- | --- | --- |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Called from inside an Agent session: only the User controls the Factory |
-| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, or blueprint_path is not an absolute folder |
 | refused | CF604 | `CONFIG_MISSING` | A required setting or Blueprint part is missing |
 | refused | CF608 | `CONFIG_INVALID` | A setting is invalid: wrong value, unknown key, or missing Profile or Term Set file |
 | refused | CF605 | `CLAUDE_VERSION_MISMATCH` | claude version differs from the pin |
+| refused | CF609 | `STAGING_CONFLICT` | main does not merge into staging; the merge is aborted |
 | failed | CF606 | `SMOKE_TEST_FAILED` | Upgrade smoke test failed |
 
 ## Examples

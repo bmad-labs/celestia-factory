@@ -4238,7 +4238,7 @@
       ],
       [
         "CF101",
-        "Input does not match the schema"
+        "Input does not match the schema, or blueprint_path is not an absolute folder"
       ],
       [
         "CF604",
@@ -4251,6 +4251,10 @@
       [
         "CF605",
         "claude version differs from the pin"
+      ],
+      [
+        "CF609",
+        "main does not merge into staging; the merge is aborted"
       ],
       [
         "CF606",
