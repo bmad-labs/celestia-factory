@@ -86,8 +86,9 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **Decision Record** — A written answer from the User. The only thing that counts as User approval.
 - **Proposal** — An Administrator PR that changes Factory rules, Agent Profiles or skills.
 - **Blueprint Change PR** — A PR from the PO Agent or Architect Agent that changes the Blueprint. Only the User merges it.
-- **Protected Files** — The Blueprint, Holdout Scenarios, User Priorities, Factory rules, Agent Profiles, Term Sets, skills, CI workflows, and Claude Code permission and hook settings. Agents change them only through a PR the User merges.
-- **Progress Board** — The GitHub Project that shows Epics, Stories and status, kept in sync by the `github-sync` skill.
+- **Protected Files** — The Blueprint, Holdout Scenarios, User Priorities, Factory rules, Agent Profiles, Term Sets, the Quality Contract, skills, CI workflows, and Claude Code permission and hook settings. Agents change them only through a PR the User merges.
+- **Quality Contract** — A Protected file per product repo that lists the deterministic quality checks and their thresholds (NFR-5).
+- **Progress Board** — The GitHub Project that shows Epics, Stories and status. The PO Agent fully syncs it with the `github-sync` skill after each merged Plan PR; the Leader updates Story status on it (FR-6).
 
 ### 3.1 Display names (Term Sets)
 
@@ -138,9 +139,9 @@ The Factory reads and writes planning documents in BMAD-METHOD formats and folde
 
 #### FR-30: BMAD-METHOD build per Story
 Each Lab builds one Story per run with the BMAD-METHOD unattended build workflow.
-- Story status follows BMAD-METHOD values (for example `ready-for-dev`, `in-progress`, `in-review`, `built`, `blocked`, `done`).
-- A Lab run ends at `built` or `blocked`. A Lab never marks a Story `done`.
-- The Leader marks a Story `done` only after the Supervisor approves it and it merges to the Staging Branch.
+- Story status follows BMAD-METHOD v6.12.4 values: `draft`, `ready-for-dev`, `in-progress`, `in-review`, `blocked`, `done`.
+- A Lab run ends at `in-review` or `blocked`. A Lab never marks a Story `done`.
+- A Story becomes `done` only through the merge the Leader requests: after the Supervisor approves and the PR Grade allows the merge, one status-only commit sets `done` on top of the graded version, and the PR merges.
 - A Story `blocked` by an intent gap goes to the Leader, who routes it to the PO Agent or Architect Agent (FR-26) or raises an Escalation.
 - Deferred work found during a build goes to the Leader. The Leader drops it with a reason or asks the PO Agent to add it to the Ticket Tree as Stories.
 
@@ -173,7 +174,7 @@ The User can set model, effort level and context compaction threshold per Role.
 
 #### FR-37: Term Sets
 The User can choose which names the Factory shows, through a Term Set setting.
-- A Term Set is a file in `.factory/` that maps each fixed Role and term (Factory, Lab, Factory Wiki, User) to a display name, and holds a naming prompt for Labs and Lab members (§3.1).
+- A Term Set is a file in `.factory-runtime/config/term-sets/` (Protected, changed by a PR the User merges) that maps each fixed Role and term (Factory, Lab, Factory Wiki, User) to a display name, and holds a naming prompt for Labs and Lab members (§3.1).
 - Two Term Sets ship with the Factory: **Teyvat** and **Enterprise** (§3.1). `[ASSUMPTION]` Teyvat is the default.
 - The User can create their own Term Set by copying one and changing the names.
 - Each time the Leader creates a Lab, it generates the Lab's name and its two member names with the naming prompt. The Leader creates the Labs, with new names, at the start of each Epic, after its restart (FR-35).
@@ -200,8 +201,8 @@ The PO Agent sends the first split with a plain-words read-back of what it under
 #### FR-6: Plan visible on GitHub
 The Factory keeps Epics, Stories and status from the Ticket Tree in sync with the Progress Board, using `.agents/skills/github-sync`.
 - Every Story has a GitHub issue.
-- The PO Agent calls `github-sync` with a custom prompt: Epics and Story text from `epics.md`, build order and status from `stories.yaml` and the story spec files.
-- The board syncs on every Story status change and once per runner loop.
+- After each merged Plan PR, the PO Agent runs a full sync: it calls `github-sync` with a custom prompt that takes Epics and Story text from `epics.md`, and build order and status from `stories.yaml` and the story spec files.
+- The Leader updates a Story's board status on every Story status change, through a status script, not through `github-sync`.
 
 ### 4.3 Lab build loop
 
@@ -247,7 +248,7 @@ The Supervisor can approve a PR or send it back, checking it against the Bluepri
 - Each finding is its own comment, placed inline on the code line it is about whenever possible. A finding that fits no single line gets its own separate PR comment.
 - No comment bundles several points. The overall review message stays short: the verdict and the number of findings.
 - Every comment cites the Blueprint section, Story criterion or failed Holdout Scenario result it is based on.
-- The Dev Agent never sees Holdout Scenario content. Holdout Scenarios stay in the repo, and a Claude Code hook blocks every Agent except the App Validator from reading them.
+- The Dev Agent never sees Holdout Scenario content. Holdout Scenarios stay in the repo, encrypted at rest. Only the App Validator can decrypt and read them; Claude Code hooks and the OS sandbox block every other Agent. The App Validator shares only each scenario's id and pass or fail.
 - The Supervisor uses a different model from the Dev Agent, so the two do not share the same blind spots.
 
 #### FR-10: Leader handles comments
@@ -262,7 +263,7 @@ If a PR is not approved after five Review Cycles, the Leader raises a rescue Esc
 
 #### FR-12: Merge to Staging Branch only
 A PR merges into the Staging Branch only through its PR Grade (FR-33): a Gold PR merges automatically; a Silver PR merges after the User approves it.
-- Only the reviewed version of the PR merges; any later change needs a new review.
+- Only the reviewed version of the PR merges; any later change needs a new review. The one exception is the status-only `done` commit (FR-30).
 - No Agent can push to or merge into `main`. The User moves a tested Release from the Staging Branch to `main` by hand.
 
 #### FR-33: PR Grade before merge
@@ -271,7 +272,8 @@ After the Supervisor review, and before any merge, the Factory gives each PR a P
 - **Silver — the User reviews before merge.** Every Gold check passes, but at least one risk flag is raised:
   - it touches an area the User lists as "always review" in the Blueprint (for example auth, payments, data migration). Default: none;
   - it adds a dependency the Blueprint does not plan, or makes an incompatible (major-version) upgrade;
-  - it makes a breaking or unsafe change to a database schema or a public API (removes or renames something, or changes existing data).
+  - it makes a breaking or unsafe change to a database schema or a public API (removes or renames something, or changes existing data);
+  - it weakens or removes an existing test, or loosens a check in the Quality Contract (NFR-5).
 - **Not risk flags (still Gold):** a compatible dependency upgrade; adding a dependency the Blueprint plans; a minor, safe schema or API change (additive and backward-compatible, no data loss).
 - **Bronze — not mergeable.** Any check fails. The PR goes back to the Lab; this counts as a Review Cycle (FR-11).
 - For a Silver PR, the Leader asks the User for a review on the PR. The request follows FR-20: the grade, the risk flags, and the code each flag is about, quoted inline. The User approves (the PR merges) or comments (handled like Supervisor comments, FR-10).
@@ -447,10 +449,10 @@ The PO Agent and Architect Agent can open a Blueprint Change PR when the Bluepri
 ## 8. Cross-Cutting Requirements
 
 - **NFR-1 Traceability:** Every decision can be traced from a Story to the Channel, PR or issue where it was made, and to the Blueprint section behind it.
-- **NFR-2 Safety:** No Agent writes to `main` or to secrets. Protected Files (see §3) change only through a PR the User merges, such as a Proposal (FR-25) or a Blueprint Change PR (FR-26). Tool permissions and hooks enforce this, not only instructions. Agents use the User's local tools only inside the project repo.
+- **NFR-2 Safety:** No Agent writes to `main` or to secrets. Protected Files (see §3) change only through a PR the User merges, such as a Proposal (FR-25) or a Blueprint Change PR (FR-26). Tool permissions, hooks, the OS sandbox and GitHub branch rules enforce this, not only instructions. Agents use the User's local tools only inside the project repo. Agents act on GitHub with their own bot identity, never with the User's account, so the User is notified and only the User's login can approve.
 - **NFR-3 Cost:** The User sets a daily money or token budget. The amount is a setting with no default; the Factory does not start until it is set. At 90 % of it, the Factory starts no new Story and tells the User. At 100 %, running Stories finish their current loop step and the Factory waits for the next day or the User.
 - **NFR-4 Recoverability:** All state lives in files and GitHub; any Agent session can restart and continue. All of `.factory/` is committed to git. Files that grow too big roll over into an archive; nothing in `.factory/` is ever deleted.
-- **NFR-5 Maintainability:** The Supervisor checks simplicity and maintainability, not only correctness, because agents are trained to pass tests, not to keep code healthy.
+- **NFR-5 Maintainability:** The Supervisor checks simplicity and maintainability, not only correctness, because agents are trained to pass tests, not to keep code healthy. Each product repo has a Quality Contract: deterministic checks (lint, types, coverage on changed lines, duplication, architecture rules) with thresholds. Grade scripts run it on every PR. Only the User can loosen a threshold.
 - **NFR-6 Clear thinking:** Every Agent says what it understood before it acts and records why it chose its approach (FR-5, FR-8, FR-21). This carries the User's rules: "Express what you care about clearly" and "Clear thinking and embedded the clear thinking into the product".
 
 ## 9. Open Questions
@@ -461,7 +463,8 @@ Technical items for the architecture step (from intent `confirm-tech.md`):
 2. Decided (T5): the Administrator is the Librarian of the Factory Wiki.
 3. Decided (T1, T2, T6, T8): a background runner runs each Role as its own Claude Code session in tmux; Factory state lives in `.factory/`; Holdout Scenarios stay in the repo behind a read hook; the Supervisor uses a different model from the Dev Agent. (See addendum N.)
 4. Decided (T3, T4, T7, T9–T12): see addendum N.
-5. Decided: the Factory starts on BMAD-METHOD v6.12.4 (stable) and moves to v7 when v7 leaves preview. Also decided: the PO Agent writes both `epics.md` and `stories.yaml`, and calls `github-sync` with a custom prompt that reads both. (See addendum M.)
+5. Decided: the Factory starts on BMAD-METHOD v6.12.4 (stable) and moves to v7 when v7 leaves preview. Also decided: the PO Agent writes both `epics.md` and `stories.yaml`, and calls `github-sync` with a custom prompt that reads both, after each merged Plan PR. (See addendum M.)
+8. Decided in architecture (2026-10-29): Agents use their own GitHub bot identity in v1 (T11 moved forward from v2). See the architecture spine, AD-14.
 6. Decided: the maximum number of Labs is a User setting, default 5 (FR-7).
 7. Decided: the daily budget amount is a User setting (NFR-3).
 

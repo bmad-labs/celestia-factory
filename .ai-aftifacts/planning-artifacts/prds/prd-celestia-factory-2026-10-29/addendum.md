@@ -133,11 +133,13 @@ The User chose to stay on BMAD-METHOD **v6.12.4** (the stable npm `latest`). v7 
 |---|---|
 | Ticket Tree | A `bmad-spec` spec folder: `SPEC.md`, `stories.yaml` (ordered list; fields `id`, `title`, `description`, `spec_checkpoint`, `done_checkpoint`, `invoke_dev_with`; no `status` field), and one story spec file per Story at `stories/<id>-<slug>.md` that carries the `status` |
 | PO Agent | No Sofia in v6. The PO Agent creates the Epics in `epics.md` (`bmad-create-epics-and-stories` format) and writes `SPEC.md` and `stories.yaml` per `.claude/skills/bmad-spec/assets/stories-schema.md`. Note: `bmad-spec` never runs Story Breakdown headless, so an unattended PO Agent must write `stories.yaml` itself (custom PO skill) |
-| Dev Agent | `bmad-build-auto` with `{spec_folder}` and `{story_id}`; statuses `ready-for-dev`, `in-progress`, `in-review`, `built`, `blocked`, `done` in the story spec frontmatter |
+| Dev Agent | `bmad-build-auto` with `{spec_folder}` and `{story_id}`; statuses `draft`, `ready-for-dev`, `in-progress`, `in-review`, `blocked`, `done` in the story spec frontmatter (v6.12.4 has no `built`; it writes `done` itself, so a `_bmad/custom/` override makes a Lab run end at `in-review` — architecture AD-6) |
 | Leader | Dispatches Stories in `stories.yaml` order; honours `spec_checkpoint` (plan review) and `done_checkpoint` (pause after Story); sets `done` in the story spec after merge to the Staging Branch |
 | Epic close | `bmad-retrospective` (reads `stories.yaml`) |
 
 Decided (User, 2026-10-29): `.agents/skills/github-sync` parses `epics.md`, not `stories.yaml`. The PO Agent creates `epics.md` and `stories.yaml`, then calls `github-sync` with a custom prompt that uses both: Epic and Story text from `epics.md`, build order, checkpoints and status from `stories.yaml` and the story spec files. Story ids must match in both files. `github-sync` itself is not changed.
+
+Changed in architecture (User, 2026-10-29): the PO Agent runs this full sync only after each merged Plan PR. On every Story status change, the Leader updates the board status with a script (`gh project item-edit`), not with `github-sync`. Architecture spine AD-11.
 
 Change to section L for v6: PO Agent = custom skill that creates `epics.md` and `stories.yaml` and drives `github-sync` with a custom prompt, with `bmad-correct-course` for re-plans; Sofia (`bmad-agent-po`) replaces it after the v7 move.
 
@@ -152,10 +154,10 @@ Source: intent `confirm-tech.md` T1–T12 (answers verbatim there).
 | T3 Channels | One file per Channel in `.factory/`. The file lists member Agents and public/private settings (public = any Agent can join). **Scripts** control the files (create, add member, append). **Claude Code hooks** check each write: member allowed to write, append-only. |
 | T4 Profiles | Per-Role model, effort and compaction threshold; the threshold differs per Role to balance efficiency and quality. |
 | T5 Wikis | Lab Wikis shared (Lab Agents and Leader write). Factory Wiki owned by the **Librarian = Administrator**: at each wake-up it checks all waiting Wiki Proposal files, categorizes them and organizes them into the Factory Wiki. |
-| T6 Holdouts | Stay inside the repo; a **Claude Code hook** blocks reads by every Agent except the App Validator. |
+| T6 Holdouts | Stay inside the repo; a **Claude Code hook** blocks reads by every Agent except the App Validator. Added in architecture (2026-10-29): encrypted at rest, key readable only in the App Validator's sandbox (spine AD-10). |
 | T7 Parallel work | Branch + working copy per Story; same-area Stories run one after another. |
 | T8 Supervisor | Session per Epic with Handover Note; each review sees only Blueprint, Story, diff, holdout results; different model from the Dev Agent. |
 | T9 Interviews | Administrator posts questions in a Factory Channel; each Role answers in its next session. |
 | T10 BMAD reuse | Per section L/M; e.g. `bmad-deep-recon` for research, `bmad-architecture` for the Architect Agent. |
-| T11 Identity | Each commit and PR comment names the Role that wrote it; bot account in v2. |
+| T11 Identity | Each commit and PR comment names the Role that wrote it. Changed in architecture (User, 2026-10-29): Agents use their own GitHub bot identity in v1, and a gate identity held only by the runner merges to staging (spine AD-14). |
 | T12 Board | Sync on every Story status change and once per runner loop; board shows BMAD statuses (FR-30). |
