@@ -120,7 +120,7 @@ The runner owns every path below; the canon's Endpoints table names the ones oth
 ~/.celestia/<repo>/
 ├── runtime/<sha>/                  # locked deploy of .factory-runtime/ at a main SHA
 ├── bin/                            # shims on Agents' PATH: celestia, celestia-hook, celestia-statusline, gh read wrapper
-├── registry/                       # runner only: sessions.json, locks/, doorbell/, runner.sock, write-journal.txt, app-identity.json
+├── registry/                       # runner only: sessions.json, locks/, doorbell/, runner.sock, runner.lock, write-journal.txt, app-identity.json, health.json
 ├── secrets/                        # app-token (renewed every 55 min), app env for the app under test
 ├── spool/hooks.jsonl               # hook reports while the runner is down (D13)
 ├── meter/<session_id>.json         # status-line readings
