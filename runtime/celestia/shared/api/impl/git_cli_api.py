@@ -66,6 +66,14 @@ class GitCliApi:
             shutil.rmtree(path, ignore_errors=True)
             raise
 
+    def clone_local(self, source: Path, path: Path, url: str) -> None:
+        try:
+            self._local(None, ["clone", "--quiet", "--no-checkout", str(source), str(path)])
+            self._local(path, ["remote", "set-url", "origin", url])
+        except FactoryError:
+            shutil.rmtree(path, ignore_errors=True)
+            raise
+
     def fetch(self, path: Path, token: str) -> None:
         self._network(path, ["fetch", "--prune", "origin"], token)
 
@@ -93,6 +101,24 @@ class GitCliApi:
             self._local(path, ["worktree", "add", str(worktree), branch])
         else:
             self._local(path, ["worktree", "add", "-b", branch, str(worktree), start])
+
+    def worktree_add_detached(self, path: Path, worktree: Path, ref: str) -> None:
+        self._local(path, ["worktree", "add", "--detach", str(worktree), ref])
+
+    def reset_hard(self, worktree: Path, ref: str) -> None:
+        self._local(worktree, ["reset", "--quiet", "--hard", ref])
+
+    def merge(self, worktree: Path, ref: str, author: AppIdentity) -> list[str]:
+        completed = self._call(worktree, ["merge", "--no-edit", ref], config=_author(author))
+        if completed.returncode == 0:
+            return []
+        conflicts = self._local(worktree, ["diff", "--name-only", "--diff-filter=U"]).splitlines()
+        if not conflicts:
+            # A failure before the merge starts leaves nothing to abort, so the abort may fail too.
+            self._call(worktree, ["merge", "--abort"])
+            raise FactoryError(ErrorCode.UNKNOWN, f"git merge {ref} failed: {completed.stderr.strip()}")
+        self._local(worktree, ["merge", "--abort"])
+        return conflicts
 
     def status(self, worktree: Path) -> list[FileChange]:
         output = self._local(
@@ -134,7 +160,7 @@ class GitCliApi:
 
     def _local(
         self,
-        path: Path,
+        path: Path | None,
         arguments: list[str],
         config: tuple[str, ...] = (),
         input_text: str | None = None,

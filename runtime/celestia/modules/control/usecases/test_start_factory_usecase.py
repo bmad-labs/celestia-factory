@@ -1,0 +1,302 @@
+import stat
+from pathlib import Path
+
+import pytest
+
+from celestia.modules.control.models.requests.start_factory_request import StartFactoryRequest
+from celestia.modules.control.usecases.fakes import (
+    FakeBlueprints,
+    FakeBus,
+    FakeClaude,
+    FakeConfig,
+    FakePermissions,
+)
+from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
+from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
+from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.shared.api.impl.git_cli_api import GitCliApi
+from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
+from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
+from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+BLUEPRINT = Path("/product/.ai-aftifacts/planning-artifacts")
+FULL_BLUEPRINT = [
+    "intent/intent.md",
+    "prds/prd-shop/prd.md",
+    "architecture/arch-shop/ARCHITECTURE-SPINE.md",
+    "architecture/arch-shop/designs/README.md",
+    "specs/spec-shop/SPEC.md",
+    "holdouts/checkout.md",
+]
+URL = "https://github.com/acme/shop.git"
+HOME = FactoryHome(Path("/home/.celestia/acme-shop"))
+WORK = HOME.work
+ROLES = ["po", "architect", "delivery-manager", "review-lead", "operations-director"]
+
+
+class FakeHealth:
+    def problems(self):
+        return []
+
+
+def _target(
+    config, blueprint=FULL_BLUEPRINT, claude=None, git=None, bus=None, config_error=None, permissions=None
+):
+    return StartFactoryUseCase(
+        FakeBlueprints({BLUEPRINT: list(blueprint)}),
+        FakeConfig(config, config_error),
+        claude or FakeClaude(),
+        bus or FakeBus(),
+        git or FakeGit(),
+        permissions or FakePermissions(),
+        FakeAppToken(),
+        URL,
+        HOME,
+        FakeHealth(),
+    )
+
+
+def _refusal(target, blueprint=BLUEPRINT) -> FactoryError:
+    with pytest.raises(FactoryError) as raised:
+        target.execute(StartFactoryRequest(blueprint))
+    return raised.value
+
+
+def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_check_passes(config):
+    # Arrange
+    mock_git = FakeGit()
+    mock_bus = FakeBus()
+    mock_permissions = FakePermissions()
+    target = _target(config, git=mock_git, bus=mock_bus, permissions=mock_permissions)
+
+    # Act
+    result = target.execute(StartFactoryRequest(BLUEPRINT))
+
+    # Assert
+    assert result.summary == f"Started on {BLUEPRINT}. No Agent runs yet. No health problem."
+    assert mock_bus.commands == [SyncStagingCommand()]
+    assert mock_git.calls == [
+        ("clone_local", HOME.gate, WORK, URL),
+        ("fetch", WORK, "token1"),
+        ("worktree_prune", WORK),
+        ("worktree_add_detached", WORK, WORK / "staging", "origin/staging"),
+        *[("worktree_add_detached", WORK, WORK / role, "origin/staging") for role in ROLES],
+    ]
+    assert mock_permissions.changes == [(WORK / "staging", True)]
+
+
+def test_should_move_staging_and_add_only_missing_role_worktrees_when_the_work_clone_exists(config):
+    # Arrange
+    mock_git = FakeGit(repositories={WORK, WORK / "staging", WORK / "po", WORK / "architect"})
+    mock_permissions = FakePermissions()
+    target = _target(config, git=mock_git, permissions=mock_permissions)
+
+    # Act
+    target.execute(StartFactoryRequest(BLUEPRINT))
+
+    # Assert
+    assert mock_git.calls == [
+        ("fetch", WORK, "token1"),
+        ("worktree_prune", WORK),
+        ("reset_hard", WORK / "staging", "origin/staging"),
+        *[("worktree_add_detached", WORK, WORK / role, "origin/staging") for role in ROLES[2:]],
+    ]
+    assert mock_permissions.changes == [(WORK / "staging", False), (WORK / "staging", True)]
+
+
+@pytest.mark.parametrize(
+    ("absent", "expected"),
+    [
+        (["intent/"], "has no intent;"),
+        (["prds/", "architecture/arch-shop/designs/"], "has no PRD, no technical design;"),
+        (["architecture/"], "has no architecture, no technical design;"),
+    ],
+)
+def test_should_refuse_with_cf604_naming_the_parts_and_touch_nothing_when_a_part_is_missing(
+    config, absent, expected
+):
+    # Arrange
+    files = [file for file in FULL_BLUEPRINT if not any(file.startswith(prefix) for prefix in absent)]
+    mock_git = FakeGit()
+    mock_bus = FakeBus()
+    target = _target(config, blueprint=files, git=mock_git, bus=mock_bus)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert error.error_code is ErrorCode.CONFIG_MISSING
+    assert f"The Blueprint at {BLUEPRINT} {expected} add them and start again" == error.message
+    assert mock_git.calls == []
+    assert mock_bus.commands == []
+
+
+def test_should_start_with_one_warning_when_spec_and_holdouts_are_missing(config):
+    # Arrange
+    files = [file for file in FULL_BLUEPRINT if not file.startswith(("specs/", "holdouts/"))]
+    target = _target(config, blueprint=files)
+
+    # Act
+    result = target.execute(StartFactoryRequest(BLUEPRINT))
+
+    # Assert
+    assert result.state == "running"
+    assert result.summary == (
+        f"Started on {BLUEPRINT}. No Agent runs yet. Warning: the Blueprint has no spec and no "
+        "Holdout Scenarios; the Factory goes on without them. No health problem."
+    )
+
+
+def test_should_refuse_with_cf101_when_the_blueprint_is_not_a_folder(config):
+    # Arrange
+    target = _target(config)
+
+    # Act
+    error = _refusal(target, Path("/elsewhere"))
+
+    # Assert
+    assert error.error_code is ErrorCode.INPUT_INVALID
+    assert error.message == "control.start: /elsewhere is not a folder"
+
+
+@pytest.mark.parametrize("code", [ErrorCode.CONFIG_MISSING, ErrorCode.CONFIG_INVALID])
+def test_should_pass_the_config_refusal_on_and_sync_nothing_when_the_config_is_wrong(config, code):
+    # Arrange
+    mock_bus = FakeBus()
+    config_error = FactoryError(code, "factory.toml: budget_usd_per_day")
+    target = _target(config, bus=mock_bus, config_error=config_error)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert error is config_error
+    assert mock_bus.commands == []
+
+
+@pytest.mark.parametrize(("installed", "reported"), [("2.1.312", "version 2.1.312"), (None, "no version")])
+def test_should_refuse_with_cf605_naming_the_binary_when_claude_differs_from_the_pin(
+    config, installed, reported
+):
+    # Arrange
+    mock_bus = FakeBus()
+    target = _target(config, claude=FakeClaude(installed), bus=mock_bus)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert error.error_code is ErrorCode.CLAUDE_VERSION_MISMATCH
+    assert error.message == (
+        f"/tools/claude/2.1.308/claude --version gave {reported}, not the pinned 2.1.308; "
+        "install the pinned version there and start again"
+    )
+    assert mock_bus.commands == []
+
+
+def test_should_pass_the_conflict_on_and_build_no_work_clone_when_sync_staging_fails(config):
+    # Arrange
+    mock_git = FakeGit()
+    mock_bus = FakeBus()
+    conflict = FactoryError(ErrorCode.STAGING_CONFLICT, "main does not merge into staging")
+    mock_bus.failures.append(conflict)
+    target = _target(config, git=mock_git, bus=mock_bus)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert error is conflict
+    assert mock_git.calls == []
+
+
+def _blueprint_folder(root: Path) -> Path:
+    for file in FULL_BLUEPRINT:
+        (root / file).parent.mkdir(parents=True, exist_ok=True)
+        (root / file).write_text("text\n")
+    return root
+
+
+def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
+    git = GitCliApi()
+    app_token = FakeAppToken()
+    bus = CommandBus()
+    handler = SyncStagingHandler(git, app_token, str(origin), home / "gate")
+    bus.register(handler.command_type, handler.execute)
+    return StartFactoryUseCase(
+        FileBlueprintRepository(),
+        FakeConfig(config),
+        FakeClaude(),
+        bus,
+        git,
+        PosixFilePermissionsApi(),
+        app_token,
+        str(origin),
+        FactoryHome(home),
+        FakeHealth(),
+    )
+
+
+def _checkout_state(checkout: Path) -> tuple[str, str, str]:
+    return (
+        run_git("rev-parse", "HEAD", cwd=checkout),
+        run_git("for-each-ref", "--format=%(refname) %(objectname)", cwd=checkout),
+        run_git("status", "--porcelain", "--untracked-files=all", cwd=checkout),
+    )
+
+
+def test_should_build_the_work_clone_from_origin_and_leave_the_user_checkout_alone_when_started(
+    tmp_path, config
+):
+    # Arrange
+    origin = make_origin(tmp_path)
+    main = push_change(origin, "main", "intent.md", "intent\n", tmp_path / "m")
+    checkout = tmp_path / "checkout"
+    run_git("clone", "--quiet", str(origin), str(checkout))
+    blueprint = _blueprint_folder(checkout / ".ai-aftifacts/planning-artifacts")
+    before = _checkout_state(checkout)
+    home = tmp_path / "home"
+    target = _real_target(config, home, origin)
+
+    # Act
+    target.execute(StartFactoryRequest(blueprint))
+
+    # Assert
+    work = home / "work"
+    assert sorted(path.name for path in work.iterdir()) == sorted([".git", "staging", *ROLES])
+    assert run_git("remote", "get-url", "origin", cwd=work).strip() == str(origin)
+    staging = run_git("rev-parse", "staging", cwd=origin).strip()
+    assert run_git("merge-base", "--is-ancestor", main, staging, cwd=origin) == ""
+    for name in ["staging", *ROLES]:
+        assert run_git("rev-parse", "HEAD", cwd=work / name).strip() == staging
+        assert run_git("branch", "--show-current", cwd=work / name) == ""
+    assert _checkout_state(checkout) == before
+    assert stat.S_IMODE((work / "staging/README.md").stat().st_mode) & 0o222 == 0
+    assert stat.S_IMODE((work / "po/README.md").stat().st_mode) & 0o200
+
+
+def test_should_move_staging_and_keep_role_work_when_started_again(tmp_path, config):
+    # Arrange
+    origin = make_origin(tmp_path)
+    blueprint = _blueprint_folder(tmp_path / "blueprint")
+    home = tmp_path / "home"
+    target = _real_target(config, home, origin)
+    target.execute(StartFactoryRequest(blueprint))
+    (home / "work/po/plan.md").write_text("draft\n")
+    po_head = run_git("rev-parse", "HEAD", cwd=home / "work/po")
+    push_change(origin, "main", "intent.md", "intent\n", tmp_path / "m")
+
+    # Act
+    target.execute(StartFactoryRequest(blueprint))
+
+    # Assert
+    staging = run_git("rev-parse", "staging", cwd=origin)
+    assert run_git("rev-parse", "HEAD", cwd=home / "work/staging") == staging
+    assert stat.S_IMODE((home / "work/staging/intent.md").stat().st_mode) & 0o222 == 0
+    assert run_git("rev-parse", "HEAD", cwd=home / "work/po") == po_head
+    assert (home / "work/po/plan.md").read_text() == "draft\n"

@@ -34,6 +34,7 @@ class FakeGit:
         self.repositories = set(repositories)
         self.refs = dict(refs or {})
         self.changes = list(changes)
+        self.conflicts = []
         self.failures = {}
         self.calls = []
         self.commits = []
@@ -49,6 +50,10 @@ class FakeGit:
 
     def clone(self, url, path, token):
         self._call("clone", url, path, token)
+        self.repositories.add(path)
+
+    def clone_local(self, source, path, url):
+        self._call("clone_local", source, path, url)
         self.repositories.add(path)
 
     def fetch(self, path, token):
@@ -70,6 +75,17 @@ class FakeGit:
     def worktree_add(self, path, worktree, branch, start):
         self._call("worktree_add", path, worktree, branch, start)
         self.repositories.add(worktree)
+
+    def worktree_add_detached(self, path, worktree, ref):
+        self._call("worktree_add_detached", path, worktree, ref)
+        self.repositories.add(worktree)
+
+    def reset_hard(self, worktree, ref):
+        self._call("reset_hard", worktree, ref)
+
+    def merge(self, worktree, ref, author):
+        self._call("merge", worktree, ref, author)
+        return list(self.conflicts)
 
     def status(self, worktree):
         return list(self.changes)

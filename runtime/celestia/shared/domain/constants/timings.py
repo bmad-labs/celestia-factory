@@ -47,3 +47,10 @@ RUNNER_START_WAIT = timedelta(seconds=10)
 # A GitHub hiccup fails one run and the next succeeds; 3 failed runs in a row (3 minutes of `loop`)
 # is a lasting problem worth a health problem. [ASSUMPTION], to tune with real runs.
 TIMER_FAILURES_BEFORE_HEALTH_PROBLEM = 3
+# `claude --version` answers in well under a second; the first run after an install can wait for
+# the macOS Gatekeeper scan of the new binary. [ASSUMPTION], to tune with a real install.
+CLAUDE_VERSION_TIMEOUT = timedelta(seconds=10)
+# `control.start` runs git on the runner before it answers: at most six network calls (gate clone,
+# gate fetch, `staging` push, one fetch and push again after a rejected push, work fetch), each
+# ended by GIT_COMMAND_TIMEOUT; its local git commands take seconds.
+RUNNER_START_ANSWER_TIMEOUT = 6 * GIT_COMMAND_TIMEOUT

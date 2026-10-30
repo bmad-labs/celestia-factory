@@ -156,7 +156,7 @@ class ErrorCode(Enum):
     CONFIG_MISSING = (
         "CF604",
         Status.REFUSED,
-        "A required setting is empty; the message names it",
+        "A required setting or Blueprint part is missing; the message names it",
     )
     CLAUDE_VERSION_MISMATCH = (
         "CF605",
@@ -182,6 +182,14 @@ class ErrorCode(Enum):
         (
             "A setting has a wrong value, an unknown key, or a missing Profile or Term Set file; "
             "the message names the file and key; fix it by a PR and start again"
+        ),
+    )
+    STAGING_CONFLICT = (
+        "CF609",
+        Status.REFUSED,
+        (
+            "`main` does not merge into `staging` without a conflict; the message names the files; "
+            "merge `main` into `staging` by hand, push `staging`, and start again"
         ),
     )
     UNKNOWN = ("CF999", Status.FAILED, "Unexpected error; the runner log has the detail")

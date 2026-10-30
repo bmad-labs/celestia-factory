@@ -21,6 +21,7 @@ from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
+from celestia.shared.domain.constants.timings import RUNNER_START_ANSWER_TIMEOUT
 from celestia.shared.transports.cli.install_check import (
     VersionProbe,
     probe_tool_version,
@@ -73,9 +74,8 @@ def _runner_command(
     git = GitCliApi()
     repo = functools.cache(lambda: product_repo(git, Path.cwd()))
     home = factory_home(environment, repo)
-    runner = RunnerRpcApi(home.socket)
     if arguments.command == "status":
-        return call_runner(runner, "control.status", {})
+        return call_runner(RunnerRpcApi(home.socket), "control.status", {})
 
     def job() -> LaunchdJob:
         uv = shutil.which("uv")
@@ -88,6 +88,7 @@ def _runner_command(
     launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
     # The runner does not run in the CLI's folder, so a relative path would point elsewhere.
     blueprint_path = str(Path(arguments.blueprint_path).absolute())
+    runner = RunnerRpcApi(home.socket, answer_timeout=RUNNER_START_ANSWER_TIMEOUT)
     return start(blueprint_path, runner, launchd, job)
 
 

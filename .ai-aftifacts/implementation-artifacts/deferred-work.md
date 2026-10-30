@@ -15,3 +15,6 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-6-runner-control-socket-and-celestia-cli.md`
   summary: `celestia start` does not notice a running runner built from older runtime code; report the runner's runtime version in `control.status` and restart on a mismatch.
   evidence: medium. After an upgrade the old runner keeps running and `start` reports success. Fits the locked runtime deploy (Story 1.17).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-7-start-checks-before-any-agent-runs.md`
+  summary: Check the Blueprint parts on `origin/main` (or in `work/staging/` after the sync), not only in the User's local folder; refuse when the Blueprint is not committed and pushed.
+  evidence: medium. Agents read `staging`; a local-only Blueprint passes the start check and the Agents start without it. Needs the CLI to send a path relative to the repo root.

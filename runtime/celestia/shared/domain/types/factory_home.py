@@ -67,3 +67,13 @@ class FactoryHome:
     def factory_root(self) -> Path:
         """`.factory/` inside the state worktree: the stores write here, the journal names paths below it."""
         return self.state_worktree / ".factory"
+
+    @property
+    def work(self) -> Path:
+        """The Agents' clone: `staging/`, one folder per Role, and later the Lab worktrees (AD-8)."""
+        return self.root / "work"
+
+    @property
+    def claude_tools(self) -> Path:
+        """`~/.celestia/tools/claude/`: one Factory-owned Claude Code install per version, shared by every repo."""
+        return self.root.parent / "tools" / "claude"
