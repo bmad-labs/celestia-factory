@@ -4245,6 +4245,10 @@
         "A required setting or Blueprint part is missing"
       ],
       [
+        "CF608",
+        "A setting is invalid: wrong value, unknown key, or missing Profile or Term Set file"
+      ],
+      [
         "CF605",
         "claude version differs from the pin"
       ],

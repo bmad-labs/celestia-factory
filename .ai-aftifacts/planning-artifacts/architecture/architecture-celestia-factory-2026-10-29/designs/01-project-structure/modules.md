@@ -38,7 +38,7 @@ Start, stop and steer the whole Factory for the User.
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
-| `StartFactoryUseCase` | `control.start` | Validates config (`CF604`), the Claude Code pin (`CF605`) and the smoke test on a new version (`CF606`); runs `SyncStagingCommand`; sends `LaunchSessionCommand` for the five shared Agents; holds `caffeinate` | `FactoryStatusResponse` |
+| `StartFactoryUseCase` | `control.start` | Validates config (`CF604`, `CF608`), the Claude Code pin (`CF605`) and the smoke test on a new version (`CF606`); runs `SyncStagingCommand`; sends `LaunchSessionCommand` for the five shared Agents; holds `caffeinate` | `FactoryStatusResponse` |
 | `GetStatusUseCase` | `control.status` | Reads registry, `control.json`, `budget.json` and open Escalations into a plain-words summary | `FactoryStatusPresenter` |
 | `PauseFactoryUseCase`, `ResumeFactoryUseCase` | `control.pause`, `control.resume` | Sets `paused`; after commit sends `WakeAgentCommand` with a `notice` item to every Agent. If lost: `RewakeInboxesUseCase` (clocks) wakes owners of unacked items | `FactoryStatusResponse` |
 | `StopFactoryUseCase` | `control.stop` | Sends `StopSessionCommand` to every session in shutdown order (AD-1) | `FactoryStatusResponse` |

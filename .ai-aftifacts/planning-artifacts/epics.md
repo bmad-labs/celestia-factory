@@ -365,6 +365,7 @@ So that a wrong or empty setting stops the Factory with a clear message instead 
 **Given** `factory.toml`, `profiles/*.toml`, `term-sets/*.toml` and `quality.toml` in `.factory-runtime/config/`
 **When** `shared/config/` loads them
 **Then** each file is validated against its schema in `designs/06-data-modeling/` and returned as a typed, read-only `Config`
+**And** a value that breaks its schema, an unknown key, or a missing Profile or active Term Set file fails with `CF608` and a message that names the file and key
 
 **Given** a required key (`budget_usd_per_day`, `user_priorities_path`, `user_github_login`, `github_app_id`, `github_installation_id`, `board_project_number`) is empty: missing or `""`, whatever its schema type
 **When** config is loaded for a start
@@ -376,7 +377,7 @@ So that a wrong or empty setting stops the Factory with a clear message instead 
 
 **Given** `allow_main_merge` or `allow_production_deploy` is `true`
 **When** config is loaded
-**Then** the load fails with a message that these are post-MVP
+**Then** the load fails with `CF608` and a message that these are post-MVP
 
 **Given** the active Term Set
 **When** a display name is asked for a fixed id (`po`, `architect`, `delivery-manager`, `review-lead`, `operations-director`, `lab-<n>-dev`, `lab-<n>-validator`)
@@ -481,7 +482,7 @@ So that it never starts half-ready on my Blueprint.
 **Given** the spec or the Holdout Scenarios are missing
 **Then** the Factory warns once and continues
 
-**Given** a required setting is empty (`CF604`; stack settings that are not set do not refuse the start, D28), or `~/.celestia/tools/claude/<claude_code_version>/claude --version` differs from the pin (`CF605`)
+**Given** a required setting is empty (`CF604`; stack settings that are not set do not refuse the start, D28), a setting is invalid (`CF608`), or `~/.celestia/tools/claude/<claude_code_version>/claude --version` differs from the pin (`CF605`)
 **Then** the start is refused with that code and the name of what is wrong
 
 **Given** all checks pass

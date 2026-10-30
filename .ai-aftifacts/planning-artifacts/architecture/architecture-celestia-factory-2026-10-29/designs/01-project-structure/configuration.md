@@ -3,7 +3,7 @@
 Every setting lives in a Protected file under `.factory-runtime/config/` on `main` (AD-22) and reaches the runner
 through the locked deploy. Agents read config; only the User changes it, by merging a PR. Secrets live in the macOS
 keychain, read only by the runner. The runner validates every file at `start` and at every deploy; a missing required
-key refuses the start with `CF604`. Shapes and schemas: [`../06-data-modeling/`](../06-data-modeling/).
+key refuses the start with `CF604`; a wrong value, an unknown key or a missing Profile or Term Set file with `CF608`. Shapes and schemas: [`../06-data-modeling/`](../06-data-modeling/).
 
 ## `factory.toml` — User settings
 
