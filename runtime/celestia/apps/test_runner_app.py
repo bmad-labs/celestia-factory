@@ -32,6 +32,7 @@ from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.files.repositories.file_runtime_repository import tree_digest
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
@@ -114,11 +115,19 @@ class ToolsAnswer:
         return (0, "", "")
 
 
-class WorkCloneWithoutMain(FakeGit):
-    """The gate clone has `origin/main`; the work clone does not."""
+RUNTIME = Path(runner_app.RUNTIME)
+RUNTIME_SPEC = "refs/remotes/origin/main:.factory-runtime"
 
-    def ref_sha(self, path, ref):
-        return None if path.name == "work" else super().ref_sha(path, ref)
+
+def _deploy(home: FactoryHome) -> None:
+    """A deploy record whose tree is the repository's `runtime/`: a launch reads its settings from it."""
+    home.runtime.mkdir(parents=True, exist_ok=True)
+    root = home.runtime / SHA
+    if not root.exists():
+        root.symlink_to(RUNTIME)
+    record = {"sha": SHA, "digest": tree_digest(root), "deployed_at": "2026-11-02T09:00:00Z"}
+    home.registry.mkdir(parents=True, exist_ok=True)
+    home.runtime_record.write_text(json.dumps(record))
 
 
 @pytest.fixture
@@ -181,7 +190,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [5, 1, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [6, 2, 0]
     assert git.calls == []
 
 
@@ -215,7 +224,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
 @pytest.mark.parametrize(
     ("timer", "expected"),
     [
-        ("loop", ["publishing.loop", "control.watch-power"]),
+        ("loop", ["publishing.loop", "control.watch-power", "control.deploy-runtime"]),
         ("token", ["publishing.token"]),
     ],
 )
@@ -280,6 +289,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         return FakeAppToken()
 
     outside = replace(_outside(git), app_token=app_token)
+    _deploy(FactoryHome(tmp_path / "h"))
     target = build_runner(home, REPO, tmp_path / "config", outside)
     install_config(tmp_path / "config", "node")
 
@@ -299,9 +309,11 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "sessions.stop-sessions",
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
+        "sessions.restart-on-signal",
         "clocks.rewake-inboxes",
         "metering.tick",
         "control.watch-power",
+        "control.deploy-runtime",
         "publishing.loop",
         "publishing.token",
     ]
@@ -316,7 +328,10 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
     blueprint = _blueprint(tmp_path / "blueprint")
     mock_run = tools_run
     tools = tmp_path / "tools"
-    outside = _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}), mock_run, tools)
+    outside = _outside(
+        FakeGit(refs={"refs/remotes/origin/main": SHA}, trees={RUNTIME_SPEC: SHA}), mock_run, tools
+    )
+    _deploy(FactoryHome(tmp_path / "h"))
     target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
 
     # Act
@@ -375,15 +390,19 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
     assert (home.bin / "celestia").read_text().startswith("#!/bin/sh\nexec ")
 
 
-def test_should_refuse_with_cf999_and_open_no_window_when_the_work_clone_has_no_origin_main(
+def test_should_refuse_with_cf604_and_open_no_window_when_main_holds_no_runtime(
     tmp_path, monkeypatch, tools_run
 ):
     # Arrange
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
     blueprint = _blueprint(tmp_path / "blueprint")
-    git = WorkCloneWithoutMain(refs={"refs/remotes/origin/main": SHA})
-    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(git, tools_run))
+    target = build_runner(
+        home,
+        REPO,
+        install_config(tmp_path / "config", "node"),
+        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}), tools_run),
+    )
 
     # Act
     result, _ = asyncio.run(
@@ -391,8 +410,8 @@ def test_should_refuse_with_cf999_and_open_no_window_when_the_work_clone_has_no_
     )
 
     # Assert
-    assert (result["status"], result["code"]) == ("failed", "CF999")
-    assert result["message"] == f"{tmp_path / 'h' / 'work'} has no origin/main"
+    assert (result["status"], result["code"]) == ("refused", "CF604")
+    assert ".factory-runtime" in result["message"]
     assert not any("new-window" in argv for argv in tools_run.argvs)
 
 
@@ -409,6 +428,7 @@ def test_should_register_the_sessions_tick_entry_when_the_config_is_missing(tmp_
         "sessions.stop-sessions",
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
+        "sessions.restart-on-signal",
         "clocks.rewake-inboxes",
         "metering.tick",
     ]
@@ -438,11 +458,12 @@ def test_should_end_and_resume_a_session_with_a_transcript_when_the_tick_runs(
     )
     transcript.parent.mkdir(parents=True)
     transcript.write_text("{}\n")
+    _deploy(home)
     target = build_runner(
         home,
         REPO,
         install_config(tmp_path / "config", "node"),
-        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}), tools_run),
+        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}, trees={RUNTIME_SPEC: SHA}), tools_run),
     )
 
     # Act
@@ -735,10 +756,10 @@ def test_should_serve_when_the_hook_shims_cannot_be_written(tmp_path, monkeypatc
     # Arrange
     home = _guard_home(tmp_path, monkeypatch)
 
-    def refuse(bin_folder, uv, hook_app):
-        raise OSError(f"{bin_folder} is not writable")
+    def refuse(self, runtime_root):
+        raise OSError(f"{self._bin_folder} is not writable")
 
-    monkeypatch.setattr(runner_app, "FileGuardShimRepository", refuse)
+    monkeypatch.setattr(runner_app.FileRuntimeShimsRepository, "install", refuse)
 
     # Act
     target = build_runner(home, REPO, tmp_path / "no-config", _outside())
@@ -774,6 +795,7 @@ def test_should_log_one_runner_sleep_and_resume_the_dead_session_when_the_tick_s
     monkeypatch_home = FactoryHome(tmp_path / "h")
     clock = FakeClock()
     tools_run = FakeRun(ToolsAnswer())
+    _deploy(monkeypatch_home)
     target = build_runner(
         monkeypatch_home,
         REPO,
@@ -826,8 +848,12 @@ def test_should_hold_and_release_caffeinate_and_warn_once_when_the_loop_runs(tmp
     # Arrange
     home = FactoryHome(tmp_path / "h")
     power = FakePower(battery=True)
+    _deploy(home)
     target = build_runner(
-        home, REPO, install_config(tmp_path / "config", "node"), _outside(FakeGit(), power=power)
+        home,
+        REPO,
+        install_config(tmp_path / "config", "node"),
+        _outside(FakeGit(trees={RUNTIME_SPEC: SHA}), power=power),
     )
 
     # Act

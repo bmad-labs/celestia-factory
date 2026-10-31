@@ -1,0 +1,400 @@
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from celestia.modules.control.usecases.fakes import FakeBus, FakeHealth
+from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.modules.sessions.models.requests.restart_sessions_request import RestartSessionsRequest
+from celestia.modules.sessions.usecases.fakes import (
+    FakeClaudeConfig,
+    FakeProcess,
+    FakeRecords,
+    FakeRegistry,
+    FakeStops,
+)
+from celestia.modules.sessions.usecases.relaunch import RelaunchSession
+from celestia.modules.sessions.usecases.restart_on_signal_usecase import (
+    RESTART_PROBLEM,
+    RestartOnSignalUseCase,
+)
+from celestia.shared.domain.entities.config import Profile
+from celestia.shared.domain.entities.fakes import SHA, make_session
+from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
+from celestia.shared.domain.entities.shutdown import (
+    Relaunch,
+    SessionShutdown,
+    Shutdown,
+    ShutdownMode,
+    ShutdownPhase,
+)
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+HOME = FactoryHome(Path("/home/.celestia/acme-shop"))
+SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+DEPLOYED = RuntimeDeploy(SHA, "d" * 64, NOW, Path(f"/runtime/{SHA}"))
+PROFILE = Profile(
+    model="claude-sonnet-5-5",
+    effort="high",
+    autocompact_window=500000,
+    active_compact_at=0.7,
+    active_compact_idle_min=40,
+    active_compact_idle_min_tokens=100000,
+    late_checkpoint_at=0.9,
+    checkpoint_wait_min=10,
+    max_compactions=2,
+    max_rss_mb=6144,
+    max_age_hours=168,
+)
+
+
+class FakeRuntime:
+    def __init__(self, deployed=DEPLOYED):
+        self.deployed_ = deployed
+
+    def deployed(self):
+        return self.deployed_
+
+    def install(self, sha, export, check):
+        raise AssertionError("a restart never deploys")
+
+    def digest(self, sha):
+        return None
+
+
+def _session(**changes):
+    values = {
+        "runtime_sha": SHA,
+        "status": SessionStatus.IDLE,
+        "profile": PROFILE,
+        "started_at": NOW,
+    } | changes
+    return make_session("po", Role.PO, SESSION, 4321, display_name="Nahida", **values)
+
+
+def _target(
+    sessions=(),
+    shutdown=None,
+    deployed=DEPLOYED,
+    rss_mb=1024,
+    transcripts=(),
+    relaunch_failure=None,
+):
+    bus = FakeBus()
+    bus.failures = [relaunch_failure] if relaunch_failure is not None else []
+    health = FakeHealth()
+    target = RestartOnSignalUseCase(
+        FakeRegistry(sessions),
+        FakeStops(shutdown),
+        FakeRuntime(deployed),
+        FakeProcess(),
+        RelaunchSession(bus, HOME, FakeClaudeConfig(transcripts)),
+        FakeRecords(),
+        bus,
+        health,
+        now=lambda: NOW,
+    )
+    target._process.rss_mb = lambda pid: rss_mb
+    return target, bus, health
+
+
+def test_should_enqueue_a_runtime_update_step_and_ring_the_session_when_it_runs_an_older_sha():
+    # Arrange
+    entry = _session(runtime_sha="a" * 40)
+    target, bus, _ = _target([entry])
+
+    # Act
+    result = target.execute(RestartSessionsRequest())
+
+    # Assert
+    [step] = target._stop.read().sessions
+    assert (step.agent_id, step.phase, step.end_reason) == ("po", ShutdownPhase.NOTICE, "runtime-update")
+    assert step.relaunch == Relaunch(Role.PO, SESSION)
+    assert target._stop.read().mode is ShutdownMode.RESTART
+    assert result.checked == 1
+    assert [type(command).__name__ for command in bus.commands] == ["WakeAgentCommand"]
+    [record] = target._records.records("agents/po/inbox.jsonl")
+    assert (record.kind, record.fields["item"], record.fields["ref"]) == (
+        "inbox.item",
+        "notice",
+        f"runtime/{SHA}",
+    )
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"compactions": 2},
+        {"compactions": 5},
+        {"compactions": 0, "started_at": NOW - timedelta(hours=168)},
+    ],
+    ids=["at-the-compaction-limit", "past-the-compaction-limit", "at-the-age-limit"],
+)
+def test_should_enqueue_a_signal_restart_step_when_the_profile_limit_is_reached(changes):
+    # Arrange
+    target, _, _ = _target([_session(**changes)])
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    [step] = target._stop.read().sessions
+    assert (step.end_reason, step.relaunch) == ("signal-restart", Relaunch(Role.PO, SESSION))
+
+
+def test_should_enqueue_a_signal_restart_step_when_the_memory_limit_is_reached():
+    # Arrange
+    target, _, _ = _target([_session()], rss_mb=6144)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert [step.end_reason for step in target._stop.read().sessions] == ["signal-restart"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "rss_mb"),
+    [
+        ({}, 1024),
+        ({"runtime_sha": SHA, "compactions": 1, "status": SessionStatus.BUSY}, 8192),
+        ({"profile": None}, 8192),
+    ],
+    ids=["inside-every-limit", "busy-session", "pre-1-17-entry"],
+)
+def test_should_enqueue_no_step_when_the_session_is_not_due(changes, rss_mb):
+    # Arrange
+    target, bus, _ = _target([_session(**changes)], rss_mb=rss_mb)
+
+    # Act
+    result = target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    assert (result.checked, bus.commands) == (0, [])
+
+
+def test_should_skip_the_rss_check_when_the_profile_holds_no_memory_limit():
+    # Arrange
+    entry = _session(profile=Profile(**{**PROFILE.to_document(), "max_rss_mb": 0}))
+    target, _, _ = _target([entry], rss_mb=100_000)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+
+
+def test_should_read_the_stored_profile_not_the_file_on_disk_when_the_config_changed():
+    # Arrange
+    # The session launched with `max_compactions = 2`; `config/` now says 9, and only the entry decides.
+    entry = _session(compactions=2, profile=Profile(**{**PROFILE.to_document(), "max_compactions": 2}))
+    target, _, _ = _target([entry])
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert [step.end_reason for step in target._stop.read().sessions] == ["signal-restart"]
+
+
+def test_should_leave_every_session_alone_when_a_factory_stop_is_recorded():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        sessions=(SessionShutdown("po", ShutdownPhase.NOTICE, NOW),),
+    )
+    target, bus, _ = _target([_session(runtime_sha="a" * 40)], shutdown=shutdown)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() == shutdown
+    assert (bus.commands, target._records.appended) == ([], [])
+
+
+def test_should_launch_the_session_again_and_drop_its_step_when_the_step_is_done():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(
+            SessionShutdown(
+                "po",
+                ShutdownPhase.DONE,
+                NOW,
+                end_reason="runtime-update",
+                relaunch=Relaunch(Role.PO, SESSION),
+            ),
+        ),
+    )
+    target, bus, _ = _target([], shutdown=shutdown, transcripts={SESSION})
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    [command] = bus.commands
+    assert command == LaunchSessionCommand(
+        "po",
+        Role.PO,
+        HOME.work / "po",
+        "Load the factory-po skill and follow its boot read order.",
+        SESSION,
+    )
+
+
+def test_should_start_fresh_when_the_restarted_session_left_no_transcript():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(
+            SessionShutdown(
+                "po",
+                ShutdownPhase.DONE,
+                NOW,
+                end_reason="signal-restart",
+                relaunch=Relaunch(Role.PO, SESSION),
+            ),
+        ),
+    )
+    target, bus, _ = _target([], shutdown=shutdown)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert bus.commands[0].resume_session_id is None
+
+
+def test_should_keep_the_step_and_open_no_problem_when_the_first_relaunch_is_refused():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(
+            SessionShutdown(
+                "po",
+                ShutdownPhase.DONE,
+                NOW,
+                end_reason="runtime-update",
+                relaunch=Relaunch(Role.PO, SESSION),
+            ),
+        ),
+    )
+    refused = FactoryError(ErrorCode.SESSION_RUNNING, "A live process already holds session")
+    target, _bus, health = _target([], shutdown=shutdown, relaunch_failure=refused)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert [step.agent_id for step in target._stop.read().sessions] == ["po"]
+    assert health.open == {}
+
+
+def test_should_drop_the_step_and_open_the_restart_problem_when_three_relaunches_are_refused():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(
+            SessionShutdown(
+                "po",
+                ShutdownPhase.DONE,
+                NOW,
+                end_reason="runtime-update",
+                relaunch=Relaunch(Role.PO, SESSION),
+            ),
+        ),
+    )
+    refused = FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Nahida")
+    target, bus, health = _target([], shutdown=shutdown)
+
+    # Act
+    for _ in range(3):
+        bus.failures = [refused]
+        target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    [problem] = health.problems()
+    assert (problem.key, "Nahida" in problem.message) == (RESTART_PROBLEM, True)
+
+
+def test_should_enqueue_nothing_when_no_runtime_is_deployed():
+    # Arrange
+    target, bus, _ = _target([_session(runtime_sha="a" * 40)], deployed=None)
+
+    # Act
+    result = target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert (result.checked, bus.commands, target._stop.read()) == (0, [], None)
+
+
+def test_should_leave_a_lab_session_alone_when_the_tick_runs():
+    # Arrange
+    lab = make_session(
+        "lab-1-dev",
+        Role.DEV,
+        SESSION,
+        4321,
+        status=SessionStatus.IDLE,
+        runtime_sha="a" * 40,
+        profile=PROFILE,
+    )
+    target, _, _ = _target([lab])
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+
+
+def test_should_give_a_later_restart_its_own_attempts_when_an_earlier_one_was_given_up():
+    # Arrange
+    def done_step():
+        return Shutdown(
+            stopping=True,
+            started_at=NOW,
+            mode=ShutdownMode.RESTART,
+            sessions=(
+                SessionShutdown(
+                    "po",
+                    ShutdownPhase.DONE,
+                    NOW,
+                    end_reason="runtime-update",
+                    relaunch=Relaunch(Role.PO, SESSION),
+                ),
+            ),
+        )
+
+    refused = FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Nahida")
+    target, bus, _ = _target([], shutdown=done_step())
+    for _ in range(3):
+        bus.failures = [refused]
+        target.execute(RestartSessionsRequest())
+
+    # Act: a new restart of the same Agent, refused once, must still wait for its next tick.
+    target._stop.save(done_step())
+    bus.failures = [refused]
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert [step.agent_id for step in target._stop.read().sessions] == ["po"]

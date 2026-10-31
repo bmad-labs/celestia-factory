@@ -1,0 +1,3 @@
+records for po          : [('session.ended', 'signal-restart', False, '2026-10-31T21:18:46.029Z')]
+restart problem         : po did not restart after 3 launches: Another live session is named Nahida. It has no session now.
+relaunch refusals       : 3

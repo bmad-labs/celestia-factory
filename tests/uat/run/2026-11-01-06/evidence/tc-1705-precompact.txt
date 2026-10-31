@@ -1,0 +1,4 @@
+hook command        : /tmp/cfuat-17/home/bin/celestia-hook pre-compact  (deployed runtime)
+input               : {"session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", "hook_event_name": "PreCompact", "trigger": "auto"}
+stdout/exit         : exit=0
+counts after        : po compactions 2, compactions_unplanned 1 (the second report is the TC-1.17-04 one)

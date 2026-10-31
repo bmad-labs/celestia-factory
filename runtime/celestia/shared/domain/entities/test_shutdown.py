@@ -2,7 +2,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
+from celestia.shared.domain.entities.shutdown import (
+    Relaunch,
+    SessionShutdown,
+    Shutdown,
+    ShutdownMode,
+    ShutdownPhase,
+)
+from celestia.shared.domain.enums.role import Role
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 LATER = NOW.replace(second=30)
@@ -101,3 +108,61 @@ def test_should_add_the_step_when_the_agent_was_not_listed_yet():
 
     # Assert
     assert [step.agent_id for step in result.sessions] == ["review-lead"]
+
+
+def test_should_keep_the_mode_and_the_restart_step_when_a_restart_record_round_trips():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(
+            _step(
+                end_reason="runtime-update",
+                relaunch=Relaunch(Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"),
+            ),
+        ),
+    )
+
+    # Act
+    result = Shutdown.from_document(shutdown.to_document())
+
+    # Assert
+    assert result == shutdown
+    assert (result.mode, result.session("po").end_reason, result.session("po").relaunch) == (
+        ShutdownMode.RESTART,
+        "runtime-update",
+        Relaunch(Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"),
+    )
+
+
+def test_should_read_a_stop_record_when_it_was_written_before_the_restart_mode():
+    # Arrange
+    document = {
+        "stopping": True,
+        "started_at": "2026-11-02T09:00:00Z",
+        "sessions": [{"agent_id": "po", "phase": "notice", "noticed_at": "2026-11-02T09:00:00Z"}],
+    }
+
+    # Act
+    result = Shutdown.from_document(document)
+
+    # Assert
+    assert (result.mode, result.session("po").end_reason, result.session("po").relaunch) == (
+        ShutdownMode.STOP,
+        "stop",
+        None,
+    )
+
+
+def test_should_drop_one_step_and_keep_the_rest_when_a_relaunched_session_leaves_the_record():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True, started_at=NOW, sessions=(_step(), _step("architect")), mode=ShutdownMode.RESTART
+    )
+
+    # Act
+    result = shutdown.without_session("po")
+
+    # Assert
+    assert [step.agent_id for step in result.sessions] == ["architect"]

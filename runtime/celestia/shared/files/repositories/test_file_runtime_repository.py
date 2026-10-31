@@ -1,0 +1,139 @@
+import io
+import json
+import os
+import stat
+import tarfile
+from datetime import UTC, datetime
+
+import pytest
+
+from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
+from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+SHA = "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978"
+FILES = {"celestia/apps/cli_app.py": "print('cli')\n", "config/factory.toml": "key = 1\n"}
+
+
+def _archive(path, files=None):
+    """The tar `git archive` writes: every file under the tree, no folder entry of its own."""
+    with tarfile.open(path, mode="w") as tar:
+        for name, text in (files or FILES).items():
+            content = text.encode("utf-8")
+            info = tarfile.TarInfo(name)
+            info.size = len(content)
+            info.mode = 0o644
+            tar.addfile(info, io.BytesIO(content))
+
+
+def _repository(tmp_path, now=lambda: NOW):
+    return FileRuntimeRepository(
+        tmp_path / "runtime", tmp_path / "registry" / "runtime.json", PosixFilePermissionsApi(), now
+    )
+
+
+def _write_archive(tmp_path, files=None):
+    def export(path):
+        _archive(path, files)
+
+    return export
+
+
+def test_should_copy_the_tree_read_only_and_record_its_sha_and_digest_when_it_installs(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+
+    # Act
+    deployed = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+
+    # Assert
+    assert (deployed.sha, deployed.root) == (SHA, tmp_path / "runtime" / SHA)
+    assert sorted(path.as_posix() for path in deployed.root.rglob("*") if path.is_file()) == [
+        (tmp_path / "runtime" / SHA / "celestia/apps/cli_app.py").as_posix(),
+        (tmp_path / "runtime" / SHA / "config/factory.toml").as_posix(),
+    ]
+    for path in deployed.root.rglob("*"):
+        assert not path.lstat().st_mode & 0o222, f"{path} kept a write bit"
+    assert json.loads((tmp_path / "registry/runtime.json").read_text()) == {
+        "sha": SHA,
+        "digest": deployed.digest,
+        "deployed_at": "2026-11-02T09:00:00Z",
+    }
+    assert target.deployed() == deployed
+    assert target.digest(SHA) == deployed.digest
+
+
+def test_should_refuse_the_copy_and_keep_the_previous_deploy_when_the_check_raises(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    first = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+
+    def refuse(folder):
+        raise FactoryError(ErrorCode.CONFIG_INVALID, "config/factory.toml: key is missing")
+
+    # Act
+    act = lambda: target.install("f" * 40, _write_archive(tmp_path), refuse)
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert target.deployed() == first
+    assert not (tmp_path / "runtime" / ("f" * 40)).exists()
+    assert [path.name for path in (tmp_path / "runtime").iterdir()] == [SHA]
+
+
+def test_should_replace_the_tree_when_the_same_sha_installs_again(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    first = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+    os.chmod(first.root, 0o755)
+    (first.root / "config/factory.toml").chmod(0o644)
+    (first.root / "config/factory.toml").write_text("key = 2\n")
+
+    # Act
+    second = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+
+    # Assert
+    assert second.digest == first.digest
+    assert (second.root / "config/factory.toml").read_text() == "key = 1\n"
+    assert stat.S_IMODE((second.root / "config/factory.toml").stat().st_mode) == 0o444
+
+
+def test_should_answer_no_deploy_when_the_record_is_missing_or_does_not_read(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    (tmp_path / "registry").mkdir()
+
+    # Act
+    missing = target.deployed()
+    (tmp_path / "registry/runtime.json").write_text("[]")
+    unreadable = target.deployed()
+
+    # Assert
+    assert (missing, unreadable) == (None, None)
+
+
+def test_should_answer_no_digest_when_the_tree_of_the_record_is_gone(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    deployed = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+    os.chmod(deployed.root, 0o755)
+    (deployed.root / "config").chmod(0o755)
+
+    # Act
+    act = lambda: _remove(deployed.root)
+
+    # Assert
+    act()
+    assert target.digest(SHA) is None
+
+
+def _remove(folder):
+    """Remove a read-only tree the way the runner would, folder by folder."""
+    for directory, _, _ in os.walk(folder):
+        os.chmod(directory, 0o755)
+    import shutil
+
+    shutil.rmtree(folder)

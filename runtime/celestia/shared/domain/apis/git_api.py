@@ -31,6 +31,14 @@ class GitApi(Protocol):
         """The commit a ref points to, or None when the ref does not exist."""
         ...
 
+    def tree_sha(self, path: Path, spec: str) -> str | None:
+        """The SHA of the tree `spec` names, such as `origin/main:.factory-runtime`; None when absent."""
+        ...
+
+    def archive(self, path: Path, spec: str, output: Path) -> None:
+        """Write the tree `spec` names to `output` as a tar file, without a checkout."""
+        ...
+
     def create_root_branch(self, path: Path, branch: str, message: str, author: AppIdentity) -> None:
         """A new branch whose one commit has no parent and an empty tree."""
         ...

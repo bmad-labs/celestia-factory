@@ -15,3 +15,7 @@ class ProcessApi(Protocol):
     def children(self, pid: int) -> list[int]:
         """The direct children of `pid`; empty when it runs none or is gone."""
         ...
+
+    def rss_mb(self, pid: int) -> int | None:
+        """The resident memory of `pid` in whole megabytes, or None when the process is gone."""
+        ...

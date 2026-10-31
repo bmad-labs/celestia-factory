@@ -24,6 +24,7 @@ GOOD = {
         "CwdChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook cwd-changed"}]}],
         "PreToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-tool-use"}]}],
         "FileChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook file-changed"}]}],
+        "PreCompact": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-compact"}]}],
     },
 }
 EVERY_HOOK = [
@@ -31,6 +32,7 @@ EVERY_HOOK = [
     "hooks.CwdChanged must run a command that names celestia-hook cwd-changed",
     "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
     "hooks.FileChanged must run a command that names celestia-hook file-changed",
+    "hooks.PreCompact must run a command that names celestia-hook pre-compact",
 ]
 
 
@@ -203,6 +205,17 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
                         "command": f"{HOME}/bin/celestia-hook file-changed",
                         "asyncRewake": True,
                         "timeout": 30,
+                    }
+                ]
+            }
+        ],
+        "PreCompact": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{HOME}/bin/celestia-hook pre-compact",
+                        "timeout": 5,
                     }
                 ]
             }

@@ -1,11 +1,31 @@
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from typing import Any
 
 from celestia.shared.domain.enums.role import Role
 
 _LAB_MEMBER_ID = re.compile(r"lab-([1-9]\d*)-(dev|validator)")
 _LAB_MEMBER_TITLES = {"dev": "Dev Agent", "validator": "App Validator"}
+# What a registry entry's Profile may hold; a value of another type is not read (06-data-modeling).
+_FIELD_KINDS: Mapping[str, tuple[type, ...]] = {
+    "model": (str,),
+    "effort": (str,),
+    "autocompact_window": (int,),
+    "active_compact_at": (int, float),
+    "active_compact_idle_min": (int,),
+    "active_compact_idle_min_tokens": (int,),
+    "late_checkpoint_at": (int, float),
+    "checkpoint_wait_min": (int,),
+    "max_compactions": (int,),
+    "max_rss_mb": (int,),
+    "max_age_hours": (int,),
+}
+
+
+def _is_kind(value: object, kinds: tuple[type, ...]) -> bool:
+    """`bool` is an `int` in Python and never a counted number here."""
+    return isinstance(value, kinds) and not isinstance(value, bool)
 
 
 @dataclass(frozen=True)
@@ -43,6 +63,33 @@ class Profile:
     max_compactions: int
     max_rss_mb: int
     max_age_hours: int | None = None
+
+    def to_document(self) -> dict[str, Any]:
+        """The launch Profile a registry entry keeps, which the next launch replaces (AD-1)."""
+        document = asdict(self)
+        if self.max_age_hours is None:
+            del document["max_age_hours"]
+        return document
+
+    @classmethod
+    def from_document(cls, document: Any) -> Profile | None:
+        """The Profile a registry entry holds; None when the document misses a field or mistypes one.
+
+        Unknown fields are ignored, as every record reader ignores them; a value of the wrong type is not
+        read, because the restart limits compare numbers.
+        """
+        if not isinstance(document, Mapping):
+            return None
+        fields = cls.__dataclass_fields__
+        values = {field: document[field] for field in fields if field in document}
+        if not set(fields) - {"max_age_hours"} <= set(values):
+            return None
+        if not all(_is_kind(values[field], kind) for field, kind in _FIELD_KINDS.items() if field in values):
+            return None
+        try:
+            return cls(**values)
+        except TypeError:
+            return None
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,5 @@
+main's bad runtime : c9369875130c8a00326ae2c19ba55b0d7237fb7c
+record unchanged   : yes
+deployed trees     : 111e3e783cf8a2c81426d5727f1552bbf450f989 474cb8ea728c85e356377ad3828a595b22bcb135 
+health problems    : ['runtime', 'restart']
+runtime problem    : main's runtime c9369875 did not deploy in 3 loops: CF604 factory.toml: required settings are empty: budget_usd_per_day. The Agents keep the runtime they run.

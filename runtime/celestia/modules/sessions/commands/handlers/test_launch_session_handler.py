@@ -1,5 +1,6 @@
 import json
 import stat
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -13,13 +14,13 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.domain.entities.fakes import SHA, make_session
+from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
 from celestia.shared.files.repositories.file_session_env_repository import FileSessionEnvRepository
-from celestia.shared.files.repositories.file_settings_repository import FileSettingsRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
@@ -29,10 +30,12 @@ from celestia.shared.files.repositories.user_claude_settings_repository import (
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
-TEMPLATES = Path(__file__).resolve().parents[5] / "settings"
+RUNTIME = Path(__file__).resolve().parents[5]
+TEMPLATES = RUNTIME / "settings"
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
-FACTORY_EXEC = ["/py", "/rt/factory_exec.py"]
+FACTORY_EXEC = [sys.executable, str(RUNTIME / "celestia" / "apps" / "factory_exec.py")]
+DEPLOY = RuntimeDeploy(SHA, "d" * 64, NOW, RUNTIME)
 PROMPT = "Load the factory-po skill and follow its boot read order."
 LOGIN = {"PATH": "/opt/homebrew/bin:/usr/bin", "GITHUB_TOKEN": "secret", "LANG": "C"}
 
@@ -54,20 +57,23 @@ class Launcher:
             self.home.factory_root, FileWriteJournal(self.home.write_journal), JsonschemaValidator()
         )
         self.user_skills = tmp_path / "user" / ".claude" / "skills"
+        deploy = (
+            RuntimeDeploy(SHA, DEPLOY.digest, NOW, template_folder.parent)
+            if template_folder != TEMPLATES
+            else DEPLOY
+        )
         self.target = LaunchSessionHandler(
             FakeConfig(config),
             ClaudeCliProcessApi(tmp_path / "tools", self.home.claude_config, self.run, own_environment={}),
             TmuxCliApi(lambda: "", self.run),
             FakeLoginEnv(),
             FakeLocks(held),
-            FileSettingsRepository(template_folder, self.home.settings),
             FileSessionEnvRepository(self.home.session_env),
             FileClaudeConfigRepository(self.home.claude_config, self.user_skills),
             self.registry,
             self.records,
             self.home,
-            FACTORY_EXEC,
-            lambda: SHA,
+            lambda: deploy,
             UserClaudeSettingsRepository(tmp_path / "user" / ".claude" / "settings.json"),
             now=lambda: NOW,
             new_session_id=lambda: SESSION,
@@ -157,7 +163,16 @@ def test_should_open_the_window_register_the_pane_pid_and_record_the_start_when_
     assert environment["PATH"] == f"{home.bin}:/opt/homebrew/bin:/usr/bin"
     assert "GITHUB_TOKEN" not in environment
     assert launcher.registry.sessions() == [
-        make_session("po", Role.PO, SESSION, 48211, display_name="Nahida", window_id="@3", marker="n-1")
+        make_session(
+            "po",
+            Role.PO,
+            SESSION,
+            48211,
+            display_name="Nahida",
+            window_id="@3",
+            marker="n-1",
+            profile=config.profiles[Role.PO],
+        )
     ]
     [record] = launcher.records.tail("agents/po/sessions.jsonl", 5)
     assert record.request_id == f"runner:session:{SESSION}:start"
@@ -278,8 +293,8 @@ def test_should_refuse_with_cf608_naming_the_pin_when_the_template_allows_bypass
     tmp_path, config
 ):
     # Arrange
-    templates = tmp_path / "templates"
-    templates.mkdir()
+    templates = tmp_path / "templates" / "settings"
+    templates.mkdir(parents=True)
     template = json.loads((TEMPLATES / "po.json").read_text())
     template["permissions"]["defaultMode"] = "bypassPermissions"
     (templates / "po.json").write_text(json.dumps(template))

@@ -77,6 +77,17 @@
           }
         ]
       }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{home}}/bin/celestia-hook pre-compact",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

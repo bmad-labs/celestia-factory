@@ -26,6 +26,7 @@ from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAN
 from celestia.modules.control.commands.handlers.pause_factory_handler import PauseFactoryHandler
 from celestia.modules.control.commands.handlers.resume_factory_handler import ResumeFactoryHandler
 from celestia.modules.control.control_controller import ControlController
+from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
 from celestia.modules.control.usecases.pause_factory_usecase import PauseFactoryUseCase
 from celestia.modules.control.usecases.resume_factory_usecase import ResumeFactoryUseCase
@@ -55,6 +56,7 @@ from celestia.modules.sessions.commands.handlers.wake_agent_handler import WakeA
 from celestia.modules.sessions.sessions_controller import SessionsController
 from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
+from celestia.modules.sessions.usecases.count_compaction_usecase import CountCompactionUseCase
 from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RefreshSessionStatusUseCase,
@@ -62,6 +64,8 @@ from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
 from celestia.modules.sessions.usecases.register_session_start_usecase import (
     RegisterSessionStartUseCase,
 )
+from celestia.modules.sessions.usecases.relaunch import RelaunchSession
+from celestia.modules.sessions.usecases.restart_on_signal_usecase import RestartOnSignalUseCase
 from celestia.modules.talk import talk_module
 from celestia.modules.talk.talk_controller import TalkController
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
@@ -92,13 +96,13 @@ from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.process_tree_api import ProcessTreeApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
-from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH
 from celestia.shared.domain.constants.timings import (
     APP_TOKEN_RENEWAL_INTERVAL,
     RUNNER_LOOP_INTERVAL,
     RUNNER_TICK_INTERVAL,
 )
 from celestia.shared.domain.entities.config import Config
+from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.write_journal import WriteJournal
@@ -108,16 +112,11 @@ from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, Fac
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
-from celestia.shared.files.repositories.file_cli_shim_repository import (
-    HOOK_SHIM,
-    STATUSLINE_SHIM,
-    FileCliShimRepository,
-)
 from celestia.shared.files.repositories.file_doorbell import FileDoorbell
-from celestia.shared.files.repositories.file_guard_shim_repository import FileGuardShimRepository
 from celestia.shared.files.repositories.file_meter_repository import FileMeterRepository
+from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository
+from celestia.shared.files.repositories.file_runtime_shims_repository import FileRuntimeShimsRepository
 from celestia.shared.files.repositories.file_session_env_repository import FileSessionEnvRepository
-from celestia.shared.files.repositories.file_settings_repository import FileSettingsRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_meter_state_repository import (
@@ -234,7 +233,6 @@ def build_runner(
     socket = home.socket
     home = FactoryHome(home.root.absolute())
     uv = shutil.which("uv") or "uv"
-    _install_hook_shims(home, uv)
     # One worker thread runs every controller call, from the socket and from the timers: the stores
     # keep in-memory indexes and are not thread-safe, and a state commit must see no write mid-way.
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="runner-worker")
@@ -256,6 +254,19 @@ def build_runner(
     )
     config_repository = TomlConfigRepository(config_directory, JsonschemaValidator())
     app_token = AppTokenOnFirstUse(config_repository, outside.app_token)
+    runtime = FileRuntimeRepository(home.runtime, home.runtime_record, PosixFilePermissionsApi())
+    shims = FileRuntimeShimsRepository(home.bin, home.root.parent / "bin", uv)
+    deployed = runtime.deployed()
+    _install_shims(shims, deployed.root if deployed is not None else RUNTIME)
+    deploy = DeployRuntimeUseCase(
+        outside.git,
+        app_token,
+        runtime,
+        shims,
+        health,
+        home.gate,
+        lambda folder: TomlConfigRepository(folder / "config", JsonschemaValidator()).load(),
+    )
     # The timers hold these lists, so entries added after the runner started run from their next tick.
     entries: dict[str, list[TimerEntry]] = {"tick": [], "loop": [], "token": []}
 
@@ -281,7 +292,17 @@ def build_runner(
     pause = PauseFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health)
     resume = ResumeFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health)
     handlers = _command_handlers(
-        home, repo, outside, app_token, config_repository, sessions, records, snapshots, pause, resume
+        home,
+        repo,
+        outside,
+        app_token,
+        config_repository,
+        sessions,
+        records,
+        snapshots,
+        pause,
+        resume,
+        runtime,
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -301,12 +322,24 @@ def build_runner(
     )
     recover_after_sleep = RecoverAfterSleepUseCase(outside.clock(records), records)
     advance_stop = AdvanceStopUseCase(stop, sessions.registry, records, outside.process, outside.tmux)
+    restart_on_signal = RestartOnSignalUseCase(
+        sessions.registry,
+        stop,
+        runtime,
+        outside.process,
+        RelaunchSession(bus, home, sessions.claude_config),
+        records,
+        bus,
+        health,
+    )
     sessions_controller = SessionsController(
         RegisterSessionStartUseCase(sessions.registry),
         refresh_status,
         recover_after_sleep,
         advance_stop,
         ConfirmFinalSaveUseCase(stop),
+        CountCompactionUseCase(sessions.registry),
+        restart_on_signal,
     )
     for timer, named in sessions_module.timer_entries(sessions_controller).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -328,7 +361,7 @@ def build_runner(
         snapshots,
         stop,
         records,
-        uv,
+        deploy,
         pause,
         resume,
     )
@@ -388,13 +421,14 @@ def _command_handlers(
     snapshots: JsonSnapshotRepository,
     pause: PauseFactoryUseCase,
     resume: ResumeFactoryUseCase,
+    runtime: FileRuntimeRepository,
 ) -> list[
     SyncStagingHandler | LaunchSessionHandler | WakeAgentHandler | PauseFactoryHandler | ResumeFactoryHandler
 ]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     built = {
         SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate),
-        LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, records),
+        LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, records, runtime),
         WakeAgentHandler: WakeAgentHandler(
             config,
             outside.claude,
@@ -424,13 +458,14 @@ def _launch_session_handler(
     config: ConfigRepository,
     sessions: _SessionStores,
     records: RecordRepository,
+    runtime: FileRuntimeRepository,
 ) -> LaunchSessionHandler:
-    def runtime_sha() -> str:
-        """Until the locked deploy exists, sessions run the runtime of `main` as the start fetched it."""
-        sha = outside.git.ref_sha(home.work, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
-        if sha is None:
-            raise FactoryError(ErrorCode.UNKNOWN, f"{home.work} has no {REMOTE_MAIN_BRANCH}")
-        return sha
+    def deploy() -> RuntimeDeploy:
+        """The locked deploy of `main`; a launch without one is a runner that could not deploy."""
+        deployed = runtime.deployed()
+        if deployed is None:
+            raise FactoryError(ErrorCode.UNKNOWN, "no runtime is deployed; run `celestia start`")
+        return deployed
 
     return LaunchSessionHandler(
         config,
@@ -438,14 +473,12 @@ def _launch_session_handler(
         outside.tmux,
         outside.login_env,
         sessions.locks,
-        FileSettingsRepository(RUNTIME / "settings", home.settings),
         FileSessionEnvRepository(home.session_env),
         sessions.claude_config,
         sessions.registry,
         records,
         home,
-        [sys.executable, str(RUNTIME / "celestia" / "apps" / "factory_exec.py")],
-        runtime_sha,
+        deploy,
         UserClaudeSettingsRepository(Path.home() / ".claude" / "settings.json"),
     )
 
@@ -462,7 +495,7 @@ def _control_controller(
     snapshots: JsonSnapshotRepository,
     stop: JsonStopRepository,
     records: RecordRepository,
-    uv: str,
+    deploy: DeployRuntimeUseCase,
     pause: PauseFactoryUseCase,
     resume: ResumeFactoryUseCase,
 ) -> ControlController:
@@ -480,13 +513,7 @@ def _control_controller(
         sessions.registry,
         sessions.locks,
         sessions.claude_config,
-        FileCliShimRepository(home.bin, uv, RUNTIME / "celestia" / "apps" / "cli_app.py"),
-        FileCliShimRepository(
-            home.bin,
-            uv,
-            RUNTIME / "celestia" / "apps" / "statusline_app.py",
-            STATUSLINE_SHIM,
-        ),
+        deploy,
         outside.power,
         stop,
     )
@@ -499,6 +526,7 @@ def _control_controller(
         resume,
         StopFactoryUseCase(stop, sessions.registry, records, bus, health),
         SetHoldUseCase(snapshots, sessions.registry, config, health),
+        deploy,
     )
 
 
@@ -552,14 +580,12 @@ def _drain_spool(home: FactoryHome, observing: ObservingController) -> None:
         logger.info("replayed %d hook report(s) from the spool", len(drained.ids))
 
 
-def _install_hook_shims(home: FactoryHome, uv: str) -> None:
-    """`bin/celestia-hook` for the Role hooks, and the project guard shared by every repo."""
-    hook_app = RUNTIME / "celestia" / "apps" / "hook_app.py"
+def _install_shims(shims: FileRuntimeShimsRepository, runtime_root: Path) -> None:
+    """The four commands of one runtime; a failed write leaves the previous shims and the guards off."""
     try:
-        FileCliShimRepository(home.bin, uv, hook_app, HOOK_SHIM).install()
-        FileGuardShimRepository(home.root.parent / "bin", uv, hook_app).install()
+        shims.install(runtime_root)
     except (FactoryError, OSError) as error:
-        logger.warning("the hook shims were not written; the guards stay off: %r", error)
+        logger.warning("the runtime shims were not written; the guards stay off: %r", error)
 
 
 def _publishing_controller(

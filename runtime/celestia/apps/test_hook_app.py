@@ -419,3 +419,27 @@ def test_should_answer_the_session_refusal_when_the_input_has_no_session_id(home
         "continue": False,
         "stopReason": "CF207 This process is not inside a session the Factory runner started",
     }
+
+
+def test_should_report_the_compaction_and_stay_silent_when_the_pre_compact_fires(home):
+    # Arrange
+    hook_input = {"session_id": SESSION, "hook_event_name": "PreCompact", "trigger": "manual"}
+
+    # Act
+    exit_code, stdout, calls = _main("pre-compact", hook_input, home)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")
+    [(method, params)] = [(call["method"], call["params"]) for call in calls]
+    assert (method, params) == ("hook.pre-compact", {"session_id": SESSION, "trigger": "manual"})
+
+
+def test_should_stay_silent_when_the_runner_is_down_for_a_compaction(home):
+    # Arrange
+    hook_input = {"session_id": SESSION, "hook_event_name": "PreCompact", "trigger": "auto"}
+
+    # Act
+    exit_code, stdout, _ = _main("pre-compact", hook_input, home, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")

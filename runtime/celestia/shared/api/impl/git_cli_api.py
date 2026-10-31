@@ -81,6 +81,13 @@ class GitCliApi:
         completed = self._call(path, ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"])
         return completed.stdout.strip() if completed.returncode == 0 else None
 
+    def tree_sha(self, path: Path, spec: str) -> str | None:
+        completed = self._call(path, ["rev-parse", "--verify", "--quiet", spec])
+        return completed.stdout.strip() if completed.returncode == 0 else None
+
+    def archive(self, path: Path, spec: str, output: Path) -> None:
+        self._local(path, ["archive", "--format=tar", f"--output={output}", spec])
+
     def create_root_branch(self, path: Path, branch: str, message: str, author: AppIdentity) -> None:
         empty_tree = self._local(path, ["mktree"], input_text="")
         commit = self._local(path, ["commit-tree", empty_tree, "-m", message], config=_author(author))

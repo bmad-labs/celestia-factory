@@ -50,6 +50,16 @@ class FactoryHome:
         return self.registry / "meter.json"
 
     @property
+    def runtime(self) -> Path:
+        """`runtime/`: one read-only deploy of `.factory-runtime/` per `main` SHA (AD-9)."""
+        return self.root / "runtime"
+
+    @property
+    def runtime_record(self) -> Path:
+        """`registry/runtime.json`: the SHA of the deploy sessions run from, and its content digest."""
+        return self.registry / "runtime.json"
+
+    @property
     def meter(self) -> Path:
         """`meter/`: one reading file per session, written by the status line (AD-13)."""
         return self.root / "meter"

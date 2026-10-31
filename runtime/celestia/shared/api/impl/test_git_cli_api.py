@@ -1,11 +1,12 @@
 import base64
 import subprocess
+import tarfile
 from pathlib import Path
 
 import pytest
 
 from celestia.shared.api.impl.git_cli_api import ISOLATED_ENVIRONMENT, GitCliApi
-from celestia.shared.api.impl.git_test_repos import make_origin, run_git
+from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.utils.error_codes import ErrorCode
@@ -391,3 +392,26 @@ def test_should_clone_from_the_local_repo_and_point_origin_at_github_when_clonin
     assert target.ref_sha(tmp_path / "work", "refs/remotes/origin/main") == target.ref_sha(
         gate, "refs/heads/main"
     )
+
+
+def test_should_name_the_tree_of_a_folder_and_archive_it_when_main_holds_a_runtime(tmp_path, origin):
+    # Arrange
+    scratch = tmp_path / "scratch"
+    runtime_sha = push_change(origin, "main", ".factory-runtime/VERSION", "6.5.0\n", scratch)
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+
+    # Act
+    tree = target.tree_sha(gate, "refs/remotes/origin/main:.factory-runtime")
+    archive = tmp_path / "runtime.tar"
+    target.archive(gate, tree, archive)
+
+    # Assert
+    assert tree is not None and len(tree) == 40
+    assert tree == run_git("rev-parse", f"{runtime_sha}:.factory-runtime", cwd=gate).strip()
+    with tarfile.open(archive) as tar:
+        assert tar.getnames() == ["VERSION"]
+    assert target.tree_sha(gate, "refs/remotes/origin/main:.nowhere") is None
+    assert target.tree_sha(gate, "refs/remotes/origin/nowhere:.factory-runtime") is None

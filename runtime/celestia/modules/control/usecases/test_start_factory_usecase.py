@@ -10,8 +10,8 @@ from celestia.modules.control.usecases.fakes import (
     FakeBus,
     FakeClaude,
     FakeClaudeConfig,
-    FakeCliShim,
     FakeConfig,
+    FakeDeployRuntime,
     FakeLocks,
     FakePermissions,
     FakePower,
@@ -66,8 +66,7 @@ def _target(
     registry=None,
     locks=None,
     claude_config=None,
-    cli_shim=None,
-    statusline_shim=None,
+    deploy=None,
     power=None,
     stops=None,
 ):
@@ -85,8 +84,7 @@ def _target(
         registry or FakeRegistry(),
         locks or FakeLocks(),
         claude_config or FakeClaudeConfig(),
-        cli_shim or FakeCliShim(),
-        statusline_shim or FakeCliShim(),
+        deploy or FakeDeployRuntime(),
         power or FakePower(),
         stops or FakeStops(),
     )
@@ -312,8 +310,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         FakeRegistry(),
         FakeLocks(),
         FakeClaudeConfig(),
-        FakeCliShim(),
-        FakeCliShim(),
+        FakeDeployRuntime(),
         FakePower(),
         FakeStops(),
     )
@@ -397,8 +394,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
     )
     mock_bus = FakeBus()
     mock_claude_config = FakeClaudeConfig(transcripts={"s-architect"})
-    mock_cli_shim = FakeCliShim()
-    mock_statusline_shim = FakeCliShim()
+    deploy = FakeDeployRuntime()
     target = _target(
         config,
         claude=claude,
@@ -406,8 +402,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
         registry=registry,
         locks=FakeLocks({"s-dm"}),
         claude_config=mock_claude_config,
-        cli_shim=mock_cli_shim,
-        statusline_shim=mock_statusline_shim,
+        deploy=deploy,
     )
 
     # Act
@@ -425,8 +420,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
         in result.summary
     )
     assert mock_claude_config.trusted == [[WORK / role for role in ROLES]]
-    assert mock_cli_shim.installed == 1
-    assert mock_statusline_shim.installed == 1
+    assert deploy.started == 1
 
 
 def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(config):

@@ -3,12 +3,26 @@ import stat
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from celestia.shared.domain.entities.config import Profile
 from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 
 NOW = datetime(2026, 11, 2, 9, 12, tzinfo=UTC)
+PROFILE = Profile(
+    model="claude-sonnet-5-5",
+    effort="high",
+    autocompact_window=500000,
+    active_compact_at=0.7,
+    active_compact_idle_min=40,
+    active_compact_idle_min_tokens=100000,
+    late_checkpoint_at=0.9,
+    checkpoint_wait_min=10,
+    max_compactions=3,
+    max_rss_mb=6144,
+    max_age_hours=168,
+)
 ENTRY = {
     "agent_id": "lab-1-dev",
     "role": "dev",
@@ -172,3 +186,43 @@ def test_should_write_no_session_when_removing_the_only_agent(tmp_path):
 
     # Assert
     assert json.loads(sessions_file.read_text())["sessions"] == []
+
+
+def test_should_write_and_read_the_launch_profile_when_the_entry_holds_one(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "registry" / "sessions.json"
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+    launched = replace(SESSION, profile=PROFILE)
+
+    # Act
+    target.save(launched)
+
+    # Assert
+    [entry] = json.loads(sessions_file.read_text())["sessions"]
+    assert entry["profile"] == PROFILE.to_document()
+    assert target.sessions() == [launched]
+
+
+def test_should_keep_the_profile_key_absent_when_a_session_has_none(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "registry" / "sessions.json"
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+
+    # Act
+    target.save(SESSION)
+
+    # Assert
+    assert "profile" not in json.loads(sessions_file.read_text())["sessions"][0]
+
+
+def test_should_read_a_session_without_a_profile_when_the_entry_is_from_before_story_1_17(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "sessions.json"
+    sessions_file.write_text(json.dumps({"sessions": [ENTRY]}))
+    target = JsonRegistryRepository(sessions_file)
+
+    # Act
+    [entry] = target.sessions()
+
+    # Assert
+    assert entry.profile is None

@@ -78,3 +78,25 @@ def test_should_ignore_a_pid_that_already_exited_when_a_signal_runs(signal_name)
 
     # Assert
     assert act() is None
+
+
+def test_should_answer_whole_megabytes_when_ps_prints_the_rss_in_kilobytes():
+    # Arrange
+    target = PosixProcessApi(FakeRun(lambda argv: (0, " 6291456\n", "")))
+
+    # Act
+    result = target.rss_mb(48211)
+
+    # Assert
+    assert result == 6144
+
+
+def test_should_answer_nothing_when_the_pid_is_gone():
+    # Arrange
+    target = PosixProcessApi(FakeRun(lambda argv: (1, "", "ps: 48211: No such process")))
+
+    # Act
+    result = target.rss_mb(48211)
+
+    # Assert
+    assert result is None

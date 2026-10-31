@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from celestia.shared.domain.entities.config import Profile
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
@@ -74,6 +75,7 @@ def _session(entry: dict) -> Session:
         compactions=_integer(entry["compactions"]),
         compactions_unplanned=_integer(entry["compactions_unplanned"]),
         messaging_socket=_socket(entry.get("messaging_socket")),
+        profile=Profile.from_document(entry.get("profile")),
     )
 
 
@@ -94,6 +96,8 @@ def _entry(session: Session) -> dict[str, Any]:
     }
     if session.messaging_socket is not None:
         entry["messaging_socket"] = session.messaging_socket
+    if session.profile is not None:
+        entry["profile"] = session.profile.to_document()
     return entry
 
 

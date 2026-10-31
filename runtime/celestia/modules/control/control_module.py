@@ -19,7 +19,12 @@ def rpc_methods(controller: ControlController) -> dict[str, Callable[[Caller, di
 
 def timer_entries(controller: ControlController) -> dict[str, dict[str, Callable[[], object]]]:
     """Entries per runner timer, each named `<module>.<timer>`."""
-    return {"loop": {"control.watch-power": controller.watch_power}}
+    return {
+        "loop": {
+            "control.watch-power": controller.watch_power,
+            "control.deploy-runtime": controller.deploy_runtime,
+        }
+    }
 
 
 # Read files only, so the transport may run them beside a long timer entry.

@@ -1,0 +1,21 @@
+profile on disk     : max_compactions = 9                           # AD-1 restart limit (R29)
+po launched with    : max_compactions 2, compactions 2
+architect launched  : max_compactions 9, compactions 2
+restart record      : {
+  "stopping": true,
+  "mode": "restart",
+  "started_at": "2026-10-31T21:15:07Z",
+  "sessions": [
+    {
+      "agent_id": "po",
+      "phase": "notice",
+      "noticed_at": "2026-10-31T21:15:07Z",
+      "end_reason": "signal-restart",
+      "relaunch": {
+        "role": "po",
+        "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+      }
+    }
+  ]
+}
+notice item         : {"id":"01a193d0-f40f-7366-9ded-3c2da42548b6","time":"2026-10-31T21:15:07.140Z","agent":"runner","kind":"inbox.item","request_id":"runner:notice:restart:6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5","to":"po","item":"notice","ref":"runtime/111e3e783cf8a2c81426d5727f1552bbf450f989","summary":"The Factory moves this session to the runtime merged on main. Save your work now, then run `celestia final-save`."}

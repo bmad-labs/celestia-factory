@@ -1,0 +1,5 @@
+tampered file before : 1 line file, mode -rw-r--r--
+tampered config      : 'tampered = true' appended, mode -rw-r--r--
+after the next loop  : 18 lines, mode -r--r--r--
+'tampered' lines left: 0
+redeploy log         : 2 deploys of 474cb8ea728c85e356377ad3828a595b22bcb135

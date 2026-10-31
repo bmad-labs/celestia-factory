@@ -708,7 +708,7 @@ So that a half-changed Factory never runs and long sessions do not slow down.
 **Then** it deploys a read-only copy to `~/.celestia/<repo>/runtime/<sha>/`, renders settings from it, and restarts every session at its next safe point with `end_reason: runtime-update`
 
 **Given** the runtime hash differs from the deployed SHA in a loop
-**Then** the runner records a guard alert and redeploys from `main`
+**Then** the runner records health problem `runtime` and redeploys from `main`
 
 **Given** a session passes its Profile `max_compactions`, `max_rss_mb` or `max_age_hours`
 **Then** it is restarted at a safe point (`signal-restart`) through the normal shutdown order
