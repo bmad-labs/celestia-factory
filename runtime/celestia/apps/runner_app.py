@@ -101,6 +101,9 @@ from celestia.shared.files.repositories.json_registry_repository import JsonRegi
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.rejected_change_file_repository import RejectedChangeFileRepository
+from celestia.shared.files.repositories.user_claude_settings_repository import (
+    UserClaudeSettingsRepository,
+)
 from celestia.shared.transports.rpc.rpc_server import RpcServer, RunnerAlreadyRunningError
 from celestia.shared.transports.timers.timers import TIMER_PROBLEM_PREFIX, Timer, TimerEntry
 from celestia.utils.error_codes import ErrorCode
@@ -361,6 +364,7 @@ def _launch_session_handler(
         home,
         [sys.executable, str(RUNTIME / "celestia" / "apps" / "factory_exec.py")],
         runtime_sha,
+        UserClaudeSettingsRepository(Path.home() / ".claude" / "settings.json"),
     )
 
 

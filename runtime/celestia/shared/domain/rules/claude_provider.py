@@ -1,0 +1,69 @@
+"""The User's own Claude Code provider settings, inherited by every Agent.
+
+A User who signs in to Claude Code with an account needs nothing here: the sessions use the config
+folder's own login. A User who points Claude Code at another endpoint (a local proxy, for example)
+keeps that endpoint in `~/.claude/settings.json`. The Agents get the same endpoint and model names,
+and the key is fetched at request time instead of being copied into a Factory file (AD-15).
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+BASE_URL = "ANTHROPIC_BASE_URL"
+# First one found wins; Claude Code sends either as the key.
+KEY_NAMES = ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY")
+# Family name in a Profile's model, and the User setting that names the model behind it.
+FAMILIES = (
+    ("opus", "ANTHROPIC_DEFAULT_OPUS_MODEL"),
+    ("sonnet", "ANTHROPIC_DEFAULT_SONNET_MODEL"),
+    ("haiku", "ANTHROPIC_DEFAULT_HAIKU_MODEL"),
+)
+
+
+@dataclass(frozen=True)
+class ClaudeProvider:
+    """What the Agents inherit from the User's Claude Code settings."""
+
+    base_url: str | None = None
+    key_name: str | None = None
+    models: Mapping[str, str] = field(default_factory=dict)
+
+    @classmethod
+    def from_settings(cls, document: Mapping[str, Any] | None) -> ClaudeProvider:
+        """The provider block of one `settings.json`; anything missing leaves the Agents on the login."""
+        environment = (document or {}).get("env")
+        if not isinstance(environment, Mapping):
+            return cls()
+        base_url = environment.get(BASE_URL)
+        key_name = next((name for name in KEY_NAMES if _text(environment.get(name))), None)
+        models = {
+            family: value
+            for family, name in FAMILIES
+            if isinstance(value := environment.get(name), str) and value
+        }
+        return cls(
+            base_url=base_url if isinstance(base_url, str) and base_url else None,
+            key_name=key_name,
+            models=models,
+        )
+
+    @property
+    def inherited(self) -> bool:
+        return self.base_url is not None or self.key_name is not None
+
+    def environment(self) -> dict[str, str]:
+        """The non-secret variables a rendered settings file carries."""
+        return {BASE_URL: self.base_url} if self.base_url is not None else {}
+
+    def model_for(self, model: str) -> str:
+        """The User's model behind a Profile's family, or the Profile's own id when it names none."""
+        lowered = model.lower()
+        for family, mapped in self.models.items():
+            if family in lowered:
+                return mapped
+        return model
+
+
+def _text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
