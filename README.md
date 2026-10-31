@@ -163,6 +163,7 @@ These versions are fixed in the [architecture spine](.ai-aftifacts/planning-arti
 - **Build plan** — [`epics.md`](.ai-aftifacts/planning-artifacts/epics.md): 7 epics and 72 stories for the MVP, each with Given/When/Then acceptance criteria that cite the PRD (`FR-n`) and the architecture (`AD-n`)
 - **Research** — [landscape of comparable systems](.ai-aftifacts/planning-artifacts/prds/prd-celestia-factory-2026-10-29/research-landscape.md), [architecture research](.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/research/) and its [backlog](.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/research-backlog.md)
 - **Engineering guides** — [`.knowledge-base/technical/`](.knowledge-base/technical/): Clean Architecture and the coding and testing standards the factory code follows
+- **Setup** — [GitHub App setup](docs/setup-github-app.md): create the Factory App, install it, put its key in the keychain, and fill the settings
 
 ## Contributing
 

@@ -1,0 +1,14 @@
+TC-1.4-01 run 2026-10-31-02 (attempt 2)
+
+[TC-1.4-01] evidence/tc-1-4-01.out verbatim:
+1 True True True po session.started
+exit=0
+
+[TC-1.4-01] written line verbatim:
+{"id":"01a192b2-bc20-76c6-b94e-6dc59dfb269c","time":"2026-10-31T16:02:29.536Z","agent":"po","kind":"session.started","request_id":"uat:session:01","agent_id":"po","session_id":"6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5","resumed":false,"display_name":"Nahida","cwd":"/tmp/uat/po","model":"claude-opus-5-5","effort":"high","autocompact_window":1000000,"runtime_sha":"b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978","transcript":"/tmp/uat/po/6f1c2d3e.jsonl"}
+
+[TC-1.4-01b] evidence/tc-1-4-01b.out verbatim:
+CF101 True
+exit=0
+
+[TC-1.4-01b] state-1-4-01b present: no

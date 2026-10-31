@@ -1,0 +1,168 @@
+# Celestia Factory — Manual Test Plan (UAT)
+
+## 1. Overview
+
+User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of an Epic 1 Story
+(1.1 to 1.12) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
+`celestia-hook` script, the real runner socket, and the Factory's private tmux server `-L celestia`.
+
+The suite exists so a Story is accepted on behaviour, not only on unit tests.
+
+## 2. Scope
+
+### In-Scope
+
+- The `celestia` CLI as an Agent calls it.
+- The hook scripts as Claude Code calls them.
+- Runner RPC, the record store and the registry as the User observes them.
+- Each Story's acceptance criteria, listed in `## 5. Test Case Index`.
+
+### Out-of-Scope
+
+- The User's product repo, keychain, GitHub App and Projects board.
+- The User's own tmux server and iTerm2 window.
+- Real Claude Code turns (they need a Factory-launched session; those cases are BLOCKED for the agent and
+  run by the User).
+
+## 3. Design References
+
+| Document | Path | Covers |
+| --- | --- | --- |
+| Architecture spine | `../.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/ARCHITECTURE-SPINE.md` | AD-1 sessions, AD-12 wake, AD-14 GitHub App |
+| Naming canon | `designs/README.md` | ids, status transitions |
+| Wake contract | `designs/05-claude-code-integration/wake.md` | doorbell, rungs, quiet guard |
+| Hooks | `designs/05-claude-code-integration/hooks.md` | hook events and answers |
+| Inbox RPC | `designs/03-ingress-api/rpc/agent.inbox.md` | `celestia inbox` |
+| Records | `designs/02-factory-records/` | every record kind |
+| GitHub calls | `designs/04-egress-api/github.md` | App token, `gh` |
+| Configuration | `designs/01-project-structure/configuration.md` | keys, secrets, timings |
+
+## 4. Test Environment
+
+### Harness gate
+
+| Story | Control: drive it like the user | Observation: see the real result | Verdict |
+| --- | --- | --- | --- |
+| 1.1-1.4, 1.6, 1.10 | YES: a scratch checkout, a scratch product repo, real CLI and hook processes | YES: real files, exit codes, stdout/stderr | Runnable |
+| 1.5, 1.7 (pass path), 1.8, 1.9, 1.11 (recovery), 1.12 (live wake) | NO: needs the User's GitHub App, keychain, product repo, iTerm2 or a Factory-launched Claude Code session | YES | BLOCKED, the User runs them |
+| 1.12 (inbox, hooks) | YES: real runner, CLI, hooks, private tmux server | YES | PASS 2026-10-31 |
+
+### Prerequisites
+
+- Python 3.14 with `uv`, `tmux`, and Claude Code 2.1.308 on `PATH` for the BLOCKED cases.
+- A scratch Factory home on a short path; the runner serves it.
+- The Factory's private tmux server (`-L celestia`), never the User's own.
+- No GitHub access, no keychain, no product repo for the runnable cases.
+
+### Setup commands
+
+```bash
+export PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+export RUN_DIR="$PROJECT_ROOT/tests/uat/run/$(date +%Y-%m-%d)-01"
+mkdir -p "$RUN_DIR/evidence"
+# a Unix socket path is capped at 103 bytes: keep the home short, symlink it from the run folder
+export UAT_HOME="/tmp/cfuat-01/home"
+mkdir -p "$UAT_HOME/registry" "$UAT_HOME/gate/state/.factory" "$UAT_HOME/logs"
+ln -sfn "$UAT_HOME" "$RUN_DIR/home"
+export FACTORY_HOME="$UAT_HOME"
+uv run --no-project "$PROJECT_ROOT/runtime/celestia/apps/runner_app.py" \
+  --home "$FACTORY_HOME" --repo acme/uat > "$RUN_DIR/evidence/runner.log" 2>&1 &
+tmux -L celestia has-session -t factory 2>/dev/null || tmux -L celestia new-session -d -s factory -n runner-log
+tmux -L celestia new-window -d -P -F '#{window_id} #{pane_pid}' -t factory: -n Po -c "$RUN_DIR" sh
+# the pane runs the case commands, so it needs the same variables
+tmux -L celestia send-keys -t "$WINDOW_ID" \
+  "export RUN_DIR=$RUN_DIR PROJECT_ROOT=$PROJECT_ROOT FACTORY_HOME=$FACTORY_HOME SESSION_ID=$SESSION_ID" Enter
+```
+
+The runner's own shims are `bin/celestia-hook` and `bin/celestia-guard`; the installer writes `bin/celestia`.
+When a run needs the CLI and the installer has not run, write the same wrapper:
+
+```bash
+printf '#!/bin/sh\nexec %s run --no-project %s "$@"\n' "$(command -v uv)" \
+  "$PROJECT_ROOT/runtime/celestia/apps/cli_app.py" > "$FACTORY_HOME/bin/celestia"
+chmod 755 "$FACTORY_HOME/bin/celestia"
+```
+
+### Environment variables
+
+| Variable | Purpose | Example |
+| --- | --- | --- |
+| `$PROJECT_ROOT` | the Factory checkout | `~/Work/celestia-factory` |
+| `$RUN_DIR` | this run's folder | `$PROJECT_ROOT/tests/uat/run/2026-10-31-01` |
+| `$FACTORY_HOME` | the scratch home the runner serves | `/tmp/cfuat-01/home` |
+| `$SESSION_ID` | the registered session id | a UUIDv4 |
+| `$AGENT_ID` | the registered Agent | `po` |
+| `$WINDOW_ID`, `$PANE_PID` | the tmux window and its shell pid | `@1`, `48211` |
+
+## 5. Test Case Index
+
+One case file per behaviour. Status is per run: `PASS`, `NOT RUN` (runnable, not yet run), `BLOCKED` (needs
+the User's GitHub App, keychain, product repo or a real Claude Code turn).
+
+| TC-ID | Name | Priority | Status | File |
+| --- | --- | --- | --- | --- |
+| TC-1.1-01 | The repo tree matches the design | High | PASS | `TC-1.1-01-scaffold-matches-design.md` |
+| TC-1.1-02 | `install-check` reports every tool and passes | Critical | PASS | `TC-1.1-02-install-check-reports-every-tool.md` |
+| TC-1.1-03 | `install-check` refuses a tool below its minimum | High | PASS | `TC-1.1-03-install-check-refuses-a-too-old-tool.md` |
+| TC-1.2-01 | The first install copies the Factory and writes default settings | Critical | NOT RUN | `TC-1.2-01-install-writes-the-runtime.md` |
+| TC-1.2-02 | A re-install keeps the User's config and replaces Factory files | High | NOT RUN | `TC-1.2-02-reinstall-keeps-the-user-config.md` |
+| TC-1.2-03 | The install stops when the tool check fails | High | NOT RUN | `TC-1.2-03-install-stops-on-a-failed-tool-check.md` |
+| TC-1.3-01 | The installed settings load as one typed Config | Critical | NOT RUN | `TC-1.3-01-settings-load-as-a-typed-config.md` |
+| TC-1.3-02 | An empty required setting refuses the load with CF604 | Critical | NOT RUN | `TC-1.3-02-empty-required-setting-refuses.md` |
+| TC-1.3-03 | Invalid settings refuse the load with CF608 | High | NOT RUN | `TC-1.3-03-invalid-setting-refuses.md` |
+| TC-1.3-04 | Display names come from the active Term Set | Medium | NOT RUN | `TC-1.3-04-display-names-come-from-the-term-set.md` |
+| TC-1.4-01 | An append writes one schema-checked record line | Critical | PASS | `TC-1.4-01-append-writes-one-record-line.md` |
+| TC-1.4-02 | A repeated request id is idempotent, a changed one is refused | High | PASS | `TC-1.4-02-request-id-is-idempotent.md` |
+| TC-1.4-03 | A log rolls over and a snapshot keeps its old version | High | PASS | `TC-1.4-03-rollover-and-snapshot.md` |
+| TC-1.5-01 | The runner mints an App installation token | Critical | BLOCKED | `TC-1.5-01-mint-installation-token.md` |
+| TC-1.5-02 | A missing App key refuses the token mint with CF604 | High | BLOCKED | `TC-1.5-02-missing-app-key-refuses.md` |
+| TC-1.5-03 | The state branch is a clone, a worktree, and a bot commit | High | BLOCKED | `TC-1.5-03-state-branch-commit-and-push.md` |
+| TC-1.6-01 | `celestia status` answers from the runner socket | Critical | PASS | `TC-1.6-01-status-answers-on-the-socket.md` |
+| TC-1.6-02 | A command without a runner refuses with CF601 and exit 1 | Critical | PASS | `TC-1.6-02-runner-down-refuses.md` |
+| TC-1.6-03 | The socket answers protocol faults and binds the caller | High | PASS | `TC-1.6-03-socket-protocol-and-callers.md` |
+| TC-1.7-01 | A Blueprint without a PRD or a technical design is refused | Critical | NOT RUN | `TC-1.7-01-missing-blueprint-part-refuses.md` |
+| TC-1.7-02 | A `claude` whose version differs from the pin refuses the start | High | NOT RUN | `TC-1.7-02-claude-version-drift-refuses.md` |
+| TC-1.7-03 | A passing start builds the work clone with its worktrees | High | BLOCKED | `TC-1.7-03-start-prepares-work-clone.md` |
+| TC-1.8-01 | One tmux window per shared Agent, each with its Profile flags | Critical | BLOCKED | `TC-1.8-01-agent-windows-and-profile-argv.md` |
+| TC-1.8-02 | A launch registers the session and records what it started with | Critical | BLOCKED | `TC-1.8-02-launch-records-and-settings-pins.md` |
+| TC-1.8-03 | One process per session id, and the pane pid is that process | High | NOT RUN | `TC-1.8-03-one-process-per-session-id.md` |
+| TC-1.9-01 | No `factory` session prints the attach command and still exits 0 | High | NOT RUN | `TC-1.9-01-no-session-prints-the-attach-command.md` |
+| TC-1.9-02 | `celestia open` attaches one iTerm2 window with one tab per Agent | Critical | BLOCKED | `TC-1.9-02-open-attaches-one-tab-per-agent.md` |
+| TC-1.9-03 | `celestia start` opens the view by itself after an ok start | Critical | BLOCKED | `TC-1.9-03-start-opens-the-view.md` |
+| TC-1.10-01 | A Protected write outside the Role's row is denied and reported | Critical | PASS | `TC-1.10-01-protected-write-denied-with-alert.md` |
+| TC-1.10-02 | `gh` writes are denied and `gh` reads pass | Critical | PASS | `TC-1.10-02-gh-write-denied-read-allowed.md` |
+| TC-1.10-03 | The project guard ends a Factory-worktree session and leaves the User's own alone | High | PASS | `TC-1.10-03-project-guard-without-factory-home.md` |
+| TC-1.11-01 | A live `waiting` Agent is marked `blocked` and never woken | Critical | BLOCKED | `TC-1.11-01-waiting-agent-marked-blocked.md` |
+| TC-1.11-02 | A closed Agent tab is recorded and resumed at once | Critical | BLOCKED | `TC-1.11-02-closed-tab-resumed.md` |
+| TC-1.11-03 | Two failed Agent lists open one health problem and keep every status | High | NOT RUN | `TC-1.11-03-agent-list-failure-opens-health-problem.md` |
+| TC-1.12-01 | `celestia inbox` returns and acks the waiting items | Critical | PASS | `TC-1.12-01-inbox-reads-and-acks.md` |
+| TC-1.12-02 | `SessionStart` saves the socket and answers the bell path | High | PASS | `TC-1.12-02-session-start-saves-socket.md` |
+| TC-1.12-03 | `FileChanged` rings the doorbell | High | PASS | `TC-1.12-03-file-changed-rings.md` |
+| TC-1.12-04 | `CwdChanged` re-registers the bell watch | High | PASS | `TC-1.12-04-cwd-changed-rewatches.md` |
+| TC-1.12-05 | A real idle Agent is woken and reads its inbox | Critical | BLOCKED | `TC-1.12-05-live-wake.md` |
+| TC-1.12-06 | A paused Factory wakes only for a notice | Medium | BLOCKED | `TC-1.12-06-paused-wakes-notice-only.md` |
+## 6. Test Data
+
+- Agent: `po`, role `po`, display name `Nahida`, marker `n-uat`.
+- Inbox items: `help` with the summary `The Delivery Manager asks about the board.` and
+  `help-reply` with `Sucrose answered your question about the test database.`
+- Doorbell: `[factory-wake id=w-uat] New work is waiting. Run \`celestia inbox\`. Do not reply to this message.`
+- Messaging socket: `/tmp/uat-msg-48211.sock` (never opened; only its path is stored).
+
+## 7. Pass/Fail Criteria
+
+| Category | Pass criteria |
+| --- | --- |
+| Functional | Every Critical and High case PASS |
+| Integration | The registry and the records read back exactly what the case asserts |
+| Resilience | A failure preserves its evidence under `$RUN_DIR/evidence/` |
+
+## 8. Known Limitations
+
+- Cases marked BLOCKED need the User's environment and are run by the User.
+- A UAT run leaves a scratch home and a private tmux window; both are removed at teardown.
+- Claude Code behaviour for `watchPaths` and `asyncRewake` is pinned by Story 1.18's smoke test; this suite
+  checks the hook answers, not Claude Code's reaction to them.
+- The 1.12 run's evidence lives in `tests/uat/run/2026-10-31-01/` with its `summary.md`.
+- Cases that need a short home use a fixed `/tmp/cfuat-<case>` folder, because a Unix socket path is capped
+  at 103 bytes. Run one such case at a time; each case removes its folder.

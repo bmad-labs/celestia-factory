@@ -1,0 +1,29 @@
+TC-1.1-01 result: FAIL (case script is not zsh-safe)
+
+Shell used by the harness: /opt/homebrew/bin/zsh
+
+Command (When block, as written in the case):
+  missing=0
+  for path in <21 design paths>; do
+    [ -e "$PROJECT_ROOT/$path" ] || echo "missing: $path"
+  done > "$RUN_DIR/evidence/tc-1-1-01.out"
+  echo "missing=$(grep -c '^missing: ' "$RUN_DIR/evidence/tc-1-1-01.out")" >> "$RUN_DIR/evidence/tc-1-1-01.out"
+
+Raw output:
+  zsh:15: command not found: grep
+  zsh:16: command not found: cat
+
+Cause: in zsh, the special array parameter `path` is tied to `PATH`. The loop
+variable assignment `for path in ... tests/smoke` sets PATH to `tests/smoke`,
+so every external command after the loop fails name lookup.
+Reproduced in isolation:
+  zsh -c 'path=x; echo "PATH=$PATH"'   ->   PATH=x
+
+Assertion state:
+  Then #1 grep -Fx 'missing=0' evidence file  -> FAIL, exit 1 (file is 0 bytes)
+  Then #2 ls -d ... | wc -l                   -> PASS, value 5
+  Then #3 response.py + error_codes.py        -> PASS, prints code
+
+Diagnostic (NOT part of the case, same block under bash): missing=0, no path
+missing. Evidence: tc-1-1-01.bash-diag.out is empty of "missing:" lines.
+The design tree itself is present; only the case script fails under zsh.

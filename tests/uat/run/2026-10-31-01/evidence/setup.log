@@ -1,0 +1,9 @@
+runner_pid=4953
+ls: /Users/tannt/Work/GIT/Personal/Sources/celestia-factory/tests/uat/run/2026-10-31-01/home/bin: No such file or directory
+ls: /Users/tannt/Work/GIT/Personal/Sources/celestia-factory/tests/uat/run/2026-10-31-01/home/registry/runner.sock: No such file or directory
+runner_pid=5200
+srw-------@ 1 tannt  wheel  0 31 Oct 21:58 /tmp/cfuat-01/home/registry/runner.sock
+
+/tmp/cfuat-01/home/bin:
+total 8
+-rwxr-xr-x@ 1 tannt  wheel  148 31 Oct 21:58 celestia-hook

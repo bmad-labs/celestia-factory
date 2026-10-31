@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"items": [{"id": "01a19278-25b7-7673-b52f-45f3ce7d8f92", "time": "2026-10-31T14:58:29.943Z", "item": "help", "ref": "uat", "summary": "The Delivery Manager asks about the board."}, {"id": "01a19278-25c4-77fc-bc9b-acf56a19d4e6", "time": "2026-10-31T14:58:29.956Z", "item": "help-reply", "ref": "uat", "summary": "Sucrose answered your question about the test database."}]}}
+exit=0

@@ -1,0 +1,47 @@
+TC-1.10-02 — The `gh` write is refused, the `gh` read is not
+Run: 2026-10-31-02   Verdict: PASS   Story 1.10 acceptance criterion 2
+
+Harness gate: agent drove real celestia-hook processes (one per case run) from a private
+tmux pane on the private server -L celestia, against a scratch home served by the real
+runner. Observation is the hook's stdout JSON, its exit code, its stderr, and the record
+the runner appended. PASS.
+
+Preconditions
+  runner.sock is a socket .............. yes
+  gate/state/.factory ready ............ yes (exit 0)
+  bin/celestia-hook executable ......... yes (exit 0)
+  evidence/ exists and writable ........ yes
+  seeded entry ........................ review-lead n-uat pid 31015
+  seeded pid equals PANE_PID ........... yes
+  no gh-write alert before ............ alerts.jsonl absent, count effectively 0
+                                        (grep -c on a missing file prints nothing)
+
+Assertions (all PASS)
+  write hook exit 0 .................... exit=0
+  decision ............................. PreToolUse deny True
+  reason names the rule ................ 1 occurrence
+  one guard.alert ...................... 1 Bash gh
+  read hook exit 0 ..................... exit=0
+  read stdout empty .................... exit 1 (test -s)
+  read stderr empty .................... exit 1 (test -s)
+  alert count still one ................ 1
+
+evidence/tc-1002-merge.json verbatim:
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "CF204 Write to GitHub through `celestia` commands, not `gh`"}}
+
+alerts.jsonl gh-write line verbatim:
+{"id":"01a192ba-c1db-76e4-946d-4a357d4924d0","time":"2026-10-31T16:11:15.291Z","agent":"review-lead","kind":"guard.alert","request_id":"338038b8-07c8-4346-8407-5abffdeadb99","rule":"gh-write","agent_id":"review-lead","session_id":"83e7fde2-fb36-498a-9bf6-7dfaa39dc2ee","tool":"Bash","target":"gh"}
+
+Notes
+  The read produced 0 bytes on stdout and stderr: the hook allowed it with no answer,
+  and no alert was recorded for it.
+  runner.log carried the expected 'config is invalid' ERROR at start (no factory.toml
+  values); it did not affect the guard answer or the alert record.
+  The supplied harness.env held only PROJECT_ROOT and RUN_DIR. The agent rebuilt the
+  harness per test-plan section 4 (scratch home /tmp/cfuat-02/home, runner, private
+  tmux pane) and completed harness.env before the case.
+
+Isolation: no real gh write, no tmux server other than -L celestia, no Agent launched,
+no User iTerm2/keychain/product repo touched.
+Cleanup: done as the case writes it; runner stopped, private pane and scratch home removed.
+Only this summary stays in evidence/.

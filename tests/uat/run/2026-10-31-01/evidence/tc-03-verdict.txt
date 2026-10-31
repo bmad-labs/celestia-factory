@@ -1,0 +1,2 @@
+TC-1.12-03  PASS  exit=2, stderr == doorbell line (byte-identical to po.bell), stdout 0 bytes
+TC-1.12-03b PASS  exit=0, stdout 0 bytes, stderr 0 bytes

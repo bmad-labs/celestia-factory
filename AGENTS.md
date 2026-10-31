@@ -226,7 +226,21 @@ Code is written for the standards, never compressed:
 - **Tests live beside their subject** as `test_<name>.py` (design package). End-to-end tests go in `tests/e2e/` and run against a scratch repo; smoke tests go in `tests/smoke/`.
 - **Pure rules get fixture-driven unit tests.** `shared/domain/rules/` (grades, risk flags, guards) is pure, so test it with table fixtures. Keep captured hook and status-line inputs redacted.
 - Fake every outside call (`gh`, `git`, `claude`, `tmux`, keychain) through its `shared/domain/apis/` interface in unit tests.
-- Runs against the User's real GitHub repo, real keychain, or the User's own tmux and iTerm2 session are the User's job, never the agent's. `celestia smoke-test` on a new Claude Code version is the User's call.
+- Runs against the User's real GitHub repo, real keychain, or the User's own tmux and iTerm2 session are the User's job, never the agent's. `celestia smoke-test` on a new Claude Code version is the User's call. A UAT may use a scratch home and the Factory's private tmux server (`-L celestia`); it never touches the User's product repo, keychain or attached view.
+
+### UAT
+
+Every Story ends with a user acceptance test when the harness can run one. The convention is the `manual-testing` skill.
+
+- **Where:** `tests/uat/test-plan.md` and `tests/uat/testcases/TC-<story>-<nn>-<slug>.md`.
+- **Format:** Given/When/Then, one scenario per case. Every `**Given**`/`**When**`/`**Then**`/`**And**` line ends with two spaces. Each case carries priority, design ref, preconditions, cleanup, and commands that use `$PROJECT_ROOT` and `$RUN_DIR`, never a machine path.
+- **When written:** in the Story's build, from its acceptance criteria and the design package.
+- **When run:** at the end of the Story, after the four commands below pass.
+- **Harness gate first.** State whether the agent can drive the product and observe the real result. When it cannot, write the case anyway and mark it BLOCKED with the missing harness, so the User can run it. Never count the product's own report as the observation.
+- **Runs:** one folder per run, `tests/uat/run/<date>-<nn>/`, with `evidence/`. Keep earlier runs.
+- **Failures:** a failed case keeps its state for investigation, then the main agent cleans it up.
+- **Result:** record it in the Story spec's `## Verification` — case id, PASS/FAIL/BLOCKED, run folder.
+- **Skip:** a Story with no user-visible behaviour needs no UAT; say so in its spec.
 
 **Detail:**
 

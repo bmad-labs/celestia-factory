@@ -1,0 +1,38 @@
+TC-1.4-03 — A log rolls over and a snapshot keeps its old version
+Run: 2026-10-31-02   Verdict: PASS   Story 1.4 AC 4 and AC 5
+
+Harness gate: agent can drive the record store directly and read the written
+files. Observation is the store on disk, not the product's own report. PASS.
+
+Preconditions
+  schemas present ...................... schemas
+  uv on PATH ........................... /opt/homebrew/bin/uv
+  no earlier blackboard ................ clean
+  evidence/ exists and writable ........ yes
+
+TC-1.4-03 rollover
+  no blackboard yet .................... clean
+  rollover size 5 MiB in source ........ 1
+  then: append exits 0 ................. exit=0
+  then: archive, current file, tail .... True 1 20000 1 ['uat:filler:019998', 'uat:filler:019999', 'uat:session:rollover']
+  then: one archive file under path .... 1
+  then: nothing deleted, 20001 lines ... 20001
+
+TC-1.4-03b snapshot replace
+  fresh blackboard ..................... clean
+  then: replace exits 0 ................ exit=0
+  then: old archived, new in place,
+        no temp file ................... 1 {'paused': False, 'version': 1} {'paused': True, 'version': 2} []
+  then: one archive per replaced ....... 1
+
+Independent checks of the artifacts
+  current agents/po/sessions.jsonl ..... 1 line, request_id uat:session:rollover
+  archive file ......................... 8980000 bytes, first uat:filler:000000, last uat:filler:019999
+  archive name ......................... archive/agents/po/sessions/20261031T160357295412Z.jsonl
+  control.json ......................... {'paused': True, 'version': 2}
+  archive control name ................. archive/control/20261031T160407009553Z.json
+  write-journal.txt (both) ............. 1 line each
+  state files after (1-4-03) ........... agents/po/sessions.jsonl, archive/agents/po/sessions/*.jsonl, write-journal.txt
+
+Cleanup: done as the case writes it. Both blackboards, both drivers, and both .out
+files removed. Only this summary stays in evidence/.
