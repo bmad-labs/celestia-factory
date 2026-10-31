@@ -47,7 +47,7 @@
   "time": "2026-11-02T09:00:00Z",
   "agent": "runner",
   "kind": "session.ended",
-  "request_id": "runner:session:6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5:end",
+  "request_id": "runner:session:6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5:end:n-3f9a1c2b4d5e6f70",
   "agent_id": "lab-1-dev",
   "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
   "end_reason": "story-end",

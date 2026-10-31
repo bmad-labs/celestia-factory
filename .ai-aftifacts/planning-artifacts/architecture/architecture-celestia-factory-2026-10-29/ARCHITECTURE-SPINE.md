@@ -545,7 +545,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | --- | --- | --- | --- | --- | --- |
 | Story | Dev Agent | everything except Protected globs and other Ticket Tree files; its own Story spec file | bot | `staging` | gate, by grade |
 | Plan | PO Agent | `epics.md`, `.ai-aftifacts/specs/**`, `.ai-aftifacts/implementation-artifacts/{sprint-status.yaml,epic-*-context.md,factory-plan.yaml}` | bot | `staging` | gate, after Review Lead verdict (+ User for first split and new Epic) |
-| Retro | Delivery Manager | `.ai-aftifacts/implementation-artifacts/epic-*-retro-*.md`, `.ai-aftifacts/specs/*/RETROSPECTIVE.md`, retro keys in `sprint-status.yaml` | bot | `staging` | gate, after Review Lead verdict; one at a time with Plan PRs |
+| Retro | Delivery Manager | `.ai-aftifacts/implementation-artifacts/epic-*-retro-*.md`, `.ai-aftifacts/specs/*/RETROSPECTIVE.md`, `.ai-aftifacts/implementation-artifacts/sprint-status.yaml` | bot | `staging` | gate, after Review Lead verdict; one at a time with Plan PRs |
 | Blueprint Change | PO Agent (scope) or Architect Agent (design) | Blueprint globs; PO holdout drafts go to `holdouts/` (write only, the PO cannot read them back) | bot | `main` | User |
 | Proposal | Operations Director | `.factory-runtime/**`, `.claude/**`, `_bmad/custom/**`, `.github/workflows/**` | bot | `main` | User |
 | Setup (FR-1: CI, app start) | Dev Agent | as Story, plus `.github/workflows/**` | bot | `main` | User |

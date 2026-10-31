@@ -3901,6 +3901,22 @@
             "maxLength": 300,
             "description": "Path, or the first word of the command"
           }
+        },
+        {
+          "name": "agent_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/agentId",
+            "description": "The reporting Agent; the runner uses the bound caller instead"
+          }
+        },
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key of the report (CF104)"
+          }
         }
       ],
       "result": {
@@ -3930,8 +3946,26 @@
             },
             "data": {
               "type": "object",
-              "properties": {},
-              "required": [],
+              "properties": {
+                "recorded": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "kind": {
+                  "const": "guard.alert"
+                },
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/uuid7"
+                  }
+                }
+              },
+              "required": [
+                "recorded",
+                "kind",
+                "ids"
+              ],
               "additionalProperties": false
             }
           }

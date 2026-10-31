@@ -52,13 +52,23 @@
             "minLength": 1,
             "maxLength": 300,
             "description": "Path, or the first word of the command"
+          },
+          "agent_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/agentId",
+            "description": "The reporting Agent; the runner uses the bound caller instead"
+          },
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key of the report (CF104)"
           }
         },
         "required": [
+          "agent_id",
           "session_id",
           "rule",
           "tool",
-          "target"
+          "target",
+          "request_id"
         ],
         "additionalProperties": false
       }
@@ -80,8 +90,26 @@
               "properties": {
                 "data": {
                   "type": "object",
-                  "properties": {},
-                  "required": [],
+                  "properties": {
+                    "recorded": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "kind": {
+                      "const": "guard.alert"
+                    },
+                    "ids": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "../../06-data-modeling/_common.schema.json#/$defs/uuid7"
+                      }
+                    }
+                  },
+                  "required": [
+                    "recorded",
+                    "kind",
+                    "ids"
+                  ],
                   "additionalProperties": false
                 }
               }

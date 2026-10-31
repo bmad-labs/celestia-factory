@@ -1,7 +1,7 @@
 # Sprint Change Proposal — guard contract
 
 - Date: 2026-10-31
-- Status: Proposed by the Story 1.10 build, 2026-10-31; waits for the User
+- Status: Proposed by the Story 1.10 build, 2026-10-31; accepted 2026-11-01 (batch, autonomous run)
 - Trigger: Story 1.10 build (`.ai-aftifacts/implementation-artifacts/spec-1-10-guards-that-keep-agents-inside-their-lane.md`)
 - Mode: Batch
 - Scope: Minor

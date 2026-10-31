@@ -17,6 +17,13 @@ with an exit code, stdout JSON or stderr. Contract per exchange: [`hook-io.schem
 | No writes | A hook never writes `.factory/` (D9); the runner writes the records it reports |
 | Identity | The hook sends `session_id` and its own pid; the runner finds the registered `claude` ancestor (AD-2) |
 
+A `hook.alert` carries `rule`, `agent_id`, `session_id`, `tool`, `target` and the `request_id` the hook minted for
+that deny. The spool line is one JSON object `{"method": "hook.alert", "params": {…}}`; a replay writes the same
+`request_id`, so a report that arrives twice is one `guard.alert` (`CF104`), and a report the runner could not record
+goes back into the spool for the next drain. While `gate/state/` does not exist, the record is refused (`CF601`): it
+would create `gate/state/.factory/`, and a non-empty `gate/` stops the first `git clone` of
+`PrepareStateUseCase`. The runner replays the spool only when `gate/state/` exists.
+
 ## Events
 
 | Event | Matcher | Reads from input | Does | Answers | Runner method |
@@ -29,6 +36,14 @@ with an exit code, stdout JSON or stderr. Contract per exchange: [`hook-io.schem
 | `PreCompact` | — | `trigger` | Reports the compaction: `manual` confirms an active compaction, `auto` counts as unplanned (D23) | nothing | `hook.pre-compact` |
 | `StopFailure` | — | `error` `[ASSUMPTION]` (DQ-3) | Reports the failure; `rate_limit` pauses the Factory until the reset (AD-13) | nothing | `hook.stop-failure` |
 | `FileChanged` | — (`asyncRewake`, 30 s) | `file_path` `[ASSUMPTION]` (DQ-3) | Reads the last line of the bell file | exit `2`, stderr = the doorbell line ([`wake.md`](wake.md)) | none |
+
+`protected_path` denies `.claude/settings*.json` to every Role, whatever its AD-23 row says: a live session runs an
+edited `--settings` file at once (AD-9). `.factory-runtime/**` stays inside the Operations Director's Proposal row,
+as AD-23 writes it: the deployed runtime a session runs lives in `~/.celestia/<repo>/runtime/<sha>/`, not in the
+worktree. The rest of that row keeps `.claude/**`, `_bmad/custom/**` and `.github/workflows/**`.
+
+Until Story 1.12 brought the doorbell, the `SessionStart` answer of a Role hook was nothing at all; it now carries
+`watchPaths: [<bell>]`.
 
 `MultiEdit` and `NotebookEdit` are covered because they write files. Holdout reads through `Bash` are matched on the
 `command` text, never the `description` (AD-10); `git show` and `git log -p` of holdout history stay an accepted MVP

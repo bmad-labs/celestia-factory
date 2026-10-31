@@ -19,12 +19,18 @@
 | `rule` | string | Yes | Values: `protected-path`, `holdout-read`, `gh-write`, `not-factory-session` |
 | `tool` | string | Yes |  |
 | `target` | string | Yes | Path, or the first word of the command |
+| `agent_id` | string (agentId) | Yes | The reporting Agent; the runner uses the bound caller instead |
+| `request_id` | string (requestId) | Yes | Idempotency key of the report (CF104) |
 
 ## Result
 
 Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 
-`data` is an empty object.
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `recorded` | integer | Yes |  |
+| `kind` | string | Yes | Values: `"guard.alert"` |
+| `ids` | array of string (uuid7) | Yes |  |
 
 ## Errors
 
@@ -41,7 +47,7 @@ In the order the handler checks them.
 **On the socket**
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "hook.alert", "params": {"session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", "rule": "holdout-read", "tool": "Bash", "target": "cat"}}
+{"jsonrpc": "2.0", "id": 7, "method": "hook.alert", "params": {"session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", "agent_id": "lab-1-dev", "request_id": "hook:guard:3b0f2a4c-8d1e-4a5b-9c6d-0e7f8a9b1c2d", "rule": "holdout-read", "tool": "Bash", "target": "cat"}}
 ```
 
 **Result** (stdout, and the JSON-RPC `result`)
@@ -51,6 +57,12 @@ In the order the handler checks them.
   "status": "ok",
   "code": "CF000",
   "message": "Done",
-  "data": {}
+  "data": {
+    "recorded": 1,
+    "kind": "guard.alert",
+    "ids": [
+      "0193f2a4-6b7c-7d8e-9f01-a2b3c4d5e6f7"
+    ]
+  }
 }
 ```

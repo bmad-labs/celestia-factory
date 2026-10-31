@@ -93,6 +93,8 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | git command timeout | 120 s | `04-egress-api/git.md`; a hung call counts as `CF501` |
 | `claude --version` timeout | 10 s | `[ASSUMPTION]`: the first run after an install can wait for the macOS Gatekeeper scan; a timeout gives `CF605` |
 | `claude agents --json` timeout | 2 s | R28: it answers in about 0.19 s; a launch refuses when it fails |
+| Launch crash window | 10 s (`LAUNCH_CRASH_WINDOW`) | AD-1 `[ASSUMPTION]`: a `claude` that ends this soon after its launch failed to start; one retry, then a health problem |
+| `claude agents` failures before a health problem | 2 in a row (`AGENTS_FAILURES_BEFORE_PROBLEM`) | AD-1: one missed call changes nothing; two in a row is a lasting problem |
 | Login env capture timeout | 10 s | `[ASSUMPTION]`: profile scripts of an interactive login shell |
 | tmux command timeout | 10 s | `[ASSUMPTION]`: tmux answers in milliseconds; this only guards against a hung server |
 | iTerm2 view session wait | 10 s, re-checked every 0.25 s | `04-egress-api/macos-host.md`: `celestia open` can come before the runner made the session; tmux answers in milliseconds |
@@ -106,6 +108,13 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Inbox re-wake | an unacked item older than one tick, session `idle` | D16: recovery for a lost wake |
 | GitHub watch | every loop (60 s) | D21: the User hears back within about a minute; about 1 + Escalations + 2 × Silver PRs calls a minute, far under 5,000 an hour |
 | Record lock wait | 1 s, then `CF301` | D16 `[ASSUMPTION]`: an append holds the file lock for milliseconds; 1 s keeps a write inside the runner's 2 s answer to a hook |
+| Wake proof window | 10 s (`WAKE_PROOF_WINDOW`) | AD-12: after this the next `tick` sends the next rung; nothing polls inside it |
+| Messaging socket connect | 1 s (`MESSAGING_SOCKET_TIMEOUT`) | AD-12: the inbox socket is local; a slower connect means the session is gone |
+| Hook answer wait | 2 s (`HOOK_ANSWER_TIMEOUT`) | A hook answers Claude Code within its 5 s (10 s for `SessionStart`), so its runner call waits 2 s and then decides from local data (D13) |
+
+`claude-agents` is the health problem key of the session watch: two `claude agents --json` failures in a row, or a
+session the runner stopped resuming inside its crash window. It holds both causes at once: it stays open while a
+session is stopped, and closes on the first tick with neither cause.
 
 ## Environment variables set in every Agent session
 
@@ -124,6 +133,10 @@ Set by the runner's launch function, the same on start and resume (AD-1). The ru
 | `GH_CONFIG_DIR` | path | `~/.celestia/<repo>/gh/` | Factory `gh` calls never use the User's own `gh` login (D22); also set for Agents' `gh` |
 | `PATH` and the login env | string | captured once with `$SHELL -lic env` | The User's CLI tools (AD-15) |
 
+A hook reads `user_priorities_path` and `factory_wiki_path` from `factory.toml` with `tomllib`, without the schema
+load: a broken `quality.toml`, Profile or Term Set must not deny every write. A `factory.toml` it cannot read
+refuses the call (`CF608`).
+
 ## Pinned in every `--settings` file
 
 | Setting | Value | Used for |
@@ -137,6 +150,12 @@ Set by the runner's launch function, the same on start and resume (AD-1). The ru
 | `statusLine` | `~/.celestia/<repo>/bin/celestia-statusline` (runs `apps/statusline_app.py`), `refreshInterval: 30` | AD-13 |
 | `hooks` | the 8 events of [`../05-claude-code-integration/hooks.md`](../05-claude-code-integration/hooks.md) | AD-9, AD-10, AD-12 |
 | marker | `env.FACTORY_SETTINGS_MARKER` = launch nonce | The `SessionStart` check that ends sessions started without Factory settings (AD-1) |
+| `env.ANTHROPIC_BASE_URL`, `apiKeyHelper` | the User's `env` block in `~/.claude/settings.json`, when it names them | A User who points Claude Code at another endpoint, such as a local proxy, keeps it in that file. The Agents inherit the base URL, and `apiKeyHelper` (`bin/claude-key`) prints the key from the same file at request time, so no secret is copied (AD-15) |
+
+The Profile's `model` is the Agent's model unless the User's `env` names an alias for its family
+(`ANTHROPIC_DEFAULT_OPUS_MODEL`, `…SONNET…`, `…HAIKU…`): the launch maps by family name, so `claude-opus-5-5`
+becomes the User's `copilot-opus-5.5` on a proxy. A missing or broken User file inherits nothing, and the Agents
+keep the config folder's own login.
 
 ## Secrets (keychain, runner only)
 

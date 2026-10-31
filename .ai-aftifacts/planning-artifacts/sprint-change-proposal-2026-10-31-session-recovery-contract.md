@@ -1,7 +1,7 @@
 # Sprint Change Proposal — session recovery contract
 
 - Date: 2026-10-31
-- Status: Proposed by the Story 1.11 build, 2026-10-31; waits for the User
+- Status: Proposed by the Story 1.11 build, 2026-10-31; accepted 2026-11-01 (batch, autonomous run)
 - Trigger: Story 1.11 build (`.ai-aftifacts/implementation-artifacts/spec-1-11-keep-sessions-alive-through-crashes-and-closed-tabs.md`)
 - Mode: Batch
 - Scope: Minor

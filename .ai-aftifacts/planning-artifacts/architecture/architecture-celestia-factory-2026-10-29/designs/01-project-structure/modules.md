@@ -64,7 +64,7 @@ Every Claude Code session's life: launch, resume, wake, stop, restart (AD-1, AD-
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
-| `RegisterSessionStartUseCase` | `hook.session-start` | Checks the settings marker and the `claude` pid against the registry; saves the messaging socket path; on source `compact`, moves the session's compaction to the restore step (D23) | `HookDecisionResponse` (allow, or `CF207`) |
+| `RegisterSessionStartUseCase` | `hook.session-start` | Binds the `claude` pid from the socket's process tree and checks the settings marker; saves the messaging socket path; on source `compact`, moves the session's compaction to the restore step (D23). A `clear` report rebinds its Agent's session id | `SessionStartPresenter` (`{decision: "allow"}`, or `CF207`), because a use case does not depend on another module's model (D18) |
 | `ConfirmFinalSaveUseCase` | `agent.final-save` (`celestia final-save`) | Marks the shutdown step done, so the stop goes on before its timeout | `NotifyResponse` |
 | `RefreshSessionStatusUseCase` | timer `tick` | Reads `claude agents --json`; marks `waiting` sessions `blocked`; resumes a closed window (`window-closed`) or a crashed one (`crash`) | `TickResponse` |
 | `RecoverAfterSleepUseCase` | timer `tick`, on a sleep gap | Writes `runner.sleep`; checks each `claude` pid and status; resumes sessions that died or hang (AD-12) | `TickResponse` |
@@ -213,7 +213,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | `RecordAlertUseCase` | `hook.alert` | Appends `guard.alert`; a holdout alert also sends `WakeAgentCommand` to the DM | `ObserveResponse` |
 | `RecordCompactionUseCase` | `hook.pre-compact` | Counts the compaction for `RestartOnSignalUseCase` | `ObserveResponse` |
 | `WatchGitHubUseCase` | timer `loop` | Polls comments on open Escalations, reviews and comments on waiting Silver PRs, and new issues by the User (D21); writes one `inbox.item` per new User message and moves the cursor; after commit `WakeAgentCommand` to the owner. If lost: the next loop reads from the same cursor | `ObserveResponse` |
-| `DrainSpoolUseCase` | timer `loop`, app start | Replays `spool/hooks.jsonl` through the use cases above, then truncates the replayed lines | `ObserveResponse` |
+| `DrainSpoolUseCase` | app start, timer `loop` | Replays `spool/hooks.jsonl` through the use cases above, then truncates the replayed lines. The one use case that calls another: it replays each report through `RecordAlertUseCase` | `ObserveResponse` |
 
 ---
 

@@ -26,6 +26,17 @@ The doorbell line, exactly (the hook schema checks it):
 | 3 | `send-keys` | Only when all hold: no human key press for 5 min (`client_activity`), `pane_in_mode` is `0`, no draft on the prompt line, the Agent's `hold` flag is off ([`../04-egress-api/tmux.md`](../04-egress-api/tmux.md)) | same, within 10 s | done |
 | 4 | Resume | Stop the session at a safe point and resume it with the doorbell line as its first prompt (`LaunchSessionCommand`) | the new session acks | done; else a `health.digest` problem |
 
+Story 1.12 builds steps 1 to 3. Step 4 (resume) arrives with Story 1.14, because a live `idle` session holds its
+own lock: `LaunchSessionHandler._check_free` refuses the session id, and stopping it needs `StopSessionCommand`.
+The 10-minute `[ASSUMPTION]` also belongs to Story 1.14, which owns the stop and the resume.
+
+A wake never waits. One `WakeAgentCommand` sends at most one rung and returns: the runner's one worker thread must
+stay free so `celestia inbox` can run and its ack can prove the rung. The `tick` proves the landed rung (`busy`, or
+one of the items it rang for acked) and escalates to the next rung only after `WAKE_PROOF_WINDOW` 10 s. A rung that
+could not be sent at all (socket raises, bell not writable) falls through to the next rung in the same call. The
+wake id stays the same across the rungs of one wake; after the last rung stays unproven the runner forgets the wake
+and the next tick starts again.
+
 The same path carries the checkpoint doorbell of an active compaction ([`compaction.md`](compaction.md)):
 ``[factory-wake id=<wake id>] Your context is near its compaction point. Save a state checkpoint with `celestia handover write --scope checkpoint`, then stop. Do not reply to this message.``
 After the compaction, the same path carries the restore message:
