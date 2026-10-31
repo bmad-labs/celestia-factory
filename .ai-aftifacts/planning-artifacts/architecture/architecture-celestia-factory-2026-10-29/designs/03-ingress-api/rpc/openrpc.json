@@ -3258,6 +3258,22 @@
                 "open_escalations": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "guard": {
+                  "enum": [
+                    "normal",
+                    "claims-stopped",
+                    "steps-stopped",
+                    "rate-limited"
+                  ],
+                  "description": "The budget guard on; the same value budget.json holds"
+                },
+                "health_problems": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The open health problems, one message each"
                 }
               },
               "required": [
@@ -3265,7 +3281,9 @@
                 "summary",
                 "agents",
                 "budget_used",
-                "open_escalations"
+                "open_escalations",
+                "guard",
+                "health_problems"
               ],
               "additionalProperties": false
             }

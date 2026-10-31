@@ -23,6 +23,6 @@ def timer_entries(controller: ControlController) -> dict[str, dict[str, Callable
 
 
 # Read files only, so the transport may run them beside a long timer entry.
-# `control.status` reads `control.json` and `registry/stop.json` too; the stop poll of `celestia stop`
-# must never wait behind the tick that advances the stop.
+# `control.status` reads `control.json`, `budget.json`, the health list and `registry/sessions.json`
+# too; the stop poll of `celestia stop` must never wait behind the tick that advances the stop.
 READ_ONLY_METHODS = frozenset({"control.status"})

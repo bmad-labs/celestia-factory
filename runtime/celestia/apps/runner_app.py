@@ -493,7 +493,7 @@ def _control_controller(
     watch_power = WatchPowerUseCase(outside.power, snapshots, health)
     return ControlController(
         start,
-        GetStatusUseCase(health, stop),
+        GetStatusUseCase(health, stop, sessions.registry, snapshots),
         watch_power,
         pause,
         resume,

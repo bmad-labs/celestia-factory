@@ -1,26 +1,107 @@
-from celestia.modules.control.models.presenters.factory_status_presenter import FactoryStatusPresenter
+import logging
+
+from celestia.modules.control.models.presenters.status_presenter import AgentStatusView, StatusPresenter
 from celestia.modules.control.models.requests.get_status_request import GetStatusRequest
+from celestia.modules.control.usecases.control_file import read_control
+from celestia.shared.domain.entities.budget import Budget
+from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.entities.shutdown import Shutdown
+from celestia.shared.domain.enums.agent_state import AgentState
+from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
+from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules.status_summary import agent_state, summarize
+
+BUDGET = "budget.json"
+
+logger = logging.getLogger(__name__)
 
 
 class GetStatusUseCase:
-    """`control.status`: the runner is up. Agents, budget and Escalations come with later Stories.
+    """`control.status`: the Factory in plain words, from the registry, `control.json`, `budget.json` and the
+    health file, and nothing that can block.
 
-    The state it answers is what `celestia stop` polls: `stopped` only once every session of the stop
-    has ended, so the CLI boots the launchd job out after the shutdown, not during it.
+    The stop record decides first: `stopped` once every session of a stop ended, so `celestia stop` polls
+    this answer and boots the launchd job out after the shutdown, not during it.
     """
 
-    def __init__(self, health: HealthProblemRepository, stop: StopRepository) -> None:
+    def __init__(
+        self,
+        health: HealthProblemRepository,
+        stop: StopRepository,
+        registry: RegistryRepository,
+        snapshots: SnapshotRepository,
+    ) -> None:
         self._health = health
         self._stop = stop
+        self._registry = registry
+        self._snapshots = snapshots
 
-    def execute(self, request: GetStatusRequest) -> FactoryStatusPresenter:
-        shutdown = self._stop.read()
-        if shutdown is not None and shutdown.stopping:
-            return FactoryStatusPresenter.of(
-                "running", "Stopping. Each Agent saves its work first.", self._health.problems()
+    def execute(self, request: GetStatusRequest) -> StatusPresenter:
+        problems = self._health.problems()
+        control = read_control(self._snapshots)
+        budget = self._budget()
+        agents = _agent_views(self._registry.sessions(), control.holds)
+        state, word = _state(self._stop.read(), control.paused)
+        share = budget.spend_share() if budget is not None else 0.0
+        guard = budget.guard if budget is not None else BudgetGuard.NORMAL
+        summary = summarize(
+            word,
+            [agent.state for agent in agents],
+            [agent.display_name for agent in agents if agent.state is AgentState.BLOCKED],
+            share,
+            guard,
+            len(problems),
+        )
+        return StatusPresenter(
+            state=state,
+            summary=summary,
+            agents=agents,
+            budget_used=round(share, 4),
+            open_escalations=0,
+            guard=guard,
+            health_problems=tuple(problem.message for problem in problems),
+        )
+
+    def _budget(self) -> Budget | None:
+        """Today's budget; a missing or unreadable file reads as nothing spent and no guard."""
+        try:
+            return Budget.from_document(self._snapshots.read(BUDGET))
+        except (OSError, ValueError) as error:
+            logger.warning("%s did not read, the status shows nothing spent: %r", BUDGET, error)
+            return None
+
+
+def _state(shutdown: Shutdown | None, paused: bool) -> tuple[str, str]:
+    """The design's `state` and the word the summary starts with: a stop outranks a pause."""
+    if shutdown is not None and shutdown.stopping:
+        return "running", "stopping"
+    if shutdown is not None:
+        return "stopped", "stopped"
+    if paused:
+        return "paused", "paused"
+    return "running", "running"
+
+
+def _agent_views(sessions: list[Session], holds: frozenset[str]) -> tuple[AgentStatusView, ...]:
+    """One entry per registered Agent, then a hold whose Agent has no session (a stopped Factory keeps it)."""
+    views = []
+    for session in sessions:
+        held = session.agent_id in holds
+        views.append(
+            AgentStatusView(
+                agent_id=session.agent_id,
+                display_name=session.display_name,
+                status=str(session.status),
+                hold=held,
+                state=agent_state(session.status, held),
             )
-        if shutdown is not None:
-            return FactoryStatusPresenter.of("stopped", "Stopped. No Agent runs.", self._health.problems())
-        return FactoryStatusPresenter.of("running", "Running. No Agent runs yet.", self._health.problems())
+        )
+    known = {session.agent_id for session in sessions}
+    views.extend(
+        AgentStatusView(agent_id, agent_id, "down", True, AgentState.HELD)
+        for agent_id in sorted(holds - known)
+    )
+    return tuple(views)

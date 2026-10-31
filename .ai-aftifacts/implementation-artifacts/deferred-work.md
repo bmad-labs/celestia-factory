@@ -75,3 +75,15 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
   summary: The claim guard `CF408`/`CF409` has no caller until Story 4.2 builds the claim path.
   evidence: accepted. `shared/domain/rules/budget_guard.py` answers the refusing code in the design's order (`CF410`, `CF408`, `CF409`) from `budget.json` and `control.json`, and `budget.json` records the guard, but no use case claims a Story yet (`epics.md` Story 4.2 owns `can_claim`). Story 4.2 must call `claim_refusal(budget, paused)` and map its string to `ErrorCode`; its tests should pin 90 % → `CF408`, a window at 90 % → `CF409`, 100 % → `CF408`, and paused before both.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
+  summary: `control.status` answers `guard` and `health_problems`, which the design's closed output schema does not name.
+  evidence: medium for the design canon. `03-ingress-api/_api.json` `control.status.output` lists `state`, `summary`, `agents`, `budget_used`, `open_escalations` with `additionalProperties: false`, and Story 1.16's AC needs the budget guard and the open health problems as data for `--json`. The summary carries both in words. A `bmad-correct-course` pass should add the two properties, and `held` and `working` to `agents[].status`, or state that plain words are the only status surface.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
+  summary: The status summary groups working and idle Agents as counts and names only a blocked Agent.
+  evidence: low. "Each Agent's state" reads per Agent, but five shared Agents with the `enterprise` Term Set need 127 characters for one per-Agent line, and Lab members add two more, so three short lines hold every fact only as counts. `--json` carries one `agents` entry per Agent with its own status and hold flag.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
+  summary: `control.json` `pause_reason` is not shown by `celestia status`, although `06-data-modeling/control.jsonc` calls it "plain words for status".
+  evidence: low. The reasons that exist today are the default "User asked" (no information for the User) and the rate-limit reason, whose fact the budget guard already states as "Guard on: rate limited."; a full sentence would grow line one past the short-line reading.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
+  summary: `open_escalations` is always 0 and the summary always says "No question for you.".
+  evidence: low. No module writes `escalation.opened` yet; Story 2.12 owns the `help` module and the count. The record kind exists, but reading it now would be a reader for a feature with no writer. Story 2.12 replaces the zero with the open Escalation count.

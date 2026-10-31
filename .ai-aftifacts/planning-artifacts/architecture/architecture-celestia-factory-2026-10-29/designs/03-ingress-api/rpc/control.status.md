@@ -30,6 +30,8 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 |  | `hold` | boolean | Yes |  |
 | `budget_used` |  | number | Yes | Share of today's budget, 0 to 1 |
 | `open_escalations` |  | integer | Yes |  |
+| `guard` |  | string | Yes | The budget guard on; the same value budget.json holds. Values: `normal`, `claims-stopped`, `steps-stopped`, `rate-limited` |
+| `health_problems` |  | array of string | Yes | The open health problems, one message each |
 
 ## Errors
 
@@ -59,7 +61,7 @@ In the order the handler checks them.
   "message": "Done",
   "data": {
     "state": "running",
-    "summary": "2 Stories building, 1 in review. No question for you.",
+    "summary": "Running. 2 working, 1 idle. Budget used today: 39 %. No guard on. No health problem. No question for you.",
     "agents": [
       {
         "agent_id": "lab-1-dev",
@@ -69,7 +71,9 @@ In the order the handler checks them.
       }
     ],
     "budget_used": 0.39,
-    "open_escalations": 0
+    "open_escalations": 0,
+    "guard": "normal",
+    "health_problems": []
   }
 }
 ```

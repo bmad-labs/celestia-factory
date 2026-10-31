@@ -69,7 +69,7 @@ def controller(config):
         watch_power = WatchPowerUseCase(power, snapshots, health)
         return ControlController(
             start,
-            GetStatusUseCase(health, stops),
+            GetStatusUseCase(health, stops, registry, snapshots),
             watch_power,
             PauseFactoryUseCase(power, snapshots, registry, records, bus, health),
             ResumeFactoryUseCase(power, snapshots, registry, records, bus, health),
@@ -94,28 +94,31 @@ def test_should_answer_running_with_no_agent_when_status_is_asked(controller):
         "message": "Done",
         "data": {
             "state": "running",
-            "summary": "Running. No Agent runs yet. No health problem.",
+            "summary": (
+                "Running. No Agent runs yet.\n"
+                "Budget used today: 0 %. No health problem.\n"
+                "No question for you."
+            ),
             "agents": [],
             "budget_used": 0.0,
             "open_escalations": 0,
+            "guard": "normal",
+            "health_problems": [],
         },
     }
 
 
-def test_should_name_open_health_problems_when_status_is_asked(controller):
+def test_should_count_open_health_problems_when_status_is_asked(controller):
     # Arrange
-    target = controller(
-        HealthProblem("config", "factory.toml: required settings are empty: budget_usd_per_day", SINCE)
-    )
+    problem = HealthProblem("config", "factory.toml: required settings are empty: budget_usd_per_day", SINCE)
+    target = controller(problem)
 
     # Act
     result = target.status(USER, {})
 
     # Assert
-    assert result.data["summary"] == (
-        "Running. No Agent runs yet. "
-        "Health problems: factory.toml: required settings are empty: budget_usd_per_day."
-    )
+    assert result.data["summary"].splitlines()[1] == "Budget used today: 0 %. 1 health problem."
+    assert result.data["health_problems"] == ["factory.toml: required settings are empty: budget_usd_per_day"]
 
 
 def test_should_name_blueprint_when_start_is_called(controller):

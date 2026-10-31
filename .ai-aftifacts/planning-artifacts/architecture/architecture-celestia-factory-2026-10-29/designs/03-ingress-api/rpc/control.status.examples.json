@@ -7,7 +7,7 @@
       "message": "Done",
       "data": {
         "state": "running",
-        "summary": "2 Stories building, 1 in review. No question for you.",
+        "summary": "Running. 2 working, 1 idle. Budget used today: 39 %. No guard on. No health problem. No question for you.",
         "agents": [
           {
             "agent_id": "lab-1-dev",
@@ -17,7 +17,9 @@
           }
         ],
         "budget_used": 0.39,
-        "open_escalations": 0
+        "open_escalations": 0,
+        "guard": "normal",
+        "health_problems": []
       }
     }
   }
