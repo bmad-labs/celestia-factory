@@ -13,7 +13,8 @@
             "agent_id": "lab-1-dev",
             "display_name": "Albedo",
             "status": "busy",
-            "hold": false
+            "hold": false,
+            "state": "working"
           }
         ],
         "budget_used": 0.39,

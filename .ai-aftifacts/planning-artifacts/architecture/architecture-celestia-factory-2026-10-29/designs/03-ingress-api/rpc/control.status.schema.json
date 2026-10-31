@@ -86,13 +86,24 @@
                           },
                           "hold": {
                             "type": "boolean"
+                          },
+                          "state": {
+                            "enum": [
+                              "working",
+                              "idle",
+                              "blocked",
+                              "held",
+                              "down"
+                            ],
+                            "description": "The plain state the summary counts; `status` is Claude Code's own word"
                           }
                         },
                         "required": [
                           "agent_id",
                           "display_name",
                           "status",
-                          "hold"
+                          "hold",
+                          "state"
                         ],
                         "additionalProperties": false
                       }

@@ -28,6 +28,7 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 |  | `display_name` | string | Yes |  |
 |  | `status` | string | Yes | Values: `idle`, `busy`, `waiting`, `blocked`, `down` |
 |  | `hold` | boolean | Yes |  |
+|  | `state` | string | Yes | The plain state the summary counts; `status` is Claude Code's own word. Values: `working`, `idle`, `blocked`, `held`, `down` |
 | `budget_used` |  | number | Yes | Share of today's budget, 0 to 1 |
 | `open_escalations` |  | integer | Yes |  |
 | `guard` |  | string | Yes | The budget guard on; the same value budget.json holds. Values: `normal`, `claims-stopped`, `steps-stopped`, `rate-limited` |
@@ -67,7 +68,8 @@ In the order the handler checks them.
         "agent_id": "lab-1-dev",
         "display_name": "Albedo",
         "status": "busy",
-        "hold": false
+        "hold": false,
+        "state": "working"
       }
     ],
     "budget_used": 0.39,
