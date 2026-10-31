@@ -1,0 +1,7 @@
+po commands: True count: 22 boot order: True user_priorities_path: True FR-28: True one list: True
+architect commands: True count: 22 boot order: True user_priorities_path: True FR-28: True one list: True
+delivery-manager commands: True count: 28 boot order: True user_priorities_path: True FR-28: True one list: True
+review-lead commands: True count: 25 boot order: True user_priorities_path: True FR-28: True one list: True
+operations-director commands: True count: 25 boot order: True user_priorities_path: True FR-28: True one list: True
+dev commands: True count: 23 boot order: True user_priorities_path: True FR-28: True one list: True
+validator commands: True count: 24 boot order: True user_priorities_path: True FR-28: True one list: True

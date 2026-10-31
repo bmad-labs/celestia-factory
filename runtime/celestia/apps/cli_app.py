@@ -31,9 +31,17 @@ from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
 from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import RUNNER_START_ANSWER_TIMEOUT
+from celestia.shared.domain.rules.agent_commands import AgentCommand, command_at
 from celestia.shared.domain.types.factory_home import claude_tools
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
+)
+from celestia.shared.transports.cli.agent_command import (
+    InputError,
+    help_text,
+    object_on_stdin,
+    params_from,
+    wants_help,
 )
 from celestia.shared.transports.cli.claude_pin import pin_of
 from celestia.shared.transports.cli.install_check import (
@@ -61,17 +69,16 @@ from celestia.utils.response import Response
 
 # The Factory-owned tools live beside every repo home, so `install-check` needs no repo (AD-22).
 CELESTIA_ROOT = Path.home() / ".celestia"
-
-
-class _InputError(Exception):
-    pass
+# `inbox` prints the response object alone and `final-save` fills a hand-run request id, so each keeps its own
+# CLI handling; every other Agent command is one call to the runner with its flags as params.
+OWN_CLI_COMMANDS = frozenset({"celestia inbox", "celestia final-save"})
 
 
 class _Parser(argparse.ArgumentParser):
     """Raises on bad input, so the CLI answers with the response shape instead of argparse usage."""
 
     def error(self, message: str) -> NoReturn:
-        raise _InputError(message)
+        raise InputError(message)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -222,20 +229,18 @@ def _runner_for(environment: Mapping[str, str]) -> RunnerRpcApi:
     return RunnerRpcApi(factory_home(environment, repo).socket)
 
 
+def _agent_call(
+    command: AgentCommand, argv: list[str], environment: Mapping[str, str], source: TextIO
+) -> Response:
+    """`celestia <command>`: one JSON-RPC call with the stdin object or the flags as its params (D20)."""
+    # The input is read first: a bad flag is refused with CF101 before the CLI looks for a repo.
+    params = params_from(command, argv, source)
+    return call_runner(_runner_for(environment), command.method, params)
+
+
 def _object_from_stdin(source: TextIO, command: str) -> dict:
     """The request object on stdin; an empty stdin or a TTY means `{}`, as a field it does not take."""
-    if source.isatty():
-        return {}
-    text = source.read().strip()
-    if not text:
-        return {}
-    try:
-        document = json.loads(text)
-    except ValueError:
-        raise _InputError(f"The {command} input is not JSON") from None
-    if not isinstance(document, dict):
-        raise _InputError(f"The {command} input must be one JSON object")
-    return document
+    return object_on_stdin(source, command) or {}
 
 
 def main(
@@ -253,11 +258,20 @@ def main(
     argv = sys.argv[1:] if argv is None else argv
     tmux = tmux or TmuxCliApi(lambda: environment.get("PATH", ""))
     iterm = iterm or MacosItermApi()
-    # `celestia inbox` is read by an Agent, so every outcome, even an input error, prints the object.
-    as_object = "--json" in argv or argv[:1] == ["inbox"]
+    command = command_at(argv)
+    # The help comes from the generated list, so it needs no runner and no session (D19).
+    if command is not None and wants_help(command, argv):
+        print(help_text(command))
+        return 0
+    agent_call = command is not None and command.command not in OWN_CLI_COMMANDS
+    # Agent commands print the response object; `--json` asks for it on the User's commands too.
+    as_object = "--json" in argv or argv[:1] == ["inbox"] or agent_call
     try:
-        arguments = _build_parser().parse_args(argv)
-        if arguments.command == "install-check":
+        arguments = None if agent_call else _build_parser().parse_args(argv)
+        if agent_call:
+            response = _agent_call(command, argv, environment, source or sys.stdin)
+            summary = json.dumps(response.to_dict())
+        elif arguments.command == "install-check":
             response, summary = _install_check(probe, install, config_directory)
         elif arguments.command == "smoke-test":
             response, summary = run_smoke_test(smoke or _smoke(), pin_of(Path.cwd(), config_directory))
@@ -279,7 +293,7 @@ def main(
             ):
                 response = _with_view(response, open_view(tmux, iterm))
             summary = plain_summary(response)
-    except _InputError as error:
+    except InputError as error:
         response = Response.failure(ErrorCode.INPUT_INVALID, str(error))
         summary = response.message
     except FactoryError as error:

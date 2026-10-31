@@ -1,0 +1,41 @@
+celestia session-log — agent.session-log
+
+Operations Director only: cut an Agent's Claude Code transcript to one Story (or one session) into slice files you then read in chunks.
+
+Input: one JSON object on stdin, or these flags. Stdin wins when you give both.
+  --agent-id  string
+  --session-id  string
+  --story-id  string
+
+Input schema:
+{
+  "type": "object",
+  "properties": {
+    "agent_id": {
+      "type": "string",
+      "pattern": "^(po|architect|delivery-manager|review-lead|operations-director|lab-[1-9][0-9]*-(dev|validator))$",
+      "description": "Fixed Agent id (AD-2). Never a display name"
+    },
+    "session_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Claude Code session id"
+    },
+    "story_id": {
+      "type": "string",
+      "pattern": "^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$",
+      "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6)"
+    }
+  },
+  "required": [
+    "agent_id"
+  ],
+  "additionalProperties": false
+}
+
+Errors:
+  CF207  The caller is not inside a session the runner started
+  CF101  Input does not match the schema
+  CF201  Not the Operations Director
+  CF102  No transcript kept (older than 30 days)
+exit=0

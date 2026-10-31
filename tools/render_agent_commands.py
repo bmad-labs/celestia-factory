@@ -15,8 +15,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 DESIGNS = (
-    REPO / ".ai-aftifacts" / "planning-artifacts" / "architecture"
-    / "architecture-celestia-factory-2026-10-29" / "designs"
+    REPO
+    / ".ai-aftifacts"
+    / "planning-artifacts"
+    / "architecture"
+    / "architecture-celestia-factory-2026-10-29"
+    / "designs"
 )
 API_FILE = DESIGNS / "03-ingress-api" / "_api.json"
 COMMON_SCHEMA = DESIGNS / "06-data-modeling" / "_common.schema.json"
@@ -110,10 +114,9 @@ def _current(path: Path) -> str | None:
 
 
 def _catalog_entry(command: dict) -> str:
-    roles = _indent(", ".join(_quote(role) for role in command["roles"]), 12)
-    schema = _indent(
-        pprint.pformat(command["schema"], width=LINE_WIDTH - 12, sort_dicts=False), 12
-    )
+    # The trailing comma keeps a one-Role list a tuple, not a string.
+    roles = _indent(", ".join(_quote(role) for role in command["roles"]) + ",", 12)
+    schema = _indent(pprint.pformat(command["schema"], width=LINE_WIDTH - 12, sort_dicts=False), 12)
     errors = _indent(
         "\n".join(f"({_quote(code)}, {_quote(message)})," for code, message in command["errors"]), 12
     )

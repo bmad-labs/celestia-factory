@@ -11,7 +11,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.diary.add",
         "description": "Add one entry to your own Diary: a journal step, a decision with its reason, or a lesson.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -56,7 +56,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.memory.add",
         "description": "Add a short lasting note to your Agent Memory; it loads at every session start.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -91,7 +91,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.memory.retire",
         "description": "Retire one of your own memory notes that no longer holds.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -122,7 +122,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.handover.write",
         "description": "Write your Handover Note, or a state checkpoint when the runner asks for one. Your next session (or this one after a compaction) reads it first.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -169,7 +169,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.final-save",
         "description": "Tell the runner your final save is written (Diary, Memory, Wiki). Call it last, after a shutdown notice.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -194,7 +194,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.wiki.propose",
         "description": "File a Wiki Proposal for the Librarian: new knowledge for the Factory Wiki, with evidence for a lesson.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -234,7 +234,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.wiki.write",
         "description": "Replace one Wiki page and log the change. Factory Wiki: the Librarian only. A Lab Wiki: that Lab's Agents and the Delivery Manager (shared, FR-22).",
         "roles": (
-            "operations-director", "delivery-manager", "dev", "validator"
+            "operations-director", "delivery-manager", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -282,7 +282,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.channel.create",
         "description": "Open a group Channel with its members; you become its owner.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -324,7 +324,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.channel.add-member",
         "description": "Add a member to a Channel you own, or join a public Channel yourself.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -364,7 +364,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.channel.post",
         "description": "Post a message to a Channel you belong to. Point to files with refs; never paste file content.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -416,7 +416,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.inbox",
         "description": "Take the work and notices waiting for you. Call it after every '[factory-wake]' doorbell.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object', 'properties': {}, 'required': [], 'additionalProperties': False}
@@ -431,7 +431,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.contacts.set",
         "description": "Delivery Manager only: replace whom each Agent may message with SendMessage.",
         "roles": (
-            "delivery-manager"
+            "delivery-manager",
         ),
         "schema": (
             {'type': 'object',
@@ -474,7 +474,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.help-request.open",
         "description": "Ask for help at your first ladder step. Say what is blocked, what you tried, where you looked, options and your pick.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -517,7 +517,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.help-request.reply",
         "description": "Answer a Help Request you were asked, or say you are on it and how many minutes you need. Never stay silent.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -554,7 +554,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.help-request.move-up",
         "description": "Move your own Help Request up a step now, because the helper said it cannot help.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -585,7 +585,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.escalation.open",
         "description": "Ask the User one question as a GitHub issue assigned to them, with options, your pick and a default; or close one you opened.",
         "roles": (
-            "delivery-manager", "review-lead", "operations-director"
+            "delivery-manager", "review-lead", "operations-director",
         ),
         "schema": (
             {'oneOf': [{'type': 'object',
@@ -679,7 +679,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.decision.record",
         "description": "Record what the User said, word for word, as a Decision Record; a copy is posted where the User can correct it.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -739,7 +739,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.run.set",
         "description": "Move a Story to the run state you own (canon Status transitions).",
         "roles": (
-            "delivery-manager", "dev", "validator", "review-lead"
+            "delivery-manager", "dev", "validator", "review-lead",
         ),
         "schema": (
             {'type': 'object',
@@ -799,7 +799,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.holdout.result",
         "description": "App Validator only: record one Holdout Scenario result by id. Never write scenario text anywhere.",
         "roles": (
-            "validator"
+            "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -840,7 +840,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.review.verdict",
         "description": "Review Lead only: approve or send back one PR SHA. Posts one GitHub review, one inline comment per finding, and records the verdict.",
         "roles": (
-            "review-lead"
+            "review-lead",
         ),
         "schema": (
             {'type': 'object',
@@ -912,7 +912,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.worktree.list",
         "description": "Shared Agents: list every Lab worktree, with its Story, branch, HEAD and whether it has uncommitted work. Read them; never write them.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director",
         ),
         "schema": (
             {'type': 'object',
@@ -932,7 +932,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.board.status",
         "description": "Delivery Manager only: set one Story's status column on the Progress Board. The runner writes it.",
         "roles": (
-            "delivery-manager"
+            "delivery-manager",
         ),
         "schema": (
             {'type': 'object',
@@ -967,7 +967,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.request",
         "description": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. The runner checks every precondition; the outcome comes to your inbox.",
         "roles": (
-            "delivery-manager"
+            "delivery-manager",
         ),
         "schema": (
             {'type': 'object',
@@ -1033,7 +1033,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.push",
         "description": "Push your own worktree branch to GitHub with the Factory identity.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -1065,7 +1065,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.pr.open",
         "description": "Open a pull request of your PR kind. The body starts with a plain summary; detail below.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -1118,7 +1118,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.comment",
         "description": "Comment on a PR or issue, or reply in a review thread. One point per comment.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -1153,7 +1153,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.issue.open",
         "description": "Open a GitHub issue: a Story issue, a lasting decision, or (DM only) a Release report assigned to the User.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -1189,7 +1189,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.records.tail",
         "description": "Read the last records of one record file.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -1239,7 +1239,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.records.search",
         "description": "Search one record file for text, newest first.",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -1289,7 +1289,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.records.show",
         "description": "Show one record by id, or one snapshot file (contacts.json, control.json, budget.json, worktrees.json, a review verdict, a Wiki page).",
         "roles": (
-            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator"
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
         "schema": (
             {'type': 'object',
@@ -1336,7 +1336,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         "method": "agent.session-log",
         "description": "Operations Director only: cut an Agent's Claude Code transcript to one Story (or one session) into slice files you then read in chunks.",
         "roles": (
-            "operations-director"
+            "operations-director",
         ),
         "schema": (
             {'type': 'object',

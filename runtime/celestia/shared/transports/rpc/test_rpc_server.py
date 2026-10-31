@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
@@ -23,6 +24,14 @@ from celestia.utils.response import Response
 SOCKET = Path("registry/runner.sock")
 LOCK = Path("registry/runner.lock")
 AGENT = Caller("lab-1-dev", Role.DEV, "s-dev")
+PO = Caller("po", Role.PO, "s-po")
+CHANNEL_POST = {
+    "request_id": "po:channel:0001",
+    "channel": "general",
+    "to": ["architect"],
+    "topic": "Holdout",
+    "text": "Read .ai-aftifacts/planning-artifacts/holdouts/HS-07.md",
+}
 
 
 def _echo(caller, params):
@@ -37,11 +46,18 @@ def _crash(caller, params):
     raise RuntimeError("boom")
 
 
+def _never(caller, params):
+    raise AssertionError("a refused Role must not reach the handler")
+
+
 METHODS = {
     "control.status": _echo,
     "control.start": _raise_factory_error,
     "control.crash": _crash,
     "agent.inbox": _echo,
+    "agent.records.tail": _echo,
+    "agent.channel.post": _echo,
+    "agent.session-log": _never,
 }
 
 
@@ -50,7 +66,9 @@ def serving(bind_caller, methods=METHODS, executor=None):
     """Runs the server on its own event loop thread, as the runner does."""
     loop = asyncio.new_event_loop()
     executor = executor or ThreadPoolExecutor(max_workers=1)
-    target = RpcServer(SOCKET, methods, bind_caller, executor, LOCK, frozenset({"control.status"}))
+    target = RpcServer(
+        SOCKET, methods, bind_caller, executor, LOCK, JsonschemaValidator(), frozenset({"control.status"})
+    )
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
     asyncio.run_coroutine_threadsafe(target.start(), loop).result(5)
@@ -186,6 +204,97 @@ def test_should_hand_bound_caller_to_handler_when_registered_session_calls_agent
     assert result["data"]["agent_id"] == "lab-1-dev"
 
 
+def test_should_refuse_with_cf201_when_a_role_calls_a_command_of_another_role():
+    # Arrange
+    with serving(_agent):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.session-log", {"story_id": "1-2"})
+
+    # Assert
+    assert result == {"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+
+
+def test_should_refuse_with_cf201_before_looking_for_a_handler_when_the_role_may_not_call_it():
+    # Arrange
+    with serving(_agent):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.contacts.set", {})
+
+    # Assert
+    assert result["code"] == "CF201"
+
+
+def test_should_refuse_with_cf101_naming_the_field_when_a_value_breaks_the_schema():
+    # Arrange
+    with serving(lambda peer_pid: PO):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.records.tail", {"record": "nope"})
+
+    # Assert
+    assert result["status"] == "invalid"
+    assert result["code"] == "CF101"
+    assert result["message"].startswith("record: ")
+
+
+def test_should_refuse_with_cf101_naming_the_field_when_a_required_field_is_missing():
+    # Arrange
+    with serving(lambda peer_pid: PO):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.records.tail", {})
+
+    # Assert
+    assert result["code"] == "CF101"
+    assert "'record' is a required property" in result["message"]
+
+
+def test_should_refuse_with_cf103_when_an_input_text_names_a_holdout_path():
+    # Arrange
+    with serving(lambda peer_pid: PO):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.channel.post", CHANNEL_POST)
+
+    # Assert
+    assert result == {
+        "status": "refused",
+        "code": "CF103",
+        "message": "Holdout files are not served by Factory commands",
+    }
+
+
+def test_should_refuse_with_cf201_when_the_catalog_does_not_list_an_agent_method():
+    # Arrange
+    call = b'{"jsonrpc": "2.0", "id": 3, "method": "agent.nope"}\n'
+
+    # Act
+    with serving(lambda peer_pid: PO):
+        replies = _send_raw(call)
+
+    # Assert
+    assert replies[0]["result"]["code"] == "CF201"
+
+
+def test_should_answer_method_not_found_when_no_handler_and_no_agent_method_serves_the_call():
+    # Arrange
+    call = b'{"jsonrpc": "2.0", "id": 3, "method": "hook.nope"}\n'
+
+    # Act
+    with serving(lambda peer_pid: PO):
+        replies = _send_raw(call)
+
+    # Assert
+    assert replies[0]["error"]["code"] == -32601
+
+
 @pytest.mark.parametrize(
     ("method", "expected"),
     [
@@ -298,7 +407,7 @@ def test_should_answer_status_while_worker_runs_a_long_entry():
 
 def test_should_refuse_second_server_and_keep_first_socket_when_lock_is_held():
     # Arrange
-    second = RpcServer(SOCKET, METHODS, _user, ThreadPoolExecutor(max_workers=1), LOCK)
+    second = RpcServer(SOCKET, METHODS, _user, ThreadPoolExecutor(max_workers=1), LOCK, JsonschemaValidator())
     with serving(_user):
         # Act
         act = lambda: asyncio.run(second.start())

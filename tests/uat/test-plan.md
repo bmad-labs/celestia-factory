@@ -2,10 +2,11 @@
 
 ## 1. Overview
 
-User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of an Epic 1 Story
-(1.1 to 1.18) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
-`celestia-hook` script, the real runner socket, and the Factory's private tmux server `-L celestia`.
-Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's provider's cost.
+User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1) on a scratch Factory home, with real processes: the real `celestia`
+CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
+`-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
+provider's cost.
 
 The suite exists so a Story is accepted on behaviour, not only on unit tests.
 
@@ -53,6 +54,7 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 1.17 (locked deploy, tampered copy, bad runtime, Profile limits, `PreCompact`) | YES: a real runner from a scratch `runtime/` copy, a local bare `origin` with `.factory-runtime/` on `main`, the real deployed shims and hook | YES: the copied trees and their modes, `registry/runtime.json`, the shims, the health list, `registry/stop.json`, the counts | PASS 2026-11-01 (1.17) |
 | 1.17 (restart of a live session) | NO: the relaunch needs a free private tmux server and a real Claude Code session; a Factory ran on this Mac during the run and holds the display name | YES | BLOCKED, the User runs it |
 | 1.18 (pin, `install-check`, smoke test, `CF606` gate) | YES: the real npm install, the real `celestia` CLI, the real `build_runner` with a real socket, and real Claude Code 2.1.308 sessions in a scratch home | YES: the binary at the Factory path, the `install-check` lines, the response object of `celestia smoke-test` with its evidence file, the runner's answer and `registry/health.json` | PASS 2026-11-01 (1.18) |
+| 2.1 (help, `CF201`, input and holdout refusals, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session, and the Role skill files | YES: the printed help, the response objects, the exit codes and the command lists read back from `_api.json` | PASS 2026-11-01 (2.1) |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -172,6 +174,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.18-02 | `install-check` refuses a symlink to the User's `claude` at the Factory path | Critical | PASS | `TC-1.18-02-install-check-refuses-the-users-claude.md` |
 | TC-1.18-03 | `celestia smoke-test` proves the eight behaviours on 2.1.308 and logs the real inputs | Critical | PASS | `TC-1.18-03-smoke-test-proves-the-pin.md` |
 | TC-1.18-04 | A failing smoke test refuses the start with `CF606` and launches nothing | Critical | PASS | `TC-1.18-04-cf606-blocks-the-start.md` |
+| TC-2.1-01 | `celestia <command> --help` prints the contract from the API | Critical | PASS | `TC-2.1-01-help-comes-from-the-api.md` |
+| TC-2.1-02 | The runner refuses a command outside the caller's Role with `CF201` | Critical | PASS | `TC-2.1-02-a-role-is-refused-another-roles-command.md` |
+| TC-2.1-03 | Input is refused with `CF101` naming the field, and a holdout ref with `CF103` | Critical | PASS | `TC-2.1-03-input-and-holdout-refusals.md` |
+| TC-2.1-04 | Each Role skill lists only its Role's commands and carries the boot order | High | PASS | `TC-2.1-04-role-skills-list-only-their-commands.md` |
 ## 6. Test Data
 
 - Agent: `po`, role `po`, display name `Nahida`, marker `n-uat`.
@@ -228,3 +234,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   `factory.toml` of that copy fills the required keys and holds `budget_usd_per_day = 100`; the 92 %
   comes from one real meter reading summed by the real meter pass. The 1.16 run's evidence lives in
   `tests/uat/run/2026-11-01-05/` with its `summary.md`.
+- The 2.1 cases use a scratch home `/tmp/cfuat-21/home` with the runner started directly (no launchd
+  job, no tmux): a case registers its own session with `$RUN_DIR/write-session.py`, which writes
+  `registry/sessions.json` for the shell that then runs the CLI, so the process tree binds to that
+  session. No `agent.*` read command is registered until Story 2.3, so TC-2.1-02 and TC-2.1-03 read the
+  runner's refusals, which come before the handler lookup; every other call would answer `-32601`. The
+  2.1 run's evidence lives in `tests/uat/run/2026-11-01-08/` with its `summary.md`.

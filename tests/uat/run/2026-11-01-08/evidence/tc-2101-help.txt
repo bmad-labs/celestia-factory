@@ -1,0 +1,73 @@
+celestia records tail — agent.records.tail
+
+Read the last records of one record file.
+
+Input: one JSON object on stdin, or these flags. Stdin wins when you give both.
+  --record  string
+  --agent-id  string
+  --channel  string
+  --story-id  string
+  --n  integer
+
+Input schema:
+{
+  "type": "object",
+  "properties": {
+    "record": {
+      "enum": [
+        "diary",
+        "memory",
+        "handover",
+        "sessions",
+        "inbox",
+        "channel",
+        "help",
+        "escalations",
+        "decisions",
+        "run-state",
+        "holdouts",
+        "staging-holdouts",
+        "cost",
+        "grades",
+        "readiness",
+        "requests",
+        "labs",
+        "wiki-proposals",
+        "health",
+        "alerts",
+        "sleeps"
+      ]
+    },
+    "agent_id": {
+      "type": "string",
+      "pattern": "^(po|architect|delivery-manager|review-lead|operations-director|lab-[1-9][0-9]*-(dev|validator))$",
+      "description": "diary, memory, handover, sessions, inbox"
+    },
+    "channel": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "channel"
+    },
+    "story_id": {
+      "type": "string",
+      "pattern": "^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$",
+      "description": "run-state, holdouts, cost, grades"
+    },
+    "n": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    }
+  },
+  "required": [
+    "record"
+  ],
+  "additionalProperties": false
+}
+
+Errors:
+  CF207  The caller is not inside a session the runner started
+  CF101  Input does not match the schema
+  CF102  No such record file
+  CF103  Holdout paths are not served
+exit=0

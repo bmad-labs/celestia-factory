@@ -1,0 +1,2 @@
+{"status": "invalid", "code": "CF101", "message": "record: 'nope' is not one of ['diary', 'memory', 'handover', 'sessions', 'inbox', 'channel', 'help', 'escalations', 'decisions', 'run-state', 'holdouts', 'staging-holdouts', 'cost', 'grades', 'readiness', 'requests', 'labs', 'wiki-proposals', 'health', 'alerts', 'sleeps']; fix the named field and call again"}
+exit=2

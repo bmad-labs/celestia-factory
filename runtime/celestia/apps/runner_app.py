@@ -406,6 +406,7 @@ def build_runner(
         bind,
         executor,
         home.runner_lock,
+        JsonschemaValidator(),
         control_module.READ_ONLY_METHODS,
     )
     intervals = {
