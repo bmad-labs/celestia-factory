@@ -172,3 +172,20 @@ def test_should_show_nothing_spent_when_the_budget_file_is_broken():
 
     # Assert
     assert (result.budget_used, result.guard) == (0.0, "normal")
+
+
+def test_should_answer_each_agents_plain_state_when_the_status_is_read_as_data():
+    # Arrange
+    target = _target(
+        [
+            make_session("po", Role.PO, "s-po", 1, status=SessionStatus.BUSY),
+            make_session("architect", Role.ARCHITECT, "s-ar", 2),
+        ],
+        documents={"control.json": {"paused": False, "holds": ["architect"]}},
+    )
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert [entry["state"] for entry in result.to_data()["agents"]] == ["working", "held"]

@@ -21,6 +21,7 @@ class AgentStatusView:
             "display_name": self.display_name,
             "status": self.status,
             "hold": self.hold,
+            "state": str(self.state),
         }
 
 
