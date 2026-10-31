@@ -1,0 +1,38 @@
+from celestia.modules.reading.reading_controller import ReadingController
+from celestia.modules.reading.reading_module import rpc_methods
+from celestia.modules.reading.usecases.fakes import FakeRecords
+from celestia.modules.reading.usecases.search_records_usecase import SearchRecordsUseCase
+from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
+from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUseCase
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.caller import Caller
+
+
+def test_should_hold_the_three_read_methods_when_the_module_is_read(tmp_path):
+    # Arrange
+    records = FakeRecords()
+    target = ReadingController(
+        TailRecordsUseCase(records), SearchRecordsUseCase(records), ShowRecordUseCase(records, tmp_path)
+    )
+
+    # Act
+    methods = rpc_methods(target)
+
+    # Assert
+    assert list(methods) == ["agent.records.tail", "agent.records.search", "agent.records.show"]
+
+
+def test_should_answer_an_empty_tail_when_the_method_runs(tmp_path):
+    # Arrange
+    records = FakeRecords()
+    controller = ReadingController(
+        TailRecordsUseCase(records), SearchRecordsUseCase(records), ShowRecordUseCase(records, tmp_path)
+    )
+    [tail, _, _] = rpc_methods(controller).values()
+    caller = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+
+    # Act
+    response = tail(caller, {"record": "help", "n": 1})
+
+    # Assert
+    assert response.data == {"records": []}

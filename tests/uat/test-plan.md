@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1, 2.3) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -55,6 +55,7 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 1.17 (restart of a live session) | NO: the relaunch needs a free private tmux server and a real Claude Code session; a Factory ran on this Mac during the run and holds the display name | YES | BLOCKED, the User runs it |
 | 1.18 (pin, `install-check`, smoke test, `CF606` gate) | YES: the real npm install, the real `celestia` CLI, the real `build_runner` with a real socket, and real Claude Code 2.1.308 sessions in a scratch home | YES: the binary at the Factory path, the `install-check` lines, the response object of `celestia smoke-test` with its evidence file, the runner's answer and `registry/health.json` | PASS 2026-11-01 (1.18) |
 | 2.1 (help, `CF201`, input and holdout refusals, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session, and the Role skill files | YES: the printed help, the response objects, the exit codes and the command lists read back from `_api.json` | PASS 2026-11-01 (2.1) |
+| 2.3 (record reads, paging, archive, refusals) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session, and a seeded `.factory/` tree | YES: the response objects, the record order, the page size, the exit codes, and the seeded files read back | PASS 2026-11-01 (2.3) |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -178,6 +179,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.1-02 | The runner refuses a command outside the caller's Role with `CF201` | Critical | PASS | `TC-2.1-02-a-role-is-refused-another-roles-command.md` |
 | TC-2.1-03 | Input is refused with `CF101` naming the field, and a holdout ref with `CF103` | Critical | PASS | `TC-2.1-03-input-and-holdout-refusals.md` |
 | TC-2.1-04 | Each Role skill lists only its Role's commands and carries the boot order | High | PASS | `TC-2.1-04-role-skills-list-only-their-commands.md` |
+| TC-2.3-01 | `records tail` and `records search` answer one log, paged, across its archive | Critical | PASS | `TC-2.3-01-tail-search-page-and-archive.md` |
+| TC-2.3-02 | A page over 25,000 tokens stops early and says so | High | PASS | `TC-2.3-02-page-stops-at-the-cap.md` |
+| TC-2.3-03 | `records show` answers one record by id and one snapshot file whole | Critical | PASS | `TC-2.3-03-show-one-record-or-snapshot.md` |
+| TC-2.3-04 | A name that names no file is `CF102`, a bad name is `CF101`, a holdout is `CF103` | High | PASS | `TC-2.3-04-refusals-cf102-cf101-cf103.md` |
+
 ## 6. Test Data
 
 - Agent: `po`, role `po`, display name `Nahida`, marker `n-uat`.
@@ -237,6 +243,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 - The 2.1 cases use a scratch home `/tmp/cfuat-21/home` with the runner started directly (no launchd
   job, no tmux): a case registers its own session with `$RUN_DIR/write-session.py`, which writes
   `registry/sessions.json` for the shell that then runs the CLI, so the process tree binds to that
-  session. No `agent.*` read command is registered until Story 2.3, so TC-2.1-02 and TC-2.1-03 read the
+  session. No `agent.*` read command was registered before Story 2.3, so TC-2.1-02 and TC-2.1-03 read the
   runner's refusals, which come before the handler lookup; every other call would answer `-32601`. The
   2.1 run's evidence lives in `tests/uat/run/2026-11-01-08/` with its `summary.md`.
+- The 2.3 cases reuse the 2.1 scratch-home pattern: the runner started directly on
+  `/tmp/cfuat-23/home`, a case registers its own `po` session with `$RUN_DIR/write-session.py`, and
+  `$RUN_DIR/seed-records.py` writes the `.factory/` lines the write commands of Stories 2.2–2.4 will
+  write, because no `celestia` command writes a Diary, a Help Request or a Handover Note yet. The 2.3
+  run's evidence lives in `tests/uat/run/2026-11-01-09/` with its `summary.md`.

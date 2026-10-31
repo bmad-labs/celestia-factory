@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record": {"id": "0199a6f0-0010-7000-8000-000000000010", "time": "2026-11-02T09:10:00Z", "agent": "lab-1-dev", "kind": "handover.written", "request_id": "lab-1-dev:handover:0001", "scope": "story", "text": "Story 1-2: the counter goes in the auth service."}}}
+exit=0

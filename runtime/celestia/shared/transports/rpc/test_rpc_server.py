@@ -234,12 +234,12 @@ def test_should_refuse_with_cf101_naming_the_field_when_a_value_breaks_the_schem
         target = RunnerRpcApi(SOCKET)
 
         # Act
-        result = target.call("agent.records.tail", {"record": "nope"})
+        result = target.call("agent.records.tail", {"record": "diary", "n": 0})
 
     # Assert
     assert result["status"] == "invalid"
     assert result["code"] == "CF101"
-    assert result["message"].startswith("record: ")
+    assert result["message"].startswith("n: ")
 
 
 def test_should_refuse_with_cf101_naming_the_field_when_a_required_field_is_missing():

@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"records": [{"id": "0199a6f0-0002-7000-8000-000000000002", "time": "2026-11-02T09:02:00Z", "agent": "po", "kind": "diary.journal", "request_id": "po:diary:0002", "text": "Story 1-2: planned the login form."}, {"id": "0199a6f0-0003-7000-8000-000000000003", "time": "2026-11-02T09:03:00Z", "agent": "po", "kind": "diary.journal", "request_id": "po:diary:0003", "text": "Story 1-3: planned the login form."}]}}
+exit=0

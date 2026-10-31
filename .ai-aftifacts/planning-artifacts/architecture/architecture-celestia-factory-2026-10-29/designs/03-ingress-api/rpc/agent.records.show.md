@@ -16,7 +16,7 @@
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `record` | string | No | Values: `diary`, `memory`, `handover`, `sessions`, `inbox`, `channel`, `help`, `escalations`, `decisions`, `run-state`, `holdouts`, `staging-holdouts`, `cost`, `grades`, `readiness`, `requests`, `labs`, `wiki-proposals`, `health`, `alerts`, `sleeps` |
+| `record` | string | No | A record name from the canon catalog; an unknown name is CF102 |
 | `id` | string (uuid7) | No | UUIDv7, lower-case hex; sorts by time |
 | `path` | string | No | Snapshot path inside .factory/ |
 
