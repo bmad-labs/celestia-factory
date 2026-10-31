@@ -23,6 +23,9 @@ from celestia.shared.files.repositories.file_settings_repository import FileSett
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.shared.files.repositories.user_claude_settings_repository import (
+    UserClaudeSettingsRepository,
+)
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -65,6 +68,7 @@ class Launcher:
             self.home,
             FACTORY_EXEC,
             lambda: SHA,
+            UserClaudeSettingsRepository(tmp_path / "user" / ".claude" / "settings.json"),
             now=lambda: NOW,
             new_session_id=lambda: SESSION,
             new_marker=lambda: "n-1",
@@ -311,3 +315,54 @@ def test_should_kill_the_new_window_and_pass_the_error_on_when_recording_the_sta
         act()
     assert raised.value.error_code == ErrorCode.LOCK_TIMEOUT
     assert launcher.run.argvs[-1] == ["tmux", "-L", "celestia", "kill-window", "-t", "@3"]
+
+
+def test_should_inherit_the_users_provider_and_keep_the_key_out_of_the_settings(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    user = tmp_path / "user" / ".claude" / "settings.json"
+    user.parent.mkdir(parents=True)
+    user.write_text(
+        json.dumps(
+            {
+                "env": {
+                    "ANTHROPIC_BASE_URL": "http://localhost:4000",
+                    "ANTHROPIC_API_KEY": "sk-uat-secret",
+                    "ANTHROPIC_DEFAULT_OPUS_MODEL": "copilot-opus-5.5",
+                }
+            }
+        )
+    )
+    home = launcher.home
+
+    # Act
+    launcher.target.execute(_command(home))
+
+    # Assert
+    text = (home.settings / "po.json").read_text()
+    settings = json.loads(text)
+    assert settings["env"]["ANTHROPIC_BASE_URL"] == "http://localhost:4000"
+    assert settings["apiKeyHelper"] == str(home.bin / "claude-key")
+    assert "sk-uat-secret" not in text
+    helper = (home.bin / "claude-key").read_text()
+    assert str(user) in helper and "ANTHROPIC_API_KEY" in helper
+    argv = launcher.run.argvs[3]
+    assert argv[argv.index("--model") + 1] == "copilot-opus-5.5"
+    record = launcher.records.records("agents/po/sessions.jsonl")[-1]
+    assert record.fields["model"] == "copilot-opus-5.5"
+
+
+def test_should_keep_the_config_model_and_no_helper_when_the_user_names_no_provider(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+
+    # Act
+    launcher.target.execute(_command(home))
+
+    # Assert
+    settings = json.loads((home.settings / "po.json").read_text())
+    assert "apiKeyHelper" not in settings
+    assert "ANTHROPIC_BASE_URL" not in settings.get("env", {})
+    argv = launcher.run.argvs[3]
+    assert argv[argv.index("--model") + 1] == config.profiles[Role.PO].model

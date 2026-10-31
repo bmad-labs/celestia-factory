@@ -1,8 +1,10 @@
+import json
 import secrets
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import ClassVar
 
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
@@ -19,16 +21,23 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.session_env_repository import SessionEnvRepository
 from celestia.shared.domain.repositories.settings_repository import SettingsRepository
+from celestia.shared.domain.rules.claude_provider import ClaudeProvider
 from celestia.shared.domain.rules.render_settings import broken_pins, permission_mode, render_settings
 from celestia.shared.domain.rules.session_environment import session_environment
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.session_launch import SessionLaunch
+from celestia.shared.files.repositories.factory_files import replace_file
+from celestia.shared.files.repositories.user_claude_settings_repository import (
+    UserClaudeSettingsRepository,
+)
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 RUNNER = "runner"
+# Claude Code calls this script for the key; it reads the User's settings and never a copy of the key.
+KEY_HELPER = "claude-key"
 
 
 def _new_marker() -> str:
@@ -56,6 +65,7 @@ class LaunchSessionHandler:
         home: FactoryHome,
         factory_exec: Sequence[str],
         runtime_sha: Callable[[], str],
+        user_claude: UserClaudeSettingsRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_session_id: Callable[[], str] = lambda: str(uuid.uuid4()),
         new_marker: Callable[[], str] = _new_marker,
@@ -73,6 +83,7 @@ class LaunchSessionHandler:
         self._home = home
         self._factory_exec = list(factory_exec)
         self._runtime_sha = runtime_sha
+        self._user_claude = user_claude
         self._now = now
         self._new_session_id = new_session_id
         self._new_marker = new_marker
@@ -80,14 +91,17 @@ class LaunchSessionHandler:
     def execute(self, command: LaunchSessionCommand) -> str:
         config = self._config.load()
         pin = config.factory.claude_code_version
-        profile = config.profiles[command.role]
+        provider = self._user_claude.provider()
+        profile = replace(
+            config.profiles[command.role], model=provider.model_for(config.profiles[command.role].model)
+        )
         display_name = config.term_set.display_name(command.agent_id)
         resumed = bool(command.resume_session_id)
         session_id = command.resume_session_id or self._new_session_id()
         self._check_free(session_id, display_name, self._claude.agents(pin))
         runtime_sha = self._runtime_sha()
         marker = self._new_marker()
-        settings = self._render_settings(command, marker)
+        settings = self._render_settings(command, marker, provider)
         self._claude_config.link_user_skills()
         self._claude_config.trust([command.cwd])
         launch = SessionLaunch(
@@ -155,7 +169,7 @@ class LaunchSessionHandler:
         if any(agent.name == display_name and agent.session_id != session_id for agent in live):
             raise FactoryError(ErrorCode.NAME_TAKEN, f"Another live session is named {display_name}")
 
-    def _render_settings(self, command: LaunchSessionCommand, marker: str) -> dict:
+    def _render_settings(self, command: LaunchSessionCommand, marker: str, provider: ClaudeProvider) -> dict:
         try:
             template = self._settings.template(command.role)
             settings = render_settings(template, self._home.root, marker, command.agent_id, str(command.role))
@@ -164,7 +178,27 @@ class LaunchSessionHandler:
         broken = broken_pins(settings, marker)
         if broken:
             raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {'; '.join(broken)}")
+        inherited = provider.environment()
+        if inherited:
+            environment = settings.get("env")
+            if not isinstance(environment, dict):
+                environment = {}
+                settings["env"] = environment
+            environment.update(inherited)
+        if provider.key_name is not None:
+            settings["apiKeyHelper"] = str(self._key_helper(provider.key_name))
         return settings
+
+    def _key_helper(self, key_name: str) -> Path:
+        """Write the script Claude Code calls for the inherited key; it holds no secret itself."""
+        path = self._home.bin / KEY_HELPER
+        script = (
+            "#!/bin/sh\n"
+            "exec python3 -c 'import json,sys; "
+            f'print(json.load(open({json.dumps(str(self._user_claude.path))}))["env"]["{key_name}"])\'\n'
+        )
+        replace_file(path, script.encode("utf-8"), 0o700)
+        return path
 
     def _session(
         self,
