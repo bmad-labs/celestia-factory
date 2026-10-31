@@ -17,13 +17,14 @@ import pytest
 from celestia.apps import cli_app, runner_app
 from celestia.apps.cli_app import main
 from celestia.apps.runner_app import OutsideCalls, build_runner
-from celestia.modules.control.usecases.fakes import FakeClaude
+from celestia.modules.control.usecases.fakes import FakeClaude, FakePower
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.run_fakes import FakeRun
+from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
@@ -189,6 +190,8 @@ def running_runner():
             FakeClaude(),
             TmuxCliApi(lambda: "", FakeRun(lambda argv: (0, "", ""))),
             LoginShellEnvApi({}, FakeRun(lambda argv: (1, "", ""))),
+            FakePower(),
+            lambda records: SystemClockApi(records),
         ),
     )
     loop = asyncio.new_event_loop()
