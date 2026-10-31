@@ -18,6 +18,8 @@ WINDOW_FORMAT = "#{window_id} #{pane_pid} #{pane_dead}"
 CLIENT_FORMAT = "#{client_activity} #{client_control_mode}"
 # tmux's own answers when the server or the `factory` session is gone: no window, not a failure.
 NO_WINDOW_ANSWERS = ("no server running", "can't find session", "no such session")
+# The same for one window that the User already closed; `kill-window` is then a no-op, not a failure.
+MISSING_WINDOW_ANSWERS = (*NO_WINDOW_ANSWERS, "can't find window", "no such window")
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -53,8 +55,15 @@ class TmuxCliApi:
             raise FactoryError(ErrorCode.UNKNOWN, f"tmux new-window printed {printed!r}, not '{format_}'")
         return TmuxWindow(fields[0], int(fields[1]))
 
-    def kill_window(self, window_id: str) -> None:
-        self._checked("kill-window", "-t", window_id)
+    def kill_window(self, window_id: str) -> bool:
+        """Close one window; a window that is already gone answers False instead of raising."""
+        killed = self._tmux("kill-window", "-t", window_id)
+        if killed.returncode == 0:
+            return True
+        reason = killed.stderr.strip()
+        if any(answer in reason.lower() for answer in MISSING_WINDOW_ANSWERS):
+            return False
+        raise FactoryError(ErrorCode.UNKNOWN, f"tmux kill-window failed: {reason or killed.returncode}")
 
     def windows(self) -> list[TmuxWindowState]:
         # `has-session` swallows every tmux failure, so asking it first would report a hung tmux as no

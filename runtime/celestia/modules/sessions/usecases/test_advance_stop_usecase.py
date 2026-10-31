@@ -3,7 +3,13 @@ from datetime import UTC, datetime, timedelta
 
 from celestia.modules.sessions.models.requests.advance_stop_request import AdvanceStopRequest
 from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
-from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRecords, FakeRegistry, FakeStops
+from celestia.modules.sessions.usecases.fakes import (
+    FakeProcess,
+    FakeRecords,
+    FakeRegistry,
+    FakeStops,
+    FakeTmux,
+)
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
 from celestia.shared.domain.enums.role import Role
@@ -12,7 +18,7 @@ from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 PID = 48211
-PO = make_session("po", Role.PO, "s-po", PID, display_name="Nahida", compactions=2)
+PO = make_session("po", Role.PO, "s-po", PID, display_name="Nahida", window_id="@7", compactions=2)
 
 
 class Clock:
@@ -32,12 +38,13 @@ def _stop(**step_changes) -> Shutdown:
     return Shutdown(stopping=True, started_at=NOW, sessions=(SessionShutdown(**values),))
 
 
-def _target(shutdown=None, registry=None, process=None, clock=None):
+def _target(shutdown=None, stops=None, registry=None, process=None, clock=None, tmux=None, records=None):
     return AdvanceStopUseCase(
-        FakeStops(shutdown),
+        stops or FakeStops(shutdown),
         registry or FakeRegistry([PO]),
-        FakeRecords(),
+        records or FakeRecords(),
         process or FakeProcess(),
+        tmux or FakeTmux(),
         now=clock or Clock(),
     )
 
@@ -84,9 +91,7 @@ def test_should_send_sigterm_when_the_agent_saved_its_work():
     # Arrange
     process = FakeProcess()
     stops = FakeStops(_stop(final_save_at=NOW + timedelta(seconds=5)))
-    target = AdvanceStopUseCase(
-        stops, FakeRegistry([PO]), FakeRecords(), process, now=Clock(NOW + timedelta(seconds=10))
-    )
+    target = _target(stops=stops, process=process, clock=Clock(NOW + timedelta(seconds=10)))
 
     # Act
     target.execute(AdvanceStopRequest())
@@ -115,7 +120,7 @@ def test_should_send_the_sigterm_once_when_the_next_tick_runs_too():
     process = FakeProcess()
     stops = FakeStops(_stop(final_save_at=NOW))
     clock = Clock(NOW + timedelta(seconds=1))
-    target = AdvanceStopUseCase(stops, FakeRegistry([PO]), FakeRecords(), process, now=clock)
+    target = _target(stops=stops, process=process, clock=clock)
 
     # Act
     target.execute(AdvanceStopRequest())
@@ -145,7 +150,13 @@ def test_should_kill_children_remove_the_registry_entry_and_record_the_end_after
     process = FakeProcess(children_of={PID: [50000, 50001]})
     registry, records = FakeRegistry([PO]), FakeRecords()
     stops = FakeStops(_stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW))
-    target = AdvanceStopUseCase(stops, registry, records, process, now=Clock(NOW + timedelta(seconds=11)))
+    target = _target(
+        stops=stops,
+        registry=registry,
+        records=records,
+        process=process,
+        clock=Clock(NOW + timedelta(seconds=11)),
+    )
 
     # Act
     result = target.execute(AdvanceStopRequest())
@@ -172,9 +183,7 @@ def test_should_record_the_missed_save_when_the_session_timed_out():
     process = FakeProcess()
     records = FakeRecords()
     stop = _stop(phase=ShutdownPhase.TERM, term_at=NOW)
-    target = AdvanceStopUseCase(
-        FakeStops(stop), FakeRegistry([PO]), records, process, now=Clock(NOW + timedelta(seconds=11))
-    )
+    target = _target(stop, records=records, process=process, clock=Clock(NOW + timedelta(seconds=11)))
 
     # Act
     target.execute(AdvanceStopRequest())
@@ -188,9 +197,7 @@ def test_should_wait_for_the_next_tick_when_a_signal_fails():
     # Arrange
     process = FakeProcess(error=FactoryError(ErrorCode.UNKNOWN, "no such process table"))
     stops = FakeStops(_stop(final_save_at=NOW))
-    target = AdvanceStopUseCase(
-        stops, FakeRegistry([PO]), FakeRecords(), process, now=Clock(NOW + timedelta(seconds=1))
-    )
+    target = _target(stops=stops, process=process, clock=Clock(NOW + timedelta(seconds=1)))
 
     # Act
     target.execute(AdvanceStopRequest())
@@ -202,9 +209,7 @@ def test_should_wait_for_the_next_tick_when_a_signal_fails():
 def test_should_finish_the_step_when_the_registry_entry_is_already_gone():
     # Arrange
     stops = FakeStops(_stop())
-    target = AdvanceStopUseCase(
-        stops, FakeRegistry(), FakeRecords(), FakeProcess(), now=Clock(NOW + timedelta(seconds=1))
-    )
+    target = _target(stops=stops, registry=FakeRegistry(), clock=Clock(NOW + timedelta(seconds=1)))
 
     # Act
     target.execute(AdvanceStopRequest())
@@ -218,12 +223,60 @@ def test_should_record_the_end_path_beside_the_agent_when_the_session_ends():
     # Arrange
     records = FakeRecords()
     stop = _stop(phase=ShutdownPhase.TERM, term_at=NOW)
-    target = AdvanceStopUseCase(
-        FakeStops(stop), FakeRegistry([PO]), records, FakeProcess(), now=Clock(NOW + timedelta(seconds=11))
-    )
+    target = _target(stop, records=records, clock=Clock(NOW + timedelta(seconds=11)))
 
     # Act
     target.execute(AdvanceStopRequest())
 
     # Assert
     assert [path for path, _ in records.appended] == ["agents/po/sessions.jsonl"]
+
+
+def test_should_kill_the_window_of_the_session_when_the_stop_ends_it():
+    # Arrange
+    tmux = FakeTmux()
+    stop = _stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW)
+    target = _target(stop, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert tmux.killed == ["@7"]
+
+
+def test_should_finish_the_step_and_log_at_debug_when_the_window_is_already_gone(caplog):
+    # Arrange
+    tmux = FakeTmux(gone={"@7"})
+    stops = FakeStops(_stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW))
+    records = FakeRecords()
+    target = _target(stops=stops, tmux=tmux, records=records, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    with caplog.at_level(logging.DEBUG):
+        result = target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert result.ended == ("po",)
+    assert stops.shutdown.session("po").phase is ShutdownPhase.DONE
+    [ended] = [record for _, record in records.appended]
+    assert ended.kind == "session.ended"
+    assert "window @7 was already gone" in caplog.text
+
+
+def test_should_finish_the_step_and_warn_when_the_window_cannot_be_closed(caplog):
+    # Arrange
+    tmux = FakeTmux(kill_error=FactoryError(ErrorCode.UNKNOWN, "tmux kill-window failed: server hung"))
+    stops = FakeStops(_stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW))
+    records = FakeRecords()
+    target = _target(stops=stops, tmux=tmux, records=records, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert result.ended == ("po",)
+    assert stops.shutdown.session("po").phase is ShutdownPhase.DONE
+    assert [record.kind for _, record in records.appended] == ["session.ended"]
+    assert "window @7 was not closed" in caplog.text

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from celestia.modules.sessions.models.requests.advance_stop_request import AdvanceStopRequest
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
 from celestia.shared.domain.apis.process_api import ProcessApi
+from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import FINAL_SAVE_TIMEOUT, SHUTDOWN_GRACE
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
@@ -25,9 +26,9 @@ class AdvanceStopUseCase:
     """`tick`: move every session of a running stop one step (AD-1).
 
     `shutdown` notice → SIGTERM after `celestia final-save` or `FINAL_SAVE_TIMEOUT` 180 s → SIGKILL
-    after `SHUTDOWN_GRACE` 10 s → leftover children killed → the registry entry removed → `session.ended`
-    (`stop`). The step lives in `registry/stop.json`, so a restarted runner continues it and every
-    answer of this use case is a small step the one worker thread can take.
+    after `SHUTDOWN_GRACE` 10 s → leftover children killed → `session.ended` (`stop`) → the registry
+    entry removed → its window closed (tmux.md). The step lives in `registry/stop.json`, so a restarted
+    runner continues it and every answer of this use case is a small step the one worker thread can take.
     """
 
     def __init__(
@@ -36,6 +37,7 @@ class AdvanceStopUseCase:
         registry: RegistryRepository,
         records: RecordRepository,
         process: ProcessApi,
+        tmux: TmuxApi,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         final_save_timeout: timedelta = FINAL_SAVE_TIMEOUT,
         grace: timedelta = SHUTDOWN_GRACE,
@@ -44,6 +46,7 @@ class AdvanceStopUseCase:
         self._registry = registry
         self._records = records
         self._process = process
+        self._tmux = tmux
         self._now = now
         self._final_save_timeout = final_save_timeout
         self._grace = grace
@@ -101,10 +104,11 @@ class AdvanceStopUseCase:
         return self._end(shutdown, step, entry, now)
 
     def _end(self, shutdown: Shutdown, step, entry: Session, now: datetime) -> Shutdown:
-        """Record the tree, kill the session and its leftover children, record its end, drop its entry.
+        """Kill the session, record its end, drop its registry entry, close its window (AD-1, tmux.md).
 
         `session.ended` goes before the registry entry: an append that fails retries on the next tick,
-        while a step whose entry is already gone would lose the record for good.
+        while a step whose entry is already gone would lose the record for good. The window goes last,
+        so its failure can never cost the record.
         """
         children = self._process.children(entry.pid)
         logger.info("%s: pid %d ends; its children are %s", entry.agent_id, entry.pid, children or "none")
@@ -113,7 +117,20 @@ class AdvanceStopUseCase:
             self._process.kill(child)
         self._record_end(entry, step.final_save, now)
         self._registry.remove(entry.agent_id)
+        self._close_window(entry)
         return shutdown.with_session(replace(step, phase=ShutdownPhase.DONE))
+
+    def _close_window(self, entry: Session) -> None:
+        """A dead pane is left behind by the kill; the stop closes its window (tmux.md).
+
+        The record is already written, so no tmux answer may fail the step: a window the User closed
+        is only a debug line, and any other failure is a warning.
+        """
+        try:
+            if not self._tmux.kill_window(entry.window_id):
+                logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: window %s was not closed: %r", entry.agent_id, entry.window_id, error)
 
     def _record_end(self, entry: Session, final_save: bool, now: datetime) -> None:
         """Append `session.ended` once per launch: its marker in the request id makes a repeat idempotent."""

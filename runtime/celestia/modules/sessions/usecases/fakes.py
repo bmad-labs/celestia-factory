@@ -89,7 +89,9 @@ class FakeClaudeCli:
 class FakeTmux:
     """`windows` lists `listed`, or raises `error` while it is set; `killed` collects each killed window.
 
-    `activity`, `mode` and `prompt` hold what the `send-keys` gate reads, and `keys` every typed line.
+    `gone` holds the windows that are already closed, so `kill_window` answers False for them, and
+    `kill_error` is raised instead while it is set. `activity`, `mode` and `prompt` hold what the
+    `send-keys` gate reads, and `keys` every typed line.
     """
 
     def __init__(
@@ -99,6 +101,8 @@ class FakeTmux:
         activity=None,
         mode: bool = False,
         prompt: str = "❯ ",
+        gone=(),
+        kill_error: Exception | None = None,
     ):
         self.listed = list(windows)
         self.error = error
@@ -108,6 +112,8 @@ class FakeTmux:
         self.mode = mode
         self.prompt = prompt
         self.keys = []
+        self.gone = set(gone)
+        self.kill_error = kill_error
 
     def windows(self):
         self.calls += 1
@@ -116,7 +122,10 @@ class FakeTmux:
         return list(self.listed)
 
     def kill_window(self, window_id):
+        if self.kill_error is not None:
+            raise self.kill_error
         self.killed.append(window_id)
+        return window_id not in self.gone
 
     def last_client_activity(self):
         return self.activity

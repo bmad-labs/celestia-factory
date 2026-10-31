@@ -26,7 +26,9 @@ class TmuxApi(Protocol):
         """Every window of the `factory` session; `[]` when the session does not run."""
         ...
 
-    def kill_window(self, window_id: str) -> None: ...
+    def kill_window(self, window_id: str) -> bool:
+        """Close the window; False when it is already gone, so a caller can tell a closed tab from a failure."""
+        ...
 
     def last_client_activity(self) -> datetime | None:
         """When a human last pressed a key in the `factory` session; None when no one watches it."""

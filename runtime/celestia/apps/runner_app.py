@@ -300,7 +300,7 @@ def build_runner(
         stop,
     )
     recover_after_sleep = RecoverAfterSleepUseCase(outside.clock(records), records)
-    advance_stop = AdvanceStopUseCase(stop, sessions.registry, records, outside.process)
+    advance_stop = AdvanceStopUseCase(stop, sessions.registry, records, outside.process, outside.tmux)
     sessions_controller = SessionsController(
         RegisterSessionStartUseCase(sessions.registry),
         refresh_status,

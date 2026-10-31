@@ -873,6 +873,41 @@ def test_should_sigterm_then_kill_a_session_and_record_its_end_when_the_tick_adv
     assert stops.read().session("po").phase is ShutdownPhase.TERM
 
 
+def test_should_close_the_window_of_a_session_when_the_tick_ends_it_in_a_stop(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("po", Role.PO, DEAD_SESSION, 4321, display_name="Nahida", window_id="@1")
+    )
+    JsonStopRepository(home.stop_file).save(
+        Shutdown(
+            stopping=True,
+            started_at=datetime.now(UTC) - timedelta(minutes=5),
+            sessions=(
+                SessionShutdown(
+                    "po",
+                    ShutdownPhase.TERM,
+                    datetime.now(UTC) - timedelta(minutes=5),
+                    term_at=datetime.now(UTC) - timedelta(minutes=4),
+                ),
+            ),
+        )
+    )
+    run = FakeRun(ToolsAnswer())
+    target = build_runner(
+        home, REPO, install_config(tmp_path / "config", "node"), _outside(run=run, process=FakeProcess())
+    )
+
+    # Act
+    target.timers["tick"].fire()
+    target.executor.shutdown()
+
+    # Assert
+    [killed] = [argv for argv in run.argvs if "kill-window" in argv]
+    assert killed[-3:] == ["kill-window", "-t", "@1"]
+
+
 def test_should_pause_with_the_reset_when_a_session_reports_a_rate_limit(tmp_path, monkeypatch):
     # Arrange
     home = _guard_home(tmp_path, monkeypatch)
