@@ -102,3 +102,13 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-17-locked-runtime-deploy-and-profile-restart-limits.md`
   summary: Deployed runtime folders are never removed, so `~/.celestia/<repo>/runtime/` grows by one tree per runtime change.
   evidence: low. A session still running an old SHA needs its tree for its shims and for a `celestia` call already in flight; a removal rule has to wait for the last session on that SHA. The runtime is about 1 MB; the cleanup belongs with Story 1.18, which also prunes `~/.celestia/tools/claude/<version>/`.
+
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-18-claude-code-pin-and-smoke-test.md`
+  summary: A `FileChanged` `asyncRewake` wake delivers the bell text as a task notification, not as a user turn.
+  evidence: medium for the design canon. Measured 2026-11-01 on 2.1.308: the session goes `idle` → `busy`, and the transcript records `<task-notification> … Stop hook blocking error from command "FileChanged": [factory-wake …]`, never a `user` message. `wake.md` says "exit `2`, stderr = the doorbell line"; the wake is right and the turn shape is not, so an Agent that reads only user turns sees no prompt. The smoke test records `bell_as_user_turn: false`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-18-claude-code-pin-and-smoke-test.md`
+  summary: `StopFailure.error` is `unknown` for an API rejection, so Story 1.15's `rate_limit` match rests on a value no run has produced.
+  evidence: medium. Measured 2026-11-01 on 2.1.308: an interactive turn the stub endpoint rejected with 400 fired `StopFailure` with `error: "unknown"`, `last_assistant_message` and `prompt_id`; a `-p` turn fires no `StopFailure` at all. `HandleRateLimitUseCase` matches the exact string `rate_limit`. A real plan limit is the only source of that value, and no run can arrange it.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-18-claude-code-pin-and-smoke-test.md`
+  summary: Installed Claude Code versions are never pruned, so `~/.celestia/tools/claude/` grows by about 270 MB per upgrade.
+  evidence: low. Story 1.17's deferred item named this Story for the cleanup. A version folder may still be the one a session runs, and a running session reads its executable from disk, so a removal rule waits for the last session on that version, the same wait a runtime GC needs. The Story's acceptance criteria do not ask for it, and a wrong removal breaks a live Agent.

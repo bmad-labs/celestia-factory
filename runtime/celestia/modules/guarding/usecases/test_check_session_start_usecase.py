@@ -186,3 +186,21 @@ def test_should_watch_the_registry_agents_bell_when_the_env_names_another_agent(
 
     # Assert
     assert decision.stdout == WATCHING
+
+
+def test_should_carry_the_messaging_token_with_the_socket_when_the_session_has_one():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case("n-1", runner)
+    environment = {
+        "FACTORY_SETTINGS_MARKER": "n-1",
+        "CLAUDE_CODE_MESSAGING_SOCKET": "/private/tmp/claude-501/msg-48211.sock",
+        "CLAUDE_CODE_MESSAGING_TOKEN": "tok-1",
+    }
+
+    # Act
+    target.execute(_request(environment))
+
+    # Assert
+    [(_, params)] = runner.calls
+    assert params["messaging_token"] == "tok-1"

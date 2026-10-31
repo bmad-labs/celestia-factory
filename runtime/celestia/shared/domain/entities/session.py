@@ -24,5 +24,8 @@ class Session:
     compactions_unplanned: int
     # Saved by the `SessionStart` report; None until then, and after a resume until the new report.
     messaging_socket: str | None = None
+    # The token the inbox socket asks for before a message; the same report saves it (Story 1.18 measured
+    # that 2.1.308 drops a line sent without it).
+    messaging_token: str | None = None
     # The Profile this session launched with: a change in `config/` applies at the next launch (AD-1).
     profile: Profile | None = None

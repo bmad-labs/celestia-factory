@@ -147,17 +147,17 @@ class WakeAgentHandler:
     def _send(self, rung: str, entry: Session, line: str, control: ControlState) -> bool:
         """True when the rung landed; a rung that cannot be sent at all falls through to the next one."""
         if rung == SOCKET:
-            return self._send_socket(entry.messaging_socket, line)
+            return self._send_socket(entry, line)
         if rung == BELL:
             return self._ring(entry.agent_id, line)
         return self._type_keys(entry, line, control)
 
-    def _send_socket(self, socket_path: str | None, line: str) -> bool:
-        if not socket_path:
+    def _send_socket(self, entry: Session, line: str) -> bool:
+        if not entry.messaging_socket:
             return False
         body = json.dumps({"type": "user", "message": {"role": "user", "content": line}})
         try:
-            self._messaging.send_line(socket_path, body)
+            self._messaging.send_line(entry.messaging_socket, body, entry.messaging_token)
         except FactoryError as error:
             logger.warning("the inbox socket refused the wake, the bell comes next: %s", error.message)
             return False

@@ -56,6 +56,8 @@ class CheckSessionStartUseCase:
         }
         if request.messaging_socket is not None:
             params["messaging_socket"] = request.messaging_socket
+        if request.messaging_token is not None:
+            params["messaging_token"] = request.messaging_token
         try:
             answer = self._runner.call(SESSION_START, params)
         except FactoryError as error:

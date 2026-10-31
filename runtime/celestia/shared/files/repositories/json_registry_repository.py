@@ -75,6 +75,7 @@ def _session(entry: dict) -> Session:
         compactions=_integer(entry["compactions"]),
         compactions_unplanned=_integer(entry["compactions_unplanned"]),
         messaging_socket=_socket(entry.get("messaging_socket")),
+        messaging_token=_socket(entry.get("messaging_token")),
         profile=Profile.from_document(entry.get("profile")),
     )
 
@@ -96,6 +97,8 @@ def _entry(session: Session) -> dict[str, Any]:
     }
     if session.messaging_socket is not None:
         entry["messaging_socket"] = session.messaging_socket
+    if session.messaging_token is not None:
+        entry["messaging_token"] = session.messaging_token
     if session.profile is not None:
         entry["profile"] = session.profile.to_document()
     return entry

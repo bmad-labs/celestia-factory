@@ -18,6 +18,7 @@ class CheckSessionStartRequest:
     env_marker: str | None
     messaging_socket: str | None
     agent_id: str | None
+    messaging_token: str | None
 
     @classmethod
     def from_hook_input(
@@ -40,6 +41,7 @@ class CheckSessionStartRequest:
             environment.get("FACTORY_SETTINGS_MARKER"),
             _text(environment.get("CLAUDE_CODE_MESSAGING_SOCKET")),
             _text(environment.get("FACTORY_AGENT_ID")),
+            _text(environment.get("CLAUDE_CODE_MESSAGING_TOKEN")),
         )
 
 
