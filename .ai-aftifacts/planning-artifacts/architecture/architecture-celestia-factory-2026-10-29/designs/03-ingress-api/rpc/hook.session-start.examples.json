@@ -6,7 +6,8 @@
       "source": "startup",
       "marker": "n-7f3a",
       "messaging_socket": "/private/tmp/claude-501/msg-48211.sock",
-      "cwd": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2"
+      "cwd": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2",
+      "messaging_token": "tok-48211"
     },
     "response": {
       "status": "ok",

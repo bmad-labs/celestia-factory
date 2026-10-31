@@ -59,6 +59,11 @@
           "cwd": {
             "type": "string",
             "minLength": 1
+          },
+          "messaging_token": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The token the session's inbox socket asks for before a message (2.1.308 drops a line without it)"
           }
         },
         "required": [

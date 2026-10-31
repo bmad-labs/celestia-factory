@@ -1,0 +1,17 @@
+== a symlink to the User's claude at the Factory path
+uv: found 0.11.21, minimum 0.11, ok
+tmux: found 3.6b, minimum 3.6b, ok
+git: found 2.54.0, minimum any, ok
+gh: found 2.103.0, minimum 2.103, ok
+claude (/tmp/cfuat-18/home/.celestia/tools/claude/2.1.308/claude): missing, minimum any. Install: run `celestia start`: it installs the pinned Claude Code there
+Nothing was installed. Run the install lines above, then run the check again.
+exit=3
+
+== the Factory's own real file at that path
+uv: found 0.11.21, minimum 0.11, ok
+tmux: found 3.6b, minimum 3.6b, ok
+git: found 2.54.0, minimum any, ok
+gh: found 2.103.0, minimum 2.103, ok
+claude (/tmp/cfuat-18/home/.celestia/tools/claude/2.1.308/claude): found 2.1.308, minimum any, ok
+All 5 tools pass.
+exit=0

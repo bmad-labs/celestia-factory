@@ -110,6 +110,15 @@ tool call: `P_ALERT` requires `agent_id` and `session_id` and closes its `rule` 
 runner-side deploy has no Agent, so the surface is the runner's health problem list, which
 `celestia status` prints and Story 1.16 already reads. The AC now says health problem `runtime`.
 
+### 4.9 The inbox socket needs its `auth` line (found by the Story 1.18 smoke test)
+
+`wake.md` and `MessagingApi` said the auth line was optional (R64). On 2.1.308 it is not: a line written to
+`$CLAUDE_CODE_MESSAGING_SOCKET` without it is dropped in silence, so wake rung 1 did nothing and the bell
+carried every wake. The `SessionStart` report now saves `$CLAUDE_CODE_MESSAGING_TOKEN` beside the socket,
+`hook.session-start` carries `messaging_token`, the registry entry stores it, and the socket rung sends the
+`auth` line first. `05-claude-code-integration/wake.md`, `hooks.md`, `configuration.md`,
+`01-project-structure/shared-domain.md` and `03-ingress-api/_api.json` record it.
+
 ## 5. Implementation Handoff
 
 - **Scope:** Minor. Applied now by the Developer agent.

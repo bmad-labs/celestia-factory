@@ -1,0 +1,10 @@
+== a new pin whose smoke test fails
+response: {"status": "failed", "code": "CF606", "message": "The Claude Code 2.1.308 smoke test failed at file-changed-wake (FileChanged with asyncRewake wakes an idle session): the bell line never woke the idle session. The Agents stay on the version they run."}
+smoke runs: ['2.1.308']
+health problems: [('claude-smoke', 'The Claude Code 2.1.308 smoke test failed at file-changed-wake (FileChanged with asyncRewake wakes an idle session): the bell line never woke the idle session. The Agents stay on the version they run.')]
+
+== the same pin once its smoke test passes
+   (this scratch repo has no .factory-runtime on main, so the start stops at the next check)
+response code: CF604 | status: refused
+no CF606: True
+smoke runs: ['2.1.308'] (one run only: a passed pin is not proved again)

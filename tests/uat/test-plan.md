@@ -3,8 +3,9 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of an Epic 1 Story
-(1.1 to 1.17) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
+(1.1 to 1.18) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
 `celestia-hook` script, the real runner socket, and the Factory's private tmux server `-L celestia`.
+Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's provider's cost.
 
 The suite exists so a Story is accepted on behaviour, not only on unit tests.
 
@@ -51,6 +52,7 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 1.16 (status summary, `--json`, blocked and held Agents) | YES: real runner from a scratch `runtime/` copy, a registered set of five Agents, the real CLI | YES: the printed summary, the response object, the line count | PASS 2026-11-01 (1.16) |
 | 1.17 (locked deploy, tampered copy, bad runtime, Profile limits, `PreCompact`) | YES: a real runner from a scratch `runtime/` copy, a local bare `origin` with `.factory-runtime/` on `main`, the real deployed shims and hook | YES: the copied trees and their modes, `registry/runtime.json`, the shims, the health list, `registry/stop.json`, the counts | PASS 2026-11-01 (1.17) |
 | 1.17 (restart of a live session) | NO: the relaunch needs a free private tmux server and a real Claude Code session; a Factory ran on this Mac during the run and holds the display name | YES | BLOCKED, the User runs it |
+| 1.18 (pin, `install-check`, smoke test, `CF606` gate) | YES: the real npm install, the real `celestia` CLI, the real `build_runner` with a real socket, and real Claude Code 2.1.308 sessions in a scratch home | YES: the binary at the Factory path, the `install-check` lines, the response object of `celestia smoke-test` with its evidence file, the runner's answer and `registry/health.json` | PASS 2026-11-01 (1.18) |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -166,6 +168,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.17-04 | A Profile change does not touch a running session; its launch Profile decides | Critical | PASS | `TC-1.17-04-profile-change-keeps-the-running-session.md` |
 | TC-1.17-05 | The `PreCompact` report is counted per session | High | PASS | `TC-1.17-05-precompact-is-counted-per-session.md` |
 | TC-1.17-06 | A due session ends through the shutdown order and comes back on the deployed runtime | Critical | BLOCKED | `TC-1.17-06-restart-through-the-shutdown-order.md` |
+| TC-1.18-01 | The Factory's own binary is a real file, and a new pin installs beside the old one | Critical | PASS | `TC-1.18-01-factory-owns-its-claude-code.md` |
+| TC-1.18-02 | `install-check` refuses a symlink to the User's `claude` at the Factory path | Critical | PASS | `TC-1.18-02-install-check-refuses-the-users-claude.md` |
+| TC-1.18-03 | `celestia smoke-test` proves the eight behaviours on 2.1.308 and logs the real inputs | Critical | PASS | `TC-1.18-03-smoke-test-proves-the-pin.md` |
+| TC-1.18-04 | A failing smoke test refuses the start with `CF606` and launches nothing | Critical | PASS | `TC-1.18-04-cf606-blocks-the-start.md` |
 ## 6. Test Data
 
 - Agent: `po`, role `po`, display name `Nahida`, marker `n-uat`.
@@ -209,6 +215,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   token: the scratch copy's `AppTokenOnFirstUse` answers `local-token`. Every git call, the deploy, the
   read-only copy, the digest, the record, the shims, the tick and the hook are the real ones. The 1.17 run's
   evidence lives in `tests/uat/run/2026-11-01-06/` with its `summary.md`.
+- The 1.18 smoke test spends about $0.12 through the User's Claude Code provider per run: it starts two
+  headless turns, one interactive session with three turns, one session the stub endpoint rejects before
+  any model call, and one session that waits on a permission prompt. Its own tmux server is
+  `celestia-smoke-<id>` and is killed at the end. Its evidence is
+  `~/.celestia/tools/claude/<pin>/smoke-test.jsonl`, not a Factory home. The 1.18 run's evidence lives in
+  `tests/uat/run/2026-11-01-07/` with its `summary.md`.
 - The 1.16 cases serve a scratch home whose `tools/claude/2.1.308/claude` is a stand-in that answers
   `agents --json`: the real pin is not installed on this machine, and without it the tick opens the
   `claude-agents` health problem and the health count would drift under the assertions. The stand-in

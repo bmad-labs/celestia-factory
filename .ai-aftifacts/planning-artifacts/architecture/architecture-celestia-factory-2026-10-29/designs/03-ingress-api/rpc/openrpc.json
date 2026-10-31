@@ -3763,6 +3763,15 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        {
+          "name": "messaging_token",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The token the session's inbox socket asks for before a message (2.1.308 drops a line without it)"
+          }
         }
       ],
       "result": {

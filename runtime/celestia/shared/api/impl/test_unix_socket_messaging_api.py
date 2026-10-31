@@ -50,6 +50,21 @@ def test_should_write_the_line_and_its_newline_when_the_socket_accepts(tmp_path,
     assert received == [WAKE.encode("utf-8")]
 
 
+def test_should_send_the_auth_line_first_when_the_session_gave_a_token(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    listener, thread, received = _listener("inbox.sock")
+    target = UnixSocketMessagingApi()
+
+    # Act
+    target.send_line("inbox.sock", WAKE, "tok-1")
+    thread.join(5)
+    listener.close()
+
+    # Assert
+    assert received == [json.dumps({"type": "auth", "token": "tok-1"}).encode("utf-8")]
+
+
 def test_should_raise_cf999_when_the_socket_path_does_not_answer(tmp_path, monkeypatch):
     # Arrange
     monkeypatch.chdir(tmp_path)

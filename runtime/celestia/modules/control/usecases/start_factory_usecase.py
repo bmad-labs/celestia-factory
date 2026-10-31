@@ -3,8 +3,12 @@ import os
 from pathlib import Path
 
 from celestia.modules.control.models.presenters.factory_status_presenter import FactoryStatusPresenter
+from celestia.modules.control.models.requests.prepare_claude_code_request import (
+    PrepareClaudeCodeRequest,
+)
 from celestia.modules.control.models.requests.start_factory_request import StartFactoryRequest
 from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
+from celestia.modules.control.usecases.prepare_claude_code_usecase import PrepareClaudeCodeUseCase
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.shared.bus.command_bus import CommandBus
@@ -57,6 +61,7 @@ class StartFactoryUseCase:
         locks: SessionLockApi,
         claude_config: ClaudeConfigRepository,
         deploy_runtime: DeployRuntimeUseCase,
+        prepare_claude_code: PrepareClaudeCodeUseCase,
         power: PowerApi,
         stop: StopRepository,
     ) -> None:
@@ -74,13 +79,14 @@ class StartFactoryUseCase:
         self._locks = locks
         self._claude_config = claude_config
         self._deploy_runtime = deploy_runtime
+        self._prepare_claude_code = prepare_claude_code
         self._power = power
         self._stop = stop
 
     def execute(self, request: StartFactoryRequest) -> FactoryStatusPresenter:
         warning = self._check_blueprint(request.blueprint_path)
-        pin = self._config.load().factory.claude_code_version
-        self._check_claude(pin)
+        # The pinned install is proved before anything launches: a failed test refuses `CF606` (AD-22).
+        pin = self._prepare_claude_code.execute(PrepareClaudeCodeRequest())
         self._bus.execute(SyncStagingCommand())
         # The runtime of `main` is what every launch runs: `CF604` while `main` holds none (Story 1.17).
         self._deploy_runtime.execute_for_start()
@@ -118,16 +124,6 @@ class StartFactoryUseCase:
         )
         logger.warning("start on %s:%s", blueprint, warning)
         return warning
-
-    def _check_claude(self, pin: str) -> None:
-        found = self._claude.version(pin)
-        if found != pin:
-            reported = "no version" if found is None else f"version {found}"
-            raise FactoryError(
-                ErrorCode.CLAUDE_VERSION_MISMATCH,
-                f"{self._claude.binary(pin)} --version gave {reported}, not the pinned {pin}; "
-                "install the pinned version there and start again",
-            )
 
     def _prepare_work_clone(self) -> None:
         """`staging/` follows `origin/staging` with read-only files; a Role worktree is made once and then

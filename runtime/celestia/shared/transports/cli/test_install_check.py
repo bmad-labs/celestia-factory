@@ -1,18 +1,39 @@
+from pathlib import Path
+
 import pytest
 
-from celestia.shared.transports.cli.install_check import run_install_check
+from celestia.shared.domain.rules.tool_check import check_tool
+from celestia.shared.transports.cli.install_check import (
+    check_claude_install,
+    claude_requirement,
+    run_install_check,
+)
 
+TOOLS = Path("/Users/u/.celestia/tools/claude")
+PIN = "2.1.308"
 ALL_PRESENT = {
     "uv": "uv 0.11.21 (Homebrew 2026-06-11 aarch64-apple-darwin)",
     "tmux": "tmux 3.6b",
     "git": "git version 2.54.0",
     "gh": "gh version 2.103.0 (2026-10-21)",
-    "claude": "2.1.308 (Claude Code)",
 }
+
+
+class FakeInstall:
+    def __init__(self, pins=()):
+        self.pins = set(pins)
+
+    def installed(self, pin):
+        return pin in self.pins
 
 
 def _fake_probe(outputs):
     return lambda name: outputs.get(name)
+
+
+def _passed_claude(installed=True):
+    requirement = claude_requirement(TOOLS, PIN)
+    return lambda: check_claude_install(requirement, FakeInstall({PIN} if installed else ()), PIN)
 
 
 def test_should_print_one_line_per_tool_and_exit_zero_when_all_tools_pass():
@@ -21,7 +42,7 @@ def test_should_print_one_line_per_tool_and_exit_zero_when_all_tools_pass():
     target = run_install_check
 
     # Act
-    response, summary = target(probe)
+    response, summary = target(probe, _passed_claude())
 
     # Assert
     assert response.exit_code == 0
@@ -36,7 +57,7 @@ def test_should_print_one_line_per_tool_and_exit_zero_when_all_tools_pass():
         "tmux: found 3.6b, minimum 3.6b, ok",
         "git: found 2.54.0, minimum any, ok",
         "gh: found 2.103.0, minimum 2.103, ok",
-        "claude: found 2.1.308, minimum any, ok",
+        f"claude ({TOOLS / PIN / 'claude'}): found 2.1.308, minimum any, ok",
         "All 5 tools pass.",
     ]
 
@@ -68,12 +89,6 @@ def test_should_print_one_line_per_tool_and_exit_zero_when_all_tools_pass():
             "uv: found, version unreadable, minimum 0.11. Install: brew install uv",
             "uv found, version unreadable (minimum 0.11); run `brew install uv`",
         ),
-        (
-            "claude",
-            None,
-            "claude: missing, minimum any. Install: brew install --cask claude-code",
-            "claude missing (minimum any); run `brew install --cask claude-code`",
-        ),
     ],
 )
 def test_should_name_tool_and_fail_with_cf607_when_tool_is_missing_or_too_old(
@@ -84,7 +99,7 @@ def test_should_name_tool_and_fail_with_cf607_when_tool_is_missing_or_too_old(
     target = run_install_check
 
     # Act
-    response, summary = target(probe)
+    response, summary = target(probe, _passed_claude())
 
     # Assert
     result = response.to_dict()
@@ -94,3 +109,60 @@ def test_should_name_tool_and_fail_with_cf607_when_tool_is_missing_or_too_old(
     assert "data" not in result
     assert expected_message_part in result["message"]
     assert expected_line in summary.splitlines()
+
+
+def test_should_refuse_with_cf607_naming_the_factory_path_when_the_pinned_install_is_absent():
+    # Arrange
+    probe = _fake_probe(ALL_PRESENT)
+    target = run_install_check
+    line = (
+        f"claude ({TOOLS / PIN / 'claude'}): missing, minimum any. Install: run `celestia start`: "
+        "it installs the pinned Claude Code there"
+    )
+
+    # Act
+    response, summary = target(probe, _passed_claude(installed=False))
+
+    # Assert
+    assert response.exit_code == 3
+    assert response.to_dict()["code"] == "CF607"
+    assert line in summary.splitlines()
+    assert f"claude ({TOOLS / PIN / 'claude'}): missing" in summary
+
+
+def test_should_never_pass_on_the_users_claude_when_the_factory_install_is_a_symlink():
+    # Arrange
+    requirement = claude_requirement(TOOLS, PIN)
+    target = check_claude_install
+
+    # Act
+    result = target(requirement, FakeInstall(), PIN)
+
+    # Assert
+    assert result.passed is False
+    assert result.found is False
+
+
+def test_should_pass_when_the_factory_install_answers_the_pin():
+    # Arrange
+    requirement = claude_requirement(TOOLS, PIN)
+    target = check_claude_install
+
+    # Act
+    result = target(requirement, FakeInstall({PIN}), PIN)
+
+    # Assert
+    assert result.passed is True
+    assert str(result.found_version) == PIN
+
+
+def test_should_judge_a_missing_tool_as_found_when_the_probe_is_none():
+    # Arrange
+    requirement = claude_requirement(TOOLS, PIN)
+
+    # Act
+    result = check_tool(requirement, None)
+
+    # Assert
+    assert result.found is False
+    assert result.passed is False

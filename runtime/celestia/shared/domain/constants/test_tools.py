@@ -8,7 +8,6 @@ def test_should_hold_stack_minimums_and_brew_lines_when_tools_are_listed():
         ("tmux", "3.6b", "brew install tmux"),
         ("git", None, "brew install git"),
         ("gh", "2.103", "brew install gh"),
-        ("claude", None, "brew install --cask claude-code"),
     ]
     target = REQUIRED_TOOLS
 

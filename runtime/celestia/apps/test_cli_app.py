@@ -17,7 +17,12 @@ import pytest
 from celestia.apps import cli_app, runner_app
 from celestia.apps.cli_app import main
 from celestia.apps.runner_app import OutsideCalls, build_runner
-from celestia.modules.control.usecases.fakes import FakeClaude, FakePower
+from celestia.modules.control.usecases.fakes import (
+    FakeClaude,
+    FakeClaudeInstall,
+    FakePower,
+    FakeSmokeTest,
+)
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
@@ -35,6 +40,7 @@ from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.domain.types.smoke_check import FILE_CHANGED_WAKE
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
@@ -49,7 +55,6 @@ ALL_PRESENT = {
     "tmux": "tmux 3.6b",
     "git": "git version 2.54.0",
     "gh": "gh version 2.103.0",
-    "claude": "2.1.308 (Claude Code)",
 }
 
 
@@ -78,13 +83,19 @@ def test_should_print_response_object_only_when_json_is_asked(capsys):
     target = main
 
     # Act
-    exit_code = target(["install-check", "--json"], probe)
+    exit_code = target(["install-check", "--json"], probe, install=FakeClaudeInstall())
 
     # Assert
     printed = json.loads(capsys.readouterr().out)
     assert exit_code == 0
     assert printed["status"] == "ok"
-    assert [tool["name"] for tool in printed["data"]["tools"]] == ["uv", "tmux", "git", "gh", "claude"]
+    assert [tool["name"] for tool in printed["data"]["tools"]] == [
+        "uv",
+        "tmux",
+        "git",
+        "gh",
+        f"claude ({cli_app.claude_tools(cli_app.CELESTIA_ROOT) / '2.1.308' / 'claude'})",
+    ]
 
 
 def test_should_exit_three_with_cf607_when_json_is_asked_and_a_tool_is_missing(capsys):
@@ -93,7 +104,7 @@ def test_should_exit_three_with_cf607_when_json_is_asked_and_a_tool_is_missing(c
     target = main
 
     # Act
-    exit_code = target(["install-check", "--json"], probe)
+    exit_code = target(["install-check", "--json"], probe, install=FakeClaudeInstall())
 
     # Assert
     printed = json.loads(capsys.readouterr().out)
@@ -107,7 +118,7 @@ def test_should_print_plain_summary_when_json_is_not_asked(capsys):
     target = main
 
     # Act
-    exit_code = target(["install-check"], probe)
+    exit_code = target(["install-check"], probe, install=FakeClaudeInstall())
 
     # Assert
     printed = capsys.readouterr().out
@@ -150,7 +161,7 @@ def test_should_exit_one_with_cf999_when_check_raises(capsys):
     target = main
 
     # Act
-    exit_code = target(["install-check", "--json"], probe)
+    exit_code = target(["install-check", "--json"], probe, install=FakeClaudeInstall())
 
     # Assert
     printed = json.loads(capsys.readouterr().out)
@@ -199,6 +210,8 @@ def running_runner():
             FakePower(),
             lambda records: SystemClockApi(records),
             FakeProcess(),
+            FakeClaudeInstall(),
+            FakeSmokeTest(),
         ),
     )
     loop = asyncio.new_event_loop()
@@ -896,3 +909,31 @@ def test_should_answer_cf601_when_launchd_refuses_the_bootout():
 
     # Assert
     assert (result.to_dict()["code"], result.message) == ("CF601", "launchd said no")
+
+
+def test_should_run_the_pinned_smoke_test_and_print_each_check_when_smoke_test_is_asked(capsys):
+    # Arrange
+    target = main
+
+    # Act
+    exit_code = target(["smoke-test"], smoke=FakeSmokeTest())
+
+    # Assert
+    printed = capsys.readouterr().out
+    assert exit_code == 0
+    assert printed.splitlines()[0].startswith("settings-hooks: ok.")
+    assert "passed all" in printed.splitlines()[-1]
+
+
+def test_should_exit_one_with_cf606_naming_the_check_when_the_smoke_test_fails(capsys):
+    # Arrange
+    target = main
+
+    # Act
+    exit_code = target(["smoke-test", "--json"], smoke=FakeSmokeTest(failing=FILE_CHANGED_WAKE))
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 1
+    assert printed["code"] == "CF606"
+    assert "failed at file-changed-wake" in printed["message"]

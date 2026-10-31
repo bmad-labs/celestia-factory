@@ -10,7 +10,7 @@ import pytest
 
 from celestia.apps import runner_app
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
-from celestia.modules.control.usecases.fakes import FakePower
+from celestia.modules.control.usecases.fakes import FakeClaudeInstall, FakePower, FakeSmokeTest
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
@@ -155,6 +155,8 @@ def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, p
         power or FakePower(),
         clock or (lambda records: FakeClock()),
         process or FakeProcess(),
+        FakeClaudeInstall(),
+        FakeSmokeTest(),
     )
 
 
@@ -346,7 +348,8 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
     )
     tmux = ["tmux", "-L", "celestia"]
     windows = [argv for argv in mock_run.argvs if "new-window" in argv]
-    assert mock_run.argvs[3:5] == [
+    ready = next(index for index, argv in enumerate(mock_run.argvs) if "has-session" in argv)
+    assert mock_run.argvs[ready : ready + 2] == [
         [*tmux, "has-session", "-t", "factory"],
         [*tmux, "new-session", "-d", "-s", "factory", "-n", "runner-log"],
     ]

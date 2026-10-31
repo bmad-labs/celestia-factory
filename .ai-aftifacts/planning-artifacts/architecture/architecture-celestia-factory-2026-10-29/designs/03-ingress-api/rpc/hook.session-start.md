@@ -21,6 +21,7 @@
 | `marker` | string | Yes | FACTORY_SETTINGS_MARKER from the env |
 | `messaging_socket` | string | No |  |
 | `cwd` | string | Yes |  |
+| `messaging_token` | string | No | The token the session's inbox socket asks for before a message (2.1.308 drops a line without it) |
 
 ## Result
 
@@ -47,7 +48,7 @@ In the order the handler checks them.
 **On the socket**
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "hook.session-start", "params": {"session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", "pid": 48211, "source": "startup", "marker": "n-7f3a", "messaging_socket": "/private/tmp/claude-501/msg-48211.sock", "cwd": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2"}}
+{"jsonrpc": "2.0", "id": 7, "method": "hook.session-start", "params": {"session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", "pid": 48211, "source": "startup", "marker": "n-7f3a", "messaging_socket": "/private/tmp/claude-501/msg-48211.sock", "cwd": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2", "messaging_token": "tok-48211"}}
 ```
 
 **Result** (stdout, and the JSON-RPC `result`)

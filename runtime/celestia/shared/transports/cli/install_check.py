@@ -1,21 +1,28 @@
 import shutil
 import subprocess
 from collections.abc import Callable
+from pathlib import Path
 
+from celestia.shared.domain.apis.claude_install_api import ClaudeInstallApi
 from celestia.shared.domain.constants.tools import REQUIRED_TOOLS
 from celestia.shared.domain.rules.tool_check import check_tool
 from celestia.shared.domain.types.tool_check_result import ToolCheckResult
+from celestia.shared.domain.types.tool_requirement import ToolRequirement
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.response import Response
 
-# A version command answers in well under 1 s; the 5 probes run one after another, so the
+# A version command answers in well under 1 s; the probes run one after another, so the
 # worst case stays near 50 s.
 VERSION_COMMAND_TIMEOUT_SECONDS = 10
 # tmux has no --version flag; it prints its version for -V.
 _VERSION_ARGUMENTS: dict[str, tuple[str, ...]] = {"tmux": ("-V",)}
 _DEFAULT_VERSION_ARGUMENTS = ("--version",)
+# The Factory's own Claude Code, not the User's (AD-22). The name carries the path, so a pass is never
+# read as the User's install.
+CLAUDE_INSTALL_LINE = "run `celestia start`: it installs the pinned Claude Code there"
 
 type VersionProbe = Callable[[str], str | None]
+type ClaudeProbe = Callable[[], ToolCheckResult]
 
 
 def probe_tool_version(name: str) -> str | None:
@@ -40,9 +47,22 @@ def probe_tool_version(name: str) -> str | None:
     return completed.stdout + completed.stderr
 
 
-def run_install_check(probe: VersionProbe) -> tuple[Response, str]:
+def claude_requirement(tools: Path, pin: str) -> ToolRequirement:
+    """The Factory-owned install of the pin; its path is in the name, so the User's `claude` never passes."""
+    return ToolRequirement(f"claude ({tools / pin / 'claude'})", None, CLAUDE_INSTALL_LINE)
+
+
+def check_claude_install(
+    requirement: ToolRequirement, install: ClaudeInstallApi, pin: str
+) -> ToolCheckResult:
+    """Judge the Factory install from `installed`: a missing binary or another install fails the check."""
+    return check_tool(requirement, pin if install.installed(pin) else None)
+
+
+def run_install_check(probe: VersionProbe, claude: ClaudeProbe) -> tuple[Response, str]:
     """Check every required tool and return the response object and its plain summary."""
     results = [check_tool(requirement, probe(requirement.name)) for requirement in REQUIRED_TOOLS]
+    results.append(claude())
     lines = [_describe(result) for result in results]
     failed = [result for result in results if not result.passed]
     if failed:

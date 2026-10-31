@@ -6,8 +6,10 @@ keeps that endpoint in `~/.claude/settings.json`. The Agents get the same endpoi
 and the key is fetched at request time instead of being copied into a Factory file (AD-15).
 """
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 BASE_URL = "ANTHROPIC_BASE_URL"
@@ -67,3 +69,16 @@ class ClaudeProvider:
 
 def _text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def key_helper_script(key_name: str, settings_path: Path) -> str:
+    """The script Claude Code runs for the inherited key: it reads the User's file and holds no secret.
+
+    `apiKeyHelper` runs on every request, so the key is fetched when it is needed and never copied into a
+    Factory file (AD-15).
+    """
+    return (
+        "#!/bin/sh\n"
+        "exec python3 -c 'import json,sys; "
+        f'print(json.load(open({json.dumps(str(settings_path))}))["env"]["{key_name}"])\'\n'
+    )

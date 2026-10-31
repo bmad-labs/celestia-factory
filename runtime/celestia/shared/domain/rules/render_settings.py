@@ -16,6 +16,7 @@ HOOK_PINS = (
     ("CwdChanged", "celestia-hook cwd-changed"),
     ("PreToolUse", "celestia-hook pre-tool-use"),
     ("FileChanged", "celestia-hook file-changed"),
+    ("StopFailure", "celestia-hook stop-failure"),
     ("PreCompact", "celestia-hook pre-compact"),
 )
 

@@ -21,7 +21,7 @@ The doorbell line, exactly (the hook schema checks it):
 
 | # | Step | How | Proof it worked | Then |
 | --- | --- | --- | --- | --- |
-| 1 | Inbox socket | Write one line to the session's `$CLAUDE_CODE_MESSAGING_SOCKET` (saved at `hook.session-start`): `{"type":"user","message":{"role":"user","content":"<doorbell line>"}}`. No auth line (R64) | `claude agents --json` shows `busy`, or the inbox item is acked, within 10 s | done |
+| 1 | Inbox socket | Write one line to the session's `$CLAUDE_CODE_MESSAGING_SOCKET` (saved at `hook.session-start`): `{"type":"user","message":{"role":"user","content":"<doorbell line>"}}`, after the `auth` line that carries the session's `$CLAUDE_CODE_MESSAGING_TOKEN`, saved with the socket on the same connection. Measured on 2.1.308 (Story 1.18): a line sent without the auth line is dropped in silence | `claude agents --json` shows `busy`, or the inbox item is acked, within 10 s | done |
 | 2 | File doorbell | Append the doorbell line to `~/.celestia/<repo>/registry/doorbell/<fixed id>.bell`; the `FileChanged` hook (`asyncRewake`) exits 2 with it (R66) | same, within 10 s | done |
 | 3 | `send-keys` | Only when all hold: no human key press for 5 min (`client_activity`), `pane_in_mode` is `0`, no draft on the prompt line, the Agent's `hold` flag is off ([`../04-egress-api/tmux.md`](../04-egress-api/tmux.md)) | same, within 10 s | done |
 | 4 | Resume | Stop the session at a safe point and resume it with the doorbell line as its first prompt (`LaunchSessionCommand`) | the new session acks | done; else a `health.digest` problem |
