@@ -35,8 +35,9 @@ SESSION_START = "session-start"
 PRE_TOOL_USE = "pre-tool-use"
 CWD_CHANGED = "cwd-changed"
 FILE_CHANGED = "file-changed"
+STOP_FAILURE = "stop-failure"
 GUARD_SESSION_START = "guard-session-start"
-EVENTS = (SESSION_START, PRE_TOOL_USE, CWD_CHANGED, FILE_CHANGED, GUARD_SESSION_START)
+EVENTS = (SESSION_START, PRE_TOOL_USE, CWD_CHANGED, FILE_CHANGED, STOP_FAILURE, GUARD_SESSION_START)
 USAGE = f"usage: celestia-hook <{'|'.join(EVENTS)}>"
 # Exit 2 means "the doorbell rang" to Claude Code, so a usage error is 1 (05 hooks.md).
 EXIT_USAGE = 1
@@ -80,6 +81,8 @@ def _decide(
         return controller.cwd_changed(hook_input)
     if event == FILE_CHANGED:
         return controller.file_changed(hook_input)
+    if event == STOP_FAILURE:
+        return controller.stop_failure(hook_input)
     return controller.pre_tool_use(hook_input, environment)
 
 

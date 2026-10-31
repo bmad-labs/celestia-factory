@@ -6,6 +6,9 @@ from typing import Any
 BYPASS_MODE = "bypassPermissions"
 # Every `--settings` file pins these (AD-1, AD-9, AD-13).
 PINNED = (("disableAllHooks", False), ("crossSessionInbound", "accept"), ("cleanupPeriodDays", 30))
+# The one status line every Role runs, and its refresh; a file without it meters nothing (AD-13).
+STATUS_LINE_COMMAND = "bin/celestia-statusline"
+STATUS_LINE_REFRESH_SECONDS = 30
 # Every hook each `--settings` file must carry; a file without one would let the Agent run unguarded
 # or leave a wake lost (AD-9, AD-12).
 HOOK_PINS = (
@@ -40,7 +43,7 @@ def broken_pins(settings: Mapping[str, Any], marker: str) -> list[str]:
     environment = settings.get("env")
     if not isinstance(environment, dict) or environment.get("FACTORY_SETTINGS_MARKER") != marker:
         broken.append("env.FACTORY_SETTINGS_MARKER must be {{marker}}")
-    return broken + _broken_hook_pins(settings.get("hooks"))
+    return broken + _broken_hook_pins(settings.get("hooks")) + _broken_status_line(settings.get("statusLine"))
 
 
 def permission_mode(settings: Mapping[str, Any]) -> Any:
@@ -54,6 +57,18 @@ def _broken_hook_pins(hooks: Any) -> list[str]:
         for event, command in HOOK_PINS
         if not _runs_command(hooks, event, command)
     ]
+
+
+def _broken_status_line(status_line: Any) -> list[str]:
+    """The cost meter of AD-13: one command, refreshed every 30 s."""
+    if not isinstance(status_line, dict):
+        return [f"statusLine must run {STATUS_LINE_COMMAND}"]
+    broken = []
+    if STATUS_LINE_COMMAND not in str(status_line.get("command", "")):
+        broken.append(f"statusLine.command must name {STATUS_LINE_COMMAND}")
+    if status_line.get("refreshInterval") != STATUS_LINE_REFRESH_SECONDS:
+        broken.append(f"statusLine.refreshInterval must be {STATUS_LINE_REFRESH_SECONDS}")
+    return broken
 
 
 def _runs_command(hooks: Any, event: str, command: str) -> bool:

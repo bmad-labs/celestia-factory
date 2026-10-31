@@ -3,6 +3,11 @@
   "disableAllHooks": false,
   "crossSessionInbound": "accept",
   "cleanupPeriodDays": 30,
+  "statusLine": {
+    "type": "command",
+    "command": "{{home}}/bin/celestia-statusline",
+    "refreshInterval": 30
+  },
   "permissions": {
     "defaultMode": "acceptEdits",
     "allow": [

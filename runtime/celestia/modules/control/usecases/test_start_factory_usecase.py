@@ -67,6 +67,7 @@ def _target(
     locks=None,
     claude_config=None,
     cli_shim=None,
+    statusline_shim=None,
     power=None,
     stops=None,
 ):
@@ -85,6 +86,7 @@ def _target(
         locks or FakeLocks(),
         claude_config or FakeClaudeConfig(),
         cli_shim or FakeCliShim(),
+        statusline_shim or FakeCliShim(),
         power or FakePower(),
         stops or FakeStops(),
     )
@@ -311,6 +313,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         FakeLocks(),
         FakeClaudeConfig(),
         FakeCliShim(),
+        FakeCliShim(),
         FakePower(),
         FakeStops(),
     )
@@ -395,6 +398,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
     mock_bus = FakeBus()
     mock_claude_config = FakeClaudeConfig(transcripts={"s-architect"})
     mock_cli_shim = FakeCliShim()
+    mock_statusline_shim = FakeCliShim()
     target = _target(
         config,
         claude=claude,
@@ -403,6 +407,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
         locks=FakeLocks({"s-dm"}),
         claude_config=mock_claude_config,
         cli_shim=mock_cli_shim,
+        statusline_shim=mock_statusline_shim,
     )
 
     # Act
@@ -421,6 +426,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
     )
     assert mock_claude_config.trusted == [[WORK / role for role in ROLES]]
     assert mock_cli_shim.installed == 1
+    assert mock_statusline_shim.installed == 1
 
 
 def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(config):

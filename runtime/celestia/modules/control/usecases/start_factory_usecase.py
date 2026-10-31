@@ -57,6 +57,7 @@ class StartFactoryUseCase:
         locks: SessionLockApi,
         claude_config: ClaudeConfigRepository,
         cli_shim: CliShimRepository,
+        statusline_shim: CliShimRepository,
         power: PowerApi,
         stop: StopRepository,
     ) -> None:
@@ -74,6 +75,7 @@ class StartFactoryUseCase:
         self._locks = locks
         self._claude_config = claude_config
         self._cli_shim = cli_shim
+        self._statusline_shim = statusline_shim
         self._power = power
         self._stop = stop
 
@@ -160,6 +162,8 @@ class StartFactoryUseCase:
         A refusal names the Agents launched before it, which keep running.
         """
         self._cli_shim.install()
+        # The status line each `--settings` file names; the settings pin it, so it must exist first.
+        self._statusline_shim.install()
         self._claude_config.trust([self._home.work / role for role in SHARED_ROLES])
         live = {agent.session_id for agent in self._claude.agents(pin) if agent.is_live}
         registered = {session.agent_id: session for session in self._registry.sessions()}

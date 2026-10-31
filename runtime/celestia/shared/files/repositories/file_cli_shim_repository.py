@@ -5,6 +5,7 @@ from celestia.shared.files.repositories.factory_files import replace_file
 
 CLI_SHIM = "celestia"
 HOOK_SHIM = "celestia-hook"
+STATUSLINE_SHIM = "celestia-statusline"
 
 
 class FileCliShimRepository:

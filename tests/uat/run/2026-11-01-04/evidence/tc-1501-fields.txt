@@ -1,0 +1,2 @@
+6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5 3.41 claude-sonnet-5-5 22.0 37.5 18200 2026-10-31T19:46:29Z {'used_pct': 41.2, 'resets_at': 1793980800}
+tmp files: []

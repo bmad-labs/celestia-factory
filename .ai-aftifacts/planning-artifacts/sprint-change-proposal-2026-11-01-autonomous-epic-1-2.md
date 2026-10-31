@@ -96,6 +96,13 @@ The progress needs a home, and no design file names one: `control.json` is a swi
 `registry/stop.json`, beside `sessions.json` and `health.json`, and deletes it when a new start runs.
 `control.status` reads it: `stopping` while the file holds a live stop, `stopped` once every step is done.
 
+### 4.7 Story 1.15 AC2 — which readings the 5-minute rule covers
+
+`epics.md` said "readings older than 5 minutes are ignored for guards". A stale *rate-limit* reading must
+not stop claims, but a stale *cost* reading is money already spent: dropping it from the day's spend
+makes the budget guard under-count. The AC now reads "ignored for the plan-limit guards, while the day's
+spend sums every reading of the day", which is what `SumMetersUseCase` does.
+
 ## 5. Implementation Handoff
 
 - **Scope:** Minor. Applied now by the Developer agent.

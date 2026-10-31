@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import stat
 from dataclasses import replace
@@ -34,6 +35,7 @@ from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
@@ -178,7 +180,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert "Health problems: factory.toml is missing." in result["data"]["summary"]
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [4, 1, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [5, 1, 0]
     assert git.calls == []
 
 
@@ -297,6 +299,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
         "clocks.rewake-inboxes",
+        "metering.tick",
         "control.watch-power",
         "publishing.loop",
         "publishing.token",
@@ -406,6 +409,7 @@ def test_should_register_the_sessions_tick_entry_when_the_config_is_missing(tmp_
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
         "clocks.rewake-inboxes",
+        "metering.tick",
     ]
     assert "config" in [problem.key for problem in JsonHealthProblemRepository(home.health_file).problems()]
 
@@ -867,3 +871,92 @@ def test_should_sigterm_then_kill_a_session_and_record_its_end_when_the_tick_adv
     # Assert
     assert process.terminated == [4321]
     assert stops.read().session("po").phase is ShutdownPhase.TERM
+
+
+def test_should_pause_with_the_reset_when_a_session_reports_a_rate_limit(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    meter = home.meter / f"{GUARD_SESSION}.json"
+    meter.parent.mkdir(parents=True)
+    meter.write_text(
+        json.dumps(
+            {
+                "session_id": GUARD_SESSION,
+                "cost_usd": 1.0,
+                "written_at": "2026-11-02T09:00:00Z",
+                "five_hour": {"used_pct": 100.0, "resets_at": 1793635200},
+            }
+        ),
+        encoding="utf-8",
+    )
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "budget.json",
+        {
+            "day": "2026-11-02",
+            "budget_usd": 80.0,
+            "spent_usd": 1.0,
+            "by_role": {"review-lead": 1.0},
+            "guard": "normal",
+            "updated_at": "2026-11-02T09:00:00Z",
+        },
+    )
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside())
+
+    # Act
+    result, _ = asyncio.run(
+        _call_while_serving(
+            target,
+            home,
+            "hook.stop-failure",
+            {"session_id": GUARD_SESSION, "error": "rate_limit", "resets_at": "2026-11-02T14:00:00Z"},
+        )
+    )
+
+    # Assert
+    assert (result["status"], result["data"]) == ("ok", {})
+    control = store.read("control.json")
+    assert control["paused"] is True
+    assert control["pause_reason"] == "The plan rate limit was reached; the Factory waits for the reset."
+    budget = store.read("budget.json")
+    assert budget["guard"] == "rate-limited"
+    assert budget["rate_limited_until"] == "2026-11-02T14:00:00Z"
+    notices = [
+        record
+        for record in JsonlRecordRepository(
+            home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+        ).records("agents/review-lead/inbox.jsonl")
+        if record.kind == "inbox.item"
+    ]
+    assert [record.fields["item"] for record in notices] == ["notice"]
+
+
+def test_should_sum_the_meter_files_into_budget_when_the_tick_runs(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    meter = home.meter / f"{GUARD_SESSION}.json"
+    meter.parent.mkdir(parents=True)
+    meter.write_text(
+        json.dumps(
+            {
+                "session_id": GUARD_SESSION,
+                "cost_usd": 12.5,
+                "written_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            }
+        ),
+        encoding="utf-8",
+    )
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside())
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+
+    # Act
+    target.timers["tick"].fire()
+
+    # Assert
+    budget = store.read("budget.json")
+    assert budget["spent_usd"] == 12.5
+    assert budget["by_role"] == {"review-lead": 12.5}
+    assert budget["guard"] == "normal"
+    assert budget["budget_usd"] == 25.0

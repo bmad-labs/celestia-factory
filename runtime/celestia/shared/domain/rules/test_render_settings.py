@@ -12,6 +12,11 @@ GOOD = {
     "disableAllHooks": False,
     "crossSessionInbound": "accept",
     "cleanupPeriodDays": 30,
+    "statusLine": {
+        "type": "command",
+        "command": "/h/bin/celestia-statusline",
+        "refreshInterval": 30,
+    },
     "permissions": {"defaultMode": "acceptEdits"},
     "env": {"FACTORY_SETTINGS_MARKER": "n-1"},
     "hooks": {
@@ -72,6 +77,15 @@ def test_should_raise_when_the_template_is_not_a_json_object(template, error):
         ),
         ({"permissions": {}}, ["permissions.defaultMode must be set and never bypassPermissions"]),
         ({"env": {"FACTORY_SETTINGS_MARKER": "n-2"}}, ["env.FACTORY_SETTINGS_MARKER must be {{marker}}"]),
+        ({"statusLine": None}, ["statusLine must run bin/celestia-statusline"]),
+        (
+            {"statusLine": {"type": "command", "command": "/h/bin/mine", "refreshInterval": 30}},
+            ["statusLine.command must name bin/celestia-statusline"],
+        ),
+        (
+            {"statusLine": {"type": "command", "command": "/h/bin/celestia-statusline"}},
+            ["statusLine.refreshInterval must be 30"],
+        ),
     ],
 )
 def test_should_name_each_broken_pin_when_a_rendered_file_is_checked(change, expected):
@@ -193,4 +207,20 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
                 ]
             }
         ],
+    }
+
+
+@pytest.mark.parametrize("role", SHARED_ROLES)
+def test_should_name_the_status_line_and_its_refresh_when_a_shipped_template_is_rendered(role):
+    # Arrange
+    template = (TEMPLATES / f"{role}.json").read_text()
+
+    # Act
+    result = render_settings(template, HOME, "n-1", str(role), str(role))
+
+    # Assert
+    assert result["statusLine"] == {
+        "type": "command",
+        "command": f"{HOME}/bin/celestia-statusline",
+        "refreshInterval": 30,
     }

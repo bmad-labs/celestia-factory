@@ -2,6 +2,7 @@ from celestia.modules.guarding.guarding_controller import GuardingController
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
 from celestia.modules.guarding.usecases.check_session_start_usecase import CheckSessionStartUseCase
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
+from celestia.modules.guarding.usecases.report_stop_failure_usecase import ReportStopFailureUseCase
 from celestia.modules.guarding.usecases.ring_doorbell_usecase import RingDoorbellUseCase
 from celestia.modules.guarding.usecases.watch_doorbell_usecase import WatchDoorbellUseCase
 from celestia.shared.domain.apis.doorbell_api import DoorbellApi
@@ -15,7 +16,7 @@ from celestia.utils.error_codes import ErrorCode
 # The events whose answer refuses a tool call; SessionStart ends a session.
 TOOL_EVENTS = frozenset({"pre-tool-use"})
 # The events that only report or answer: a failure of one never blocks a tool call or a session.
-REPORT_EVENTS = frozenset({"cwd-changed", "file-changed"})
+REPORT_EVENTS = frozenset({"cwd-changed", "file-changed", "stop-failure"})
 
 
 def controller(
@@ -32,6 +33,7 @@ def controller(
         CheckToolUseUseCase(runner, spool, paths),
         WatchDoorbellUseCase(registry, home),
         RingDoorbellUseCase(registry, doorbell),
+        ReportStopFailureUseCase(runner),
     )
 
 
