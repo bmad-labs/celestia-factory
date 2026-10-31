@@ -25,14 +25,37 @@ class FakeWatchPower:
         self.calls += 1
 
 
+class FakeUseCase:
+    """Any `control.*` use case of Story 1.14: records each request and answers what it is given."""
+
+    def __init__(self, answer):
+        self.answer = answer
+        self.requests = []
+
+    def execute(self, request):
+        self.requests.append(request)
+        return self.answer
+
+
 def _controller():
     from celestia.modules.control.control_controller import ControlController
 
     watch_power = FakeWatchPower()
-    return ControlController(FakeStart(), FakeStatus(), watch_power), watch_power
+    return (
+        ControlController(
+            FakeStart(),
+            FakeStatus(),
+            watch_power,
+            FakeUseCase("paused"),
+            FakeUseCase("running"),
+            FakeUseCase("stopping"),
+            FakeUseCase("held"),
+        ),
+        watch_power,
+    )
 
 
-def test_should_hold_the_two_control_methods_when_the_module_is_read():
+def test_should_hold_the_six_control_methods_when_the_module_is_read():
     # Arrange
     controller, _ = _controller()
 
@@ -40,7 +63,14 @@ def test_should_hold_the_two_control_methods_when_the_module_is_read():
     methods = rpc_methods(controller)
 
     # Assert
-    assert list(methods) == ["control.start", "control.status"]
+    assert list(methods) == [
+        "control.start",
+        "control.status",
+        "control.pause",
+        "control.resume",
+        "control.stop",
+        "control.hold",
+    ]
 
 
 def test_should_hold_one_named_loop_entry_that_watches_the_power_when_the_module_is_read():

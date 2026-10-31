@@ -1,0 +1,136 @@
+import logging
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+
+from celestia.modules.sessions.models.requests.advance_stop_request import AdvanceStopRequest
+from celestia.modules.sessions.models.responses.tick_response import TickResponse
+from celestia.shared.domain.apis.process_api import ProcessApi
+from celestia.shared.domain.constants.timings import FINAL_SAVE_TIMEOUT, SHUTDOWN_GRACE
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownPhase
+from celestia.shared.domain.repositories.record_repository import RecordRepository
+from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.utils.factory_error import FactoryError
+
+RUNNER = "runner"
+END_REASON = "stop"
+
+logger = logging.getLogger(__name__)
+
+
+class AdvanceStopUseCase:
+    """`tick`: move every session of a running stop one step (AD-1).
+
+    `shutdown` notice → SIGTERM after `celestia final-save` or `FINAL_SAVE_TIMEOUT` 180 s → SIGKILL
+    after `SHUTDOWN_GRACE` 10 s → leftover children killed → the registry entry removed → `session.ended`
+    (`stop`). The step lives in `registry/stop.json`, so a restarted runner continues it and every
+    answer of this use case is a small step the one worker thread can take.
+    """
+
+    def __init__(
+        self,
+        stop: StopRepository,
+        registry: RegistryRepository,
+        records: RecordRepository,
+        process: ProcessApi,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        final_save_timeout: timedelta = FINAL_SAVE_TIMEOUT,
+        grace: timedelta = SHUTDOWN_GRACE,
+    ) -> None:
+        self._stop = stop
+        self._registry = registry
+        self._records = records
+        self._process = process
+        self._now = now
+        self._final_save_timeout = final_save_timeout
+        self._grace = grace
+
+    def execute(self, request: AdvanceStopRequest) -> TickResponse:
+        shutdown = self._stop.read()
+        if shutdown is None or not shutdown.stopping:
+            return TickResponse()
+        recorded = shutdown
+        entries = {session.agent_id: session for session in self._registry.sessions()}
+        now = self._now()
+        ended: list[str] = []
+        for step in shutdown.sessions:
+            if step.phase is ShutdownPhase.DONE:
+                continue
+            entry = entries.get(step.agent_id)
+            if entry is None:
+                # Its entry is gone already: nothing is left to signal or record.
+                logger.warning("%s: no registry entry left; the stop drops its step", step.agent_id)
+                shutdown = shutdown.with_session(replace(step, phase=ShutdownPhase.DONE))
+                continue
+            try:
+                shutdown = self._advance(shutdown, step, entry, now)
+            except (FactoryError, OSError) as error:
+                logger.warning("%s: the stop waits for the next tick: %r", step.agent_id, error)
+                continue
+            if shutdown.session(step.agent_id).phase is ShutdownPhase.DONE:
+                ended.append(step.agent_id)
+        shutdown = self._finish_when_done(shutdown, now)
+        # A step that only sent its SIGTERM must be saved too, or the next tick sends it again.
+        if shutdown != recorded:
+            self._stop.save(shutdown)
+        return TickResponse(checked=len(shutdown.sessions), ended=tuple(ended))
+
+    def _advance(
+        self,
+        shutdown: Shutdown,
+        step,
+        entry: Session,
+        now: datetime,
+    ) -> Shutdown:
+        if step.phase is ShutdownPhase.NOTICE:
+            if step.final_save_at is None and now - step.noticed_at < self._final_save_timeout:
+                return shutdown
+            if step.final_save_at is None:
+                logger.warning(
+                    "%s: no final save within %d s; the session is stopped and its save is logged as missed",
+                    entry.agent_id,
+                    int(self._final_save_timeout.total_seconds()),
+                )
+            self._process.terminate(entry.pid)
+            return shutdown.with_session(replace(step, phase=ShutdownPhase.TERM, term_at=now))
+        if now - (step.term_at or now) < self._grace:
+            return shutdown
+        return self._end(shutdown, step, entry, now)
+
+    def _end(self, shutdown: Shutdown, step, entry: Session, now: datetime) -> Shutdown:
+        """Record the tree, kill the session and its leftover children, record its end, drop its entry.
+
+        `session.ended` goes before the registry entry: an append that fails retries on the next tick,
+        while a step whose entry is already gone would lose the record for good.
+        """
+        children = self._process.children(entry.pid)
+        logger.info("%s: pid %d ends; its children are %s", entry.agent_id, entry.pid, children or "none")
+        self._process.kill(entry.pid)
+        for child in children:
+            self._process.kill(child)
+        self._record_end(entry, step.final_save, now)
+        self._registry.remove(entry.agent_id)
+        return shutdown.with_session(replace(step, phase=ShutdownPhase.DONE))
+
+    def _record_end(self, entry: Session, final_save: bool, now: datetime) -> None:
+        """Append `session.ended` once per launch: its marker in the request id makes a repeat idempotent."""
+        fields = {
+            "agent_id": entry.agent_id,
+            "session_id": entry.session_id,
+            "end_reason": END_REASON,
+            "compactions": entry.compactions,
+            "final_save": final_save,
+        }
+        request_id = f"runner:session:{entry.session_id}:end:{entry.marker}"
+        record = Record.create(RUNNER, "session.ended", request_id, fields, now)
+        self._records.append(f"agents/{entry.agent_id}/sessions.jsonl", record)
+
+    def _finish_when_done(self, shutdown: Shutdown, now: datetime) -> Shutdown:
+        """A stop whose sessions all ended is finished: `control.status` answers `stopped` from here."""
+        if any(step.phase is not ShutdownPhase.DONE for step in shutdown.sessions):
+            return shutdown
+        logger.info("every session ended; the Factory is stopped")
+        return replace(shutdown, stopping=False, finished_at=now)

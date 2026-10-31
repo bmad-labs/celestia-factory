@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from celestia.shared.domain.entities.control import ControlState
@@ -36,3 +38,54 @@ def test_should_read_the_switches_when_the_document_is_loaded(document, paused, 
 
     # Assert
     assert (result.paused, result.is_held("review-lead")) == (paused, held)
+
+
+def test_should_write_the_pause_time_and_reason_when_the_factory_is_paused():
+    # Arrange
+    now = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+    target = ControlState(paused=True, holds=frozenset({"review-lead"}))
+
+    # Act
+    document = target.to_document(now)
+
+    # Assert
+    assert document == {
+        "paused": True,
+        "holds": ["review-lead"],
+        "updated_at": "2026-11-02T09:00:00Z",
+        "paused_at": "2026-11-02T09:00:00Z",
+        "pause_reason": "User asked",
+    }
+
+
+def test_should_write_no_pause_time_when_the_factory_runs():
+    # Arrange
+    now = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+    target = ControlState(paused=False, holds=frozenset())
+
+    # Act
+    document = target.to_document(now)
+
+    # Assert
+    assert document == {"paused": False, "holds": [], "updated_at": "2026-11-02T09:00:00Z"}
+
+
+def test_should_read_the_pause_time_and_reason_back_when_the_document_is_loaded():
+    # Arrange
+    document = {
+        "paused": True,
+        "holds": [],
+        "updated_at": "2026-11-02T09:00:00Z",
+        "paused_at": "2026-11-02T08:59:00Z",
+        "pause_reason": "User asked",
+    }
+
+    # Act
+    result = ControlState.from_document(document)
+
+    # Assert
+    assert (result.paused, result.paused_at, result.pause_reason) == (
+        True,
+        datetime(2026, 11, 2, 8, 59, tzinfo=UTC),
+        "User asked",
+    )

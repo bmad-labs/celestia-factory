@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"state": "running", "summary": "Nahida is on hold. Health problems: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number.", "agents": [], "budget_used": 0.0, "open_escalations": 0}}
+hold exit=0

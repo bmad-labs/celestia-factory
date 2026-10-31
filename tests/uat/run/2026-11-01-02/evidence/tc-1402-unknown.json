@@ -1,0 +1,2 @@
+{"status": "invalid", "code": "CF102", "message": "control.hold: no Agent 'nobody'; use a fixed id or a display name"}
+unknown exit=2

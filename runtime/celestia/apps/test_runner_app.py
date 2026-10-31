@@ -11,6 +11,7 @@ from celestia.apps import runner_app
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
 from celestia.modules.control.usecases.fakes import FakePower
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.modules.sessions.usecases.fakes import FakeProcess
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.run_fakes import FakeRun
@@ -20,6 +21,7 @@ from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.config.fakes import install_config
 from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.doorbell import line as doorbell_line
@@ -32,6 +34,7 @@ from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -128,7 +131,7 @@ def _blueprint(root: Path) -> Path:
     return root
 
 
-def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None):
+def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, process=None):
     """Fake git, power and clocks; `claude` and tmux are the real APIs on a fake `run`."""
     run = run or FakeRun(ToolsAnswer())
     return OutsideCalls(
@@ -140,6 +143,7 @@ def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None):
         FakeLoginEnv(),
         power or FakePower(),
         clock or (lambda records: FakeClock()),
+        process or FakeProcess(),
     )
 
 
@@ -174,7 +178,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert "Health problems: factory.toml is missing." in result["data"]["summary"]
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [3, 1, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [4, 1, 0]
     assert git.calls == []
 
 
@@ -289,6 +293,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     assert git.calls[0] == ("clone", REPO.url, absolute.gate, "token1")
     assert ("clone_local", absolute.gate, absolute.work, REPO.url) in git.calls
     assert [entry.name for timer in target.timers.values() for entry in timer.entries] == [
+        "sessions.stop-sessions",
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
         "clocks.rewake-inboxes",
@@ -397,6 +402,7 @@ def test_should_register_the_sessions_tick_entry_when_the_config_is_missing(tmp_
 
     # Assert
     assert [entry.name for entry in target.timers["tick"].entries] == [
+        "sessions.stop-sessions",
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
         "clocks.rewake-inboxes",
@@ -832,3 +838,32 @@ def test_should_hold_and_release_caffeinate_and_warn_once_when_the_loop_runs(tmp
     assert [problem.key for problem in JsonHealthProblemRepository(home.health_file).problems()] == [
         "battery"
     ]
+
+
+def test_should_sigterm_then_kill_a_session_and_record_its_end_when_the_tick_advances_a_stop(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("po", Role.PO, DEAD_SESSION, 4321, display_name="Nahida", window_id="@1")
+    )
+    stops = JsonStopRepository(home.stop_file)
+    stops.save(
+        Shutdown(
+            stopping=True,
+            started_at=datetime.now(UTC) - timedelta(minutes=5),
+            sessions=(SessionShutdown("po", ShutdownPhase.NOTICE, datetime.now(UTC) - timedelta(minutes=5)),),
+        )
+    )
+    process = FakeProcess()
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(process=process))
+
+    # Act
+    target.timers["tick"].fire()
+    target.executor.shutdown()
+
+    # Assert
+    assert process.terminated == [4321]
+    assert stops.read().session("po").phase is ShutdownPhase.TERM

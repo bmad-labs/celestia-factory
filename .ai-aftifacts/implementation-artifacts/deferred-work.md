@@ -45,3 +45,15 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-12-wake-an-agent-when-work-waits.md`
   summary: `last_client_activity` counts every tmux client's key press, so a programmatic control client would also hold the `send-keys` gate for 5 minutes.
   evidence: low. `tmux.md` names `#{client_control_mode}` in the format but the User's iTerm2 view itself attaches with `-CC`; filtering by mode would ignore the typing the gate protects. Sprint change proposal §4.4 records the rule.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-14-pause-resume-hold-and-stop.md`
+  summary: The pause gate `CF410` has no reader: the claim path that must refuse a new Story while paused is Story 4.2's `can_claim`.
+  evidence: accepted. Story 1.14 writes and clears `paused` in `control.json` and answers `CF410` from `ErrorCode.PAUSED`, but no use case claims a Story yet (`epics.md` Story 4.2 owns claims). Story 4.2 reads `ControlState.paused` from the same `JsonSnapshotRepository` in `can_claim`; its test must pin pause → `CF410`, resume → allowed.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-14-pause-resume-hold-and-stop.md`
+  summary: Wake step 4 (stop the session at a safe point and resume it with the doorbell as its first prompt) is still not built.
+  evidence: medium. `epics.md` Story 1.12 says "resume moves to Story 1.14", and `05-claude-code-integration/wake.md` gives the 10-minute assumption to this Story, but Story 1.14's own acceptance criteria do not ask for it and the runner's stop sequence is a different state machine (it ends sessions for good, while a wake resume keeps them). `wake_agent_handler.py` still stops after the gated `send-keys` and logs an unproven wake.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-14-pause-resume-hold-and-stop.md`
+  summary: The stop's progress lives in `registry/stop.json`, a runner-only file AD-1 does not name.
+  evidence: medium for the design canon. `control.json` cannot hold it (06-data-modeling `control.schema.json` has `additionalProperties: false`), `.factory/` snapshots are the committed record class, and AD-1 says only "Sends `StopSessionCommand` to every session in shutdown order". A `bmad-correct-course` pass should either name the file in AD-1 and `01-project-structure/shared-domain.md`, or move the record into `control.json` with a schema change.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-14-pause-resume-hold-and-stop.md`
+  summary: `control.status` answers `state: running` while a stop is in progress, because the design enumerates only `running`, `paused` and `stopped`.
+  evidence: low. `celestia stop` polls that state and waits for `stopped`, so the CLI is correct; the summary line says "Stopping." while `state` says running. Story 1.16 owns the status wording and can add a `stopping` value to `control.status.schema.json` and the presenter.

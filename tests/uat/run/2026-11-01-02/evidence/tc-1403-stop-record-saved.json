@@ -1,0 +1,23 @@
+{
+  "stopping": true,
+  "started_at": "2026-10-31T19:04:56Z",
+  "sessions": [
+    {
+      "agent_id": "po",
+      "phase": "notice",
+      "noticed_at": "2026-10-31T19:04:56Z"
+    },
+    {
+      "agent_id": "review-lead",
+      "phase": "notice",
+      "noticed_at": "2026-10-31T19:04:56Z"
+    },
+    {
+      "agent_id": "architect",
+      "phase": "term",
+      "noticed_at": "2026-10-31T19:04:56Z",
+      "final_save_at": "2026-10-31T19:05:02Z",
+      "term_at": "2026-10-31T19:05:03Z"
+    }
+  ]
+}

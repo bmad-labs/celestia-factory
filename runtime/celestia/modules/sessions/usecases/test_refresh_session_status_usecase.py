@@ -11,6 +11,7 @@ from celestia.modules.sessions.usecases.fakes import (
     FakeHealth,
     FakeRecords,
     FakeRegistry,
+    FakeStops,
     FakeTmux,
 )
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
@@ -20,6 +21,7 @@ from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
 )
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.types.agent_status import AgentStatus
@@ -63,6 +65,7 @@ class Case:
         config_error: FactoryError | None = None,
         windows_error: FactoryError | None = None,
         clock: Clock | None = None,
+        stops: FakeStops | None = None,
     ) -> None:
         self.registry = FakeRegistry(sessions)
         self.claude = FakeClaudeCli(agents, error)
@@ -71,6 +74,7 @@ class Case:
         self.records = FakeRecords()
         self.bus = FakeBus()
         self.health = FakeHealth()
+        self.stops = stops or FakeStops()
         self.clock = clock or Clock()
         self.home = FactoryHome(Path("/home/registry-root"))
         self.target = RefreshSessionStatusUseCase(
@@ -83,6 +87,7 @@ class Case:
             self.bus,
             self.health,
             self.home,
+            self.stops,
             now=self.clock,
         )
 
@@ -473,3 +478,26 @@ def test_should_keep_every_status_when_the_config_does_not_load():
     # Assert
     assert (case.claude.calls, case.registry.saved, case.bus.commands) == (0, [], [])
     assert result == TickResponse(statuses_kept=True)
+
+
+def test_should_resume_nothing_and_keep_every_status_when_a_stop_is_recorded(config):
+    # Arrange
+    stop = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        sessions=(SessionShutdown("po", ShutdownPhase.TERM, NOW),),
+    )
+    case = Case(
+        config,
+        sessions=[_entry()],
+        windows=[],
+        stops=FakeStops(stop),
+    )
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert result.statuses_kept is True
+    assert case.bus.commands == []
+    assert case.records.appended == []

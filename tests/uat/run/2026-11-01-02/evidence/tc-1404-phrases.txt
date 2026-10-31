@@ -1,0 +1,8 @@
+start the factory on: 1
+open the factory: 1
+factory status: 1
+pause the factory: 1
+resume the factory: 1
+stop the factory: 1
+hold: 4
+release: 1

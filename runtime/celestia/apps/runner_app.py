@@ -24,7 +24,11 @@ from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxe
 from celestia.modules.control import control_module
 from celestia.modules.control.control_controller import ControlController
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
+from celestia.modules.control.usecases.pause_factory_usecase import PauseFactoryUseCase
+from celestia.modules.control.usecases.resume_factory_usecase import ResumeFactoryUseCase
+from celestia.modules.control.usecases.set_hold_usecase import SetHoldUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
+from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUseCase
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
@@ -42,6 +46,8 @@ from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMM
 from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
 from celestia.modules.sessions.commands.handlers.wake_agent_handler import WakeAgentHandler
 from celestia.modules.sessions.sessions_controller import SessionsController
+from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
+from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
 from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RefreshSessionStatusUseCase,
@@ -63,6 +69,7 @@ from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
 from celestia.shared.api.impl.macos_power_api import MacosPowerApi
 from celestia.shared.api.impl.macos_process_tree_api import MacosProcessTreeApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
+from celestia.shared.api.impl.posix_process_api import PosixProcessApi
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
@@ -75,6 +82,7 @@ from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.login_env_api import LoginEnvApi
 from celestia.shared.domain.apis.power_api import PowerApi
+from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.process_tree_api import ProcessTreeApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH
@@ -105,6 +113,7 @@ from celestia.shared.files.repositories.file_write_journal import FileWriteJourn
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
+from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.rejected_change_file_repository import RejectedChangeFileRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
@@ -135,6 +144,7 @@ class OutsideCalls:
     login_env: LoginEnvApi
     power: PowerApi
     clock: Callable[[RecordRepository], ClockApi]
+    process: ProcessApi
 
 
 @dataclass(frozen=True)
@@ -187,6 +197,7 @@ def real_outside_calls(home: FactoryHome, repo: GitHubRepo, run: Run = subproces
         login_env,
         MacosPowerApi(),
         lambda records: SystemClockApi(records),
+        PosixProcessApi(run),
     )
 
 
@@ -224,6 +235,8 @@ def build_runner(
     snapshots = JsonSnapshotRepository(home.factory_root, journal)
     health = JsonHealthProblemRepository(home.health_file)
     registry = JsonRegistryRepository(home.sessions_file)
+    # The stop's steps live outside `.factory/`: they are runner state, not committed Factory records.
+    stop = JsonStopRepository(home.stop_file)
     sessions = _SessionStores(
         registry,
         FlockSessionLockApi(home.session_lock),
@@ -268,10 +281,16 @@ def build_runner(
         bus,
         health,
         home,
+        stop,
     )
     recover_after_sleep = RecoverAfterSleepUseCase(outside.clock(records), records)
+    advance_stop = AdvanceStopUseCase(stop, sessions.registry, records, outside.process)
     sessions_controller = SessionsController(
-        RegisterSessionStartUseCase(sessions.registry), refresh_status, recover_after_sleep
+        RegisterSessionStartUseCase(sessions.registry),
+        refresh_status,
+        recover_after_sleep,
+        advance_stop,
+        ConfirmFinalSaveUseCase(stop),
     )
     for timer, named in sessions_module.timer_entries(sessions_controller).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -282,7 +301,18 @@ def build_runner(
     _close_problems_of_unregistered_entries(health, entries)
     start_config = _ConfigWithGoodLoadHook(config_repository, config_is_good)
     control = _control_controller(
-        home, repo, outside, start_config, app_token, bus, health, sessions, snapshots, uv
+        home,
+        repo,
+        outside,
+        start_config,
+        app_token,
+        bus,
+        health,
+        sessions,
+        snapshots,
+        stop,
+        records,
+        uv,
     )
     for timer, named in control_module.timer_entries(control).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -395,6 +425,8 @@ def _control_controller(
     health: JsonHealthProblemRepository,
     sessions: _SessionStores,
     snapshots: JsonSnapshotRepository,
+    stop: JsonStopRepository,
+    records: RecordRepository,
     uv: str,
 ) -> ControlController:
     start = StartFactoryUseCase(
@@ -413,9 +445,18 @@ def _control_controller(
         sessions.claude_config,
         FileCliShimRepository(home.bin, uv, RUNTIME / "celestia" / "apps" / "cli_app.py"),
         outside.power,
+        stop,
     )
     watch_power = WatchPowerUseCase(outside.power, snapshots, health)
-    return ControlController(start, GetStatusUseCase(health), watch_power)
+    return ControlController(
+        start,
+        GetStatusUseCase(health, stop),
+        watch_power,
+        PauseFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health),
+        ResumeFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health),
+        StopFactoryUseCase(stop, sessions.registry, records, bus, health),
+        SetHoldUseCase(snapshots, sessions.registry, config, health),
+    )
 
 
 def _observing_controller(home: FactoryHome, journal: WriteJournal) -> ObservingController:

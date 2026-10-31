@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import traceback
+import uuid
 from collections.abc import Mapping
 from pathlib import Path
 from typing import NoReturn, TextIO
@@ -38,7 +39,9 @@ from celestia.shared.transports.cli.runner_commands import (
     plain_summary,
     product_repo,
     runner_job,
+    runner_label,
     start,
+    stop,
 )
 from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
@@ -69,6 +72,25 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     open_command = commands.add_parser("open", help="open the Factory view in iTerm2, one tab per Agent")
     status = commands.add_parser("status", help="what the Factory is doing, in plain words")
+    pause = commands.add_parser("pause", help="finish the current step, start no new Story, and wait")
+    resume = commands.add_parser("resume", help="carry on from the last recorded state")
+    stop_command = commands.add_parser("stop", help="save every Agent's work, then stop the Factory")
+    hold = commands.add_parser(
+        "hold",
+        help=(
+            "stop typing wake lines into one Agent's pane while you use it; `--off` releases it. "
+            "Name a fixed id or a display name"
+        ),
+    )
+    hold.add_argument("agent", help="fixed Agent id, such as review-lead, or a display name")
+    hold.add_argument("--off", action="store_true", help="clear the hold and let wakes type again")
+    final_save = commands.add_parser(
+        "final-save",
+        help=(
+            "tell the runner your final save is written (Diary, Memory, Wiki); call it last after a "
+            'shutdown notice, with {"request_id": "<your id>"} on stdin'
+        ),
+    )
     commands.add_parser(
         "inbox",
         help=(
@@ -76,7 +98,18 @@ def _build_parser() -> argparse.ArgumentParser:
             "and it prints the response object"
         ),
     )
-    for command in (install_check, start_command, open_command, status):
+    json_commands = (
+        install_check,
+        start_command,
+        open_command,
+        status,
+        pause,
+        resume,
+        stop_command,
+        hold,
+        final_save,
+    )
+    for command in json_commands:
         command.add_argument("--json", action="store_true", help="print the response object only")
     return parser
 
@@ -87,8 +120,16 @@ def _runner_command(
     git = GitCliApi()
     repo = functools.cache(lambda: product_repo(git, Path.cwd()))
     home = factory_home(environment, repo)
+    runner = RunnerRpcApi(home.socket)
     if arguments.command == "status":
-        return call_runner(RunnerRpcApi(home.socket), "control.status", {})
+        return call_runner(runner, "control.status", {})
+    if arguments.command in ("pause", "resume"):
+        return call_runner(runner, f"control.{arguments.command}", {})
+    if arguments.command == "hold":
+        return call_runner(runner, "control.hold", {"agent_id": arguments.agent, "hold": not arguments.off})
+    if arguments.command == "stop":
+        launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
+        return stop(runner, launchd, runner_label(repo()))
 
     def job() -> LaunchdJob:
         uv = shutil.which("uv")
@@ -101,8 +142,8 @@ def _runner_command(
     launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
     # The runner does not run in the CLI's folder, so a relative path would point elsewhere.
     blueprint_path = str(Path(arguments.blueprint_path).absolute())
-    runner = RunnerRpcApi(home.socket, answer_timeout=RUNNER_START_ANSWER_TIMEOUT)
-    return start(blueprint_path, runner, launchd, job)
+    starting = RunnerRpcApi(home.socket, answer_timeout=RUNNER_START_ANSWER_TIMEOUT)
+    return start(blueprint_path, starting, launchd, job)
 
 
 def _with_view(response: Response, view: str) -> Response:
@@ -113,14 +154,28 @@ def _with_view(response: Response, view: str) -> Response:
 
 def _inbox(environment: Mapping[str, str], source: TextIO) -> Response:
     """`celestia inbox`: forward the stdin JSON to `agent.inbox`, the runner acks what it returns."""
+    return call_runner(_runner_for(environment), "agent.inbox", _object_from_stdin(source, "inbox"))
+
+
+def _final_save(environment: Mapping[str, str], source: TextIO) -> Response:
+    """`celestia final-save`: report the final save of the caller's own session (AD-1)."""
+    params = _object_from_stdin(source, "final-save")
+    # The Agent picks the id when it sends one; a hand-run call gets one, so it needs no bookkeeping.
+    params.setdefault(
+        "request_id", f"{environment.get('FACTORY_AGENT_ID', 'agent')}:final-save:{uuid.uuid4()}"
+    )
+    return call_runner(_runner_for(environment), "agent.final-save", params)
+
+
+def _runner_for(environment: Mapping[str, str]) -> RunnerRpcApi:
+    """The socket of the Factory home this process belongs to."""
     git = GitCliApi()
     repo = functools.cache(lambda: product_repo(git, Path.cwd()))
-    home = factory_home(environment, repo)
-    return call_runner(RunnerRpcApi(home.socket), "agent.inbox", _params(source))
+    return RunnerRpcApi(factory_home(environment, repo).socket)
 
 
-def _params(source: TextIO) -> dict:
-    """The request object on stdin; `agent.inbox` takes no field, so an empty stdin or a TTY means `{}`."""
+def _object_from_stdin(source: TextIO, command: str) -> dict:
+    """The request object on stdin; an empty stdin or a TTY means `{}`, as a field it does not take."""
     if source.isatty():
         return {}
     text = source.read().strip()
@@ -129,9 +184,9 @@ def _params(source: TextIO) -> dict:
     try:
         document = json.loads(text)
     except ValueError:
-        raise _InputError("The inbox input is not JSON") from None
+        raise _InputError(f"The {command} input is not JSON") from None
     if not isinstance(document, dict):
-        raise _InputError("The inbox input must be one JSON object")
+        raise _InputError(f"The {command} input must be one JSON object")
     return document
 
 
@@ -160,6 +215,9 @@ def main(
         elif arguments.command == "inbox":
             response = _inbox(environment, source or sys.stdin)
             summary = json.dumps(response.to_dict())
+        elif arguments.command == "final-save":
+            response = _final_save(environment, source or sys.stdin)
+            summary = plain_summary(response)
         else:
             response = _runner_command(arguments, environment, launchd)
             if (

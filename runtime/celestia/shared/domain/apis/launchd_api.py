@@ -24,3 +24,7 @@ class LaunchdApi(Protocol):
     def restart(self, label: str, plist: Path) -> None:
         """Boot the job out when it is loaded, then bootstrap it from `plist` in the User's GUI domain."""
         ...
+
+    def bootout(self, label: str) -> None:
+        """Unload the job so `KeepAlive` cannot start the runner again; `celestia stop` only."""
+        ...
