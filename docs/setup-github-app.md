@@ -122,6 +122,7 @@ Board edits made with that token show as you. Board edits made with the App show
 
 ```bash
 cd <product repo>
+export PATH="$HOME/.celestia/<owner>-<name>/bin:$PATH"   # the install writes `celestia` here
 celestia install-check                 # gh >= 2.103 and the other tools
 celestia start <blueprint path>
 celestia status
