@@ -41,6 +41,9 @@ from celestia.shared.domain.constants import timings
         ("CLAUDE_AGENTS_TIMEOUT", timedelta(seconds=2)),
         ("LOGIN_ENV_TIMEOUT", timedelta(seconds=10)),
         ("TMUX_COMMAND_TIMEOUT", timedelta(seconds=10)),
+        ("ITERM_VIEW_SESSION_WAIT", timedelta(seconds=10)),
+        ("ITERM_VIEW_POLL_INTERVAL", timedelta(seconds=0.25)),
+        ("OSASCRIPT_TIMEOUT", timedelta(seconds=60)),
     ],
 )
 def test_should_hold_configuration_value_when_constant_is_read(name, expected):
