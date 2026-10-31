@@ -18,15 +18,20 @@ RUNTIME = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RUNTIME))
 
 from celestia.shared.api.impl.git_cli_api import GitCliApi
+from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
+from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
+from celestia.shared.domain.apis.iterm_api import ItermApi
 from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
+from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import RUNNER_START_ANSWER_TIMEOUT
 from celestia.shared.transports.cli.install_check import (
     VersionProbe,
     probe_tool_version,
     run_install_check,
 )
+from celestia.shared.transports.cli.iterm_view import open_iterm_on_start, open_view
 from celestia.shared.transports.cli.runner_commands import (
     call_runner,
     factory_home,
@@ -35,7 +40,7 @@ from celestia.shared.transports.cli.runner_commands import (
     runner_job,
     start,
 )
-from celestia.utils.error_codes import ErrorCode
+from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
 from celestia.utils.response import Response
 
@@ -62,8 +67,9 @@ def _build_parser() -> argparse.ArgumentParser:
     start_command.add_argument(
         "blueprint_path", help="initiative folder with intent, PRD, architecture, design"
     )
+    open_command = commands.add_parser("open", help="open the Factory view in iTerm2, one tab per Agent")
     status = commands.add_parser("status", help="what the Factory is doing, in plain words")
-    for command in (install_check, start_command, status):
+    for command in (install_check, start_command, open_command, status):
         command.add_argument("--json", action="store_true", help="print the response object only")
     return parser
 
@@ -92,19 +98,39 @@ def _runner_command(
     return start(blueprint_path, runner, launchd, job)
 
 
+def _with_view(response: Response, view: str) -> Response:
+    return Response.ok(
+        response.message, (response.data or {}) | {"summary": f"{plain_summary(response)} {view}"}
+    )
+
+
 def main(
     argv: list[str] | None = None,
     probe: VersionProbe = probe_tool_version,
     environment: Mapping[str, str] = os.environ,
     launchd: LaunchdApi | None = None,
+    tmux: TmuxApi | None = None,
+    iterm: ItermApi | None = None,
+    config_directory: Path = RUNTIME / "config",
 ) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    tmux = tmux or TmuxCliApi(lambda: environment.get("PATH", ""))
+    iterm = iterm or MacosItermApi()
     try:
         arguments = _build_parser().parse_args(argv)
         if arguments.command == "install-check":
             response, summary = run_install_check(probe)
+        elif arguments.command == "open":
+            response = Response.ok(ErrorCode.OK.message, {"summary": open_view(tmux, iterm)})
+            summary = plain_summary(response)
         else:
             response = _runner_command(arguments, environment, launchd)
+            if (
+                arguments.command == "start"
+                and response.status is Status.OK
+                and open_iterm_on_start(config_directory)
+            ):
+                response = _with_view(response, open_view(tmux, iterm))
             summary = plain_summary(response)
     except _InputError as error:
         response = Response.failure(ErrorCode.INPUT_INVALID, str(error))

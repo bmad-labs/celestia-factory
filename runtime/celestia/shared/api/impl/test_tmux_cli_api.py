@@ -151,3 +151,28 @@ def test_should_look_the_binary_up_once_when_tmux_is_called_again(tmux_folder):
 
     # Assert
     assert len(lookups) == 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ((0, "", ""), True),
+        ((1, "", "can't find session: factory\n"), False),
+        (FileNotFoundError("tmux"), False),
+        (subprocess.TimeoutExpired("tmux", 10), False),
+    ],
+    ids=["runs", "no-session", "missing", "timeout"],
+)
+def test_should_tell_whether_the_factory_session_runs_when_has_session_is_asked(
+    tmux_folder, answer, expected
+):
+    # Arrange
+    mock_run = FakeRun(lambda argv: answer)
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.has_session()
+
+    # Assert
+    assert result is expected
+    assert mock_run.argvs == [[str(tmux_folder / "tmux"), "-L", "celestia", "has-session", "-t", "factory"]]

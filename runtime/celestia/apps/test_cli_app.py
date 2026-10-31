@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import json
 import os
 import plistlib
@@ -12,12 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from celestia.apps import cli_app
+from celestia.apps import cli_app, runner_app
 from celestia.apps.cli_app import main
 from celestia.apps.runner_app import OutsideCalls, build_runner
 from celestia.modules.control.usecases.fakes import FakeClaude
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
+from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
@@ -35,6 +37,25 @@ ALL_PRESENT = {
     "gh": "gh version 2.103.0",
     "claude": "2.1.308 (Claude Code)",
 }
+
+
+class _NoRealView:
+    """Stands in for the real tmux and iTerm2 implementations: a test that reaches them fails."""
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def has_session(self):
+        raise AssertionError("inject a fake tmux: this test would run the real tmux")
+
+    def open_window(self, command):
+        raise AssertionError("inject a fake iTerm2: this test would run the real osascript")
+
+
+@pytest.fixture(autouse=True)
+def no_real_view(monkeypatch):
+    monkeypatch.setattr(cli_app, "TmuxCliApi", _NoRealView)
+    monkeypatch.setattr(cli_app, "MacosItermApi", _NoRealView)
 
 
 def test_should_print_response_object_only_when_json_is_asked(capsys):
@@ -267,14 +288,16 @@ def test_should_exit_three_with_cf201_when_registered_session_asks_status(tmp_pa
     assert json.loads(capsys.readouterr().out)["code"] == "CF201"
 
 
-def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(product_checkout, capsys):
+def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(product_checkout, capsys, view):
     # Arrange
     with ExitStack() as stack:
         launchd = LaunchdStartingRunner(product_checkout / "LaunchAgents", stack)
         target = main
 
         # Act
-        exit_code = target(["start", "bp"], environment=ENVIRONMENT, launchd=launchd)
+        exit_code = target(
+            ["start", "bp"], environment=ENVIRONMENT, launchd=launchd, tmux=view["tmux"], iterm=view["iterm"]
+        )
 
     # Assert
     # The runner got the start with an absolute path; `bp` does not exist, so it is not a folder.
@@ -303,7 +326,9 @@ def test_should_exit_two_with_cf101_when_status_runs_outside_a_github_checkout(t
     assert json.loads(capsys.readouterr().out)["code"] == "CF101"
 
 
-def test_should_wait_the_start_answer_timeout_only_when_start_calls_the_runner(product_checkout, monkeypatch):
+def test_should_wait_the_start_answer_timeout_only_when_start_calls_the_runner(
+    product_checkout, monkeypatch, view
+):
     # Arrange
     timeouts = {}
 
@@ -323,7 +348,210 @@ def test_should_wait_the_start_answer_timeout_only_when_start_calls_the_runner(p
 
     # Act
     target(["status"], environment=ENVIRONMENT)
-    target(["start", "bp"], environment=ENVIRONMENT)
+    target(["start", "bp"], environment=ENVIRONMENT, tmux=view["tmux"], iterm=view["iterm"])
 
     # Assert
     assert timeouts == {"control.status": None, "control.start": timedelta(minutes=14, seconds=52)}
+
+
+ATTACH = "tmux -L celestia -CC attach -d -t factory"
+OPEN_SCRIPT = f'tell application "iTerm2" to create window with default profile command "{ATTACH}"'
+STARTED = {"status": "ok", "code": "CF000", "message": "Done", "data": {"summary": "Started."}}
+
+
+def _runner_answering(answer):
+    """A RunnerRpcApi stand-in that is up and answers every call with `answer`."""
+
+    class AnsweringRunner:
+        def __init__(self, socket_path, answer_timeout=None):
+            pass
+
+        def is_running(self):
+            return True
+
+        def call(self, method, params):
+            return answer
+
+    return AnsweringRunner
+
+
+@pytest.fixture
+def view(tmp_path):
+    """Real tmux and iTerm2 implementations on one fake `run`; nothing runs."""
+    (tmp_path / "bin").mkdir()
+    tmux = tmp_path / "bin" / "tmux"
+    tmux.write_text("#!/bin/sh\nexit 99\n")
+    tmux.chmod(0o755)
+    (tmp_path / "iTerm.app").mkdir()
+    mock_run = FakeRun(lambda argv: (0, "", ""))
+    return {
+        "tmux": TmuxCliApi(lambda: str(tmp_path / "bin"), mock_run),
+        "iterm": MacosItermApi(tmp_path / "iTerm.app", mock_run),
+        "run": mock_run,
+        "tmux_binary": str(tmux),
+    }
+
+
+def _config(folder, open_on_start):
+    folder.mkdir(exist_ok=True)
+    (folder / "factory.toml").write_text(f"open_iterm_on_start = {str(open_on_start).lower()}\n")
+    return folder
+
+
+def test_should_open_the_iterm2_view_after_an_ok_start_when_the_switch_is_on(
+    product_checkout, monkeypatch, capsys, view
+):
+    # Arrange
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", _runner_answering(STARTED))
+    config = _config(product_checkout / "config", open_on_start=True)
+    target = main
+
+    # Act
+    exit_code = target(
+        ["start", "bp"],
+        environment=ENVIRONMENT,
+        tmux=view["tmux"],
+        iterm=view["iterm"],
+        config_directory=config,
+    )
+
+    # Assert
+    assert exit_code == 0
+    assert view["run"].argvs == [
+        [view["tmux_binary"], "-L", "celestia", "has-session", "-t", "factory"],
+        ["osascript", "-e", OPEN_SCRIPT],
+    ]
+    assert capsys.readouterr().out == "Started. Opened the Factory view in iTerm2 (one tab per Agent).\n"
+
+
+def test_should_skip_the_view_after_a_start_when_the_switch_is_off(
+    product_checkout, monkeypatch, capsys, view
+):
+    # Arrange
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", _runner_answering(STARTED))
+    config = _config(product_checkout / "config", open_on_start=False)
+    target = main
+
+    # Act
+    exit_code = target(
+        ["start", "bp"],
+        environment=ENVIRONMENT,
+        tmux=view["tmux"],
+        iterm=view["iterm"],
+        config_directory=config,
+    )
+
+    # Assert
+    assert exit_code == 0
+    assert view["run"].calls == []
+    assert capsys.readouterr().out == "Started.\n"
+
+
+def test_should_skip_the_view_when_the_start_is_refused(product_checkout, monkeypatch, capsys, view):
+    # Arrange
+    refused = {"status": "refused", "code": "CF604", "message": "budget_usd_per_day is empty"}
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", _runner_answering(refused))
+    config = _config(product_checkout / "config", open_on_start=True)
+    target = main
+
+    # Act
+    exit_code = target(
+        ["start", "bp"],
+        environment=ENVIRONMENT,
+        tmux=view["tmux"],
+        iterm=view["iterm"],
+        config_directory=config,
+    )
+
+    # Assert
+    assert exit_code == 3
+    assert view["run"].calls == []
+
+
+def test_should_open_the_view_without_the_runner_when_open_is_run(tmp_path, monkeypatch, capsys, view):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    exit_code = target(["open", "--json"], environment={}, tmux=view["tmux"], iterm=view["iterm"])
+
+    # Assert
+    assert exit_code == 0
+    assert view["run"].argvs[-1] == ["osascript", "-e", OPEN_SCRIPT]
+    assert json.loads(capsys.readouterr().out) == {
+        "status": "ok",
+        "code": "CF000",
+        "message": "Done",
+        "data": {"summary": "Opened the Factory view in iTerm2 (one tab per Agent)."},
+    }
+
+
+def test_should_print_attach_command_and_exit_zero_when_macos_refuses_the_automation(
+    tmp_path, monkeypatch, capsys, view
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    refused = "execution error: Not authorized to send Apple events to iTerm2. (-1743)"
+    view["run"].respond = lambda argv: (1, "", refused) if argv[0] == "osascript" else (0, "", "")
+    target = main
+
+    # Act
+    exit_code = target(["open"], environment={}, tmux=view["tmux"], iterm=view["iterm"])
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out == f"Open the Factory view with: {ATTACH} ({refused}).\n"
+
+
+def test_should_print_attach_command_and_exit_zero_when_iterm2_is_missing(
+    tmp_path, monkeypatch, capsys, view
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    iterm = MacosItermApi(tmp_path / "Applications" / "iTerm.app", view["run"])
+    target = main
+
+    # Act
+    exit_code = target(["open"], environment={}, tmux=view["tmux"], iterm=iterm)
+
+    # Assert
+    assert exit_code == 0
+    assert ["osascript", "-e", OPEN_SCRIPT] not in view["run"].argvs
+    assert capsys.readouterr().out == f"Open the Factory view with: {ATTACH} (iTerm2 is not installed).\n"
+
+
+def test_should_keep_the_start_at_exit_zero_when_the_view_cannot_open(
+    product_checkout, tmp_path, monkeypatch, capsys, view
+):
+    # Arrange
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", _runner_answering(STARTED))
+    config = _config(product_checkout / "config", open_on_start=True)
+    iterm = MacosItermApi(tmp_path / "Applications" / "iTerm.app", view["run"])
+    target = main
+
+    # Act
+    exit_code = target(
+        ["start", "bp"],
+        environment=ENVIRONMENT,
+        tmux=view["tmux"],
+        iterm=iterm,
+        config_directory=config,
+    )
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out == (
+        f"Started. Open the Factory view with: {ATTACH} (iTerm2 is not installed).\n"
+    )
+
+
+def test_should_read_the_switch_from_the_folder_the_runner_loads_when_no_folder_is_passed():
+    # Arrange
+    target = main
+
+    # Act
+    default = inspect.signature(target).parameters["config_directory"].default
+
+    # Assert
+    assert default == runner_app.RUNTIME / "config"

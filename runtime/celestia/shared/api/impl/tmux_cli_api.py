@@ -24,6 +24,12 @@ class TmuxCliApi:
         self._run = run
         self._binary: str | None = None
 
+    def has_session(self) -> bool:
+        try:
+            return self._tmux("has-session", "-t", SESSION).returncode == 0
+        except FactoryError:
+            return False
+
     def ensure_session(self) -> None:
         if self._tmux("has-session", "-t", SESSION).returncode == 0:
             return

@@ -44,7 +44,7 @@ development_status:
   1-6-runner-control-socket-and-celestia-cli: done
   1-7-start-checks-before-any-agent-runs: done
   1-8-launch-agent-sessions-in-tmux-with-their-profiles: done
-  1-9-watch-the-factory-in-iterm2: backlog
+  1-9-watch-the-factory-in-iterm2: review
   1-10-guards-that-keep-agents-inside-their-lane: backlog
   1-11-keep-sessions-alive-through-crashes-and-closed-tabs: backlog
   1-12-wake-an-agent-when-work-waits: backlog
