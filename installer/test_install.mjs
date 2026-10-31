@@ -13,9 +13,12 @@ import {
   STACK_PRESETS,
   TREES,
   askPresetOn,
+  findExecutable,
   install,
   mergeGuardHook,
+  repoSlug,
   runToolCheckWithUv,
+  writeCliShim,
 } from "./install.mjs";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
@@ -24,15 +27,18 @@ const ROLES = ["po", "architect", "operations-director", "review-lead", "deliver
 const TOOLS_PASS = async () => ({ exitCode: 0, output: "All 5 tools pass." });
 
 let targetRoot;
+let homeRoot;
 let printed;
 
 beforeEach(() => {
   targetRoot = fs.mkdtempSync(path.join(os.tmpdir(), "celestia-install-"));
+  homeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "celestia-home-"));
   printed = [];
 });
 
 afterEach(() => {
   fs.rmSync(targetRoot, { recursive: true, force: true });
+  fs.rmSync(homeRoot, { recursive: true, force: true });
 });
 
 function options(overrides = {}) {
@@ -43,6 +49,9 @@ function options(overrides = {}) {
     askPreset: async () => "other",
     stack: undefined,
     print: (line) => printed.push(line),
+    homeRoot,
+    gitRemote: () => null,
+    findUv: () => null,
     ...overrides,
   };
 }
@@ -486,4 +495,147 @@ test("should create the .claude folder when the guard entry is the first file th
     JSON.parse(fs.readFileSync(path.join(targetRoot, ".claude", "settings.json"), "utf8")).hooks.SessionStart,
     [GUARD_ENTRY],
   );
+});
+
+const UV = "/opt/homebrew/bin/uv";
+const CLI_APP = [".factory-runtime", "celestia", "apps", "cli_app.py"];
+
+function runFromRepoLine() {
+  return `uv run --no-project ${path.join(targetRoot, ...CLI_APP)} <command>`;
+}
+
+for (const url of [
+  "git@github.com:acme/shop.git",
+  "https://github.com/acme/shop",
+  "https://github.com/acme/shop.git",
+  "ssh://git@github.com/acme/shop.git",
+]) {
+  test(`should write the 0755 bin/celestia shim when the origin is ${url}`, () => {
+    // Arrange
+    const shim = path.join(homeRoot, "acme-shop", "bin", "celestia");
+    const target = writeCliShim;
+    const app = path.join(targetRoot, ...CLI_APP);
+
+    // Act
+    const line = target({ targetRoot, homeRoot, gitRemote: () => url, findUv: () => UV });
+
+    // Assert
+    assert.equal(line, `celestia: wrote ${shim}.`);
+    assert.equal(fs.readFileSync(shim, "utf8"), `#!/bin/sh\nexec ${UV} run --no-project ${app} "$@"\n`);
+    assert.equal(fs.statSync(shim).mode & 0o777, 0o755);
+  });
+}
+
+test("should quote the uv and repo paths in the shim when either path holds a space", () => {
+  // Arrange
+  const spacedRepo = path.join(targetRoot, "my repo");
+  fs.mkdirSync(spacedRepo);
+  const spacedUv = path.join(targetRoot, "my tools", "uv");
+  const shim = path.join(homeRoot, "acme-shop", "bin", "celestia");
+  const target = writeCliShim;
+
+  // Act
+  const line = target({
+    targetRoot: spacedRepo,
+    homeRoot,
+    gitRemote: () => "git@github.com:acme/shop.git",
+    findUv: () => spacedUv,
+  });
+
+  // Assert
+  assert.equal(line, `celestia: wrote ${shim}.`);
+  assert.equal(
+    fs.readFileSync(shim, "utf8"),
+    `#!/bin/sh\nexec '${spacedUv}' run --no-project '${path.join(spacedRepo, ...CLI_APP)}' "$@"\n`,
+  );
+});
+
+test("should write no shim and name the command to run from the repo when the repo has no origin remote", async () => {
+  // Arrange
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ findUv: () => UV }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.deepEqual(listFiles(homeRoot), []);
+  assert.ok(printed.some((line) => line.includes("the origin remote is not github.com/<owner>/<name>")));
+  assert.ok(printed.some((line) => line.endsWith(runFromRepoLine())));
+});
+
+test("should write no shim when the origin is not a github.com owner/name remote", async () => {
+  // Arrange
+  const target = install;
+  const gitRemote = () => "git@gitlab.com:acme/shop.git";
+
+  // Act
+  const exitCode = await target(options({ gitRemote, findUv: () => UV }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.deepEqual(listFiles(homeRoot), []);
+  assert.ok(printed.some((line) => line.endsWith(runFromRepoLine())));
+});
+
+test("should write no shim and keep installing when uv is not on PATH", async () => {
+  // Arrange
+  const target = install;
+  const gitRemote = () => "git@github.com:acme/shop.git";
+
+  // Act
+  const exitCode = await target(options({ gitRemote }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.deepEqual(listFiles(homeRoot), []);
+  assert.ok(printed.some((line) => line.includes("uv is not on PATH") && line.includes("brew install uv")));
+  assert.ok(fs.existsSync(inTarget(...CLI_APP)));
+});
+
+test("should read the origin remote of the target repo with git when the installer runs", async () => {
+  // Arrange
+  spawnSync("git", ["init", "-q"], { cwd: targetRoot });
+  spawnSync("git", ["remote", "add", "origin", "git@github.com:acme/shop.git"], { cwd: targetRoot });
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ gitRemote: undefined, findUv: () => UV }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.ok(fs.existsSync(path.join(homeRoot, "acme-shop", "bin", "celestia")));
+});
+
+test("should return null when a remote is not a github.com owner/name URL", () => {
+  // Arrange
+  const urls = ["git@gitlab.com:acme/shop.git", "https://github.com/acme/shop/tree/main", "/srv/shop.git", ""];
+  const target = repoSlug;
+
+  // Act
+  const slugs = urls.map((url) => target(url));
+
+  // Assert
+  assert.deepEqual(slugs, [null, null, null, null]);
+});
+
+test("should return the absolute path of a tool on PATH only when that file is executable", (t) => {
+  // Arrange
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "celestia-path-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const executable = path.join(folder, "uv");
+  fs.writeFileSync(executable, "#!/bin/sh\n");
+  fs.chmodSync(executable, 0o755);
+  fs.writeFileSync(path.join(folder, "gh"), "not executable\n");
+  const target = findExecutable;
+
+  // Act
+  const found = target("uv", folder);
+  const missing = target("gh", folder);
+  const absent = target("claude", "");
+
+  // Assert
+  assert.equal(found, executable);
+  assert.equal(missing, null);
+  assert.equal(absent, null);
 });
