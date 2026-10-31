@@ -1,0 +1,3 @@
+2026-11-01 04:16:28,644 WARNING celestia.modules.control.usecases.deploy_runtime_usecase: runtime c9369875130c8a00326ae2c19ba55b0d7237fb7c was not deployed, the old one keeps running: CF604 factory.toml: required settings are empty: budget_usd_per_day
+2026-11-01 04:17:28,927 WARNING celestia.modules.control.usecases.deploy_runtime_usecase: runtime c9369875130c8a00326ae2c19ba55b0d7237fb7c was not deployed, the old one keeps running: CF604 factory.toml: required settings are empty: budget_usd_per_day
+2026-11-01 04:18:29,200 WARNING celestia.modules.control.usecases.deploy_runtime_usecase: runtime c9369875130c8a00326ae2c19ba55b0d7237fb7c was not deployed, the old one keeps running: CF604 factory.toml: required settings are empty: budget_usd_per_day

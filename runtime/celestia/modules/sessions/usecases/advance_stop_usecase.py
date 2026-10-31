@@ -10,14 +10,13 @@ from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import FINAL_SAVE_TIMEOUT, SHUTDOWN_GRACE
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
-from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownPhase
+from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownMode, ShutdownPhase
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.utils.factory_error import FactoryError
 
 RUNNER = "runner"
-END_REASON = "stop"
 
 logger = logging.getLogger(__name__)
 
@@ -26,9 +25,11 @@ class AdvanceStopUseCase:
     """`tick`: move every session of a running stop one step (AD-1).
 
     `shutdown` notice → SIGTERM after `celestia final-save` or `FINAL_SAVE_TIMEOUT` 180 s → SIGKILL
-    after `SHUTDOWN_GRACE` 10 s → leftover children killed → `session.ended` (`stop`) → the registry
-    entry removed → its window closed (tmux.md). The step lives in `registry/stop.json`, so a restarted
-    runner continues it and every answer of this use case is a small step the one worker thread can take.
+    after `SHUTDOWN_GRACE` 10 s → leftover children killed → `session.ended` (`stop`, or the restart
+    reason of its step) → the registry entry removed → its window closed (tmux.md). The step lives in
+    `registry/stop.json`, so a restarted runner continues it and every answer of this use case is a
+    small step the one worker thread can take. A `restart` record is the same order for the sessions
+    Story 1.17 restarts: its steps stay until `RestartOnSignalUseCase` launched them again.
     """
 
     def __init__(
@@ -115,7 +116,7 @@ class AdvanceStopUseCase:
         self._process.kill(entry.pid)
         for child in children:
             self._process.kill(child)
-        self._record_end(entry, step.final_save, now)
+        self._record_end(entry, step, now)
         self._registry.remove(entry.agent_id)
         self._close_window(entry)
         return shutdown.with_session(replace(step, phase=ShutdownPhase.DONE))
@@ -132,22 +133,28 @@ class AdvanceStopUseCase:
         except (FactoryError, OSError) as error:
             logger.warning("%s: window %s was not closed: %r", entry.agent_id, entry.window_id, error)
 
-    def _record_end(self, entry: Session, final_save: bool, now: datetime) -> None:
+    def _record_end(self, entry: Session, step: SessionShutdown, now: datetime) -> None:
         """Append `session.ended` once per launch: its marker in the request id makes a repeat idempotent."""
         fields = {
             "agent_id": entry.agent_id,
             "session_id": entry.session_id,
-            "end_reason": END_REASON,
+            "end_reason": step.end_reason,
             "compactions": entry.compactions,
-            "final_save": final_save,
+            "final_save": step.final_save,
         }
         request_id = f"runner:session:{entry.session_id}:end:{entry.marker}"
         record = Record.create(RUNNER, "session.ended", request_id, fields, now)
         self._records.append(f"agents/{entry.agent_id}/sessions.jsonl", record)
 
     def _finish_when_done(self, shutdown: Shutdown, now: datetime) -> Shutdown:
-        """A stop whose sessions all ended is finished: `control.status` answers `stopped` from here."""
+        """A stop whose sessions all ended is finished: `control.status` answers `stopped` from here.
+
+        A `restart` record is not finished here: its steps stay until `RestartOnSignalUseCase` launched
+        every session again, which then deletes the record.
+        """
         if any(step.phase is not ShutdownPhase.DONE for step in shutdown.sessions):
+            return shutdown
+        if shutdown.mode is ShutdownMode.RESTART:
             return shutdown
         logger.info("every session ended; the Factory is stopped")
         return replace(shutdown, stopping=False, finished_at=now)

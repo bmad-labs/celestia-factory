@@ -33,6 +33,7 @@ def push_change(origin: Path, branch: str, path: str, text: str, scratch: Path) 
         run_git("checkout", "--quiet", branch, cwd=scratch)
     else:
         run_git("checkout", "--quiet", "-b", branch, cwd=scratch)
+    (scratch / path).parent.mkdir(parents=True, exist_ok=True)
     (scratch / path).write_text(text)
     run_git("add", path, cwd=scratch)
     run_git("commit", "--quiet", "-m", f"change {path}", cwd=scratch)

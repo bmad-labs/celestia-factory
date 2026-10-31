@@ -1,7 +1,7 @@
 import json
 import secrets
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +13,7 @@ from celestia.shared.domain.apis.login_env_api import LoginEnvApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
@@ -23,12 +24,14 @@ from celestia.shared.domain.repositories.session_env_repository import SessionEn
 from celestia.shared.domain.repositories.settings_repository import SettingsRepository
 from celestia.shared.domain.rules.claude_provider import ClaudeProvider
 from celestia.shared.domain.rules.render_settings import broken_pins, permission_mode, render_settings
+from celestia.shared.domain.rules.runtime_root import factory_exec
 from celestia.shared.domain.rules.session_environment import session_environment
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.session_launch import SessionLaunch
 from celestia.shared.files.repositories.factory_files import replace_file
+from celestia.shared.files.repositories.file_settings_repository import FileSettingsRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
 )
@@ -57,14 +60,12 @@ class LaunchSessionHandler:
         tmux: TmuxApi,
         login_env: LoginEnvApi,
         locks: SessionLockApi,
-        settings: SettingsRepository,
         session_env: SessionEnvRepository,
         claude_config: ClaudeConfigRepository,
         registry: RegistryRepository,
         records: RecordRepository,
         home: FactoryHome,
-        factory_exec: Sequence[str],
-        runtime_sha: Callable[[], str],
+        runtime: Callable[[], RuntimeDeploy],
         user_claude: UserClaudeSettingsRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_session_id: Callable[[], str] = lambda: str(uuid.uuid4()),
@@ -75,14 +76,12 @@ class LaunchSessionHandler:
         self._tmux = tmux
         self._login_env = login_env
         self._locks = locks
-        self._settings = settings
         self._session_env = session_env
         self._claude_config = claude_config
         self._registry = registry
         self._records = records
         self._home = home
-        self._factory_exec = list(factory_exec)
-        self._runtime_sha = runtime_sha
+        self._runtime = runtime
         self._user_claude = user_claude
         self._now = now
         self._new_session_id = new_session_id
@@ -99,16 +98,18 @@ class LaunchSessionHandler:
         resumed = bool(command.resume_session_id)
         session_id = command.resume_session_id or self._new_session_id()
         self._check_free(session_id, display_name, self._claude.agents(pin))
-        runtime_sha = self._runtime_sha()
+        # The locked deploy of `main`: its settings, its `factory-exec` and its SHA, never the local tree.
+        deployed = self._runtime()
         marker = self._new_marker()
-        settings = self._render_settings(command, marker, provider)
+        settings_repository = self._settings(deployed)
+        settings = self._render_settings(command, marker, provider, settings_repository)
         self._claude_config.link_user_skills()
         self._claude_config.trust([command.cwd])
         launch = SessionLaunch(
             session_id,
             resumed,
             display_name,
-            self._settings.write(command.agent_id, settings),
+            settings_repository.write(command.agent_id, settings),
             permission_mode(settings),
             profile,
             command.first_prompt,
@@ -117,22 +118,38 @@ class LaunchSessionHandler:
             self._login_env.environment(), self._home.root, command.agent_id, command.role
         )
         env_file = self._session_env.write(session_id, environment)
-        argv = [*self._factory_exec, session_id, str(env_file), "--", *self._claude.launch_argv(pin, launch)]
+        argv = [
+            *factory_exec(deployed.root),
+            session_id,
+            str(env_file),
+            "--",
+            *self._claude.launch_argv(pin, launch),
+        ]
         self._tmux.ensure_session()
         window = self._tmux.new_window(display_name, command.cwd, argv)
         try:
             started = self._now()
             self._registry.save(
                 self._session(
-                    command, launch, window.window_id, window.pane_pid, marker, runtime_sha, started
+                    command,
+                    launch,
+                    window.window_id,
+                    window.pane_pid,
+                    marker,
+                    deployed.sha,
+                    started,
                 )
             )
-            self._record_start(command, launch, marker, runtime_sha, started)
+            self._record_start(command, launch, marker, deployed.sha, started)
         except BaseException:
             # An unregistered live `claude` would hold its display name and refuse every later start.
             self._tmux.kill_window(window.window_id)
             raise
         return display_name
+
+    def _settings(self, deployed: RuntimeDeploy) -> SettingsRepository:
+        """The Role templates of the deployed runtime, rendered into the Factory home."""
+        return FileSettingsRepository(deployed.root / "settings", self._home.settings)
 
     def _record_start(
         self,
@@ -169,9 +186,15 @@ class LaunchSessionHandler:
         if any(agent.name == display_name and agent.session_id != session_id for agent in live):
             raise FactoryError(ErrorCode.NAME_TAKEN, f"Another live session is named {display_name}")
 
-    def _render_settings(self, command: LaunchSessionCommand, marker: str, provider: ClaudeProvider) -> dict:
+    def _render_settings(
+        self,
+        command: LaunchSessionCommand,
+        marker: str,
+        provider: ClaudeProvider,
+        settings_repository: SettingsRepository,
+    ) -> dict:
         try:
-            template = self._settings.template(command.role)
+            template = settings_repository.template(command.role)
             settings = render_settings(template, self._home.root, marker, command.agent_id, str(command.role))
         except (ValueError, TypeError) as error:
             raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {error}") from None
@@ -223,6 +246,7 @@ class LaunchSessionHandler:
             status=SessionStatus.STARTING,
             compactions=0,
             compactions_unplanned=0,
+            profile=launch.profile,
         )
         if not launch.resumed:
             return session

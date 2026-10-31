@@ -87,3 +87,18 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
   summary: `open_escalations` is always 0 and the summary always says "No question for you.".
   evidence: low. No module writes `escalation.opened` yet; Story 2.12 owns the `help` module and the count. The record kind exists, but reading it now would be a reader for a feature with no writer. Story 2.12 replaces the zero with the open Escalation count.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-17-locked-runtime-deploy-and-profile-restart-limits.md`
+  summary: A repeated runtime mismatch opens health problem `runtime`, not the `guard.alert` record Story 1.17's acceptance criterion names.
+  evidence: medium for the design canon. `02-factory-records/P_ALERT.schema.json` closes `rule` to `protected-path`, `holdout-read`, `gh-write` and `not-factory-session`, and requires an `agent_id` (`^(po|architect|…)$`) and a `session_id` (UUID); a runner-side deploy alert has neither. A `bmad-correct-course` pass should add a `runtime-mismatch` rule and make the two ids optional for it, or add a `runner.alert` kind.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-17-locked-runtime-deploy-and-profile-restart-limits.md`
+  summary: `registry/sessions.json` entries hold the whole launch `Profile`, and `06-data-modeling/registry-sessions.schema.json` does not name it.
+  evidence: medium for the design canon. AD-1 says a session's Profile never changes while it runs, and the launch Profile is the only record of what it started with; the schema closes the entry shape with `additionalProperties: false`. The same `bmad-correct-course` pass should add `profile` to the entry, or name another vessel for the launch Profile.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-17-locked-runtime-deploy-and-profile-restart-limits.md`
+  summary: `registry/stop.json` now holds two sequences: the factory stop and the per-session restarts, told apart by `mode`, `end_reason` and `relaunch`.
+  evidence: medium. Story 1.14 already asked for the file to be named; AD-1 still describes only the factory stop, and a restart record is `stopping: true`, so `control.status` reads `stopping` while a session restarts. One `bmad-correct-course` pass can settle both: name the file and its two modes, and decide whether the status word is `restarting`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-17-locked-runtime-deploy-and-profile-restart-limits.md`
+  summary: The runner deploys a new runtime but keeps running the code it started with; nothing restarts the runner process itself.
+  evidence: low, and the same item Story 1.6 recorded. AD-9 puts the runner in the locked deploy, and a process cannot replace its own code; sessions, the CLI, the hooks and the shims move at once, so the next `launchctl` start runs the new runner. The fix is a `control.status` field naming the runner's own SHA, and `celestia start` refusing or restarting on a mismatch.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-17-locked-runtime-deploy-and-profile-restart-limits.md`
+  summary: Deployed runtime folders are never removed, so `~/.celestia/<repo>/runtime/` grows by one tree per runtime change.
+  evidence: low. A session still running an old SHA needs its tree for its shims and for a `celestia` call already in flight; a removal rule has to wait for the last session on that SHA. The runtime is about 1 MB; the cleanup belongs with Story 1.18, which also prunes `~/.celestia/tools/claude/<version>/`.

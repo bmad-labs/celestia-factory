@@ -30,9 +30,10 @@ class FakeAppToken:
 class FakeGit:
     """git over an in-memory worktree. `failures[name]` lists errors the next calls of `name` raise."""
 
-    def __init__(self, repositories=(), refs=None, changes=()):
+    def __init__(self, repositories=(), refs=None, changes=(), trees=None):
         self.repositories = set(repositories)
         self.refs = dict(refs or {})
+        self.trees = dict(trees or {})
         self.changes = list(changes)
         self.conflicts = []
         self.failures = {}
@@ -61,6 +62,12 @@ class FakeGit:
 
     def ref_sha(self, path, ref):
         return self.refs.get(ref)
+
+    def tree_sha(self, path, spec):
+        return self.trees.get(spec)
+
+    def archive(self, path, spec, output):
+        self._call("archive", spec, output)
 
     def create_root_branch(self, path, branch, message, author):
         self._call("create_root_branch", path, branch, message, author)

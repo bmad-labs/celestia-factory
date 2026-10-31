@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from celestia.shared.domain.entities.config import Profile
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 
@@ -23,3 +24,5 @@ class Session:
     compactions_unplanned: int
     # Saved by the `SessionStart` report; None until then, and after a resume until the new report.
     messaging_socket: str | None = None
+    # The Profile this session launched with: a change in `config/` applies at the next launch (AD-1).
+    profile: Profile | None = None

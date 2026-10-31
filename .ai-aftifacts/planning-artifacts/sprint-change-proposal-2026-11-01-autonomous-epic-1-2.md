@@ -103,6 +103,13 @@ not stop claims, but a stale *cost* reading is money already spent: dropping it 
 makes the budget guard under-count. The AC now reads "ignored for the plan-limit guards, while the day's
 spend sums every reading of the day", which is what `SumMetersUseCase` does.
 
+### 4.8 Story 1.17 AC2 — a health problem, not a guard alert
+
+`epics.md` said "the runner records a guard alert and redeploys from `main`". A `guard.alert` is an Agent's
+tool call: `P_ALERT` requires `agent_id` and `session_id` and closes its `rule` set. A tampered or stale
+runner-side deploy has no Agent, so the surface is the runner's health problem list, which
+`celestia status` prints and Story 1.16 already reads. The AC now says health problem `runtime`.
+
 ## 5. Implementation Handoff
 
 - **Scope:** Minor. Applied now by the Developer agent.

@@ -3,7 +3,7 @@ from types import MappingProxyType
 
 import pytest
 
-from celestia.shared.domain.entities.config import TermSet
+from celestia.shared.domain.entities.config import Profile, TermSet
 
 TEYVAT_NAMES = {
     "factory": "Celestia Factory",
@@ -96,3 +96,74 @@ def test_should_refuse_a_change_when_a_term_set_is_built(target):
     # Assert
     with pytest.raises(dataclasses.FrozenInstanceError):
         act()
+
+
+PROFILE_DOCUMENT = {
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "autocompact_window": 500000,
+    "active_compact_at": 0.7,
+    "active_compact_idle_min": 40,
+    "active_compact_idle_min_tokens": 100000,
+    "late_checkpoint_at": 0.9,
+    "checkpoint_wait_min": 10,
+    "max_compactions": 3,
+    "max_rss_mb": 6144,
+}
+
+
+def test_should_read_the_same_profile_when_a_registry_document_round_trips():
+    # Arrange
+    profile = Profile(**PROFILE_DOCUMENT, max_age_hours=168)
+
+    # Act
+    result = Profile.from_document(profile.to_document())
+
+    # Assert
+    assert result == profile
+
+
+def test_should_read_a_profile_with_no_age_limit_when_the_document_omits_it():
+    # Arrange
+    document = dict(PROFILE_DOCUMENT)
+
+    # Act
+    result = Profile.from_document(document)
+
+    # Assert
+    assert result is not None
+    assert result.max_age_hours is None
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        None,
+        [],
+        "profile",
+        {name: value for name, value in PROFILE_DOCUMENT.items() if name != "max_compactions"},
+        {**PROFILE_DOCUMENT, "max_rss_mb": "6144"},
+        {**PROFILE_DOCUMENT, "autocompact_window": True},
+    ],
+    ids=["none", "a-list", "a-string", "a-missing-field", "a-string-limit", "a-boolean-count"],
+)
+def test_should_answer_none_when_the_registry_document_is_not_a_profile(document):
+    # Arrange
+    stored = document
+
+    # Act
+    result = Profile.from_document(stored)
+
+    # Assert
+    assert result is None
+
+
+def test_should_ignore_an_unknown_field_when_a_registry_document_holds_one():
+    # Arrange
+    document = {**PROFILE_DOCUMENT, "future_limit": 10}
+
+    # Act
+    result = Profile.from_document(document)
+
+    # Assert
+    assert result == Profile(**PROFILE_DOCUMENT)

@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of an Epic 1 Story
-(1.1 to 1.16) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
+(1.1 to 1.17) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
 `celestia-hook` script, the real runner socket, and the Factory's private tmux server `-L celestia`.
 
 The suite exists so a Story is accepted on behaviour, not only on unit tests.
@@ -49,6 +49,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 1.14 (pause, resume, hold, stop, skill) | YES: real runner under a scratch launchd label, real CLI, a registered pane and `sleep` processes | YES | PASS 2026-11-01 (1.14) |
 | 1.15 (status line, meter pass, rate limit) | YES: real runner from a scratch `runtime/` copy with a budget, the real status-line and hook shims, a registered pane | YES | PASS 2026-11-01 (1.15) |
 | 1.16 (status summary, `--json`, blocked and held Agents) | YES: real runner from a scratch `runtime/` copy, a registered set of five Agents, the real CLI | YES: the printed summary, the response object, the line count | PASS 2026-11-01 (1.16) |
+| 1.17 (locked deploy, tampered copy, bad runtime, Profile limits, `PreCompact`) | YES: a real runner from a scratch `runtime/` copy, a local bare `origin` with `.factory-runtime/` on `main`, the real deployed shims and hook | YES: the copied trees and their modes, `registry/runtime.json`, the shims, the health list, `registry/stop.json`, the counts | PASS 2026-11-01 (1.17) |
+| 1.17 (restart of a live session) | NO: the relaunch needs a free private tmux server and a real Claude Code session; a Factory ran on this Mac during the run and holds the display name | YES | BLOCKED, the User runs it |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -158,6 +160,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.16-01 | The status fits three plain lines | Critical | PASS | `TC-1.16-01-status-fits-three-plain-lines.md` |
 | TC-1.16-02 | A blocked Agent is named and a held Agent reads held | Critical | PASS | `TC-1.16-02-blocked-agent-named-and-hold-shown.md` |
 | TC-1.16-03 | `--json` carries the same facts as the summary | High | PASS | `TC-1.16-03-json-carries-the-same-facts.md` |
+| TC-1.17-01 | A new runtime SHA on `main` is deployed read-only and the shims move to it | Critical | PASS | `TC-1.17-01-new-runtime-sha-is-deployed.md` |
+| TC-1.17-02 | A deployed tree changed on disk is redeployed from `main` | High | PASS | `TC-1.17-02-tampered-deploy-is-replaced.md` |
+| TC-1.17-03 | A runtime that fails its own config check never runs, and the problem is recorded | Critical | PASS | `TC-1.17-03-invalid-runtime-keeps-the-old-one.md` |
+| TC-1.17-04 | A Profile change does not touch a running session; its launch Profile decides | Critical | PASS | `TC-1.17-04-profile-change-keeps-the-running-session.md` |
+| TC-1.17-05 | The `PreCompact` report is counted per session | High | PASS | `TC-1.17-05-precompact-is-counted-per-session.md` |
+| TC-1.17-06 | A due session ends through the shutdown order and comes back on the deployed runtime | Critical | BLOCKED | `TC-1.17-06-restart-through-the-shutdown-order.md` |
 ## 6. Test Data
 
 - Agent: `po`, role `po`, display name `Nahida`, marker `n-uat`.
@@ -197,6 +205,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   reachable without the User's Blueprint, git and `claude`, so the run writes
   `bin/celestia-statusline` with the production `FileCliShimRepository`. The 1.15 run's evidence
   lives in `tests/uat/run/2026-11-01-04/` with its `summary.md`.
+- The 1.17 cases use a local bare repo as `origin`, so the one outside call they replace is the App
+  token: the scratch copy's `AppTokenOnFirstUse` answers `local-token`. Every git call, the deploy, the
+  read-only copy, the digest, the record, the shims, the tick and the hook are the real ones. The 1.17 run's
+  evidence lives in `tests/uat/run/2026-11-01-06/` with its `summary.md`.
 - The 1.16 cases serve a scratch home whose `tools/claude/2.1.308/claude` is a stand-in that answers
   `agents --json`: the real pin is not installed on this machine, and without it the tick opens the
   `claude-agents` health problem and the health count would drift under the assertions. The stand-in

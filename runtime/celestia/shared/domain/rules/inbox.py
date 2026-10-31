@@ -1,16 +1,23 @@
-"""D10: an inbox item waits until its owner acks it with `celestia inbox`."""
-
 from collections.abc import Sequence
+from datetime import datetime
 
 from celestia.shared.domain.entities.record import Record
 
 ITEM = "inbox.item"
 ACKED = "inbox.acked"
+NOTICE = "notice"
+RUNNER = "runner"
 
 
 def inbox_log(agent_id: str) -> str:
     """`<agent-dir>/inbox.jsonl`: one Agent's items and acks (02-factory-records `inbox.item`)."""
     return f"agents/{agent_id}/inbox.jsonl"
+
+
+def notice(agent_id: str, request_id: str, ref: str, summary: str, now: datetime) -> Record:
+    """One `notice` item: it points at what changed, and never copies it (D10)."""
+    fields = {"to": agent_id, "item": NOTICE, "ref": ref, "summary": summary}
+    return Record.create(RUNNER, ITEM, request_id, fields, now)
 
 
 def unacked(records: Sequence[Record]) -> list[Record]:

@@ -8,6 +8,7 @@ from celestia.utils.factory_error import FactoryError
 
 # `ps` lists the process table in milliseconds; 5 s only guards against a hung call.
 PS_TIMEOUT_SECONDS = 5
+KILOBYTES_PER_MEGABYTE = 1024
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -41,6 +42,23 @@ class PosixProcessApi:
             if len(fields) == 2 and int(fields[1]) == pid:
                 children.append(int(fields[0]))
         return children
+
+    def rss_mb(self, pid: int) -> int | None:
+        """`ps -o rss=` answers kilobytes; a gone pid or a failed `ps` answers nothing, and the check is skipped."""
+        try:
+            completed = self._run(
+                ["ps", "-o", "rss=", "-p", str(pid)],
+                capture_output=True,
+                encoding="utf-8",
+                timeout=PS_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.SubprocessError, OSError:
+            return None
+        kilobytes = completed.stdout.strip()
+        if completed.returncode != 0 or not kilobytes.isdigit():
+            return None
+        return int(kilobytes) // KILOBYTES_PER_MEGABYTE
 
     def _signal(self, pid: int, signal_number: int) -> None:
         """A process that already exited needs no signal; any other failure is a real error."""

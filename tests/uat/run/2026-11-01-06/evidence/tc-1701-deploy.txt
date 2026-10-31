@@ -1,0 +1,25 @@
+What the runner recorded, from its own log:
+  2026-11-01 04:10:59,472 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 474cb8ea728c85e356377ad3828a595b22bcb135 at /tmp/cfuat-17/home/runtime/474cb8ea728c85e356377ad3828a595b22bcb135
+  2026-11-01 04:12:00,102 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 474cb8ea728c85e356377ad3828a595b22bcb135 at /tmp/cfuat-17/home/runtime/474cb8ea728c85e356377ad3828a595b22bcb135
+  2026-11-01 04:13:01,173 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 111e3e783cf8a2c81426d5727f1552bbf450f989 at /tmp/cfuat-17/home/runtime/111e3e783cf8a2c81426d5727f1552bbf450f989
+
+First deploy  (main tree 474cb8ea728c85e356377ad3828a595b22bcb135, 04:10:59):
+  VERSION       : 0.1.0   (main then: 0.1.0)
+  files         : 590
+  writable files: 0
+  writable dirs : 0
+  folder mode   : dr-xr-xr-x
+  identical copy: yes
+  record then   : sha 474cb8ea728c85e356377ad3828a595b22bcb135 (see the log line above)
+
+Second deploy (main tree 111e3e783cf8a2c81426d5727f1552bbf450f989, 04:13:01, one commit later):
+  VERSION       : 0.1.1-uat
+  VERSION file  : 0.1.1-uat   (the commit changed .factory-runtime/VERSION)
+  record now    : {"sha":"111e3e783cf8a2c81426d5727f1552bbf450f989","digest":"21ea876ad27a0fc11a5923b0221d82aee8e57caa68524ec8351744245cbb16b7","deployed_at":"2026-10-31T21:13:01Z"}
+  trees kept    : 111e3e783cf8a2c81426d5727f1552bbf450f989 474cb8ea728c85e356377ad3828a595b22bcb135 
+
+Shims of the current deploy:
+  exec /opt/homebrew/bin/uv run --no-project /tmp/cfuat-17/home/runtime/111e3e783cf8a2c81426d5727f1552bbf450f989/celestia/apps/cli_app.py "$@"
+  exec /opt/homebrew/bin/uv run --no-project /tmp/cfuat-17/home/runtime/111e3e783cf8a2c81426d5727f1552bbf450f989/celestia/apps/hook_app.py "$@"
+  exec /opt/homebrew/bin/uv run --no-project /tmp/cfuat-17/home/runtime/111e3e783cf8a2c81426d5727f1552bbf450f989/celestia/apps/statusline_app.py "$@"
+  exec /opt/homebrew/bin/uv run --no-project /tmp/cfuat-17/home/runtime/111e3e783cf8a2c81426d5727f1552bbf450f989/celestia/apps/hook_app.py guard-session-start

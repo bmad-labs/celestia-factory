@@ -1,7 +1,14 @@
 """Test fakes for the control use cases."""
 
+from datetime import UTC, datetime
+from pathlib import Path
+
+from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.utils.factory_error import FactoryError
+
+DEPLOYED_SHA = "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978"
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 
 PIN = "2.1.308"
 
@@ -172,3 +179,25 @@ class FakeCliShim:
 
     def install(self):
         self.installed += 1
+
+
+class FakeDeployRuntime:
+    """The deploy a start runs first: `deployed` is its answer, or `error` is raised instead of one."""
+
+    def __init__(self, deployed=None, error: FactoryError | None = None):
+        self.deployed = deployed or RuntimeDeploy(DEPLOYED_SHA, "d" * 64, NOW, Path("/rt"))
+        self.error = error
+        self.executed = 0
+        self.started = 0
+
+    def execute(self):
+        self.executed += 1
+        if self.error is not None:
+            raise self.error
+        return self.deployed
+
+    def execute_for_start(self):
+        self.started += 1
+        if self.error is not None:
+            raise self.error
+        return self.deployed

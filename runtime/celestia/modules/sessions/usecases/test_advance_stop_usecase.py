@@ -11,7 +11,12 @@ from celestia.modules.sessions.usecases.fakes import (
     FakeTmux,
 )
 from celestia.shared.domain.entities.fakes import make_session
-from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
+from celestia.shared.domain.entities.shutdown import (
+    SessionShutdown,
+    Shutdown,
+    ShutdownMode,
+    ShutdownPhase,
+)
 from celestia.shared.domain.enums.role import Role
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -29,13 +34,13 @@ class Clock:
         return self.now
 
 
-def _stop(**step_changes) -> Shutdown:
+def _stop(mode=ShutdownMode.STOP, **step_changes) -> Shutdown:
     values = {
         "agent_id": "po",
         "phase": ShutdownPhase.NOTICE,
         "noticed_at": NOW,
     } | step_changes
-    return Shutdown(stopping=True, started_at=NOW, sessions=(SessionShutdown(**values),))
+    return Shutdown(stopping=True, started_at=NOW, sessions=(SessionShutdown(**values),), mode=mode)
 
 
 def _target(shutdown=None, stops=None, registry=None, process=None, clock=None, tmux=None, records=None):
@@ -280,3 +285,29 @@ def test_should_finish_the_step_and_warn_when_the_window_cannot_be_closed(caplog
     assert stops.shutdown.session("po").phase is ShutdownPhase.DONE
     assert [record.kind for _, record in records.appended] == ["session.ended"]
     assert "window @7 was not closed" in caplog.text
+
+
+def test_should_record_the_restart_reason_and_keep_the_step_when_a_restart_step_ends():
+    # Arrange
+    stops = FakeStops(
+        _stop(
+            mode=ShutdownMode.RESTART,
+            phase=ShutdownPhase.TERM,
+            final_save_at=NOW,
+            term_at=NOW,
+            end_reason="runtime-update",
+        )
+    )
+    records = FakeRecords()
+    target = _target(stops=stops, records=records, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    [ended] = [record for _, record in records.appended]
+    assert ended.fields["end_reason"] == "runtime-update"
+    [step] = stops.shutdown.sessions
+    assert step.phase is ShutdownPhase.DONE
+    assert stops.shutdown.stopping is True
+    assert stops.shutdown.finished_at is None

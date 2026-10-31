@@ -1,9 +1,21 @@
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, get_args
 
 from celestia.shared.domain.enums.session_status import SessionStatus
 
-type EndReason = Literal["window-closed", "crash"]
+# Every reason a session ends (AD-1, 02-factory-records `session.ended`).
+type EndReason = Literal[
+    "epic-restart",
+    "story-end",
+    "runtime-update",
+    "signal-restart",
+    "window-closed",
+    "crash",
+    "lab-destroyed",
+    "stop",
+]
+# `get_args` of a `type` statement alias answers nothing; its value holds the literals.
+END_REASONS = frozenset(get_args(EndReason.__value__))
 type VerdictKind = Literal["live", "window-closed", "crash", "keep"]
 
 

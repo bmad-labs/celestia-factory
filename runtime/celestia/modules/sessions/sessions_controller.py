@@ -4,6 +4,7 @@ from celestia.modules.sessions.models.requests.advance_stop_request import Advan
 from celestia.modules.sessions.models.requests.confirm_final_save_request import (
     ConfirmFinalSaveRequest,
 )
+from celestia.modules.sessions.models.requests.count_compaction_request import CountCompactionRequest
 from celestia.modules.sessions.models.requests.recover_after_sleep_request import (
     RecoverAfterSleepRequest,
 )
@@ -11,9 +12,11 @@ from celestia.modules.sessions.models.requests.refresh_sessions_request import R
 from celestia.modules.sessions.models.requests.register_session_start_request import (
     RegisterSessionStartRequest,
 )
+from celestia.modules.sessions.models.requests.restart_sessions_request import RestartSessionsRequest
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
 from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
+from celestia.modules.sessions.usecases.count_compaction_usecase import CountCompactionUseCase
 from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RefreshSessionStatusUseCase,
@@ -21,13 +24,14 @@ from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
 from celestia.modules.sessions.usecases.register_session_start_usecase import (
     RegisterSessionStartUseCase,
 )
+from celestia.modules.sessions.usecases.restart_on_signal_usecase import RestartOnSignalUseCase
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.response import Response
 
 
 class SessionsController:
-    """JSON-RPC `hook.session-start` and `agent.final-save`, and the `tick` entries of the `sessions`
-    module (modules.md)."""
+    """JSON-RPC `hook.session-start`, `hook.pre-compact` and `agent.final-save`, and the `tick` entries of the
+    `sessions` module (modules.md)."""
 
     def __init__(
         self,
@@ -36,15 +40,23 @@ class SessionsController:
         recover_after_sleep: RecoverAfterSleepUseCase,
         advance_stop: AdvanceStopUseCase,
         confirm_final_save: ConfirmFinalSaveUseCase,
+        count_compaction: CountCompactionUseCase,
+        restart_on_signal: RestartOnSignalUseCase,
     ) -> None:
         self._register_start = register_start
         self._refresh_status = refresh_status
         self._recover_after_sleep = recover_after_sleep
         self._advance_stop = advance_stop
         self._confirm_final_save = confirm_final_save
+        self._count_compaction = count_compaction
+        self._restart_on_signal = restart_on_signal
 
     def hook_session_start(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._register_start.execute(RegisterSessionStartRequest.from_params(params, caller))
+        return Response.ok("Done", presenter.to_data())
+
+    def hook_pre_compact(self, caller: Caller, params: dict[str, Any]) -> Response:
+        presenter = self._count_compaction.execute(CountCompactionRequest.from_params(params, caller))
         return Response.ok("Done", presenter.to_data())
 
     def final_save(self, caller: Caller, params: dict[str, Any]) -> Response:
@@ -59,3 +71,6 @@ class SessionsController:
 
     def refresh_status(self) -> TickResponse:
         return self._refresh_status.execute(RefreshSessionsRequest())
+
+    def restart_on_signal(self) -> TickResponse:
+        return self._restart_on_signal.execute(RestartSessionsRequest())

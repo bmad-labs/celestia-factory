@@ -7,6 +7,7 @@ from celestia.modules.control.models.requests.set_hold_request import SetHoldReq
 from celestia.modules.control.models.requests.start_factory_request import StartFactoryRequest
 from celestia.modules.control.models.requests.stop_factory_request import StopFactoryRequest
 from celestia.modules.control.models.requests.watch_power_request import WatchPowerRequest
+from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
 from celestia.modules.control.usecases.pause_factory_usecase import PauseFactoryUseCase
 from celestia.modules.control.usecases.resume_factory_usecase import ResumeFactoryUseCase
@@ -19,7 +20,7 @@ from celestia.utils.response import Response
 
 
 class ControlController:
-    """JSON-RPC `control.*` and the `loop` entry of the `control` module (modules.md). The transport lets only
+    """JSON-RPC `control.*` and the `loop` entries of the `control` module (modules.md). The transport lets only
     the User through."""
 
     def __init__(
@@ -31,6 +32,7 @@ class ControlController:
         resume_factory: ResumeFactoryUseCase,
         stop_factory: StopFactoryUseCase,
         set_hold: SetHoldUseCase,
+        deploy_runtime: DeployRuntimeUseCase,
     ) -> None:
         self._start_factory = start_factory
         self._get_status = get_status
@@ -39,6 +41,7 @@ class ControlController:
         self._resume_factory = resume_factory
         self._stop_factory = stop_factory
         self._set_hold = set_hold
+        self._deploy_runtime = deploy_runtime
 
     def start(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._start_factory.execute(StartFactoryRequest.from_params(params))
@@ -66,3 +69,6 @@ class ControlController:
 
     def watch_power(self) -> None:
         self._watch_power.execute(WatchPowerRequest())
+
+    def deploy_runtime(self) -> None:
+        self._deploy_runtime.execute()

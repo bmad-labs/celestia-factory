@@ -4,6 +4,7 @@ from pathlib import Path
 
 from celestia.modules.control.models.presenters.factory_status_presenter import FactoryStatusPresenter
 from celestia.modules.control.models.requests.start_factory_request import StartFactoryRequest
+from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.shared.bus.command_bus import CommandBus
@@ -19,7 +20,6 @@ from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import SHARED_ROLES, Role
 from celestia.shared.domain.repositories.blueprint_repository import BlueprintRepository
 from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
-from celestia.shared.domain.repositories.cli_shim_repository import CliShimRepository
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
@@ -56,8 +56,7 @@ class StartFactoryUseCase:
         registry: RegistryRepository,
         locks: SessionLockApi,
         claude_config: ClaudeConfigRepository,
-        cli_shim: CliShimRepository,
-        statusline_shim: CliShimRepository,
+        deploy_runtime: DeployRuntimeUseCase,
         power: PowerApi,
         stop: StopRepository,
     ) -> None:
@@ -74,8 +73,7 @@ class StartFactoryUseCase:
         self._registry = registry
         self._locks = locks
         self._claude_config = claude_config
-        self._cli_shim = cli_shim
-        self._statusline_shim = statusline_shim
+        self._deploy_runtime = deploy_runtime
         self._power = power
         self._stop = stop
 
@@ -84,6 +82,8 @@ class StartFactoryUseCase:
         pin = self._config.load().factory.claude_code_version
         self._check_claude(pin)
         self._bus.execute(SyncStagingCommand())
+        # The runtime of `main` is what every launch runs: `CF604` while `main` holds none (Story 1.17).
+        self._deploy_runtime.execute_for_start()
         self._prepare_work_clone()
         # A new run of the Factory is not the one an earlier `celestia stop` reported as stopped.
         self._stop.clear()
@@ -161,9 +161,6 @@ class StartFactoryUseCase:
 
         A refusal names the Agents launched before it, which keep running.
         """
-        self._cli_shim.install()
-        # The status line each `--settings` file names; the settings pin it, so it must exist first.
-        self._statusline_shim.install()
         self._claude_config.trust([self._home.work / role for role in SHARED_ROLES])
         live = {agent.session_id for agent in self._claude.agents(pin) if agent.is_live}
         registered = {session.agent_id: session for session in self._registry.sessions()}

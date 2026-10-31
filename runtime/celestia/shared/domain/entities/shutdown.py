@@ -2,7 +2,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, cast
+
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.session_verdict import END_REASONS, EndReason
 
 
 class ShutdownPhase(StrEnum):
@@ -11,6 +14,21 @@ class ShutdownPhase(StrEnum):
     NOTICE = "notice"
     TERM = "term"
     DONE = "done"
+
+
+class ShutdownMode(StrEnum):
+    """`stop` is the factory stop the User asked for; `restart` is per-session restarts at safe points."""
+
+    STOP = "stop"
+    RESTART = "restart"
+
+
+@dataclass(frozen=True)
+class Relaunch:
+    """What the launch of a restarted session needs, kept while its registry entry is gone (AD-1)."""
+
+    role: Role
+    session_id: str
 
 
 @dataclass(frozen=True)
@@ -22,6 +40,10 @@ class SessionShutdown:
     noticed_at: datetime
     final_save_at: datetime | None = None
     term_at: datetime | None = None
+    # `session.ended` writes it: `stop`, or the restart reason (AD-1).
+    end_reason: EndReason = "stop"
+    # Set by a restart: the session starts again on the deployed runtime once this step is done.
+    relaunch: Relaunch | None = None
 
     @property
     def final_save(self) -> bool:
@@ -34,13 +56,16 @@ class Shutdown:
     """`registry/stop.json`: the stop in progress, so a tick and a restarted runner continue it.
 
     AD-1 gives no vessel for this progress and `control.json` has a closed design schema, so it lives
-    beside `registry/sessions.json`. A missing file means no stop was ever asked for.
+    beside `registry/sessions.json`. A missing file means no stop was ever asked for. The same one
+    shutdown order runs a per-session restart: `mode` says which, and a `restart` record is deleted once
+    its last step relaunched, so `control.status` never reports the Factory as stopped for one.
     """
 
     stopping: bool
     started_at: datetime
     sessions: tuple[SessionShutdown, ...] = ()
     finished_at: datetime | None = None
+    mode: ShutdownMode = ShutdownMode.STOP
 
     @classmethod
     def from_document(cls, document: Any) -> Shutdown | None:
@@ -60,23 +85,36 @@ class Shutdown:
             if isinstance(sessions, list)
             else (),
             finished_at=_moment(document.get("finished_at")),
+            mode=_mode(document.get("mode")),
         )
 
     def to_document(self) -> dict[str, Any]:
         document: dict[str, Any] = {
             "stopping": self.stopping,
+            "mode": str(self.mode),
             "started_at": _date(self.started_at),
             "sessions": [
                 {
                     "agent_id": session.agent_id,
                     "phase": str(session.phase),
                     "noticed_at": _date(session.noticed_at),
+                    "end_reason": session.end_reason,
                     **(
                         {"final_save_at": _date(session.final_save_at)}
                         if session.final_save_at is not None
                         else {}
                     ),
                     **({"term_at": _date(session.term_at)} if session.term_at is not None else {}),
+                    **(
+                        {
+                            "relaunch": {
+                                "role": str(session.relaunch.role),
+                                "session_id": session.relaunch.session_id,
+                            }
+                        }
+                        if session.relaunch is not None
+                        else {}
+                    ),
                 }
                 for session in self.sessions
             ],
@@ -93,6 +131,10 @@ class Shutdown:
                 steps[index] = session
                 return replace(self, sessions=tuple(steps))
         return replace(self, sessions=(*steps, session))
+
+    def without_session(self, agent_id: str) -> Shutdown:
+        """This record without one Agent's step: a restart drops it once the session runs again."""
+        return replace(self, sessions=tuple(step for step in self.sessions if step.agent_id != agent_id))
 
     def session(self, agent_id: str) -> SessionShutdown | None:
         return next((entry for entry in self.sessions if entry.agent_id == agent_id), None)
@@ -113,7 +155,33 @@ def _session(entry: Mapping) -> SessionShutdown | None:
         noticed_at=noticed_at,
         final_save_at=_moment(entry.get("final_save_at")),
         term_at=_moment(entry.get("term_at")),
+        end_reason=_end_reason(entry.get("end_reason")),
+        relaunch=_relaunch(entry.get("relaunch")),
     )
+
+
+def _end_reason(value: Any) -> EndReason:
+    return cast(EndReason, value) if value in END_REASONS else "stop"
+
+
+def _relaunch(value: Any) -> Relaunch | None:
+    if not isinstance(value, Mapping):
+        return None
+    role = value.get("role")
+    session_id = value.get("session_id")
+    if not isinstance(session_id, str) or not session_id:
+        return None
+    try:
+        return Relaunch(Role(role), session_id)
+    except ValueError:
+        return None
+
+
+def _mode(value: Any) -> ShutdownMode:
+    try:
+        return ShutdownMode(value)
+    except ValueError:
+        return ShutdownMode.STOP
 
 
 def _moment(value: Any) -> datetime | None:

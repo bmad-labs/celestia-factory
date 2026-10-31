@@ -3,9 +3,9 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.models.requests.refresh_sessions_request import RefreshSessionsRequest
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
+from celestia.modules.sessions.usecases.relaunch import relaunch_command
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
@@ -23,7 +23,6 @@ from celestia.shared.domain.repositories.health_problem_repository import Health
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
-from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.session_health import is_early_crash, verdict_for
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.session_verdict import EndReason
@@ -195,16 +194,8 @@ class RefreshSessionStatusUseCase:
 
         A session with no transcript starts fresh (04-egress-api/claude-cli.md): `--resume` of it would fail.
         """
-        cwd = self._home.work / entry.role
-        resume_session_id = (
-            entry.session_id if self._claude_config.has_transcript(cwd, entry.session_id) else None
-        )
-        command = LaunchSessionCommand(
-            agent_id=entry.agent_id,
-            role=entry.role,
-            cwd=cwd,
-            first_prompt=first_prompt(entry.role),
-            resume_session_id=resume_session_id,
+        command = relaunch_command(
+            entry.agent_id, entry.role, entry.session_id, self._home, self._claude_config
         )
         early = is_early_crash(entry.started_at, now, LAUNCH_CRASH_WINDOW)
         try:

@@ -9,8 +9,8 @@ from celestia.modules.control.usecases.fakes import (
     FakeBus,
     FakeClaude,
     FakeClaudeConfig,
-    FakeCliShim,
     FakeConfig,
+    FakeDeployRuntime,
     FakeHealth,
     FakeLocks,
     FakePermissions,
@@ -61,8 +61,7 @@ def controller(config):
             registry,
             FakeLocks(),
             FakeClaudeConfig(),
-            FakeCliShim(),
-            FakeCliShim(),
+            FakeDeployRuntime(),
             power,
             stops,
         )
@@ -75,6 +74,7 @@ def controller(config):
             ResumeFactoryUseCase(power, snapshots, registry, records, bus, health),
             StopFactoryUseCase(stops, registry, records, bus, health),
             SetHoldUseCase(snapshots, registry, FakeConfig(config), health),
+            FakeDeployRuntime(),
         )
 
     return build
