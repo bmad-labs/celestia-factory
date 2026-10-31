@@ -1,0 +1,475 @@
+import logging
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from celestia.modules.control.usecases.fakes import FakeBus, FakeConfig
+from celestia.modules.sessions.models.requests.refresh_sessions_request import RefreshSessionsRequest
+from celestia.modules.sessions.models.responses.tick_response import TickResponse
+from celestia.modules.sessions.usecases.fakes import (
+    FakeClaudeCli,
+    FakeClaudeConfig,
+    FakeHealth,
+    FakeRecords,
+    FakeRegistry,
+    FakeTmux,
+)
+from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
+    AGENTS_PROBLEM,
+    RUNNER,
+    RefreshSessionStatusUseCase,
+)
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.types.agent_status import AgentStatus
+from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.tmux_window_state import TmuxWindowState
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+NEXT_SESSION = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+PID = 48211
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+STARTED = NOW - timedelta(minutes=5)
+EARLY_START = NOW - timedelta(seconds=5)
+PROMPT = "Load the factory-po skill and follow its boot read order."
+OTHER_WINDOW = TmuxWindowState("@9", 999, False)
+WINDOW_DEAD = TmuxWindowState("@3", PID, True)
+
+
+class Clock:
+    """The runner's clock, moved by a test."""
+
+    def __init__(self, now: datetime = NOW) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+class Case:
+    """The use case over in-memory stores; `tick` runs one tick."""
+
+    def __init__(
+        self,
+        config,
+        sessions=(),
+        agents=(),
+        windows=(),
+        transcripts=(),
+        error: FactoryError | None = None,
+        config_error: FactoryError | None = None,
+        windows_error: FactoryError | None = None,
+        clock: Clock | None = None,
+    ) -> None:
+        self.registry = FakeRegistry(sessions)
+        self.claude = FakeClaudeCli(agents, error)
+        self.tmux = FakeTmux(windows, windows_error)
+        self.claude_config = FakeClaudeConfig(transcripts)
+        self.records = FakeRecords()
+        self.bus = FakeBus()
+        self.health = FakeHealth()
+        self.clock = clock or Clock()
+        self.home = FactoryHome(Path("/home/registry-root"))
+        self.target = RefreshSessionStatusUseCase(
+            FakeConfig(config, config_error),
+            self.claude,
+            self.tmux,
+            self.registry,
+            self.claude_config,
+            self.records,
+            self.bus,
+            self.health,
+            self.home,
+            now=self.clock,
+        )
+
+    def tick(self):
+        return self.target.execute(RefreshSessionsRequest())
+
+
+def _entry(
+    session_id: str = SESSION,
+    marker: str = "n-1",
+    *,
+    agent_id: str = "po",
+    role: Role = Role.PO,
+    pid: int = PID,
+    **changes,
+):
+    values = {
+        "display_name": role.value,
+        "window_id": "@3",
+        "marker": marker,
+        "started_at": STARTED,
+    } | changes
+    return make_session(agent_id, role, session_id, pid, **values)
+
+
+def test_should_follow_a_live_idle_agent_and_write_no_record_when_the_tick_runs(config):
+    # Arrange
+    case = Case(config, [_entry()], agents=[AgentStatus(SESSION, "po", PID, "idle")])
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert [session.status for session in case.registry.saved] == [SessionStatus.IDLE]
+    assert (case.records.appended, case.bus.commands) == ([], [])
+    assert (result.checked, result.blocked, result.ended, result.resumed) == (1, (), (), ())
+
+
+def test_should_mark_a_waiting_session_blocked_and_wake_nobody_when_the_tick_runs(config):
+    # Arrange
+    case = Case(
+        config,
+        [_entry(status=SessionStatus.STARTING)],
+        agents=[AgentStatus(SESSION, "po", PID, "waiting")],
+    )
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert [session.status for session in case.registry.saved] == [SessionStatus.BLOCKED]
+    assert (case.bus.commands, case.tmux.calls, case.records.appended) == ([], 1, [])
+    assert result.blocked == ("po",)
+
+
+def test_should_clear_blocked_and_leave_the_session_alone_when_the_agent_goes_idle(config):
+    # Arrange
+    case = Case(
+        config,
+        [_entry(status=SessionStatus.BLOCKED)],
+        agents=[AgentStatus(SESSION, "po", PID, "idle")],
+        windows=[WINDOW_DEAD],
+    )
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert [session.status for session in case.registry.saved] == [SessionStatus.IDLE]
+    assert (case.records.appended, case.bus.commands, result.resumed) == ([], [], ())
+
+
+def test_should_end_and_resume_a_session_when_its_window_is_gone(config):
+    # Arrange
+    case = Case(config, [_entry()], windows=[OTHER_WINDOW], transcripts=[SESSION])
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    [(path, record)] = case.records.appended
+    assert path == "agents/po/sessions.jsonl"
+    assert (record.kind, record.agent) == ("session.ended", "runner")
+    assert record.request_id == f"runner:session:{SESSION}:end:n-1"
+    assert record.fields == {
+        "agent_id": "po",
+        "session_id": SESSION,
+        "end_reason": "window-closed",
+        "compactions": 0,
+        "final_save": False,
+    }
+    [command] = case.bus.commands
+    assert (command.agent_id, command.role, command.cwd) == ("po", Role.PO, case.home.work / "po")
+    assert (command.first_prompt, command.resume_session_id) == (PROMPT, SESSION)
+    assert (result.ended, result.resumed) == (("po",), ("po",))
+    # The tab took its window with it: there is nothing left to kill.
+    assert case.tmux.killed == []
+
+
+def test_should_record_a_crash_and_resume_when_the_pane_is_dead(config):
+    # Arrange
+    case = Case(config, [_entry()], windows=[WINDOW_DEAD], transcripts=[SESSION])
+
+    # Act
+    case.tick()
+
+    # Assert
+    assert [record.fields["end_reason"] for _, record in case.records.appended] == ["crash"]
+    assert len(case.bus.commands) == 1
+    assert case.tmux.killed == ["@3"]
+
+
+def test_should_start_a_fresh_session_when_the_dead_one_left_no_transcript(config):
+    # Arrange
+    case = Case(config, [_entry()])
+
+    # Act
+    case.tick()
+
+    # Assert
+    [command] = case.bus.commands
+    assert command.resume_session_id is None
+
+
+def test_should_retry_once_then_open_the_health_problem_when_a_session_ends_early_twice(config):
+    # Arrange
+    clock = Clock()
+    case = Case(
+        config,
+        [_entry(started_at=EARLY_START)],
+        transcripts=[SESSION],
+        clock=clock,
+    )
+
+    # Act
+    first = case.tick()
+    clock.now = NOW + timedelta(seconds=10)
+    case.registry.registered = [_entry(marker="n-2", started_at=NOW + timedelta(seconds=5), window_id="@4")]
+    second = case.tick()
+
+    # Assert
+    assert (first.resumed, second.resumed) == (("po",), ())
+    assert len(case.bus.commands) == 1
+    assert [record.fields["end_reason"] for _, record in case.records.appended] == [
+        "window-closed",
+        "window-closed",
+    ]
+    assert second.ended == ("po",)
+    assert case.health.messages[AGENTS_PROBLEM] == (
+        "po ended within 10 s of its start twice; the runner does not resume it"
+    )
+
+
+def test_should_charge_the_retry_to_the_agent_when_the_retry_starts_a_new_session(config):
+    # Arrange
+    clock = Clock()
+    case = Case(config, [_entry(started_at=EARLY_START)], clock=clock)
+
+    # Act
+    case.tick()
+    clock.now = NOW + timedelta(seconds=10)
+    case.registry.registered = [_entry(NEXT_SESSION, marker="n-2", started_at=NOW + timedelta(seconds=5))]
+    second = case.tick()
+
+    # Assert
+    assert len(case.bus.commands) == 1
+    assert second.resumed == ()
+    assert case.health.messages[AGENTS_PROBLEM].endswith("the runner does not resume it")
+
+
+def test_should_keep_the_problem_open_and_launch_nothing_when_the_stopped_session_ends_again_later(config):
+    # Arrange
+    clock = Clock()
+    case = Case(config, [_entry(started_at=EARLY_START)], clock=clock)
+    case.tick()
+    clock.now = NOW + timedelta(seconds=10)
+    case.registry.registered = [_entry(marker="n-2", started_at=NOW + timedelta(seconds=5))]
+    case.tick()
+
+    # Act
+    clock.now = NOW + timedelta(minutes=1)
+    third = case.tick()
+
+    # Assert
+    assert len(case.bus.commands) == 1
+    assert third.ended == ("po",)
+    assert third.resumed == ()
+    assert len(case.records.appended) == 2
+    assert case.health.messages[AGENTS_PROBLEM].endswith("the runner does not resume it")
+
+
+def test_should_close_claude_agents_when_the_stopped_session_runs_again_past_the_window(config):
+    # Arrange
+    clock = Clock()
+    case = Case(config, [_entry(started_at=EARLY_START)], clock=clock)
+    case.tick()
+    clock.now = NOW + timedelta(seconds=10)
+    case.registry.registered = [_entry(marker="n-2", started_at=NOW + timedelta(seconds=5))]
+    case.tick()
+    clock.now = NOW + timedelta(minutes=1)
+    case.claude.listed = [AgentStatus(SESSION, "po", PID, "idle")]
+
+    # Act
+    third = case.tick()
+
+    # Assert
+    assert case.health.messages == {}
+    assert (third.ended, third.resumed) == ((), ())
+    assert [session.status for session in case.registry.saved] == [SessionStatus.IDLE]
+
+
+def test_should_write_one_session_ended_when_the_same_ended_entry_runs_twice(config):
+    # Arrange
+    case = Case(config, [_entry()])
+
+    # Act
+    case.tick()
+    case.tick()
+
+    # Assert
+    assert len(case.records.appended) == 1
+    assert len(case.bus.commands) == 2
+
+
+def test_should_change_nothing_when_no_agent_lists_the_live_pane(config):
+    # Arrange
+    case = Case(config, [_entry()], windows=[TmuxWindowState("@3", PID, False)])
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert (case.records.appended, case.bus.commands, case.registry.saved) == ([], [], [])
+    assert (result.ended, result.resumed) == ((), ())
+
+
+def test_should_end_and_resume_when_the_only_live_agent_has_another_pid(config):
+    # Arrange
+    case = Case(config, [_entry()], agents=[AgentStatus(SESSION, "po", PID + 1, "idle")])
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert [record.fields["end_reason"] for _, record in case.records.appended] == ["window-closed"]
+    assert result.resumed == ("po",)
+
+
+def test_should_keep_every_status_when_the_window_list_fails(config):
+    # Arrange
+    case = Case(
+        config,
+        [_entry()],
+        windows_error=FactoryError(ErrorCode.UNKNOWN, "tmux list-windows did not run"),
+    )
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert (case.records.appended, case.bus.commands, case.registry.saved) == ([], [], [])
+    assert (result.statuses_kept, result.checked) == (True, 1)
+
+
+def test_should_skip_a_failing_entry_and_follow_the_next_when_the_tick_runs(config):
+    # Arrange
+    case = Case(config, [_entry(), _entry(SESSION, agent_id="architect", role=Role.ARCHITECT, pid=PID + 1)])
+    case.records.append(
+        "agents/po/sessions.jsonl",
+        Record.create(
+            RUNNER,
+            "session.ended",
+            f"runner:session:{SESSION}:end:n-1",
+            {"end_reason": "crash"},
+            NOW,
+        ),
+    )
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert result.ended == ("architect",)
+    assert [command.agent_id for command in case.bus.commands] == ["architect"]
+
+
+def test_should_leave_a_lab_session_alone_and_log_it_once_when_the_tick_runs_twice(config, caplog):
+    # Arrange
+    case = Case(config, [_entry(agent_id="lab-1-dev", role=Role.DEV)])
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        first = case.tick()
+        second = case.tick()
+
+    # Assert
+    assert (first.ended, second.ended) == ((), ())
+    assert (case.records.appended, case.bus.commands, case.tmux.killed) == ([], [], [])
+    assert sum("no shared worktree" in message for message in caplog.messages) == 1
+
+
+def test_should_keep_the_last_status_when_the_agent_list_fails_once(config):
+    # Arrange
+    case = Case(
+        config,
+        [_entry()],
+        agents=[AgentStatus(SESSION, "po", PID, "idle")],
+        error=FactoryError(ErrorCode.UNKNOWN, "claude agents --json did not answer"),
+    )
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert (case.registry.saved, case.records.appended, case.bus.commands) == ([], [], [])
+    assert case.health.messages == {}
+    assert (result.statuses_kept, result.checked) == (True, 1)
+
+
+def test_should_open_claude_agents_problem_when_the_agent_list_fails_twice_in_a_row(config):
+    # Arrange
+    case = Case(
+        config,
+        [_entry()],
+        error=FactoryError(ErrorCode.UNKNOWN, "claude agents --json did not answer"),
+    )
+
+    # Act
+    case.tick()
+    case.tick()
+
+    # Assert
+    assert (
+        "failed 2 times in a row: claude agents --json did not answer" in case.health.messages[AGENTS_PROBLEM]
+    )
+    assert (case.registry.saved, case.records.appended, case.claude.calls) == ([], [], 2)
+
+
+def test_should_close_the_problem_and_write_statuses_when_the_agent_list_recovers(config):
+    # Arrange
+    case = Case(
+        config,
+        [_entry()],
+        error=FactoryError(ErrorCode.UNKNOWN, "claude agents --json did not answer"),
+    )
+    case.tick()
+    case.tick()
+
+    # Act
+    case.claude.error = None
+    case.claude.listed = [AgentStatus(SESSION, "po", PID, "idle")]
+    case.tick()
+
+    # Assert
+    assert case.health.messages == {}
+    assert [session.status for session in case.registry.saved] == [SessionStatus.IDLE]
+
+
+def test_should_log_and_retry_on_the_next_tick_when_the_resume_is_refused(config):
+    # Arrange
+    case = Case(config, [_entry(started_at=EARLY_START)], transcripts=[SESSION])
+    case.bus.failures = [
+        FactoryError(ErrorCode.SESSION_RUNNING, "A live process already holds session"),
+        None,
+    ]
+
+    # Act
+    first = case.tick()
+    second = case.tick()
+
+    # Assert
+    assert (first.resumed, second.resumed) == ((), ("po",))
+    assert len(case.bus.commands) == 2
+    assert case.health.messages == {}
+
+
+def test_should_keep_every_status_when_the_config_does_not_load():
+    # Arrange
+    case = Case(
+        None,
+        [_entry()],
+        config_error=FactoryError(ErrorCode.CONFIG_INVALID, "factory.toml is broken"),
+    )
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert (case.claude.calls, case.registry.saved, case.bus.commands) == (0, [], [])
+    assert result == TickResponse(statuses_kept=True)

@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Protocol
 
 from celestia.shared.domain.types.tmux_window import TmuxWindow
+from celestia.shared.domain.types.tmux_window_state import TmuxWindowState
 
 
 class TmuxApi(Protocol):
@@ -18,6 +19,10 @@ class TmuxApi(Protocol):
 
     def new_window(self, name: str, cwd: Path, argv: Sequence[str]) -> TmuxWindow:
         """Open a window named `name` that runs `argv` directly, in `cwd`."""
+        ...
+
+    def windows(self) -> list[TmuxWindowState]:
+        """Every window of the `factory` session; `[]` when the session does not run."""
         ...
 
     def kill_window(self, window_id: str) -> None: ...

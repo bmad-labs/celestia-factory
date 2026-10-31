@@ -40,6 +40,8 @@ from celestia.shared.domain.constants import timings
         ("CLAUDE_VERSION_TIMEOUT", timedelta(seconds=10)),
         ("RUNNER_START_ANSWER_TIMEOUT", timedelta(minutes=14, seconds=52)),
         ("CLAUDE_AGENTS_TIMEOUT", timedelta(seconds=2)),
+        ("LAUNCH_CRASH_WINDOW", timedelta(seconds=10)),
+        ("AGENTS_FAILURES_BEFORE_PROBLEM", 2),
         ("LOGIN_ENV_TIMEOUT", timedelta(seconds=10)),
         ("TMUX_COMMAND_TIMEOUT", timedelta(seconds=10)),
         ("ITERM_VIEW_SESSION_WAIT", timedelta(seconds=10)),

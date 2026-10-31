@@ -19,6 +19,8 @@ from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.config.fakes import install_config
 from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.shared.domain.types.github_repo import GitHubRepo
@@ -31,6 +33,7 @@ from celestia.utils.factory_error import FactoryError
 
 REPO = GitHubRepo("acme", "shop")
 GUARD_SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+DEAD_SESSION = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 ALERT = {
     "rule": "protected-path",
     "agent_id": "review-lead",
@@ -133,7 +136,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert "Health problems: factory.toml is missing." in result["data"]["summary"]
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [0, 0, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [1, 0, 0]
     assert git.calls == []
 
 
@@ -244,6 +247,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     assert git.calls[0] == ("clone", REPO.url, absolute.gate, "token1")
     assert ("clone_local", absolute.gate, absolute.work, REPO.url) in git.calls
     assert [entry.name for timer in target.timers.values() for entry in timer.entries] == [
+        "sessions.refresh-status",
         "publishing.loop",
         "publishing.token",
     ]
@@ -336,6 +340,114 @@ def test_should_refuse_with_cf999_and_open_no_window_when_the_work_clone_has_no_
     assert (result["status"], result["code"]) == ("failed", "CF999")
     assert result["message"] == f"{tmp_path / 'h' / 'work'} has no origin/main"
     assert not any("new-window" in argv for argv in tools_run.argvs)
+
+
+def test_should_register_the_sessions_tick_entry_when_the_config_is_missing(tmp_path):
+    # Arrange
+    home = FactoryHome(tmp_path / "h")
+
+    # Act
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    target.executor.shutdown()
+
+    # Assert
+    assert [entry.name for entry in target.timers["tick"].entries] == ["sessions.refresh-status"]
+    assert "config" in [problem.key for problem in JsonHealthProblemRepository(home.health_file).problems()]
+
+
+def test_should_end_and_resume_a_session_with_a_transcript_when_the_tick_runs(
+    tmp_path, monkeypatch, tools_run
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    absolute = tmp_path / "h"
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "po",
+            Role.PO,
+            DEAD_SESSION,
+            4321,
+            display_name="Nahida",
+            window_id="@1",
+            started_at=datetime(2026, 11, 2, 9, 0, tzinfo=UTC),
+        )
+    )
+    transcript = transcript_path(
+        FactoryHome(absolute).claude_config, FactoryHome(absolute).work / "po", DEAD_SESSION
+    )
+    transcript.parent.mkdir(parents=True)
+    transcript.write_text("{}\n")
+    target = build_runner(
+        home,
+        REPO,
+        install_config(tmp_path / "config", "node"),
+        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}), tools_run),
+    )
+
+    # Act
+    target.timers["tick"].fire()
+    target.executor.shutdown()
+
+    # Assert
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    assert [
+        (record.kind, record.fields.get("end_reason"))
+        for record in records.tail("agents/po/sessions.jsonl", 10)
+    ] == [("session.ended", "window-closed"), ("session.started", None)]
+    [window] = [argv for argv in tools_run.argvs if "new-window" in argv]
+    assert window[window.index("-c") + 1] == str(absolute / "work" / "po")
+    assert (window[window.index("-n") + 1], window[window.index("--resume") + 1]) == (
+        "Nahida",
+        DEAD_SESSION,
+    )
+    [session] = JsonRegistryRepository(home.sessions_file).sessions()
+    assert (session.session_id, session.pid, session.status.value) == (
+        DEAD_SESSION,
+        1001,
+        "starting",
+    )
+
+
+def test_should_open_the_claude_agents_problem_and_keep_every_status_when_the_agent_list_fails_twice(
+    tmp_path,
+):
+    # Arrange
+    home = FactoryHome(tmp_path / "h")
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "po",
+            Role.PO,
+            DEAD_SESSION,
+            4321,
+            display_name="Nahida",
+            status=SessionStatus.IDLE,
+        )
+    )
+
+    def answer(argv):
+        if "agents" in argv:
+            return OSError("the claude binary is missing")
+        return (0, "", "")
+
+    target = build_runner(
+        home, REPO, install_config(tmp_path / "config", "node"), _outside(FakeGit(), FakeRun(answer))
+    )
+
+    # Act
+    target.timers["tick"].fire()
+    target.timers["tick"].fire()
+    target.executor.shutdown()
+
+    # Assert
+    health = JsonHealthProblemRepository(home.health_file)
+    assert [problem.key for problem in health.problems()] == ["claude-agents"]
+    assert "failed 2 times in a row" in health.problems()[0].message
+    assert [session.status for session in JsonRegistryRepository(home.sessions_file).sessions()] == [
+        SessionStatus.IDLE
+    ]
 
 
 def test_should_point_claude_at_the_factory_config_and_find_tmux_on_the_login_path_when_real_calls_are_built(

@@ -56,6 +56,11 @@ TIMER_FAILURES_BEFORE_HEALTH_PROBLEM = 3
 CLAUDE_VERSION_TIMEOUT = timedelta(seconds=10)
 # `claude agents --json` answers in about 0.19 s.
 CLAUDE_AGENTS_TIMEOUT = timedelta(seconds=2)
+# A `claude` that ends this soon after its launch failed to start rather than finished a turn: one retry,
+# then a health problem (AD-1). [ASSUMPTION], to tune with real crashes.
+LAUNCH_CRASH_WINDOW = timedelta(seconds=10)
+# `claude agents --json` can miss one call with no consequence; two in a row is a lasting problem (AD-1).
+AGENTS_FAILURES_BEFORE_PROBLEM = 2
 # A login shell that runs the User's profile scripts; a hung one must not stop a launch.
 LOGIN_ENV_TIMEOUT = timedelta(seconds=10)
 # tmux answers in milliseconds; this only guards against a hung server. [ASSUMPTION]

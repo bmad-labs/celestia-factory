@@ -34,8 +34,12 @@ from celestia.modules.publishing.publishing_controller import PublishingControll
 from celestia.modules.publishing.usecases.commit_state_usecase import CommitStateUseCase
 from celestia.modules.publishing.usecases.prepare_state_usecase import PrepareStateUseCase
 from celestia.modules.publishing.usecases.renew_app_token_usecase import RenewAppTokenUseCase
+from celestia.modules.sessions import sessions_module
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
 from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
+from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
+    RefreshSessionStatusUseCase,
+)
 from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
 from celestia.shared.api.impl.flock_session_lock_api import FlockSessionLockApi
@@ -64,6 +68,7 @@ from celestia.shared.domain.constants.timings import (
 )
 from celestia.shared.domain.entities.config import Config
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.write_journal import WriteJournal
 from celestia.shared.domain.rules.bind_caller import bind_caller
 from celestia.shared.domain.types.caller import Caller
@@ -187,6 +192,8 @@ def build_runner(
     # One journal for every writer: it keeps the noted paths in memory, so a second instance would miss
     # the commit's clear and its next record would look like a stray.
     journal = FileWriteJournal(home.write_journal)
+    # The request-id index lives in memory, so the launch handler and the tick share one store (D20).
+    records = JsonlRecordRepository(home.factory_root, journal, JsonschemaValidator())
     health = JsonHealthProblemRepository(home.health_file)
     registry = JsonRegistryRepository(home.sessions_file)
     sessions = _SessionStores(
@@ -214,11 +221,26 @@ def build_runner(
         # The socket still serves, so the User sees the problem in `celestia status`.
         logger.error("config is invalid, nothing is published: %s", error.message)
         health.add(CONFIG_PROBLEM, error.message, datetime.now(UTC))
-    _close_problems_of_unregistered_entries(health, entries)
     # One command bus per runner process; every module's handlers are on it.
     bus = CommandBus()
-    for handler in _command_handlers(home, repo, outside, app_token, config_repository, sessions, journal):
+    for handler in _command_handlers(home, repo, outside, app_token, config_repository, sessions, records):
         bus.register(handler.command_type, handler.execute)
+    # Sessions are followed from the first tick even with a bad config: that has its own `config` problem,
+    # and the tick then keeps every status.
+    refresh_status = RefreshSessionStatusUseCase(
+        config_repository,
+        outside.claude,
+        outside.tmux,
+        sessions.registry,
+        sessions.claude_config,
+        records,
+        bus,
+        health,
+        home,
+    )
+    for timer, named in sessions_module.timer_entries(refresh_status).items():
+        entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
+    _close_problems_of_unregistered_entries(health, entries)
     start_config = _ConfigWithGoodLoadHook(config_repository, config_is_good)
     control = _control_controller(home, repo, outside, start_config, app_token, bus, health, sessions, uv)
     observing = _observing_controller(home, journal)
@@ -261,12 +283,12 @@ def _command_handlers(
     app_token: AppTokenApi,
     config: ConfigRepository,
     sessions: _SessionStores,
-    journal: WriteJournal,
+    records: RecordRepository,
 ) -> list[SyncStagingHandler | LaunchSessionHandler]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     built = {
         SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate),
-        LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, journal),
+        LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, records),
     }
     return [built[handler] for handler in [*DELIVERY_COMMAND_HANDLERS, *SESSIONS_COMMAND_HANDLERS]]
 
@@ -276,10 +298,8 @@ def _launch_session_handler(
     outside: OutsideCalls,
     config: ConfigRepository,
     sessions: _SessionStores,
-    journal: WriteJournal,
+    records: RecordRepository,
 ) -> LaunchSessionHandler:
-    records = JsonlRecordRepository(home.factory_root, journal, JsonschemaValidator())
-
     def runtime_sha() -> str:
         """Until the locked deploy exists, sessions run the runtime of `main` as the start fetched it."""
         sha = outside.git.ref_sha(home.work, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
