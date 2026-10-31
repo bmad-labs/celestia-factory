@@ -2,7 +2,7 @@
 title: 'Story 1.13: Survive sleep and stay awake on its own'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 followup_review_recommended: false

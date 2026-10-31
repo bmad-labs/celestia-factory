@@ -2,7 +2,7 @@
 title: 'Story 1.18: Claude Code pin and smoke test'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 baseline_commit: '5bcb208115f58af6c698704804d8dee5a5b99a8c'

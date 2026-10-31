@@ -2,7 +2,7 @@
 title: 'Story 1.17: Locked runtime deploy and Profile restart limits'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 baseline_commit: '97c0686a65e3609b9ac0a5107d9b7dac704f86ee'

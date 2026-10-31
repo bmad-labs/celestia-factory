@@ -2,7 +2,7 @@
 title: 'Story 1.16: Status in plain words'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 baseline_commit: '5b329536c823e50bdb5f3e6f63b8be757634a1dc'

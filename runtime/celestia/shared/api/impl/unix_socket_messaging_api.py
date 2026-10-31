@@ -8,10 +8,11 @@ from celestia.utils.factory_error import FactoryError
 
 
 class UnixSocketMessagingApi:
-    """Writes the doorbell as one JSON line to a session's inbox socket (AD-12, R64).
+    """Writes the doorbell as one JSON line to a session's inbox socket (AD-12).
 
-    The body is Claude Code's own: `{"type":"user","message":{"role":"user","content":"…"}}`. No auth
-    line goes first; on macOS it is optional, and `crossSessionInbound: accept` keeps the message.
+    The body is Claude Code's own: `{"type":"user","message":{"role":"user","content":"…"}}`. On the same
+    connection the `auth` line goes first, with the token the session reported: on 2.1.308 a message
+    without it is dropped in silence (Story 1.18 smoke test).
     """
 
     def __init__(self, timeout: timedelta = MESSAGING_SOCKET_TIMEOUT) -> None:
