@@ -16,6 +16,9 @@ from celestia.utils.response import Response
 START_POLL_SECONDS = 0.1
 # launchd starts the runner with a bare PATH; git and the system tools live here.
 SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+# A python.org build ships no CA bundle, so `urllib` to GitHub fails TLS verification under launchd.
+# macOS keeps its roots here; launchd gives the job no shell environment, so the plist must set it.
+SYSTEM_CERT_FILE = "/etc/ssl/cert.pem"
 
 
 def product_repo(git: GitApi, cwd: Path) -> GitHubRepo:
@@ -62,6 +65,7 @@ def runner_job(repo: GitHubRepo, home: FactoryHome, runtime: Path, uv: str) -> L
         standard_out=root / "logs" / "runner.out.log",
         standard_error=root / "logs" / "runner.err.log",
         path=f"{Path(uv).parent}:{SYSTEM_PATH}",
+        environment=(("SSL_CERT_FILE", SYSTEM_CERT_FILE),),
     )
 
 

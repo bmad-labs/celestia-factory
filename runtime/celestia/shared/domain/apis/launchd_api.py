@@ -5,13 +5,15 @@ from typing import Protocol
 
 @dataclass(frozen=True)
 class LaunchdJob:
-    """A launchd `KeepAlive` agent: one program, its logs and its `PATH`."""
+    """A launchd `KeepAlive` agent: one program, its logs, its `PATH` and any extra environment."""
 
     label: str
     program_arguments: tuple[str, ...]
     standard_out: Path
     standard_error: Path
     path: str
+    # launchd hands a job no shell environment, so a variable the runner needs must be set here.
+    environment: tuple[tuple[str, str], ...] = ()
 
 
 class LaunchdApi(Protocol):

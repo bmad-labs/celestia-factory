@@ -45,7 +45,7 @@ class MacosLaunchdApi:
             "RunAtLoad": True,
             "StandardOutPath": str(job.standard_out),
             "StandardErrorPath": str(job.standard_error),
-            "EnvironmentVariables": {"PATH": job.path},
+            "EnvironmentVariables": {"PATH": job.path, **dict(job.environment)},
         }
         self._launch_agents.mkdir(parents=True, exist_ok=True)
         plist.write_bytes(plistlib.dumps(document))

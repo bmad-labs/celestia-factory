@@ -318,6 +318,8 @@ def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(prod
     assert plist["RunAtLoad"] is True
     assert plist["StandardErrorPath"] == str(product_checkout / "h" / "logs" / "runner.err.log")
     assert plist["ProgramArguments"][-4:] == ["--home", str(product_checkout / "h"), "--repo", "acme/shop"]
+    # A python.org build has no CA bundle, so the job carries the macOS roots for its GitHub calls.
+    assert plist["EnvironmentVariables"]["SSL_CERT_FILE"] == "/etc/ssl/cert.pem"
 
 
 def test_should_list_and_ack_the_waiting_items_when_a_session_runs_inbox(tmp_path, monkeypatch, capsys):
