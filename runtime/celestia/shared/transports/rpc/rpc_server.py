@@ -10,8 +10,12 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from celestia.shared.domain.apis.schema_validator import SchemaValidator
 from celestia.shared.domain.constants.timings import RUNNER_ANSWER_TIMEOUT
+from celestia.shared.domain.rules.agent_commands import AGENT_PREFIX, METHODS, may_call
+from celestia.shared.domain.rules.holdout_path import first_holdout
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.schema_violation import SchemaViolation
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 from celestia.utils.response import Response
@@ -51,6 +55,7 @@ class RpcServer:
         bind_caller: BindCaller,
         executor: Executor,
         lock_path: Path,
+        validator: SchemaValidator,
         read_only_methods: frozenset[str] = frozenset(),
         answer_timeout: timedelta = RUNNER_ANSWER_TIMEOUT,
     ) -> None:
@@ -62,6 +67,7 @@ class RpcServer:
         self._bind_caller = bind_caller
         self._executor = executor
         self._answer_timeout = answer_timeout
+        self._validator = validator
         self._server: asyncio.Server | None = None
 
     async def start(self) -> None:
@@ -131,22 +137,31 @@ class RpcServer:
         problem = _request_problem(request)
         if problem is not None:
             return _error(_readable_id(request), INVALID_REQUEST, f"Invalid request: {problem}")
-        handler = self._methods.get(request["method"])
-        if handler is None:
-            return _error(request["id"], METHOD_NOT_FOUND, f"Method not found: {request['method']}")
         method = request["method"]
+        handler = self._methods.get(method)
         executor = None if method in self._read_only_methods else self._executor
         response = await asyncio.get_running_loop().run_in_executor(
             executor, self._dispatch, handler, method, request.get("params", {}), peer_pid
         )
+        if response is None:
+            # A method this build does not serve; the caller's right to it was already checked.
+            return _error(request["id"], METHOD_NOT_FOUND, f"Method not found: {method}")
         return {"jsonrpc": "2.0", "id": request["id"], "result": response.to_dict()}
 
-    def _dispatch(self, handler: RpcHandler, method: str, params: dict[str, Any], peer_pid: int) -> Response:
+    def _dispatch(
+        self, handler: RpcHandler | None, method: str, params: dict[str, Any], peer_pid: int
+    ) -> Response | None:
+        """The answer to one call; None when this build serves no handler for `method`."""
         try:
             caller = self._bind_caller(peer_pid)
             refusal = _refusal(caller, method)
             if refusal is not None:
                 return Response.failure(refusal)
+            problem = _input_problem(method, params, self._validator)
+            if problem is not None:
+                return problem
+            if handler is None:
+                return None
             return handler(caller, params)
         except FactoryError as error:
             return Response.failure(error.error_code, error.message)
@@ -176,7 +191,7 @@ def _request_problem(request: Any) -> str | None:
 
 
 def _refusal(caller: Caller | None, method: str) -> ErrorCode | None:
-    """`control.*` is for the User only; every other method only for a caller inside a Factory session (AD-2).
+    """`control.*` is for the User only; `agent.*` only for the Roles `_api.json` lists (AD-2, D19).
 
     A caller that could not be bound gets nothing.
     """
@@ -185,7 +200,34 @@ def _refusal(caller: Caller | None, method: str) -> ErrorCode | None:
     is_control = method.startswith("control.")
     if caller.is_user:
         return None if is_control else ErrorCode.SESSION_NOT_FACTORY
-    return ErrorCode.ROLE_NOT_ALLOWED if is_control else None
+    if is_control:
+        return ErrorCode.ROLE_NOT_ALLOWED
+    if method.startswith(AGENT_PREFIX) and not may_call(caller.role, method):
+        # Before the handler lookup: a Role learns nothing about a command it may not call.
+        return ErrorCode.ROLE_NOT_ALLOWED
+    return None
+
+
+def _input_problem(method: str, params: dict[str, Any], validator: SchemaValidator) -> Response | None:
+    """`CF101` for input that breaks the command's schema, `CF103` for a holdout path (AD-10)."""
+    if not method.startswith(AGENT_PREFIX):
+        return None
+    command = METHODS.get(method)
+    if command is None:
+        return None
+    violation = validator.first_violation(params, command.schema)
+    if violation is not None:
+        return Response.failure(ErrorCode.INPUT_INVALID, _input_message(violation))
+    if first_holdout(params) is not None:
+        return Response.failure(ErrorCode.HOLDOUT_PATH_REFUSED)
+    return None
+
+
+def _input_message(violation: SchemaViolation) -> str:
+    """`CF101` names the field of the first violation, so the Agent can fix it and call again."""
+    field = ".".join(str(part) for part in violation.path)
+    named = f"{field}: " if field else ""
+    return f"{named}{violation.reason}; fix the named field and call again"
 
 
 def _error(request_id: Any, code: int, message: str) -> dict[str, Any]:

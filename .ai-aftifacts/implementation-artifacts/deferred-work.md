@@ -112,3 +112,9 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-18-claude-code-pin-and-smoke-test.md`
   summary: Installed Claude Code versions are never pruned, so `~/.celestia/tools/claude/` grows by about 270 MB per upgrade.
   evidence: low. Story 1.17's deferred item named this Story for the cleanup. A version folder may still be the one a session runs, and a running session reads its executable from disk, so a removal rule waits for the last session on that version, the same wait a runtime GC needs. The Story's acceptance criteria do not ask for it, and a wrong removal breaks a live Agent.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-1-each-role-sees-only-its-own-commands.md`
+  summary: `celestia <command>` for a command no module serves yet answers `CF999` through the CLI, because the runner replies JSON-RPC `-32601` and the CLI maps a protocol fault to `CF999`.
+  evidence: medium. Story 2.1 forwards all 31 Agent commands of `_api.json`, but only `agent.inbox` and `agent.final-save` have a handler until Stories 2.2-2.13. `celestia records tail --record diary` from a bound session printed `{"status": "failed", "code": "CF999", "message": "The runner refused the call (-32601): Method not found: agent.records.tail"}`. Each Epic 2 Story closes one command; a build-era refusal that names the Story would read better, and `03-ingress-api/agent-commands.md` has no code for it.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-1-each-role-sees-only-its-own-commands.md`
+  summary: `control.hold` accepts a display name, but its `_api.json` schema requires `common:agentId`, which a display name cannot match.
+  evidence: low. Nothing validates `control.*` input, so the mismatch is invisible today; a later Story that validates every method would refuse the User's `celestia hold Neuvillette`. `03-ingress-api/user-control.md` and the `factory` skill both promise the display name. The design owns the fix.

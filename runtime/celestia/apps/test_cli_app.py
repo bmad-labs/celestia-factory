@@ -807,6 +807,97 @@ def test_should_report_the_final_save_and_mark_the_stop_step(tmp_path, monkeypat
     assert stops.read().session("po").final_save_at is not None
 
 
+class RecordingRunner:
+    """`RunnerApi` that answers one response and records every method and params it was given."""
+
+    def __init__(self, result):
+        self.result = result
+        self.calls = []
+
+    def is_running(self):
+        return True
+
+    def call(self, method, params):
+        self.calls.append((method, params))
+        return self.result
+
+
+def test_should_print_the_contract_from_the_api_when_a_command_help_runs_without_a_runner(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    exit_code = target(["records", "tail", "--help"], environment={})
+
+    # Assert
+    printed = capsys.readouterr().out
+    assert exit_code == 0
+    assert printed.startswith("celestia records tail — agent.records.tail")
+    assert '"record"' in printed
+    assert "CF103" in printed
+
+
+def test_should_send_the_flags_as_the_params_of_the_agent_method_when_a_command_runs(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    fake = RecordingRunner({"status": "ok", "code": "CF000", "message": "Done", "data": {"records": []}})
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", lambda *arguments, **named: fake)
+    target = main
+
+    # Act
+    exit_code = target(
+        ["records", "tail", "--record", "diary", "--agent-id", "lab-1-dev", "--n", "5"],
+        environment=ENVIRONMENT,
+        source=io.StringIO(""),
+    )
+
+    # Assert
+    assert fake.calls == [("agent.records.tail", {"record": "diary", "agent_id": "lab-1-dev", "n": 5})]
+    assert json.loads(capsys.readouterr().out)["status"] == "ok"
+    assert exit_code == 0
+
+
+def test_should_send_the_stdin_object_when_the_flags_and_stdin_are_both_given(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    fake = RecordingRunner({"status": "ok", "code": "CF000", "message": "Done", "data": {}})
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", lambda *arguments, **named: fake)
+    target = main
+
+    # Act
+    target(
+        ["records", "tail", "--record", "diary"],
+        environment=ENVIRONMENT,
+        source=io.StringIO('{"record": "memory", "n": 2}'),
+    )
+
+    # Assert
+    assert fake.calls == [("agent.records.tail", {"record": "memory", "n": 2})]
+    capsys.readouterr()
+
+
+def test_should_exit_two_with_cf101_when_an_agent_command_flag_is_unknown(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    exit_code = target(
+        ["records", "tail", "--record-name", "diary"], environment=ENVIRONMENT, source=io.StringIO("")
+    )
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 2
+    assert printed["code"] == "CF101"
+    assert "--record-name is not a field of celestia records tail" in printed["message"]
+
+
 class ScriptedRunner:
     """`RunnerApi` that answers one scripted response per call and records the method names."""
 

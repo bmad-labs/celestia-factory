@@ -3,7 +3,7 @@ pythonpath = ["runtime"]
 testpaths = ["runtime", "tests"]
 
 [tool.ruff]
-include = ["runtime/**/*.py", "tests/**/*.py"]
+include = ["runtime/**/*.py", "tests/**/*.py", "tools/**/*.py"]
 line-length = 110
 target-version = "py314"
 

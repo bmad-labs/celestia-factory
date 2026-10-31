@@ -1,0 +1,2 @@
+{"status": "invalid", "code": "CF101", "message": "--n must be a whole number, not 'five'"}
+exit=2
