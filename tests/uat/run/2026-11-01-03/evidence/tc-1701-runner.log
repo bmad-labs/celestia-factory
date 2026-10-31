@@ -1,0 +1,12 @@
+Installed 5 packages in 7ms
+2026-11-01 02:19:08,200 INFO celestia.runner: spool kept until /tmp/cfuat-tc-1-7-01/home/gate/state exists
+2026-11-01 02:19:08,200 INFO celestia.runner: runner for acme/uat serving /tmp/cfuat-tc-1-7-01/home/registry/runner.sock
+2026-11-01 02:19:13,215 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-tc-1-7-01/tools/claude/2.1.308/claude'
+2026-11-01 02:19:18,232 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-tc-1-7-01/tools/claude/2.1.308/claude'
+2026-11-01 02:19:23,249 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-tc-1-7-01/tools/claude/2.1.308/claude'
+2026-11-01 02:19:28,265 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-tc-1-7-01/tools/claude/2.1.308/claude'
+2026-11-01 02:19:33,277 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-tc-1-7-01/tools/claude/2.1.308/claude'
+2026-11-01 02:19:36,022 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-01 02:19:38,296 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-tc-1-7-01/tools/claude/2.1.308/claude'
+2026-11-01 02:19:41,933 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-01 02:19:43,311 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-tc-1-7-01/tools/claude/2.1.308/claude'

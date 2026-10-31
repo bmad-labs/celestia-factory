@@ -1,0 +1,21 @@
+driver:
+import os
+from pathlib import Path
+
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.config.load_config import load_config
+from celestia.shared.domain.enums.role import Role
+
+config = load_config(Path(os.environ["CONFIG_DIR"]), JsonschemaValidator())
+po_profile = config.profiles[Role.PO]
+print(
+    len(config.profiles),
+    len(config.quality_checks),
+    config.factory.max_labs,
+    config.factory.github_app_id,
+    config.factory.app_start_command,
+    po_profile.model,
+    po_profile.effort,
+    config.term_set.name,
+    config.quality_checks[0].command,
+)

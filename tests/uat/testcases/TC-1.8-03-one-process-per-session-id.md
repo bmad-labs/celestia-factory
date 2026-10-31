@@ -40,16 +40,16 @@ PYTHON="${PYTHON:-$(uv run --no-project python -c 'import sys; print(sys.executa
 SESSION_ID="$(cat "$RUN_DIR/evidence/tc-0803-session.txt")"
 tmux -L celestia new-window -d -P -F '#{window_id} #{pane_pid}' -t factory: -n uat-exec -c "$RUN_DIR" \
   "$PYTHON" "$PROJECT_ROOT/runtime/celestia/apps/factory_exec.py" \
-  "$SESSION_ID" "$RUN_DIR/evidence/tc-0803-env-a.json" -- sleep 60 \
+  "$SESSION_ID" "$RUN_DIR/evidence/tc-0803-env-a.json" -- /bin/sleep 60 \
   > "$RUN_DIR/evidence/tc-0803-window.txt"
 sleep 2
 "$PYTHON" "$PROJECT_ROOT/runtime/celestia/apps/factory_exec.py" \
-  "$SESSION_ID" "$RUN_DIR/evidence/tc-0803-env-b.json" -- sleep 60 \
+  "$SESSION_ID" "$RUN_DIR/evidence/tc-0803-env-b.json" -- /bin/sleep 60 \
   > "$RUN_DIR/evidence/tc-0803-second.out" 2> "$RUN_DIR/evidence/tc-0803-second.err"
 echo "exit=$?" > "$RUN_DIR/evidence/tc-0803-second.exit"
 ```
 
-**Then** the pane pid is the launched `sleep`, not a wrapper — verify: `read WINDOW_ID PANE_PID < "$RUN_DIR/evidence/tc-0803-window.txt"; ps -o command= -p "$PANE_PID" | grep -c '^sleep 60$'` prints `1`  
+**Then** the pane pid is the launched `sleep`, not a wrapper — verify: `read WINDOW_ID PANE_PID < "$RUN_DIR/evidence/tc-0803-window.txt"; ps -o command= -p "$PANE_PID" | grep -cE '^(/bin/)?sleep 60$'` prints `1`  
 **And** tmux reports that same pid for the window it printed — verify: `read WINDOW_ID PANE_PID < "$RUN_DIR/evidence/tc-0803-window.txt"; [ "$(tmux -L celestia list-panes -t "$WINDOW_ID" -F '#{pane_pid}')" = "$PANE_PID" ] && echo match` prints `match`  
 **And** the launch environment file was read and deleted — verify: `test -e "$RUN_DIR/evidence/tc-0803-env-a.json"; echo $?` prints `1`  
 **And** the session lock is held — verify: `test -e "$FACTORY_HOME/registry/locks/$(cat "$RUN_DIR/evidence/tc-0803-session.txt").lock"; echo $?` prints `0`  

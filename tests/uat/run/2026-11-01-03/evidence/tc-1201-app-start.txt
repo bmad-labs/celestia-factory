@@ -1,0 +1,1 @@
+app_start_command = "uv run main.py"          # from the stack preset; "" = not set (D28); how the App Validator starts the app (FR-1)

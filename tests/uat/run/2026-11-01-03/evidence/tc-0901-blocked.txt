@@ -1,0 +1,10 @@
+date: Sun  1 Nov 2026 02:23:46 +07
+tmux server celestia sessions:
+factory windows=6
+panes:
+factory @0 cwd=/ cmd=zsh
+factory @1 cwd=/Users/tannt/.celestia/bmad-labs-celestia-factory-test/work/po cmd=claude
+factory @2 cwd=/Users/tannt/.celestia/bmad-labs-celestia-factory-test/work/architect cmd=claude
+factory @3 cwd=/Users/tannt/.celestia/bmad-labs-celestia-factory-test/work/delivery-manager cmd=claude
+factory @4 cwd=/Users/tannt/.celestia/bmad-labs-celestia-factory-test/work/review-lead cmd=claude
+factory @5 cwd=/Users/tannt/.celestia/bmad-labs-celestia-factory-test/work/operations-director cmd=claude

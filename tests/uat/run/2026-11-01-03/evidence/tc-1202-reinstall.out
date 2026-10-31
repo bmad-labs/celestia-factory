@@ -1,0 +1,11 @@
+uv: found 0.11.21, minimum 0.11, ok
+tmux: found 3.6b, minimum 3.6b, ok
+git: found 2.54.0, minimum any, ok
+gh: found 2.103.0, minimum 2.103, ok
+claude: found 2.1.308, minimum any, ok
+All 5 tools pass.
+Installed Celestia Factory 0.1.0 into /private/tmp/cfuat-1101-03/run/product-reinstall.
+celestia: the origin remote is not github.com/<owner>/<name>, so no command was written; run the CLI from the repo with: uv run --no-project /private/tmp/cfuat-1101-03/run/product-reinstall/.factory-runtime/celestia/apps/cli_app.py <command>
+quality.toml and factory.toml exist, so --stack python was not used.
+Kept 10 config files you already have.
+exit=0

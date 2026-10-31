@@ -1,0 +1,7 @@
+Installed 5 packages in 7ms
+2026-11-01 02:22:19,060 INFO celestia.runner: spool kept until /tmp/cfuat-1103/home/gate/state exists
+2026-11-01 02:22:19,060 INFO celestia.runner: runner for acme/uat serving /tmp/cfuat-1103/home/registry/runner.sock
+2026-11-01 02:22:24,075 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-1103/tools/claude/2.1.308/claude'
+2026-11-01 02:22:29,087 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-1103/tools/claude/2.1.308/claude'
+2026-11-01 02:22:34,102 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-1103/tools/claude/2.1.308/claude'
+2026-11-01 02:22:39,115 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-1103/tools/claude/2.1.308/claude'
