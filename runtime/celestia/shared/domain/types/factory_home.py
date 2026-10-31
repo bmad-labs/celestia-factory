@@ -56,6 +56,11 @@ class FactoryHome:
         return self.root / "logs"
 
     @property
+    def spool(self) -> Path:
+        """`spool/hooks.jsonl`: hook reports the runner could not record while it was down (D13)."""
+        return self.root / "spool" / "hooks.jsonl"
+
+    @property
     def gate(self) -> Path:
         return self.root / "gate"
 

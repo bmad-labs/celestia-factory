@@ -21,7 +21,13 @@ const CONFIG_DIRECTORY = path.join(RUNTIME_DIRECTORY, "config");
 const VERSION_FILE = path.join(RUNTIME_DIRECTORY, "VERSION");
 const QUALITY_FILE = path.join(CONFIG_DIRECTORY, "quality.toml");
 const FACTORY_FILE = path.join(CONFIG_DIRECTORY, "factory.toml");
+const CLAUDE_SETTINGS = path.join(".claude", "settings.json");
 const SKIPPED_NAMES = new Set(["__pycache__", "conftest.py", ".gitkeep"]);
+
+/** The guard allows a session outside a Factory worktree, and ends one inside it without the marker. */
+export const GUARD_COMMAND =
+  "sh -c 'f=\"$HOME/.celestia/bin/celestia-guard\"; [ -x \"$f\" ] && exec \"$f\" session-start || exit 0'";
+export const GUARD_ENTRY = { hooks: [{ type: "command", command: GUARD_COMMAND, timeout: 10 }] };
 
 export const ITERM_ADVICE =
   'iTerm2: in Settings → General → tmux, set "When attaching, restore windows as" to ' +
@@ -75,7 +81,9 @@ export async function install({ packageRoot, targetRoot, runToolCheck, askPreset
   }
 
   const version = fs.readFileSync(path.join(targetRoot, VERSION_FILE), "utf8").trim();
+  const guard = mergeGuardHook(targetRoot);
   print(`Installed Celestia Factory ${version} into ${targetRoot}.`);
+  if (guard) print(guard);
   if (preset !== undefined) {
     const files = [writeQuality && "quality.toml", writeFactory && "factory.toml"].filter(Boolean);
     print(`Stack preset ${preset}: wrote ${files.join(" and ")}.`);
@@ -121,6 +129,40 @@ function copyTree(sourceDirectory, destinationDirectory, targetRoot, kept) {
 function isConfigFile(destination, targetRoot) {
   const relative = path.relative(path.join(targetRoot, CONFIG_DIRECTORY), destination);
   return !relative.startsWith("..") && !path.isAbsolute(relative);
+}
+
+/**
+ * Add the project guard to .claude/settings.json, keeping every key the User has and never adding it twice.
+ * Returns a line to print when the file was left alone, else undefined.
+ */
+export function mergeGuardHook(targetRoot) {
+  const file = path.join(targetRoot, CLAUDE_SETTINGS);
+  const kept = `Kept ${CLAUDE_SETTINGS} as it is: it is not a JSON object, so the session guard was not added.`;
+  let settings = {};
+  if (fs.existsSync(file)) {
+    try {
+      settings = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      return kept;
+    }
+    if (settings === null || typeof settings !== "object" || Array.isArray(settings)) return kept;
+  }
+  const hooks = settings.hooks ?? {};
+  const entries = hooks.SessionStart ?? [];
+  if (typeof hooks !== "object" || Array.isArray(hooks) || !Array.isArray(entries)) return kept;
+  if (entries.some(holdsGuard)) return undefined;
+  const merged = { ...settings, hooks: { ...hooks, SessionStart: [...entries, GUARD_ENTRY] } };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  // A temporary file and a rename: a Claude Code that reads mid-install sees the old file or the new one.
+  const temporary = `${file}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(merged, null, 2)}\n`);
+  fs.renameSync(temporary, file);
+  return undefined;
+}
+
+function holdsGuard(entry) {
+  const hooks = entry?.hooks;
+  return Array.isArray(hooks) && hooks.some((hook) => String(hook?.command ?? "").includes("celestia-guard"));
 }
 
 /** Run the Python tool check of Story 1.1, so the tool list and minimums live in one place. */

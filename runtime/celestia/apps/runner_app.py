@@ -25,6 +25,10 @@ from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCas
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.observing import observing_module
+from celestia.modules.observing.observing_controller import ObservingController
+from celestia.modules.observing.usecases.drain_spool_usecase import DrainSpoolUseCase
+from celestia.modules.observing.usecases.record_alert_usecase import RecordAlertUseCase
 from celestia.modules.publishing import publishing_module
 from celestia.modules.publishing.publishing_controller import PublishingController
 from celestia.modules.publishing.usecases.commit_state_usecase import CommitStateUseCase
@@ -42,6 +46,7 @@ from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
 from celestia.shared.api.impl.macos_process_tree_api import MacosProcessTreeApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
+from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
@@ -59,13 +64,18 @@ from celestia.shared.domain.constants.timings import (
 )
 from celestia.shared.domain.entities.config import Config
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.write_journal import WriteJournal
 from celestia.shared.domain.rules.bind_caller import bind_caller
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
-from celestia.shared.files.repositories.file_cli_shim_repository import FileCliShimRepository
+from celestia.shared.files.repositories.file_cli_shim_repository import (
+    HOOK_SHIM,
+    FileCliShimRepository,
+)
+from celestia.shared.files.repositories.file_guard_shim_repository import FileGuardShimRepository
 from celestia.shared.files.repositories.file_session_env_repository import FileSessionEnvRepository
 from celestia.shared.files.repositories.file_settings_repository import FileSettingsRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
@@ -169,9 +179,14 @@ def build_runner(
     # since sessions and tmux do not share the runner's working folder.
     socket = home.socket
     home = FactoryHome(home.root.absolute())
+    uv = shutil.which("uv") or "uv"
+    _install_hook_shims(home, uv)
     # One worker thread runs every controller call, from the socket and from the timers: the stores
     # keep in-memory indexes and are not thread-safe, and a state commit must see no write mid-way.
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="runner-worker")
+    # One journal for every writer: it keeps the noted paths in memory, so a second instance would miss
+    # the commit's clear and its next record would look like a stray.
+    journal = FileWriteJournal(home.write_journal)
     health = JsonHealthProblemRepository(home.health_file)
     registry = JsonRegistryRepository(home.sessions_file)
     sessions = _SessionStores(
@@ -189,7 +204,7 @@ def build_runner(
         health.remove(CONFIG_PROBLEM)
         if any(entry.name.startswith(PUBLISHING_PREFIX) for named in entries.values() for entry in named):
             return
-        publishing = _publishing_controller(home, repo, outside, app_token)
+        publishing = _publishing_controller(home, repo, outside, app_token, journal)
         for timer, named in publishing_module.timer_entries(publishing).items():
             entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
 
@@ -202,17 +217,19 @@ def build_runner(
     _close_problems_of_unregistered_entries(health, entries)
     # One command bus per runner process; every module's handlers are on it.
     bus = CommandBus()
-    for handler in _command_handlers(home, repo, outside, app_token, config_repository, sessions):
+    for handler in _command_handlers(home, repo, outside, app_token, config_repository, sessions, journal):
         bus.register(handler.command_type, handler.execute)
     start_config = _ConfigWithGoodLoadHook(config_repository, config_is_good)
-    control = _control_controller(home, repo, outside, start_config, app_token, bus, health, sessions)
+    control = _control_controller(home, repo, outside, start_config, app_token, bus, health, sessions, uv)
+    observing = _observing_controller(home, journal)
+    _drain_spool(home, observing)
 
     def bind(peer_pid: int) -> Caller:
         return bind_caller(outside.process_tree.ancestors(peer_pid), registry.sessions())
 
     server = RpcServer(
         socket,
-        control_module.rpc_methods(control),
+        {**control_module.rpc_methods(control), **observing_module.rpc_methods(observing)},
         bind,
         executor,
         home.runner_lock,
@@ -244,21 +261,24 @@ def _command_handlers(
     app_token: AppTokenApi,
     config: ConfigRepository,
     sessions: _SessionStores,
+    journal: WriteJournal,
 ) -> list[SyncStagingHandler | LaunchSessionHandler]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     built = {
         SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate),
-        LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions),
+        LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, journal),
     }
     return [built[handler] for handler in [*DELIVERY_COMMAND_HANDLERS, *SESSIONS_COMMAND_HANDLERS]]
 
 
 def _launch_session_handler(
-    home: FactoryHome, outside: OutsideCalls, config: ConfigRepository, sessions: _SessionStores
+    home: FactoryHome,
+    outside: OutsideCalls,
+    config: ConfigRepository,
+    sessions: _SessionStores,
+    journal: WriteJournal,
 ) -> LaunchSessionHandler:
-    records = JsonlRecordRepository(
-        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
-    )
+    records = JsonlRecordRepository(home.factory_root, journal, JsonschemaValidator())
 
     def runtime_sha() -> str:
         """Until the locked deploy exists, sessions run the runtime of `main` as the start fetched it."""
@@ -293,6 +313,7 @@ def _control_controller(
     bus: CommandBus,
     health: JsonHealthProblemRepository,
     sessions: _SessionStores,
+    uv: str,
 ) -> ControlController:
     start = StartFactoryUseCase(
         FileBlueprintRepository(),
@@ -308,24 +329,55 @@ def _control_controller(
         sessions.registry,
         sessions.locks,
         sessions.claude_config,
-        FileCliShimRepository(
-            home.bin, shutil.which("uv") or "uv", RUNTIME / "celestia" / "apps" / "cli_app.py"
-        ),
+        FileCliShimRepository(home.bin, uv, RUNTIME / "celestia" / "apps" / "cli_app.py"),
     )
     return ControlController(start, GetStatusUseCase(health))
 
 
+def _observing_controller(home: FactoryHome, journal: WriteJournal) -> ObservingController:
+    """`hook.alert` and the spool drain; the same record store and journal the commit checks."""
+    records = JsonlRecordRepository(home.factory_root, journal, JsonschemaValidator())
+    record_alert = RecordAlertUseCase(records, home.state_worktree.is_dir)
+    return ObservingController(record_alert, DrainSpoolUseCase(SpoolFileApi(home.spool), record_alert))
+
+
+def _drain_spool(home: FactoryHome, observing: ObservingController) -> None:
+    """Replay the hook reports of the downtime, once the state worktree can take a record.
+
+    A record would create `gate/state/.factory/`, which stops the gate clone of the first loop. A spool
+    that cannot be read is not a reason to refuse to serve.
+    """
+    if not home.state_worktree.is_dir():
+        logger.info("spool kept until %s exists", home.state_worktree)
+        return
+    try:
+        drained = observing.drain_spool()
+    except (FactoryError, OSError) as error:
+        logger.warning("the spool was not drained; the next start retries it: %r", error)
+        return
+    if drained.ids:
+        logger.info("replayed %d hook report(s) from the spool", len(drained.ids))
+
+
+def _install_hook_shims(home: FactoryHome, uv: str) -> None:
+    """`bin/celestia-hook` for the Role hooks, and the project guard shared by every repo."""
+    hook_app = RUNTIME / "celestia" / "apps" / "hook_app.py"
+    try:
+        FileCliShimRepository(home.bin, uv, hook_app, HOOK_SHIM).install()
+        FileGuardShimRepository(home.root.parent / "bin", uv, hook_app).install()
+    except (FactoryError, OSError) as error:
+        logger.warning("the hook shims were not written; the guards stay off: %r", error)
+
+
 def _publishing_controller(
-    home: FactoryHome, repo: GitHubRepo, outside: OutsideCalls, app_token: AppTokenApi
+    home: FactoryHome, repo: GitHubRepo, outside: OutsideCalls, app_token: AppTokenApi, journal: WriteJournal
 ) -> PublishingController:
-    # The stores write under home.factory_root (state worktree/.factory) and note their writes in
-    # home.write_journal, the same journal and worktree the commit checks.
     return PublishingController(
         PrepareStateUseCase(outside.git, app_token, repo, home.gate),
         CommitStateUseCase(
             outside.git,
             app_token,
-            FileWriteJournal(home.write_journal),
+            journal,
             RejectedChangeFileRepository(home.state_worktree),
             home.state_worktree,
         ),

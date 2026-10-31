@@ -25,5 +25,30 @@
     "CLAUDE_CODE_RETRY_WATCHDOG": "1",
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0",
     "GH_CONFIG_DIR": "{{home}}/gh"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{home}}/bin/celestia-hook session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{home}}/bin/celestia-hook pre-tool-use",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
   }
 }

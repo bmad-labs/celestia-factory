@@ -6,7 +6,17 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, test } from "node:test";
 
-import { ITERM_ADVICE, STACK_PRESETS, TREES, askPresetOn, install, runToolCheckWithUv } from "./install.mjs";
+import {
+  GUARD_COMMAND,
+  GUARD_ENTRY,
+  ITERM_ADVICE,
+  STACK_PRESETS,
+  TREES,
+  askPresetOn,
+  install,
+  mergeGuardHook,
+  runToolCheckWithUv,
+} from "./install.mjs";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const CLI = path.join(PACKAGE_ROOT, "installer", "cli.mjs");
@@ -373,5 +383,107 @@ test("should pack the Factory trees and presets but no test files when npm packs
   assert.deepEqual(
     packed.filter((file) => /(^|\/)(test_[^/]*|conftest\.py)$/.test(file)),
     [],
+  );
+});
+
+function guardEntries() {
+  const settings = JSON.parse(read(inTarget(".claude", "settings.json")));
+  return settings.hooks.SessionStart;
+}
+
+test("should add the session guard to .claude/settings.json when the User has no settings file", async () => {
+  // Arrange
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.deepEqual(guardEntries(), [GUARD_ENTRY]);
+  assert.ok(GUARD_COMMAND.includes('"$HOME/.celestia/bin/celestia-guard"'));
+});
+
+test("should keep every key the User has when .claude/settings.json exists", async () => {
+  // Arrange
+  const settingsFile = inTarget(".claude", "settings.json");
+  fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+  const mine = {
+    permissions: { deny: ["Read(./.env)"] },
+    hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "./mine.sh" }] }] },
+  };
+  fs.writeFileSync(settingsFile, JSON.stringify(mine));
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  const settings = JSON.parse(read(settingsFile));
+  assert.equal(exitCode, 0);
+  assert.deepEqual(settings.permissions, mine.permissions);
+  assert.deepEqual(settings.hooks.PreToolUse, mine.hooks.PreToolUse);
+  assert.deepEqual(settings.hooks.SessionStart, [GUARD_ENTRY]);
+});
+
+test("should not add the guard twice when the User installs again", async () => {
+  // Arrange
+  await install(options());
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.deepEqual(guardEntries(), [GUARD_ENTRY]);
+});
+
+test("should keep .claude/settings.json as it is when it is not a JSON object", async () => {
+  // Arrange
+  const settingsFile = inTarget(".claude", "settings.json");
+  fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+  fs.writeFileSync(settingsFile, "{ not json");
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.equal(read(settingsFile), "{ not json");
+  assert.ok(printed.some((line) => line.startsWith("Kept .claude/settings.json as it is")));
+});
+
+test("should keep a SessionStart entry the User has and append the guard after it", async () => {
+  // Arrange
+  const settingsFile = inTarget(".claude", "settings.json");
+  fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+  const mine = { hooks: [{ type: "command", command: "./mine.sh", timeout: 1 }] };
+  fs.writeFileSync(settingsFile, JSON.stringify({ hooks: { SessionStart: [mine] } }));
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.deepEqual(guardEntries(), [mine, GUARD_ENTRY]);
+  assert.ok(!fs.existsSync(`${settingsFile}.tmp`));
+});
+
+test("should create the .claude folder when the guard entry is the first file there", (t) => {
+  // Arrange
+  const targetRoot = fs.mkdtempSync(path.join(os.tmpdir(), "celestia-guard-"));
+  t.after(() => fs.rmSync(targetRoot, { recursive: true, force: true }));
+
+  // Act
+  const kept = mergeGuardHook(targetRoot);
+
+  // Assert
+  assert.equal(kept, undefined);
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(path.join(targetRoot, ".claude", "settings.json"), "utf8")).hooks.SessionStart,
+    [GUARD_ENTRY],
   );
 });

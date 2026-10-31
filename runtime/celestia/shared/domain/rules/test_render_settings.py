@@ -14,6 +14,10 @@ GOOD = {
     "cleanupPeriodDays": 30,
     "permissions": {"defaultMode": "acceptEdits"},
     "env": {"FACTORY_SETTINGS_MARKER": "n-1"},
+    "hooks": {
+        "SessionStart": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook session-start"}]}],
+        "PreToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-tool-use"}]}],
+    },
 }
 
 
@@ -73,6 +77,50 @@ def test_should_name_each_broken_pin_when_a_rendered_file_is_checked(change, exp
     assert result == expected
 
 
+@pytest.mark.parametrize(
+    ("hooks", "expected"),
+    [
+        (
+            None,
+            [
+                "hooks.SessionStart must run a command that names celestia-hook session-start",
+                "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
+            ],
+        ),
+        (
+            {},
+            [
+                "hooks.SessionStart must run a command that names celestia-hook session-start",
+                "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
+            ],
+        ),
+        (
+            {"SessionStart": [{"hooks": [{"type": "command", "command": "/bin/true"}]}]},
+            [
+                "hooks.SessionStart must run a command that names celestia-hook session-start",
+                "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
+            ],
+        ),
+        (
+            {"SessionStart": "celestia-hook session-start"},
+            [
+                "hooks.SessionStart must run a command that names celestia-hook session-start",
+                "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
+            ],
+        ),
+    ],
+)
+def test_should_name_both_guards_when_a_rendered_file_has_no_working_hook(hooks, expected):
+    # Arrange
+    settings = {name: value for name, value in GOOD.items() if name != "hooks"} | {"hooks": hooks}
+
+    # Act
+    result = broken_pins(settings, "n-1")
+
+    # Assert
+    assert result == expected
+
+
 def test_should_read_the_default_mode_when_permissions_hold_one():
     # Arrange
     settings = GOOD
@@ -95,3 +143,39 @@ def test_should_render_the_agent_identity_and_keep_every_pin_when_a_shipped_temp
     # Assert
     assert (result["env"]["FACTORY_AGENT_ID"], result["env"]["FACTORY_ROLE"]) == (str(role), str(role))
     assert broken_pins(result, "n-1") == []
+
+
+@pytest.mark.parametrize("role", SHARED_ROLES)
+def test_should_register_the_two_guards_with_their_timeouts_when_a_shipped_template_is_rendered(role):
+    # Arrange
+    template = (TEMPLATES / f"{role}.json").read_text()
+
+    # Act
+    result = render_settings(template, HOME, "n-1", str(role), str(role))
+
+    # Assert
+    assert result["hooks"] == {
+        "SessionStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{HOME}/bin/celestia-hook session-start",
+                        "timeout": 10,
+                    }
+                ]
+            }
+        ],
+        "PreToolUse": [
+            {
+                "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{HOME}/bin/celestia-hook pre-tool-use",
+                        "timeout": 5,
+                    }
+                ],
+            }
+        ],
+    }

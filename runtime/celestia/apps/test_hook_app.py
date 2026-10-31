@@ -1,0 +1,308 @@
+import inspect
+import io
+import json
+import os
+import socket
+import threading
+from contextlib import contextmanager
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from celestia.apps import hook_app
+from celestia.apps.hook_app import EXIT_USAGE, USAGE, main
+from celestia.shared.api.impl.spool_file_api import SpoolFileApi
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+
+SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+CWD = "/Users/u/.celestia/acme-shop/work/review-lead"
+WRITE = {
+    "session_id": SESSION,
+    "cwd": CWD,
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {"file_path": f"{CWD}/.github/workflows/ci.yml"},
+}
+SESSION_START = {
+    "session_id": SESSION,
+    "cwd": CWD,
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+}
+ENVIRONMENT = {"FACTORY_AGENT_ID": "review-lead", "FACTORY_ROLE": "review-lead"}
+CONFIG = (
+    'budget_usd_per_day = 25\nuser_priorities_path = "docs/priorities.md"\nfactory_wiki_path = "docs/wiki/"\n'
+)
+OK = {"status": "ok", "code": "CF000", "message": "Done", "data": {"recorded": 1}}
+
+
+@contextmanager
+def stub_runner(socket_path: Path, answer=None):
+    """Accepts one call on the home's socket and answers with `result`; records every call."""
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(str(socket_path))
+    listener.listen(1)
+    calls: list[dict] = []
+
+    def serve():
+        connection, _ = listener.accept()
+        with connection:
+            data = b""
+            while b"\n" not in data:
+                chunk = connection.recv(65536)
+                if not chunk:
+                    return
+                data += chunk
+            calls.append(json.loads(data.split(b"\n")[0]))
+            reply = answer if answer is not None else OK
+            connection.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "result": reply}) + "\n").encode())
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield calls
+    finally:
+        thread.join(5)
+        listener.close()
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    """A Factory home with this Role's registry entry, and a config folder that names the two guard paths.
+
+    The home is relative to the test's folder: macOS caps a socket path at 104 bytes.
+    """
+    monkeypatch.chdir(tmp_path)
+    root = Path("h")
+    (root / "registry").mkdir(parents=True)
+    Path("config").mkdir()
+    Path("config/factory.toml").write_text(CONFIG, encoding="utf-8")
+    JsonRegistryRepository(root / "registry" / "sessions.json").save(
+        make_session("review-lead", Role.REVIEW_LEAD, SESSION, os.getpid(), marker="n-1")
+    )
+    return root
+
+
+@contextmanager
+def _runner(socket_path: Path, answer, enabled: bool):
+    if not enabled:
+        yield []
+        return
+    with stub_runner(socket_path, answer) as calls:
+        yield calls
+
+
+def _main(event, hook_input, home, environment=None, answer=None, with_runner=True):
+    """One hook process with a fake runner on its socket; returns the exit code, the stdout, the calls."""
+    sink = io.StringIO()
+    with _runner(home / "registry" / "runner.sock", answer, with_runner) as calls:
+        exit_code = main(
+            [event],
+            {"FACTORY_HOME": str(home), **ENVIRONMENT, **(environment or {})},
+            io.StringIO(json.dumps(hook_input)),
+            sink,
+            config_directory=home.parent / "config",
+        )
+    return exit_code, sink.getvalue(), calls
+
+
+def test_should_deny_a_protected_write_and_report_it_when_the_role_may_not_write_it(home):
+    # Arrange
+    event = "pre-tool-use"
+
+    # Act
+    exit_code, stdout, calls = _main(event, WRITE, home)
+
+    # Assert
+    answer = json.loads(stdout)
+    assert exit_code == 0
+    assert answer["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert answer["hookSpecificOutput"]["permissionDecisionReason"].startswith("CF202 ")
+    [(call)] = calls
+    assert (call["method"], call["params"]["rule"]) == ("hook.alert", "protected-path")
+
+
+def test_should_write_nothing_and_report_nothing_when_the_write_stays_out_of_protected_paths(home):
+    # Arrange
+    hook_input = {**WRITE, "tool_input": {"file_path": f"{CWD}/src/auth/lock.py"}}
+
+    # Act
+    exit_code, stdout, calls = _main("pre-tool-use", hook_input, home, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout, calls) == (0, "", [])
+
+
+def test_should_keep_the_deny_answer_and_spool_the_alert_when_the_runner_is_down(home):
+    # Arrange
+    sink = io.StringIO()
+
+    # Act
+    exit_code = main(
+        ["pre-tool-use"],
+        {"FACTORY_HOME": str(home), **ENVIRONMENT},
+        io.StringIO(json.dumps(WRITE)),
+        sink,
+        config_directory=home.parent / "config",
+    )
+    reports = SpoolFileApi(home / "spool" / "hooks.jsonl").drain()
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(sink.getvalue())["hookSpecificOutput"]["permissionDecision"] == "deny"
+    [(report)] = reports
+    assert (report["method"], report["params"]["rule"]) == ("hook.alert", "protected-path")
+    assert not FactoryHome(home).factory_root.exists()
+
+
+def test_should_end_a_session_without_a_marker_when_session_start_runs(home):
+    # Arrange
+    environment = {"FACTORY_SETTINGS_MARKER": ""}
+
+    # Act
+    exit_code, stdout, _ = _main("session-start", SESSION_START, home, environment, with_runner=False)
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(stdout) == {
+        "continue": False,
+        "stopReason": "CF207 This process is not inside a session the Factory runner started",
+    }
+
+
+def test_should_write_nothing_when_the_marker_matches_the_registry(home):
+    # Arrange
+    environment = {"FACTORY_SETTINGS_MARKER": "n-1"}
+
+    # Act
+    exit_code, stdout, _ = _main("session-start", SESSION_START, home, environment, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")
+
+
+def test_should_deny_when_the_launch_environment_has_no_factory_home(home):
+    # Arrange
+    environment = {"FACTORY_HOME": ""}
+
+    # Act
+    exit_code, stdout, calls = _main("pre-tool-use", WRITE, home, environment, with_runner=False)
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert calls == []
+
+
+def test_should_allow_a_session_outside_a_factory_worktree_when_the_project_guard_runs(home, tmp_path):
+    # Arrange
+    hook_input = {**SESSION_START, "cwd": str(tmp_path)}
+    sink = io.StringIO()
+
+    # Act
+    exit_code = main(
+        ["guard-session-start"],
+        {"FACTORY_HOME": "", **ENVIRONMENT, "FACTORY_SETTINGS_MARKER": ""},
+        io.StringIO(json.dumps(hook_input)),
+        sink,
+    )
+
+    # Assert
+    assert (exit_code, sink.getvalue()) == (0, "")
+
+
+def test_should_end_a_factory_worktree_session_without_a_marker_when_the_project_guard_runs(
+    home, tmp_path, monkeypatch
+):
+    # Arrange
+    celestia_root = tmp_path / ".celestia"
+    cwd = str(celestia_root / "acme-shop" / "work" / "po")
+    assert hook_app.CELESTIA_ROOT == Path.home() / ".celestia"
+    monkeypatch.setattr(hook_app, "CELESTIA_ROOT", celestia_root)
+    sink = io.StringIO()
+
+    # Act
+    exit_code = main(
+        ["guard-session-start"],
+        {},
+        io.StringIO(json.dumps({**SESSION_START, "cwd": cwd})),
+        sink,
+    )
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(sink.getvalue())["continue"] is False
+
+
+def test_should_print_the_usage_and_exit_1_when_the_event_is_unknown(capsys):
+    # Arrange
+    target = main
+
+    # Act
+    exit_code = target(["explode"], {}, io.StringIO("{}"), io.StringIO())
+
+    # Assert
+    assert exit_code == EXIT_USAGE
+    assert capsys.readouterr().err.strip() == USAGE
+
+
+def test_should_read_the_config_from_the_folder_the_runner_loads_when_no_folder_is_passed():
+    # Arrange
+    target = main
+
+    # Act
+    default = inspect.signature(target).parameters["config_directory"].default
+
+    # Assert
+    assert default == hook_app.RUNTIME / "config"
+
+
+def test_should_wait_two_seconds_for_the_runner_when_a_hook_reports_an_alert(home, monkeypatch):
+    # Arrange
+    recorded = {}
+
+    class RecordingRunner:
+        def __init__(self, socket_path, answer_timeout=None):
+            recorded["socket"] = socket_path
+            recorded["answer_timeout"] = answer_timeout
+
+        def call(self, method, params):
+            recorded["method"] = method
+            return {"status": "ok", "code": "CF000"}
+
+    monkeypatch.setattr(hook_app, "RunnerRpcApi", RecordingRunner)
+
+    # Act
+    exit_code, stdout, _ = _main("pre-tool-use", WRITE, home, with_runner=False)
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert recorded["answer_timeout"] == timedelta(seconds=2)
+    assert recorded["socket"] == home / "registry" / "runner.sock"
+    assert recorded["method"] == "hook.alert"
+
+
+def test_should_answer_the_session_refusal_when_the_input_has_no_session_id(home):
+    # Arrange
+    sink = io.StringIO()
+
+    # Act
+    exit_code = main(
+        ["session-start"],
+        {"FACTORY_HOME": str(home), **ENVIRONMENT, "FACTORY_SETTINGS_MARKER": "n-1"},
+        io.StringIO("{}"),
+        sink,
+        config_directory=home.parent / "config",
+    )
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(sink.getvalue()) == {
+        "continue": False,
+        "stopReason": "CF207 This process is not inside a session the Factory runner started",
+    }
