@@ -39,6 +39,12 @@ from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUs
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.memory import memory_module
+from celestia.modules.memory.memory_controller import MemoryController
+from celestia.modules.memory.usecases.add_diary_entry_usecase import AddDiaryEntryUseCase
+from celestia.modules.memory.usecases.add_memory_usecase import AddMemoryUseCase
+from celestia.modules.memory.usecases.list_memory_usecase import ListMemoryUseCase
+from celestia.modules.memory.usecases.retire_memory_usecase import RetireMemoryUseCase
 from celestia.modules.metering import metering_module
 from celestia.modules.metering.metering_controller import MeteringController
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import HandleRateLimitUseCase
@@ -394,6 +400,12 @@ def build_runner(
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     observing = _observing_controller(home, journal)
     talk = TalkController(ReadInboxUseCase(records))
+    memory = MemoryController(
+        AddDiaryEntryUseCase(records),
+        AddMemoryUseCase(records),
+        ListMemoryUseCase(records),
+        RetireMemoryUseCase(records, home.factory_root),
+    )
     reading = ReadingController(
         TailRecordsUseCase(records),
         SearchRecordsUseCase(records),
@@ -410,6 +422,7 @@ def build_runner(
             **control_module.rpc_methods(control),
             **observing_module.rpc_methods(observing),
             **reading_module.rpc_methods(reading),
+            **memory_module.rpc_methods(memory),
             **talk_module.rpc_methods(talk),
             **sessions_module.rpc_methods(sessions_controller),
             **metering_module.rpc_methods(metering),

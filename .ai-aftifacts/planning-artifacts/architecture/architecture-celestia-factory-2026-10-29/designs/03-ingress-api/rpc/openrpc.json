@@ -184,6 +184,76 @@
       }
     },
     {
+      "name": "agent.memory.list",
+      "summary": "List your active Agent Memory: the notes you added that no later note retired.",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "$ref": "#/components/schemas/uuid7"
+                      },
+                      "topic": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "$ref": "#/components/schemas/text"
+                      },
+                      "time": {
+                        "$ref": "#/components/schemas/date"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "topic",
+                      "text",
+                      "time"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "entries"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "agent.memory.retire",
       "summary": "Retire one of your own memory notes that no longer holds.",
       "paramStructure": "by-name",

@@ -1,0 +1,1 @@
+{"id":"01a1945a-cfe2-719c-aaab-784e7e767d9a","time":"2026-10-31T23:45:41.858Z","agent":"lab-1-dev","kind":"memory.added","request_id":"lab-1-dev:memory:0001","topic":"test database","text":"Use a fresh database name per run, or the lock counter from the last run leaks in."}

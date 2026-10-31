@@ -87,6 +87,20 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
     },
     {
+        "command": "celestia memory list",
+        "method": "agent.memory.list",
+        "description": "List your active Agent Memory: the notes you added that no later note retired.",
+        "roles": (
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
+        ),
+        "schema": (
+            {'type': 'object', 'properties': {}, 'required': [], 'additionalProperties': False}
+        ),
+        "errors": (
+            ("CF104", "Request id reused"),
+        ),
+    },
+    {
         "command": "celestia memory retire",
         "method": "agent.memory.retire",
         "description": "Retire one of your own memory notes that no longer holds.",

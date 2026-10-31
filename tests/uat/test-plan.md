@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1, 2.3) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1, 2.2, 2.3) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -56,6 +56,7 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 1.18 (pin, `install-check`, smoke test, `CF606` gate) | YES: the real npm install, the real `celestia` CLI, the real `build_runner` with a real socket, and real Claude Code 2.1.308 sessions in a scratch home | YES: the binary at the Factory path, the `install-check` lines, the response object of `celestia smoke-test` with its evidence file, the runner's answer and `registry/health.json` | PASS 2026-11-01 (1.18) |
 | 2.1 (help, `CF201`, input and holdout refusals, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session, and the Role skill files | YES: the printed help, the response objects, the exit codes and the command lists read back from `_api.json` | PASS 2026-11-01 (2.1) |
 | 2.3 (record reads, paging, archive, refusals) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session, and a seeded `.factory/` tree | YES: the response objects, the record order, the page size, the exit codes, and the seeded files read back | PASS 2026-11-01 (2.3) |
+| 2.2 (Diary, Memory, `memory list`, Lab folder, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session; the long Memory is seeded, because 200 `memory add` calls would take minutes | YES: the response objects, the appended lines read back, the file paths, the entry order, the capped page | PASS 2026-11-01 (2.2) |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -183,6 +184,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.3-02 | A page over 25,000 tokens stops early and says so | High | PASS | `TC-2.3-02-page-stops-at-the-cap.md` |
 | TC-2.3-03 | `records show` answers one record by id and one snapshot file whole | Critical | PASS | `TC-2.3-03-show-one-record-or-snapshot.md` |
 | TC-2.3-04 | A name that names no file is `CF102`, a bad name is `CF101`, a holdout is `CF103` | High | PASS | `TC-2.3-04-refusals-cf102-cf101-cf103.md` |
+| TC-2.2-01 | `diary add` appends one `diary.*` record, and a decision needs a reason | Critical | PASS | `TC-2.2-01-diary-add-appends-one-record.md` |
+| TC-2.2-02 | `memory add` and `memory retire` append; retiring never deletes | Critical | PASS | `TC-2.2-02-memory-add-and-retire-append.md` |
+| TC-2.2-03 | `memory list` answers the active Memory, newest first, capped | Critical | PASS | `TC-2.2-03-memory-list-active-and-capped.md` |
+| TC-2.2-04 | A Lab Agent keeps its Diary and Memory in its Lab's folder | High | PASS | `TC-2.2-04-lab-agent-keeps-its-own-folder.md` |
+| TC-2.2-05 | Every Role skill reads the Agent Memory third at boot | High | PASS | `TC-2.2-05-role-skills-read-memory-at-boot.md` |
 
 ## 6. Test Data
 
@@ -249,5 +255,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 - The 2.3 cases reuse the 2.1 scratch-home pattern: the runner started directly on
   `/tmp/cfuat-23/home`, a case registers its own `po` session with `$RUN_DIR/write-session.py`, and
   `$RUN_DIR/seed-records.py` writes the `.factory/` lines the write commands of Stories 2.2–2.4 will
-  write, because no `celestia` command writes a Diary, a Help Request or a Handover Note yet. The 2.3
-  run's evidence lives in `tests/uat/run/2026-11-01-09/` with its `summary.md`.
+  write, because no `celestia` command wrote a Diary, a Help Request or a Handover Note when that run was
+  made. The 2.3 run's evidence lives in `tests/uat/run/2026-11-01-09/` with its `summary.md`.
+- The 2.2 cases reuse that pattern on `/tmp/cfuat-22/home`: each case registers its own shell, `po` or
+  `lab-1-dev`, and the write commands are the real ones. TC-2.2-03 seeds 200 Operations Director notes with
+  `$RUN_DIR/seed-long-memory.py` instead of 200 `memory add` calls, so the case stays under a minute; the
+  file it writes is the line `memory add` writes. The 2.2 run's evidence lives in
+  `tests/uat/run/2026-11-01-10/` with its `summary.md`.
