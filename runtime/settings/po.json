@@ -38,6 +38,17 @@
         ]
       }
     ],
+    "CwdChanged": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{home}}/bin/celestia-hook cwd-changed",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
@@ -46,6 +57,18 @@
             "type": "command",
             "command": "{{home}}/bin/celestia-hook pre-tool-use",
             "timeout": 5
+          }
+        ]
+      }
+    ],
+    "FileChanged": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{home}}/bin/celestia-hook file-changed",
+            "asyncRewake": true,
+            "timeout": 30
           }
         ]
       }

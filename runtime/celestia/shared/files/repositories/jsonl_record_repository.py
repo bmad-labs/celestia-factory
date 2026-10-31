@@ -106,6 +106,9 @@ class JsonlRecordRepository:
     def find_by_request_id(self, path: str, request_id: str) -> Record | None:
         return self._index(relative_path(path, LOG_SUFFIX)).get(request_id)
 
+    def records(self, path: str) -> list[Record]:
+        return self._read_all(relative_path(path, LOG_SUFFIX))
+
     def _validate(self, record: Record) -> None:
         if record.kind not in RECORD_KINDS:
             raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} is not a known record kind")

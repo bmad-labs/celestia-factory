@@ -21,3 +21,5 @@ class Session:
     status: SessionStatus
     compactions: int
     compactions_unplanned: int
+    # Saved by the `SessionStart` report; None until then, and after a resume until the new report.
+    messaging_socket: str | None = None

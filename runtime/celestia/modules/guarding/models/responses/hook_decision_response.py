@@ -35,3 +35,13 @@ class HookDecisionResponse:
     def stopped(cls, error_code: ErrorCode) -> HookDecisionResponse:
         """End one `SessionStart` session, with the code the User reads."""
         return cls(0, {"continue": False, "stopReason": f"{error_code.code} {error_code.message}"})
+
+    @classmethod
+    def watching(cls, event: str, path: str) -> HookDecisionResponse:
+        """Register the one path whose change wakes the session (AD-12 step 2)."""
+        return cls(0, {"hookSpecificOutput": {"hookEventName": event, "watchPaths": [path]}})
+
+    @classmethod
+    def bell(cls, line: str) -> HookDecisionResponse:
+        """Ring the doorbell: exit 2 with the line on stderr, and no JSON (05 hooks.md)."""
+        return cls(2, None, line)

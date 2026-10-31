@@ -19,6 +19,8 @@ from pathlib import Path
 RUNTIME = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RUNTIME))
 
+from celestia.modules.clocks import clocks_module
+from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxesUseCase
 from celestia.modules.control import control_module
 from celestia.modules.control.control_controller import ControlController
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
@@ -37,9 +39,17 @@ from celestia.modules.publishing.usecases.renew_app_token_usecase import RenewAp
 from celestia.modules.sessions import sessions_module
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
 from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
+from celestia.modules.sessions.commands.handlers.wake_agent_handler import WakeAgentHandler
+from celestia.modules.sessions.sessions_controller import SessionsController
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RefreshSessionStatusUseCase,
 )
+from celestia.modules.sessions.usecases.register_session_start_usecase import (
+    RegisterSessionStartUseCase,
+)
+from celestia.modules.talk import talk_module
+from celestia.modules.talk.talk_controller import TalkController
+from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
 from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
 from celestia.shared.api.impl.flock_session_lock_api import FlockSessionLockApi
@@ -52,6 +62,7 @@ from celestia.shared.api.impl.macos_process_tree_api import MacosProcessTreeApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
+from celestia.shared.api.impl.unix_socket_messaging_api import UnixSocketMessagingApi
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
@@ -80,12 +91,14 @@ from celestia.shared.files.repositories.file_cli_shim_repository import (
     HOOK_SHIM,
     FileCliShimRepository,
 )
+from celestia.shared.files.repositories.file_doorbell import FileDoorbell
 from celestia.shared.files.repositories.file_guard_shim_repository import FileGuardShimRepository
 from celestia.shared.files.repositories.file_session_env_repository import FileSessionEnvRepository
 from celestia.shared.files.repositories.file_settings_repository import FileSettingsRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.rejected_change_file_repository import RejectedChangeFileRepository
 from celestia.shared.transports.rpc.rpc_server import RpcServer, RunnerAlreadyRunningError
@@ -194,6 +207,8 @@ def build_runner(
     journal = FileWriteJournal(home.write_journal)
     # The request-id index lives in memory, so the launch handler and the tick share one store (D20).
     records = JsonlRecordRepository(home.factory_root, journal, JsonschemaValidator())
+    # One snapshot store for every `.factory/` snapshot, so a wake reads `control.json` when it exists.
+    snapshots = JsonSnapshotRepository(home.factory_root, journal)
     health = JsonHealthProblemRepository(home.health_file)
     registry = JsonRegistryRepository(home.sessions_file)
     sessions = _SessionStores(
@@ -223,7 +238,10 @@ def build_runner(
         health.add(CONFIG_PROBLEM, error.message, datetime.now(UTC))
     # One command bus per runner process; every module's handlers are on it.
     bus = CommandBus()
-    for handler in _command_handlers(home, repo, outside, app_token, config_repository, sessions, records):
+    handlers = _command_handlers(
+        home, repo, outside, app_token, config_repository, sessions, records, snapshots
+    )
+    for handler in handlers:
         bus.register(handler.command_type, handler.execute)
     # Sessions are followed from the first tick even with a bad config: that has its own `config` problem,
     # and the tick then keeps every status.
@@ -238,12 +256,18 @@ def build_runner(
         health,
         home,
     )
-    for timer, named in sessions_module.timer_entries(refresh_status).items():
+    sessions_controller = SessionsController(RegisterSessionStartUseCase(sessions.registry), refresh_status)
+    for timer, named in sessions_module.timer_entries(sessions_controller).items():
+        entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
+    # The re-wake reads the statuses the refresh just saved, so it runs after it on the same tick.
+    rewake = RewakeInboxesUseCase(sessions.registry, records, bus)
+    for timer, named in clocks_module.timer_entries(rewake).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     _close_problems_of_unregistered_entries(health, entries)
     start_config = _ConfigWithGoodLoadHook(config_repository, config_is_good)
     control = _control_controller(home, repo, outside, start_config, app_token, bus, health, sessions, uv)
     observing = _observing_controller(home, journal)
+    talk = TalkController(ReadInboxUseCase(records))
     _drain_spool(home, observing)
 
     def bind(peer_pid: int) -> Caller:
@@ -251,7 +275,12 @@ def build_runner(
 
     server = RpcServer(
         socket,
-        {**control_module.rpc_methods(control), **observing_module.rpc_methods(observing)},
+        {
+            **control_module.rpc_methods(control),
+            **observing_module.rpc_methods(observing),
+            **talk_module.rpc_methods(talk),
+            **sessions_module.rpc_methods(sessions_controller),
+        },
         bind,
         executor,
         home.runner_lock,
@@ -284,11 +313,22 @@ def _command_handlers(
     config: ConfigRepository,
     sessions: _SessionStores,
     records: RecordRepository,
-) -> list[SyncStagingHandler | LaunchSessionHandler]:
+    snapshots: JsonSnapshotRepository,
+) -> list[SyncStagingHandler | LaunchSessionHandler | WakeAgentHandler]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     built = {
         SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate),
         LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, records),
+        WakeAgentHandler: WakeAgentHandler(
+            config,
+            outside.claude,
+            outside.tmux,
+            sessions.registry,
+            records,
+            snapshots,
+            UnixSocketMessagingApi(),
+            FileDoorbell(home.doorbells),
+        ),
     }
     return [built[handler] for handler in [*DELIVERY_COMMAND_HANDLERS, *SESSIONS_COMMAND_HANDLERS]]
 

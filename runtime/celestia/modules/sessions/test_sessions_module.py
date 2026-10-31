@@ -1,25 +1,49 @@
-from celestia.modules.sessions.models.requests.refresh_sessions_request import RefreshSessionsRequest
-from celestia.modules.sessions.sessions_module import timer_entries
+from celestia.modules.sessions.sessions_controller import SessionsController
+from celestia.modules.sessions.sessions_module import rpc_methods, timer_entries
 
 
-class FakeUseCase:
-    """Records each request; a tick entry calls `execute` with no field."""
-
+class FakeRegisterStart:
     def __init__(self):
         self.requests = []
 
     def execute(self, request):
         self.requests.append(request)
+        return "start"
+
+
+class FakeRefresh:
+    """Records each `tick`; the controller calls it with no field."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def execute(self, request):
+        self.calls += 1
         return "tick"
+
+
+def _controller():
+    register, refresh = FakeRegisterStart(), FakeRefresh()
+    return SessionsController(register, refresh), register, refresh
+
+
+def test_should_hold_the_session_start_method_when_the_module_is_read():
+    # Arrange
+    controller, _, _ = _controller()
+
+    # Act
+    methods = rpc_methods(controller)
+
+    # Assert
+    assert list(methods) == ["hook.session-start"]
 
 
 def test_should_hold_one_named_tick_entry_that_runs_the_refresh_when_the_module_is_read():
     # Arrange
-    use_case = FakeUseCase()
-    target = timer_entries
+    controller, _, _ = _controller()
 
     # Act
-    entries = target(use_case)
+    entries = timer_entries(controller)
 
     # Assert
     assert list(entries) == ["tick"]
@@ -28,12 +52,12 @@ def test_should_hold_one_named_tick_entry_that_runs_the_refresh_when_the_module_
 
 def test_should_refresh_every_session_when_the_tick_entry_runs():
     # Arrange
-    use_case = FakeUseCase()
-    [run] = timer_entries(use_case)["tick"].values()
+    controller, _, refresh = _controller()
+    [run] = timer_entries(controller)["tick"].values()
 
     # Act
     result = run()
 
     # Assert
     assert result == "tick"
-    assert use_case.requests == [RefreshSessionsRequest()]
+    assert refresh.calls == 1

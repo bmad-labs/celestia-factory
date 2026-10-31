@@ -105,3 +105,43 @@ def test_should_replace_the_agent_entry_and_keep_the_others_as_they_are_when_a_s
     document = json.loads(sessions_file.read_text())
     assert document["sessions"] == [other, {**ENTRY, "pid": 50000, "status": "starting"}]
     assert target.sessions() == [resumed]
+
+
+def test_should_keep_the_messaging_socket_key_absent_when_a_session_has_none(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "sessions.json"
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+
+    # Act
+    target.save(SESSION)
+
+    # Assert
+    assert "messaging_socket" not in json.loads(sessions_file.read_text())["sessions"][0]
+    assert target.sessions()[0].messaging_socket is None
+
+
+def test_should_keep_the_messaging_socket_when_a_session_is_saved_and_read_again(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "sessions.json"
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+    reported = replace(SESSION, messaging_socket="/private/tmp/claude-501/msg-48211.sock")
+
+    # Act
+    target.save(reported)
+
+    # Assert
+    stored = json.loads(sessions_file.read_text())["sessions"][0]
+    assert stored["messaging_socket"] == "/private/tmp/claude-501/msg-48211.sock"
+    assert target.sessions() == [reported]
+
+
+def test_should_load_an_entry_that_has_no_messaging_socket_key(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "sessions.json"
+    sessions_file.write_text(json.dumps({"sessions": [ENTRY]}))
+
+    # Act
+    [session] = JsonRegistryRepository(sessions_file).sessions()
+
+    # Assert
+    assert session.messaging_socket is None

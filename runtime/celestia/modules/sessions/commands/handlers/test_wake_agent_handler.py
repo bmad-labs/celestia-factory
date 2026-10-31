@@ -1,0 +1,571 @@
+import json
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from celestia.modules.sessions.commands.handlers.wake_agent_handler import (
+    BELL,
+    KEYS,
+    SOCKET,
+    WakeAgentHandler,
+)
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeRegistry, FakeTmux
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.doorbell import line
+from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.types.agent_status import AgentStatus
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+SOCKET_PATH = "/private/tmp/claude-501/msg-48211.sock"
+REFUSED_SOCKET = FactoryError(ErrorCode.UNKNOWN, "the inbox socket did not take the wake")
+NO_BELL = FactoryError(ErrorCode.UNKNOWN, "the bell folder is not writable")
+ITEM = {
+    "to": "po",
+    "item": "help",
+    "ref": "0199a6f0-0100-7000-8000-000000000100",
+    "summary": "The Delivery Manager asks about the board.",
+}
+
+
+class Clock:
+    """The handler's `now`: a test moves it to the next tick without waiting."""
+
+    def __init__(self, at=NOW):
+        self.at = at
+
+    def __call__(self):
+        return self.at
+
+    def advance(self, seconds):
+        self.at += timedelta(seconds=seconds)
+
+
+class FakeConfig:
+    class Factory:
+        claude_code_version = "2.1.308"
+
+    factory = Factory()
+    error = None
+
+    def load(self):
+        if self.error is not None:
+            raise self.error
+        return self
+
+
+class FakeAgents:
+    """Answers one status per call, the last one repeating; `before` lists other live Agents."""
+
+    def __init__(self, *statuses, pid=1001, before=()):
+        self.statuses = list(statuses) or [None]
+        self.pid = pid
+        self.before = list(before)
+        self.calls = 0
+        self.error = None
+
+    def agents(self, pin):
+        if self.error is not None:
+            raise self.error
+        status = self.statuses[min(self.calls, len(self.statuses) - 1)]
+        self.calls += 1
+        own = [] if status is None else [AgentStatus(SESSION, "Nahida", self.pid, status)]
+        return [*self.before, *own]
+
+
+class FakeMessaging:
+    def __init__(self, error=None):
+        self.error = error
+        self.lines = []
+
+    def send_line(self, socket_path, line):
+        if self.error is not None:
+            raise self.error
+        self.lines.append((socket_path, line))
+
+
+class FakeDoorbell:
+    def __init__(self, error=None):
+        self.error = error
+        self.rung = []
+
+    def ring(self, agent_id, line):
+        if self.error is not None:
+            raise self.error
+        self.rung.append((agent_id, line))
+
+    def last_line(self, agent_id):
+        return None
+
+
+class FakeSnapshots:
+    def __init__(self, document=None, error=None):
+        self.document = document
+        self.error = error
+
+    def read(self, name):
+        if self.error is not None:
+            raise self.error
+        return self.document
+
+    def replace(self, name, document):
+        self.document = document
+
+
+class UnreadableTmux(FakeTmux):
+    """The tmux server refuses the reads the keys gate makes."""
+
+    def last_client_activity(self):
+        raise FactoryError(ErrorCode.UNKNOWN, "tmux list-clients failed: error connecting")
+
+
+def _records(kinds=("help",)):
+    records = FakeRecords()
+    for number, kind in enumerate(kinds):
+        records.append(
+            inbox_log("po"),
+            Record.create(
+                "architect", "inbox.item", f"architect:inbox:item-{number}", {**ITEM, "item": kind}, NOW
+            ),
+        )
+    return records
+
+
+def _ack(records, *items):
+    records.append(
+        inbox_log("po"),
+        Record.create(
+            "po",
+            "inbox.acked",
+            f"po:inbox-ack:{items[0].id}:{len(items)}",
+            {"items": [item.id for item in items]},
+            NOW,
+        ),
+    )
+
+
+def _handler(
+    agents=None,
+    messaging=None,
+    doorbell=None,
+    tmux=None,
+    records=None,
+    control=None,
+    snapshots=None,
+    config=None,
+    socket: bool = True,
+    sessions=None,
+    clock=None,
+):
+    entry = make_session(
+        "po",
+        Role.PO,
+        SESSION,
+        1001,
+        display_name="Nahida",
+        window_id="@7",
+        status=SessionStatus.IDLE,
+        messaging_socket=SOCKET_PATH if socket else None,
+    )
+    return WakeAgentHandler(
+        config or FakeConfig(),
+        agents or FakeAgents("idle"),
+        tmux or FakeTmux(),
+        FakeRegistry([entry] if sessions is None else sessions),
+        records or _records(),
+        snapshots or FakeSnapshots(control),
+        messaging or FakeMessaging(),
+        doorbell or FakeDoorbell(),
+        now=clock or Clock(),
+    )
+
+
+def test_should_send_one_socket_line_and_no_bell_or_key_when_the_socket_works():
+    # Arrange
+    messaging, doorbell, tmux = FakeMessaging(), FakeDoorbell(), FakeTmux()
+    target = _handler(messaging=messaging, doorbell=doorbell, tmux=tmux)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (result.wake_id, result.step) == ("w-1", SOCKET)
+    [(path, body)] = messaging.lines
+    assert path == SOCKET_PATH
+    assert json.loads(body) == {
+        "type": "user",
+        "message": {"role": "user", "content": line("w-1")},
+    }
+    assert (doorbell.rung, tmux.keys) == ([], [])
+
+
+def test_should_send_nothing_inside_the_window_and_ring_the_next_rung_after_it():
+    # Arrange
+    clock = Clock()
+    messaging, doorbell = FakeMessaging(), FakeDoorbell()
+    target = _handler(messaging=messaging, doorbell=doorbell, clock=clock)
+
+    # Act
+    first = target.execute(WakeAgentCommand("po"))
+    inside = target.execute(WakeAgentCommand("po"))
+    clock.advance(5)
+    still_inside = target.execute(WakeAgentCommand("po"))
+    clock.advance(6)
+    after = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (first.step, inside.step, still_inside.step, after.step) == (SOCKET, None, None, BELL)
+    assert len(messaging.lines) == 1
+    assert doorbell.rung == [("po", line("w-1"))]
+    assert {first.wake_id, inside.wake_id, still_inside.wake_id, after.wake_id} == {"w-1"}
+
+
+def test_should_ring_the_bell_and_send_no_key_when_the_socket_refuses():
+    # Arrange
+    doorbell, tmux = FakeDoorbell(), FakeTmux()
+    target = _handler(messaging=FakeMessaging(REFUSED_SOCKET), doorbell=doorbell, tmux=tmux)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (result.wake_id, result.step) == ("w-1", BELL)
+    assert doorbell.rung == [("po", line("w-1"))]
+    assert tmux.keys == []
+
+
+def test_should_type_the_doorbell_when_the_socket_and_the_bell_cannot_be_sent():
+    # Arrange
+    tmux = FakeTmux()
+    target = _handler(messaging=FakeMessaging(REFUSED_SOCKET), doorbell=FakeDoorbell(NO_BELL), tmux=tmux)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (result.wake_id, result.step) == ("w-1", KEYS)
+    assert tmux.keys == [("@7", line("w-1"))]
+
+
+def test_should_type_the_keys_only_after_the_bell_stayed_unproven():
+    # Arrange
+    clock = Clock()
+    doorbell, tmux = FakeDoorbell(), FakeTmux()
+    target = _handler(socket=False, doorbell=doorbell, tmux=tmux, clock=clock)
+
+    # Act
+    bell = target.execute(WakeAgentCommand("po"))
+    clock.advance(11)
+    keys = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (bell.step, keys.step) == (BELL, KEYS)
+    assert (bell.wake_id, keys.wake_id) == ("w-1", "w-1")
+    assert tmux.keys == [("@7", line("w-1"))]
+
+
+@pytest.mark.parametrize("case", ["recent-key", "scroll-mode", "draft", "unreadable-pane"])
+def test_should_type_nothing_when_the_quiet_guard_blocks_the_keys(case):
+    # Arrange
+    clock = Clock()
+    doorbell = FakeDoorbell()
+    tmux = FakeTmux(
+        activity=NOW - timedelta(seconds=30) if case == "recent-key" else None,
+        mode=case == "scroll-mode",
+        prompt={"draft": "❯ half a question", "unreadable-pane": "no prompt here"}.get(case, "❯ "),
+    )
+    target = _handler(socket=False, doorbell=doorbell, tmux=tmux, clock=clock)
+
+    # Act
+    first = target.execute(WakeAgentCommand("po"))
+    clock.advance(11)
+    second = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (first.step, second.step) == (BELL, None)
+    assert doorbell.rung == [("po", line("w-1"))]
+    assert tmux.keys == []
+
+
+def test_should_type_nothing_when_the_agent_is_held():
+    # Arrange
+    tmux = FakeTmux()
+    control = {"paused": False, "holds": ["po"], "updated_at": "2026-11-02T09:00:00Z"}
+    target = _handler(socket=False, doorbell=FakeDoorbell(NO_BELL), tmux=tmux, control=control)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert result.step is None
+    assert tmux.keys == []
+
+
+def test_should_let_the_keys_go_when_the_last_human_key_was_five_minutes_ago():
+    # Arrange
+    tmux = FakeTmux(activity=NOW - timedelta(minutes=5))
+    target = _handler(socket=False, doorbell=FakeDoorbell(NO_BELL), tmux=tmux)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert result.step == KEYS
+    assert tmux.keys == [("@7", line("w-1"))]
+
+
+@pytest.mark.parametrize("status", ["busy", "waiting", "blocked", None])
+def test_should_send_nothing_when_the_agent_is_not_idle(status):
+    # Arrange
+    messaging, doorbell, tmux = FakeMessaging(), FakeDoorbell(), FakeTmux()
+    target = _handler(agents=FakeAgents(status), messaging=messaging, doorbell=doorbell, tmux=tmux)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (result.wake_id, result.step) == (None, None)
+    assert (messaging.lines, doorbell.rung, tmux.keys) == ([], [], [])
+
+
+def test_should_send_nothing_when_the_agent_list_fails():
+    # Arrange
+    agents = FakeAgents("idle")
+    agents.error = FactoryError(ErrorCode.UNKNOWN, "claude agents broke")
+    messaging, doorbell = FakeMessaging(), FakeDoorbell()
+    target = _handler(agents=agents, messaging=messaging, doorbell=doorbell)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert result.step is None
+    assert (messaging.lines, doorbell.rung) == ([], [])
+
+
+def test_should_send_nothing_when_the_config_pin_does_not_load():
+    # Arrange
+    config = FakeConfig()
+    config.error = FactoryError(ErrorCode.CONFIG_MISSING, "factory.toml is missing")
+    messaging, doorbell = FakeMessaging(), FakeDoorbell()
+    target = _handler(config=config, messaging=messaging, doorbell=doorbell)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (result.wake_id, result.step) == (None, None)
+    assert (messaging.lines, doorbell.rung) == ([], [])
+
+
+def test_should_wake_when_another_live_agent_is_listed_first():
+    # Arrange
+    another = AgentStatus("other-session", "Zhongli", 2002, "busy")
+    messaging = FakeMessaging()
+    target = _handler(agents=FakeAgents("idle", before=[another]), messaging=messaging)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert result.step == SOCKET
+    assert len(messaging.lines) == 1
+
+
+def test_should_not_take_another_agents_busy_status_as_proof():
+    # Arrange
+    clock = Clock()
+    another = AgentStatus("other-session", "Zhongli", 2002, "busy")
+    doorbell = FakeDoorbell()
+    target = _handler(agents=FakeAgents("idle", before=[another]), doorbell=doorbell, clock=clock)
+
+    # Act
+    first = target.execute(WakeAgentCommand("po"))
+    clock.advance(11)
+    second = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (first.step, second.step) == (SOCKET, BELL)
+    assert doorbell.rung == [("po", line("w-1"))]
+
+
+def test_should_send_nothing_when_the_factory_is_paused_and_the_item_is_work():
+    # Arrange
+    messaging, doorbell = FakeMessaging(), FakeDoorbell()
+    control = {"paused": True, "holds": [], "updated_at": "2026-11-02T09:00:00Z"}
+    target = _handler(
+        messaging=messaging, doorbell=doorbell, records=_records(kinds=("help",)), control=control
+    )
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert result.step is None
+    assert (messaging.lines, doorbell.rung) == ([], [])
+
+
+def test_should_ring_when_the_factory_is_paused_and_one_unacked_item_is_a_notice():
+    # Arrange
+    messaging = FakeMessaging()
+    control = {"paused": True, "holds": [], "updated_at": "2026-11-02T09:00:00Z"}
+    target = _handler(messaging=messaging, records=_records(kinds=("help", "notice")), control=control)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert result.step == SOCKET
+    assert len(messaging.lines) == 1
+
+
+def test_should_wake_when_control_json_holds_no_object():
+    # Arrange
+    messaging = FakeMessaging()
+    target = _handler(messaging=messaging, control=[])
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert result.step == SOCKET
+    assert len(messaging.lines) == 1
+
+
+def test_should_send_nothing_when_nothing_waits():
+    # Arrange
+    messaging, doorbell, tmux = FakeMessaging(), FakeDoorbell(), FakeTmux()
+    target = _handler(messaging=messaging, doorbell=doorbell, tmux=tmux, records=FakeRecords())
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (result.wake_id, result.step) == (None, None)
+    assert (messaging.lines, doorbell.rung, tmux.keys) == ([], [], [])
+
+
+def test_should_wake_when_control_json_cannot_be_read():
+    # Arrange
+    messaging = FakeMessaging()
+    snapshots = FakeSnapshots(error=ValueError("Expecting value"))
+    target = _handler(messaging=messaging, snapshots=snapshots)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert result.step == SOCKET
+    assert len(messaging.lines) == 1
+
+
+def test_should_type_nothing_when_a_tmux_read_raises():
+    # Arrange
+    clock = Clock()
+    doorbell = FakeDoorbell()
+    target = _handler(socket=False, doorbell=doorbell, tmux=UnreadableTmux(), clock=clock)
+
+    # Act
+    first = target.execute(WakeAgentCommand("po"))
+    clock.advance(11)
+    second = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (first.step, second.step) == (BELL, None)
+    assert doorbell.rung == [("po", line("w-1"))]
+
+
+def test_should_send_nothing_when_the_agent_has_no_session():
+    # Arrange
+    messaging, doorbell = FakeMessaging(), FakeDoorbell()
+    target = _handler(messaging=messaging, doorbell=doorbell, sessions=[])
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert result.step is None
+    assert (messaging.lines, doorbell.rung) == ([], [])
+
+
+def test_should_stop_the_ladder_when_an_item_is_acked_between_calls():
+    # Arrange
+    clock = Clock()
+    records = _records()
+    doorbell, tmux = FakeDoorbell(), FakeTmux()
+    target = _handler(records=records, doorbell=doorbell, tmux=tmux, clock=clock)
+    target.execute(WakeAgentCommand("po"))
+    _ack(records, *records.records(inbox_log("po")))
+
+    # Act
+    clock.advance(11)
+    after = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (after.wake_id, after.step) == ("w-1", None)
+    assert (doorbell.rung, tmux.keys) == ([], [])
+
+
+def test_should_stop_the_ladder_and_start_again_when_the_agent_was_busy():
+    # Arrange
+    clock = Clock()
+    messaging, doorbell = FakeMessaging(), FakeDoorbell()
+    target = _handler(
+        agents=FakeAgents("idle", "busy", "idle"), messaging=messaging, doorbell=doorbell, clock=clock
+    )
+    target.execute(WakeAgentCommand("po"))
+
+    # Act
+    clock.advance(11)
+    busy = target.execute(WakeAgentCommand("po"))
+    clock.advance(19)
+    again = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (busy.wake_id, busy.step) == ("w-1", None)
+    assert (again.wake_id, again.step) == ("w-2", SOCKET)
+    assert len(messaging.lines) == 2
+    assert doorbell.rung == []
+
+
+def test_should_clear_the_wake_after_its_last_rung_stays_unproven():
+    # Arrange
+    clock = Clock()
+    target = _handler(messaging=FakeMessaging(), doorbell=FakeDoorbell(), tmux=FakeTmux(), clock=clock)
+
+    # Act
+    results = [target.execute(WakeAgentCommand("po"))]
+    for _ in range(4):
+        clock.advance(11)
+        results.append(target.execute(WakeAgentCommand("po")))
+
+    # Assert
+    assert [result.step for result in results] == [SOCKET, BELL, KEYS, None, SOCKET]
+    assert [result.wake_id for result in results] == ["w-1", "w-1", "w-1", "w-1", "w-2"]
+
+
+def test_should_reset_the_wake_when_the_unacked_item_set_changes():
+    # Arrange
+    clock = Clock()
+    records = _records()
+    messaging = FakeMessaging()
+    target = _handler(records=records, messaging=messaging, clock=clock)
+    target.execute(WakeAgentCommand("po"))
+
+    # Act
+    records.append(
+        inbox_log("po"),
+        Record.create("architect", "inbox.item", "architect:inbox:item-2", ITEM, NOW),
+    )
+    clock.advance(11)
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (result.wake_id, result.step) == ("w-2", SOCKET)
+    assert len(messaging.lines) == 2

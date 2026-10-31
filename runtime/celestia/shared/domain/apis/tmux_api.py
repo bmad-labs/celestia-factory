@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -26,3 +27,19 @@ class TmuxApi(Protocol):
         ...
 
     def kill_window(self, window_id: str) -> None: ...
+
+    def last_client_activity(self) -> datetime | None:
+        """When a human last pressed a key in the `factory` session; None when no one watches it."""
+        ...
+
+    def pane_in_mode(self, window_id: str) -> bool:
+        """True when the pane scrolls or copies, so typed keys would not reach the prompt."""
+        ...
+
+    def prompt_text(self, window_id: str) -> str:
+        """The pane's last lines as shown, SGR colour codes kept, so the prompt line can be read."""
+        ...
+
+    def send_keys(self, window_id: str, text: str) -> None:
+        """Type `text` into the pane literally, then press Enter."""
+        ...

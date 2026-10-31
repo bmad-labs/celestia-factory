@@ -5,25 +5,34 @@ from celestia.modules.guarding.models.requests.check_session_start_request impor
     CheckSessionStartRequest,
 )
 from celestia.modules.guarding.models.requests.check_tool_use_request import CheckToolUseRequest
+from celestia.modules.guarding.models.requests.doorbell_request import DoorbellRequest
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
 from celestia.modules.guarding.usecases.check_session_start_usecase import CheckSessionStartUseCase
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
+from celestia.modules.guarding.usecases.ring_doorbell_usecase import RingDoorbellUseCase
+from celestia.modules.guarding.usecases.watch_doorbell_usecase import WatchDoorbellUseCase
 
 
 class GuardingController:
     """The hook events of the `guarding` module; one process answers one event (modules.md)."""
 
     def __init__(
-        self, check_session_start: CheckSessionStartUseCase, check_tool_use: CheckToolUseUseCase
+        self,
+        check_session_start: CheckSessionStartUseCase,
+        check_tool_use: CheckToolUseUseCase,
+        watch_doorbell: WatchDoorbellUseCase,
+        ring_doorbell: RingDoorbellUseCase,
     ) -> None:
         self._check_session_start = check_session_start
         self._check_tool_use = check_tool_use
+        self._watch_doorbell = watch_doorbell
+        self._ring_doorbell = ring_doorbell
 
     def session_start(
-        self, hook_input: dict[str, Any], environment: Mapping[str, str]
+        self, hook_input: dict[str, Any], environment: Mapping[str, str], pid: int
     ) -> HookDecisionResponse:
         return self._check_session_start.execute(
-            CheckSessionStartRequest.from_hook_input(hook_input, dict(environment))
+            CheckSessionStartRequest.from_hook_input(hook_input, dict(environment), pid)
         )
 
     def pre_tool_use(
@@ -32,3 +41,9 @@ class GuardingController:
         return self._check_tool_use.execute(
             CheckToolUseRequest.from_hook_input(hook_input, dict(environment))
         )
+
+    def cwd_changed(self, hook_input: dict[str, Any]) -> HookDecisionResponse:
+        return self._watch_doorbell.execute(DoorbellRequest.from_hook_input(hook_input))
+
+    def file_changed(self, hook_input: dict[str, Any]) -> HookDecisionResponse:
+        return self._ring_doorbell.execute(DoorbellRequest.from_hook_input(hook_input))
