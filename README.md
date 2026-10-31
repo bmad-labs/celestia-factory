@@ -52,7 +52,7 @@ Celestia Factory takes the opposite path: **more autonomy, not more parallel ses
   <img src="docs/assets/how-it-works.svg" alt="How it works: Blueprint, plan and split, build in Domains, review and grade, staging, you test the release" width="900">
 </p>
 
-1. **Start.** Run `celestia start` in your project. A small Python runner starts under launchd, opens one Claude Code session per agent in tmux, and shows them all in one iTerm2 window (one tab per agent). The runner keeps the factory going after you close the window.
+1. **Start.** Install once with `npx celestia-factory install`, which writes `celestia` to `~/.celestia/<owner>-<name>/bin/`; add that folder to your `PATH`, or call the file by its full path. Then run `celestia start` in your project. A small Python runner starts under launchd, opens one Claude Code session per agent in tmux, and shows them all in one iTerm2 window (one tab per agent). The runner keeps the factory going after you close the window.
 2. **Plan.** The PO agent reads the Blueprint, writes back what it understood and the gaps it found, and splits the work into epics and stories (BMAD-METHOD format). You approve the split once.
 3. **Build.** Each story goes to a Domain (a lab): one agent writes the code, a second agent uses the app like a real user and runs the holdout scenarios.
 4. **Review.** The review lead reviews the whole PR, with one inline comment per finding, and gives it a **PR Grade**:
