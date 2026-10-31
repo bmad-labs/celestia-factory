@@ -1,0 +1,3 @@
+{"id":"01a1945a-b5cd-73dc-9411-345edb844de1","time":"2026-10-31T23:45:35.181Z","agent":"po","kind":"diary.journal","request_id":"po:diary:0001","text":"Story 2.2: read the Story and the memory design, then wrote the module."}
+{"id":"01a1945a-b62f-7046-aef0-04d0911d3934","time":"2026-10-31T23:45:35.279Z","agent":"po","kind":"diary.decision","request_id":"po:diary:0002","text":"Keep the Diary in the memory module.","reason":"The design puts every memory record there.","story_id":"2-2"}
+{"id":"01a1945a-b6f0-70ec-9092-ff413cdbe5ed","time":"2026-10-31T23:45:35.472Z","agent":"po","kind":"diary.lesson","request_id":"po:diary:0004","text":"Read the schema before writing the fields.","refs":["https://github.com/tannt/shop/pull/42"]}

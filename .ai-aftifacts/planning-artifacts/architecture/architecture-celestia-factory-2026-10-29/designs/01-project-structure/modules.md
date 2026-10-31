@@ -221,12 +221,13 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 
 | Item | Value |
 | --- | --- |
-| Controller | `MemoryController`: JSON-RPC `agent.diary.add`, `agent.memory.add`, `agent.memory.retire`, `agent.handover.write` (`agent.final-save` is served by `sessions`) |
+| Controller | `MemoryController`: JSON-RPC `agent.diary.add`, `agent.memory.add`, `agent.memory.list`, `agent.memory.retire`, `agent.handover.write` (`agent.final-save` is served by `sessions`) |
 | Writes | `diary.*`, `memory.*`, `handover.written` (own Agent only) |
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
 | `AddDiaryEntryUseCase`, `AddMemoryUseCase`, `RetireMemoryUseCase`, `WriteHandoverUseCase` | the tool of the same name | Appends one record, stamped with the bound id | `RecordWrittenResponse` |
+| `ListMemoryUseCase` | `agent.memory.list` | Reads the caller's Memory log and answers the active notes, added minus retired, newest first | `MemoryPresenter` |
 
 ## `knowledge` — runner app
 

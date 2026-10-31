@@ -232,6 +232,95 @@
     "command": "celestia memory add"
   },
   {
+    "name": "agent.memory.list",
+    "transport": "rpc",
+    "group": "memory",
+    "module": "memory",
+    "controller": "MemoryController",
+    "useCase": "ListMemoryUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "FR-36",
+    "description": "List your active Agent Memory: the notes you added that no later note retired.",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "common:uuid7"
+              },
+              "topic": {
+                "type": "string"
+              },
+              "text": {
+                "$ref": "common:text"
+              },
+              "time": {
+                "$ref": "common:date"
+              }
+            },
+            "required": [
+              "id",
+              "topic",
+              "text",
+              "time"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF104",
+        "Request id reused"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "One active note",
+        "request": {},
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "entries": [
+              {
+                "id": "0199a6f0-0500-7000-8000-000000000500",
+                "topic": "error messages",
+                "text": "Labs often return raw exception text to the UI; check every new error path.",
+                "time": "2026-11-02T09:00:00Z"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "command": "celestia memory list"
+  },
+  {
     "name": "agent.memory.retire",
     "transport": "rpc",
     "group": "memory",

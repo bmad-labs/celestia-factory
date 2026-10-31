@@ -1,0 +1,7 @@
+factory-architect: boot order: True; step 3 names memory list: True
+factory-delivery-manager: boot order: True; step 3 names memory list: True
+factory-dev: boot order: True; step 3 names memory list: True
+factory-operations-director: boot order: True; step 3 names memory list: True
+factory-po: boot order: True; step 3 names memory list: True
+factory-review-lead: boot order: True; step 3 names memory list: True
+factory-validator: boot order: True; step 3 names memory list: True

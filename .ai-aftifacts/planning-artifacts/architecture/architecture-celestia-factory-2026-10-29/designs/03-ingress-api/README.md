@@ -32,6 +32,7 @@ Socket rules for every caller: [`runner-socket.md`](runner-socket.md).
 | --- | --- | --- | --- | --- | --- |
 | `celestia diary add` | `agent.diary.add` | memory | every Role | `AddDiaryEntryUseCase` | [doc](rpc/agent.diary.add.md) |
 | `celestia memory add` | `agent.memory.add` | memory | every Role | `AddMemoryUseCase` | [doc](rpc/agent.memory.add.md) |
+| `celestia memory list` | `agent.memory.list` | memory | every Role | `ListMemoryUseCase` | [doc](rpc/agent.memory.list.md) |
 | `celestia memory retire` | `agent.memory.retire` | memory | every Role | `RetireMemoryUseCase` | [doc](rpc/agent.memory.retire.md) |
 | `celestia handover write` | `agent.handover.write` | memory | every Role | `WriteHandoverUseCase` | [doc](rpc/agent.handover.write.md) |
 | `celestia final-save` | `agent.final-save` | memory | every Role | `ConfirmFinalSaveUseCase` | [doc](rpc/agent.final-save.md) |
