@@ -1,3 +1,5 @@
+import logging
+import shutil
 from pathlib import Path
 
 from celestia.modules.publishing.models.responses.publish_response import PublishResponse
@@ -10,6 +12,11 @@ from celestia.shared.domain.types.github_repo import GitHubRepo
 ROOT_COMMIT_MESSAGE = "factory state"
 # A snapshot temp file left by a crash must never be committed.
 TEMPORARY_FILES = "*.tmp"
+# The records folder lives under the state worktree; a tick may write it before the worktree exists.
+FACTORY_FOLDER = ".factory"
+STASH_SUFFIX = ".pre-worktree"
+
+logger = logging.getLogger(__name__)
 
 
 class PrepareStateUseCase:
@@ -31,12 +38,46 @@ class PrepareStateUseCase:
         with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
         # A `state/` folder deleted by hand stays registered and blocks `worktree add`.
         self._git.worktree_prune(self._gate)
-        if self._git.ref_sha(self._gate, f"refs/heads/{STATE_BRANCH}") is not None:
-            self._git.worktree_add(self._gate, state, STATE_BRANCH, None)
-        elif self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_STATE_BRANCH}") is not None:
-            self._git.worktree_add(self._gate, state, STATE_BRANCH, REMOTE_STATE_BRANCH)
-        else:
-            identity = self._app_token.identity()
-            self._git.create_root_branch(self._gate, STATE_BRANCH, ROOT_COMMIT_MESSAGE, identity)
-            self._git.worktree_add(self._gate, state, STATE_BRANCH, None)
+        stashed = self._stash_folder(state)
+        try:
+            if self._git.ref_sha(self._gate, f"refs/heads/{STATE_BRANCH}") is not None:
+                self._git.worktree_add(self._gate, state, STATE_BRANCH, None)
+            elif self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_STATE_BRANCH}") is not None:
+                self._git.worktree_add(self._gate, state, STATE_BRANCH, REMOTE_STATE_BRANCH)
+            else:
+                identity = self._app_token.identity()
+                self._git.create_root_branch(self._gate, STATE_BRANCH, ROOT_COMMIT_MESSAGE, identity)
+                self._git.worktree_add(self._gate, state, STATE_BRANCH, None)
+        except BaseException:
+            self._restore(stashed, state)
+            raise
+        self._restore(stashed, state)
         return PublishResponse("state-ready")
+
+    def _stash_folder(self, state: Path) -> Path | None:
+        """Move a plain `state/` folder aside so `worktree add` can create one there.
+
+        A tick can write records to `state/.factory` before this loop first runs, and `worktree add`
+        refuses a folder that already exists. The records are copied back after the worktree is made.
+        """
+        if not state.is_dir() or (state / ".git").exists():
+            return None
+        stash = state.with_name(state.name + STASH_SUFFIX)
+        if stash.exists():
+            shutil.rmtree(stash)
+        state.rename(stash)
+        logger.info("%s existed before its worktree; its records move in after it is made", state)
+        return stash
+
+    def _restore(self, stash: Path | None, state: Path) -> None:
+        if stash is None:
+            return
+        if not state.exists():
+            # No worktree was made (a failed add, or a fake in a test): put the folder back as it was.
+            stash.rename(state)
+            return
+        records = stash / FACTORY_FOLDER
+        if records.is_dir():
+            state.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(records, state / FACTORY_FOLDER, dirs_exist_ok=True)
+        shutil.rmtree(stash, ignore_errors=True)

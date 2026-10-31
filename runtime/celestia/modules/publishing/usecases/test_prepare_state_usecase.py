@@ -1,8 +1,12 @@
 from pathlib import Path
 
+import pytest
+
 from celestia.modules.publishing.usecases.fakes import IDENTITY, FakeGit, token_refused
 from celestia.modules.publishing.usecases.prepare_state_usecase import PrepareStateUseCase
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 REPO = GitHubRepo("acme", "shop")
 GATE = Path("/home/.celestia/acme-shop/gate")
@@ -79,3 +83,44 @@ def test_should_renew_the_token_once_when_github_refuses_the_clone(mock_app_toke
 
     # Assert
     assert [call[3] for call in mock_git.calls if call[0] == "clone"] == ["token1", "token2"]
+
+
+def test_should_keep_the_records_when_a_plain_state_folder_blocks_the_worktree(tmp_path, mock_app_token):
+    # Arrange
+    gate = tmp_path / "gate"
+    state = gate / "state"
+    record = state / ".factory" / "agents" / "po" / "sessions.jsonl"
+    record.parent.mkdir(parents=True)
+    record.write_text('{"kind":"session.started"}\n')
+    target = PrepareStateUseCase(
+        FakeGit(repositories={gate}, refs={"refs/heads/factory/state": "abc"}), mock_app_token, REPO, gate
+    )
+
+    # Act
+    result = target.execute()
+
+    # Assert
+    assert result.action == "state-ready"
+    assert record.is_file()
+    assert not (gate / "state.pre-worktree").exists()
+
+
+def test_should_put_the_records_back_when_the_worktree_cannot_be_made(tmp_path, mock_app_token):
+    # Arrange
+    gate = tmp_path / "gate"
+    state = gate / "state"
+    record = state / ".factory" / "agents" / "po" / "sessions.jsonl"
+    record.parent.mkdir(parents=True)
+    record.write_text('{"kind":"session.started"}\n')
+    mock_git = FakeGit(repositories={gate}, refs={"refs/heads/factory/state": "abc"})
+    mock_git.failures["worktree_add"] = [FactoryError(ErrorCode.UNKNOWN, "already exists")]
+    target = PrepareStateUseCase(mock_git, mock_app_token, REPO, gate)
+
+    # Act
+    act = lambda: target.execute()
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert record.is_file()
+    assert not (gate / "state.pre-worktree").exists()
