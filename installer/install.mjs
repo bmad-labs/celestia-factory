@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
 
@@ -22,6 +23,8 @@ const VERSION_FILE = path.join(RUNTIME_DIRECTORY, "VERSION");
 const QUALITY_FILE = path.join(CONFIG_DIRECTORY, "quality.toml");
 const FACTORY_FILE = path.join(CONFIG_DIRECTORY, "factory.toml");
 const CLAUDE_SETTINGS = path.join(".claude", "settings.json");
+const CLI_APP = path.join(RUNTIME_DIRECTORY, "celestia", "apps", "cli_app.py");
+const CLI_SHIM = "celestia";
 const SKIPPED_NAMES = new Set(["__pycache__", "conftest.py", ".gitkeep"]);
 
 /** The guard allows a session outside a Factory worktree, and ends one inside it without the marker. */
@@ -38,7 +41,17 @@ export const ITERM_ADVICE =
  * Factory-owned folders are replaced, so a file a new version removes is gone. Files under
  * .factory-runtime/config/ are written only when absent, so the User's config survives a re-install.
  */
-export async function install({ packageRoot, targetRoot, runToolCheck, askPreset, stack, print }) {
+export async function install({
+  packageRoot,
+  targetRoot,
+  runToolCheck,
+  askPreset,
+  stack,
+  print,
+  homeRoot = path.join(os.homedir(), ".celestia"),
+  gitRemote = () => originUrl(targetRoot),
+  findUv = () => findExecutable("uv"),
+}) {
   if (stack !== undefined && !STACK_PRESETS.includes(stack)) {
     print(`CF101: --stack must be one of ${STACK_PRESETS.join(", ")}; got "${stack}". Nothing was copied.`);
     return EXIT_INVALID;
@@ -82,8 +95,10 @@ export async function install({ packageRoot, targetRoot, runToolCheck, askPreset
 
   const version = fs.readFileSync(path.join(targetRoot, VERSION_FILE), "utf8").trim();
   const guard = mergeGuardHook(targetRoot);
+  const shim = writeCliShim({ targetRoot, homeRoot, gitRemote, findUv });
   print(`Installed Celestia Factory ${version} into ${targetRoot}.`);
   if (guard) print(guard);
+  print(shim);
   if (preset !== undefined) {
     const files = [writeQuality && "quality.toml", writeFactory && "factory.toml"].filter(Boolean);
     print(`Stack preset ${preset}: wrote ${files.join(" and ")}.`);
@@ -163,6 +178,88 @@ export function mergeGuardHook(targetRoot) {
 function holdsGuard(entry) {
   const hooks = entry?.hooks;
   return Array.isArray(hooks) && hooks.some((hook) => String(hook?.command ?? "").includes("celestia-guard"));
+}
+
+const REPO_PART = "[A-Za-z0-9_.-]+";
+// The same remotes as GitHubRepo.from_remote_url: HTTPS with or without userinfo, scp-like SSH, ssh://.
+const REMOTE_URL = new RegExp(
+  "^(?:https://(?:[^@/]+@)?github\\.com/|git@github\\.com:|ssh://git@github\\.com/)" +
+    `(${REPO_PART})/(${REPO_PART}?)(?:\\.git)?/?$`,
+);
+
+/**
+ * Write `~/.celestia/<owner>-<name>/bin/celestia`, so the User can type a documented command before
+ * the first `celestia start`, which writes the same shim again. Return the line to print: the shim
+ * path, or how to run the CLI from the repo when there is no GitHub origin or no `uv`.
+ */
+export function writeCliShim({ targetRoot, homeRoot, gitRemote, findUv }) {
+  const app = path.join(path.resolve(targetRoot), CLI_APP);
+  const uv = findUv();
+  const slug = repoSlug(gitRemote());
+  const runFromRepo = `run the CLI from the repo with: uv run --no-project ${shellQuote(app)} <command>`;
+  if (uv === null) {
+    return `celestia: uv is not on PATH (install it with brew install uv), so no command was written; ${runFromRepo}`;
+  }
+  if (slug === null) {
+    return `celestia: the origin remote is not github.com/<owner>/<name>, so no command was written; ${runFromRepo}`;
+  }
+  const file = path.join(homeRoot, slug, "bin", CLI_SHIM);
+  const command = [uv, "run", "--no-project", app].map(shellQuote).join(" ");
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `#!/bin/sh\nexec ${command} "$@"\n`, { mode: 0o755 });
+    fs.chmodSync(file, 0o755);
+  } catch (error) {
+    return `celestia: no command was written (${error.message}); ${runFromRepo}`;
+  }
+  return `celestia: wrote ${file}.`;
+}
+
+/** `<owner>-<name>` from a github.com remote URL, as `GitHubRepo.slug` does; null for any other remote. */
+export function repoSlug(url) {
+  if (url === null || url === undefined) return null;
+  const match = REMOTE_URL.exec(url.trim());
+  if (match === null) return null;
+  const owner = match[1];
+  const name = match[2];
+  if ([owner, name].some((part) => part === "." || part === "..")) return null;
+  return `${owner}-${name}`;
+}
+
+/** `shlex.join` for one word: bare when the shell reads it the same, else single-quoted. */
+function shellQuote(word) {
+  if (/^[A-Za-z0-9_@%+=:,./-]+$/.test(word)) return word;
+  return `'${word.replaceAll("'", `'"'"'`)}'`;
+}
+
+/** The `origin` URL of the repo at targetRoot, or null when there is no such remote. */
+export function originUrl(targetRoot) {
+  const result = spawnSync("git", ["-C", targetRoot, "remote", "get-url", "origin"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  if (result.error || result.status !== 0) return null;
+  const url = result.stdout.trim();
+  return url === "" ? null : url;
+}
+
+/** The absolute path of a tool on PATH, or null: a shim cannot rely on the PATH an Agent gets. */
+export function findExecutable(name, pathVariable = process.env.PATH ?? "") {
+  for (const folder of pathVariable.split(path.delimiter)) {
+    if (folder === "") continue;
+    const candidate = path.resolve(folder, name);
+    if (isExecutableFile(candidate)) return candidate;
+  }
+  return null;
+}
+
+function isExecutableFile(file) {
+  try {
+    fs.accessSync(file, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Run the Python tool check of Story 1.1, so the tool list and minimums live in one place. */
