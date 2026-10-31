@@ -13,6 +13,12 @@
       "skillPath": "skills/create-intent/SKILL.md",
       "computedHash": "2de2d36a4fd692dcf3c70c31a31be165dc487cded6c52780f0d59c6cf66ed9dc"
     },
+    "exa-search": {
+      "source": "exa-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/exa-search/SKILL.md",
+      "computedHash": "df0181043e50d17da4a9a31ba29a2cb19a1286be22ce810e4a3dd8778b6cc1c8"
+    },
     "github-sync": {
       "source": "bmad-labs/skills",
       "sourceType": "github",
