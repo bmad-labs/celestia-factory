@@ -1,4 +1,5 @@
 import logging
+import os
 from pathlib import Path
 
 from celestia.modules.control.models.presenters.factory_status_presenter import FactoryStatusPresenter
@@ -11,6 +12,7 @@ from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.file_permissions_api import FilePermissionsApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_WORKTREE
 from celestia.shared.domain.entities.session import Session
@@ -54,6 +56,7 @@ class StartFactoryUseCase:
         locks: SessionLockApi,
         claude_config: ClaudeConfigRepository,
         cli_shim: CliShimRepository,
+        power: PowerApi,
     ) -> None:
         self._blueprints = blueprints
         self._config = config
@@ -69,6 +72,7 @@ class StartFactoryUseCase:
         self._locks = locks
         self._claude_config = claude_config
         self._cli_shim = cli_shim
+        self._power = power
 
     def execute(self, request: StartFactoryRequest) -> FactoryStatusPresenter:
         warning = self._check_blueprint(request.blueprint_path)
@@ -77,8 +81,16 @@ class StartFactoryUseCase:
         self._bus.execute(SyncStagingCommand())
         self._prepare_work_clone()
         running = self._launch_shared_agents(pin)
+        self._hold_awake()
         headline = f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{warning}"
         return FactoryStatusPresenter.running(headline, self._health.problems())
+
+    def _hold_awake(self) -> None:
+        """The Mac stays awake while the Factory runs; the `control` loop holds it again if this fails."""
+        try:
+            self._power.hold_awake(os.getpid())
+        except FactoryError as error:
+            logger.warning("the Mac is not held awake: %s", error.message)
 
     def _check_blueprint(self, blueprint: Path) -> str:
         """Refuse on a missing required part; return the one warning for missing optional parts."""

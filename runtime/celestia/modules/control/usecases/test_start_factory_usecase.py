@@ -1,3 +1,4 @@
+import os
 import stat
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from celestia.modules.control.usecases.fakes import (
     FakeConfig,
     FakeLocks,
     FakePermissions,
+    FakePower,
     FakeRegistry,
 )
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
@@ -64,6 +66,7 @@ def _target(
     locks=None,
     claude_config=None,
     cli_shim=None,
+    power=None,
 ):
     return StartFactoryUseCase(
         FakeBlueprints({BLUEPRINT: list(blueprint)}),
@@ -80,6 +83,7 @@ def _target(
         locks or FakeLocks(),
         claude_config or FakeClaudeConfig(),
         cli_shim or FakeCliShim(),
+        power or FakePower(),
     )
 
 
@@ -123,6 +127,31 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
         *[("worktree_add_detached", WORK, WORK / role, "origin/staging") for role in ROLES],
     ]
     assert mock_permissions.changes == [(WORK / "staging", True)]
+
+
+def test_should_hold_the_mac_awake_with_the_runner_pid_when_every_check_passes(config):
+    # Arrange
+    power = FakePower()
+    target = _target(config, power=power)
+
+    # Act
+    target.execute(StartFactoryRequest(BLUEPRINT))
+
+    # Assert
+    assert power.held == [os.getpid()]
+
+
+def test_should_start_anyway_when_caffeinate_cannot_run(config):
+    # Arrange
+    power = FakePower(error=FactoryError(ErrorCode.UNKNOWN, "caffeinate did not run"))
+    target = _target(config, power=power)
+
+    # Act
+    result = target.execute(StartFactoryRequest(BLUEPRINT))
+
+    # Assert
+    assert result.summary.startswith(f"Started on {BLUEPRINT}.")
+    assert power.held == []
 
 
 def test_should_move_staging_and_add_only_missing_role_worktrees_when_the_work_clone_exists(config):
@@ -279,6 +308,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         FakeLocks(),
         FakeClaudeConfig(),
         FakeCliShim(),
+        FakePower(),
     )
 
 

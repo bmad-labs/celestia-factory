@@ -15,3 +15,5 @@ class TickResponse:
     ended: tuple[str, ...] = ()
     resumed: tuple[str, ...] = ()
     statuses_kept: bool = False
+    # The interval one tick logged as sleep; 0 when the two clocks moved together.
+    sleep_seconds: int = 0

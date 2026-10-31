@@ -70,6 +70,10 @@ AGENTS_FAILURES_BEFORE_PROBLEM = 2
 LOGIN_ENV_TIMEOUT = timedelta(seconds=10)
 # tmux answers in milliseconds; this only guards against a hung server. [ASSUMPTION]
 TMUX_COMMAND_TIMEOUT = timedelta(seconds=10)
+# `pmset -g batt` answers in milliseconds; this only guards against a hung call. [ASSUMPTION]
+PMSET_TIMEOUT = timedelta(seconds=5)
+# `caffeinate` ends on SIGTERM at once; this only keeps a pause from waiting on a child that does not.
+CAFFEINATE_STOP_TIMEOUT = timedelta(seconds=5)
 # `control.start` runs git on the runner before it answers: at most six network calls (gate clone,
 # gate fetch, `staging` push, one fetch and push again after a rejected push, work fetch), each
 # ended by GIT_COMMAND_TIMEOUT; its local git commands take seconds. Then it launches the shared

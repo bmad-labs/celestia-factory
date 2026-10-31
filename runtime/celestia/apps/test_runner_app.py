@@ -9,6 +9,7 @@ import pytest
 
 from celestia.apps import runner_app
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
+from celestia.modules.control.usecases.fakes import FakePower
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
@@ -24,6 +25,7 @@ from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.doorbell import line as doorbell_line
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.agent_status import AgentStatus
+from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.shared.domain.types.github_repo import GitHubRepo
@@ -67,6 +69,27 @@ class FakeLoginEnv:
         return {"PATH": "/usr/bin"}
 
 
+class FakeClock:
+    """The two clocks of the tick; the test moves them, so a sleep needs no suspend."""
+
+    def __init__(self, wall: datetime = datetime(2026, 11, 2, 9, 0, tzinfo=UTC), monotonic: float = 1000.0):
+        self._wall = wall
+        self._monotonic = monotonic
+
+    def now(self):
+        return self._wall
+
+    def monotonic(self):
+        return self._monotonic
+
+    def awake_since(self, moment):
+        return AwakeDuration.between(moment, self._wall, [])
+
+    def move(self, wall_by: timedelta, monotonic_by: timedelta) -> None:
+        self._wall += wall_by
+        self._monotonic += monotonic_by.total_seconds()
+
+
 class ToolsAnswer:
     """`claude` and tmux of a Mac with no Factory session yet; window n runs pid 1000 + n."""
 
@@ -105,8 +128,8 @@ def _blueprint(root: Path) -> Path:
     return root
 
 
-def _outside(git=None, run=None, tools=Path("/tools")):
-    """Fake git and App token; `claude` and tmux are the real APIs on a fake `run`."""
+def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None):
+    """Fake git, power and clocks; `claude` and tmux are the real APIs on a fake `run`."""
     run = run or FakeRun(ToolsAnswer())
     return OutsideCalls(
         git or FakeGit(),
@@ -115,6 +138,8 @@ def _outside(git=None, run=None, tools=Path("/tools")):
         ClaudeCliProcessApi(tools, Path("/claude"), run),
         TmuxCliApi(lambda: "", run),
         FakeLoginEnv(),
+        power or FakePower(),
+        clock or (lambda records: FakeClock()),
     )
 
 
@@ -149,7 +174,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert "Health problems: factory.toml is missing." in result["data"]["summary"]
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [2, 0, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [3, 1, 0]
     assert git.calls == []
 
 
@@ -181,7 +206,11 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
 
 
 @pytest.mark.parametrize(
-    ("timer", "expected"), [("loop", ["publishing.loop"]), ("token", ["publishing.token"])]
+    ("timer", "expected"),
+    [
+        ("loop", ["publishing.loop", "control.watch-power"]),
+        ("token", ["publishing.token"]),
+    ],
 )
 def test_should_register_publishing_entries_when_config_is_valid(tmp_path, timer, expected):
     # Arrange
@@ -260,8 +289,10 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     assert git.calls[0] == ("clone", REPO.url, absolute.gate, "token1")
     assert ("clone_local", absolute.gate, absolute.work, REPO.url) in git.calls
     assert [entry.name for timer in target.timers.values() for entry in timer.entries] == [
+        "sessions.recover-after-sleep",
         "sessions.refresh-status",
         "clocks.rewake-inboxes",
+        "control.watch-power",
         "publishing.loop",
         "publishing.token",
     ]
@@ -366,6 +397,7 @@ def test_should_register_the_sessions_tick_entry_when_the_config_is_missing(tmp_
 
     # Assert
     assert [entry.name for entry in target.timers["tick"].entries] == [
+        "sessions.recover-after-sleep",
         "sessions.refresh-status",
         "clocks.rewake-inboxes",
     ]
@@ -722,3 +754,81 @@ def test_should_serve_when_the_spool_cannot_be_drained(tmp_path, monkeypatch):
     # Assert
     assert result["status"] == "ok"
     assert not home.factory_root.exists()
+
+
+def test_should_log_one_runner_sleep_and_resume_the_dead_session_when_the_tick_sees_a_sleep_gap(
+    tmp_path,
+):
+    # Arrange
+    monkeypatch_home = FactoryHome(tmp_path / "h")
+    clock = FakeClock()
+    tools_run = FakeRun(ToolsAnswer())
+    target = build_runner(
+        monkeypatch_home,
+        REPO,
+        install_config(tmp_path / "config", "node"),
+        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}), tools_run, clock=lambda records: clock),
+    )
+    target.timers["tick"].fire()
+    JsonRegistryRepository(monkeypatch_home.sessions_file).save(
+        make_session(
+            "po",
+            Role.PO,
+            DEAD_SESSION,
+            4321,
+            display_name="Nahida",
+            window_id="@1",
+            started_at=datetime(2026, 11, 2, 9, 0, tzinfo=UTC),
+        )
+    )
+    transcript = transcript_path(
+        FactoryHome(tmp_path / "h").claude_config, FactoryHome(tmp_path / "h").work / "po", DEAD_SESSION
+    )
+    transcript.parent.mkdir(parents=True)
+    transcript.write_text("{}\n")
+
+    # Act
+    clock.move(timedelta(hours=1), timedelta(seconds=5))
+    target.timers["tick"].fire()
+    target.executor.shutdown()
+
+    # Assert
+    records = JsonlRecordRepository(
+        monkeypatch_home.factory_root, FileWriteJournal(monkeypatch_home.write_journal), JsonschemaValidator()
+    )
+    [sleep] = records.records("runner/sleeps.jsonl")
+    assert sleep.kind == "runner.sleep"
+    assert (sleep.fields["from"], sleep.fields["to"], sleep.fields["seconds"]) == (
+        "2026-11-02T09:00:00Z",
+        "2026-11-02T10:00:00Z",
+        3600,
+    )
+    assert [
+        (record.kind, record.fields.get("end_reason"))
+        for record in records.tail("agents/po/sessions.jsonl", 10)
+    ] == [("session.ended", "window-closed"), ("session.started", None)]
+    [window] = [argv for argv in tools_run.argvs if "new-window" in argv]
+    assert window[window.index("--resume") + 1] == DEAD_SESSION
+
+
+def test_should_hold_and_release_caffeinate_and_warn_once_when_the_loop_runs(tmp_path):
+    # Arrange
+    home = FactoryHome(tmp_path / "h")
+    power = FakePower(battery=True)
+    target = build_runner(
+        home, REPO, install_config(tmp_path / "config", "node"), _outside(FakeGit(), power=power)
+    )
+
+    # Act
+    target.timers["loop"].fire()
+    home.factory_root.mkdir(parents=True, exist_ok=True)
+    (home.factory_root / "control.json").write_text('{"paused": true}', encoding="utf-8")
+    target.timers["loop"].fire()
+    target.executor.shutdown()
+
+    # Assert
+    assert power.held == [os.getpid()]
+    assert power.released == 1
+    assert [problem.key for problem in JsonHealthProblemRepository(home.health_file).problems()] == [
+        "battery"
+    ]

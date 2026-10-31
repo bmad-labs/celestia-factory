@@ -25,6 +25,7 @@ from celestia.modules.control import control_module
 from celestia.modules.control.control_controller import ControlController
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
+from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.observing import observing_module
@@ -41,6 +42,7 @@ from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMM
 from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
 from celestia.modules.sessions.commands.handlers.wake_agent_handler import WakeAgentHandler
 from celestia.modules.sessions.sessions_controller import SessionsController
+from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RefreshSessionStatusUseCase,
 )
@@ -58,17 +60,21 @@ from celestia.shared.api.impl.github_app_token_api import GitHubAppTokenApi
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
+from celestia.shared.api.impl.macos_power_api import MacosPowerApi
 from celestia.shared.api.impl.macos_process_tree_api import MacosProcessTreeApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
+from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.api.impl.unix_socket_messaging_api import UnixSocketMessagingApi
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
+from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.login_env_api import LoginEnvApi
+from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.process_tree_api import ProcessTreeApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH
@@ -127,6 +133,8 @@ class OutsideCalls:
     claude: ClaudeCliApi
     tmux: TmuxApi
     login_env: LoginEnvApi
+    power: PowerApi
+    clock: Callable[[RecordRepository], ClockApi]
 
 
 @dataclass(frozen=True)
@@ -177,6 +185,8 @@ def real_outside_calls(home: FactoryHome, repo: GitHubRepo, run: Run = subproces
         ClaudeCliProcessApi(home.claude_tools, home.claude_config, run),
         TmuxCliApi(lambda: login_env.environment().get("PATH", ""), run),
         login_env,
+        MacosPowerApi(),
+        lambda records: SystemClockApi(records),
     )
 
 
@@ -259,7 +269,10 @@ def build_runner(
         health,
         home,
     )
-    sessions_controller = SessionsController(RegisterSessionStartUseCase(sessions.registry), refresh_status)
+    recover_after_sleep = RecoverAfterSleepUseCase(outside.clock(records), records)
+    sessions_controller = SessionsController(
+        RegisterSessionStartUseCase(sessions.registry), refresh_status, recover_after_sleep
+    )
     for timer, named in sessions_module.timer_entries(sessions_controller).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     # The re-wake reads the statuses the refresh just saved, so it runs after it on the same tick.
@@ -268,7 +281,11 @@ def build_runner(
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     _close_problems_of_unregistered_entries(health, entries)
     start_config = _ConfigWithGoodLoadHook(config_repository, config_is_good)
-    control = _control_controller(home, repo, outside, start_config, app_token, bus, health, sessions, uv)
+    control = _control_controller(
+        home, repo, outside, start_config, app_token, bus, health, sessions, snapshots, uv
+    )
+    for timer, named in control_module.timer_entries(control).items():
+        entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     observing = _observing_controller(home, journal)
     talk = TalkController(ReadInboxUseCase(records))
     _drain_spool(home, observing)
@@ -377,6 +394,7 @@ def _control_controller(
     bus: CommandBus,
     health: JsonHealthProblemRepository,
     sessions: _SessionStores,
+    snapshots: JsonSnapshotRepository,
     uv: str,
 ) -> ControlController:
     start = StartFactoryUseCase(
@@ -394,8 +412,10 @@ def _control_controller(
         sessions.locks,
         sessions.claude_config,
         FileCliShimRepository(home.bin, uv, RUNTIME / "celestia" / "apps" / "cli_app.py"),
+        outside.power,
     )
-    return ControlController(start, GetStatusUseCase(health))
+    watch_power = WatchPowerUseCase(outside.power, snapshots, health)
+    return ControlController(start, GetStatusUseCase(health), watch_power)
 
 
 def _observing_controller(home: FactoryHome, journal: WriteJournal) -> ObservingController:

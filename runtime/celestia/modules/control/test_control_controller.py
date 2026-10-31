@@ -11,12 +11,16 @@ from celestia.modules.control.usecases.fakes import (
     FakeClaudeConfig,
     FakeCliShim,
     FakeConfig,
+    FakeHealth,
     FakeLocks,
     FakePermissions,
+    FakePower,
     FakeRegistry,
+    FakeSnapshots,
 )
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
+from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -28,21 +32,14 @@ USER = Caller()
 SINCE = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 
 
-class FakeHealth:
-    def __init__(self, *problems):
-        self._problems = list(problems)
-
-    def problems(self):
-        return self._problems
-
-
 BLUEPRINT = ["intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md", "SPEC.md", "holdouts/h.md"]
 
 
 @pytest.fixture
 def controller(config):
     def build(*problems):
-        health = FakeHealth(*problems)
+        health = FakeHealth()
+        health.open = {problem.key: problem for problem in problems}
         start = StartFactoryUseCase(
             FakeBlueprints({Path("/bp"): BLUEPRINT}),
             FakeConfig(config),
@@ -58,8 +55,10 @@ def controller(config):
             FakeLocks(),
             FakeClaudeConfig(),
             FakeCliShim(),
+            FakePower(),
         )
-        return ControlController(start, GetStatusUseCase(health))
+        watch_power = WatchPowerUseCase(FakePower(), FakeSnapshots(), health)
+        return ControlController(start, GetStatusUseCase(health), watch_power)
 
     return build
 

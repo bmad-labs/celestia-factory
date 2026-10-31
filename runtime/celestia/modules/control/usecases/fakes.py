@@ -1,5 +1,6 @@
 """Test fakes for the control use cases."""
 
+from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.utils.factory_error import FactoryError
 
 PIN = "2.1.308"
@@ -86,6 +87,69 @@ class FakeLocks:
 
     def is_held(self, session_id):
         return session_id in self.held
+
+
+class FakePower:
+    """Records each hold and release; `battery` answers the source, and `error` is raised instead."""
+
+    def __init__(self, battery: bool = False, error: FactoryError | None = None):
+        self.battery = battery
+        self.error = error
+        self.held = []
+        self.released = 0
+
+    def hold_awake(self, pid):
+        if self.error is not None:
+            raise self.error
+        self.held.append(pid)
+
+    def release_awake(self):
+        if self.error is not None:
+            raise self.error
+        self.released += 1
+
+    def on_battery(self):
+        if self.error is not None:
+            raise self.error
+        return self.battery
+
+
+class FakeSnapshots:
+    """Snapshot documents by name; `error` makes `read` raise while it is set."""
+
+    def __init__(self, documents=None, error: Exception | None = None):
+        self.documents = dict(documents or {})
+        self.error = error
+        self.reads = []
+
+    def read(self, name):
+        self.reads.append(name)
+        if self.error is not None:
+            raise self.error
+        return self.documents.get(name)
+
+    def replace(self, name, document):
+        self.documents[name] = dict(document)
+
+
+class FakeHealth:
+    """The open problems by key, as the health file holds them."""
+
+    def __init__(self):
+        self.open = {}
+        self.added = []
+        self.removed = []
+
+    def problems(self):
+        return list(self.open.values())
+
+    def add(self, key, message, now):
+        self.added.append(key)
+        self.open[key] = HealthProblem(key, message, now)
+
+    def remove(self, key):
+        self.removed.append(key)
+        self.open.pop(key, None)
 
 
 class FakeClaudeConfig:

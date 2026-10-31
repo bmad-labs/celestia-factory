@@ -13,5 +13,14 @@ def rpc_methods(
 
 
 def timer_entries(controller: SessionsController) -> dict[str, dict[str, Callable[[], object]]]:
-    """Entries per runner timer, each named `<module>.<timer>`."""
-    return {"tick": {"sessions.refresh-status": controller.refresh_status}}
+    """Entries per runner timer, each named `<module>.<timer>`.
+
+    The sleep entry runs first: it writes the `runner.sleep` record, then the refresh below is the
+    recovery pass that checks every `claude` pid and resumes the sessions that died (AD-12).
+    """
+    return {
+        "tick": {
+            "sessions.recover-after-sleep": controller.recover_after_sleep,
+            "sessions.refresh-status": controller.refresh_status,
+        }
+    }

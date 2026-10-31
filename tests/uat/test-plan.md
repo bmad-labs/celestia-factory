@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of an Epic 1 Story
-(1.1 to 1.12) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
+(1.1 to 1.13) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
 `celestia-hook` script, the real runner socket, and the Factory's private tmux server `-L celestia`.
 
 The suite exists so a Story is accepted on behaviour, not only on unit tests.
@@ -45,7 +45,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | --- | --- | --- | --- |
 | 1.1-1.4, 1.6, 1.10 | YES: a scratch checkout, a scratch product repo, real CLI and hook processes | YES: real files, exit codes, stdout/stderr | Runnable |
 | 1.5, 1.7 (pass path), 1.8, 1.9, 1.11 (recovery), 1.12 (live wake) | NO: needs the User's GitHub App, keychain, product repo, iTerm2 or a Factory-launched Claude Code session | YES | BLOCKED, the User runs them |
-| 1.12 (inbox, hooks) | YES: real runner, CLI, hooks, private tmux server | YES | PASS 2026-10-31 |
+| 1.12 (inbox, hooks), 1.13 (hold, pause release) | YES: real runner, CLI, hooks, private tmux server | YES | PASS 2026-10-31 (1.12), PASS 2026-11-01 (1.13) |
+| 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
 
@@ -141,6 +142,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.12-04 | `CwdChanged` re-registers the bell watch | High | PASS | `TC-1.12-04-cwd-changed-rewatches.md` |
 | TC-1.12-05 | A real idle Agent is woken and reads its inbox | Critical | BLOCKED | `TC-1.12-05-live-wake.md` |
 | TC-1.12-06 | A paused Factory wakes only for a notice | Medium | BLOCKED | `TC-1.12-06-paused-wakes-notice-only.md` |
+| TC-1.13-01 | The runner holds `caffeinate` and releases it when paused | Critical | PASS | `TC-1.13-01-holds-caffeinate-and-releases-on-pause.md` |
+| TC-1.13-02 | One battery warning per battery period | High | BLOCKED | `TC-1.13-02-warns-once-per-battery-period.md` |
+| TC-1.13-03 | A sleep gap is recorded and a dead session resumes | Critical | BLOCKED | `TC-1.13-03-sleep-gap-records-and-resumes.md` |
 ## 6. Test Data
 
 - Agent: `po`, role `po`, display name `Nahida`, marker `n-uat`.
@@ -166,3 +170,5 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 - The 1.12 run's evidence lives in `tests/uat/run/2026-10-31-01/` with its `summary.md`.
 - Cases that need a short home use a fixed `/tmp/cfuat-<case>` folder, because a Unix socket path is capped
   at 103 bytes. Run one such case at a time; each case removes its folder.
+- TC-1.13-01 holds `caffeinate` for its run and releases it at the end; a case that fails mid-way leaves
+  one `caffeinate` child, which ends when its runner does.
