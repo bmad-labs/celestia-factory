@@ -1,0 +1,9 @@
+state=paused
+budget_used=0.92
+guard=claims-stopped
+open_escalations=0
+health_problems=["factory.toml: the daily budget is not set.", "The Mac runs on battery power. Plug it in: macOS can sleep the Factory while it works."]
+lines=3
+Paused. 3 working, 1 blocked, 1 held.
+Budget used today: 92 %. Guard on: claims stopped. 2 health problems.
+Neuvillette is blocked. Look in its tab. No question for you.

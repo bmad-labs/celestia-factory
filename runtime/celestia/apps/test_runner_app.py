@@ -177,7 +177,8 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
 
     # Assert
     assert result["status"] == "ok"
-    assert "Health problems: factory.toml is missing." in result["data"]["summary"]
+    assert result["data"]["health_problems"] == ["factory.toml is missing"]
+    assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
     assert [len(timer.entries) for timer in target.timers.values()] == [5, 1, 0]

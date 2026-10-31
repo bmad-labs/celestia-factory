@@ -1,0 +1,7 @@
+summary lines:
+Running. 3 working, 1 blocked, 1 held.
+Budget used today: 92 %. Guard on: claims stopped. No health problem.
+Neuvillette is blocked. Look in its tab. No question for you.
+agents: [('Nahida', 'busy', False), ('Zhongli', 'idle', True), ('Domain Keeper', 'busy', False), ('Neuvillette', 'blocked', False), ('Asmoday', 'busy', False)]
+held count in line 1: yes
+blocked named in line 3: yes
