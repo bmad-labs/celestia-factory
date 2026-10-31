@@ -57,3 +57,21 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-14-pause-resume-hold-and-stop.md`
   summary: `control.status` answers `state: running` while a stop is in progress, because the design enumerates only `running`, `paused` and `stopped`.
   evidence: low. `celestia stop` polls that state and waits for `stopped`, so the CLI is correct; the summary line says "Stopping." while `state` says running. Story 1.16 owns the status wording and can add a `stopping` value to `control.status.schema.json` and the presenter.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
+  summary: The meter pass keeps per-session cost baselines in `registry/meter.json`, a runner-only file AD-13 does not name.
+  evidence: medium. `budget.json` has a closed schema (`additionalProperties: false`) and `.factory/` holds the committed records, so the baselines have no design vessel; a restart that forgot them would lose today's spend. Precedent: Story 1.14's `registry/stop.json`. A `bmad-correct-course` pass should name the file in AD-13 and `01-project-structure/shared-domain.md`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
+  summary: `budget.json` `updated_at` moves only when a meter pass changes something, so it is not a freshness stamp.
+  evidence: medium. `06-data-modeling/budget.jsonc` calls the runner the writer of every pass; a faithful write per 5 s tick adds about 17,000 snapshot versions a day under `.factory/archive/budget/`. Nothing reads `updated_at` as freshness (the guards read the meter files). A `bmad-correct-course` pass should state the write rule or give `budget.json` a rollover policy.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
+  summary: The 5-minute meter rule governs the plan windows only; every reading of today still counts toward the spend guard.
+  evidence: low. AD-13 and `status-line.md` say readings older than 5 minutes "are ignored for the guards". Ignoring a dead session's last reading for the spend would raise the budget the claims see, which is unsafe; staleness matters for `rate_limits`, which a reset makes meaningless. AD-13 should say "for the plan windows".
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
+  summary: `budget.json` `guard` cannot say whether the budget or the plan limit stopped the claims.
+  evidence: low. The enum has one `claims-stopped` value and the numbers beside it are the "why"; the pure rule answers `CF408` or `CF409` exactly. A field would need `budget.schema.json` to change.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
+  summary: A rate-limit pause with no known `resets_at` ends only when a fresh reading shows both plan windows below 90 %, or when the User resumes.
+  evidence: low. The hook's `resets_at` is a `[ASSUMPTION]` (DQ-3) and a plan that never reported `rate_limits` has no window either, so no rule in the design names the end of that wait; inventing a duration is worse than waiting for the User.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
+  summary: The claim guard `CF408`/`CF409` has no caller until Story 4.2 builds the claim path.
+  evidence: accepted. `shared/domain/rules/budget_guard.py` answers the refusing code in the design's order (`CF410`, `CF408`, `CF409`) from `budget.json` and `control.json`, and `budget.json` records the guard, but no use case claims a Story yet (`epics.md` Story 4.2 owns `can_claim`). Story 4.2 must call `claim_refusal(budget, paused)` and map its string to `ErrorCode`; its tests should pin 90 % → `CF408`, a window at 90 % → `CF409`, 100 % → `CF408`, and paused before both.

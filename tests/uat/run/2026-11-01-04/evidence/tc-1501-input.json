@@ -1,0 +1,5 @@
+{"session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", "model": {"id": "claude-sonnet-5-5"},
+ "cost": {"total_cost_usd": 3.41}, "context_window": {"used_percentage": 22},
+ "rate_limits": {"five_hour": {"used_percentage": 37.5, "resets_at": 1793635200},
+                 "seven_day": {"used_percentage": 41.2, "resets_at": 1793980800}},
+ "prompt_cache": {"cache_write_tokens": 18200, "recache_tokens_if_cold": 900}}

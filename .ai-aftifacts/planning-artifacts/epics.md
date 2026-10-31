@@ -668,7 +668,7 @@ So that the Factory never spends more than I allow (NFR-3).
 
 **Given** meter files exist
 **When** each tick sums them
-**Then** `budget.json` holds cost per Role and per day in list-price USD, day boundary local midnight; a new session id starts at $0; a reading that drops for the same id starts a new baseline and is logged; readings older than 5 minutes are ignored for guards
+**Then** `budget.json` holds cost per Role and per day in list-price USD, day boundary local midnight; a new session id starts at $0; a reading that drops for the same id starts a new baseline and is logged; readings older than 5 minutes are ignored for the plan-limit guards, while the day's spend sums every reading of the day
 
 **Given** today's cost reaches 90 % of `budget_usd_per_day`, or a 5-hour or 7-day rate limit reaches 90 %
 **Then** new claims are refused (`CF408`, `CF409`) and `budget.json` records which guard is on and why

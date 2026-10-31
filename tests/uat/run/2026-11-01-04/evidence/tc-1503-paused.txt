@@ -1,0 +1,2 @@
+True The plan rate limit was reached; the Factory waits for the reset.
+rate-limited 2026-10-31T19:54:28Z

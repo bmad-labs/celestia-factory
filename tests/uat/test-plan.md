@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of an Epic 1 Story
-(1.1 to 1.14) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
+(1.1 to 1.15) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
 `celestia-hook` script, the real runner socket, and the Factory's private tmux server `-L celestia`.
 
 The suite exists so a Story is accepted on behaviour, not only on unit tests.
@@ -47,6 +47,7 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 1.5, 1.7 (pass path), 1.8, 1.9, 1.11 (recovery), 1.12 (live wake) | NO: needs the User's GitHub App, keychain, product repo, iTerm2 or a Factory-launched Claude Code session | YES | BLOCKED, the User runs them |
 | 1.12 (inbox, hooks), 1.13 (hold, pause release) | YES: real runner, CLI, hooks, private tmux server | YES | PASS 2026-10-31 (1.12), PASS 2026-11-01 (1.13) |
 | 1.14 (pause, resume, hold, stop, skill) | YES: real runner under a scratch launchd label, real CLI, a registered pane and `sleep` processes | YES | PASS 2026-11-01 (1.14) |
+| 1.15 (status line, meter pass, rate limit) | YES: real runner from a scratch `runtime/` copy with a budget, the real status-line and hook shims, a registered pane | YES | PASS 2026-11-01 (1.15) |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -150,6 +151,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.14-02 | `hold` and `--off` set one Agent's flag, by id or display name | High | PASS | `TC-1.14-02-hold-one-agent.md` |
 | TC-1.14-03 | Stop saves, signals, records the end and boots the job out | Critical | PASS | `TC-1.14-03-stop-saves-and-boots-the-job-out.md` |
 | TC-1.14-04 | The `factory` skill maps the User's words to the CLI | High | PASS | `TC-1.14-04-factory-skill-maps-the-words.md` |
+| TC-1.15-01 | The status line writes one reading and prints one line | Critical | PASS | `TC-1.15-01-status-line-writes-the-reading.md` |
+| TC-1.15-02 | The meter pass sums the readings and sets the guard | Critical | PASS | `TC-1.15-02-meter-pass-sums-and-guards.md` |
+| TC-1.15-03 | A plan rate limit pauses every Agent and the reset resumes them | Critical | PASS | `TC-1.15-03-rate-limit-pauses-and-resumes.md` |
 ## 6. Test Data
 
 - Agent: `po`, role `po`, display name `Nahida`, marker `n-uat`.
@@ -184,3 +188,8 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   `cfuat/uat14`; `celestia stop` unloads it. It never touches a job of the User's repo. The case waits
   the real 180 s final-save timeout, so it takes about three minutes.
 - The 1.14 run's evidence lives in `tests/uat/run/2026-11-01-02/` with its `summary.md`.
+- The 1.15 cases run the runner from a scratch copy of `runtime/` whose `factory.toml` holds a
+  budget: the shipped default is empty and refuses the start (`CF604`). `control.start` is not
+  reachable without the User's Blueprint, git and `claude`, so the run writes
+  `bin/celestia-statusline` with the production `FileCliShimRepository`. The 1.15 run's evidence
+  lives in `tests/uat/run/2026-11-01-04/` with its `summary.md`.

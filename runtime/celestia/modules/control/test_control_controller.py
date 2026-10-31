@@ -62,6 +62,7 @@ def controller(config):
             FakeLocks(),
             FakeClaudeConfig(),
             FakeCliShim(),
+            FakeCliShim(),
             power,
             stops,
         )

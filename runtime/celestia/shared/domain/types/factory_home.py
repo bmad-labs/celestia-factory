@@ -45,6 +45,16 @@ class FactoryHome:
         return self.registry / "health.json"
 
     @property
+    def meter_state_file(self) -> Path:
+        """`registry/meter.json`: the runner's per-session cost baselines (AD-13)."""
+        return self.registry / "meter.json"
+
+    @property
+    def meter(self) -> Path:
+        """`meter/`: one reading file per session, written by the status line (AD-13)."""
+        return self.root / "meter"
+
+    @property
     def doorbells(self) -> Path:
         """`registry/doorbell/`: one bell file per Agent, watched by its `FileChanged` hook (AD-12)."""
         return self.registry / "doorbell"

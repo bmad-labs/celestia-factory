@@ -1,0 +1,426 @@
+from datetime import UTC, datetime, timedelta
+
+from celestia.modules.control.commands.resume_factory_command import ResumeFactoryCommand
+from celestia.modules.control.usecases.fakes import FakeBus, FakeConfig, FakeRegistry, FakeSnapshots
+from celestia.modules.metering.models.requests.sum_meters_request import SumMetersRequest
+from celestia.modules.metering.usecases.fakes import FakeBaselines, FakeMeters
+from celestia.modules.metering.usecases.sum_meters_usecase import (
+    BUDGET,
+    CONTROL,
+    SumMetersUseCase,
+)
+from celestia.modules.sessions.usecases.fakes import FakeRecords
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.meter import MeterBaseline, MeterReading, MeterState, RateWindow
+from celestia.shared.domain.enums.budget_guard import BudgetGuard
+from celestia.shared.domain.enums.role import Role
+
+NOW = datetime(2026, 11, 2, 9, 12, 30, tzinfo=UTC)
+RESET = datetime(2026, 11, 2, 14, 0, tzinfo=UTC)
+DEV = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+VALIDATOR = "7a2b3c4d-5e6f-4a7b-9c8d-0e1f2a3b4c5d"
+LINE = 100.0
+
+
+def _reading(session_id=DEV, cost_usd=3.41, age=timedelta(0), five_pct=None, seven_pct=None):
+    return MeterReading(
+        session_id=session_id,
+        cost_usd=cost_usd,
+        written_at=NOW - age,
+        five_hour=RateWindow(five_pct, RESET) if five_pct is not None else None,
+        seven_day=RateWindow(seven_pct, RESET + timedelta(days=4)) if seven_pct is not None else None,
+    )
+
+
+def _session(agent_id, role, session_id, display_name="Name"):
+    return make_session(
+        agent_id=agent_id, role=role, session_id=session_id, pid=48211, display_name=display_name
+    )
+
+
+def _budget_document(**changes):
+    """A valid `budget.json` as the schema requires it, with the fields a test overrides."""
+    document = {
+        "day": "2026-11-02",
+        "budget_usd": LINE,
+        "spent_usd": 0.0,
+        "by_role": {},
+        "guard": "normal",
+        "updated_at": "2026-11-02T09:12:00Z",
+    }
+    document.update(changes)
+    return document
+
+
+def _config(line=LINE):
+    class Factory:
+        budget_usd_per_day = line
+
+    class Config:
+        factory = Factory()
+
+    return FakeConfig(Config())
+
+
+def _target(readings=(), baselines=None, snapshots=None, records=None, bus=None, config=None, now=NOW):
+    return SumMetersUseCase(
+        FakeMeters(readings),
+        baselines or FakeBaselines(),
+        snapshots or FakeSnapshots(),
+        config or _config(),
+        FakeRegistry(
+            [_session("lab-1-dev", Role.DEV, DEV), _session("lab-1-validator", Role.VALIDATOR, VALIDATOR)]
+        ),
+        records or FakeRecords(),
+        bus or FakeBus(),
+        now=lambda: now,
+    )
+
+
+def test_should_count_a_new_session_from_zero_when_the_meter_pass_runs():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target([_reading(cost_usd=3.41)], snapshots=snapshots)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.spent_usd == 3.41
+    assert snapshots.documents[BUDGET]["day"] == "2026-11-02"
+    assert snapshots.documents[BUDGET]["budget_usd"] == LINE
+    assert snapshots.documents[BUDGET]["spent_usd"] == 3.41
+    assert snapshots.documents[BUDGET]["by_role"] == {"dev": 3.41}
+
+
+def test_should_sum_each_role_when_two_sessions_work():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target(
+        [_reading(cost_usd=3.41), _reading(session_id=VALIDATOR, cost_usd=12.08)], snapshots=snapshots
+    )
+
+    # Act
+    target.execute(SumMetersRequest())
+
+    # Assert
+    assert snapshots.documents[BUDGET]["spent_usd"] == 15.49
+    assert snapshots.documents[BUDGET]["by_role"] == {"dev": 3.41, "validator": 12.08}
+
+
+def test_should_keep_the_budget_of_the_day_when_the_config_line_changes_mid_day():
+    # Arrange
+    snapshots = FakeSnapshots({BUDGET: _budget_document(budget_usd=80.0)})
+    target = _target([_reading()], snapshots=snapshots, config=_config(120.0))
+
+    # Act
+    target.execute(SumMetersRequest())
+
+    # Assert
+    assert snapshots.documents[BUDGET]["budget_usd"] == 80.0
+
+
+def test_should_copy_the_config_line_when_the_stored_budget_is_from_another_day():
+    # Arrange
+    snapshots = FakeSnapshots({BUDGET: _budget_document(day="2026-11-01", budget_usd=80.0, spent_usd=70.0)})
+    target = _target([_reading()], snapshots=snapshots, config=_config(120.0))
+
+    # Act
+    target.execute(SumMetersRequest())
+
+    # Assert
+    assert snapshots.documents[BUDGET]["budget_usd"] == 120.0
+    assert snapshots.documents[BUDGET]["day"] == "2026-11-02"
+    assert snapshots.documents[BUDGET]["spent_usd"] == 3.41
+
+
+def test_should_start_the_day_at_the_current_reading_when_the_baseline_is_older_than_today():
+    # Arrange
+    baselines = FakeBaselines(MeterState("2026-11-01", {DEV: MeterBaseline(2.0, 0.0, "2026-11-01", "dev")}))
+    snapshots = FakeSnapshots()
+    target = _target([_reading(cost_usd=30.0)], baselines=baselines, snapshots=snapshots)
+
+    # Act
+    target.execute(SumMetersRequest())
+
+    # Assert
+    assert snapshots.documents[BUDGET]["spent_usd"] == 0.0
+    assert baselines.state.day == "2026-11-02"
+    assert baselines.state.sessions[DEV].baseline_usd == 30.0
+
+
+def test_should_start_a_new_baseline_when_a_reading_drops_for_the_same_session(caplog):
+    # Arrange
+    baselines = FakeBaselines(MeterState("2026-11-02", {DEV: MeterBaseline(9.0, 5.0, "2026-11-02", "dev")}))
+    snapshots = FakeSnapshots()
+    target = _target([_reading(cost_usd=1.0)], baselines=baselines, snapshots=snapshots)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.spent_usd == 0.0
+    assert baselines.state.sessions[DEV].baseline_usd == 1.0
+    assert "the meter reading dropped" in caplog.text
+
+
+def test_should_count_only_the_difference_when_the_reading_grows_for_the_same_session():
+    # Arrange
+    baselines = FakeBaselines(MeterState("2026-11-02", {DEV: MeterBaseline(5.0, 2.0, "2026-11-02", "dev")}))
+    snapshots = FakeSnapshots()
+    target = _target([_reading(cost_usd=9.0)], baselines=baselines, snapshots=snapshots)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.spent_usd == 7.0
+
+
+def test_should_stop_the_claims_when_the_day_reaches_ninety_percent():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target([_reading(cost_usd=90.0)], snapshots=snapshots)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.CLAIMS_STOPPED)
+    assert snapshots.documents[BUDGET]["guard"] == "claims-stopped"
+
+
+def test_should_stop_the_claims_when_a_plan_window_reaches_ninety_percent():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target([_reading(five_pct=90.0)], snapshots=snapshots)
+
+    # Act
+    target.execute(SumMetersRequest())
+
+    # Assert
+    assert snapshots.documents[BUDGET]["guard"] == "claims-stopped"
+    assert snapshots.documents[BUDGET]["five_hour"] == {"used_pct": 90.0, "resets_at": "2026-11-02T14:00:00Z"}
+
+
+def test_should_notice_every_agent_once_when_the_day_reaches_one_hundred_percent():
+    # Arrange
+    records, bus = FakeRecords(), FakeBus()
+    target = _target([_reading(cost_usd=100.0)], records=records, bus=bus)
+
+    # Act
+    first = target.execute(SumMetersRequest())
+    second = target.execute(SumMetersRequest())
+
+    # Assert
+    assert first.guard == str(BudgetGuard.STEPS_STOPPED)
+    assert first.noticed == ("lab-1-dev", "lab-1-validator")
+    assert second.noticed == ()
+    notices = [
+        record for record in records.records("agents/lab-1-dev/inbox.jsonl") if record.kind == "inbox.item"
+    ]
+    assert len(notices) == 1
+    assert notices[0].fields["ref"] == "budget.json"
+    assert notices[0].fields["item"] == "notice"
+    assert [command.agent_id for command in bus.commands] == ["lab-1-dev", "lab-1-validator"]
+
+
+def test_should_ignore_a_stale_reading_for_the_plan_window_when_the_guards_are_decided():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target(
+        [_reading(cost_usd=10.0, age=timedelta(minutes=5, seconds=1), five_pct=99.0)], snapshots=snapshots
+    )
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.NORMAL)
+    assert result.spent_usd == 10.0
+    assert "five_hour" not in snapshots.documents[BUDGET]
+
+
+def test_should_drop_a_stored_window_whose_reset_has_passed_when_no_fresh_reading_reports_one():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            BUDGET: _budget_document(
+                five_hour={"used_pct": 99.0, "resets_at": "2026-11-02T08:00:00Z"},
+                seven_day={"used_pct": 20.0, "resets_at": "2026-11-06T00:00:00Z"},
+            )
+        }
+    )
+    target = _target([_reading(cost_usd=1.0, age=timedelta(minutes=6))], snapshots=snapshots)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.NORMAL)
+    assert "five_hour" not in snapshots.documents[BUDGET]
+    assert snapshots.documents[BUDGET]["seven_day"]["used_pct"] == 20.0
+
+
+def test_should_keep_the_last_window_when_the_status_line_reports_none_this_time():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {BUDGET: _budget_document(five_hour={"used_pct": 41.0, "resets_at": "2026-11-02T14:00:00Z"})}
+    )
+    target = _target([_reading(cost_usd=1.0)], snapshots=snapshots)
+
+    # Act
+    target.execute(SumMetersRequest())
+
+    # Assert
+    assert snapshots.documents[BUDGET]["five_hour"]["used_pct"] == 41.0
+
+
+def test_should_keep_the_rate_limit_wait_when_the_reset_is_ahead():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            BUDGET: _budget_document(
+                spent_usd=1.0, guard="rate-limited", rate_limited_until="2026-11-02T14:00:00Z"
+            )
+        }
+    )
+    bus = FakeBus()
+    target = _target([_reading(cost_usd=1.0)], snapshots=snapshots, bus=bus)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.RATE_LIMITED)
+    assert snapshots.documents[BUDGET]["rate_limited_until"] == "2026-11-02T14:00:00Z"
+    assert bus.commands == []
+
+
+def test_should_resume_the_factory_when_the_rate_limit_reset_has_passed():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            BUDGET: _budget_document(
+                spent_usd=1.0, guard="rate-limited", rate_limited_until="2026-11-02T09:00:00Z"
+            ),
+            CONTROL: {
+                "paused": True,
+                "holds": [],
+                "paused_at": "2026-11-02T08:00:00Z",
+                "pause_reason": "The plan rate limit was reached; the Factory waits for the reset.",
+            },
+        }
+    )
+    bus = FakeBus()
+    target = _target([_reading(cost_usd=1.0)], snapshots=snapshots, bus=bus)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.resumed is True
+    assert result.guard == str(BudgetGuard.NORMAL)
+    assert bus.commands == [ResumeFactoryCommand()]
+    assert "rate_limited_until" not in snapshots.documents[BUDGET]
+
+
+def test_should_leave_a_user_pause_alone_when_the_rate_limit_reset_has_passed():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            BUDGET: _budget_document(
+                spent_usd=1.0, guard="rate-limited", rate_limited_until="2026-11-02T09:00:00Z"
+            ),
+            CONTROL: {"paused": True, "holds": [], "pause_reason": "User asked"},
+        }
+    )
+    bus = FakeBus()
+    target = _target([_reading(cost_usd=1.0)], snapshots=snapshots, bus=bus)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.resumed is False
+    assert bus.commands == []
+
+
+def test_should_end_a_rate_limit_with_no_reset_when_the_windows_fall_below_the_claim_share():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            BUDGET: _budget_document(spent_usd=1.0, guard="rate-limited"),
+            CONTROL: {
+                "paused": True,
+                "holds": [],
+                "pause_reason": "The plan rate limit was reached; the Factory waits for the reset.",
+            },
+        }
+    )
+    bus = FakeBus()
+    target = _target([_reading(cost_usd=1.0, five_pct=10.0)], snapshots=snapshots, bus=bus)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.NORMAL)
+    assert result.resumed is True
+    assert bus.commands == [ResumeFactoryCommand()]
+
+
+def test_should_write_nothing_when_the_document_did_not_change():
+    # Arrange
+    snapshots = FakeSnapshots()
+    _target([_reading()], snapshots=snapshots).execute(SumMetersRequest())
+    stored = dict(snapshots.documents[BUDGET])
+    later = _target([_reading()], snapshots=snapshots, now=NOW + timedelta(seconds=5))
+
+    # Act
+    later.execute(SumMetersRequest())
+
+    # Assert
+    assert snapshots.documents[BUDGET] == stored
+
+
+def test_should_write_no_budget_when_the_config_refuses_the_budget_line():
+    # Arrange
+    from celestia.utils.error_codes import ErrorCode
+    from celestia.utils.factory_error import FactoryError
+
+    snapshots = FakeSnapshots()
+    target = _target(
+        [_reading()], snapshots=snapshots, config=FakeConfig(error=FactoryError(ErrorCode.CONFIG_MISSING))
+    )
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.spent_usd == 0.0
+    assert BUDGET not in snapshots.documents
+
+
+def test_should_hold_a_rate_limit_with_no_reset_when_no_window_is_known():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            BUDGET: _budget_document(spent_usd=1.0, guard="rate-limited"),
+            CONTROL: {
+                "paused": True,
+                "holds": [],
+                "pause_reason": "The plan rate limit was reached; the Factory waits for the reset.",
+            },
+        }
+    )
+    bus = FakeBus()
+    target = _target([_reading(cost_usd=1.0)], snapshots=snapshots, bus=bus)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.RATE_LIMITED)
+    assert result.resumed is False
+    assert bus.commands == []

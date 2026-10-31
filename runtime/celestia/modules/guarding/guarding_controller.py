@@ -6,9 +6,13 @@ from celestia.modules.guarding.models.requests.check_session_start_request impor
 )
 from celestia.modules.guarding.models.requests.check_tool_use_request import CheckToolUseRequest
 from celestia.modules.guarding.models.requests.doorbell_request import DoorbellRequest
+from celestia.modules.guarding.models.requests.report_stop_failure_request import (
+    ReportStopFailureRequest,
+)
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
 from celestia.modules.guarding.usecases.check_session_start_usecase import CheckSessionStartUseCase
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
+from celestia.modules.guarding.usecases.report_stop_failure_usecase import ReportStopFailureUseCase
 from celestia.modules.guarding.usecases.ring_doorbell_usecase import RingDoorbellUseCase
 from celestia.modules.guarding.usecases.watch_doorbell_usecase import WatchDoorbellUseCase
 
@@ -22,11 +26,13 @@ class GuardingController:
         check_tool_use: CheckToolUseUseCase,
         watch_doorbell: WatchDoorbellUseCase,
         ring_doorbell: RingDoorbellUseCase,
+        report_stop_failure: ReportStopFailureUseCase,
     ) -> None:
         self._check_session_start = check_session_start
         self._check_tool_use = check_tool_use
         self._watch_doorbell = watch_doorbell
         self._ring_doorbell = ring_doorbell
+        self._report_stop_failure = report_stop_failure
 
     def session_start(
         self, hook_input: dict[str, Any], environment: Mapping[str, str], pid: int
@@ -47,3 +53,6 @@ class GuardingController:
 
     def file_changed(self, hook_input: dict[str, Any]) -> HookDecisionResponse:
         return self._ring_doorbell.execute(DoorbellRequest.from_hook_input(hook_input))
+
+    def stop_failure(self, hook_input: dict[str, Any]) -> HookDecisionResponse:
+        return self._report_stop_failure.execute(ReportStopFailureRequest.from_hook_input(hook_input))

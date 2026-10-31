@@ -8,7 +8,7 @@ from celestia.modules.control.usecases.fakes import (
     FakeRegistry,
     FakeSnapshots,
 )
-from celestia.modules.control.usecases.pause_factory_usecase import PauseFactoryUseCase
+from celestia.modules.control.usecases.pause_factory_usecase import PauseFactoryUseCase, PauseTerms
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.sessions.usecases.fakes import FakeRecords
 from celestia.shared.domain.entities.fakes import make_session
@@ -121,3 +121,19 @@ def test_should_pause_anyway_when_the_release_fails():
     # Assert
     assert result.to_data()["state"] == "paused"
     assert snapshots.documents["control.json"]["paused"] is True
+
+
+def test_should_record_the_senders_words_when_pause_runs_for_another_reason():
+    # Arrange
+    snapshots, records, bus = FakeSnapshots(), FakeRecords(), FakeBus()
+    target = _target(snapshots, registry=FakeRegistry([SESSION]), records=records, bus=bus)
+    terms = PauseTerms("rate-limit", "The plan rate limit was reached.", "Wait for the reset.")
+
+    # Act
+    target.execute(PauseFactoryRequest(), terms)
+
+    # Assert
+    assert snapshots.documents["control.json"]["pause_reason"] == "The plan rate limit was reached."
+    notice = records.appended[0][1]
+    assert notice.fields["summary"] == "Wait for the reset."
+    assert notice.request_id == "runner:notice:rate-limit:2026-11-02T09:00"

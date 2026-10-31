@@ -22,6 +22,9 @@ sys.path.insert(0, str(RUNTIME))
 from celestia.modules.clocks import clocks_module
 from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxesUseCase
 from celestia.modules.control import control_module
+from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
+from celestia.modules.control.commands.handlers.pause_factory_handler import PauseFactoryHandler
+from celestia.modules.control.commands.handlers.resume_factory_handler import ResumeFactoryHandler
 from celestia.modules.control.control_controller import ControlController
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
 from celestia.modules.control.usecases.pause_factory_usecase import PauseFactoryUseCase
@@ -32,6 +35,10 @@ from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUs
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.metering import metering_module
+from celestia.modules.metering.metering_controller import MeteringController
+from celestia.modules.metering.usecases.handle_rate_limit_usecase import HandleRateLimitUseCase
+from celestia.modules.metering.usecases.sum_meters_usecase import SumMetersUseCase
 from celestia.modules.observing import observing_module
 from celestia.modules.observing.observing_controller import ObservingController
 from celestia.modules.observing.usecases.drain_spool_usecase import DrainSpoolUseCase
@@ -103,14 +110,19 @@ from celestia.shared.files.repositories.file_blueprint_repository import FileBlu
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
 from celestia.shared.files.repositories.file_cli_shim_repository import (
     HOOK_SHIM,
+    STATUSLINE_SHIM,
     FileCliShimRepository,
 )
 from celestia.shared.files.repositories.file_doorbell import FileDoorbell
 from celestia.shared.files.repositories.file_guard_shim_repository import FileGuardShimRepository
+from celestia.shared.files.repositories.file_meter_repository import FileMeterRepository
 from celestia.shared.files.repositories.file_session_env_repository import FileSessionEnvRepository
 from celestia.shared.files.repositories.file_settings_repository import FileSettingsRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
+from celestia.shared.files.repositories.json_meter_state_repository import (
+    JsonMeterStateRepository,
+)
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
@@ -264,8 +276,12 @@ def build_runner(
         health.add(CONFIG_PROBLEM, error.message, datetime.now(UTC))
     # One command bus per runner process; every module's handlers are on it.
     bus = CommandBus()
+    # The pause and resume paths are shared: `control.*` owns them, and the `metering` module sends
+    # their commands for a plan limit (AD-13).
+    pause = PauseFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health)
+    resume = ResumeFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health)
     handlers = _command_handlers(
-        home, repo, outside, app_token, config_repository, sessions, records, snapshots
+        home, repo, outside, app_token, config_repository, sessions, records, snapshots, pause, resume
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -313,8 +329,13 @@ def build_runner(
         stop,
         records,
         uv,
+        pause,
+        resume,
     )
     for timer, named in control_module.timer_entries(control).items():
+        entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
+    metering = _metering_controller(home, outside, config_repository, sessions, records, snapshots, bus)
+    for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     observing = _observing_controller(home, journal)
     talk = TalkController(ReadInboxUseCase(records))
@@ -330,6 +351,7 @@ def build_runner(
             **observing_module.rpc_methods(observing),
             **talk_module.rpc_methods(talk),
             **sessions_module.rpc_methods(sessions_controller),
+            **metering_module.rpc_methods(metering),
         },
         bind,
         executor,
@@ -364,7 +386,11 @@ def _command_handlers(
     sessions: _SessionStores,
     records: RecordRepository,
     snapshots: JsonSnapshotRepository,
-) -> list[SyncStagingHandler | LaunchSessionHandler | WakeAgentHandler]:
+    pause: PauseFactoryUseCase,
+    resume: ResumeFactoryUseCase,
+) -> list[
+    SyncStagingHandler | LaunchSessionHandler | WakeAgentHandler | PauseFactoryHandler | ResumeFactoryHandler
+]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     built = {
         SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate),
@@ -379,8 +405,17 @@ def _command_handlers(
             UnixSocketMessagingApi(),
             FileDoorbell(home.doorbells),
         ),
+        PauseFactoryHandler: PauseFactoryHandler(pause),
+        ResumeFactoryHandler: ResumeFactoryHandler(resume),
     }
-    return [built[handler] for handler in [*DELIVERY_COMMAND_HANDLERS, *SESSIONS_COMMAND_HANDLERS]]
+    return [
+        built[handler]
+        for handler in [
+            *DELIVERY_COMMAND_HANDLERS,
+            *SESSIONS_COMMAND_HANDLERS,
+            *CONTROL_COMMAND_HANDLERS,
+        ]
+    ]
 
 
 def _launch_session_handler(
@@ -428,6 +463,8 @@ def _control_controller(
     stop: JsonStopRepository,
     records: RecordRepository,
     uv: str,
+    pause: PauseFactoryUseCase,
+    resume: ResumeFactoryUseCase,
 ) -> ControlController:
     start = StartFactoryUseCase(
         FileBlueprintRepository(),
@@ -444,6 +481,12 @@ def _control_controller(
         sessions.locks,
         sessions.claude_config,
         FileCliShimRepository(home.bin, uv, RUNTIME / "celestia" / "apps" / "cli_app.py"),
+        FileCliShimRepository(
+            home.bin,
+            uv,
+            RUNTIME / "celestia" / "apps" / "statusline_app.py",
+            STATUSLINE_SHIM,
+        ),
         outside.power,
         stop,
     )
@@ -452,10 +495,35 @@ def _control_controller(
         start,
         GetStatusUseCase(health, stop),
         watch_power,
-        PauseFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health),
-        ResumeFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health),
+        pause,
+        resume,
         StopFactoryUseCase(stop, sessions.registry, records, bus, health),
         SetHoldUseCase(snapshots, sessions.registry, config, health),
+    )
+
+
+def _metering_controller(
+    home: FactoryHome,
+    outside: OutsideCalls,
+    config: ConfigRepository,
+    sessions: _SessionStores,
+    records: RecordRepository,
+    snapshots: JsonSnapshotRepository,
+    bus: CommandBus,
+) -> MeteringController:
+    """The `tick` meter pass and `hook.stop-failure` (AD-13)."""
+    meters = FileMeterRepository(home.meter)
+    return MeteringController(
+        SumMetersUseCase(
+            meters,
+            JsonMeterStateRepository(home.meter_state_file),
+            snapshots,
+            config,
+            sessions.registry,
+            records,
+            bus,
+        ),
+        HandleRateLimitUseCase(bus, meters, snapshots, config),
     )
 
 
