@@ -1,0 +1,6 @@
+4:max_labs = 2                                  # FR-7
+4:command = "npm run lint"
+8:command = "npm run typecheck"
+12:command = "npm run coverage:changed"
+17:command = "npx jscpd src --reporters json"
+21:command = "npx depcruise src --config .dependency-cruiser.js"

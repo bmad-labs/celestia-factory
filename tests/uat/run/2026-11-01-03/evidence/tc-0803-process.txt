@@ -1,0 +1,5 @@
+pane ps:
+47487 /bin/sleep 60
+locks:
+total 0
+-rw-------@ 1 tannt  wheel  0  1 Nov 02:21 76a1eb46-b983-492b-a695-4ee6e26fea03.lock

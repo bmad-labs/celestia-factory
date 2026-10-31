@@ -1,0 +1,2 @@
+CF608|factory.toml: allow_main_merge is post-MVP; the MVP needs false
+exit=0

@@ -1,0 +1,2 @@
+/tmp/cfuat-tc-1-7-02/tools/claude/2.1.308/claude --version gave version 2.1.312, not the pinned 2.1.308; install the pinned version there and start again
+exit=3

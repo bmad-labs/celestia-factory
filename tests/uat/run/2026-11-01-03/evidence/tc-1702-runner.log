@@ -1,0 +1,9 @@
+Installed 5 packages in 7ms
+2026-11-01 02:20:09,002 INFO celestia.runner: spool kept until /tmp/cfuat-tc-1-7-02/home/gate/state exists
+2026-11-01 02:20:09,002 INFO celestia.runner: runner for acme/uat serving /tmp/cfuat-tc-1-7-02/home/registry/runner.sock
+2026-11-01 02:20:14,026 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-01 02:20:14,643 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-01 02:20:14,659 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /tmp/cfuat-1101-03/run/blueprint-1-7-02: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-11-01 02:20:14,789 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-01 02:20:14,801 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /tmp/cfuat-1101-03/run/blueprint-1-7-02: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-11-01 02:20:19,050 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON

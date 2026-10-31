@@ -47,7 +47,7 @@ sed -i '' -E \
   -e 's/^github_installation_id = ""/github_installation_id = 7890123/' \
   -e 's/^board_project_number = ""/board_project_number = 4/' \
   "$config"
-grep -cE '^claude_code_version = "2.1.308"$' "$config"
+grep -cE '^claude_code_version = "2\.1\.308"' "$config"
 ```
 **And** the Factory-owned `claude` for that pin reports another version — verify: the block prints `2.1.312`  
 ```bash

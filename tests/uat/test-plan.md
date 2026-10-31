@@ -106,13 +106,13 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.1-01 | The repo tree matches the design | High | PASS | `TC-1.1-01-scaffold-matches-design.md` |
 | TC-1.1-02 | `install-check` reports every tool and passes | Critical | PASS | `TC-1.1-02-install-check-reports-every-tool.md` |
 | TC-1.1-03 | `install-check` refuses a tool below its minimum | High | PASS | `TC-1.1-03-install-check-refuses-a-too-old-tool.md` |
-| TC-1.2-01 | The first install copies the Factory and writes default settings | Critical | NOT RUN | `TC-1.2-01-install-writes-the-runtime.md` |
-| TC-1.2-02 | A re-install keeps the User's config and replaces Factory files | High | NOT RUN | `TC-1.2-02-reinstall-keeps-the-user-config.md` |
-| TC-1.2-03 | The install stops when the tool check fails | High | NOT RUN | `TC-1.2-03-install-stops-on-a-failed-tool-check.md` |
-| TC-1.3-01 | The installed settings load as one typed Config | Critical | NOT RUN | `TC-1.3-01-settings-load-as-a-typed-config.md` |
-| TC-1.3-02 | An empty required setting refuses the load with CF604 | Critical | NOT RUN | `TC-1.3-02-empty-required-setting-refuses.md` |
-| TC-1.3-03 | Invalid settings refuse the load with CF608 | High | NOT RUN | `TC-1.3-03-invalid-setting-refuses.md` |
-| TC-1.3-04 | Display names come from the active Term Set | Medium | NOT RUN | `TC-1.3-04-display-names-come-from-the-term-set.md` |
+| TC-1.2-01 | The first install copies the Factory and writes default settings | Critical | PASS | `TC-1.2-01-install-writes-the-runtime.md` |
+| TC-1.2-02 | A re-install keeps the User's config and replaces Factory files | High | PASS | `TC-1.2-02-reinstall-keeps-the-user-config.md` |
+| TC-1.2-03 | The install stops when the tool check fails | High | PASS | `TC-1.2-03-install-stops-on-a-failed-tool-check.md` |
+| TC-1.3-01 | The installed settings load as one typed Config | Critical | PASS | `TC-1.3-01-settings-load-as-a-typed-config.md` |
+| TC-1.3-02 | An empty required setting refuses the load with CF604 | Critical | PASS | `TC-1.3-02-empty-required-setting-refuses.md` |
+| TC-1.3-03 | Invalid settings refuse the load with CF608 | High | PASS | `TC-1.3-03-invalid-setting-refuses.md` |
+| TC-1.3-04 | Display names come from the active Term Set | Medium | PASS | `TC-1.3-04-display-names-come-from-the-term-set.md` |
 | TC-1.4-01 | An append writes one schema-checked record line | Critical | PASS | `TC-1.4-01-append-writes-one-record-line.md` |
 | TC-1.4-02 | A repeated request id is idempotent, a changed one is refused | High | PASS | `TC-1.4-02-request-id-is-idempotent.md` |
 | TC-1.4-03 | A log rolls over and a snapshot keeps its old version | High | PASS | `TC-1.4-03-rollover-and-snapshot.md` |
@@ -122,13 +122,13 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.6-01 | `celestia status` answers from the runner socket | Critical | PASS | `TC-1.6-01-status-answers-on-the-socket.md` |
 | TC-1.6-02 | A command without a runner refuses with CF601 and exit 1 | Critical | PASS | `TC-1.6-02-runner-down-refuses.md` |
 | TC-1.6-03 | The socket answers protocol faults and binds the caller | High | PASS | `TC-1.6-03-socket-protocol-and-callers.md` |
-| TC-1.7-01 | A Blueprint without a PRD or a technical design is refused | Critical | NOT RUN | `TC-1.7-01-missing-blueprint-part-refuses.md` |
-| TC-1.7-02 | A `claude` whose version differs from the pin refuses the start | High | NOT RUN | `TC-1.7-02-claude-version-drift-refuses.md` |
+| TC-1.7-01 | A Blueprint without a PRD or a technical design is refused | Critical | PASS | `TC-1.7-01-missing-blueprint-part-refuses.md` |
+| TC-1.7-02 | A `claude` whose version differs from the pin refuses the start | High | PASS | `TC-1.7-02-claude-version-drift-refuses.md` |
 | TC-1.7-03 | A passing start builds the work clone with its worktrees | High | BLOCKED | `TC-1.7-03-start-prepares-work-clone.md` |
 | TC-1.8-01 | One tmux window per shared Agent, each with its Profile flags | Critical | BLOCKED | `TC-1.8-01-agent-windows-and-profile-argv.md` |
 | TC-1.8-02 | A launch registers the session and records what it started with | Critical | BLOCKED | `TC-1.8-02-launch-records-and-settings-pins.md` |
-| TC-1.8-03 | One process per session id, and the pane pid is that process | High | NOT RUN | `TC-1.8-03-one-process-per-session-id.md` |
-| TC-1.9-01 | No `factory` session prints the attach command and still exits 0 | High | NOT RUN | `TC-1.9-01-no-session-prints-the-attach-command.md` |
+| TC-1.8-03 | One process per session id, and the pane pid is that process | High | PASS | `TC-1.8-03-one-process-per-session-id.md` |
+| TC-1.9-01 | No `factory` session prints the attach command and still exits 0 | High | BLOCKED | `TC-1.9-01-no-session-prints-the-attach-command.md` |
 | TC-1.9-02 | `celestia open` attaches one iTerm2 window with one tab per Agent | Critical | BLOCKED | `TC-1.9-02-open-attaches-one-tab-per-agent.md` |
 | TC-1.9-03 | `celestia start` opens the view by itself after an ok start | Critical | BLOCKED | `TC-1.9-03-start-opens-the-view.md` |
 | TC-1.10-01 | A Protected write outside the Role's row is denied and reported | Critical | PASS | `TC-1.10-01-protected-write-denied-with-alert.md` |
@@ -136,7 +136,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.10-03 | The project guard ends a Factory-worktree session and leaves the User's own alone | High | PASS | `TC-1.10-03-project-guard-without-factory-home.md` |
 | TC-1.11-01 | A live `waiting` Agent is marked `blocked` and never woken | Critical | BLOCKED | `TC-1.11-01-waiting-agent-marked-blocked.md` |
 | TC-1.11-02 | A closed Agent tab is recorded and resumed at once | Critical | BLOCKED | `TC-1.11-02-closed-tab-resumed.md` |
-| TC-1.11-03 | Two failed Agent lists open one health problem and keep every status | High | NOT RUN | `TC-1.11-03-agent-list-failure-opens-health-problem.md` |
+| TC-1.11-03 | Two failed Agent lists open one health problem and keep every status | High | PASS | `TC-1.11-03-agent-list-failure-opens-health-problem.md` |
 | TC-1.12-01 | `celestia inbox` returns and acks the waiting items | Critical | PASS | `TC-1.12-01-inbox-reads-and-acks.md` |
 | TC-1.12-02 | `SessionStart` saves the socket and answers the bell path | High | PASS | `TC-1.12-02-session-start-saves-socket.md` |
 | TC-1.12-03 | `FileChanged` rings the doorbell | High | PASS | `TC-1.12-03-file-changed-rings.md` |
@@ -173,6 +173,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 - Claude Code behaviour for `watchPaths` and `asyncRewake` is pinned by Story 1.18's smoke test; this suite
   checks the hook answers, not Claude Code's reaction to them.
 - The 1.12 run's evidence lives in `tests/uat/run/2026-10-31-01/` with its `summary.md`.
+- The install, config, refusal and recovery cases ran on 2026-11-01 in `tests/uat/run/2026-11-01-03/`.
+  TC-1.9-01 is BLOCKED: it needs the tmux server `celestia` with no live Factory, and the test
+  product's Factory was running.
 - Cases that need a short home use a fixed `/tmp/cfuat-<case>` folder, because a Unix socket path is capped
   at 103 bytes. Run one such case at a time; each case removes its folder.
 - TC-1.13-01 holds `caffeinate` for its run and releases it at the end; a case that fails mid-way leaves

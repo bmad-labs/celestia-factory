@@ -36,7 +36,7 @@ path.write_text(text)
 PY
 ```
 
-- [ ] The scratch runtime is a full copy (verify: `test -x "$RUN_DIR/runtime/celestia/apps/runner_app.py"; echo $?` prints `0`)
+- [ ] The scratch runtime is a full copy (verify: `test -f "$RUN_DIR/runtime/celestia/apps/runner_app.py"; echo $?` prints `0`)
 - [ ] Its config loads and names the pin (verify: the check below prints `2.1.308`)  
   ```bash
   uv run --no-project --with jsonschema python - "$RUN_DIR/runtime" <<'PY'

@@ -1,0 +1,10 @@
+uv: found 0.11.21, minimum 0.11, ok
+tmux: found 3.6b, minimum 3.6b, ok
+git: found 2.54.0, minimum any, ok
+gh: found 2.103.0, minimum 2.103, ok
+claude: found 2.1.308, minimum any, ok
+All 5 tools pass.
+Installed Celestia Factory 0.1.0 into /private/tmp/cfuat-1101-03/run/product-1-3-02.
+celestia: the origin remote is not github.com/<owner>/<name>, so no command was written; run the CLI from the repo with: uv run --no-project /private/tmp/cfuat-1101-03/run/product-1-3-02/.factory-runtime/celestia/apps/cli_app.py <command>
+Stack preset node: wrote quality.toml and factory.toml.
+iTerm2: in Settings → General → tmux, set "When attaching, restore windows as" to "Tabs in the attaching window". The Factory view then shows one tab per Agent.

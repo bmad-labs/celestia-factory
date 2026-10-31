@@ -1,0 +1,10 @@
+{
+  "problems": [
+    {
+      "key": "claude-agents",
+      "message": "claude agents --json failed 4 times in a row: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-1103/tools/claude/2.1.308/claude'",
+      "since": "2026-10-31T19:22:29.086408+00:00"
+    }
+  ],
+  "updated_at": "2026-10-31T19:22:39.114128+00:00"
+}
