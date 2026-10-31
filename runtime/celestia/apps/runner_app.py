@@ -52,6 +52,11 @@ from celestia.modules.publishing.publishing_controller import PublishingControll
 from celestia.modules.publishing.usecases.commit_state_usecase import CommitStateUseCase
 from celestia.modules.publishing.usecases.prepare_state_usecase import PrepareStateUseCase
 from celestia.modules.publishing.usecases.renew_app_token_usecase import RenewAppTokenUseCase
+from celestia.modules.reading import reading_module
+from celestia.modules.reading.reading_controller import ReadingController
+from celestia.modules.reading.usecases.search_records_usecase import SearchRecordsUseCase
+from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
+from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUseCase
 from celestia.modules.sessions import sessions_module
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
 from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
@@ -389,6 +394,11 @@ def build_runner(
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     observing = _observing_controller(home, journal)
     talk = TalkController(ReadInboxUseCase(records))
+    reading = ReadingController(
+        TailRecordsUseCase(records),
+        SearchRecordsUseCase(records),
+        ShowRecordUseCase(records, home.factory_root),
+    )
     _drain_spool(home, observing)
 
     def bind(peer_pid: int) -> Caller:
@@ -399,6 +409,7 @@ def build_runner(
         {
             **control_module.rpc_methods(control),
             **observing_module.rpc_methods(observing),
+            **reading_module.rpc_methods(reading),
             **talk_module.rpc_methods(talk),
             **sessions_module.rpc_methods(sessions_controller),
             **metering_module.rpc_methods(metering),

@@ -118,3 +118,12 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-1-each-role-sees-only-its-own-commands.md`
   summary: `control.hold` accepts a display name, but its `_api.json` schema requires `common:agentId`, which a display name cannot match.
   evidence: low. Nothing validates `control.*` input, so the mismatch is invisible today; a later Story that validates every method would refuse the User's `celestia hold Neuvillette`. `03-ingress-api/user-control.md` and the `factory` skill both promise the display name. The design owns the fix.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-3-read-factory-records.md`
+  summary: `<agent-dir>` follows D25, so a Lab Agent's files are read under `.factory/labs/<lab-id>/agents/<agent-id>/`, but every writer built before Story 2.3 still writes `.factory/agents/<agent-id>/`.
+  evidence: medium. `launch_session_handler.py:177`, `refresh_session_status_usecase.py:190` and `advance_stop_usecase.py:147` append to `f"agents/{agent_id}/sessions.jsonl"`, and `shared/domain/rules/inbox.py:12` returns `f"agents/{agent_id}/inbox.jsonl"`; `designs/README.md` D25 puts a Lab Agent's folder inside its Lab. No Lab Agent exists before Epic 4, so a Lab Agent's own `records tail --record sessions` or `inbox` reads an empty file until those writers move to `agent_dir`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-3-read-factory-records.md`
+  summary: `celestia records show --path` answers one file whole and is not capped by the 25,000-token rule; a Wiki page or snapshot can be larger than a record.
+  evidence: low. `03-ingress-api/rpc/agent.records.show.md` has no page field, and Story 2.4 requires the full Handover Note. Records are safe because `text` is at most 20,000 characters in every schema; a `.md` page has no bound.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-3-read-factory-records.md`
+  summary: A records page is a name plus `n` or `limit`, with no offset or cursor, so a page the 25,000-token cap cuts cannot be continued; the Agent can only narrow the search or ask for a smaller page.
+  evidence: low. `designs/03-ingress-api/_api.json` `agent.records.tail` carries `record`, `agent_id`, `channel`, `story_id` and `n`; `agent.records.search` adds `query` and `limit`. Nothing carries a position. The answer names the cut in `message`, which is the only recovery the contract allows.

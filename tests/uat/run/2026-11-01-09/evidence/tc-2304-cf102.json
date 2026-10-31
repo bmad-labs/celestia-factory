@@ -1,0 +1,2 @@
+{"status": "invalid", "code": "CF102", "message": "run-state: no record file without story_id; give story_id and call again"}
+exit=2

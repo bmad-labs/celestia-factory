@@ -1,0 +1,2 @@
+{"status": "invalid", "code": "CF101", "message": "agents/po/diary/entries.jsonl: a snapshot path is a .json or .md file inside .factory/, outside archive/"}
+exit=2

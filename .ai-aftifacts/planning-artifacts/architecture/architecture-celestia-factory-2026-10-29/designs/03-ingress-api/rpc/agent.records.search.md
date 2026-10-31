@@ -16,7 +16,7 @@
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `record` | string | Yes | Values: `diary`, `memory`, `handover`, `sessions`, `inbox`, `channel`, `help`, `escalations`, `decisions`, `run-state`, `holdouts`, `staging-holdouts`, `cost`, `grades`, `readiness`, `requests`, `labs`, `wiki-proposals`, `health`, `alerts`, `sleeps` |
+| `record` | string | Yes | A record name from the canon catalog; an unknown name is CF102 |
 | `agent_id` | string (agentId) | No | diary, memory, handover, sessions, inbox |
 | `channel` | string (channelName) | No | channel |
 | `story_id` | string (storyId) | No | run-state, holdouts, cost, grades |

@@ -3667,29 +3667,9 @@
       "type": "object",
       "properties": {
         "record": {
-          "enum": [
-            "diary",
-            "memory",
-            "handover",
-            "sessions",
-            "inbox",
-            "channel",
-            "help",
-            "escalations",
-            "decisions",
-            "run-state",
-            "holdouts",
-            "staging-holdouts",
-            "cost",
-            "grades",
-            "readiness",
-            "requests",
-            "labs",
-            "wiki-proposals",
-            "health",
-            "alerts",
-            "sleeps"
-          ]
+          "type": "string",
+          "minLength": 1,
+          "description": "A record name from the canon catalog; an unknown name is CF102"
         },
         "agent_id": {
           "$ref": "common:agentId",
@@ -3800,29 +3780,9 @@
       "type": "object",
       "properties": {
         "record": {
-          "enum": [
-            "diary",
-            "memory",
-            "handover",
-            "sessions",
-            "inbox",
-            "channel",
-            "help",
-            "escalations",
-            "decisions",
-            "run-state",
-            "holdouts",
-            "staging-holdouts",
-            "cost",
-            "grades",
-            "readiness",
-            "requests",
-            "labs",
-            "wiki-proposals",
-            "health",
-            "alerts",
-            "sleeps"
-          ]
+          "type": "string",
+          "minLength": 1,
+          "description": "A record name from the canon catalog; an unknown name is CF102"
         },
         "agent_id": {
           "$ref": "common:agentId",
@@ -3924,29 +3884,9 @@
       "type": "object",
       "properties": {
         "record": {
-          "enum": [
-            "diary",
-            "memory",
-            "handover",
-            "sessions",
-            "inbox",
-            "channel",
-            "help",
-            "escalations",
-            "decisions",
-            "run-state",
-            "holdouts",
-            "staging-holdouts",
-            "cost",
-            "grades",
-            "readiness",
-            "requests",
-            "labs",
-            "wiki-proposals",
-            "health",
-            "alerts",
-            "sleeps"
-          ]
+          "type": "string",
+          "minLength": 1,
+          "description": "A record name from the canon catalog; an unknown name is CF102"
         },
         "id": {
           "$ref": "common:uuid7"
