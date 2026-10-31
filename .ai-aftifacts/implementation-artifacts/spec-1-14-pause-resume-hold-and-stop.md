@@ -125,6 +125,8 @@ context:
 
 All sessions get the notice at once and each has its own deadline: "after its `celestia final-save` call or 180 s" is per session, so a shared phase per session is enough. The stop entry runs before the refresh on the same tick, and the refresh keeps every status while a stop is recorded, so a killed pane is never read as a crash and resumed.
 
+The SIGKILL leaves a dead pane behind, so the step closes that session's window last, with the `window_id` of its registry entry (`04-egress-api/tmux.md`, the "Stop window" row). It goes after `session.ended` and the registry removal, and no tmux answer can fail the step, because the record is already written: a window the User closed answers `False` and logs one debug line, and any other tmux failure logs a warning. The tmux answers stay in `TmuxCliApi`, which is why `TmuxApi.kill_window` answers a boolean instead of raising for a gone window.
+
 ## Verification
 
 **Commands:**
@@ -136,9 +138,9 @@ All sessions get the notice at once and each has its own deadline: "after its `c
 **UAT:** `tests/uat/testcases/TC-1.14-*.md`, run folder `tests/uat/run/2026-11-01-02`.
 
 **Results (2026-11-01):**
-- `uv run --no-project --with ruff ruff format --check`: 413 files already formatted
+- `uv run --no-project --with ruff ruff format --check`: 463 files already formatted
 - `uv run --no-project --with ruff ruff check`: all checks passed
-- `uv run --no-project --with pytest --with jsonschema pytest -q`: 1337 passed
+- `uv run --no-project --with pytest --with jsonschema pytest -q`: 1457 passed
 - `node --test "installer/**/test_*.mjs"`: 36 passed
 
 **UAT (2026-11-01, `tests/uat/run/2026-11-01-02`):**
@@ -168,6 +170,12 @@ All sessions get the notice at once and each has its own deadline: "after its `c
   - `[false]` `[reject]` `control.status` answers `running` while a stop runs, so a reader may think the Factory is idle — the summary says `Stopping.` and the CLI polls the `state` value only; the design enumerates `running|paused|stopped` for that field.
   - `[maybe-false]` `[defer]` `agent.final-save` mints a `request_id` in the CLI when stdin carries none, while the design gives that id to the Agent. If the socket contract must refuse a minted id, the fix is one branch in `_final_save`; the socket still requires the field, so the Agent path is unchanged. If true, its grade would be low.
 
+### 2026-11-01 — follow-up pass (leader review finding)
+
+- verdicts: 1 finding — high 0, medium 1, low 0, false 0, maybe-false 0
+- findings:
+  - `[medium]` `[patch]` `04-egress-api/tmux.md` has a "Stop window" row (`StopSessionCommand` kills the window after the session ended), but the stop sequence left the dead pane behind, so every stop collected one window and the next `control.start` opened a second one with the same name — `advance_stop_usecase._end` now calls `TmuxApi.kill_window(entry.window_id)` after `session.ended` and the registry removal, `TmuxApi.kill_window` answers `False` for a window that is already gone (the tmux phrasing stays in `TmuxCliApi`), a gone window logs one debug line, any other tmux failure logs a warning, and the step finishes either way. Tests: the use case kills the entry's window id, a gone window and a refused kill still finish the step, the transport answers `True`/`False`/`CF999`, and a runner tick closes the window.
+
 ## Auto Run Result
 
 Status: in-review. The change is uncommitted: `AGENTS.md` and this run's instructions forbid the agent to commit, so the leader reviews the diff and commits.
@@ -180,6 +188,7 @@ Files changed:
 - `shared/domain/repositories/stop_repository.py`, `shared/files/repositories/json_stop_repository.py` — new: `registry/stop.json`.
 - `shared/domain/repositories/registry_repository.py`, `json_registry_repository.py` — `remove(agent_id)`.
 - `shared/domain/apis/process_api.py`, `shared/api/impl/posix_process_api.py` — new: SIGTERM, SIGKILL, children.
+- `shared/domain/apis/tmux_api.py`, `shared/api/impl/tmux_cli_api.py` — `kill_window` answers a boolean, so a window that is already gone is no failure.
 - `shared/domain/apis/launchd_api.py`, `shared/api/impl/macos_launchd_api.py` — `bootout(label)`.
 - `shared/domain/types/factory_home.py` — `stop_file`.
 - `shared/domain/constants/timings.py` — `STOP_WAIT`, `STOP_POLL_SECONDS`.
@@ -201,6 +210,6 @@ Files changed:
 - `installer/test_install.mjs` — the fake package root writes its `skills/factory` over the one now shipped.
 - Tests: `test_shutdown.py`, `test_control.py`, `test_json_stop_repository.py`, `test_posix_process_api.py`, `test_macos_launchd_api.py`, `test_json_registry_repository.py`, `test_pause_factory_usecase.py`, `test_resume_factory_usecase.py`, `test_set_hold_usecase.py`, `test_stop_factory_usecase.py`, `test_advance_stop_usecase.py`, `test_confirm_final_save_usecase.py`, `test_refresh_session_status_usecase.py`, `test_control_controller.py`, `test_control_module.py`, `test_sessions_module.py`, `test_cli_app.py`, `test_runner_app.py`, plus the `FakeStops`/`FakeProcess` fakes.
 
-Review findings: no review subagent was available in this harness, so the pass above is a self-review over the diff. Patches applied: five. Deferred: three (the `registry/stop.json` design gap, a second stop restarting the clock, the CLI-minted final-save id). Rejected: four `low` and one `false`.
+Review findings: no review subagent was available in this harness, so the pass above is a self-review over the diff. Patches applied: five. A later leader review found one more medium gap — the stop left each session's tmux window with a dead pane — patched in the follow-up pass above, so six patches in total. Deferred: three (the `registry/stop.json` design gap, a second stop restarting the clock, the CLI-minted final-save id). Rejected: four `low` and one `false`.
 
-Residual risks: the pause gate `CF410` has no reader until Story 4.2's claim path; `control.status` still says `Running.` while paused (Story 1.16); wake rung 4 stays unbuilt although `epics.md` Story 1.12 names this Story for it; the stop leaves each ended session's tmux window with a dead pane, and the next `control.start` opens a new window beside it.
+Residual risks: the pause gate `CF410` has no reader until Story 4.2's claim path; `control.status` still says `Running.` while paused (Story 1.16); wake rung 4 stays unbuilt although `epics.md` Story 1.12 names this Story for it; a tmux that refuses `kill-window` leaves one dead pane behind, with the warning in the runner log and no effect on the stop.

@@ -125,16 +125,46 @@ def test_should_raise_cf999_when_tmux_fails(tmux_folder, answer, message):
     assert raised.value.message.startswith(message)
 
 
-def test_should_kill_the_window_by_id_when_asked(tmux_folder):
+def test_should_kill_the_window_by_id_and_answer_true_when_asked(tmux_folder):
     # Arrange
     mock_run = FakeRun(lambda argv: (0, "", ""))
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    target.kill_window("@7")
+    result = target.kill_window("@7")
 
     # Assert
+    assert result is True
     assert mock_run.argvs == [[str(tmux_folder / "tmux"), "-L", "celestia", "kill-window", "-t", "@7"]]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["can't find window: @7", "no server running on /tmp/tmux-501/celestia", "no such window: @7"],
+)
+def test_should_answer_false_when_the_window_is_already_gone(tmux_folder, answer):
+    # Arrange
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", answer)))
+
+    # Act
+    result = target.kill_window("@7")
+
+    # Assert
+    assert result is False
+
+
+def test_should_raise_cf999_when_tmux_refuses_the_kill(tmux_folder):
+    # Arrange
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", "server is busy")))
+
+    # Act
+    act = lambda: target.kill_window("@7")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert raised.value.message == "tmux kill-window failed: server is busy"
 
 
 def test_should_list_every_window_with_its_pane_and_dead_flag_when_the_session_runs(tmux_folder):
