@@ -152,3 +152,15 @@ def test_should_refuse_with_cf101_when_the_report_breaks_the_contract(change, me
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert message in raised.value.message
+
+
+def test_should_save_the_messaging_token_with_the_socket_when_the_report_carries_one():
+    # Arrange
+    target, registry = _case()
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params({**PARAMS, "messaging_token": "tok-1"}, CALLER))
+
+    # Assert
+    [saved] = registry.saved
+    assert (saved.messaging_socket, saved.messaging_token) == (SOCKET, "tok-1")

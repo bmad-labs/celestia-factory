@@ -28,7 +28,7 @@ class RegisterSessionStartUseCase:
         if request.caller_session_id == request.session_id:
             if not marker_allows(request.marker, entry):
                 raise FactoryError(ErrorCode.SESSION_NOT_FACTORY)
-            self._save(entry, request.messaging_socket)
+            self._save(entry, request.messaging_socket, request.messaging_token)
             return SessionStartPresenter.allow()
         bound = self._entry(request.caller_session_id) if request.caller_session_id else None
         if request.source == SOURCE_CLEAR and bound is not None and marker_allows(request.marker, bound):
@@ -37,6 +37,7 @@ class RegisterSessionStartUseCase:
                     bound,
                     session_id=request.session_id,
                     messaging_socket=request.messaging_socket or bound.messaging_socket,
+                    messaging_token=request.messaging_token or bound.messaging_token,
                 )
             )
             return SessionStartPresenter.allow()
@@ -48,7 +49,11 @@ class RegisterSessionStartUseCase:
             None,
         )
 
-    def _save(self, entry: Session | None, messaging_socket: str | None) -> None:
-        if entry is None or messaging_socket is None or entry.messaging_socket == messaging_socket:
+    def _save(self, entry: Session | None, messaging_socket: str | None, messaging_token: str | None) -> None:
+        if entry is None or messaging_socket is None:
             return
-        self._registry.save(replace(entry, messaging_socket=messaging_socket))
+        if entry.messaging_socket == messaging_socket and entry.messaging_token == messaging_token:
+            return
+        self._registry.save(
+            replace(entry, messaging_socket=messaging_socket, messaging_token=messaging_token)
+        )

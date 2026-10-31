@@ -25,6 +25,7 @@ class RegisterSessionStartRequest:
     cwd: str
     caller_session_id: str | None
     messaging_socket: str | None = None
+    messaging_token: str | None = None
 
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> RegisterSessionStartRequest:
@@ -40,6 +41,7 @@ class RegisterSessionStartRequest:
         if not isinstance(pid, int) or isinstance(pid, bool) or pid < 1:
             raise FactoryError(ErrorCode.INPUT_INVALID, "hook.session-start: pid is not a process id")
         socket = params.get("messaging_socket")
+        token = params.get("messaging_token")
         return cls(
             session_id=text["session_id"],
             pid=pid,
@@ -48,4 +50,5 @@ class RegisterSessionStartRequest:
             cwd=text["cwd"],
             caller_session_id=caller.session_id,
             messaging_socket=socket if isinstance(socket, str) and socket else None,
+            messaging_token=token if isinstance(token, str) and token else None,
         )

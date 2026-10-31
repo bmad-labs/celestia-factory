@@ -83,11 +83,13 @@ class FakeMessaging:
     def __init__(self, error=None):
         self.error = error
         self.lines = []
+        self.tokens = []
 
-    def send_line(self, socket_path, line):
+    def send_line(self, socket_path, line, token=None):
         if self.error is not None:
             raise self.error
         self.lines.append((socket_path, line))
+        self.tokens.append(token)
 
 
 class FakeDoorbell:
@@ -160,6 +162,7 @@ def _handler(
     snapshots=None,
     config=None,
     socket: bool = True,
+    token=None,
     sessions=None,
     clock=None,
 ):
@@ -172,6 +175,7 @@ def _handler(
         window_id="@7",
         status=SessionStatus.IDLE,
         messaging_socket=SOCKET_PATH if socket else None,
+        messaging_token=token,
     )
     return WakeAgentHandler(
         config or FakeConfig(),
@@ -569,3 +573,15 @@ def test_should_reset_the_wake_when_the_unacked_item_set_changes():
     # Assert
     assert (result.wake_id, result.step) == ("w-2", SOCKET)
     assert len(messaging.lines) == 2
+
+
+def test_should_send_the_session_token_with_the_socket_line_when_the_session_reported_one():
+    # Arrange
+    messaging = FakeMessaging()
+    target = _handler(messaging=messaging, token="tok-1")
+
+    # Act
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert messaging.tokens == ["tok-1"]
