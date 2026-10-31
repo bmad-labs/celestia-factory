@@ -70,6 +70,28 @@ def test_should_write_keep_alive_job_with_logs_when_plist_is_written(tmp_path):
     }
 
 
+def test_should_merge_the_extra_environment_when_the_job_carries_one(tmp_path):
+    # Arrange
+    job = LaunchdJob(
+        LABEL,
+        ("/opt/uv", "run"),
+        Path("/h/out.log"),
+        Path("/h/err.log"),
+        "/opt:/usr/bin:/bin",
+        environment=(("SSL_CERT_FILE", "/etc/ssl/cert.pem"),),
+    )
+    target = _target(tmp_path / "LaunchAgents", FakeRun())
+
+    # Act
+    plist = target.write_plist(job)
+
+    # Assert
+    assert plistlib.loads(plist.read_bytes())["EnvironmentVariables"] == {
+        "PATH": "/opt:/usr/bin:/bin",
+        "SSL_CERT_FILE": "/etc/ssl/cert.pem",
+    }
+
+
 def test_should_boot_out_wait_until_unloaded_then_bootstrap_when_job_is_restarted(tmp_path):
     # Arrange
     mock_run = FakeRun(0, 0, 113, 0)
