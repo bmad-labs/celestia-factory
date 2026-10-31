@@ -28,6 +28,7 @@ wrapper:
 | `--settings` | rendered at each launch from the Role template into `~/.celestia/<repo>/settings/<agent-id>.json`, mode `0600` ([`../05-claude-code-integration/README.md`](../05-claude-code-integration/README.md)) | pins hooks, permissions, marker, status line; a broken pin refuses with `CF608` |
 | `--strict-mcp-config` with no `--mcp-config` | fixed | no MCP server at all (D20) |
 | Profile flags | `profiles/<role>.toml` | equal on start and resume |
+| `--model` value | `profiles/<role>.toml`, mapped by the User's `env` in `~/.claude/settings.json` | a family alias (`ANTHROPIC_DEFAULT_OPUS_MODEL`, `…SONNET…`, `…HAIKU…`) replaces the Profile id, so a proxy's model name reaches the argv and `session.started` holds the same value |
 | env | `CLAUDE_CONFIG_DIR`, `FACTORY_*`, `PATH`, login env ([`../01-project-structure/configuration.md`](../01-project-structure/configuration.md)) | set by the tmux window command |
 | cwd | the Agent's worktree (AD-8) | Dev Agent: the Story worktree |
 
@@ -74,6 +75,7 @@ Entries of sessions the runner did not start (the User's own) are ignored.
 
 | Answer | The runner does |
 | --- | --- |
-| Process exits within 10 s of launch | Reads the window's last lines; `crash`; retries once, then a `health.digest` problem and the DM is told |
-| `claude agents --json` fails or times out (2 s) | Keeps the last known status for one tick; two failures in a row → `health.digest` problem |
+| Process exits within 10 s of launch | `crash`; retries once, then opens health problem `claude-agents` and does not resume it again |
+| A session ends after 10 s | `window-closed` or `crash`, resumed with no health problem, and the Agent's retry budget starts again |
+| `claude agents --json` fails or times out (2 s) | Keeps the last known status for one tick; two failures in a row → health problem `claude-agents`; the next good call closes it |
 | Login expired (`Login expired · Please run /login` in the pane) | Pauses the Factory and opens an Escalation for the User: run `/login` in the Factory config (R29, R76) |

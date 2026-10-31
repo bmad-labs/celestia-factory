@@ -598,7 +598,7 @@ So that work never sits unseen and my own drafts in a tab are never overwritten.
 
 **Given** an `idle` session has an unacked item
 **When** `WakeAgentCommand` runs
-**Then** it sends the exact doorbell line ``[factory-wake id=<id>] New work is waiting. Run `celestia inbox`. Do not reply to this message.`` by: (1) the session's messaging socket saved by the `SessionStart` report, (2) the file doorbell `registry/doorbell/<fixed-id>.bell` with the `FileChanged` `asyncRewake` hook (watch path set by `SessionStart` and `CwdChanged`), (3) `send-keys`, (4) resume with the doorbell as first prompt; it stops at the first step that shows `busy` or an ack within 10 s
+**Then** it sends the exact doorbell line ``[factory-wake id=<id>] New work is waiting. Run `celestia inbox`. Do not reply to this message.`` by at most one rung per call, in order: (1) the session's messaging socket saved by the `SessionStart` report, (2) the file doorbell `registry/doorbell/<fixed-id>.bell` with the `FileChanged` `asyncRewake` hook (watch path set by `SessionStart` and `CwdChanged`), (3) `send-keys`; a rung that cannot be sent at all falls through in the same call, and the tick sends the next rung only after `WAKE_PROOF_WINDOW` 10 s without `busy` or an ack (resume moves to Story 1.14)
 
 **Given** step 3 is next
 **When** a human key was pressed in the last 5 minutes, `pane_in_mode` is `1`, the prompt line holds a draft, or the Agent's `hold` flag is on

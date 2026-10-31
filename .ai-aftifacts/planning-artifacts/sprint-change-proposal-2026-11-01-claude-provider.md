@@ -1,7 +1,7 @@
 # Sprint Change Proposal — Claude Code provider inheritance
 
 - Date: 2026-11-01
-- Status: Proposed by the Story 1.8 follow-up, 2026-11-01; waits for the User
+- Status: Proposed by the Story 1.8 follow-up, 2026-11-01; accepted 2026-11-01 (batch, autonomous run)
 - Mode: Batch
 - Scope: Minor
 

@@ -43,7 +43,7 @@
   "time": "2026-11-02T09:00:00Z",
   "agent": "lab-1-dev",
   "kind": "inbox.acked",
-  "request_id": "lab-1-dev:inbox-ack:0001",
+  "request_id": "lab-1-dev:inbox-ack:0001:1",
   "items": [
     "0199a6f0-0700-7000-8000-000000000700"
   ]
