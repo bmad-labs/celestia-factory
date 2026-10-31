@@ -5,12 +5,16 @@ from pathlib import Path
 
 from celestia.shared.domain.constants.timings import TMUX_COMMAND_TIMEOUT
 from celestia.shared.domain.types.tmux_window import TmuxWindow
+from celestia.shared.domain.types.tmux_window_state import TmuxWindowState
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 SERVER = "celestia"
 SESSION = "factory"
 FIRST_WINDOW = "runner-log"
+WINDOW_FORMAT = "#{window_id} #{pane_pid} #{pane_dead}"
+# tmux's own answers when the server or the `factory` session is gone: no window, not a failure.
+NO_WINDOW_ANSWERS = ("no server running", "can't find session", "no such session")
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -49,6 +53,18 @@ class TmuxCliApi:
     def kill_window(self, window_id: str) -> None:
         self._checked("kill-window", "-t", window_id)
 
+    def windows(self) -> list[TmuxWindowState]:
+        # `has-session` swallows every tmux failure, so asking it first would report a hung tmux as no
+        # window and the runner would end and resume every session. Only tmux's own "no session" answers
+        # mean no window; everything else raises.
+        listed = self._tmux("list-windows", "-t", SESSION, "-F", WINDOW_FORMAT)
+        if listed.returncode != 0:
+            reason = listed.stderr.strip()
+            if any(answer in reason.lower() for answer in NO_WINDOW_ANSWERS):
+                return []
+            raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-windows failed: {reason or listed.returncode}")
+        return [_window_state(line) for line in listed.stdout.splitlines() if line.strip()]
+
     def _checked(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         completed = self._tmux(*arguments)
         if completed.returncode != 0:
@@ -70,3 +86,10 @@ class TmuxCliApi:
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             raise FactoryError(ErrorCode.UNKNOWN, f"tmux {arguments[0]} did not run: {error}") from None
+
+
+def _window_state(line: str) -> TmuxWindowState:
+    fields = line.split()
+    if len(fields) != 3 or not fields[1].isdigit() or fields[2] not in {"0", "1"}:
+        raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-windows printed {line!r}, not '{WINDOW_FORMAT}'")
+    return TmuxWindowState(fields[0], int(fields[1]), fields[2] == "1")
