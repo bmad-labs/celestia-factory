@@ -52,7 +52,8 @@
           },
           "messaging_socket": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The session's inbox socket, saved by the SessionStart report (AD-12)"
           },
           "marker": {
             "type": "string",
@@ -85,6 +86,15 @@
           },
           "story_id": {
             "$ref": "_common.schema.json#/$defs/storyId"
+          },
+          "messaging_token": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The token that socket asks for before a message; saved with it (AD-12, Story 1.18)"
+          },
+          "profile": {
+            "type": "object",
+            "description": "The Profile this session launched with; a change in config/ applies at the next launch (AD-1)"
           }
         },
         "additionalProperties": false

@@ -2,7 +2,7 @@
 title: 'Story 1.15: Cost meter and budget guard'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 followup_review_recommended: false

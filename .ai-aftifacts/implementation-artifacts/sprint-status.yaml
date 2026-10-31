@@ -54,7 +54,7 @@ development_status:
   1-16-status-in-plain-words: done
   1-17-locked-runtime-deploy-and-profile-restart-limits: done
   1-18-claude-code-pin-and-smoke-test: done
-  epic-1-retrospective: optional
+  epic-1-retrospective: done
 
   epic-2: backlog
   2-1-each-role-sees-only-its-own-commands: backlog
@@ -127,3 +127,28 @@ development_status:
   7-6-proposals-the-user-approves: backlog
   7-7-publish-the-factory-wiki-to-staging: backlog
   epic-7-retrospective: optional
+action_items:
+  - id: RETRO-1-01
+    summary: A wake's socket rung needed the auth line; the spine, context and docstring now say so
+    status: done
+  - id: RETRO-1-02
+    summary: Name meter.json and runtime.json in the layout; registry-sessions carries messaging_* and profile
+    status: done
+  - id: RETRO-1-03
+    summary: Wake step 4 (resume) is marked deferred in the spine, not promised by Story 1.14
+    status: done
+  - id: RETRO-1-04
+    summary: Run the 15 BLOCKED Critical/High UAT cases
+    status: open
+  - id: RETRO-1-05
+    summary: Add tests/e2e for start, resume and stop against a scratch home
+    status: open
+  - id: RETRO-1-06
+    summary: Keep an independent review pass on wake, stop, deploy and restart Stories
+    status: open
+  - id: RETRO-1-07
+    summary: celestia start restarts a runner built from an older runtime SHA
+    status: open
+  - id: RETRO-1-08
+    summary: Pin pytest, ruff and jsonschema versions in the test commands
+    status: open
