@@ -33,37 +33,69 @@ class FakeRecoverAfterSleep:
         return "sleep"
 
 
+class FakeAdvanceStop:
+    """Records each `tick`; the controller calls it with no field."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def execute(self, request):
+        self.calls += 1
+        return "stop"
+
+
+class FakeConfirmFinalSave:
+    def __init__(self):
+        self.requests = []
+
+    def execute(self, request):
+        self.requests.append(request)
+        return "save"
+
+
 def _controller():
     register, refresh, recover = FakeRegisterStart(), FakeRefresh(), FakeRecoverAfterSleep()
-    return SessionsController(register, refresh, recover), register, refresh, recover
+    advance_stop, final_save = FakeAdvanceStop(), FakeConfirmFinalSave()
+    return (
+        SessionsController(register, refresh, recover, advance_stop, final_save),
+        register,
+        refresh,
+        recover,
+        advance_stop,
+        final_save,
+    )
 
 
-def test_should_hold_the_session_start_method_when_the_module_is_read():
+def test_should_hold_the_session_start_and_final_save_methods_when_the_module_is_read():
     # Arrange
-    controller, _, _, _ = _controller()
+    controller, *_ = _controller()
 
     # Act
     methods = rpc_methods(controller)
 
     # Assert
-    assert list(methods) == ["hook.session-start"]
+    assert list(methods) == ["hook.session-start", "agent.final-save"]
 
 
-def test_should_hold_the_sleep_entry_before_the_refresh_entry_when_the_module_is_read():
+def test_should_run_the_stop_entry_first_and_the_refresh_last_when_the_module_is_read():
     # Arrange
-    controller, _, _, _ = _controller()
+    controller, *_ = _controller()
 
     # Act
     entries = timer_entries(controller)
 
     # Assert
     assert list(entries) == ["tick"]
-    assert list(entries["tick"]) == ["sessions.recover-after-sleep", "sessions.refresh-status"]
+    assert list(entries["tick"]) == [
+        "sessions.stop-sessions",
+        "sessions.recover-after-sleep",
+        "sessions.refresh-status",
+    ]
 
 
 def test_should_refresh_every_session_when_the_refresh_entry_runs():
     # Arrange
-    controller, _, refresh, _ = _controller()
+    controller, _, refresh, *_ = _controller()
     run = timer_entries(controller)["tick"]["sessions.refresh-status"]
 
     # Act
@@ -76,7 +108,7 @@ def test_should_refresh_every_session_when_the_refresh_entry_runs():
 
 def test_should_recover_after_sleep_when_the_sleep_entry_runs():
     # Arrange
-    controller, _, _, recover = _controller()
+    controller, _, _, recover, _, _ = _controller()
     run = timer_entries(controller)["tick"]["sessions.recover-after-sleep"]
 
     # Act
@@ -85,3 +117,16 @@ def test_should_recover_after_sleep_when_the_sleep_entry_runs():
     # Assert
     assert result == "sleep"
     assert recover.calls == 1
+
+
+def test_should_advance_the_stop_when_the_stop_entry_runs():
+    # Arrange
+    controller, *_, advance_stop, _ = _controller()
+    run = timer_entries(controller)["tick"]["sessions.stop-sessions"]
+
+    # Act
+    result = run()
+
+    # Assert
+    assert result == "stop"
+    assert advance_stop.calls == 1

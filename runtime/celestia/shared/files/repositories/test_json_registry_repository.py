@@ -145,3 +145,30 @@ def test_should_load_an_entry_that_has_no_messaging_socket_key(tmp_path):
 
     # Assert
     assert session.messaging_socket is None
+
+
+def test_should_forget_one_agent_and_keep_the_others_when_a_session_is_removed(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "sessions.json"
+    other = {**ENTRY, "agent_id": "po"}
+    sessions_file.write_text(json.dumps({"sessions": [ENTRY, other]}))
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+
+    # Act
+    target.remove("lab-1-dev")
+
+    # Assert
+    assert [session.agent_id for session in target.sessions()] == ["po"]
+
+
+def test_should_write_no_session_when_removing_the_only_agent(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "sessions.json"
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+    target.save(SESSION)
+
+    # Act
+    target.remove("lab-1-dev")
+
+    # Assert
+    assert json.loads(sessions_file.read_text())["sessions"] == []

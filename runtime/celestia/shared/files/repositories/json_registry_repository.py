@@ -42,6 +42,15 @@ class JsonRegistryRepository:
         document = {"sessions": [*others, _entry(session)], "updated_at": _date(self._now())}
         replace_file(self._sessions_file, (json.dumps(document, indent=2) + "\n").encode("utf-8"))
 
+    def remove(self, agent_id: str) -> None:
+        kept = [
+            entry
+            for entry in self._entries()
+            if not (isinstance(entry, dict) and entry.get("agent_id") == agent_id)
+        ]
+        document = {"sessions": kept, "updated_at": _date(self._now())}
+        replace_file(self._sessions_file, (json.dumps(document, indent=2) + "\n").encode("utf-8"))
+
     def _entries(self) -> list[Any]:
         try:
             document = json.loads(self._sessions_file.read_text(encoding="utf-8"))

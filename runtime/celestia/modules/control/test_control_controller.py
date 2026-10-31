@@ -19,9 +19,14 @@ from celestia.modules.control.usecases.fakes import (
     FakeSnapshots,
 )
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
+from celestia.modules.control.usecases.pause_factory_usecase import PauseFactoryUseCase
+from celestia.modules.control.usecases.resume_factory_usecase import ResumeFactoryUseCase
+from celestia.modules.control.usecases.set_hold_usecase import SetHoldUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
+from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUseCase
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -40,25 +45,36 @@ def controller(config):
     def build(*problems):
         health = FakeHealth()
         health.open = {problem.key: problem for problem in problems}
+        power, snapshots, registry = FakePower(), FakeSnapshots(), FakeRegistry()
+        records, bus, stops = FakeRecords(), FakeBus(), FakeStops()
         start = StartFactoryUseCase(
             FakeBlueprints({Path("/bp"): BLUEPRINT}),
             FakeConfig(config),
             FakeClaude(),
-            FakeBus(),
+            bus,
             FakeGit(),
             FakePermissions(),
             FakeAppToken(),
             "https://github.com/acme/shop.git",
             FactoryHome(Path("/home")),
             health,
-            FakeRegistry(),
+            registry,
             FakeLocks(),
             FakeClaudeConfig(),
             FakeCliShim(),
-            FakePower(),
+            power,
+            stops,
         )
-        watch_power = WatchPowerUseCase(FakePower(), FakeSnapshots(), health)
-        return ControlController(start, GetStatusUseCase(health), watch_power)
+        watch_power = WatchPowerUseCase(power, snapshots, health)
+        return ControlController(
+            start,
+            GetStatusUseCase(health, stops),
+            watch_power,
+            PauseFactoryUseCase(power, snapshots, registry, records, bus, health),
+            ResumeFactoryUseCase(power, snapshots, registry, records, bus, health),
+            StopFactoryUseCase(stops, registry, records, bus, health),
+            SetHoldUseCase(snapshots, registry, FakeConfig(config), health),
+        )
 
     return build
 
@@ -112,6 +128,42 @@ def test_should_name_blueprint_when_start_is_called(controller):
     assert result.data["summary"].startswith("Started on /bp.")
 
 
+def test_should_answer_paused_and_running_when_pause_and_resume_are_called(controller):
+    # Arrange
+    target = controller()
+
+    # Act
+    paused = target.pause(USER, {})
+    running = target.resume(USER, {})
+
+    # Assert
+    assert (paused.data["state"], running.data["state"]) == ("paused", "running")
+
+
+def test_should_answer_stopping_at_once_when_stop_is_called(controller):
+    # Arrange
+    target = controller()
+
+    # Act
+    result = target.stop(USER, {})
+
+    # Assert
+    assert result.data["summary"].startswith("Stopping.")
+
+
+def test_should_raise_cf102_when_hold_names_no_agent(controller):
+    # Arrange
+    target = controller()
+
+    # Act
+    act = lambda: target.hold(USER, {"agent_id": "nobody", "hold": True})
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.RECORD_UNKNOWN
+
+
 @pytest.mark.parametrize(
     ("method", "params"),
     [
@@ -121,6 +173,13 @@ def test_should_name_blueprint_when_start_is_called(controller):
         ("start", {"blueprint_path": "/bp", "extra": 1}),
         ("start", {"blueprint_path": "bp"}),
         ("status", {"extra": 1}),
+        ("pause", {"extra": 1}),
+        ("resume", {"extra": 1}),
+        ("stop", {"extra": 1}),
+        ("hold", {"agent_id": "", "hold": True}),
+        ("hold", {"agent_id": "po"}),
+        ("hold", {"agent_id": "po", "hold": "yes"}),
+        ("hold", {"agent_id": "po", "hold": True, "extra": 1}),
     ],
 )
 def test_should_raise_cf101_when_params_do_not_match_the_schema(controller, method, params):

@@ -1,0 +1,17 @@
+from typing import Protocol
+
+
+class ProcessApi(Protocol):
+    """Signals and the process tree of one session, for the stop sequence (AD-1)."""
+
+    def terminate(self, pid: int) -> None:
+        """Send SIGTERM; a pid that is already gone is not an error."""
+        ...
+
+    def kill(self, pid: int) -> None:
+        """Send SIGKILL; a pid that is already gone is not an error."""
+        ...
+
+    def children(self, pid: int) -> list[int]:
+        """The direct children of `pid`; empty when it runs none or is gone."""
+        ...

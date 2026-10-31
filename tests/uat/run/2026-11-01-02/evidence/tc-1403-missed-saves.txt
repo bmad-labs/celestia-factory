@@ -1,0 +1,2 @@
+2026-11-01 02:07:59,210 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: po: no final save within 180 s; the session is stopped and its save is logged as missed
+2026-11-01 02:07:59,211 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: no final save within 180 s; the session is stopped and its save is logged as missed

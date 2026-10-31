@@ -1,6 +1,7 @@
 """Test fakes for the sessions use cases."""
 
 from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.entities.shutdown import Shutdown
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -20,6 +21,54 @@ class FakeRegistry:
         self.registered = [entry for entry in self.registered if entry.agent_id != session.agent_id] + [
             session
         ]
+
+    def remove(self, agent_id: str):
+        self.registered = [entry for entry in self.registered if entry.agent_id != agent_id]
+
+
+class FakeStops:
+    """`registry/stop.json` in memory; `read` answers the last saved record."""
+
+    def __init__(self, shutdown: Shutdown | None = None):
+        self.shutdown = shutdown
+        self.saves = []
+        self.cleared = 0
+
+    def read(self):
+        return self.shutdown
+
+    def save(self, shutdown):
+        self.saves.append(shutdown)
+        self.shutdown = shutdown
+
+    def clear(self):
+        self.cleared += 1
+        self.shutdown = None
+
+
+class FakeProcess:
+    """Records each signal and answers `children_of`; `error` is raised instead while it is set."""
+
+    def __init__(self, children_of=None, error: Exception | None = None):
+        self.children_of = children_of or {}
+        self.error = error
+        self.terminated = []
+        self.killed = []
+
+    def terminate(self, pid):
+        if self.error is not None:
+            raise self.error
+        self.terminated.append(pid)
+
+    def kill(self, pid):
+        if self.error is not None:
+            raise self.error
+        self.killed.append(pid)
+
+    def children(self, pid):
+        if self.error is not None:
+            raise self.error
+        return list(self.children_of.get(pid, ()))
 
 
 class FakeClaudeCli:

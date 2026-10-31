@@ -53,6 +53,12 @@ RUNNER_ANSWER_TIMEOUT = timedelta(seconds=30)
 HOOK_ANSWER_TIMEOUT = timedelta(seconds=2)
 # How long `celestia start` waits for a freshly bootstrapped runner to open its socket.
 RUNNER_START_WAIT = timedelta(seconds=10)
+# A stop waits per session for its final save, then for the SIGTERM grace, then for up to three ticks to
+# record the end: the 180 s timeout and the grace each end at most one tick late, and `celestia stop`
+# polls `control.status` this long before it boots the launchd job out.
+STOP_WAIT = FINAL_SAVE_TIMEOUT + SHUTDOWN_GRACE + 3 * RUNNER_TICK_INTERVAL
+# The stop poll asks `control.status` this often; each answer reads two small files.
+STOP_POLL_SECONDS = 1.0
 # A GitHub hiccup fails one run and the next succeeds; 3 failed runs in a row (3 minutes of `loop`)
 # is a lasting problem worth a health problem. [ASSUMPTION], to tune with real runs.
 TIMER_FAILURES_BEFORE_HEALTH_PROBLEM = 3

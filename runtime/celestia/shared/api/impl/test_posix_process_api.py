@@ -1,0 +1,80 @@
+import subprocess
+import time
+
+import pytest
+
+from celestia.shared.api.impl.posix_process_api import PosixProcessApi
+from celestia.shared.api.impl.run_fakes import FakeRun
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+PS_TABLE = "  100     1\n  200   100\n  300   100\n  400     1\n"
+
+
+def _sleeping_child() -> subprocess.Popen:
+    return subprocess.Popen(["sleep", "30"])
+
+
+def test_should_list_each_direct_child_when_ps_prints_the_table():
+    # Arrange
+    target = PosixProcessApi(FakeRun(lambda argv: (0, PS_TABLE, "")))
+
+    # Act
+    result = target.children(100)
+
+    # Assert
+    assert result == [200, 300]
+
+
+def test_should_raise_cf999_when_ps_fails():
+    # Arrange
+    target = PosixProcessApi(FakeRun(lambda argv: subprocess.CalledProcessError(1, argv, "", "ps: no such")))
+
+    # Act
+    act = lambda: target.children(100)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+
+
+def test_should_end_a_live_process_when_terminate_runs():
+    # Arrange
+    child = _sleeping_child()
+    target = PosixProcessApi()
+
+    # Act
+    target.terminate(child.pid)
+    code = child.wait(timeout=10)
+
+    # Assert
+    assert code == -15
+
+
+def test_should_kill_a_live_process_at_once_when_kill_runs():
+    # Arrange
+    child = _sleeping_child()
+    target = PosixProcessApi()
+
+    # Act
+    target.kill(child.pid)
+    code = child.wait(timeout=10)
+
+    # Assert
+    assert code == -9
+
+
+@pytest.mark.parametrize("signal_name", ["terminate", "kill"])
+def test_should_ignore_a_pid_that_already_exited_when_a_signal_runs(signal_name):
+    # Arrange
+    child = subprocess.Popen(["true"])
+    child.wait(timeout=10)
+    time.sleep(0.01)
+    target = PosixProcessApi()
+
+    # Act
+    act = lambda: getattr(target, signal_name)(child.pid)
+
+    # Assert
+    assert act() is None

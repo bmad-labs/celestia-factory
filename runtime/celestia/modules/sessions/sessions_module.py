@@ -9,17 +9,23 @@ from celestia.utils.response import Response
 def rpc_methods(
     controller: SessionsController,
 ) -> dict[str, Callable[[Caller, dict[str, Any]], Response]]:
-    return {"hook.session-start": controller.hook_session_start}
+    return {
+        "hook.session-start": controller.hook_session_start,
+        "agent.final-save": controller.final_save,
+    }
 
 
 def timer_entries(controller: SessionsController) -> dict[str, dict[str, Callable[[], object]]]:
     """Entries per runner timer, each named `<module>.<timer>`.
 
-    The sleep entry runs first: it writes the `runner.sleep` record, then the refresh below is the
-    recovery pass that checks every `claude` pid and resumes the sessions that died (AD-12).
+    The stop entry runs first: a session it ends is gone from the registry before the refresh reads it,
+    and the refresh keeps every status while a stop is recorded. The sleep entry runs before the
+    refresh, which is the recovery pass that checks every `claude` pid and resumes the sessions that
+    died (AD-1, AD-12).
     """
     return {
         "tick": {
+            "sessions.stop-sessions": controller.advance_stop,
             "sessions.recover-after-sleep": controller.recover_after_sleep,
             "sessions.refresh-status": controller.refresh_status,
         }

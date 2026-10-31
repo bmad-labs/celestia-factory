@@ -22,6 +22,7 @@ from celestia.shared.domain.repositories.config_repository import ConfigReposito
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.session_health import is_early_crash, verdict_for
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -54,6 +55,7 @@ class RefreshSessionStatusUseCase:
         bus: CommandBus,
         health: HealthProblemRepository,
         home: FactoryHome,
+        stop: StopRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._config = config
@@ -65,6 +67,7 @@ class RefreshSessionStatusUseCase:
         self._bus = bus
         self._health = health
         self._home = home
+        self._stop = stop
         self._now = now
         self._agents_failures = 0
         # Early-crash retries of this runner process, per Agent: the state dies with the runner (AD-1).
@@ -73,6 +76,10 @@ class RefreshSessionStatusUseCase:
         self._lab_skipped: set[str] = set()
 
     def execute(self, request: RefreshSessionsRequest) -> TickResponse:
+        if self._stopping():
+            # A killed pane in a stop is not a crash: the stop's own tick records its end and removes
+            # its registry entry, and nothing may resume it.
+            return TickResponse(statuses_kept=True)
         pin = self._pin()
         if pin is None:
             return TickResponse(statuses_kept=True)
@@ -123,6 +130,10 @@ class RefreshSessionStatusUseCase:
                 logger.warning("%s: the tick left this session alone: %s", entry.agent_id, error)
         self._record_health(stopped, now)
         return TickResponse(len(entries), tuple(blocked), tuple(ended), tuple(resumed))
+
+    def _stopping(self) -> bool:
+        shutdown = self._stop.read()
+        return shutdown is not None and shutdown.stopping
 
     def _pin(self) -> str | None:
         """The pinned Claude Code version; a bad config has its own `config` problem and keeps the statuses."""

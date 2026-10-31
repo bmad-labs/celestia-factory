@@ -1,0 +1,26 @@
+{
+  "stopping": false,
+  "started_at": "2026-10-31T19:04:56Z",
+  "sessions": [
+    {
+      "agent_id": "po",
+      "phase": "done",
+      "noticed_at": "2026-10-31T19:04:56Z",
+      "term_at": "2026-10-31T19:07:59Z"
+    },
+    {
+      "agent_id": "review-lead",
+      "phase": "done",
+      "noticed_at": "2026-10-31T19:04:56Z",
+      "term_at": "2026-10-31T19:07:59Z"
+    },
+    {
+      "agent_id": "architect",
+      "phase": "done",
+      "noticed_at": "2026-10-31T19:04:56Z",
+      "final_save_at": "2026-10-31T19:05:02Z",
+      "term_at": "2026-10-31T19:05:03Z"
+    }
+  ],
+  "finished_at": "2026-10-31T19:08:09Z"
+}

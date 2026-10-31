@@ -23,6 +23,7 @@ from celestia.shared.domain.repositories.cli_shim_repository import CliShimRepos
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.blueprint_parts import check_blueprint
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -57,6 +58,7 @@ class StartFactoryUseCase:
         claude_config: ClaudeConfigRepository,
         cli_shim: CliShimRepository,
         power: PowerApi,
+        stop: StopRepository,
     ) -> None:
         self._blueprints = blueprints
         self._config = config
@@ -73,6 +75,7 @@ class StartFactoryUseCase:
         self._claude_config = claude_config
         self._cli_shim = cli_shim
         self._power = power
+        self._stop = stop
 
     def execute(self, request: StartFactoryRequest) -> FactoryStatusPresenter:
         warning = self._check_blueprint(request.blueprint_path)
@@ -80,6 +83,8 @@ class StartFactoryUseCase:
         self._check_claude(pin)
         self._bus.execute(SyncStagingCommand())
         self._prepare_work_clone()
+        # A new run of the Factory is not the one an earlier `celestia stop` reported as stopped.
+        self._stop.clear()
         running = self._launch_shared_agents(pin)
         self._hold_awake()
         headline = f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{warning}"

@@ -36,6 +36,11 @@ class FactoryHome:
         return self.registry / "sessions.json"
 
     @property
+    def stop_file(self) -> Path:
+        """`registry/stop.json`: the stop sequence the ticks advance (AD-1)."""
+        return self.registry / "stop.json"
+
+    @property
     def health_file(self) -> Path:
         return self.registry / "health.json"
 

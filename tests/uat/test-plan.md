@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of an Epic 1 Story
-(1.1 to 1.13) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
+(1.1 to 1.14) on a scratch Factory home, with real processes: the real `celestia` CLI, the real
 `celestia-hook` script, the real runner socket, and the Factory's private tmux server `-L celestia`.
 
 The suite exists so a Story is accepted on behaviour, not only on unit tests.
@@ -46,6 +46,7 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 1.1-1.4, 1.6, 1.10 | YES: a scratch checkout, a scratch product repo, real CLI and hook processes | YES: real files, exit codes, stdout/stderr | Runnable |
 | 1.5, 1.7 (pass path), 1.8, 1.9, 1.11 (recovery), 1.12 (live wake) | NO: needs the User's GitHub App, keychain, product repo, iTerm2 or a Factory-launched Claude Code session | YES | BLOCKED, the User runs them |
 | 1.12 (inbox, hooks), 1.13 (hold, pause release) | YES: real runner, CLI, hooks, private tmux server | YES | PASS 2026-10-31 (1.12), PASS 2026-11-01 (1.13) |
+| 1.14 (pause, resume, hold, stop, skill) | YES: real runner under a scratch launchd label, real CLI, a registered pane and `sleep` processes | YES | PASS 2026-11-01 (1.14) |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -145,6 +146,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.13-01 | The runner holds `caffeinate` and releases it when paused | Critical | PASS | `TC-1.13-01-holds-caffeinate-and-releases-on-pause.md` |
 | TC-1.13-02 | One battery warning per battery period | High | BLOCKED | `TC-1.13-02-warns-once-per-battery-period.md` |
 | TC-1.13-03 | A sleep gap is recorded and a dead session resumes | Critical | BLOCKED | `TC-1.13-03-sleep-gap-records-and-resumes.md` |
+| TC-1.14-01 | Pause and resume reach every Agent and the Mac | Critical | PASS | `TC-1.14-01-pause-and-resume-reach-every-agent.md` |
+| TC-1.14-02 | `hold` and `--off` set one Agent's flag, by id or display name | High | PASS | `TC-1.14-02-hold-one-agent.md` |
+| TC-1.14-03 | Stop saves, signals, records the end and boots the job out | Critical | PASS | `TC-1.14-03-stop-saves-and-boots-the-job-out.md` |
+| TC-1.14-04 | The `factory` skill maps the User's words to the CLI | High | PASS | `TC-1.14-04-factory-skill-maps-the-words.md` |
 ## 6. Test Data
 
 - Agent: `po`, role `po`, display name `Nahida`, marker `n-uat`.
@@ -172,3 +177,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   at 103 bytes. Run one such case at a time; each case removes its folder.
 - TC-1.13-01 holds `caffeinate` for its run and releases it at the end; a case that fails mid-way leaves
   one `caffeinate` child, which ends when its runner does.
+- TC-1.14-03 bootstraps its own launchd label, `dev.celestia.cfuat-uat14.runner`, for a scratch repo
+  `cfuat/uat14`; `celestia stop` unloads it. It never touches a job of the User's repo. The case waits
+  the real 180 s final-save timeout, so it takes about three minutes.
+- The 1.14 run's evidence lives in `tests/uat/run/2026-11-01-02/` with its `summary.md`.

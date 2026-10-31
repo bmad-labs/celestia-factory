@@ -1,0 +1,84 @@
+from datetime import UTC, datetime
+
+from celestia.modules.control.models.requests.stop_factory_request import StopFactoryRequest
+from celestia.modules.control.usecases.fakes import FakeBus, FakeHealth, FakeRegistry
+from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUseCase
+from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.shutdown import ShutdownPhase
+from celestia.shared.domain.enums.role import Role
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+PO = make_session("po", Role.PO, "s-po", 48211, display_name="Nahida")
+ARCHITECT = make_session("architect", Role.ARCHITECT, "s-arch", 48212, display_name="Alhaitham")
+
+
+def _target(registry=None, records=None, bus=None, stops=None):
+    return StopFactoryUseCase(
+        stops or FakeStops(),
+        registry or FakeRegistry(),
+        records or FakeRecords(),
+        bus or FakeBus(),
+        FakeHealth(),
+        now=lambda: NOW,
+    )
+
+
+def test_should_record_one_notice_step_per_session_when_stop_runs():
+    # Arrange
+    stops = FakeStops()
+    target = _target(registry=FakeRegistry([PO, ARCHITECT]), stops=stops)
+
+    # Act
+    target.execute(StopFactoryRequest())
+
+    # Assert
+    shutdown = stops.shutdown
+    assert shutdown.stopping is True
+    assert [(step.agent_id, step.phase) for step in shutdown.sessions] == [
+        ("po", ShutdownPhase.NOTICE),
+        ("architect", ShutdownPhase.NOTICE),
+    ]
+    assert shutdown.finished_at is None
+
+
+def test_should_send_one_shutdown_notice_to_every_session_and_ring_it_when_stop_runs():
+    # Arrange
+    records, bus = FakeRecords(), FakeBus()
+    target = _target(registry=FakeRegistry([PO, ARCHITECT]), records=records, bus=bus)
+
+    # Act
+    target.execute(StopFactoryRequest())
+
+    # Assert
+    notices = [record for _, record in records.appended]
+    assert [record.fields["to"] for record in notices] == ["po", "architect"]
+    assert {record.fields["item"] for record in notices} == {"notice"}
+    assert [record.request_id for record in notices] == [
+        "runner:notice:stop:s-po",
+        "runner:notice:stop:s-arch",
+    ]
+    assert [command.agent_id for command in bus.commands] == ["po", "architect"]
+
+
+def test_should_answer_stopping_at_once_when_stop_runs():
+    # Arrange
+    target = _target(registry=FakeRegistry([PO]))
+
+    # Act
+    result = target.execute(StopFactoryRequest())
+
+    # Assert
+    assert result.to_data()["summary"].startswith("Stopping.")
+
+
+def test_should_record_a_finished_stop_when_no_session_runs():
+    # Arrange
+    stops = FakeStops()
+    target = _target(stops=stops)
+
+    # Act
+    target.execute(StopFactoryRequest())
+
+    # Assert
+    assert (stops.shutdown.stopping, stops.shutdown.finished_at) == (False, NOW)

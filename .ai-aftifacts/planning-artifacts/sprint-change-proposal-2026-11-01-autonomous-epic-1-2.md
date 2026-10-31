@@ -88,6 +88,14 @@ The installer writes `~/.celestia/<owner>-<name>/bin/celestia`, mode `0755`, run
 
 `control.start` keeps rewriting the shim, which repairs a moved repo.
 
+### 4.6 `registry/stop.json` — where a stop in progress lives (added by Story 1.14)
+
+`control.stop` answers at once and the `tick` advances each session through notice → SIGTERM → SIGKILL.
+The progress needs a home, and no design file names one: `control.json` is a switch file with
+`additionalProperties: false`, and `.factory/` is the committed record class. The runner keeps it in
+`registry/stop.json`, beside `sessions.json` and `health.json`, and deletes it when a new start runs.
+`control.status` reads it: `stopping` while the file holds a live stop, `stopped` once every step is done.
+
 ## 5. Implementation Handoff
 
 - **Scope:** Minor. Applied now by the Developer agent.

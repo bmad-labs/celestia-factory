@@ -1,0 +1,2 @@
+Running again. Agents carry on from their last recorded state. Health problems: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number.
+resume exit=0

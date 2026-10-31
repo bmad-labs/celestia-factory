@@ -137,7 +137,7 @@ test("should remove files the package dropped and keep User skills and config wh
   // Arrange
   const packageRoot = copyPackage();
   t.after(() => fs.rmSync(packageRoot, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(packageRoot, "skills", "factory"));
+  fs.mkdirSync(path.join(packageRoot, "skills", "factory"), { recursive: true });
   fs.writeFileSync(path.join(packageRoot, "skills", "factory", "SKILL.md"), "factory skill\n");
   await install(options({ packageRoot }));
   const droppedModule = inTarget(".factory-runtime", "celestia", "old.py");

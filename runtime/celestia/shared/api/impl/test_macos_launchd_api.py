@@ -130,3 +130,41 @@ def test_should_raise_cf601_with_reason_when_restart_fails(tmp_path, return_code
         act()
     assert raised.value.error_code is ErrorCode.RUNNER_UNAVAILABLE
     assert reason in raised.value.message
+
+
+def test_should_boot_out_and_wait_until_unloaded_when_the_job_is_stopped(tmp_path):
+    # Arrange
+    mock_run = FakeRun(0, 0, 113)
+    target = _target(tmp_path, mock_run)
+
+    # Act
+    target.bootout(LABEL)
+
+    # Assert
+    assert mock_run.calls == [
+        ["launchctl", "bootout", f"gui/501/{LABEL}"],
+        ["launchctl", "print", f"gui/501/{LABEL}"],
+        ["launchctl", "print", f"gui/501/{LABEL}"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("return_codes", "reason"),
+    [
+        ((3,), "launchd did not unload the Factory runner: Bootstrap failed: 5"),
+        ((0, *[0] * 100), "did not unload the old Factory runner within 5 s"),
+        ((subprocess.TimeoutExpired(["launchctl"], 30),), "launchctl bootout did not run"),
+    ],
+)
+def test_should_raise_cf601_with_reason_when_the_bootout_fails(tmp_path, return_codes, reason):
+    # Arrange
+    target = _target(tmp_path, FakeRun(*return_codes))
+
+    # Act
+    act = lambda: target.bootout(LABEL)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.RUNNER_UNAVAILABLE
+    assert reason in raised.value.message

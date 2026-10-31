@@ -1,0 +1,8 @@
+| "start the factory on `<path>`" | `celestia start <path>` |
+| "open the factory" | `celestia open` |
+| "factory status" | `celestia status` |
+| "pause the factory" | `celestia pause` |
+| "resume the factory" | `celestia resume` |
+| "stop the factory" | `celestia stop` |
+| "hold `<agent>`" | `celestia hold <agent>` |
+| "release `<agent>`" | `celestia hold <agent> --off` |

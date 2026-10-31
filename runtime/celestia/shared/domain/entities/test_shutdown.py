@@ -1,0 +1,103 @@
+from datetime import UTC, datetime
+
+import pytest
+
+from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+LATER = NOW.replace(second=30)
+
+
+def _step(agent_id: str = "po", **changes) -> SessionShutdown:
+    values = {"agent_id": agent_id, "phase": ShutdownPhase.NOTICE, "noticed_at": NOW} | changes
+    return SessionShutdown(**values)
+
+
+def test_should_read_a_notice_step_with_no_save_and_no_signal_when_the_document_round_trips():
+    # Arrange
+    shutdown = Shutdown(stopping=True, started_at=NOW, sessions=(_step(),))
+
+    # Act
+    result = Shutdown.from_document(shutdown.to_document())
+
+    # Assert
+    assert (result.stopping, result.finished_at, result.sessions) == (
+        True,
+        None,
+        (_step(),),
+    )
+
+
+def test_should_keep_every_time_and_flag_when_a_finished_stop_round_trips():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=False,
+        started_at=NOW,
+        sessions=(
+            _step(phase=ShutdownPhase.DONE, final_save_at=LATER, term_at=LATER),
+            _step("architect", phase=ShutdownPhase.TERM, term_at=LATER),
+        ),
+        finished_at=LATER,
+    )
+
+    # Act
+    result = Shutdown.from_document(shutdown.to_document())
+
+    # Assert
+    assert result == shutdown
+    assert result.session("po").final_save is True
+
+
+@pytest.mark.parametrize("document", [None, {}, [], "stop", {"started_at": 7}, {"started_at": "soon"}])
+def test_should_read_no_stop_when_the_document_does_not_read(document):
+    # Arrange
+    target = Shutdown
+
+    # Act
+    result = target.from_document(document)
+
+    # Assert
+    assert result is None
+
+
+def test_should_skip_a_bad_step_and_keep_the_good_one_when_the_document_is_loaded():
+    # Arrange
+    document = {
+        "stopping": True,
+        "started_at": "2026-11-02T09:00:00Z",
+        "sessions": [
+            {"agent_id": "po", "phase": "commute", "noticed_at": "2026-11-02T09:00:00Z"},
+            {"agent_id": "architect", "phase": "notice", "noticed_at": "2026-11-02T09:00:00Z"},
+            "not a step",
+        ],
+    }
+
+    # Act
+    result = Shutdown.from_document(document)
+
+    # Assert
+    assert [step.agent_id for step in result.sessions] == ["architect"]
+
+
+def test_should_replace_the_step_of_one_agent_and_keep_the_others_when_a_session_is_saved():
+    # Arrange
+    shutdown = Shutdown(stopping=True, started_at=NOW, sessions=(_step("po"), _step("architect")))
+
+    # Act
+    result = shutdown.with_session(_step("po", final_save_at=LATER))
+
+    # Assert
+    assert [step.agent_id for step in result.sessions] == ["po", "architect"]
+    assert result.session("po").final_save_at == LATER
+    assert result.session("nobody") is None
+
+
+def test_should_add_the_step_when_the_agent_was_not_listed_yet():
+    # Arrange
+    shutdown = Shutdown(stopping=True, started_at=NOW)
+
+    # Act
+    result = shutdown.with_session(_step("review-lead"))
+
+    # Assert
+    assert [step.agent_id for step in result.sessions] == ["review-lead"]

@@ -73,6 +73,17 @@ class MacosLaunchdApi:
                 )
             self._sleep(UNLOAD_POLL_SECONDS)
 
+    def bootout(self, label: str) -> None:
+        """Unload the job and wait until launchd forgets it, so `KeepAlive` cannot start it again."""
+        service = f"gui/{self._uid}/{label}"
+        completed = self._launchctl("bootout", service)
+        if completed.returncode != 0:
+            raise FactoryError(
+                ErrorCode.RUNNER_UNAVAILABLE,
+                f"launchd did not unload the Factory runner: {completed.stderr.strip()}",
+            )
+        self._wait_until_unloaded(service)
+
     def _launchctl(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         try:
             return self._run(

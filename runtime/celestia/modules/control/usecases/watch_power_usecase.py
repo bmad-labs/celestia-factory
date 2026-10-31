@@ -4,13 +4,12 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from celestia.modules.control.models.requests.watch_power_request import WatchPowerRequest
+from celestia.modules.control.usecases.control_file import read_control
 from celestia.shared.domain.apis.power_api import PowerApi
-from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.utils.factory_error import FactoryError
 
-CONTROL = "control.json"
 # One problem key for the whole battery period: `celestia status` prints it, and AC power closes it.
 BATTERY_PROBLEM = "battery"
 BATTERY_WARNING = "The Mac runs on battery power. Plug it in: macOS can sleep the Factory while it works."
@@ -40,19 +39,11 @@ class WatchPowerUseCase:
         self._now = now
 
     def execute(self, request: WatchPowerRequest) -> None:
-        if self._control().paused:
+        if read_control(self._snapshots).paused:
             self._power.release_awake()
         else:
             self._hold()
         self._warn_on_battery()
-
-    def _control(self) -> ControlState:
-        """The User's switches; a `control.json` that does not read pauses nothing."""
-        try:
-            return ControlState.from_document(self._snapshots.read(CONTROL))
-        except (OSError, ValueError) as error:
-            logger.warning("%s did not read, the Factory counts as running: %r", CONTROL, error)
-            return ControlState()
 
     def _hold(self) -> None:
         """A failed hold never stops the loop; the next minute tries again."""

@@ -22,6 +22,7 @@ from celestia.modules.delivery.commands.handlers.sync_staging_handler import Syn
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.modules.sessions.usecases.fakes import FakeStops
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
@@ -67,6 +68,7 @@ def _target(
     claude_config=None,
     cli_shim=None,
     power=None,
+    stops=None,
 ):
     return StartFactoryUseCase(
         FakeBlueprints({BLUEPRINT: list(blueprint)}),
@@ -84,6 +86,7 @@ def _target(
         claude_config or FakeClaudeConfig(),
         cli_shim or FakeCliShim(),
         power or FakePower(),
+        stops or FakeStops(),
     )
 
 
@@ -309,6 +312,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         FakeClaudeConfig(),
         FakeCliShim(),
         FakePower(),
+        FakeStops(),
     )
 
 

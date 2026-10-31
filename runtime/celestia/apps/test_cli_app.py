@@ -19,6 +19,7 @@ from celestia.apps.cli_app import main
 from celestia.apps.runner_app import OutsideCalls, build_runner
 from celestia.modules.control.usecases.fakes import FakeClaude, FakePower
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.modules.sessions.usecases.fakes import FakeProcess
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
@@ -28,6 +29,7 @@ from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.inbox import inbox_log
@@ -35,7 +37,11 @@ from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.shared.transports.cli import runner_commands
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 CLI_SCRIPT = Path(__file__).resolve().parent / "cli_app.py"
 ALL_PRESENT = {
@@ -192,6 +198,7 @@ def running_runner():
             LoginShellEnvApi({}, FakeRun(lambda argv: (1, "", ""))),
             FakePower(),
             lambda records: SystemClockApi(records),
+            FakeProcess(),
         ),
     )
     loop = asyncio.new_event_loop()
@@ -652,3 +659,240 @@ def test_should_read_the_switch_from_the_folder_the_runner_loads_when_no_folder_
 
     # Assert
     assert default == runner_app.RUNTIME / "config"
+
+
+class RecordingLaunchd:
+    """A `LaunchdApi` that records the plists it is given and the jobs it boots out; nothing runs."""
+
+    def __init__(self):
+        self.booted = []
+
+    def write_plist(self, job):
+        return Path(f"/tmp/{job.label}.plist")
+
+    def restart(self, label, plist):
+        raise AssertionError("a stop must not start a job")
+
+    def bootout(self, label):
+        self.booted.append(label)
+
+
+def test_should_print_the_paused_summary_when_a_runner_answers_pause(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    target = main
+
+    # Act
+    with running_runner():
+        exit_code = target(["pause"], environment=ENVIRONMENT)
+    printed = capsys.readouterr().out
+
+    # Assert
+    assert exit_code == 0
+    assert printed.startswith("Paused.")
+    control = json.loads((HOME.factory_root / "control.json").read_text())
+    assert control["paused"] is True
+
+
+def test_should_print_json_when_pause_is_asked_with_json(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    target = main
+
+    # Act
+    with running_runner():
+        exit_code = target(["pause", "--json"], environment=ENVIRONMENT)
+    printed = json.loads(capsys.readouterr().out)
+
+    # Assert
+    assert exit_code == 0
+    assert (printed["status"], printed["data"]["state"]) == ("ok", "paused")
+
+
+def test_should_clear_the_pause_when_resume_runs(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    target = main
+
+    # Act
+    with running_runner():
+        target(["pause"], environment=ENVIRONMENT)
+        capsys.readouterr()
+        exit_code = target(["resume"], environment=ENVIRONMENT)
+    printed = capsys.readouterr().out
+
+    # Assert
+    assert exit_code == 0
+    assert printed.startswith("Running again.")
+    assert json.loads((HOME.factory_root / "control.json").read_text())["paused"] is False
+
+
+def test_should_set_and_clear_the_hold_when_hold_runs(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    target = main
+
+    # Act
+    with running_runner():
+        held = target(["hold", "review-lead"], environment=ENVIRONMENT)
+        released = target(["hold", "review-lead", "--off"], environment=ENVIRONMENT)
+    printed = capsys.readouterr().out
+
+    # Assert
+    assert (held, released) == (0, 0)
+    assert "is on hold." in printed and "is released." in printed
+    assert json.loads((HOME.factory_root / "control.json").read_text())["holds"] == []
+
+
+def test_should_boot_the_job_out_after_the_stop_answers_stopped(product_checkout, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(product_checkout)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    launchd = RecordingLaunchd()
+    target = main
+
+    # Act
+    with running_runner():
+        exit_code = target(["stop"], environment=ENVIRONMENT, launchd=launchd)
+    printed = capsys.readouterr().out
+
+    # Assert
+    assert exit_code == 0
+    assert printed.startswith("Stopped.")
+    assert launchd.booted == ["dev.celestia.acme-shop.runner"]
+
+
+def test_should_report_the_final_save_and_mark_the_stop_step(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    JsonRegistryRepository(HOME.sessions_file).save(
+        make_session("po", Role.PO, "s-po", os.getpid(), status=SessionStatus.IDLE)
+    )
+    stops = JsonStopRepository(HOME.stop_file)
+    stops.save(
+        Shutdown(
+            stopping=True,
+            started_at=datetime.now(UTC),
+            sessions=(SessionShutdown("po", ShutdownPhase.NOTICE, datetime.now(UTC)),),
+        )
+    )
+    target = main
+
+    # Act
+    with running_runner():
+        exit_code = target(["final-save"], environment=ENVIRONMENT, source=io.StringIO("{}"))
+    printed = capsys.readouterr().out
+
+    # Assert
+    assert exit_code == 0
+    assert printed == "Done\n"
+    assert stops.read().session("po").final_save_at is not None
+
+
+class ScriptedRunner:
+    """`RunnerApi` that answers one scripted response per call and records the method names."""
+
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.methods = []
+
+    def is_running(self):
+        return True
+
+    def call(self, method, params):
+        self.methods.append(method)
+        return self.responses.pop(0)
+
+
+class StopClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+STOP_OK = {
+    "status": "ok",
+    "code": "CF000",
+    "message": "Done",
+    "data": {"state": "running", "summary": "Stopping."},
+}
+STILL_RUNNING = {
+    "status": "ok",
+    "code": "CF000",
+    "message": "Done",
+    "data": {"state": "running", "summary": "Stopping."},
+}
+STOPPED = {
+    "status": "ok",
+    "code": "CF000",
+    "message": "Done",
+    "data": {"state": "stopped", "summary": "Stopped."},
+}
+
+
+def _stop_target(responses):
+    clock = StopClock()
+    runner = ScriptedRunner(responses)
+    launchd = RecordingLaunchd()
+    result = runner_commands.stop(
+        runner,
+        launchd,
+        "dev.celestia.acme-shop.runner",
+        wait=timedelta(seconds=3),
+        poll=1.0,
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+    )
+    return result, runner, launchd
+
+
+def test_should_boot_the_job_out_only_after_the_status_answers_stopped():
+    # Arrange
+    responses = [STOP_OK, STILL_RUNNING, STOPPED]
+
+    # Act
+    result, runner, launchd = _stop_target(responses)
+
+    # Assert
+    assert result.data["summary"] == "Stopped."
+    assert launchd.booted == ["dev.celestia.acme-shop.runner"]
+    assert runner.methods == ["control.stop", "control.status", "control.status"]
+
+
+def test_should_keep_the_job_loaded_and_answer_cf601_when_the_stop_never_finishes():
+    # Arrange
+    responses = [STOP_OK, *[STILL_RUNNING] * 10]
+
+    # Act
+    result, _, launchd = _stop_target(responses)
+
+    # Assert
+    assert launchd.booted == []
+    assert result.to_dict()["code"] == "CF601"
+    assert "still stopping after 3 s" in result.message
+
+
+def test_should_answer_cf601_when_launchd_refuses_the_bootout():
+    # Arrange
+    class Refusing(RecordingLaunchd):
+        def bootout(self, label):
+            raise FactoryError(ErrorCode.RUNNER_UNAVAILABLE, "launchd said no")
+
+    runner = ScriptedRunner([STOP_OK, STOPPED])
+    target = runner_commands.stop(runner, Refusing(), "label", wait=timedelta(seconds=3), poll=1.0)
+
+    # Act
+    result = target
+
+    # Assert
+    assert (result.to_dict()["code"], result.message) == ("CF601", "launchd said no")
