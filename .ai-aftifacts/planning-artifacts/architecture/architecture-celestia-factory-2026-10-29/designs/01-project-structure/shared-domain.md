@@ -92,7 +92,7 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | `AppTokenApi` | `GitHubAppTokenApi` (keychain + one HTTPS mint) | `current()` (renews at 55 min), `renew()` (writes `secrets/app-token`, mode `0600`), `identity() -> AppIdentity` (cached in `registry/app-identity.json`, used when GitHub does not answer). Missing or unreadable keychain item: `CF604` naming it; key not an unencrypted RSA PEM: `CF608` |
 | `ClaudeCliApi` | `ClaudeCliProcessApi` | `launch_argv(pin, launch: SessionLaunch) -> list[str]`, `agents(pin) -> list[AgentStatus]` (`CF999` when it fails), `binary(pin) -> str` (`~/.celestia/tools/claude/<pin>/claude`), `version(pin) -> str \| None` (first word of `--version`; None when missing, failed or past 10 s) |
 | `TmuxApi` | `TmuxCliApi` | `has_session() -> bool` (False also when tmux does not run), `ensure_session()`, `new_window(name, cwd, argv) -> TmuxWindow` (window id, pane pid), `kill_window(window)`, `send_keys(window, line)`, `pane_state(window) -> PaneState`, `windows() -> list[TmuxWindowState]` (window id, pane pid, pane dead; `[]` when the session does not run) |
-| `MessagingApi` | `MessagingSocketApi` | `post_doorbell(socket_path, line) -> bool` (AD-12 step 1) |
+| `MessagingApi` | `UnixSocketMessagingApi` | `send_line(socket_path, line, token=None)` (AD-12 step 1): one connection, the `auth` line first when the session reported a token |
 | `DoorbellApi` | `DoorbellFileApi` | `ring(agent_id, line)` (AD-12 step 2) |
 | `KeychainApi` | `MacosKeychainApi` | `read(service, account) -> secret \| None` (None: item missing) |
 | `PowerApi` | `MacosPowerApi` | `hold_awake(pid)`, `on_battery() -> bool` |

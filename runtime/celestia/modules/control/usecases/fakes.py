@@ -5,6 +5,9 @@ from pathlib import Path
 
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.types.health_problem import HealthProblem
+from celestia.shared.domain.types.smoke_check import CHECKS, SmokeResult
+from celestia.shared.domain.types.smoke_report import SmokeReport
+from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 DEPLOYED_SHA = "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978"
@@ -29,6 +32,21 @@ class FakeClaude:
 
     def agents(self, pin):
         return self.listed
+
+
+class FakePrepareClaudeCode:
+    """Answers the pin, or raises `error` when the install or the smoke test refused."""
+
+    def __init__(self, pin=PIN, error: FactoryError | None = None):
+        self.pin = pin
+        self.error = error
+        self.calls = 0
+
+    def execute(self, request):
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return self.pin
 
 
 class FakeConfig:
@@ -201,3 +219,60 @@ class FakeDeployRuntime:
         if self.error is not None:
             raise self.error
         return self.deployed
+
+
+class FakeClaudeInstall:
+    """Reports the pins it holds as installed; a pin in `failures` fails its npm install."""
+
+    def __init__(self, installed=(PIN,), failures=()):
+        self.pins = set(installed)
+        self.failures = set(failures)
+        self.installs: list[str] = []
+
+    def binary(self, pin):
+        return f"/tools/claude/{pin}/claude"
+
+    def installed(self, pin):
+        return pin in self.pins
+
+    def install(self, pin):
+        self.installs.append(pin)
+        if pin in self.failures:
+            raise FactoryError(ErrorCode.CLAUDE_VERSION_MISMATCH, f"npm did not install Claude Code {pin}")
+        self.pins.add(pin)
+        return self.binary(pin)
+
+
+class FakeSmokeTest:
+    """Passes every pin in `passed`; `failing` names the one check a run stops at, or None to pass.
+
+    `runs` records each pin it was asked to prove, so a test can pin "a passed pin costs nothing".
+    """
+
+    def __init__(self, passed=(), failing=None, detail="no answer"):
+        self.passed_pins = set(passed)
+        self.failing = failing
+        self.detail = detail
+        self.runs: list[str] = []
+
+    def passed(self, pin):
+        return pin in self.passed_pins
+
+    def run(self, pin):
+        self.runs.append(pin)
+        results = []
+        for check in CHECKS:
+            if check is self.failing:
+                results.append(SmokeResult(check, False, self.detail))
+                break
+            results.append(SmokeResult(check, True, "ok"))
+        if self.failing is None:
+            self.passed_pins.add(pin)
+        return SmokeReport(
+            pin=pin,
+            results=tuple(results),
+            evidence={},
+            log=f"/tools/claude/{pin}/smoke-test.jsonl",
+            scratch="/tmp/celestia-smoke-x",
+            started=NOW,
+        )

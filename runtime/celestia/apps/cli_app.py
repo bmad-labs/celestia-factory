@@ -18,17 +18,28 @@ from typing import NoReturn, TextIO
 RUNTIME = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RUNTIME))
 
+from celestia.shared.api.impl.claude_smoke_process_api import ClaudeSmokeProcessApi
+from celestia.shared.api.impl.claude_smoke_test_api import ClaudeSmokeTestApi
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
+from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.domain.apis.iterm_api import ItermApi
 from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
+from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import RUNNER_START_ANSWER_TIMEOUT
+from celestia.shared.domain.types.factory_home import claude_tools
+from celestia.shared.files.repositories.user_claude_settings_repository import (
+    UserClaudeSettingsRepository,
+)
+from celestia.shared.transports.cli.claude_pin import pin_of
 from celestia.shared.transports.cli.install_check import (
     VersionProbe,
+    check_claude_install,
+    claude_requirement,
     probe_tool_version,
     run_install_check,
 )
@@ -43,9 +54,13 @@ from celestia.shared.transports.cli.runner_commands import (
     start,
     stop,
 )
+from celestia.shared.transports.cli.smoke_test import run_smoke_test
 from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
 from celestia.utils.response import Response
+
+# The Factory-owned tools live beside every repo home, so `install-check` needs no repo (AD-22).
+CELESTIA_ROOT = Path.home() / ".celestia"
 
 
 class _InputError(Exception):
@@ -91,6 +106,13 @@ def _build_parser() -> argparse.ArgumentParser:
             'shutdown notice, with {"request_id": "<your id>"} on stdin'
         ),
     )
+    smoke_test = commands.add_parser(
+        "smoke-test",
+        help=(
+            "prove that the pinned Claude Code still wakes, guards and meters a session: one scratch "
+            "session per check, in a scratch home"
+        ),
+    )
     commands.add_parser(
         "inbox",
         help=(
@@ -108,6 +130,7 @@ def _build_parser() -> argparse.ArgumentParser:
         stop_command,
         hold,
         final_save,
+        smoke_test,
     )
     for command in json_commands:
         command.add_argument("--json", action="store_true", help="print the response object only")
@@ -150,6 +173,31 @@ def _with_view(response: Response, view: str) -> Response:
     return Response.ok(
         response.message, (response.data or {}) | {"summary": f"{plain_summary(response)} {view}"}
     )
+
+
+def _install_check(
+    probe: VersionProbe,
+    install: NpmClaudeInstallApi | None,
+    config_directory: Path,
+) -> tuple[Response, str]:
+    """`celestia install-check`: the PATH tools, then the Factory's own Claude Code for the pin."""
+    tools = claude_tools(CELESTIA_ROOT)
+    claude = install or NpmClaudeInstallApi(tools)
+    pin = pin_of(Path.cwd(), config_directory)
+    requirement = claude_requirement(tools, pin)
+    return run_install_check(probe, lambda: check_claude_install(requirement, claude, pin))
+
+
+def _smoke() -> SmokeTestApi:
+    """The smoke test of the pin: the Factory's shared install, the User's provider, a private server.
+
+    It needs no Factory home and no repo: `~/.celestia/tools/claude/` is shared by every repo, so an
+    upgrade can be tested before the Factory of any product repo exists (AD-22).
+    """
+    settings = Path.home() / ".claude" / "settings.json"
+    provider = UserClaudeSettingsRepository(settings).provider()
+    server = f"celestia-smoke-{uuid.uuid4().hex[:8]}"
+    return ClaudeSmokeTestApi(claude_tools(CELESTIA_ROOT), ClaudeSmokeProcessApi(server), provider, settings)
 
 
 def _inbox(environment: Mapping[str, str], source: TextIO) -> Response:
@@ -199,6 +247,8 @@ def main(
     iterm: ItermApi | None = None,
     config_directory: Path = RUNTIME / "config",
     source: TextIO | None = None,
+    install: NpmClaudeInstallApi | None = None,
+    smoke: SmokeTestApi | None = None,
 ) -> int:
     argv = sys.argv[1:] if argv is None else argv
     tmux = tmux or TmuxCliApi(lambda: environment.get("PATH", ""))
@@ -208,7 +258,9 @@ def main(
     try:
         arguments = _build_parser().parse_args(argv)
         if arguments.command == "install-check":
-            response, summary = run_install_check(probe)
+            response, summary = _install_check(probe, install, config_directory)
+        elif arguments.command == "smoke-test":
+            response, summary = run_smoke_test(smoke or _smoke(), pin_of(Path.cwd(), config_directory))
         elif arguments.command == "open":
             response = Response.ok(ErrorCode.OK.message, {"summary": open_view(tmux, iterm)})
             summary = plain_summary(response)

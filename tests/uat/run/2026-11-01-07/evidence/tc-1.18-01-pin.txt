@@ -1,0 +1,12 @@
+== the Factory install on this Mac
+path: /Users/tannt/.celestia/tools/claude/2.1.308/claude
+exists: True is_file: True is_symlink: False
+mode: 0o755 size: 274675680
+installed(PIN): True
+user install: /opt/homebrew/bin/claude
+
+== a new pin installs beside the old one (fake npm: the network call is stubbed)
+created: /var/folders/xd/w8tpdq5n1d95h8dtbpdpk7l5nqj3_s/T/cfuat-18-tools-x0vqzk4f/2.1.308/claude
+new binary is a real file: True is_symlink: False
+old version untouched: old binary | still installed by name: True
+scratch: /var/folders/xd/w8tpdq5n1d95h8dtbpdpk7l5nqj3_s/T/cfuat-18-tools-x0vqzk4f

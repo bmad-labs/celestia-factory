@@ -15,6 +15,7 @@ from celestia.modules.control.usecases.fakes import (
     FakeLocks,
     FakePermissions,
     FakePower,
+    FakePrepareClaudeCode,
     FakeRegistry,
 )
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
@@ -69,6 +70,7 @@ def _target(
     deploy=None,
     power=None,
     stops=None,
+    prepare_claude_code=None,
 ):
     return StartFactoryUseCase(
         FakeBlueprints({BLUEPRINT: list(blueprint)}),
@@ -85,6 +87,7 @@ def _target(
         locks or FakeLocks(),
         claude_config or FakeClaudeConfig(),
         deploy or FakeDeployRuntime(),
+        prepare_claude_code or FakePrepareClaudeCode(error=config_error),
         power or FakePower(),
         stops or FakeStops(),
     )
@@ -246,23 +249,18 @@ def test_should_pass_the_config_refusal_on_and_sync_nothing_when_the_config_is_w
     assert mock_bus.commands == []
 
 
-@pytest.mark.parametrize(("installed", "reported"), [("2.1.312", "version 2.1.312"), (None, "no version")])
-def test_should_refuse_with_cf605_naming_the_binary_when_claude_differs_from_the_pin(
-    config, installed, reported
-):
+def test_should_refuse_with_the_smoke_failure_and_launch_nothing_when_the_new_pin_failed(config):
     # Arrange
     mock_bus = FakeBus()
-    target = _target(config, claude=FakeClaude(installed), bus=mock_bus)
+    refusal = FactoryError(ErrorCode.SMOKE_TEST_FAILED, "The Claude Code 2.1.308 smoke test failed")
+    target = _target(config, bus=mock_bus, prepare_claude_code=FakePrepareClaudeCode(error=refusal))
 
     # Act
     error = _refusal(target)
 
     # Assert
-    assert error.error_code is ErrorCode.CLAUDE_VERSION_MISMATCH
-    assert error.message == (
-        f"/tools/claude/2.1.308/claude --version gave {reported}, not the pinned 2.1.308; "
-        "install the pinned version there and start again"
-    )
+    assert error.error_code is ErrorCode.SMOKE_TEST_FAILED
+    assert error.message == "The Claude Code 2.1.308 smoke test failed"
     assert mock_bus.commands == []
 
 
@@ -311,6 +309,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         FakeLocks(),
         FakeClaudeConfig(),
         FakeDeployRuntime(),
+        FakePrepareClaudeCode(),
         FakePower(),
         FakeStops(),
     )

@@ -1,4 +1,3 @@
-import json
 import secrets
 import uuid
 from collections.abc import Callable
@@ -22,7 +21,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.session_env_repository import SessionEnvRepository
 from celestia.shared.domain.repositories.settings_repository import SettingsRepository
-from celestia.shared.domain.rules.claude_provider import ClaudeProvider
+from celestia.shared.domain.rules.claude_provider import ClaudeProvider, key_helper_script
 from celestia.shared.domain.rules.render_settings import broken_pins, permission_mode, render_settings
 from celestia.shared.domain.rules.runtime_root import factory_exec
 from celestia.shared.domain.rules.session_environment import session_environment
@@ -215,11 +214,7 @@ class LaunchSessionHandler:
     def _key_helper(self, key_name: str) -> Path:
         """Write the script Claude Code calls for the inherited key; it holds no secret itself."""
         path = self._home.bin / KEY_HELPER
-        script = (
-            "#!/bin/sh\n"
-            "exec python3 -c 'import json,sys; "
-            f'print(json.load(open({json.dumps(str(self._user_claude.path))}))["env"]["{key_name}"])\'\n'
-        )
+        script = key_helper_script(key_name, self._user_claude.path)
         replace_file(path, script.encode("utf-8"), 0o700)
         return path
 

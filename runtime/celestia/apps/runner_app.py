@@ -29,6 +29,9 @@ from celestia.modules.control.control_controller import ControlController
 from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
 from celestia.modules.control.usecases.pause_factory_usecase import PauseFactoryUseCase
+from celestia.modules.control.usecases.prepare_claude_code_usecase import (
+    PrepareClaudeCodeUseCase,
+)
 from celestia.modules.control.usecases.resume_factory_usecase import ResumeFactoryUseCase
 from celestia.modules.control.usecases.set_hold_usecase import SetHoldUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
@@ -71,6 +74,8 @@ from celestia.modules.talk.talk_controller import TalkController
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
 from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
+from celestia.shared.api.impl.claude_smoke_process_api import ClaudeSmokeProcessApi
+from celestia.shared.api.impl.claude_smoke_test_api import ClaudeSmokeTestApi
 from celestia.shared.api.impl.flock_session_lock_api import FlockSessionLockApi
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.github_app_token_api import GitHubAppTokenApi
@@ -79,6 +84,7 @@ from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
 from celestia.shared.api.impl.macos_power_api import MacosPowerApi
 from celestia.shared.api.impl.macos_process_tree_api import MacosProcessTreeApi
+from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.api.impl.posix_process_api import PosixProcessApi
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
@@ -89,12 +95,14 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
+from celestia.shared.domain.apis.claude_install_api import ClaudeInstallApi
 from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.login_env_api import LoginEnvApi
 from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.process_tree_api import ProcessTreeApi
+from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import (
     APP_TOKEN_RENEWAL_INTERVAL,
@@ -156,6 +164,8 @@ class OutsideCalls:
     power: PowerApi
     clock: Callable[[RecordRepository], ClockApi]
     process: ProcessApi
+    install: ClaudeInstallApi
+    smoke: SmokeTestApi
 
 
 @dataclass(frozen=True)
@@ -209,6 +219,13 @@ def real_outside_calls(home: FactoryHome, repo: GitHubRepo, run: Run = subproces
         MacosPowerApi(),
         lambda records: SystemClockApi(records),
         PosixProcessApi(run),
+        NpmClaudeInstallApi(home.claude_tools, run),
+        ClaudeSmokeTestApi(
+            home.claude_tools,
+            ClaudeSmokeProcessApi(f"celestia-smoke-{repo.slug}", run),
+            UserClaudeSettingsRepository(Path.home() / ".claude" / "settings.json").provider(),
+            Path.home() / ".claude" / "settings.json",
+        ),
     )
 
 
@@ -499,6 +516,7 @@ def _control_controller(
     pause: PauseFactoryUseCase,
     resume: ResumeFactoryUseCase,
 ) -> ControlController:
+    prepare_claude_code = PrepareClaudeCodeUseCase(config, outside.install, outside.smoke, health)
     start = StartFactoryUseCase(
         FileBlueprintRepository(),
         config,
@@ -514,6 +532,7 @@ def _control_controller(
         sessions.locks,
         sessions.claude_config,
         deploy,
+        prepare_claude_code,
         outside.power,
         stop,
     )

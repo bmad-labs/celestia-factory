@@ -143,4 +143,13 @@ class FactoryHome:
     @property
     def claude_tools(self) -> Path:
         """`~/.celestia/tools/claude/`: one Factory-owned Claude Code install per version, shared by every repo."""
-        return self.root.parent / "tools" / "claude"
+        return claude_tools(self.root.parent)
+
+
+def claude_tools(celestia_root: Path) -> Path:
+    """The Factory-owned Claude Code installs, `~/.celestia/tools/claude/` (AD-22).
+
+    One folder per version, shared by every repo on this Mac, so `install-check` finds them without a
+    Factory home.
+    """
+    return celestia_root / "tools" / "claude"

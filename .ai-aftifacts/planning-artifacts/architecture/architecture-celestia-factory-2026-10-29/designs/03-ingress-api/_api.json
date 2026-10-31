@@ -4953,6 +4953,11 @@
         "cwd": {
           "type": "string",
           "minLength": 1
+        },
+        "messaging_token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The token the session's inbox socket asks for before a message (2.1.308 drops a line without it)"
         }
       },
       "required": [
@@ -5001,7 +5006,8 @@
           "source": "startup",
           "marker": "n-7f3a",
           "messaging_socket": "/private/tmp/claude-501/msg-48211.sock",
-          "cwd": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2"
+          "cwd": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2",
+          "messaging_token": "tok-48211"
         },
         "response": {
           "status": "ok",

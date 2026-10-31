@@ -133,6 +133,10 @@ Set by the runner's launch function, the same on start and resume (AD-1). The ru
 | `GH_CONFIG_DIR` | path | `~/.celestia/<repo>/gh/` | Factory `gh` calls never use the User's own `gh` login (D22); also set for Agents' `gh` |
 | `PATH` and the login env | string | captured once with `$SHELL -lic env` | The User's CLI tools (AD-15) |
 
+Claude Code sets `CLAUDE_CODE_MESSAGING_SOCKET` and `CLAUDE_CODE_MESSAGING_TOKEN` in every session it starts. The
+`SessionStart` report saves both in the registry entry, and a wake sends the token as the socket's `auth` line
+before the doorbell: 2.1.308 drops a message that arrives without it.
+
 A hook reads `user_priorities_path` and `factory_wiki_path` from `factory.toml` with `tomllib`, without the schema
 load: a broken `quality.toml`, Profile or Term Set must not deny every write. A `factory.toml` it cannot read
 refuses the call (`CF608`).
