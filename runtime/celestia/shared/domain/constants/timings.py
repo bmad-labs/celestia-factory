@@ -44,6 +44,8 @@ RECORD_LOCK_WAIT = timedelta(seconds=1)
 # within that time.
 RUNNER_CONNECT_TIMEOUT = timedelta(seconds=1)
 RUNNER_ANSWER_TIMEOUT = timedelta(seconds=30)
+# A hook answers Claude Code within its own 5 s, so its runner call waits 2 s and then decides locally.
+HOOK_ANSWER_TIMEOUT = timedelta(seconds=2)
 # How long `celestia start` waits for a freshly bootstrapped runner to open its socket.
 RUNNER_START_WAIT = timedelta(seconds=10)
 # A GitHub hiccup fails one run and the next succeeds; 3 failed runs in a row (3 minutes of `loop`)

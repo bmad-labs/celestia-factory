@@ -3,17 +3,19 @@ from pathlib import Path
 
 from celestia.shared.files.repositories.factory_files import replace_file
 
-SHIM = "celestia"
+CLI_SHIM = "celestia"
+HOOK_SHIM = "celestia-hook"
 
 
 class FileCliShimRepository:
-    """`bin/celestia`: runs the CLI app with the absolute `uv`, since an Agent's `PATH` may not hold it."""
+    """`bin/<name>`: runs an app with the absolute `uv`, since an Agent's `PATH` may not hold it."""
 
-    def __init__(self, bin_folder: Path, uv: str, cli_app: Path) -> None:
+    def __init__(self, bin_folder: Path, uv: str, app: Path, name: str = CLI_SHIM) -> None:
         self._bin_folder = bin_folder
         self._uv = uv
-        self._cli_app = cli_app
+        self._app = app
+        self._name = name
 
     def install(self) -> None:
-        command = shlex.join([self._uv, "run", "--no-project", str(self._cli_app)])
-        replace_file(self._bin_folder / SHIM, f'#!/bin/sh\nexec {command} "$@"\n'.encode(), 0o755)
+        command = shlex.join([self._uv, "run", "--no-project", str(self._app)])
+        replace_file(self._bin_folder / self._name, f'#!/bin/sh\nexec {command} "$@"\n'.encode(), 0o755)

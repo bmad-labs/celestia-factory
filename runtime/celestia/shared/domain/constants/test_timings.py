@@ -34,6 +34,7 @@ from celestia.shared.domain.constants import timings
         ("RECORD_LOCK_WAIT", timedelta(seconds=1)),
         ("RUNNER_CONNECT_TIMEOUT", timedelta(seconds=1)),
         ("RUNNER_ANSWER_TIMEOUT", timedelta(seconds=30)),
+        ("HOOK_ANSWER_TIMEOUT", timedelta(seconds=2)),
         ("RUNNER_START_WAIT", timedelta(seconds=10)),
         ("TIMER_FAILURES_BEFORE_HEALTH_PROBLEM", 3),
         ("CLAUDE_VERSION_TIMEOUT", timedelta(seconds=10)),

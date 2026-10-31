@@ -1,4 +1,5 @@
 import asyncio
+import os
 import stat
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -6,22 +7,38 @@ from pathlib import Path
 
 import pytest
 
+from celestia.apps import runner_app
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
+from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.config.fakes import install_config
-from celestia.shared.domain.entities.fakes import SHA
+from celestia.shared.domain.entities.fakes import SHA, make_session
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 REPO = GitHubRepo("acme", "shop")
+GUARD_SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+ALERT = {
+    "rule": "protected-path",
+    "agent_id": "review-lead",
+    "session_id": GUARD_SESSION,
+    "tool": "Write",
+    "target": ".github/workflows/ci.yml",
+    "request_id": "alert-0001",
+}
 
 
 class FakeProcessTree:
@@ -346,3 +363,160 @@ def test_should_point_claude_at_the_factory_config_and_find_tmux_on_the_login_pa
     [(_, agents_options)] = [(argv, options) for argv, options in mock_run.calls if "agents" in argv]
     assert agents_options["env"]["CLAUDE_CONFIG_DIR"] == str(home.claude_config)
     assert mock_run.argvs[-1][0] == str(tmp_path / "tmux")
+
+
+def _guard_home(tmp_path, monkeypatch):
+    """A home whose state worktree exists, so a `guard.alert` has somewhere to go."""
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    home.state_worktree.mkdir(parents=True)
+    return home
+
+
+def _register_this_process(home):
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("review-lead", Role.REVIEW_LEAD, GUARD_SESSION, os.getpid(), marker="n-1")
+    )
+
+
+def _alerts(home):
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    return [record.to_dict() for record in records.tail("alerts.jsonl", 10)]
+
+
+def test_should_record_one_guard_alert_when_a_session_calls_hook_alert(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "hook.alert", ALERT))
+
+    # Assert
+    assert (result["status"], result["data"]["recorded"]) == ("ok", 1)
+    [record] = _alerts(home)
+    assert (record["kind"], record["agent"], record["rule"]) == (
+        "guard.alert",
+        "review-lead",
+        "protected-path",
+    )
+    assert (record["session_id"], record["tool"], record["target"]) == (
+        GUARD_SESSION,
+        "Write",
+        ".github/workflows/ci.yml",
+    )
+
+
+def test_should_replay_and_empty_the_spool_when_the_runner_starts(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    spool = SpoolFileApi(home.spool)
+    spool.append({"method": "hook.alert", "params": ALERT})
+    spool.append(
+        {"method": "hook.alert", "params": {**ALERT, "rule": "gh-write", "request_id": "alert-0002"}}
+    )
+
+    # Act
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    target.executor.shutdown()
+
+    # Assert
+    assert [record["rule"] for record in _alerts(home)] == ["protected-path", "gh-write"]
+    assert spool.drain() == []
+
+
+def test_should_keep_the_spool_until_the_state_worktree_exists_when_the_runner_starts(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    spool = SpoolFileApi(home.spool)
+    spool.append({"method": "hook.alert", "params": ALERT})
+
+    # Act
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    target.executor.shutdown()
+
+    # Assert
+    assert [report["params"]["rule"] for report in spool.drain()] == ["protected-path"]
+    assert not home.gate.exists()
+
+
+def test_should_write_the_hook_and_guard_shims_when_the_runner_is_built(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+
+    # Act
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    target.executor.shutdown()
+
+    # Assert
+    hook_shim = home.bin / "celestia-hook"
+    guard_shim = home.root.parent / "bin" / "celestia-guard"
+    assert hook_shim.read_text().startswith("#!/bin/sh\nexec ")
+    assert hook_shim.read_text().endswith('/apps/hook_app.py "$@"\n')
+    assert guard_shim.read_text().endswith("/apps/hook_app.py guard-session-start\n")
+    assert stat.S_IMODE(hook_shim.stat().st_mode) == 0o755
+    assert stat.S_IMODE(guard_shim.stat().st_mode) == 0o755
+
+
+def test_should_commit_a_guard_alert_when_one_state_commit_ran_before_it(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    git = FakeGit()
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(git))
+    FileWriteJournal(home.write_journal).note("control.json")
+    git.changes = [FileChange(".factory/control.json", tracked=True, deleted=False)]
+    target.timers["loop"].fire()
+
+    # Act
+    result, _ = asyncio.run(
+        _call_while_serving(target, home, "hook.alert", {**ALERT, "request_id": "alert-0002"})
+    )
+    git.changes = [FileChange(".factory/alerts.jsonl", tracked=True, deleted=False)]
+    target.timers["loop"].fire()
+    target.executor.shutdown()
+
+    # Assert
+    assert result["status"] == "ok"
+    assert [change.path for change in git.commits[-1]] == [".factory/alerts.jsonl"]
+    assert "restore" not in [call[0] for call in git.calls]
+
+
+def test_should_serve_when_the_hook_shims_cannot_be_written(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+
+    def refuse(bin_folder, uv, hook_app):
+        raise OSError(f"{bin_folder} is not writable")
+
+    monkeypatch.setattr(runner_app, "FileGuardShimRepository", refuse)
+
+    # Act
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    result, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    assert result["status"] == "ok"
+    assert not (home.root.parent / "bin" / "celestia-guard").exists()
+
+
+def test_should_serve_when_the_spool_cannot_be_drained(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+
+    def refuse(self):
+        raise FactoryError(ErrorCode.LOCK_TIMEOUT)
+
+    monkeypatch.setattr(SpoolFileApi, "drain", refuse)
+
+    # Act
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    result, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    assert result["status"] == "ok"
+    assert not home.factory_root.exists()

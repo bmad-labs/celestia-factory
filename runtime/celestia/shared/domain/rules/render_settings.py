@@ -6,6 +6,8 @@ from typing import Any
 BYPASS_MODE = "bypassPermissions"
 # Every `--settings` file pins these (AD-1, AD-9, AD-13).
 PINNED = (("disableAllHooks", False), ("crossSessionInbound", "accept"), ("cleanupPeriodDays", 30))
+# The guard each event must run; a file without it would let the Agent run unguarded (AD-9).
+HOOK_PINS = (("SessionStart", "celestia-hook session-start"), ("PreToolUse", "celestia-hook pre-tool-use"))
 
 
 def render_settings(template: str, home: Path, marker: str, agent_id: str, role: str) -> dict[str, Any]:
@@ -32,12 +34,32 @@ def broken_pins(settings: Mapping[str, Any], marker: str) -> list[str]:
     environment = settings.get("env")
     if not isinstance(environment, dict) or environment.get("FACTORY_SETTINGS_MARKER") != marker:
         broken.append("env.FACTORY_SETTINGS_MARKER must be {{marker}}")
-    return broken
+    return broken + _broken_hook_pins(settings.get("hooks"))
 
 
 def permission_mode(settings: Mapping[str, Any]) -> Any:
     permissions = settings.get("permissions")
     return permissions.get("defaultMode") if isinstance(permissions, dict) else None
+
+
+def _broken_hook_pins(hooks: Any) -> list[str]:
+    return [
+        f"hooks.{event} must run a command that names {command}"
+        for event, command in HOOK_PINS
+        if not _runs_command(hooks, event, command)
+    ]
+
+
+def _runs_command(hooks: Any, event: str, command: str) -> bool:
+    entries = hooks.get(event) if isinstance(hooks, dict) else None
+    if not isinstance(entries, list):
+        return False
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
+            continue
+        if any(isinstance(hook, dict) and command in str(hook.get("command", "")) for hook in entry["hooks"]):
+            return True
+    return False
 
 
 def _json_text(value: str) -> str:
