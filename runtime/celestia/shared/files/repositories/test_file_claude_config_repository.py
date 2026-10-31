@@ -22,6 +22,7 @@ def test_should_add_the_trusted_folder_and_keep_other_keys_when_a_folder_is_trus
     assert json.loads((config / ".claude.json").read_text()) == {
         "theme": "dark",
         "projects": {"/a": {"x": 1}, "/w/po": {"hasTrustDialogAccepted": True}},
+        "hasCompletedOnboarding": True,
     }
 
 
@@ -35,7 +36,8 @@ def test_should_create_the_config_file_when_the_first_folder_is_trusted(tmp_path
 
     # Assert
     assert json.loads((config / ".claude.json").read_text()) == {
-        "projects": {"/w/po": {"hasTrustDialogAccepted": True}}
+        "projects": {"/w/po": {"hasTrustDialogAccepted": True}},
+        "hasCompletedOnboarding": True,
     }
 
 
@@ -43,7 +45,7 @@ def test_should_leave_the_file_untouched_when_the_folder_is_already_trusted(tmp_
     # Arrange
     config = tmp_path / "claude"
     config.mkdir()
-    text = '{"projects": {"/w/po": {"hasTrustDialogAccepted": true}}}'
+    text = '{"projects": {"/w/po": {"hasTrustDialogAccepted": true}}, "hasCompletedOnboarding": true}'
     (config / ".claude.json").write_text(text)
     target = FileClaudeConfigRepository(config, tmp_path / "user-skills")
 
@@ -52,6 +54,20 @@ def test_should_leave_the_file_untouched_when_the_folder_is_already_trusted(tmp_
 
     # Assert
     assert (config / ".claude.json").read_text() == text
+
+
+def test_should_mark_the_config_as_past_its_first_run_when_every_folder_is_trusted(tmp_path):
+    # Arrange
+    config = tmp_path / "claude"
+    config.mkdir()
+    (config / ".claude.json").write_text('{"projects": {"/w/po": {"hasTrustDialogAccepted": true}}}')
+    target = FileClaudeConfigRepository(config, tmp_path / "user-skills")
+
+    # Act
+    target.trust([Path("/w/po")])
+
+    # Assert
+    assert json.loads((config / ".claude.json").read_text())["hasCompletedOnboarding"] is True
 
 
 def test_should_link_the_user_skills_folder_when_no_link_exists(tmp_path):
@@ -131,6 +147,7 @@ def test_should_read_again_when_the_first_read_finds_a_half_written_file(tmp_pat
     assert json.loads(path.read_text()) == {
         "theme": "dark",
         "projects": {"/w/po": {"hasTrustDialogAccepted": True}},
+        "hasCompletedOnboarding": True,
     }
 
 

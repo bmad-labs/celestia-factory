@@ -25,7 +25,11 @@ class FileClaudeConfigRepository:
 
     def trust(self, folders: Sequence[Path]) -> None:
         """Pre-trust key `projects[<folder>].hasTrustDialogAccepted` [ASSUMPTION], checked by the smoke
-        test."""
+        test, and mark the config as past its first run.
+
+        A fresh config folder opens Claude Code's theme picker, which blocks a headless session before
+        its first prompt. The Factory config is never the User's first run, so the flag is set here.
+        """
         path = self._config_folder / GLOBAL_CONFIG
         document = self._read(path)
         projects = document.setdefault("projects", {})
@@ -34,8 +38,9 @@ class FileClaudeConfigRepository:
             for folder in folders
             if projects.get(str(folder), {}).get("hasTrustDialogAccepted") is not True
         ]
-        if not untrusted:
+        if not untrusted and document.get("hasCompletedOnboarding") is True:
             return
+        document["hasCompletedOnboarding"] = True
         for folder in untrusted:
             projects.setdefault(folder, {})["hasTrustDialogAccepted"] = True
         replace_file(path, (json.dumps(document, indent=2) + "\n").encode("utf-8"))
