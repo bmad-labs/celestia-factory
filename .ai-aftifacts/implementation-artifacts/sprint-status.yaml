@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-01-2026 21:00
+last_updated: 11-02-2026 00:00
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -53,7 +53,7 @@ development_status:
   1-15-cost-meter-and-budget-guard: done
   1-16-status-in-plain-words: done
   1-17-locked-runtime-deploy-and-profile-restart-limits: done
-  1-18-claude-code-pin-and-smoke-test: backlog
+  1-18-claude-code-pin-and-smoke-test: done
   epic-1-retrospective: optional
 
   epic-2: backlog
