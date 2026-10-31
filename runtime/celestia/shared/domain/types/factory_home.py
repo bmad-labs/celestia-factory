@@ -40,6 +40,15 @@ class FactoryHome:
         return self.registry / "health.json"
 
     @property
+    def doorbells(self) -> Path:
+        """`registry/doorbell/`: one bell file per Agent, watched by its `FileChanged` hook (AD-12)."""
+        return self.registry / "doorbell"
+
+    def doorbell(self, agent_id: str) -> Path:
+        """The bell file of one Agent: the wake path when its inbox socket does not answer."""
+        return self.doorbells / f"{agent_id}.bell"
+
+    @property
     def write_journal(self) -> Path:
         return self.registry / "write-journal.txt"
 

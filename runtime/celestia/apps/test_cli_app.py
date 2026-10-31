@@ -1,5 +1,6 @@
 import asyncio
 import inspect
+import io
 import json
 import os
 import plistlib
@@ -8,7 +9,7 @@ import sys
 import threading
 import time
 from contextlib import ExitStack, contextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -18,16 +19,22 @@ from celestia.apps.cli_app import main
 from celestia.apps.runner_app import OutsideCalls, build_runner
 from celestia.modules.control.usecases.fakes import FakeClaude
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 
 CLI_SCRIPT = Path(__file__).resolve().parent / "cli_app.py"
 ALL_PRESENT = {
@@ -311,6 +318,91 @@ def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(prod
     assert plist["RunAtLoad"] is True
     assert plist["StandardErrorPath"] == str(product_checkout / "h" / "logs" / "runner.err.log")
     assert plist["ProgramArguments"][-4:] == ["--home", str(product_checkout / "h"), "--repo", "acme/shop"]
+
+
+def test_should_list_and_ack_the_waiting_items_when_a_session_runs_inbox(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    JsonRegistryRepository(HOME.sessions_file).save(
+        make_session("po", Role.PO, "s-po", os.getpid(), status=SessionStatus.IDLE)
+    )
+    records = JsonlRecordRepository(
+        HOME.factory_root, FileWriteJournal(HOME.write_journal), JsonschemaValidator()
+    )
+    for number, summary in enumerate(["First question.", "Second question."], start=1):
+        fields = {
+            "to": "po",
+            "item": "help",
+            "ref": "0199a6f0-0100-7000-8000-000000000100",
+            "summary": summary,
+        }
+        records.append(
+            inbox_log("po"),
+            Record.create("architect", "inbox.item", f"architect:inbox:{number}", fields, datetime.now(UTC)),
+        )
+    target = main
+
+    # Act
+    with running_runner():
+        exit_code = target(["inbox"], environment=ENVIRONMENT, source=io.StringIO("{}"))
+    printed = json.loads(capsys.readouterr().out)
+
+    # Assert
+    assert exit_code == 0
+    items = printed["data"]["items"]
+    assert [item["summary"] for item in items] == ["First question.", "Second question."]
+    acked = [record for record in records.records(inbox_log("po")) if record.kind == "inbox.acked"]
+    assert [record.fields["items"] for record in acked] == [[item["id"] for item in items]]
+
+
+def test_should_exit_three_with_cf207_when_inbox_runs_outside_a_session(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    with running_runner():
+        exit_code = target(["inbox"], environment=ENVIRONMENT, source=io.StringIO("{}"))
+
+    # Assert
+    assert exit_code == 3
+    assert json.loads(capsys.readouterr().out)["code"] == "CF207"
+
+
+def test_should_exit_two_with_cf101_when_the_inbox_input_is_not_one_object(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    exit_code = target(["inbox"], environment=ENVIRONMENT, source=io.StringIO("[1, 2]"))
+
+    # Assert
+    assert exit_code == 2
+    printed = json.loads(capsys.readouterr().out)
+    assert (printed["code"], printed["message"]) == ("CF101", "The inbox input must be one JSON object")
+
+
+def test_should_read_no_input_when_stdin_is_a_terminal(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    class Terminal(io.StringIO):
+        def isatty(self):
+            return True
+
+        def read(self, *arguments):
+            raise AssertionError("a hand-run celestia inbox must not read a terminal")
+
+    # Act
+    with running_runner():
+        exit_code = target(["inbox"], environment=ENVIRONMENT, source=Terminal())
+
+    # Assert
+    assert exit_code == 3
+    assert json.loads(capsys.readouterr().out)["code"] == "CF207"
 
 
 def test_should_exit_two_with_cf101_when_status_runs_outside_a_github_checkout(tmp_path, monkeypatch, capsys):

@@ -25,6 +25,7 @@ from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.domain.constants.timings import HOOK_ANSWER_TIMEOUT
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.files.repositories.file_doorbell import FileDoorbell
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.transports.hooks import config_paths, hook_io, project_guard
 from celestia.utils.error_codes import ErrorCode
@@ -32,8 +33,10 @@ from celestia.utils.factory_error import FactoryError
 
 SESSION_START = "session-start"
 PRE_TOOL_USE = "pre-tool-use"
+CWD_CHANGED = "cwd-changed"
+FILE_CHANGED = "file-changed"
 GUARD_SESSION_START = "guard-session-start"
-EVENTS = (SESSION_START, PRE_TOOL_USE, GUARD_SESSION_START)
+EVENTS = (SESSION_START, PRE_TOOL_USE, CWD_CHANGED, FILE_CHANGED, GUARD_SESSION_START)
 USAGE = f"usage: celestia-hook <{'|'.join(EVENTS)}>"
 # Exit 2 means "the doorbell rang" to Claude Code, so a usage error is 1 (05 hooks.md).
 EXIT_USAGE = 1
@@ -72,7 +75,11 @@ def _decide(
         return project_guard.answer(hook_input, environment, CELESTIA_ROOT)
     controller = _controller(environment, config_directory)
     if event == SESSION_START:
-        return controller.session_start(hook_input, environment)
+        return controller.session_start(hook_input, environment, os.getpid())
+    if event == CWD_CHANGED:
+        return controller.cwd_changed(hook_input)
+    if event == FILE_CHANGED:
+        return controller.file_changed(hook_input)
     return controller.pre_tool_use(hook_input, environment)
 
 
@@ -83,6 +90,8 @@ def _controller(environment: Mapping[str, str], config_directory: Path) -> Guard
         RunnerRpcApi(home.socket, answer_timeout=HOOK_ANSWER_TIMEOUT),
         SpoolFileApi(home.spool),
         config_paths.guard_paths(config_directory),
+        home,
+        FileDoorbell(home.doorbells),
     )
 
 

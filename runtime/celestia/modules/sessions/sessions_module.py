@@ -1,13 +1,17 @@
 from collections.abc import Callable
+from typing import Any
 
-from celestia.modules.sessions.models.requests.refresh_sessions_request import RefreshSessionsRequest
-from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
-    RefreshSessionStatusUseCase,
-)
+from celestia.modules.sessions.sessions_controller import SessionsController
+from celestia.shared.domain.types.caller import Caller
+from celestia.utils.response import Response
 
 
-def timer_entries(
-    refresh_status: RefreshSessionStatusUseCase,
-) -> dict[str, dict[str, Callable[[], object]]]:
+def rpc_methods(
+    controller: SessionsController,
+) -> dict[str, Callable[[Caller, dict[str, Any]], Response]]:
+    return {"hook.session-start": controller.hook_session_start}
+
+
+def timer_entries(controller: SessionsController) -> dict[str, dict[str, Callable[[], object]]]:
     """Entries per runner timer, each named `<module>.<timer>`."""
-    return {"tick": {"sessions.refresh-status": lambda: refresh_status.execute(RefreshSessionsRequest())}}
+    return {"tick": {"sessions.refresh-status": controller.refresh_status}}

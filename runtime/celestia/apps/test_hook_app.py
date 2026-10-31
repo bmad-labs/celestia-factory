@@ -15,6 +15,7 @@ from celestia.apps.hook_app import EXIT_USAGE, USAGE, main
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.doorbell import line
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 
@@ -174,7 +175,7 @@ def test_should_end_a_session_without_a_marker_when_session_start_runs(home):
     }
 
 
-def test_should_write_nothing_when_the_marker_matches_the_registry(home):
+def test_should_answer_the_bell_watch_path_when_the_marker_matches_the_registry(home):
     # Arrange
     environment = {"FACTORY_SETTINGS_MARKER": "n-1"}
 
@@ -182,7 +183,119 @@ def test_should_write_nothing_when_the_marker_matches_the_registry(home):
     exit_code, stdout, _ = _main("session-start", SESSION_START, home, environment, with_runner=False)
 
     # Assert
+    assert exit_code == 0
+    assert json.loads(stdout) == {
+        "hookSpecificOutput": {
+            "hookEventName": "SessionStart",
+            "watchPaths": ["h/registry/doorbell/review-lead.bell"],
+        }
+    }
+
+
+def test_should_report_the_socket_and_the_marker_when_the_runner_answers_session_start(home):
+    # Arrange
+    environment = {
+        "FACTORY_SETTINGS_MARKER": "n-1",
+        "CLAUDE_CODE_MESSAGING_SOCKET": "/private/tmp/claude-501/msg-48211.sock",
+    }
+
+    # Act
+    exit_code, stdout, calls = _main("session-start", SESSION_START, home, environment)
+
+    # Assert
+    assert exit_code == 0
+    [(method, params)] = [(call["method"], call["params"]) for call in calls]
+    assert method == "hook.session-start"
+    assert params == {
+        "session_id": SESSION,
+        "pid": os.getpid(),
+        "source": "startup",
+        "marker": "n-1",
+        "messaging_socket": "/private/tmp/claude-501/msg-48211.sock",
+        "cwd": CWD,
+    }
+    assert json.loads(stdout)["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+
+
+def test_should_end_the_session_when_the_runner_refuses_the_session_start(home):
+    # Arrange
+    environment = {"FACTORY_SETTINGS_MARKER": "n-1"}
+    refused = {"status": "refused", "code": "CF207", "message": "not a Factory session"}
+
+    # Act
+    exit_code, stdout, _ = _main("session-start", SESSION_START, home, environment, answer=refused)
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(stdout)["continue"] is False
+
+
+def test_should_answer_the_bell_watch_path_when_the_cwd_changes(home):
+    # Arrange
+    hook_input = {**SESSION_START, "cwd": f"{CWD}/src", "hook_event_name": "CwdChanged"}
+
+    # Act
+    exit_code, stdout, _ = _main("cwd-changed", hook_input, home, with_runner=False)
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(stdout) == {
+        "hookSpecificOutput": {
+            "hookEventName": "CwdChanged",
+            "watchPaths": ["h/registry/doorbell/review-lead.bell"],
+        }
+    }
+
+
+def test_should_write_nothing_when_the_cwd_change_names_an_unknown_session(home):
+    # Arrange
+    hook_input = {"session_id": "unknown", "cwd": CWD, "hook_event_name": "CwdChanged"}
+
+    # Act
+    exit_code, stdout, _ = _main("cwd-changed", hook_input, home, with_runner=False)
+
+    # Assert
     assert (exit_code, stdout) == (0, "")
+
+
+def test_should_write_nothing_when_a_report_hook_cannot_build_its_home(home):
+    # Arrange
+    hook_input = {"session_id": SESSION, "cwd": CWD, "hook_event_name": "CwdChanged"}
+
+    # Act
+    exit_code, stdout, _ = _main("cwd-changed", hook_input, home, {"FACTORY_HOME": ""}, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")
+
+
+def test_should_ring_the_doorbell_when_the_bell_holds_a_doorbell_line(home, capsys):
+    # Arrange
+    bell = home / "registry" / "doorbell" / "review-lead.bell"
+    bell.parent.mkdir(parents=True)
+    bell.write_text(line("w-1") + "\n")
+    hook_input = {**SESSION_START, "hook_event_name": "FileChanged", "file_path": str(bell)}
+
+    # Act
+    exit_code, stdout, _ = _main("file-changed", hook_input, home, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout) == (2, "")
+    assert capsys.readouterr().err == line("w-1") + "\n"
+
+
+def test_should_stay_silent_when_the_bell_holds_other_text(home, capsys):
+    # Arrange
+    bell = home / "registry" / "doorbell" / "review-lead.bell"
+    bell.parent.mkdir(parents=True)
+    bell.write_text("not a doorbell\n")
+    hook_input = {**SESSION_START, "hook_event_name": "FileChanged", "file_path": str(bell)}
+
+    # Act
+    exit_code, stdout, _ = _main("file-changed", hook_input, home, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout, capsys.readouterr().err) == (0, "", "")
 
 
 def test_should_deny_when_the_launch_environment_has_no_factory_home(home):

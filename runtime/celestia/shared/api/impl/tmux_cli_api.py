@@ -1,6 +1,7 @@
 import shutil
 import subprocess
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.shared.domain.constants.timings import TMUX_COMMAND_TIMEOUT
@@ -13,6 +14,8 @@ SERVER = "celestia"
 SESSION = "factory"
 FIRST_WINDOW = "runner-log"
 WINDOW_FORMAT = "#{window_id} #{pane_pid} #{pane_dead}"
+# The User's key presses, and the mode of the client that made them: the iTerm2 view is a control client.
+CLIENT_FORMAT = "#{client_activity} #{client_control_mode}"
 # tmux's own answers when the server or the `factory` session is gone: no window, not a failure.
 NO_WINDOW_ANSWERS = ("no server running", "can't find session", "no such session")
 
@@ -65,6 +68,32 @@ class TmuxCliApi:
             raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-windows failed: {reason or listed.returncode}")
         return [_window_state(line) for line in listed.stdout.splitlines() if line.strip()]
 
+    def last_client_activity(self) -> datetime | None:
+        listed = self._tmux("list-clients", "-F", CLIENT_FORMAT)
+        if listed.returncode != 0:
+            reason = listed.stderr.strip()
+            if any(answer in reason.lower() for answer in NO_WINDOW_ANSWERS):
+                return None
+            raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-clients failed: {reason or listed.returncode}")
+        moments = [_activity(line) for line in listed.stdout.splitlines() if line.strip()]
+        return max(moments) if moments else None
+
+    def pane_in_mode(self, window_id: str) -> bool:
+        printed = self._checked("display", "-p", "-t", window_id, "#{pane_in_mode}").stdout.strip()
+        if printed not in {"0", "1"}:
+            raise FactoryError(ErrorCode.UNKNOWN, f"tmux display printed {printed!r}, not '0' or '1'")
+        return printed == "1"
+
+    def prompt_text(self, window_id: str) -> str:
+        # `-e` keeps the SGR codes: the prompt's hint is grey, and the draft rule needs that colour.
+        return self._checked("capture-pane", "-p", "-e", "-t", window_id, "-S", "-3").stdout
+
+    def send_keys(self, window_id: str, text: str) -> None:
+        # One tmux invocation, so a failure cannot leave the line typed but unsent. `-l` types the line
+        # literally, so `[factory-wake …]` is not read as key names.
+        options = ["-t", window_id, "-l", text, ";", "send-keys", "-t", window_id, "Enter"]
+        self._checked("send-keys", *options)
+
     def _checked(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         completed = self._tmux(*arguments)
         if completed.returncode != 0:
@@ -93,3 +122,11 @@ def _window_state(line: str) -> TmuxWindowState:
     if len(fields) != 3 or not fields[1].isdigit() or fields[2] not in {"0", "1"}:
         raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-windows printed {line!r}, not '{WINDOW_FORMAT}'")
     return TmuxWindowState(fields[0], int(fields[1]), fields[2] == "1")
+
+
+def _activity(line: str) -> datetime:
+    """The epoch seconds of one `list-clients` line; the client's mode changes nothing for the gate."""
+    fields = line.split()
+    if len(fields) != 2 or not fields[0].isdigit() or fields[1] not in {"0", "1"}:
+        raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-clients printed {line!r}, not '{CLIENT_FORMAT}'")
+    return datetime.fromtimestamp(int(fields[0]), UTC)

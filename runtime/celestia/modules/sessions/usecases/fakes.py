@@ -38,13 +38,27 @@ class FakeClaudeCli:
 
 
 class FakeTmux:
-    """`windows` lists `listed`, or raises `error` while it is set; `killed` collects each killed window."""
+    """`windows` lists `listed`, or raises `error` while it is set; `killed` collects each killed window.
 
-    def __init__(self, windows=(), error: FactoryError | None = None):
+    `activity`, `mode` and `prompt` hold what the `send-keys` gate reads, and `keys` every typed line.
+    """
+
+    def __init__(
+        self,
+        windows=(),
+        error: FactoryError | None = None,
+        activity=None,
+        mode: bool = False,
+        prompt: str = "❯ ",
+    ):
         self.listed = list(windows)
         self.error = error
         self.calls = 0
         self.killed = []
+        self.activity = activity
+        self.mode = mode
+        self.prompt = prompt
+        self.keys = []
 
     def windows(self):
         self.calls += 1
@@ -54,6 +68,18 @@ class FakeTmux:
 
     def kill_window(self, window_id):
         self.killed.append(window_id)
+
+    def last_client_activity(self):
+        return self.activity
+
+    def pane_in_mode(self, window_id):
+        return self.mode
+
+    def prompt_text(self, window_id):
+        return self.prompt
+
+    def send_keys(self, window_id, text):
+        self.keys.append((window_id, text))
 
 
 class FakeClaudeConfig:
@@ -89,6 +115,9 @@ class FakeRecords:
 
     def tail(self, path, count):
         return []
+
+    def records(self, path):
+        return [record for saved_path, record in self.appended if saved_path == path]
 
     def find_by_request_id(self, path, request_id):
         return None

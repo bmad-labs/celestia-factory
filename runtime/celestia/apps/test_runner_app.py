@@ -2,7 +2,7 @@ import asyncio
 import os
 import stat
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -18,9 +18,12 @@ from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.config.fakes import install_config
 from celestia.shared.domain.entities.fakes import SHA, make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.doorbell import line as doorbell_line
 from celestia.shared.domain.rules.transcript_path import transcript_path
+from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.shared.domain.types.github_repo import GitHubRepo
@@ -47,6 +50,16 @@ ALERT = {
 class FakeProcessTree:
     def ancestors(self, pid):
         return [pid, 1]
+
+
+class FakeIdleClaude:
+    """`claude agents --json` with one idle session at `pid`: the wake gate lets it through."""
+
+    def __init__(self, pid):
+        self.pid = pid
+
+    def agents(self, pin):
+        return [AgentStatus(None, "Nahida", self.pid, "idle")]
 
 
 class FakeLoginEnv:
@@ -136,7 +149,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert "Health problems: factory.toml is missing." in result["data"]["summary"]
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [1, 0, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [2, 0, 0]
     assert git.calls == []
 
 
@@ -248,6 +261,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     assert ("clone_local", absolute.gate, absolute.work, REPO.url) in git.calls
     assert [entry.name for timer in target.timers.values() for entry in timer.entries] == [
         "sessions.refresh-status",
+        "clocks.rewake-inboxes",
         "publishing.loop",
         "publishing.token",
     ]
@@ -351,7 +365,10 @@ def test_should_register_the_sessions_tick_entry_when_the_config_is_missing(tmp_
     target.executor.shutdown()
 
     # Assert
-    assert [entry.name for entry in target.timers["tick"].entries] == ["sessions.refresh-status"]
+    assert [entry.name for entry in target.timers["tick"].entries] == [
+        "sessions.refresh-status",
+        "clocks.rewake-inboxes",
+    ]
     assert "config" in [problem.key for problem in JsonHealthProblemRepository(home.health_file).problems()]
 
 
@@ -596,6 +613,79 @@ def test_should_commit_a_guard_alert_when_one_state_commit_ran_before_it(tmp_pat
     assert result["status"] == "ok"
     assert [change.path for change in git.commits[-1]] == [".factory/alerts.jsonl"]
     assert "restore" not in [call[0] for call in git.calls]
+
+
+def test_should_answer_the_empty_inbox_when_a_bound_session_calls_agent_inbox(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.inbox", {}))
+
+    # Assert
+    assert (result["status"], result["message"], result["data"]) == ("ok", "Nothing waiting", {"items": []})
+
+
+def test_should_save_the_messaging_socket_when_a_bound_session_reports_its_start(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    report = {
+        "session_id": GUARD_SESSION,
+        "pid": os.getpid(),
+        "source": "startup",
+        "marker": "n-1",
+        "messaging_socket": "/private/tmp/claude-501/msg-48211.sock",
+        "cwd": "/Users/u/.celestia/acme-shop/work/review-lead",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "hook.session-start", report))
+
+    # Assert
+    assert (result["status"], result["data"]) == ("ok", {"decision": "allow"})
+    [session] = JsonRegistryRepository(home.sessions_file).sessions()
+    assert session.messaging_socket == "/private/tmp/claude-501/msg-48211.sock"
+
+
+def test_should_ring_one_rung_per_tick_when_an_idle_agent_has_an_old_item(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("po", Role.PO, DEAD_SESSION, 4321, display_name="Nahida", status=SessionStatus.IDLE)
+    )
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    records.append(
+        "agents/po/inbox.jsonl",
+        Record.create(
+            "architect",
+            "inbox.item",
+            "architect:inbox:item-1",
+            {
+                "to": "po",
+                "item": "help",
+                "ref": "0199a6f0-0100-7000-8000-000000000100",
+                "summary": "A question waits.",
+            },
+            datetime.now(UTC) - timedelta(seconds=30),
+        ),
+    )
+    outside = replace(_outside(), claude=FakeIdleClaude(4321))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    target.timers["tick"].fire()
+    target.timers["tick"].fire()
+    target.executor.shutdown()
+
+    # Assert
+    # The second tick runs inside the 10 s proof window, so the wake sends no second rung.
+    assert home.doorbell("po").read_text().splitlines() == [doorbell_line("w-1")]
 
 
 def test_should_serve_when_the_hook_shims_cannot_be_written(tmp_path, monkeypatch):

@@ -11,7 +11,7 @@ import sys
 import traceback
 from collections.abc import Mapping
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, TextIO
 
 # Run as a script, Python puts only apps/ on sys.path; the package root is two levels up.
 RUNTIME = Path(__file__).resolve().parents[2]
@@ -69,6 +69,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     open_command = commands.add_parser("open", help="open the Factory view in iTerm2, one tab per Agent")
     status = commands.add_parser("status", help="what the Factory is doing, in plain words")
+    commands.add_parser(
+        "inbox",
+        help=(
+            "take the work and notices waiting for you; call it after every [factory-wake] doorbell "
+            "and it prints the response object"
+        ),
+    )
     for command in (install_check, start_command, open_command, status):
         command.add_argument("--json", action="store_true", help="print the response object only")
     return parser
@@ -104,6 +111,30 @@ def _with_view(response: Response, view: str) -> Response:
     )
 
 
+def _inbox(environment: Mapping[str, str], source: TextIO) -> Response:
+    """`celestia inbox`: forward the stdin JSON to `agent.inbox`, the runner acks what it returns."""
+    git = GitCliApi()
+    repo = functools.cache(lambda: product_repo(git, Path.cwd()))
+    home = factory_home(environment, repo)
+    return call_runner(RunnerRpcApi(home.socket), "agent.inbox", _params(source))
+
+
+def _params(source: TextIO) -> dict:
+    """The request object on stdin; `agent.inbox` takes no field, so an empty stdin or a TTY means `{}`."""
+    if source.isatty():
+        return {}
+    text = source.read().strip()
+    if not text:
+        return {}
+    try:
+        document = json.loads(text)
+    except ValueError:
+        raise _InputError("The inbox input is not JSON") from None
+    if not isinstance(document, dict):
+        raise _InputError("The inbox input must be one JSON object")
+    return document
+
+
 def main(
     argv: list[str] | None = None,
     probe: VersionProbe = probe_tool_version,
@@ -112,10 +143,13 @@ def main(
     tmux: TmuxApi | None = None,
     iterm: ItermApi | None = None,
     config_directory: Path = RUNTIME / "config",
+    source: TextIO | None = None,
 ) -> int:
     argv = sys.argv[1:] if argv is None else argv
     tmux = tmux or TmuxCliApi(lambda: environment.get("PATH", ""))
     iterm = iterm or MacosItermApi()
+    # `celestia inbox` is read by an Agent, so every outcome, even an input error, prints the object.
+    as_object = "--json" in argv or argv[:1] == ["inbox"]
     try:
         arguments = _build_parser().parse_args(argv)
         if arguments.command == "install-check":
@@ -123,6 +157,9 @@ def main(
         elif arguments.command == "open":
             response = Response.ok(ErrorCode.OK.message, {"summary": open_view(tmux, iterm)})
             summary = plain_summary(response)
+        elif arguments.command == "inbox":
+            response = _inbox(environment, source or sys.stdin)
+            summary = json.dumps(response.to_dict())
         else:
             response = _runner_command(arguments, environment, launchd)
             if (
@@ -143,7 +180,7 @@ def main(
         traceback.print_exc()
         response = Response.failure(ErrorCode.UNKNOWN)
         summary = response.message
-    print(json.dumps(response.to_dict()) if "--json" in argv else summary)
+    print(json.dumps(response.to_dict()) if as_object else summary)
     return response.exit_code
 
 

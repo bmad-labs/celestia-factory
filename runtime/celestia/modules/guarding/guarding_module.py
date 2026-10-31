@@ -2,14 +2,20 @@ from celestia.modules.guarding.guarding_controller import GuardingController
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
 from celestia.modules.guarding.usecases.check_session_start_usecase import CheckSessionStartUseCase
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
+from celestia.modules.guarding.usecases.ring_doorbell_usecase import RingDoorbellUseCase
+from celestia.modules.guarding.usecases.watch_doorbell_usecase import WatchDoorbellUseCase
+from celestia.shared.domain.apis.doorbell_api import DoorbellApi
 from celestia.shared.domain.apis.runner_api import RunnerApi
 from celestia.shared.domain.apis.spool_api import SpoolApi
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.guard_paths import GuardPaths
 from celestia.utils.error_codes import ErrorCode
 
-# The events whose answer refuses a tool call; every other event ends a session.
+# The events whose answer refuses a tool call; SessionStart ends a session.
 TOOL_EVENTS = frozenset({"pre-tool-use"})
+# The events that only report or answer: a failure of one never blocks a tool call or a session.
+REPORT_EVENTS = frozenset({"cwd-changed", "file-changed"})
 
 
 def controller(
@@ -17,16 +23,22 @@ def controller(
     runner: RunnerApi,
     spool: SpoolApi,
     paths: GuardPaths,
+    home: FactoryHome,
+    doorbell: DoorbellApi,
 ) -> GuardingController:
-    """The controller of one hook process, with the stores the two Role hooks read and write."""
+    """The controller of one hook process, with the stores the Role hooks read and write."""
     return GuardingController(
-        CheckSessionStartUseCase(registry),
+        CheckSessionStartUseCase(registry, runner, home),
         CheckToolUseUseCase(runner, spool, paths),
+        WatchDoorbellUseCase(registry, home),
+        RingDoorbellUseCase(registry, doorbell),
     )
 
 
 def refused(event: str) -> HookDecisionResponse:
-    """The answer when the hook cannot decide: deny the tool call, or end the session (AD-9)."""
+    """The answer when the hook cannot decide: deny the tool call, end the session, or nothing (AD-9)."""
     if event in TOOL_EVENTS:
         return HookDecisionResponse.denied(ErrorCode.PROTECTED_PATH)
+    if event in REPORT_EVENTS:
+        return HookDecisionResponse.allow()
     return HookDecisionResponse.stopped(ErrorCode.SESSION_NOT_FACTORY)

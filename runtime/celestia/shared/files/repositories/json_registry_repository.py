@@ -64,11 +64,12 @@ def _session(entry: dict) -> Session:
         status=SessionStatus(entry["status"]),
         compactions=_integer(entry["compactions"]),
         compactions_unplanned=_integer(entry["compactions_unplanned"]),
+        messaging_socket=_socket(entry.get("messaging_socket")),
     )
 
 
 def _entry(session: Session) -> dict[str, Any]:
-    return {
+    entry = {
         "agent_id": session.agent_id,
         "role": str(session.role),
         "session_id": session.session_id,
@@ -82,6 +83,14 @@ def _entry(session: Session) -> dict[str, Any]:
         "compactions": session.compactions,
         "compactions_unplanned": session.compactions_unplanned,
     }
+    if session.messaging_socket is not None:
+        entry["messaging_socket"] = session.messaging_socket
+    return entry
+
+
+def _socket(value: Any) -> str | None:
+    """The saved messaging socket; absent until the first `SessionStart` report, and after a resume."""
+    return value if isinstance(value, str) and value else None
 
 
 def _integer(value: Any) -> int:

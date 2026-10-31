@@ -1,0 +1,230 @@
+import json
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import ClassVar
+
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.modules.sessions.models.presenters.wake_presenter import WakePresenter
+from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
+from celestia.shared.domain.apis.doorbell_api import DoorbellApi
+from celestia.shared.domain.apis.messaging_api import MessagingApi
+from celestia.shared.domain.apis.tmux_api import TmuxApi
+from celestia.shared.domain.constants.timings import SEND_KEYS_QUIET_TIME, WAKE_PROOF_WINDOW
+from celestia.shared.domain.entities.control import ControlState
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.record_repository import RecordRepository
+from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.doorbell import line as doorbell_line
+from celestia.shared.domain.rules.inbox import inbox_log, unacked
+from celestia.shared.domain.rules.prompt_draft import prompt_has_draft
+from celestia.shared.domain.rules.wake_policy import may_wake
+from celestia.utils.factory_error import FactoryError
+
+SOCKET = "socket"
+BELL = "bell"
+KEYS = "keys"
+RUNGS = (SOCKET, BELL, KEYS)
+CONTROL = "control.json"
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class WakeState:
+    """One wake in flight: the rung that landed, the items it rang for, and when it landed."""
+
+    wake_id: str
+    rung: str
+    item_ids: frozenset[str]
+    sent_at: datetime
+
+
+class WakeAgentHandler:
+    """`WakeAgentCommand`: ring one Agent, one rung per call, stopping at the first proven one (AD-12).
+
+    The ladder is the inbox socket, then the file doorbell, then a gated `send-keys`. A call sends at
+    most one rung and returns, so the runner's one worker stays free and `celestia inbox` runs between
+    ticks: a rung is proven by the Agent going `busy` or by an item it rang for being acked. A call
+    inside `WAKE_PROOF_WINDOW` after the rung landed sends nothing; a later call escalates.
+    """
+
+    command_type: ClassVar[type[WakeAgentCommand]] = WakeAgentCommand
+
+    def __init__(
+        self,
+        config: ConfigRepository,
+        claude: ClaudeCliApi,
+        tmux: TmuxApi,
+        registry: RegistryRepository,
+        records: RecordRepository,
+        snapshots: SnapshotRepository,
+        messaging: MessagingApi,
+        doorbell: DoorbellApi,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        proof_window: timedelta | None = None,
+    ) -> None:
+        self._config = config
+        self._claude = claude
+        self._tmux = tmux
+        self._registry = registry
+        self._records = records
+        self._snapshots = snapshots
+        self._messaging = messaging
+        self._doorbell = doorbell
+        self._now = now
+        self._proof_window = proof_window if proof_window is not None else WAKE_PROOF_WINDOW
+        # Wake ids are counted per Agent in runner memory: the MVP has no ledger (AD-12).
+        self._wakes: dict[str, int] = {}
+        # One wake in flight per Agent; the tick drives it, so nothing waits here.
+        self._states: dict[str, WakeState] = {}
+
+    def execute(self, command: WakeAgentCommand) -> WakePresenter:
+        entry = self._entry(command.agent_id)
+        if entry is None:
+            self._states.pop(command.agent_id, None)
+            logger.info("%s: no session to wake", command.agent_id)
+            return WakePresenter(command.agent_id)
+        pin = self._pin()
+        if pin is None:
+            return WakePresenter(command.agent_id)
+        state = self._states.get(entry.agent_id)
+        status = self._status(entry, pin)
+        if status == SessionStatus.BUSY:
+            # The Agent works: the rung that landed reached it.
+            return self._done(entry.agent_id, state)
+        waiting = unacked(self._records.records(inbox_log(entry.agent_id)))
+        if state is not None and state.item_ids - {record.id for record in waiting}:
+            # An item the wake rang for was acked.
+            return self._done(entry.agent_id, state)
+        if not waiting:
+            self._states.pop(entry.agent_id, None)
+            return WakePresenter(entry.agent_id)
+        if status != SessionStatus.IDLE:
+            logger.debug("%s: status %s, no wake", entry.agent_id, status)
+            return WakePresenter(entry.agent_id, state.wake_id if state is not None else None)
+        control = self._control()
+        kinds = self._kinds(waiting)
+        if command.item:
+            kinds.append(command.item)
+        if not may_wake(control.paused, kinds):
+            return WakePresenter(entry.agent_id, state.wake_id if state is not None else None)
+        item_ids = frozenset(record.id for record in waiting)
+        if state is not None and state.item_ids != item_ids:
+            # Other work waits now, so this wake is about other items: start again.
+            self._states.pop(entry.agent_id, None)
+            state = None
+        if state is not None and self._now() - state.sent_at < self._proof_window:
+            return WakePresenter(entry.agent_id, state.wake_id)
+        wake_id = state.wake_id if state is not None else self._next_wake_id(entry.agent_id)
+        start = RUNGS.index(state.rung) + 1 if state is not None else 0
+        if start == len(RUNGS):
+            self._states.pop(entry.agent_id)
+            logger.warning(
+                "%s: wake %s stayed unproven after its last rung; the next tick starts again",
+                entry.agent_id,
+                wake_id,
+            )
+            return WakePresenter(entry.agent_id, wake_id)
+        line = doorbell_line(wake_id)
+        for rung in RUNGS[start:]:
+            if self._send(rung, entry, line, control):
+                self._states[entry.agent_id] = WakeState(wake_id, rung, item_ids, self._now())
+                return WakePresenter(entry.agent_id, wake_id, rung)
+        logger.warning("%s: wake %s reached no rung", entry.agent_id, wake_id)
+        return WakePresenter(entry.agent_id, wake_id)
+
+    def _done(self, agent_id: str, state: WakeState | None) -> WakePresenter:
+        """The rung that landed was proven: forget the wake, and this call sends nothing."""
+        self._states.pop(agent_id, None)
+        return WakePresenter(agent_id, state.wake_id if state is not None else None)
+
+    def _send(self, rung: str, entry: Session, line: str, control: ControlState) -> bool:
+        """True when the rung landed; a rung that cannot be sent at all falls through to the next one."""
+        if rung == SOCKET:
+            return self._send_socket(entry.messaging_socket, line)
+        if rung == BELL:
+            return self._ring(entry.agent_id, line)
+        return self._type_keys(entry, line, control)
+
+    def _send_socket(self, socket_path: str | None, line: str) -> bool:
+        if not socket_path:
+            return False
+        body = json.dumps({"type": "user", "message": {"role": "user", "content": line}})
+        try:
+            self._messaging.send_line(socket_path, body)
+        except FactoryError as error:
+            logger.warning("the inbox socket refused the wake, the bell comes next: %s", error.message)
+            return False
+        return True
+
+    def _ring(self, agent_id: str, line: str) -> bool:
+        try:
+            self._doorbell.ring(agent_id, line)
+        except FactoryError as error:
+            logger.warning("the bell was not rung, the keys come next: %s", error.message)
+            return False
+        return True
+
+    def _type_keys(self, entry: Session, line: str, control: ControlState) -> bool:
+        """The last rung: only when nothing shows the User at the keyboard, scrolled back or drafting."""
+        if control.is_held(entry.agent_id):
+            return False
+        try:
+            activity = self._tmux.last_client_activity()
+            if activity is not None and self._now() - activity < SEND_KEYS_QUIET_TIME:
+                return False
+            if self._tmux.pane_in_mode(entry.window_id):
+                return False
+            if prompt_has_draft(self._tmux.prompt_text(entry.window_id)):
+                return False
+            self._tmux.send_keys(entry.window_id, line)
+        except (FactoryError, OSError) as error:
+            # A tmux that cannot answer keeps the rung shut; the next tick tries it again.
+            logger.warning("%s: the keys were not sent: %r", entry.agent_id, error)
+            return False
+        return True
+
+    def _entry(self, agent_id: str) -> Session | None:
+        return next((session for session in self._registry.sessions() if session.agent_id == agent_id), None)
+
+    def _pin(self) -> str | None:
+        try:
+            return self._config.load().factory.claude_code_version
+        except FactoryError as error:
+            logger.warning("no wake without the Claude Code pin: %s", error.message)
+            return None
+
+    def _status(self, entry: Session, pin: str) -> str | None:
+        """The Agent's `claude agents --json` status, matched by pid; None when the call or the pid fails."""
+        try:
+            agents = self._claude.agents(pin)
+        except FactoryError as error:
+            logger.warning("%s: claude agents --json failed, no wake: %s", entry.agent_id, error.message)
+            return None
+        return next(
+            (agent.status for agent in agents if agent.is_live and agent.pid == entry.pid),
+            None,
+        )
+
+    def _control(self) -> ControlState:
+        """The User's switches; a `control.json` that does not read holds and pauses nothing."""
+        try:
+            return ControlState.from_document(self._snapshots.read(CONTROL))
+        except (OSError, ValueError) as error:
+            logger.warning("%s did not read, the Factory counts as running: %r", CONTROL, error)
+            return ControlState()
+
+    def _kinds(self, waiting: Sequence[Record]) -> list[str]:
+        """The item kinds waiting, as the pause rule reads them."""
+        return [kind for record in waiting if isinstance(kind := record.fields.get("item"), str)]
+
+    def _next_wake_id(self, agent_id: str) -> str:
+        count = self._wakes.get(agent_id, 0) + 1
+        self._wakes[agent_id] = count
+        return f"w-{count}"

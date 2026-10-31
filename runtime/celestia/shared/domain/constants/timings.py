@@ -35,6 +35,11 @@ RUNNER_LOOP_INTERVAL = timedelta(seconds=60)
 FINAL_SAVE_TIMEOUT = timedelta(seconds=180)
 # An unacked inbox item older than one tick, on an idle session, means its wake was lost.
 INBOX_REWAKE_AGE = RUNNER_TICK_INTERVAL
+# One rung lands per call, and the next `tick` proves it or escalates after this window: it covers the
+# socket hop and the turn start, and leaves `celestia inbox` free in between (AD-12).
+WAKE_PROOF_WINDOW = timedelta(seconds=10)
+# The inbox socket is local: a connect that takes longer means the session is gone.
+MESSAGING_SOCKET_TIMEOUT = timedelta(seconds=1)
 # About 1 + Escalations + 2 x Silver PRs calls a minute, far under GitHub's 5,000 an hour.
 GITHUB_WATCH_INTERVAL = RUNNER_LOOP_INTERVAL
 # An append holds the record file lock for milliseconds; 1 s keeps a write inside the runner's

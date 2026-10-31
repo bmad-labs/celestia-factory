@@ -252,6 +252,32 @@ def test_should_read_across_the_archive_and_the_new_file_when_tail_follows_a_rol
     ]
 
 
+def test_should_read_every_record_oldest_first_across_the_archive_when_records_is_asked(tmp_path):
+    # Arrange
+    copies = _fill_over_rollover_size(tmp_path / SESSIONS)
+    target = _repository(tmp_path)
+    target.append(SESSIONS, _session_started())
+
+    # Act
+    found = target.records(SESSIONS)
+
+    # Assert
+    assert len(found) == copies + 1
+    assert found[0].request_id == "runner:filler:0000000"
+    assert found[-1].request_id == REQUEST_ID
+
+
+def test_should_read_no_record_when_the_log_was_never_written(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+
+    # Act
+    found = target.records(SESSIONS)
+
+    # Assert
+    assert found == []
+
+
 def test_should_keep_a_request_id_when_its_record_was_rolled_to_the_archive(tmp_path):
     # Arrange
     _fill_over_rollover_size(tmp_path / SESSIONS)

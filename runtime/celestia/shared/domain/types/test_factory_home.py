@@ -47,6 +47,20 @@ def test_should_place_work_and_claude_tools_paths_when_paths_are_read():
     )
 
 
+def test_should_place_one_bell_per_agent_under_the_registry_when_paths_are_read():
+    # Arrange
+    target = FactoryHome(Path("/h"))
+
+    # Act
+    result = (target.doorbells, target.doorbell("review-lead"))
+
+    # Assert
+    assert result == (
+        Path("/h/registry/doorbell"),
+        Path("/h/registry/doorbell/review-lead.bell"),
+    )
+
+
 def test_should_place_session_paths_inside_home_when_paths_are_read():
     # Arrange
     target = FactoryHome(Path("/h"))

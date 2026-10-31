@@ -16,9 +16,17 @@ GOOD = {
     "env": {"FACTORY_SETTINGS_MARKER": "n-1"},
     "hooks": {
         "SessionStart": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook session-start"}]}],
+        "CwdChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook cwd-changed"}]}],
         "PreToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-tool-use"}]}],
+        "FileChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook file-changed"}]}],
     },
 }
+EVERY_HOOK = [
+    "hooks.SessionStart must run a command that names celestia-hook session-start",
+    "hooks.CwdChanged must run a command that names celestia-hook cwd-changed",
+    "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
+    "hooks.FileChanged must run a command that names celestia-hook file-changed",
+]
 
 
 def test_should_fill_every_placeholder_as_json_text_when_the_template_is_rendered():
@@ -80,37 +88,19 @@ def test_should_name_each_broken_pin_when_a_rendered_file_is_checked(change, exp
 @pytest.mark.parametrize(
     ("hooks", "expected"),
     [
-        (
-            None,
-            [
-                "hooks.SessionStart must run a command that names celestia-hook session-start",
-                "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
-            ],
-        ),
-        (
-            {},
-            [
-                "hooks.SessionStart must run a command that names celestia-hook session-start",
-                "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
-            ],
-        ),
+        (None, EVERY_HOOK),
+        ({}, EVERY_HOOK),
         (
             {"SessionStart": [{"hooks": [{"type": "command", "command": "/bin/true"}]}]},
-            [
-                "hooks.SessionStart must run a command that names celestia-hook session-start",
-                "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
-            ],
+            EVERY_HOOK,
         ),
         (
             {"SessionStart": "celestia-hook session-start"},
-            [
-                "hooks.SessionStart must run a command that names celestia-hook session-start",
-                "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
-            ],
+            EVERY_HOOK,
         ),
     ],
 )
-def test_should_name_both_guards_when_a_rendered_file_has_no_working_hook(hooks, expected):
+def test_should_name_every_missing_hook_when_a_rendered_file_has_no_working_hook(hooks, expected):
     # Arrange
     settings = {name: value for name, value in GOOD.items() if name != "hooks"} | {"hooks": hooks}
 
@@ -146,7 +136,9 @@ def test_should_render_the_agent_identity_and_keep_every_pin_when_a_shipped_temp
 
 
 @pytest.mark.parametrize("role", SHARED_ROLES)
-def test_should_register_the_two_guards_with_their_timeouts_when_a_shipped_template_is_rendered(role):
+def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_shipped_template_is_rendered(
+    role,
+):
     # Arrange
     template = (TEMPLATES / f"{role}.json").read_text()
 
@@ -166,6 +158,17 @@ def test_should_register_the_two_guards_with_their_timeouts_when_a_shipped_templ
                 ]
             }
         ],
+        "CwdChanged": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{HOME}/bin/celestia-hook cwd-changed",
+                        "timeout": 5,
+                    }
+                ]
+            }
+        ],
         "PreToolUse": [
             {
                 "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
@@ -176,6 +179,18 @@ def test_should_register_the_two_guards_with_their_timeouts_when_a_shipped_templ
                         "timeout": 5,
                     }
                 ],
+            }
+        ],
+        "FileChanged": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{HOME}/bin/celestia-hook file-changed",
+                        "asyncRewake": True,
+                        "timeout": 30,
+                    }
+                ]
             }
         ],
     }

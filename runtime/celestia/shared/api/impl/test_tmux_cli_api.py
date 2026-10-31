@@ -1,4 +1,5 @@
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -213,6 +214,169 @@ def test_should_raise_cf999_when_the_window_list_breaks(tmux_folder, answer, mes
         act()
     assert raised.value.error_code == ErrorCode.UNKNOWN
     assert raised.value.message.startswith(message)
+
+
+def test_should_tell_the_latest_client_activity_when_a_human_uses_the_view(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "1730000000 1\n1730000300 0\n", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.last_client_activity()
+
+    # Assert
+    assert result == datetime.fromtimestamp(1730000300, UTC)
+    assert mock_run.argvs == [
+        [
+            str(tmux_folder / "tmux"),
+            "-L",
+            "celestia",
+            "list-clients",
+            "-F",
+            "#{client_activity} #{client_control_mode}",
+        ]
+    ]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        (0, "", ""),
+        (1, "", "no server running on /tmp/tmux-501/celestia\n"),
+        (1, "", "can't find session: factory\n"),
+    ],
+    ids=["no-client", "no-server", "no-session"],
+)
+def test_should_answer_no_activity_when_nobody_watches_the_view(tmux_folder, answer):
+    # Arrange
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: answer))
+
+    # Act
+    result = target.last_client_activity()
+
+    # Assert
+    assert result is None
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "permission denied\n",
+        "error connecting to /tmp/tmux-501/celestia (Connection refused)\n",
+    ],
+    ids=["permission-denied", "connect-failed"],
+)
+def test_should_raise_cf999_when_the_client_list_fails_for_another_reason(tmux_folder, reason):
+    # Arrange
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", reason)))
+
+    # Act
+    act = lambda: target.last_client_activity()
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert raised.value.message.startswith("tmux list-clients failed")
+
+
+def test_should_raise_cf999_when_the_client_list_breaks(tmux_folder):
+    # Arrange
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (0, "1730000000\n", "")))
+
+    # Act
+    act = lambda: target.last_client_activity()
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert "tmux list-clients printed '1730000000'" in raised.value.message
+
+
+@pytest.mark.parametrize(("printed", "expected"), [("1", True), ("0", False)], ids=["scrolling", "prompt"])
+def test_should_read_the_pane_mode_when_the_gate_asks(tmux_folder, printed, expected):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, f"{printed}\n", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.pane_in_mode("@7")
+
+    # Assert
+    assert result is expected
+    assert mock_run.argvs == [
+        [str(tmux_folder / "tmux"), "-L", "celestia", "display", "-p", "-t", "@7", "#{pane_in_mode}"]
+    ]
+
+
+def test_should_raise_cf999_when_the_pane_mode_is_not_a_flag(tmux_folder):
+    # Arrange
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (0, "2\n", "")))
+
+    # Act
+    act = lambda: target.pane_in_mode("@7")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert "tmux display printed '2'" in raised.value.message
+
+
+def test_should_capture_the_last_lines_with_their_colours_when_the_prompt_is_read(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "\x1b[2m> a hint\x1b[0m\n", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.prompt_text("@7")
+
+    # Assert
+    assert result == "\x1b[2m> a hint\x1b[0m\n"
+    assert mock_run.argvs == [
+        [str(tmux_folder / "tmux"), "-L", "celestia", "capture-pane", "-p", "-e", "-t", "@7", "-S", "-3"]
+    ]
+
+
+def test_should_type_the_line_and_press_enter_in_one_call_when_keys_are_sent(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    target.send_keys("@7", "[factory-wake id=w-1] New work is waiting.")
+
+    # Assert
+    assert mock_run.argvs == [
+        [
+            str(tmux_folder / "tmux"),
+            "-L",
+            "celestia",
+            "send-keys",
+            "-t",
+            "@7",
+            "-l",
+            "[factory-wake id=w-1] New work is waiting.",
+            ";",
+            "send-keys",
+            "-t",
+            "@7",
+            "Enter",
+        ]
+    ]
+
+
+def test_should_raise_cf999_when_the_keys_cannot_be_sent(tmux_folder):
+    # Arrange
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", "no such window\n")))
+
+    # Act
+    act = lambda: target.send_keys("@7", "line")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.message == "tmux send-keys failed: no such window"
 
 
 def test_should_look_the_binary_up_once_when_tmux_is_called_again(tmux_folder):

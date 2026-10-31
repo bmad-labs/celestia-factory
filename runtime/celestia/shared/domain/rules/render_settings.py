@@ -6,8 +6,14 @@ from typing import Any
 BYPASS_MODE = "bypassPermissions"
 # Every `--settings` file pins these (AD-1, AD-9, AD-13).
 PINNED = (("disableAllHooks", False), ("crossSessionInbound", "accept"), ("cleanupPeriodDays", 30))
-# The guard each event must run; a file without it would let the Agent run unguarded (AD-9).
-HOOK_PINS = (("SessionStart", "celestia-hook session-start"), ("PreToolUse", "celestia-hook pre-tool-use"))
+# Every hook each `--settings` file must carry; a file without one would let the Agent run unguarded
+# or leave a wake lost (AD-9, AD-12).
+HOOK_PINS = (
+    ("SessionStart", "celestia-hook session-start"),
+    ("CwdChanged", "celestia-hook cwd-changed"),
+    ("PreToolUse", "celestia-hook pre-tool-use"),
+    ("FileChanged", "celestia-hook file-changed"),
+)
 
 
 def render_settings(template: str, home: Path, marker: str, agent_id: str, role: str) -> dict[str, Any]:

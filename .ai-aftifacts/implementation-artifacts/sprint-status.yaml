@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 10-31-2026 16:10
+last_updated: 10-31-2026 21:40
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -47,7 +47,7 @@ development_status:
   1-9-watch-the-factory-in-iterm2: review
   1-10-guards-that-keep-agents-inside-their-lane: review
   1-11-keep-sessions-alive-through-crashes-and-closed-tabs: review
-  1-12-wake-an-agent-when-work-waits: backlog
+  1-12-wake-an-agent-when-work-waits: review
   1-13-survive-sleep-and-stay-awake-on-its-own: backlog
   1-14-pause-resume-hold-and-stop: backlog
   1-15-cost-meter-and-budget-guard: backlog
