@@ -1,0 +1,5 @@
+TC-1.6-03 scenario a (unknown method + malformed line)
+socket_mode=600
+{"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": "Method not found: control.nope"}}
+{"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error: the line is not JSON"}}
+exit=0

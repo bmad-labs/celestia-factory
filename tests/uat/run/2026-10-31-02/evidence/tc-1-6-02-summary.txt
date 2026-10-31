@@ -1,0 +1,22 @@
+TC-1.6-02 run 2026-10-31-02 (2026-10-31T23:20:00+07:00) — PASS
+
+Preconditions: uv=/opt/homebrew/bin/uv; cli; evidence writable; no runner socket.
+Given: no socket (down); no runner process for /tmp/cfuat-tc-1-6-02.
+
+[TC-1.6-02] evidence/tc-1-6-02-plain.out verbatim:
+The Factory runner is not running; run the command again in a minute
+exit=1
+
+[TC-1.6-02] evidence/tc-1-6-02-json.out verbatim:
+{"status": "failed", "code": "CF601", "message": "The Factory runner is not running; run the command again in a minute"}
+exit=1
+
+Assertions:
+[TC-1.6-02] plain exit=1 -> PASS
+[TC-1.6-02] plain head -1 exact sentence -> PASS
+[TC-1.6-02] json exit=1 -> PASS
+[TC-1.6-02] status/code/data check -> "failed CF601 False" -> PASS
+[TC-1.6-02] no socket created -> still-down -> PASS
+
+Isolation: no runner started, no tmux, FACTORY_HOME untouched (home still empty).
+Cleanup: done (scratch home and .out evidence removed).

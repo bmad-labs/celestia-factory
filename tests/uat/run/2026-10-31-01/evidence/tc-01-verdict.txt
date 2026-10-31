@@ -1,0 +1,4 @@
+TC-1.12-01 verification 2026-10-31T15:04:43Z
+then1: ok Done 2 exit=0
+then2: ['The Delivery Manager asks about the board.', 'Sucrose answered your question about the test database.']
+then3: 2 1 True

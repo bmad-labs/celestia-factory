@@ -1,0 +1,17 @@
+TC-1.6-01 run 2026-10-31-02 (2026-10-31T23:05:57+07:00)
+
+[TC-1.6-01] socket: 600
+[TC-1.6-01] evidence/tc-1-6-01.out verbatim:
+Running. No Agent runs yet. No health problem.
+exit=0
+
+[TC-1.6-01b] evidence/tc-1-6-01b.out verbatim:
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"state": "running", "summary": "Running. No Agent runs yet. No health problem.", "agents": [], "budget_used": 0.0, "open_escalations": 0}}
+exit=0
+
+[TC-1.6-01] runner.log verbatim:
+Installed 5 packages in 7ms
+2026-10-31 23:05:42,410 INFO celestia.runner: spool kept until /tmp/cfuat-tc-1-6-01/home/gate/state exists
+2026-10-31 23:05:42,410 INFO celestia.runner: runner for acme/uat serving /tmp/cfuat-tc-1-6-01/home/registry/runner.sock
+2026-10-31 23:05:47,424 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-tc-1-6-01/tools/claude/2.1.308/claude'
+2026-10-31 23:05:52,432 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-tc-1-6-01/tools/claude/2.1.308/claude'

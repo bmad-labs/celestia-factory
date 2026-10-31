@@ -1,0 +1,43 @@
+TC-1.10-03 — Only a Factory worktree session without a marker is ended
+Run: 2026-10-31-02   Verdict: PASS   Story 1.10 acceptance criterion 4, second half
+
+Harness gate: agent drove the real hook app, once per session start, with FACTORY_HOME and
+FACTORY_SETTINGS_MARKER unset and HOME pointed at the scratch celestia root. Observation is
+the hook's exit code, its stdout JSON, and its stderr. No runner, no tmux, no Agent. PASS.
+
+Preconditions
+  bin/celestia-guard names guard-session-start ... 1 (rebuilt from scratch)
+  Python ........................................ (3, 14)
+  scratch celestia root and product ............. yes
+  no FACTORY_SETTINGS_MARKER .................... exit 1
+  no FACTORY_HOME ............................... exit 1
+  evidence/ writable ............................ yes
+
+Assertions (all PASS)
+  worktree session exit 0 ....................... exit=0
+  decision ...................................... False CF207
+  reason is the plain sentence .................. 1 occurrence
+  worktree stderr empty ......................... exit 1 (test -s)
+  product session exit 0 ........................ exit=0
+  product stdout empty .......................... exit 1 (test -s), 0 bytes
+  product stderr empty .......................... exit 1 (test -s), 0 bytes
+
+evidence/tc-1003-worktree.json verbatim:
+{"session_id": "83e7fde2-fb36-498a-9bf6-7dfaa39dc2ee", "cwd": ".../userhome/.celestia/acme/work/review-lead", "source": "startup"}
+
+evidence/tc-1003-worktree.out verbatim:
+{"continue": false, "stopReason": "CF207 This process is not inside a session the Factory runner started"}
+
+evidence/tc-1003-product.json verbatim:
+{"session_id": "83e7fde2-fb36-498a-9bf6-7dfaa39dc2ee", "cwd": ".../product", "source": "startup"}
+
+Notes
+  The worktree answer carries the CF207 sentence in stopReason; no separate systemMessage.
+  The guard answered with no Factory home present, so it did not need runner state.
+  An earlier attempt left userhome/, product/ and stale tc-1003-* files; bin/ was removed
+  and rebuilt from the case, and the stale tc-1003-* files were cleared before the run.
+
+Isolation: scratch HOME only, no real ~/.celestia, no tmux, no Agent, no keychain, no
+iTerm2, no product repo.
+Cleanup: done as the case writes it; userhome/ and product/ removed, tc-1003-* removed.
+Only this summary stays in evidence/.

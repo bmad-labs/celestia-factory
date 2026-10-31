@@ -229,3 +229,11 @@ context:
 - `uv run --no-project --with ruff ruff check`: all checks passed
 - `uv run --no-project --with pytest --with jsonschema pytest`: 1177 passed
 - `node --test "installer/**/test_*.mjs"`: 25 passed
+
+**UAT (2026-10-31, `tests/uat/run/2026-10-31-01`):**
+- TC-1.12-01 PASS: two items returned, one `inbox.acked` naming both, real CLI process and socket.
+- TC-1.12-02 PASS (both scenarios): the socket is saved in the registry, `watchPaths` is answered, a wrong marker ends the session with `CF207`.
+- TC-1.12-03 PASS (both scenarios): exit 2 with the line on stderr; a non-doorbell line prints nothing.
+- TC-1.12-04 PASS (both scenarios): `CwdChanged` answers the Agent's bell; an unknown session gets no watch.
+- TC-1.12-05 and TC-1.12-06 BLOCKED: a live wake needs the User's App/board/blueprint and an inbox writer (Story 1.14).
+- Suite defects found and fixed: the pane lacked the run environment; TC-1.12-02 wrote its input outside `evidence/`.

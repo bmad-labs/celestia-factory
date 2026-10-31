@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /opt/homebrew/bin/uv run --no-project /Users/tannt/Work/GIT/Personal/Sources/celestia-factory/runtime/celestia/apps/hook_app.py guard-session-start
