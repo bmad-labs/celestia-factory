@@ -97,6 +97,10 @@ class TmuxCliApi:
         # `-e` keeps the SGR codes: the prompt's hint is grey, and the draft rule needs that colour.
         return self._checked("capture-pane", "-p", "-e", "-t", window_id, "-S", "-3").stdout
 
+    def pane_tail(self, window_id: str) -> str:
+        # Twenty lines show the error that ended a `claude`; `-S -20` starts above the visible pane.
+        return self._checked("capture-pane", "-p", "-t", window_id, "-S", "-20").stdout
+
     def send_keys(self, window_id: str, text: str) -> None:
         # One tmux invocation, so a failure cannot leave the line typed but unsent. `-l` types the line
         # literally, so `[factory-wake …]` is not read as key names.

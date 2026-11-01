@@ -68,6 +68,23 @@ class NpmClaudeInstallApi:
         logger.info("installed Claude Code %s at %s", pin, self.binary(pin))
         return self.binary(pin)
 
+    def prune(self, pin: str) -> None:
+        """Keep `pin` and the version installed before it; every other folder costs about 273 MB (AD-22).
+
+        The one before stays because a session that started under it may still read its binary. A
+        folder that will not go is a warning: the pin already installed and passed its smoke test.
+        """
+        folders = sorted(
+            (path for path in self._tools.iterdir() if path.is_dir() and not path.name.startswith(".")),
+            key=lambda path: path.stat().st_mtime,
+            reverse=True,
+        )
+        for folder in [path for path in folders if path.name != pin][1:]:
+            try:
+                shutil.rmtree(folder)
+            except OSError as error:
+                logger.warning("could not remove the Claude Code install %s: %r", folder, error)
+
     def _npm_install(self, pin: str, prefix: Path) -> None:
         try:
             completed = self._run(

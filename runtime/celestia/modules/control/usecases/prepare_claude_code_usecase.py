@@ -46,6 +46,8 @@ class PrepareClaudeCodeUseCase:
         pin = self._config.load().factory.claude_code_version
         self._install_pin(pin)
         self._prove_pin(pin)
+        # Only a proved pin lets an older install go: a failed smoke test keeps every version (AD-22).
+        self._install.prune(pin)
         return pin
 
     def _install_pin(self, pin: str) -> None:

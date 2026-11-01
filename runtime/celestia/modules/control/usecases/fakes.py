@@ -228,6 +228,7 @@ class FakeClaudeInstall:
         self.pins = set(installed)
         self.failures = set(failures)
         self.installs: list[str] = []
+        self.pruned: list[str] = []
 
     def binary(self, pin):
         return f"/tools/claude/{pin}/claude"
@@ -241,6 +242,9 @@ class FakeClaudeInstall:
             raise FactoryError(ErrorCode.CLAUDE_VERSION_MISMATCH, f"npm did not install Claude Code {pin}")
         self.pins.add(pin)
         return self.binary(pin)
+
+    def prune(self, pin):
+        self.pruned.append(pin)
 
 
 class FakeSmokeTest:

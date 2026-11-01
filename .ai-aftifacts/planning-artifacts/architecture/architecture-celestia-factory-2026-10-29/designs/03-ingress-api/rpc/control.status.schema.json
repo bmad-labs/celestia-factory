@@ -132,6 +132,13 @@
                         "type": "string"
                       },
                       "description": "The open health problems, one message each"
+                    },
+                    "runtime_sha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The SHA of the deployed runtime this runner started from; null when it runs from a checkout"
                     }
                   },
                   "required": [
@@ -141,7 +148,8 @@
                     "budget_used",
                     "open_escalations",
                     "guard",
-                    "health_problems"
+                    "health_problems",
+                    "runtime_sha"
                   ],
                   "additionalProperties": false
                 }

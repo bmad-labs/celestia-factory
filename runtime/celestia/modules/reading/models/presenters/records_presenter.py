@@ -28,8 +28,8 @@ class RecordsPresenter:
         return cls(record=record)
 
     @classmethod
-    def of_snapshot(cls, path: str, text: str) -> RecordsPresenter:
-        return cls(path=path, text=text)
+    def of_snapshot(cls, path: str, text: str, message: str = DONE) -> RecordsPresenter:
+        return cls(message=message, path=path, text=text)
 
     def to_data(self) -> dict[str, Any]:
         if self.path is not None:

@@ -28,6 +28,18 @@ def estimate_tokens(records: Iterable[Record]) -> int:
     return -(-characters // CHARACTERS_PER_TOKEN)
 
 
+def fit_text(text: str) -> tuple[str, bool]:
+    """The head of a snapshot file that fits the cap, and whether the cap cut it.
+
+    A snapshot has no page: `agent.records.show --path` answers the start of the file, and the Agent
+    reads a record for the rest. The cut counts characters the way `estimate_tokens` does.
+    """
+    limit = OUTPUT_TOKEN_CAP * CHARACTERS_PER_TOKEN
+    if len(text) <= limit:
+        return text, False
+    return text[:limit], True
+
+
 def fit(newest_first: Iterable[Record]) -> tuple[list[Record], bool]:
     """The newest records of a page that fit the cap, and whether the cap cut the page.
 

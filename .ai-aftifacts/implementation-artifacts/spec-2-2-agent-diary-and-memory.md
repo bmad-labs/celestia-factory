@@ -20,9 +20,11 @@ deferred:
       returns `f"agents/{agent_id}/inbox.jsonl"`. This Story takes both paths from
       `record_source(..., agent_id=...)`, which is `record_files.agent_dir` plus the catalog path, so
       `lab-1-dev` writes `labs/lab-1/agents/lab-1-dev/{diary,memory}/entries.jsonl`; TC-2.2-04 measured it.
+      Resolved by batch A (2026-11-03): the three session writers and `inbox_log` use `agent_dir`, with a
+      test that a stop ends a Lab session into `labs/lab-1/agents/lab-1-dev/`.
       No Lab Agent exists before Epic 4, so the mismatch stays invisible. Story 2.3 carries the same item.
     location: runtime/celestia/shared/domain/rules/record_files.py
-    severity: medium
+    severity: resolved
   - summary: >-
       `agent.memory.list` has no page field, so a Memory cut at the 25,000-token cap cannot be continued.
       The Agent gets the newest notes that fit and a message that names the cut.

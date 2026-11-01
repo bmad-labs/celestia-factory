@@ -46,12 +46,19 @@ class FakeLoginEnv:
 
 
 class Launcher:
-    """The handler with real file stores under `tmp_path`; tmux and `claude` answer through one fake run."""
+    """The handler with real file stores under `tmp_path`; tmux and `claude` answer through one fake run.
 
-    def __init__(self, tmp_path, config, agents="[]", held=(), template_folder=TEMPLATES, records=None):
+    `dead_panes` is one flag per pane read: 1 answers a dead pane, so a launch retries as it would.
+    """
+
+    def __init__(
+        self, tmp_path, config, agents="[]", held=(), template_folder=TEMPLATES, records=None, dead_panes=()
+    ):
         self.home = FactoryHome(tmp_path / "home")
         self.run = FakeRun(self._answer)
         self.agents = agents
+        self.dead_panes = list(dead_panes)
+        self.opened: list[tuple[str, int]] = []
         self.registry = JsonRegistryRepository(self.home.sessions_file, lambda: NOW)
         self.records = records or JsonlRecordRepository(
             self.home.factory_root, FileWriteJournal(self.home.write_journal), JsonschemaValidator()
@@ -86,7 +93,13 @@ class Launcher:
         if "has-session" in argv:
             return (1, "", "no server running on /tmp/tmux-501/celestia")
         if "new-window" in argv:
-            return (0, "@3 48211\n", "")
+            self.opened.append((f"@{len(self.opened) + 3}", 48211 + len(self.opened)))
+            window_id, pid = self.opened[-1]
+            return (0, f"{window_id} {pid}\n", "")
+        if "list-windows" in argv:
+            window_id, pid = self.opened[-1]
+            dead = self.dead_panes.pop(0) if self.dead_panes else 0
+            return (0, f"{window_id} {pid} {dead}\n", "")
         return (0, "", "")
 
     @property
@@ -232,7 +245,7 @@ def test_should_resume_with_the_same_flags_keep_compaction_counts_and_record_a_r
     launcher.target.execute(_command(launcher.home, resume_session_id=SESSION))
 
     # Assert
-    window = launcher.run.argvs[-1]
+    window = next(argv for argv in reversed(launcher.run.argvs) if "new-window" in argv)
     assert window[window.index("--", window.index(FACTORY_EXEC[1])) + 2 : window.index("--name")] == [
         "--resume",
         SESSION,
@@ -381,3 +394,48 @@ def test_should_keep_the_config_model_and_no_helper_when_the_user_names_no_provi
     assert "ANTHROPIC_BASE_URL" not in settings.get("env", {})
     argv = launcher.run.argvs[3]
     assert argv[argv.index("--model") + 1] == config.profiles[Role.PO].model
+
+
+def test_should_retry_once_and_register_the_second_window_when_the_first_pane_is_dead(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config, dead_panes=[1])
+
+    # Act
+    result = launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    assert result == "Nahida"
+    assert launcher.opened == [("@3", 48211), ("@4", 48212)]
+    assert ["tmux", "-L", "celestia", "kill-window", "-t", "@3"] in launcher.run.argvs
+    [session] = launcher.registry.sessions()
+    assert (session.window_id, session.pid) == ("@4", 48212)
+
+
+def test_should_refuse_with_cf999_and_close_both_windows_when_both_panes_die(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config, dead_panes=[1, 1])
+
+    # Act
+    act = lambda: launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert "ended at once after 2 launches" in raised.value.message
+    assert launcher.registry.sessions() == []
+    kills = [argv for argv in launcher.run.argvs if "kill-window" in argv]
+    assert [argv[-1] for argv in kills] == ["@3", "@4"]
+
+
+def test_should_not_retry_when_the_pane_is_alive(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+
+    # Act
+    launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    windows = [argv for argv in launcher.run.argvs if "new-window" in argv]
+    assert len(windows) == 1
+    assert not [argv for argv in launcher.run.argvs if "kill-window" in argv]

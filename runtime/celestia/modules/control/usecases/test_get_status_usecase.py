@@ -28,7 +28,7 @@ BUDGET_92 = {
 }
 
 
-def _target(sessions=(), documents=None, problems=(), shutdown=None, records=None):
+def _target(sessions=(), documents=None, problems=(), shutdown=None, records=None, runtime_sha=None):
     health = FakeHealth()
     health.open = {problem.key: problem for problem in problems}
     return GetStatusUseCase(
@@ -37,6 +37,7 @@ def _target(sessions=(), documents=None, problems=(), shutdown=None, records=Non
         FakeRegistry(sessions),
         FakeSnapshots(documents),
         FakeRecords(records),
+        runtime_sha,
     )
 
 
@@ -58,6 +59,7 @@ def test_should_answer_running_with_no_agent_when_the_registry_is_empty():
         "open_escalations": 0,
         "guard": "normal",
         "health_problems": [],
+        "runtime_sha": None,
     }
 
 
@@ -111,6 +113,30 @@ def test_should_say_paused_with_the_budget_and_the_guard_when_a_pause_is_recorde
         "Budget used today: 92 %. Guard on: claims stopped. No health problem.",
         "No question for you.",
     ]
+
+
+def test_should_name_the_reason_when_the_pause_came_from_a_rate_limit():
+    # Arrange
+    reason = "The plan rate limit was reached; the Factory waits for the reset."
+    target = _target(documents={"control.json": {"paused": True, "pause_reason": reason}})
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert result.summary.splitlines()[0] == f"Paused. No Agent runs yet. {reason}"
+    assert len(result.summary.splitlines()) == 3
+
+
+def test_should_keep_the_plain_pause_when_the_reason_is_the_users_own_pause():
+    # Arrange
+    target = _target(documents={"control.json": {"paused": True, "pause_reason": "User asked"}})
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert result.summary.splitlines()[0] == "Paused. No Agent runs yet."
 
 
 def test_should_name_every_open_health_problem_when_the_health_file_has_some():
@@ -244,3 +270,15 @@ def test_should_count_no_question_when_the_escalation_was_answered():
     # Assert
     assert result.to_data()["open_escalations"] == 0
     assert result.to_data()["summary"].endswith("No question for you.")
+
+
+def test_should_name_the_runtime_the_runner_started_from_when_it_runs_a_deploy():
+    # Arrange
+    sha = "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978"
+    target = _target(runtime_sha=sha)
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert result.to_data()["runtime_sha"] == sha

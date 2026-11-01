@@ -88,6 +88,10 @@ class GitApi(Protocol):
         """The URL of `origin` in the repo at `path`, or None when there is none."""
         ...
 
+    def toplevel(self, path: Path) -> Path | None:
+        """The root of the work tree `path` is inside, or None when it is not in a git work tree."""
+        ...
+
     def rebase(self, worktree: Path, onto: str, author: AppIdentity) -> None:
         """Replay local commits onto `onto`; on a conflict, abort and raise `CF503`."""
         ...

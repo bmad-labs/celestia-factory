@@ -10,6 +10,7 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.meter import moment_of
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
+from celestia.shared.domain.enums.budget_guard_reason import BudgetGuardReason
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.meter_repository import MeterRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
@@ -78,7 +79,13 @@ class HandleRateLimitUseCase:
             budget = self._stored() or self._empty_budget(now)
             if budget is None:
                 return
-            waited = replace(budget, guard=BudgetGuard.RATE_LIMITED, rate_limited_until=until, updated_at=now)
+            waited = replace(
+                budget,
+                guard=BudgetGuard.RATE_LIMITED,
+                guard_reason=BudgetGuardReason.PLAN,
+                rate_limited_until=until,
+                updated_at=now,
+            )
             self._snapshots.replace(BUDGET, waited.to_document())
         except (FactoryError, OSError, ValueError) as error:
             logger.warning(

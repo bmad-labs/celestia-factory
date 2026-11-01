@@ -4187,6 +4187,11 @@
           "type": "string",
           "minLength": 1,
           "description": "Initiative folder with intent, PRD, architecture, technical design"
+        },
+        "blueprint_relative_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The Blueprint path below the repo root; omitted when it sits outside the repo"
         }
       },
       "required": [
@@ -4430,6 +4435,13 @@
             "type": "string"
           },
           "description": "The open health problems, one message each"
+        },
+        "runtime_sha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The SHA of the deployed runtime this runner started from; null when it runs from a checkout"
         }
       },
       "required": [
@@ -4439,7 +4451,8 @@
         "budget_used",
         "open_escalations",
         "guard",
-        "health_problems"
+        "health_problems",
+        "runtime_sha"
       ],
       "additionalProperties": false
     },
@@ -4837,7 +4850,9 @@
       "type": "object",
       "properties": {
         "agent_id": {
-          "$ref": "common:agentId"
+          "type": "string",
+          "minLength": 1,
+          "description": "A fixed Agent id (`po`, `lab-1-dev`) or the display name the active Term Set gives it"
         },
         "hold": {
           "type": "boolean"

@@ -142,16 +142,16 @@ action_items:
     status: open
   - id: RETRO-1-05
     summary: Add tests/e2e for start, resume and stop against a scratch home
-    status: open
+    status: done
   - id: RETRO-1-06
     summary: Keep an independent review pass on wake, stop, deploy and restart Stories
     status: open
   - id: RETRO-1-07
     summary: celestia start restarts a runner built from an older runtime SHA
-    status: open
+    status: done
   - id: RETRO-1-08
     summary: Pin pytest, ruff and jsonschema versions in the test commands
-    status: open
+    status: done
   - id: RETRO-2-01
     summary: TC-2.3-04, its evidence and the story spec answer CF102 for an unknown record name
     status: done

@@ -16,6 +16,7 @@
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `blueprint_path` | string | Yes | Initiative folder with intent, PRD, architecture, technical design |
+| `blueprint_relative_path` | string | No | The Blueprint path below the repo root; omitted when it sits outside the repo |
 
 ## Result
 

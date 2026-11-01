@@ -1,0 +1,117 @@
+"""End-to-end: `celestia` over the runner socket, on a scratch home, with no secret and no network.
+
+The runner is the real `build_runner` composition, served on a real Unix socket, and the `celestia`
+commands run in their own process. See `factory_scratch` for what is real and what is fake.
+"""
+
+import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+import pytest
+from factory_scratch import DISPLAY_NAMES, ROLES, ScratchFactory
+
+
+@pytest.fixture
+def factory(monkeypatch):
+    # A short scratch root outside the pytest folder: an Agent's session connects to the home's socket
+    # through its absolute `FACTORY_HOME`, and a macOS socket path holds only 103 bytes.
+    root = Path(tempfile.mkdtemp(prefix="celestia-e2e-", dir="/tmp"))
+    # `Path.home()` is the User's: the runner reads no keychain, no `~/.claude` file and writes none.
+    monkeypatch.setenv("HOME", str(root / "home"))
+    # The Factory's private tmux server, so the User's `celestia` server is never read or killed.
+    monkeypatch.setenv("TMUX_TMPDIR", str(root / "tmux"))
+    (root / "tmux").mkdir()
+    target = ScratchFactory(root)
+    try:
+        target.prepare()
+        # The runner's `git` is the stand-in that keeps the product repo local; see `ScratchFactory`.
+        monkeypatch.setenv("PATH", target.search_path)
+        target.start_runner()
+        yield target
+    finally:
+        target.close()
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_should_start_and_report_the_shared_agents_when_the_cli_starts_the_factory(factory):
+    # Arrange
+    target = factory
+    blueprint = str(target.blueprint)
+
+    # Act
+    started = target.cli("start", blueprint)
+    status = target.cli("status")
+
+    # Assert
+    assert (started["status"], started["code"]) == ("ok", "CF000")
+    assert started["data"]["summary"].startswith(
+        f"Started on {blueprint}. Agents running: {', '.join(DISPLAY_NAMES)}."
+    )
+    # Every shared Agent is a registered session in the scratch home ...
+    assert [(session["agent_id"], session["display_name"]) for session in target.sessions()] == list(
+        zip(ROLES, DISPLAY_NAMES, strict=True)
+    )
+    # ... with a live window in the private tmux server, beside the runner's own log window.
+    assert target.windows() == ["runner-log", *DISPLAY_NAMES]
+    # ... and a `session.started` record in the scratch `.factory/`.
+    for agent_id, display_name in zip(ROLES, DISPLAY_NAMES, strict=True):
+        records = target.records(agent_id)
+        assert [(record["kind"], record["agent"]) for record in records] == [("session.started", "runner")]
+        assert records[0]["display_name"] == display_name
+    # `status` answers from the same socket, in the same facts.
+    assert (status["status"], status["data"]["state"]) == ("ok", "running")
+    assert [agent["agent_id"] for agent in status["data"]["agents"]] == list(ROLES)
+    assert [agent["display_name"] for agent in status["data"]["agents"]] == list(DISPLAY_NAMES)
+    assert status["data"]["health_problems"] == []
+
+
+def test_should_pause_and_resume_the_factory_when_the_cli_asks_in_that_order(factory):
+    # Arrange
+    target = factory
+    target.cli("start", str(target.blueprint))
+
+    # Act
+    paused = target.cli("pause")
+    paused_status = target.cli("status")
+    paused_control = target.snapshot("control.json")
+    resumed = target.cli("resume")
+    resumed_status = target.cli("status")
+
+    # Assert
+    assert (paused["status"], paused["data"]["state"]) == ("ok", "paused")
+    assert paused_control["paused"] is True
+    assert paused_status["data"]["state"] == "paused"
+    # The pause told every Agent, in its own inbox log inside the scratch `.factory/`.
+    for agent_id in ROLES:
+        inbox = (target.home.factory_root / "agents" / agent_id / "inbox.jsonl").read_text(encoding="utf-8")
+        assert "The Factory is pausing" in inbox
+    assert (resumed["status"], resumed["data"]["state"]) == ("ok", "running")
+    assert target.snapshot("control.json")["paused"] is False
+    assert resumed_status["data"]["state"] == "running"
+
+
+def test_should_end_every_session_and_boot_the_job_out_when_the_cli_stops(factory):
+    # Arrange
+    target = factory
+    target.cli("start", str(target.blueprint))
+
+    # Act
+    stopped = target.cli("stop")
+
+    # Assert
+    assert (stopped["status"], stopped["data"]["state"]) == ("ok", "stopped")
+    # Every Agent ended by the stop, and its final save is on its record.
+    assert target.sessions() == []
+    for agent_id in ROLES:
+        ended = [record for record in target.records(agent_id) if record["kind"] == "session.ended"]
+        assert [(record["end_reason"], record["final_save"]) for record in ended] == [("stop", True)]
+    # The panes are closed; only the runner's log window is left.
+    assert target.windows() == ["runner-log"]
+    # The CLI unloaded the launchd job after the shutdown, under its own label.
+    assert target.launchd_calls()[0] == f"launchctl bootout gui/{os.getuid()}/dev.celestia.acme-shop.runner"
+    # The stop is finished in the runner state the CLI read before it booted the job out.
+    stop = json.loads((target.home.root / "registry" / "stop.json").read_text(encoding="utf-8"))
+    assert (stop["stopping"], stop["finished_at"] is not None) == (False, True)

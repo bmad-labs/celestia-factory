@@ -85,21 +85,37 @@ def call_runner(runner: RunnerApi, method: str, params: dict) -> Response:
         return Response.failure(error.error_code, error.message)
 
 
+def blueprint_relative_path(git: GitApi, cwd: Path, blueprint: Path) -> str | None:
+    """The Blueprint path below the repo root, or None when it sits outside the repo the Agents read."""
+    root = git.toplevel(cwd)
+    if root is None:
+        return None
+    try:
+        return blueprint.resolve().relative_to(root).as_posix()
+    except ValueError:
+        return None
+
+
 def start(
     blueprint_path: str,
+    blueprint_relative_path: str | None,
     runner: RunnerApi,
     launchd: LaunchdApi,
     job: Callable[[], LaunchdJob],
+    deployed_sha: Callable[[], str | None] = lambda: None,
     wait: timedelta = RUNNER_START_WAIT,
     monotonic: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Response:
-    """`celestia start`: when the runner does not answer, (re)load its launchd job and wait for its socket.
+    """`celestia start`: load the launchd job when the runner does not answer, or runs another deploy.
 
-    `job` is built only then, so a running runner needs neither `uv` nor the repo's origin.
+    A runner keeps its own code until launchd reloads it, so a deploy `main` made after this runner
+    started leaves every later launch on the old tree; `control.status` names the tree it runs and
+    `deployed_sha` the one `registry/runtime.json` holds. `job` is built only when a reload is needed, so
+    a current runner needs neither `uv` nor the repo's origin.
     """
     try:
-        if not runner.is_running():
+        if not runner.is_running() or not _runs_deployed(runner, deployed_sha()):
             launchd_job = job()
             # launchd does not create the folder of its log files.
             launchd_job.standard_error.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -107,7 +123,22 @@ def start(
             _wait_until_running(runner, launchd_job, wait, monotonic, sleep)
     except FactoryError as error:
         return Response.failure(error.error_code, error.message)
-    return call_runner(runner, "control.start", {"blueprint_path": blueprint_path})
+    params = {"blueprint_path": blueprint_path}
+    if blueprint_relative_path is not None:
+        params["blueprint_relative_path"] = blueprint_relative_path
+    return call_runner(runner, "control.start", params)
+
+
+def _runs_deployed(runner: RunnerApi, deployed: str | None) -> bool:
+    """False when the runner answers another runtime SHA, so launchd must reload it.
+
+    No deploy means nothing to compare: `control.start` deploys one itself. A status the runner cannot
+    answer is a reload too, since an unreadable runner is not the one this start needs.
+    """
+    if deployed is None:
+        return True
+    response = call_runner(runner, "control.status", {})
+    return response.status is Status.OK and (response.data or {}).get("runtime_sha") == deployed
 
 
 def plain_summary(response: Response) -> str:

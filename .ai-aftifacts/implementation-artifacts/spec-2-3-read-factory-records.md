@@ -292,6 +292,6 @@ the unused estimate seam),
 frontmatter). No patch was high or medium, so `followup_review_recommended` is `false`.
 
 Residual risks: a Lab Agent's own files are read under D25's Lab folder while the writers of Stories 1.11–1.13
-still write the shared folder (deferred, medium; no Lab exists before Epic 4). `show --path` is not capped
+now use `agent_dir` too (batch A, 2026-11-03). `show --path` is capped by the same 25,000-token rule
 (deferred, low). A cut page cannot be continued, because the API has no offset (deferred, low). No review
 subagent was available in this harness, so the review pass is a self-review.

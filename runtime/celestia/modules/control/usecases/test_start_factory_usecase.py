@@ -40,6 +40,7 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 BLUEPRINT = Path("/product/.ai-aftifacts/planning-artifacts")
+RELATIVE = Path(".ai-aftifacts/planning-artifacts")
 FULL_BLUEPRINT = [
     "intent/intent.md",
     "prds/prd-shop/prd.md",
@@ -59,9 +60,14 @@ class FakeHealth:
         return []
 
 
+def _request(blueprint=BLUEPRINT, relative=RELATIVE) -> StartFactoryRequest:
+    return StartFactoryRequest(blueprint, relative)
+
+
 def _target(
     config,
     blueprint=FULL_BLUEPRINT,
+    staging_blueprint=None,
     claude=None,
     git=None,
     bus=None,
@@ -76,8 +82,9 @@ def _target(
     prepare_claude_code=None,
     github=None,
 ):
+    staged = list(blueprint) if staging_blueprint is None else list(staging_blueprint)
     return StartFactoryUseCase(
-        FakeBlueprints({BLUEPRINT: list(blueprint)}),
+        FakeBlueprints({BLUEPRINT: list(blueprint), HOME.work / "staging" / RELATIVE: staged}),
         FakeConfig(config, config_error),
         claude or FakeClaude(),
         bus or FakeBus(),
@@ -110,7 +117,7 @@ def _launch(role: str, resume_session_id: str | None = None) -> LaunchSessionCom
 
 def _refusal(target, blueprint=BLUEPRINT) -> FactoryError:
     with pytest.raises(FactoryError) as raised:
-        target.execute(StartFactoryRequest(blueprint))
+        target.execute(_request(blueprint))
     return raised.value
 
 
@@ -122,7 +129,7 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
     target = _target(config, git=mock_git, bus=mock_bus, permissions=mock_permissions)
 
     # Act
-    result = target.execute(StartFactoryRequest(BLUEPRINT))
+    result = target.execute(_request())
 
     # Assert
     assert result.summary == (
@@ -150,7 +157,7 @@ def test_should_create_the_three_factory_labels_when_every_check_passes(config):
     target = _target(config, github=github)
 
     # Act
-    target.execute(StartFactoryRequest(BLUEPRINT))
+    target.execute(_request())
 
     # Assert
     assert github.created_labels == ["factory:story", "factory:escalation", "factory:release"]
@@ -167,7 +174,7 @@ def test_should_start_anyway_and_log_it_when_a_label_cannot_be_created(config, c
 
     # Act
     with caplog.at_level(logging.WARNING):
-        result = target.execute(StartFactoryRequest(BLUEPRINT))
+        result = target.execute(_request())
 
     # Assert
     assert result.summary.startswith(f"Started on {BLUEPRINT}. Agents running: po,")
@@ -180,7 +187,7 @@ def test_should_hold_the_mac_awake_with_the_runner_pid_when_every_check_passes(c
     target = _target(config, power=power)
 
     # Act
-    target.execute(StartFactoryRequest(BLUEPRINT))
+    target.execute(_request())
 
     # Assert
     assert power.held == [os.getpid()]
@@ -192,7 +199,7 @@ def test_should_start_anyway_when_caffeinate_cannot_run(config):
     target = _target(config, power=power)
 
     # Act
-    result = target.execute(StartFactoryRequest(BLUEPRINT))
+    result = target.execute(_request())
 
     # Assert
     assert result.summary.startswith(f"Started on {BLUEPRINT}.")
@@ -206,7 +213,7 @@ def test_should_move_staging_and_add_only_missing_role_worktrees_when_the_work_c
     target = _target(config, git=mock_git, permissions=mock_permissions)
 
     # Act
-    target.execute(StartFactoryRequest(BLUEPRINT))
+    target.execute(_request())
 
     # Assert
     assert mock_git.calls == [
@@ -251,7 +258,7 @@ def test_should_start_with_one_warning_when_spec_and_holdouts_are_missing(config
     target = _target(config, blueprint=files)
 
     # Act
-    result = target.execute(StartFactoryRequest(BLUEPRINT))
+    result = target.execute(_request())
 
     # Assert
     assert result.state == "running"
@@ -326,6 +333,16 @@ def _blueprint_folder(root: Path) -> Path:
     return root
 
 
+def _push_blueprint(origin: Path, scratch: Path) -> str:
+    """Push every part to `main`, so the work clone's `staging` holds what the Agents read."""
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    _blueprint_folder(scratch / RELATIVE)
+    run_git("add", "--all", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "blueprint", cwd=scratch)
+    run_git("push", "--quiet", "origin", "main", cwd=scratch)
+    return run_git("rev-parse", "HEAD", cwd=scratch).strip()
+
+
 def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
     git = GitCliApi()
     app_token = FakeAppToken()
@@ -369,16 +386,16 @@ def test_should_build_the_work_clone_from_origin_and_leave_the_user_checkout_alo
 ):
     # Arrange
     origin = make_origin(tmp_path)
-    main = push_change(origin, "main", "intent.md", "intent\n", tmp_path / "m")
+    main = _push_blueprint(origin, tmp_path / "blueprint-seed")
     checkout = tmp_path / "checkout"
     run_git("clone", "--quiet", str(origin), str(checkout))
-    blueprint = _blueprint_folder(checkout / ".ai-aftifacts/planning-artifacts")
+    blueprint = checkout / RELATIVE
     before = _checkout_state(checkout)
     home = tmp_path / "home"
     target = _real_target(config, home, origin)
 
     # Act
-    target.execute(StartFactoryRequest(blueprint))
+    target.execute(_request(blueprint))
 
     # Assert
     work = home / "work"
@@ -397,16 +414,19 @@ def test_should_build_the_work_clone_from_origin_and_leave_the_user_checkout_alo
 def test_should_move_staging_and_keep_role_work_when_started_again(tmp_path, config):
     # Arrange
     origin = make_origin(tmp_path)
-    blueprint = _blueprint_folder(tmp_path / "blueprint")
+    _push_blueprint(origin, tmp_path / "blueprint-seed")
+    checkout = tmp_path / "checkout"
+    run_git("clone", "--quiet", str(origin), str(checkout))
+    blueprint = checkout / RELATIVE
     home = tmp_path / "home"
     target = _real_target(config, home, origin)
-    target.execute(StartFactoryRequest(blueprint))
+    target.execute(_request(blueprint))
     (home / "work/po/plan.md").write_text("draft\n")
     po_head = run_git("rev-parse", "HEAD", cwd=home / "work/po")
     push_change(origin, "main", "intent.md", "intent\n", tmp_path / "m")
 
     # Act
-    target.execute(StartFactoryRequest(blueprint))
+    target.execute(_request(blueprint))
 
     # Assert
     staging = run_git("rev-parse", "staging", cwd=origin)
@@ -446,7 +466,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
     )
 
     # Act
-    result = target.execute(StartFactoryRequest(BLUEPRINT))
+    result = target.execute(_request())
 
     # Assert
     assert mock_bus.commands == [
@@ -503,3 +523,34 @@ def test_should_pass_the_refusal_on_unchanged_when_the_first_launch_is_refused(c
 
     # Assert
     assert error is taken
+
+
+def test_should_refuse_with_cf604_when_a_blueprint_part_exists_only_in_the_user_checkout(config):
+    # Arrange
+    pushed = [file for file in FULL_BLUEPRINT if not file.startswith("prds/")]
+    mock_bus = FakeBus()
+    target = _target(config, staging_blueprint=pushed, bus=mock_bus)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert error.error_code is ErrorCode.CONFIG_MISSING
+    assert "is not pushed" in error.message
+    assert "no PRD" in error.message
+    assert mock_bus.commands == [SyncStagingCommand()]
+
+
+def test_should_refuse_with_cf604_when_the_blueprint_is_outside_the_product_repo(config):
+    # Arrange
+    target = _target(config)
+    request = StartFactoryRequest(BLUEPRINT)
+
+    # Act
+    act = lambda: target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.CONFIG_MISSING
+    assert "outside the product repo" in raised.value.message

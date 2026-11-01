@@ -368,6 +368,21 @@ def test_should_capture_the_last_lines_with_their_colours_when_the_prompt_is_rea
     ]
 
 
+def test_should_read_twenty_lines_of_plain_text_when_a_crashed_pane_is_captured(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "Error: no API key\n", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.pane_tail("@7")
+
+    # Assert
+    assert result == "Error: no API key\n"
+    assert mock_run.argvs == [
+        [str(tmux_folder / "tmux"), "-L", "celestia", "capture-pane", "-p", "-t", "@7", "-S", "-20"]
+    ]
+
+
 def test_should_type_the_line_and_press_enter_in_one_call_when_keys_are_sent(tmux_folder):
     # Arrange
     mock_run = FakeRun(lambda argv: (0, "", ""))

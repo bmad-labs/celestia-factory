@@ -215,6 +215,45 @@ def test_should_stop_the_claims_when_a_plan_window_reaches_ninety_percent():
     assert snapshots.documents[BUDGET]["five_hour"] == {"used_pct": 90.0, "resets_at": "2026-11-02T14:00:00Z"}
 
 
+def test_should_name_the_budget_when_the_daily_guard_stops_the_claims():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target([_reading(cost_usd=90.0)], snapshots=snapshots)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.CLAIMS_STOPPED)
+    assert snapshots.documents[BUDGET]["guard_reason"] == "budget"
+
+
+def test_should_name_the_plan_when_a_window_stops_the_claims():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target([_reading(five_pct=90.0)], snapshots=snapshots)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.CLAIMS_STOPPED)
+    assert snapshots.documents[BUDGET]["guard_reason"] == "plan"
+
+
+def test_should_answer_no_guard_reason_when_the_day_is_normal():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target([_reading(cost_usd=10.0)], snapshots=snapshots)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.NORMAL)
+    assert snapshots.documents[BUDGET]["guard_reason"] is None
+
+
 def test_should_notice_every_agent_once_when_the_day_reaches_one_hundred_percent():
     # Arrange
     records, bus = FakeRecords(), FakeBus()

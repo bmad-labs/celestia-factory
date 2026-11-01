@@ -96,6 +96,8 @@ class StartFactoryUseCase:
         # The runtime of `main` is what every launch runs: `CF604` while `main` holds none (Story 1.17).
         self._deploy_runtime.execute_for_start()
         self._prepare_work_clone()
+        # The Agents read `staging`, so the Blueprint must be there, not only in the User's checkout.
+        self._check_pushed_blueprint(request)
         # A new run of the Factory is not the one an earlier `celestia stop` reported as stopped.
         self._stop.clear()
         # Every shared Agent joins `general` before the first session starts (Story 2.8).
@@ -141,6 +143,35 @@ class StartFactoryUseCase:
         )
         logger.warning("start on %s:%s", blueprint, warning)
         return warning
+
+    def _check_pushed_blueprint(self, request: StartFactoryRequest) -> None:
+        """Refuse a Blueprint the Agents cannot read: they read `work/staging`, never the User's checkout.
+
+        The local check keeps its exact path in its message; this one speaks for the pushed tree, where
+        a part that exists only on the User's Mac is missing.
+        """
+        relative = request.blueprint_relative_path
+        if relative is None:
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING,
+                f"The Blueprint at {request.blueprint_path} is outside the product repo; the Agents read "
+                f"only {REMOTE_STAGING_BRANCH}, so move it inside the repo, commit and push it, then start "
+                "again",
+            )
+        files = self._blueprints.files(self._home.work / STAGING_WORKTREE / relative)
+        if files is None:
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING,
+                f"The Blueprint at {relative.as_posix()} is not pushed: {REMOTE_STAGING_BRANCH} has no "
+                "such folder; commit and push it, then start again",
+            )
+        missing = check_blueprint(files).missing
+        if missing:
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING,
+                f"The Blueprint at {relative.as_posix()} is not pushed: {REMOTE_STAGING_BRANCH} has no "
+                f"{', no '.join(missing)}; commit and push them, then start again",
+            )
 
     def _prepare_work_clone(self) -> None:
         """`staging/` follows `origin/staging` with read-only files; a Role worktree is made once and then
