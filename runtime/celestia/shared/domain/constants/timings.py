@@ -45,6 +45,10 @@ WAKE_PROOF_WINDOW = timedelta(seconds=10)
 # `compaction.md`: the `/compact` socket line has this long to start a `PreCompact` report before the
 # gated `send-keys` carries it, and a typed line gets the same window before the health problem.
 COMPACT_REPORT_WAIT = timedelta(seconds=30)
+# `compaction.md`: a typed `/compact` line still in the prompt this long is submitted again, at most
+# COMPACT_SUBMIT_RETRIES times, before the 30 s health problem above.
+COMPACT_SUBMIT_CHECK = timedelta(seconds=2)
+COMPACT_SUBMIT_RETRIES = 2
 # `compaction.md`: the restore message waits this long for the checkpoint read before it is sent again.
 RESTORE_READ_WAIT = timedelta(minutes=5)
 # The inbox socket is local: a connect that takes longer means the session is gone.

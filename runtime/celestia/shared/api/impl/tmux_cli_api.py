@@ -111,6 +111,9 @@ class TmuxCliApi:
         # Twenty lines show the error that ended a `claude`; `-S -20` starts above the visible pane.
         return self._checked("capture-pane", "-p", "-t", window_id, "-S", "-20").stdout
 
+    def press_enter(self, window_id: str) -> None:
+        self._checked("send-keys", "-t", window_id, "Enter")
+
     def send_keys(self, window_id: str, text: str) -> None:
         # One tmux invocation, so a failure cannot leave the line typed but unsent. `-l` types the line
         # literally, so `[factory-wake …]` is not read as key names.
