@@ -1,0 +1,12 @@
+== control.json before
+cat: /Users/tannt/.celestia/bmad-labs-celestia-factory-test/gate/state/.factory/control.json: No such file or directory
+== wake lines per pane before
+Nahida 1
+Zhongli 1
+Domain Keeper 2
+Neuvillette 0
+Asmoday 0
+== bell dir before
+ls: /Users/tannt/.celestia/bmad-labs-celestia-factory-test/registry/doorbell/: No such file or directory
+== operations-director inbox before
+cat: /Users/tannt/.celestia/bmad-labs-celestia-factory-test/gate/state/.factory/agents/operations-director/inbox.jsonl: No such file or directory

@@ -1,0 +1,1 @@
+{"request_id": "delivery-manager:uat:tc-1-12-05", "channel": "general", "to": ["po"], "topic": "wake", "text": "UAT TC-1.12-05: one item waits for the PO. Read your inbox."}

@@ -1,0 +1,7 @@
+== operations-director inbox after resume
+{"id":"01a19635-c2f8-7093-bc3f-2735f0563e6a","time":"2026-11-01T08:24:28.146Z","agent":"runner","kind":"inbox.item","request_id":"runner:notice:resume:2026-11-01T08:24","to":"operations-director","item":"notice","ref":"control.json","summary":"The Factory is running again: carry on from your last recorded state."}
+{"id":"01a19635-d0b0-713c-be69-5582e6508f48","time":"2026-11-01T08:24:31.664Z","agent":"operations-director","kind":"inbox.acked","request_id":"operations-director:inbox-ack:01a19635-135c-71ca-93de-d70c7fb0eba6:2","items":["01a19635-135c-71ca-93de-d70c7fb0eba6","01a19635-c2f8-7093-bc3f-2735f0563e6a"]}
+== asmoday wake lines after resume
+2
+== paused?
+False

@@ -1,0 +1,19 @@
+== notice items per agent
+-- po
+       1
+-- architect
+       1
+-- delivery-manager
+       1
+-- review-lead
+       1
+-- operations-director
+       1
+== wake lines per pane after pause
+Nahida 2
+Zhongli 2
+Domain Keeper 3
+Neuvillette 1
+Asmoday 1
+== registry
+[('operations-director', 'idle'), ('review-lead', 'idle'), ('po', 'idle'), ('architect', 'idle'), ('delivery-manager', 'idle')]

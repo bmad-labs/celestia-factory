@@ -1,0 +1,16 @@
+== six folders
+       6
+== worktree count
+7
+== staging at origin/staging?
+at-staging
+== roles at origin/staging
+roles-ok
+== staging files writable by owner (expect 0)
+       0
+== po writable
+po-writable
+== staging HEADs
+9446dbb chore: carry the Epic 1-2 runtime
+HEAD
+identical

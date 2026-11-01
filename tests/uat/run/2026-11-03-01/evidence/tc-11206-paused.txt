@@ -1,0 +1,15 @@
+== operations-director inbox
+{"id":"01a19634-753a-7053-b47b-f2c897f2f555","time":"2026-11-01T08:23:02.712Z","agent":"runner","kind":"inbox.item","request_id":"runner:notice:pause:2026-11-01T08:23","to":"operations-director","item":"notice","ref":"control.json","summary":"The Factory is pausing: finish your current step, then wait."}
+{"id":"01a19634-7dcf-7669-8644-1b437289b43d","time":"2026-11-01T08:23:04.911Z","agent":"operations-director","kind":"inbox.acked","request_id":"operations-director:inbox-ack:01a19634-753a-7053-b47b-f2c897f2f555:1","items":["01a19634-753a-7053-b47b-f2c897f2f555"]}
+{"id":"01a19635-135c-71ca-93de-d70c7fb0eba6","time":"2026-11-01T08:23:43.196Z","agent":"delivery-manager","kind":"inbox.item","request_id":"delivery-manager:channel-item:01a19635-135a-74bf-b920-0c033a36aabe:operations-director","to":"operations-director","item":"message","ref":"01a19635-135a-74bf-b920-0c033a36aabe","summary":"New message in general from delivery-manager: paused"}
+== acked count
+1
+== asmoday pane wake lines (was 1 before the post)
+1
+== control.json paused
+True
+== doorbell dir
+ls: /Users/tannt/.celestia/bmad-labs-celestia-factory-test/registry/doorbell/: No such file or directory
+== runner log: wake decisions for operations-director
+0
+0

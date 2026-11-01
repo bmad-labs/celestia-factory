@@ -1,0 +1,9 @@
+== architect inbox
+{"id":"01a19633-3574-7055-a273-5f80611b2baf","time":"2026-11-01T08:21:40.852Z","agent":"delivery-manager","kind":"inbox.item","request_id":"delivery-manager:channel-item:01a19633-3573-70df-9514-5798f6a0e99c:architect","to":"architect","item":"message","ref":"01a19633-3573-70df-9514-5798f6a0e99c","summary":"New message in general from delivery-manager: wake"}
+{"id":"01a19633-43d5-7566-97fc-9aa05f35d8c9","time":"2026-11-01T08:21:44.533Z","agent":"architect","kind":"inbox.acked","request_id":"architect:inbox-ack:01a19633-3574-7055-a273-5f80611b2baf:1","items":["01a19633-3574-7055-a273-5f80611b2baf"]}
+== acked count
+1
+== pane doorbell lines (scrollback)
+1
+== registry
+[('review-lead', 'idle'), ('operations-director', 'idle'), ('po', 'idle'), ('architect', 'busy'), ('delivery-manager', 'idle')]

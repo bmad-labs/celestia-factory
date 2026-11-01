@@ -33,8 +33,8 @@ class FakeRuntime:
     def deployed(self):
         return self.deployed_
 
-    def install(self, sha, export, check):
-        self.installs.append(sha)
+    def install(self, sha, export, check, running_sha=None):
+        self.installs.append((sha, running_sha))
         if self.error is not None:
             raise self.error
         export(Path("/tmp/runtime.tar"))
@@ -78,7 +78,7 @@ def test_should_copy_the_tree_record_it_and_point_the_shims_when_main_holds_a_ne
     result = target.execute()
 
     # Assert
-    assert (result.sha, runtime.installs) == (SHA, [SHA])
+    assert (result.sha, runtime.installs) == (SHA, [(SHA, None)])
     assert shims.roots == [Path(f"/runtime/{SHA}")]
     assert ("fetch", GATE, "token1") in git.calls
 
@@ -110,7 +110,7 @@ def test_should_redeploy_the_same_sha_when_the_tree_on_disk_no_longer_matches_it
     result = target.execute()
 
     # Assert
-    assert (runtime.installs, result.sha) == ([SHA], SHA)
+    assert (runtime.installs, result.sha) == ([(SHA, None)], SHA)
 
 
 def test_should_open_no_problem_and_deploy_nothing_when_no_gate_clone_exists_yet():

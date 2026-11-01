@@ -1,0 +1,1 @@
+{"request_id": "delivery-manager:uat:tc-1-12-06", "channel": "general", "to": ["operations-director"], "topic": "paused", "text": "UAT TC-1.12-06: this message must not wake you while the Factory is paused."}

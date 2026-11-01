@@ -280,7 +280,8 @@ def test_should_keep_the_problem_open_and_launch_nothing_when_the_stopped_sessio
 
     # Assert
     assert len(case.bus.commands) == 1
-    assert third.ended == ("po",)
+    # The launch's end is already recorded: a later tick reports no second end.
+    assert third.ended == ()
     assert third.resumed == ()
     assert len(case.records.appended) == 2
     assert case.health.messages[AGENTS_PROBLEM].endswith("the runner does not resume it")
@@ -306,7 +307,7 @@ def test_should_close_claude_agents_when_the_stopped_session_runs_again_past_the
     assert [session.status for session in case.registry.saved] == [SessionStatus.IDLE]
 
 
-def test_should_write_one_session_ended_when_the_same_ended_entry_runs_twice(config):
+def test_should_not_resume_again_when_the_same_launch_is_already_ended(config):
     # Arrange
     case = Case(config, [_entry()])
 
@@ -316,7 +317,7 @@ def test_should_write_one_session_ended_when_the_same_ended_entry_runs_twice(con
 
     # Assert
     assert len(case.records.appended) == 1
-    assert len(case.bus.commands) == 2
+    assert len(case.bus.commands) == 1
 
 
 def test_should_change_nothing_when_no_agent_lists_the_live_pane(config):
@@ -453,12 +454,11 @@ def test_should_close_the_problem_and_write_statuses_when_the_agent_list_recover
     assert [session.status for session in case.registry.saved] == [SessionStatus.IDLE]
 
 
-def test_should_log_and_retry_on_the_next_tick_when_the_resume_is_refused(config):
+def test_should_spend_the_retry_budget_when_the_resume_is_refused_and_open_the_problem_next(config):
     # Arrange
     case = Case(config, [_entry(started_at=EARLY_START)], transcripts=[SESSION])
     case.bus.failures = [
         FactoryError(ErrorCode.SESSION_RUNNING, "A live process already holds session"),
-        None,
     ]
 
     # Act
@@ -466,9 +466,8 @@ def test_should_log_and_retry_on_the_next_tick_when_the_resume_is_refused(config
     second = case.tick()
 
     # Assert
-    assert (first.resumed, second.resumed) == ((), ("po",))
-    assert len(case.bus.commands) == 2
-    assert case.health.messages == {}
+    assert (first.resumed, second.resumed) == ((), ())
+    assert case.health.messages[AGENTS_PROBLEM].startswith("po ended within")
 
 
 def test_should_keep_every_status_when_the_config_does_not_load():
@@ -532,7 +531,9 @@ def test_should_keep_the_pane_tail_in_the_dm_notice_and_wake_the_dm_when_a_sessi
         "notice",
         ended.id,
     )
-    assert item.fields["summary"] == "po crashed. Last lines: Error: no API key second line"
+    assert item.fields["summary"] == "po crashed; its pane's last lines are kept by the runner"
+    # The inbox is committed to the product repo: no pane text may reach a record.
+    assert all("Error: no API key" not in str(record.fields) for _, record in case.records.appended)
     assert WakeAgentCommand("delivery-manager", "notice") in case.bus.commands
 
 
@@ -576,3 +577,26 @@ def test_should_tell_the_delivery_manager_once_when_the_same_crash_tick_runs_twi
     assert [command for command in case.bus.commands if isinstance(command, WakeAgentCommand)] == [
         WakeAgentCommand("delivery-manager", "notice")
     ]
+
+
+def test_should_keep_the_pane_tail_in_the_problem_when_a_later_tick_runs(config):
+    # Arrange
+    clock = Clock()
+    case = Case(
+        config,
+        [_entry(started_at=EARLY_START)],
+        windows=[WINDOW_DEAD],
+        tail="Error: no API key\n",
+        clock=clock,
+    )
+    case.tick()
+    case.tick()
+    first_message = case.health.messages[AGENTS_PROBLEM]
+    assert "Error: no API key" in first_message
+
+    # Act
+    clock.now = NOW + timedelta(minutes=1)
+    case.tick()
+
+    # Assert
+    assert "Error: no API key" in case.health.messages[AGENTS_PROBLEM]

@@ -16,7 +16,11 @@ class RuntimeRepository(Protocol):
         ...
 
     def install(
-        self, sha: str, export: Callable[[Path], None], check: Callable[[Path], None]
+        self,
+        sha: str,
+        export: Callable[[Path], None],
+        check: Callable[[Path], None],
+        running_sha: str | None = None,
     ) -> RuntimeDeploy:
         """Copy the tree `export` writes to `sha`, read-only, and record it once `check` accepts it.
 

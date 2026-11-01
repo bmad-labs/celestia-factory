@@ -41,6 +41,7 @@ class DeployRuntimeUseCase:
         health: HealthProblemRepository,
         gate: Path,
         check_config: Callable[[Path], None],
+        running_sha: Callable[[], str | None] = lambda: None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._git = git
@@ -50,6 +51,7 @@ class DeployRuntimeUseCase:
         self._health = health
         self._gate = gate
         self._check_config = check_config
+        self._running_sha = running_sha
         self._now = now
         self._failures = 0
 
@@ -70,7 +72,10 @@ class DeployRuntimeUseCase:
             return deployed
         try:
             installed = self._runtime.install(
-                sha, lambda archive: self._git.archive(self._gate, sha, archive), self._check_config
+                sha,
+                lambda archive: self._git.archive(self._gate, sha, archive),
+                self._check_config,
+                self._running_sha(),
             )
         except (FactoryError, OSError) as error:
             self._deploy_failed(sha, error)
