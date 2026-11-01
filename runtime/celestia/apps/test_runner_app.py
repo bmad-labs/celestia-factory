@@ -11,6 +11,7 @@ import pytest
 from celestia.apps import runner_app
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
 from celestia.modules.control.usecases.fakes import FakeClaudeInstall, FakePower, FakeSmokeTest
+from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
@@ -142,13 +143,14 @@ def _blueprint(root: Path) -> Path:
     return root
 
 
-def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, process=None):
+def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, process=None, github=None):
     """Fake git, power and clocks; `claude` and tmux are the real APIs on a fake `run`."""
     run = run or FakeRun(ToolsAnswer())
     return OutsideCalls(
         git or FakeGit(),
         FakeProcessTree(),
         lambda config: FakeAppToken(),
+        lambda token, renew: github or FakeGitHub(),
         ClaudeCliProcessApi(tools, Path("/claude"), run),
         TmuxCliApi(lambda: "", run),
         FakeLoginEnv(),
@@ -702,6 +704,43 @@ def test_should_answer_the_empty_inbox_when_a_bound_session_calls_agent_inbox(tm
 
     # Assert
     assert (result["status"], result["message"], result["data"]) == ("ok", "Nothing waiting", {"items": []})
+
+
+def test_should_serve_agent_issue_open_with_the_bound_agents_marker_when_a_session_calls_it(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("review-lead", Role.REVIEW_LEAD, GUARD_SESSION, os.getpid(), display_name="Neuvillette")
+    )
+    github = FakeGitHub()
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(github=github))
+
+    # Act
+    result, _ = asyncio.run(
+        _call_while_serving(
+            target,
+            home,
+            "agent.issue.open",
+            {
+                "request_id": "review-lead:issue:1",
+                "title": "A decision",
+                "body": "The reasons.",
+                "assign_user": True,
+            },
+        )
+    )
+
+    # Assert
+    assert (result["status"], result["data"]) == (
+        "ok",
+        {"issue": 60, "url": "https://github.com/acme/shop/issues/60"},
+    )
+    [issued] = github.issued
+    assert issued.assignee == "octocat"
+    assert issued.body.startswith("**[Neuvillette · Review Lead]**\n\nThe reasons.")
+    assert "<!-- factory-agent=review-lead; key=issue:review-lead:" in issued.body
 
 
 def test_should_save_the_messaging_socket_when_a_bound_session_reports_its_start(tmp_path, monkeypatch):

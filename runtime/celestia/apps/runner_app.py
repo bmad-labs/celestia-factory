@@ -40,6 +40,12 @@ from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUs
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.github_writes import github_writes_module
+from celestia.modules.github_writes.github_writes_controller import GithubWritesController
+from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
+from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
+from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
+from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
 from celestia.modules.help import help_module
 from celestia.modules.help.help_controller import HelpController
 from celestia.modules.help.usecases.move_up_help_usecase import MoveHelpUpUseCase
@@ -107,6 +113,7 @@ from celestia.shared.api.impl.claude_smoke_test_api import ClaudeSmokeTestApi
 from celestia.shared.api.impl.flock_session_lock_api import FlockSessionLockApi
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.github_app_token_api import GitHubAppTokenApi
+from celestia.shared.api.impl.github_gh_api import GitHubGhApi
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
@@ -126,6 +133,7 @@ from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.claude_install_api import ClaudeInstallApi
 from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.apis.login_env_api import LoginEnvApi
 from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.process_api import ProcessApi
@@ -186,6 +194,7 @@ class OutsideCalls:
     git: GitApi
     process_tree: ProcessTreeApi
     app_token: Callable[[Config], AppTokenApi]
+    github: Callable[[AppTokenApi, Callable[[], None]], GitHubApi]
     claude: ClaudeCliApi
     tmux: TmuxApi
     login_env: LoginEnvApi
@@ -241,6 +250,7 @@ def real_outside_calls(home: FactoryHome, repo: GitHubRepo, run: Run = subproces
         GitCliApi(),
         MacosProcessTreeApi(),
         app_token,
+        lambda token, renew: GitHubGhApi(repo, home.gh_config, token, renew, run),
         ClaudeCliProcessApi(home.claude_tools, home.claude_config, run),
         TmuxCliApi(lambda: login_env.environment().get("PATH", ""), run),
         login_env,
@@ -299,6 +309,9 @@ def build_runner(
     )
     config_repository = TomlConfigRepository(config_directory, JsonschemaValidator())
     app_token = AppTokenOnFirstUse(config_repository, outside.app_token)
+    # One renewal path for the 55-minute timer and for a `gh` that answers 401 (github.md).
+    renew_token = RenewAppTokenUseCase(app_token)
+    github = outside.github(app_token, renew_token.execute)
     runtime = FileRuntimeRepository(home.runtime, home.runtime_record, PosixFilePermissionsApi())
     shims = FileRuntimeShimsRepository(home.bin, home.root.parent / "bin", uv)
     deployed = runtime.deployed()
@@ -320,7 +333,7 @@ def build_runner(
         health.remove(CONFIG_PROBLEM)
         if any(entry.name.startswith(PUBLISHING_PREFIX) for named in entries.values() for entry in named):
             return
-        publishing = _publishing_controller(home, repo, outside, app_token, journal)
+        publishing = _publishing_controller(home, repo, outside, app_token, journal, renew_token)
         for timer, named in publishing_module.timer_entries(publishing).items():
             entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
 
@@ -401,6 +414,7 @@ def build_runner(
         outside,
         start_config,
         app_token,
+        github,
         bus,
         health,
         sessions,
@@ -429,6 +443,12 @@ def build_runner(
         ReplyHelpUseCase(records, bus),
         MoveHelpUpUseCase(records, bus),
     )
+    github_writes = GithubWritesController(
+        PushOwnBranchUseCase(outside.git, app_token, home.work),
+        OpenPrUseCase(github, sessions.registry, outside.git, home.work),
+        PostCommentUseCase(github, sessions.registry),
+        OpenIssueUseCase(github, sessions.registry, config_repository),
+    )
     memory = MemoryController(
         AddDiaryEntryUseCase(records),
         AddMemoryUseCase(records),
@@ -455,6 +475,7 @@ def build_runner(
             **memory_module.rpc_methods(memory),
             **talk_module.rpc_methods(talk),
             **help_module.rpc_methods(help),
+            **github_writes_module.rpc_methods(github_writes),
             **sessions_module.rpc_methods(sessions_controller),
             **metering_module.rpc_methods(metering),
         },
@@ -569,6 +590,7 @@ def _control_controller(
     outside: OutsideCalls,
     config: ConfigRepository,
     app_token: AppTokenApi,
+    github: GitHubApi,
     bus: CommandBus,
     health: JsonHealthProblemRepository,
     sessions: _SessionStores,
@@ -588,6 +610,7 @@ def _control_controller(
         outside.git,
         PosixFilePermissionsApi(),
         app_token,
+        github,
         repo.url,
         home,
         health,
@@ -678,7 +701,12 @@ def _install_shims(shims: FileRuntimeShimsRepository, runtime_root: Path) -> Non
 
 
 def _publishing_controller(
-    home: FactoryHome, repo: GitHubRepo, outside: OutsideCalls, app_token: AppTokenApi, journal: WriteJournal
+    home: FactoryHome,
+    repo: GitHubRepo,
+    outside: OutsideCalls,
+    app_token: AppTokenApi,
+    journal: WriteJournal,
+    renew_token: RenewAppTokenUseCase,
 ) -> PublishingController:
     return PublishingController(
         PrepareStateUseCase(outside.git, app_token, repo, home.gate),
@@ -689,7 +717,7 @@ def _publishing_controller(
             RejectedChangeFileRepository(home.state_worktree),
             home.state_worktree,
         ),
-        RenewAppTokenUseCase(app_token),
+        renew_token,
     )
 
 

@@ -1,0 +1,314 @@
+import json
+import logging
+import os
+import re
+import subprocess
+import threading
+import time
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from celestia.shared.domain.apis.app_token_api import AppTokenApi
+from celestia.shared.domain.constants.timings import (
+    GITHUB_CALL_TIMEOUT,
+    GITHUB_RATE_LIMIT_WAIT,
+    GITHUB_WRITE_INTERVAL,
+)
+from celestia.shared.domain.types.github_objects import (
+    Comment,
+    Issue,
+    NewIssue,
+    NewPullRequest,
+    PullRequest,
+)
+from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+_HTTP_STATUS = re.compile(r"HTTP (\d{3})")
+_RETRY_AFTER = re.compile(r"retry-after:\s*(\d+)", re.IGNORECASE)
+_RATE_LIMIT = re.compile(r"rate limit", re.IGNORECASE)
+_ISSUE_COMMENT_ID = re.compile(r"#issuecomment-(\d+)")
+_URL_NUMBER = re.compile(r"/(\d+)/?$")
+
+type Run = Callable[..., subprocess.CompletedProcess[str]]
+
+logger = logging.getLogger(__name__)
+
+
+class GitHubGhApi:
+    """`gh` as the runner calls it (D22): the App token in `GH_TOKEN`, the Factory `GH_CONFIG_DIR`, and every
+    body on stdin, so no quote or long text travels in argv.
+
+    A `401` renews the token and runs the call once more; a rate limit waits at most 60 s inside the call,
+    then answers `CF501`; any other refusal is `CF502` with GitHub's message; a timeout or a network error
+    is `CF501`, and the caller's retry is safe because the lookup finds the write that went through.
+    """
+
+    def __init__(
+        self,
+        repo: GitHubRepo,
+        config_dir: Path,
+        token: AppTokenApi,
+        renew: Callable[[], None],
+        run: Run = subprocess.run,
+        environment: Mapping[str, str] = os.environ,
+        monotonic: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._repo = repo
+        self._config_dir = config_dir
+        self._token = token
+        self._renew = renew
+        self._run = run
+        # An inherited `GH_*` variable would point a Factory call at the User's own login (D22).
+        self._base_environment = {
+            name: value
+            for name, value in environment.items()
+            if not name.startswith("GH_") and name != "NO_COLOR"
+        }
+        self._monotonic = monotonic
+        self._sleep = sleep
+        self._gate = threading.Lock()
+        self._last_write: float | None = None
+
+    def create_label(self, name: str) -> None:
+        self._call(["label", "create", name, "--force"], None, write=True)
+
+    def find_pr(self, branch: str) -> PullRequest | None:
+        answer = self._json(["pr", "list", "--head", branch, "--state", "open", "--json", "number,url"])
+        for entry in answer:
+            return PullRequest(_integer(entry, "number"), _text(entry, "url"))
+        return None
+
+    def open_pr(self, request: NewPullRequest) -> PullRequest:
+        url = self._call(
+            [
+                "pr",
+                "create",
+                "--head",
+                request.branch,
+                "--base",
+                request.base,
+                "--title",
+                request.title,
+                "--body-file",
+                "-",
+            ],
+            request.body,
+            write=True,
+        ).strip()
+        return PullRequest(_url_number(url), url)
+
+    def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
+        if review_thread:
+            for entry in self._documents(
+                ["api", f"repos/{self._repo}/pulls/{number}/comments", "--paginate"]
+            ):
+                if key in _body(entry):
+                    return Comment(_integer(entry, "id"), _text(entry, "html_url"))
+            return None
+        answer = self._json(["issue", "view", str(number), "--json", "comments"])
+        for entry in answer.get("comments", []):
+            if key in _body(entry):
+                url = _text(entry, "url")
+                return Comment(_comment_number(url), url)
+        return None
+
+    def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
+        if in_reply_to is None:
+            url = self._call(["issue", "comment", str(number), "--body-file", "-"], body, write=True).strip()
+            return Comment(_comment_number(url), url)
+        answer = self._json(
+            [
+                "api",
+                f"repos/{self._repo}/pulls/{number}/comments/{in_reply_to}/replies",
+                "--method",
+                "POST",
+                "--input",
+                "-",
+            ],
+            body=json.dumps({"body": body}),
+            write=True,
+        )
+        return Comment(_integer(answer, "id"), _text(answer, "html_url"))
+
+    def find_issue(self, key: str) -> Issue | None:
+        slug = self._token.identity().slug
+        answer = self._json(
+            ["issue", "list", "--app", slug, "--state", "all", "--limit", "50", "--json", "number,url,body"]
+        )
+        for entry in answer:
+            if key in _body(entry):
+                return Issue(_integer(entry, "number"), _text(entry, "url"))
+        return None
+
+    def open_issue(self, request: NewIssue) -> Issue:
+        arguments = ["issue", "create", "--title", request.title, "--body-file", "-"]
+        for label in request.labels:
+            arguments += ["--label", label]
+        if request.assignee is not None:
+            arguments += ["--assignee", request.assignee]
+        url = self._call(arguments, request.body, write=True).strip()
+        return Issue(_url_number(url), url)
+
+    def _json(self, arguments: list[str], body: str | None = None, write: bool = False) -> Any:
+        """One `gh` answer read as JSON; a write is paced, a lookup is not."""
+        output = self._call(arguments, body, write=write)
+        try:
+            return json.loads(output)
+        except ValueError:
+            raise FactoryError(
+                ErrorCode.GITHUB_REJECTED, f"gh {arguments[0]} answered no JSON; the runner log has it"
+            ) from None
+
+    def _documents(self, arguments: list[str]) -> list[Any]:
+        """`gh api --paginate` prints one JSON document per page; every list entry is one actor."""
+        output = self._call(arguments, None, write=False)
+        decoder = json.JSONDecoder()
+        documents: list[Any] = []
+        index = 0
+        while index < len(output):
+            while index < len(output) and output[index].isspace():
+                index += 1
+            if index >= len(output):
+                break
+            document, index = decoder.raw_decode(output, index)
+            documents.extend(document if isinstance(document, list) else [document])
+        return documents
+
+    def _call(self, arguments: list[str], body: str | None, write: bool) -> str:
+        """One `gh` command, with the two retries `github.md` names: a refused token once, a rate limit once."""
+        renewed = False
+        waited = False
+        while True:
+            completed = self._attempt(arguments, body, write)
+            if completed.returncode == 0:
+                return completed.stdout
+            error = completed.stderr.strip()
+            if _token_refused(completed.returncode, error) and not renewed:
+                logger.warning("gh %s refused the App token; renewing it once", arguments[0])
+                self._renew()
+                renewed = True
+                continue
+            wait = _rate_limit_wait(error)
+            if wait is not None and not waited:
+                waited = True
+                self._sleep(min(wait, GITHUB_RATE_LIMIT_WAIT.total_seconds()))
+                continue
+            raise _answer_failure(arguments, completed.returncode, error)
+
+    def _attempt(
+        self, arguments: list[str], body: str | None, write: bool
+    ) -> subprocess.CompletedProcess[str]:
+        """One run; a write holds the runner-wide gate, so GitHub receives one at a time, one per second."""
+        if not write:
+            return self._spawn(arguments, body)
+        with self._gate:
+            self._pace()
+            return self._spawn(arguments, body)
+
+    def _pace(self) -> None:
+        now = self._monotonic()
+        if self._last_write is not None:
+            wait = GITHUB_WRITE_INTERVAL.total_seconds() - (now - self._last_write)
+            if wait > 0:
+                self._sleep(wait)
+        self._last_write = self._monotonic()
+
+    def _spawn(self, arguments: list[str], body: str | None) -> subprocess.CompletedProcess[str]:
+        argv = ["gh", *arguments]
+        if arguments[0] != "api":
+            argv += ["--repo", str(self._repo)]
+        try:
+            return self._run(
+                argv,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                input=body,
+                env=self._environment(),
+                timeout=GITHUB_CALL_TIMEOUT.total_seconds(),
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"gh {arguments[0]} timed out") from None
+        except OSError as error:
+            raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"gh {arguments[0]}: {error}") from None
+
+    def _environment(self) -> dict[str, str]:
+        """The token, the Factory `gh` config and no prompt; the token stays out of argv (AD-14, D22)."""
+        return {
+            **self._base_environment,
+            "GH_TOKEN": self._token.current(),
+            "GH_CONFIG_DIR": str(self._config_dir),
+            "GH_PROMPT_DISABLED": "1",
+            "GH_NO_UPDATE_NOTIFIER": "1",
+            "NO_COLOR": "1",
+        }
+
+
+def _token_refused(returncode: int, error: str) -> bool:
+    """`gh` exits 4 when the token is missing or refused, and reports it as `HTTP 401`."""
+    return returncode == 4 or "HTTP 401" in error
+
+
+def _rate_limit_wait(error: str) -> float | None:
+    """The wait `retry-after` names for a rate limit; None when the answer is no rate limit."""
+    status = _HTTP_STATUS.search(error)
+    if status is None or status.group(1) not in ("403", "429"):
+        return None
+    retry_after = _RETRY_AFTER.search(error)
+    if retry_after is None and not _RATE_LIMIT.search(error):
+        return None
+    return float(retry_after.group(1)) if retry_after is not None else GITHUB_RATE_LIMIT_WAIT.total_seconds()
+
+
+def _answer_failure(arguments: list[str], returncode: int, error: str) -> FactoryError:
+    """A timeout and a GitHub fault may answer later (`CF501`); every other refusal is GitHub's (`CF502`)."""
+    status = _HTTP_STATUS.search(error)
+    if status is not None and status.group(1).startswith("5"):
+        return FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"gh {arguments[0]}: {error}")
+    # The one wait is spent: the Agent retries with the same request id, so the lookup finds the write.
+    if _rate_limit_wait(error) is not None:
+        return FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"gh {arguments[0]}: {error}")
+    if not error:
+        return FactoryError(
+            ErrorCode.GITHUB_UNAVAILABLE, f"gh {arguments[0]} failed with exit code {returncode}"
+        )
+    return FactoryError(ErrorCode.GITHUB_REJECTED, f"gh {arguments[0]}: {error}")
+
+
+def _body(entry: Any) -> str:
+    return str(entry.get("body", "")) if isinstance(entry, dict) else ""
+
+
+def _integer(entry: Any, field: str) -> int:
+    value = entry.get(field) if isinstance(entry, dict) else None
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise FactoryError(ErrorCode.GITHUB_REJECTED, f"gh answered no readable {field}")
+    return value
+
+
+def _text(entry: Any, field: str) -> str:
+    value = entry.get(field) if isinstance(entry, dict) else None
+    if not isinstance(value, str) or not value:
+        raise FactoryError(ErrorCode.GITHUB_REJECTED, f"gh answered no readable {field}")
+    return value
+
+
+def _url_number(url: str) -> int:
+    """The PR or issue number at the end of the URL `gh pr create` and `gh issue create` print."""
+    match = _URL_NUMBER.search(url)
+    if match is None:
+        raise FactoryError(ErrorCode.GITHUB_REJECTED, f"gh answered no readable object URL: {url}")
+    return int(match.group(1))
+
+
+def _comment_number(url: str) -> int:
+    """The id in `…/issues/60#issuecomment-123`; `gh issue view` names a comment by this URL."""
+    match = _ISSUE_COMMENT_ID.search(url)
+    if match is None:
+        raise FactoryError(ErrorCode.GITHUB_REJECTED, f"gh answered no readable comment URL: {url}")
+    return int(match.group(1))

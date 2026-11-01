@@ -1,3 +1,4 @@
+import logging
 import os
 import stat
 from pathlib import Path
@@ -21,6 +22,7 @@ from celestia.modules.control.usecases.fakes import (
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
+from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.usecases.fakes import FakeStops
@@ -72,6 +74,7 @@ def _target(
     power=None,
     stops=None,
     prepare_claude_code=None,
+    github=None,
 ):
     return StartFactoryUseCase(
         FakeBlueprints({BLUEPRINT: list(blueprint)}),
@@ -81,6 +84,7 @@ def _target(
         git or FakeGit(),
         permissions or FakePermissions(),
         FakeAppToken(),
+        github or FakeGitHub(),
         URL,
         HOME,
         FakeHealth(),
@@ -138,6 +142,36 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
         *[("worktree_add_detached", WORK, WORK / role, "origin/staging") for role in ROLES],
     ]
     assert mock_permissions.changes == [(WORK / "staging", True)]
+
+
+def test_should_create_the_three_factory_labels_when_every_check_passes(config):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(config, github=github)
+
+    # Act
+    target.execute(StartFactoryRequest(BLUEPRINT))
+
+    # Assert
+    assert github.created_labels == ["factory:story", "factory:escalation", "factory:release"]
+
+
+def test_should_start_anyway_and_log_it_when_a_label_cannot_be_created(config, caplog):
+    # Arrange
+    github = FakeGitHub(
+        label_error=FactoryError(
+            ErrorCode.GITHUB_REJECTED, "HTTP 403: Resource not accessible by integration"
+        )
+    )
+    target = _target(config, github=github)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = target.execute(StartFactoryRequest(BLUEPRINT))
+
+    # Assert
+    assert result.summary.startswith(f"Started on {BLUEPRINT}. Agents running: po,")
+    assert "the label factory:story was not created" in caplog.text
 
 
 def test_should_hold_the_mac_awake_with_the_runner_pid_when_every_check_passes(config):
@@ -308,6 +342,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         git,
         PosixFilePermissionsApi(),
         app_token,
+        FakeGitHub(),
         str(origin),
         FactoryHome(home),
         FakeHealth(),

@@ -1,0 +1,141 @@
+from pathlib import Path
+
+import pytest
+
+from celestia.modules.github_writes.models.requests.open_pull_request_request import (
+    OpenPullRequestRequest,
+)
+from celestia.modules.github_writes.usecases.fakes import PR, FakeGitHub, FakeSessions
+from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
+from celestia.modules.publishing.usecases.fakes import FakeGit
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.github_objects import PullRequest
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+ARCHITECT = Caller("architect", Role.ARCHITECT, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+PARAMS = {
+    "request_id": "po:pr:epic-2",
+    "kind": "plan",
+    "branch": "plan/epic-2",
+    "title": "Epic 2 plan",
+    "summary": "Epic 2 splits into four Stories.",
+    "body": "## Decided\nFour Stories.",
+}
+
+
+def _request(caller, branch="plan/epic-2", **changes):
+    return OpenPullRequestRequest.from_params({**PARAMS, "branch": branch, **changes}, caller)
+
+
+def _target(tmp_path, github=None, role="po"):
+    worktree = tmp_path / role
+    refs = {"HEAD": "c9", "refs/heads/plan/epic-2": "c9", "refs/heads/blueprint/design": "c9"}
+    git = FakeGit(repositories={worktree}, refs=refs)
+    sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
+    return OpenPrUseCase(github or FakeGitHub(), sessions, git, Path(tmp_path))
+
+
+def test_should_open_a_plan_pr_on_staging_with_the_summary_first_when_the_po_asks(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(_request(PO))
+
+    # Assert
+    assert (result.pr, result.url, result.base) == (42, PR.url, "staging")
+    [opened] = github.pulled
+    assert (opened.branch, opened.base, opened.title) == ("plan/epic-2", "staging", "Epic 2 plan")
+    assert opened.body.startswith("**[Nahida · PO]**\n\nEpic 2 splits into four Stories.\n\n## Decided")
+    assert opened.body.endswith("-->")
+    assert "key=pr:plan/epic-2:" in opened.body
+
+
+def test_should_open_a_blueprint_pr_on_main_when_the_architect_asks(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github, role="architect")
+
+    # Act
+    result = target.execute(_request(ARCHITECT, branch="blueprint/design", kind="blueprint"))
+
+    # Assert
+    assert result.base == "main"
+    assert github.pulled[0].base == "main"
+
+
+def test_should_refuse_cf201_before_any_github_call_when_the_role_cannot_open_the_kind(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    act = lambda: target.execute(_request(PO, kind="story", story_id="1-2"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.ROLE_NOT_ALLOWED
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_refuse_cf206_before_any_github_call_when_the_branch_is_not_own(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    act = lambda: target.execute(_request(PO, branch="story/1-2-login"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.BRANCH_NOT_OWN
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_return_the_open_pr_and_write_nothing_when_the_lookup_finds_it(tmp_path):
+    # Arrange
+    existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
+    github = FakeGitHub(existing_pr=existing)
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(_request(PO))
+
+    # Assert
+    assert (result.pr, result.url, result.base) == (41, existing.url, "staging")
+    assert github.lookups == [("pr", "plan/epic-2")]
+    assert github.pulled == []
+
+
+def test_should_refuse_cf101_when_a_story_pr_names_no_story(tmp_path):
+    # Arrange
+    target = OpenPullRequestRequest
+
+    # Act
+    act = lambda: target.from_params({**PARAMS, "kind": "story"}, PO)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "story_id" in raised.value.message
+
+
+def test_should_refuse_cf207_when_the_caller_is_outside_every_factory_session():
+    # Arrange
+    target = OpenPullRequestRequest
+
+    # Act
+    act = lambda: target.from_params(PARAMS, Caller())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY

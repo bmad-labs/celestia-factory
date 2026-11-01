@@ -1,0 +1,81 @@
+"""Test fakes for the GitHub write use cases: GitHub, the registry and the one config setting they read."""
+
+from dataclasses import dataclass, field
+from types import SimpleNamespace
+
+from celestia.shared.domain.types.github_objects import (
+    Comment,
+    Issue,
+    NewIssue,
+    NewPullRequest,
+    PullRequest,
+)
+from celestia.utils.factory_error import FactoryError
+
+PR = PullRequest(42, "https://github.com/acme/shop/pull/42")
+COMMENT = Comment(1003, "https://github.com/acme/shop/pull/42#discussion_r1003")
+ISSUE = Issue(60, "https://github.com/acme/shop/issues/60")
+
+
+@dataclass
+class FakeGitHub:
+    """One fixed object per write; a `existing_*` value is what the lookup before the write returns."""
+
+    existing_pr: PullRequest | None = None
+    existing_comment: Comment | None = None
+    existing_issue: Issue | None = None
+    label_error: FactoryError | None = None
+    created_labels: list[str] = field(default_factory=list)
+    lookups: list[tuple] = field(default_factory=list)
+    pulled: list[NewPullRequest] = field(default_factory=list)
+    commented: list[tuple[int, str, int | None]] = field(default_factory=list)
+    issued: list[NewIssue] = field(default_factory=list)
+
+    def create_label(self, name: str) -> None:
+        if self.label_error is not None:
+            raise self.label_error
+        self.created_labels.append(name)
+
+    def find_pr(self, branch: str) -> PullRequest | None:
+        self.lookups.append(("pr", branch))
+        return self.existing_pr
+
+    def open_pr(self, request: NewPullRequest) -> PullRequest:
+        self.pulled.append(request)
+        return PR
+
+    def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
+        self.lookups.append(("comment", number, key, review_thread))
+        return self.existing_comment
+
+    def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
+        self.commented.append((number, body, in_reply_to))
+        return COMMENT
+
+    def find_issue(self, key: str) -> Issue | None:
+        self.lookups.append(("issue", key))
+        return self.existing_issue
+
+    def open_issue(self, request: NewIssue) -> Issue:
+        self.issued.append(request)
+        return ISSUE
+
+
+@dataclass
+class FakeSessions:
+    """The registry as the display-name lookup reads it."""
+
+    entries: tuple = ()
+
+    def sessions(self) -> list:
+        return list(self.entries)
+
+
+class FakeConfig:
+    """`config.load().factory.user_github_login`: the one setting a write reads."""
+
+    def __init__(self, login: str = "phanes") -> None:
+        self.login = login
+
+    def load(self):
+        return SimpleNamespace(factory=SimpleNamespace(user_github_login=self.login))

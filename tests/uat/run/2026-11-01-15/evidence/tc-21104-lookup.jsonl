@@ -1,0 +1,1 @@
+{"argv": ["issue", "list", "--app", "celestia-factory", "--state", "all", "--limit", "50", "--json", "number,url,body", "--repo", "acme/uat211"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-211/home/gh", "time": 1793497974.523699}

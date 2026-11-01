@@ -23,6 +23,7 @@ from celestia.modules.control.usecases.fakes import (
     FakePower,
     FakeSmokeTest,
 )
+from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
@@ -204,6 +205,7 @@ def running_runner():
             FakeGit(),
             FakeProcessTree(),
             lambda config: FakeAppToken(),
+            lambda token, renew: FakeGitHub(),
             FakeClaude(),
             TmuxCliApi(lambda: "", FakeRun(lambda argv: (0, "", ""))),
             LoginShellEnvApi({}, FakeRun(lambda argv: (1, "", ""))),

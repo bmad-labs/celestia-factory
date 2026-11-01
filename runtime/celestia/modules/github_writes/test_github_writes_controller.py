@@ -1,0 +1,92 @@
+from pathlib import Path
+
+from celestia.modules.github_writes.github_writes_controller import GithubWritesController
+from celestia.modules.github_writes.usecases.fakes import FakeConfig, FakeGitHub, FakeSessions
+from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
+from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
+from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
+from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
+from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.caller import Caller
+
+PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+
+
+def _controller(tmp_path):
+    worktree = tmp_path / "po"
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/plan/epic-2": "c9"})
+    github = FakeGitHub()
+    sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
+    return GithubWritesController(
+        PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path)),
+        OpenPrUseCase(github, sessions, git, Path(tmp_path)),
+        PostCommentUseCase(github, sessions),
+        OpenIssueUseCase(github, sessions, FakeConfig()),
+    )
+
+
+def test_should_answer_the_pushed_branch_and_its_commit_when_the_push_method_runs(tmp_path):
+    # Arrange
+    target = _controller(tmp_path)
+
+    # Act
+    response = target.agent_push(PO, {"request_id": "po:push:1", "branch": "plan/epic-2"})
+
+    # Assert
+    assert (response.to_dict()["status"], response.data) == ("ok", {"branch": "plan/epic-2", "sha": "c9"})
+
+
+def test_should_answer_the_pull_request_and_its_base_when_the_pr_method_runs(tmp_path):
+    # Arrange
+    target = _controller(tmp_path)
+
+    # Act
+    response = target.agent_pr_open(
+        PO,
+        {
+            "request_id": "po:pr:epic-2",
+            "kind": "plan",
+            "branch": "plan/epic-2",
+            "title": "Epic 2 plan",
+            "summary": "Four Stories.",
+            "body": "Detail.",
+        },
+    )
+
+    # Assert
+    assert response.data == {
+        "pr": 42,
+        "url": "https://github.com/acme/shop/pull/42",
+        "base": "staging",
+    }
+
+
+def test_should_answer_the_comment_when_the_comment_method_runs(tmp_path):
+    # Arrange
+    target = _controller(tmp_path)
+
+    # Act
+    response = target.agent_comment(
+        PO, {"request_id": "po:comment:42", "target": "pr", "number": 42, "text": "A point."}
+    )
+
+    # Assert
+    assert response.data == {
+        "comment_id": 1003,
+        "url": "https://github.com/acme/shop/pull/42#discussion_r1003",
+    }
+
+
+def test_should_answer_the_issue_when_the_issue_method_runs(tmp_path):
+    # Arrange
+    target = _controller(tmp_path)
+
+    # Act
+    response = target.agent_issue_open(
+        PO, {"request_id": "po:issue:1", "title": "A decision", "body": "The reasons."}
+    )
+
+    # Assert
+    assert response.data == {"issue": 60, "url": "https://github.com/acme/shop/issues/60"}
