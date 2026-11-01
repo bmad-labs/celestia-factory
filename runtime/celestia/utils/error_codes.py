@@ -192,6 +192,17 @@ class ErrorCode(Enum):
             "merge `main` into `staging` by hand, push `staging`, and start again"
         ),
     )
+    PLAN_INVALID = (
+        "CF610",
+        Status.REFUSED,
+        (
+            "`factory-plan.yaml` breaks a rule: a duplicate Story or work-unit id, a `depends_on` that "
+            "names no Story, a dependency cycle, a Story the plan lists before its dependency, a Story "
+            "whose id or unit does not match its flow, an ambiguous spec file, or a schema violation; "
+            "the message names the Story id, the cycle, or the JSON path; fix the plan in a Plan PR "
+            "and read it again"
+        ),
+    )
     UNKNOWN = ("CF999", Status.FAILED, "Unexpected error; the runner log has the detail")
 
     def __init__(self, code: str, status: Status, message: str) -> None:

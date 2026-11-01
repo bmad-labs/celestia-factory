@@ -1,7 +1,6 @@
 import fcntl
 import json
 import os
-import posixpath
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -19,10 +18,10 @@ from celestia.shared.files.repositories.factory_files import (
     relative_path,
     write_all,
 )
+from celestia.shared.files.repositories.schema_files import SCHEMAS, bundled_schema
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
-SCHEMAS = Path(__file__).resolve().parent / "schemas"
 RECORD_SCHEMAS = SCHEMAS / "02-factory-records"
 RECORD_KINDS = frozenset(
     path.name.removesuffix(".schema.json")
@@ -120,18 +119,7 @@ class JsonlRecordRepository:
     def _schema(self, kind: str) -> dict[str, Any]:
         """The kind's schema with every file it links to embedded, so one document validates alone."""
         if kind not in self._schemas:
-            root = f"{RECORD_SCHEMAS.name}/{kind}.schema.json"
-            linked: dict[str, dict[str, Any]] = {}
-            pending = [root]
-            while pending:
-                relative = pending.pop()
-                if relative in linked:
-                    continue
-                linked[relative] = _load_schema(relative)
-                pending.extend(_linked_files(linked[relative], relative))
-            schema = linked.pop(root)
-            schema["$defs"] = linked
-            self._schemas[kind] = schema
+            self._schemas[kind] = bundled_schema(f"{RECORD_SCHEMAS.name}/{kind}.schema.json")
         return self._schemas[kind]
 
     def _open_locked(self, file_path: Path) -> int:
@@ -207,25 +195,3 @@ def _is_current(descriptor: int, file_path: Path) -> bool:
         return False
     opened = os.fstat(descriptor)
     return (opened.st_dev, opened.st_ino) == (on_disk.st_dev, on_disk.st_ino)
-
-
-def _load_schema(relative: str) -> dict[str, Any]:
-    schema = json.loads((SCHEMAS / relative).read_text(encoding="utf-8"))
-    # An absolute id lets the relative `$ref`s of the design files resolve inside one bundle.
-    schema["$id"] = (SCHEMAS / relative).as_uri()
-    return schema
-
-
-def _linked_files(node: Any, relative: str) -> list[str]:
-    """Paths, relative to the schemas folder, of the other files that `$ref`s in `node` point to."""
-    if isinstance(node, list):
-        return [linked for item in node for linked in _linked_files(item, relative)]
-    if not isinstance(node, dict):
-        return []
-    linked = [linked for value in node.values() for linked in _linked_files(value, relative)]
-    reference = node.get("$ref")
-    if isinstance(reference, str) and not reference.startswith("#"):
-        linked.append(
-            posixpath.normpath(posixpath.join(posixpath.dirname(relative), reference.split("#")[0]))
-        )
-    return linked
