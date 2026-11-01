@@ -195,3 +195,18 @@ class FakeHealth:
 
     def remove(self, key):
         self.messages.pop(key, None)
+
+
+class FakeCompactionStates:
+    """`meter/<session_id>.state.json` in memory; `saves` holds each state written, oldest first."""
+
+    def __init__(self, states=()):
+        self.states = {state.session_id: state for state in states}
+        self.saves = []
+
+    def read(self, session_id):
+        return self.states.get(session_id)
+
+    def save(self, state):
+        self.saves.append(state)
+        self.states[state.session_id] = state

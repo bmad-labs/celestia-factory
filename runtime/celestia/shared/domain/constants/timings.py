@@ -42,6 +42,11 @@ INBOX_REWAKE_AGE = RUNNER_TICK_INTERVAL
 # One rung lands per call, and the next `tick` proves it or escalates after this window: it covers the
 # socket hop and the turn start, and leaves `celestia inbox` free in between (AD-12).
 WAKE_PROOF_WINDOW = timedelta(seconds=10)
+# `compaction.md`: the `/compact` socket line has this long to start a `PreCompact` report before the
+# gated `send-keys` carries it, and a typed line gets the same window before the health problem.
+COMPACT_REPORT_WAIT = timedelta(seconds=30)
+# `compaction.md`: the restore message waits this long for the checkpoint read before it is sent again.
+RESTORE_READ_WAIT = timedelta(minutes=5)
 # The inbox socket is local: a connect that takes longer means the session is gone.
 MESSAGING_SOCKET_TIMEOUT = timedelta(seconds=1)
 # About 1 + Escalations + 2 x Silver PRs calls a minute, far under GitHub's 5,000 an hour.

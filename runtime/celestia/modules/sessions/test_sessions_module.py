@@ -73,12 +73,33 @@ class FakeRestartOnSignal:
         return "restart"
 
 
+class FakeCompactSession:
+    """Records each `tick`; the controller calls it with no field."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def execute(self, request):
+        self.calls += 1
+        return "compact-session"
+
+
 def _controller():
     register, refresh, recover = FakeRegisterStart(), FakeRefresh(), FakeRecoverAfterSleep()
     advance_stop, final_save = FakeAdvanceStop(), FakeConfirmFinalSave()
     count_compaction, restart = FakeCountCompaction(), FakeRestartOnSignal()
+    compact_session = FakeCompactSession()
     return (
-        SessionsController(register, refresh, recover, advance_stop, final_save, count_compaction, restart),
+        SessionsController(
+            register,
+            refresh,
+            recover,
+            advance_stop,
+            final_save,
+            count_compaction,
+            restart,
+            compact_session,
+        ),
         register,
         refresh,
         recover,
@@ -86,6 +107,7 @@ def _controller():
         final_save,
         count_compaction,
         restart,
+        compact_session,
     )
 
 
@@ -113,6 +135,7 @@ def test_should_run_the_stop_entry_first_and_the_restart_last_when_the_module_is
         "sessions.stop-sessions",
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
+        "sessions.compact-sessions",
         "sessions.restart-on-signal",
     ]
 
@@ -156,9 +179,22 @@ def test_should_advance_the_stop_when_the_stop_entry_runs():
     assert advance_stop.calls == 1
 
 
+def test_should_advance_every_compaction_step_when_the_compact_entry_runs():
+    # Arrange
+    controller, *_, compact_session = _controller()
+    run = timer_entries(controller)["tick"]["sessions.compact-sessions"]
+
+    # Act
+    result = run()
+
+    # Assert
+    assert result == "compact-session"
+    assert compact_session.calls == 1
+
+
 def test_should_restart_the_due_sessions_when_the_restart_entry_runs():
     # Arrange
-    controller, *_, restart = _controller()
+    controller, *_, restart, _compact_session = _controller()
     run = timer_entries(controller)["tick"]["sessions.restart-on-signal"]
 
     # Act

@@ -1,0 +1,10 @@
+{
+  "problems": [
+    {
+      "key": "compaction:po",
+      "message": "po wrote no state checkpoint within 2 minutes; the runner did not compact it",
+      "since": "2026-11-01T04:15:01.811824+00:00"
+    }
+  ],
+  "updated_at": "2026-11-01T04:15:01.812003+00:00"
+}

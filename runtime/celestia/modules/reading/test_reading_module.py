@@ -6,13 +6,18 @@ from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseC
 from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUseCase
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.files.repositories.json_compaction_state_repository import (
+    JsonCompactionStateRepository,
+)
 
 
 def test_should_hold_the_three_read_methods_when_the_module_is_read(tmp_path):
     # Arrange
     records = FakeRecords()
     target = ReadingController(
-        TailRecordsUseCase(records), SearchRecordsUseCase(records), ShowRecordUseCase(records, tmp_path)
+        TailRecordsUseCase(records),
+        SearchRecordsUseCase(records),
+        ShowRecordUseCase(records, tmp_path, JsonCompactionStateRepository(tmp_path / "meter")),
     )
 
     # Act
@@ -26,7 +31,9 @@ def test_should_answer_an_empty_tail_when_the_method_runs(tmp_path):
     # Arrange
     records = FakeRecords()
     controller = ReadingController(
-        TailRecordsUseCase(records), SearchRecordsUseCase(records), ShowRecordUseCase(records, tmp_path)
+        TailRecordsUseCase(records),
+        SearchRecordsUseCase(records),
+        ShowRecordUseCase(records, tmp_path, JsonCompactionStateRepository(tmp_path / "meter")),
     )
     [tail, _, _] = rpc_methods(controller).values()
     caller = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")

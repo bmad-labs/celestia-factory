@@ -1,0 +1,1 @@
+[factory-wake id=w-1] Your context is near its compaction point. Save a state checkpoint with `celestia handover write --scope checkpoint`, then stop. Do not reply to this message.

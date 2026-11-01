@@ -1,0 +1,1 @@
+{"type": "user", "message": {"role": "user", "content": "/compact Keep the current task, open threads and decisions in progress. The full state is in checkpoint 01a1953f-e0cf-7179-80be-737ad3e66545 (celestia records show --record handover --id 01a1953f-e0cf-7179-80be-737ad3e66545)."}}

@@ -90,6 +90,7 @@ from celestia.modules.sessions.commands.handlers.launch_session_handler import L
 from celestia.modules.sessions.commands.handlers.wake_agent_handler import WakeAgentHandler
 from celestia.modules.sessions.sessions_controller import SessionsController
 from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
+from celestia.modules.sessions.usecases.compact_session_usecase import CompactSessionUseCase
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
 from celestia.modules.sessions.usecases.count_compaction_usecase import CountCompactionUseCase
 from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
@@ -169,6 +170,9 @@ from celestia.shared.files.repositories.file_runtime_repository import FileRunti
 from celestia.shared.files.repositories.file_runtime_shims_repository import FileRuntimeShimsRepository
 from celestia.shared.files.repositories.file_session_env_repository import FileSessionEnvRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
+from celestia.shared.files.repositories.json_compaction_state_repository import (
+    JsonCompactionStateRepository,
+)
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_meter_state_repository import (
     JsonMeterStateRepository,
@@ -397,14 +401,29 @@ def build_runner(
         bus,
         health,
     )
+    # One store each for the tick and for the hooks: `meter/<session_id>.state.json` (D23).
+    compaction_states = JsonCompactionStateRepository(home.meter)
+    compact_session = CompactSessionUseCase(
+        sessions.registry,
+        FileMeterRepository(home.meter),
+        compaction_states,
+        records,
+        snapshots,
+        health,
+        bus,
+        UnixSocketMessagingApi(),
+        outside.tmux,
+        outside.clock(records),
+    )
     sessions_controller = SessionsController(
-        RegisterSessionStartUseCase(sessions.registry),
+        RegisterSessionStartUseCase(sessions.registry, records, compaction_states),
         refresh_status,
         recover_after_sleep,
         advance_stop,
         ConfirmFinalSaveUseCase(stop),
-        CountCompactionUseCase(sessions.registry),
+        CountCompactionUseCase(sessions.registry, compaction_states),
         restart_on_signal,
+        compact_session,
     )
     for timer, named in sessions_module.timer_entries(sessions_controller).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -473,7 +492,7 @@ def build_runner(
     reading = ReadingController(
         TailRecordsUseCase(records),
         SearchRecordsUseCase(records),
-        ShowRecordUseCase(records, home.factory_root),
+        ShowRecordUseCase(records, home.factory_root, compaction_states),
     )
     _drain_spool(home, observing)
 

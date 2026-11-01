@@ -1,0 +1,1 @@
+[factory-wake id=w-1] This session was just compacted. Restore your state: read checkpoint 01a19549-00ae-72b6-b315-8ae49e79812e with `celestia records show --record handover --id 01a19549-00ae-72b6-b315-8ae49e79812e` and your recent Diary with `celestia records tail --record diary --agent-id po --n 20`, then continue your task. Do not reply to this message.

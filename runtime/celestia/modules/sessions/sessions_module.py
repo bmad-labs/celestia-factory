@@ -22,14 +22,16 @@ def timer_entries(controller: SessionsController) -> dict[str, dict[str, Callabl
     The stop entry runs first: a session it ends is gone from the registry before the refresh reads it,
     and the refresh keeps every status while a stop is recorded. The sleep entry runs before the
     refresh, which is the recovery pass that checks every `claude` pid and resumes the sessions that
-    died (AD-1, AD-12). The restart entry runs last: it reads the steps the stop entry advanced, and its
-    relaunch registers a session the refresh of the next tick then follows.
+    died (AD-1, AD-12). The compaction entry reads the status the refresh just saved. The restart entry
+    runs last: it reads the steps the stop entry advanced, and its relaunch registers a session the
+    refresh of the next tick then follows.
     """
     return {
         "tick": {
             "sessions.stop-sessions": controller.advance_stop,
             "sessions.recover-after-sleep": controller.recover_after_sleep,
             "sessions.refresh-status": controller.refresh_status,
+            "sessions.compact-sessions": controller.compact,
             "sessions.restart-on-signal": controller.restart_on_signal,
         }
     }

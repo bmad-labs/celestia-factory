@@ -203,7 +203,7 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
         ],
         "PostToolUse": [
             {
-                "matcher": "SendMessage",
+                "matcher": "*",
                 "hooks": [
                     {
                         "type": "command",

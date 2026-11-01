@@ -5,7 +5,7 @@ import os
 import socket
 import threading
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -13,10 +13,15 @@ import pytest
 from celestia.apps import hook_app
 from celestia.apps.hook_app import EXIT_USAGE, USAGE, main
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
+from celestia.shared.domain.entities.compaction_state import CompactionState
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.enums.compaction_phase import CompactionPhase
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.doorbell import line
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.files.repositories.json_compaction_state_repository import (
+    JsonCompactionStateRepository,
+)
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
@@ -481,3 +486,78 @@ def test_should_report_nothing_when_another_tool_finishes(home):
     # Assert
     assert (exit_code, stdout) == (0, "")
     assert calls == []
+
+
+def _due_state(home):
+    """The runner's compaction state for this session, one checkpoint short (D23)."""
+    JsonCompactionStateRepository(home / "meter").save(
+        CompactionState(
+            session_id=SESSION,
+            phase=CompactionPhase.NORMAL,
+            checkpoint_due=True,
+            written_at=datetime(2026, 11, 2, 9, 0, tzinfo=UTC),
+            context_pct=91.4,
+        )
+    )
+
+
+def test_should_add_the_checkpoint_note_when_the_state_says_one_is_due(home):
+    # Arrange
+    _due_state(home)
+    hook_input = {
+        "session_id": SESSION,
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Read",
+        "tool_input": {"file_path": "README.md"},
+    }
+
+    # Act
+    exit_code, stdout, calls = _main("post-tool-use", hook_input, home, with_runner=False)
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(stdout) == {
+        "hookSpecificOutput": {
+            "hookEventName": "PostToolUse",
+            "additionalContext": (
+                "Context is at 91 % of its compaction point and no state checkpoint exists yet. "
+                "The checkpoint command is celestia handover write --scope checkpoint."
+            ),
+        }
+    }
+    assert calls == []
+
+
+def test_should_report_the_message_and_add_the_note_when_both_belong_to_one_tool_call(home):
+    # Arrange
+    _due_state(home)
+    hook_input = {
+        "session_id": SESSION,
+        "hook_event_name": "PostToolUse",
+        "tool_name": "SendMessage",
+        "tool_input": {"to": "Neuvillette", "message": "PR 42 is ready"},
+    }
+
+    # Act
+    exit_code, stdout, calls = _main("post-tool-use", hook_input, home)
+
+    # Assert
+    assert exit_code == 0
+    assert "additionalContext" in json.loads(stdout)["hookSpecificOutput"]
+    assert [call["method"] for call in calls] == ["hook.message-sent"]
+
+
+def test_should_answer_nothing_when_no_checkpoint_is_due(home):
+    # Arrange
+    hook_input = {
+        "session_id": SESSION,
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Read",
+        "tool_input": {"file_path": "README.md"},
+    }
+
+    # Act
+    exit_code, stdout, _ = _main("post-tool-use", hook_input, home, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")

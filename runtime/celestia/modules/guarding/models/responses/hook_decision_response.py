@@ -42,6 +42,11 @@ class HookDecisionResponse:
         return cls(0, {"hookSpecificOutput": {"hookEventName": event, "watchPaths": [path]}})
 
     @classmethod
+    def context(cls, text: str) -> HookDecisionResponse:
+        """Add one note to the turn's context, after a `PostToolUse` (D23)."""
+        return cls(0, {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}})
+
+    @classmethod
     def bell(cls, line: str) -> HookDecisionResponse:
         """Ring the doorbell: exit 2 with the line on stderr, and no JSON (05 hooks.md)."""
         return cls(2, None, line)

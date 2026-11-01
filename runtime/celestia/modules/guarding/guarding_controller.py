@@ -12,6 +12,7 @@ from celestia.modules.guarding.models.requests.report_stop_failure_request impor
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
 from celestia.modules.guarding.usecases.check_session_start_usecase import CheckSessionStartUseCase
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
+from celestia.modules.guarding.usecases.note_checkpoint_due_usecase import NoteCheckpointDueUseCase
 from celestia.modules.guarding.usecases.report_message_sent_usecase import ReportMessageSentUseCase
 from celestia.modules.guarding.usecases.report_pre_compact_usecase import ReportPreCompactUseCase
 from celestia.modules.guarding.usecases.report_stop_failure_usecase import ReportStopFailureUseCase
@@ -31,6 +32,7 @@ class GuardingController:
         report_stop_failure: ReportStopFailureUseCase,
         report_pre_compact: ReportPreCompactUseCase,
         report_message_sent: ReportMessageSentUseCase,
+        note_checkpoint_due: NoteCheckpointDueUseCase,
     ) -> None:
         self._check_session_start = check_session_start
         self._check_tool_use = check_tool_use
@@ -39,6 +41,7 @@ class GuardingController:
         self._report_stop_failure = report_stop_failure
         self._report_pre_compact = report_pre_compact
         self._report_message_sent = report_message_sent
+        self._note_checkpoint_due = note_checkpoint_due
 
     def session_start(
         self, hook_input: dict[str, Any], environment: Mapping[str, str], pid: int
@@ -67,4 +70,6 @@ class GuardingController:
         return self._report_pre_compact.execute(hook_input)
 
     def post_tool_use(self, hook_input: dict[str, Any]) -> HookDecisionResponse:
-        return self._report_message_sent.execute(hook_input)
+        """Report a delivered `SendMessage`, then answer the "checkpoint due" note of the same tool call."""
+        self._report_message_sent.execute(hook_input)
+        return self._note_checkpoint_due.execute(hook_input)

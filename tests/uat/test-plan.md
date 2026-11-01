@@ -67,6 +67,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 2.11 (the three labels on a real start) | NO: `control.start` needs the User's GitHub App, keychain, product repo, launchd and tmux | YES | BLOCKED, the User runs it |
 | 2.12 (open, close, refusals, deadline, guard day, status, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH`, a stand-in App token, a scratch gate repo whose state worktree ignores `.factory/`, a stand-in `claude` for the wake gate, one registered shell per Agent, and a live `sleep` registered as the DM | YES: the response objects and exit codes, the `gh` log (argv, stdin, token, config folder), `escalations.jsonl` and the inbox files read back, the bell file, `budget.json`, the status answer, the Role skill files | PASS 2026-11-01 (2.12) |
 | 2.13 (the GitHub watch, the `user-reply` item, the wake, the cursor, the lost loop, `decision record`, its copy and its answer, the refusals, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH` that also holds the issue comments, a stand-in App token, a scratch gate repo whose state worktree ignores `.factory/`, a stand-in `claude` for the wake gate, one registered shell per Agent, a live `sleep` registered as the DM, and the real `loop` timer | YES: the response objects and exit codes, the `gh` log (argv, stdin, token, config folder), `decisions.jsonl`, `escalations.jsonl`, `github-watch.json` and the inbox files read back, the bell file, the Role skill files, the renderer's exit code | PASS 2026-11-01 (2.13) |
+| 2.5 (the triggers, the checkpoint wait, `/compact` by socket and by keys, the restore, the quiet baseline, `checkpoint_due` and the note, the `PreCompact` counts) | YES: a real runner on a scratch home whose stand-in `claude` answers `agents --json`, a registered shell per case, seeded meter readings and state files, the real `handover write` and `records show`, the real `post-tool-use`/`pre-compact`/`session-start` hooks, and one private tmux pane that shows a prompt | YES: `meter/<session>.state.json`, the bell file, `registry/health.json`, the hook's stdout, the listener's socket line, the pane's text, the registry's counts | PASS 2026-11-01 (2.5) |
+| 2.5 (a live Claude Code compaction and restore) | NO: needs a Factory-launched Claude Code session, the User's GitHub App, keychain, product repo and provider budget | YES | BLOCKED, the User runs it |
 | 2.9 (a real Agent's `SendMessage`) | NO: needs a Factory-launched Claude Code session, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
@@ -240,6 +242,16 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.12-05 | A safe default is used when the deadline passes in awake time | Critical | PASS | `TC-2.12-05-deadline-default-in-awake-time.md` |
 | TC-2.12-06 | A guard day gives the DM one notice, and the DM asks the User once | Critical | PASS | `TC-2.12-06-budget-guard-dm-escalation.md` |
 | TC-2.12-07 | `celestia status` counts the question that waits for the User | High | PASS | `TC-2.12-07-status-counts-the-question.md` |
+| TC-2.5-01 | The context trigger rings the checkpoint doorbell and starts the wait | Critical | PASS | `TC-2.5-01-context-trigger-rings-the-doorbell.md` |
+| TC-2.5-02 | No checkpoint rings once more, then opens a problem and no compaction | Critical | PASS | `TC-2.5-02-no-checkpoint-rings-once-more-then-problem.md` |
+| TC-2.5-03 | The checkpoint arrives and `/compact` goes through the messaging socket | Critical | PASS | `TC-2.5-03-compact-goes-through-the-socket.md` |
+| TC-2.5-04 | With no `PreCompact` in 30 s the focus note is typed through the gates | Critical | PASS | `TC-2.5-04-no-precompact-types-the-focus-note.md` |
+| TC-2.5-05 | The restore message, the checkpoint read, and the quiet baseline | Critical | PASS | `TC-2.5-05-restore-message-read-and-baseline.md` |
+| TC-2.5-06 | A busy session past the late share is told a checkpoint is due, until it saves one | Critical | PASS | `TC-2.5-06-late-checkpoint-note-until-saved.md` |
+| TC-2.5-07 | The idle trigger respects the token minimum and the quiet baseline | High | PASS | `TC-2.5-07-idle-limits-and-quiet-baseline.md` |
+| TC-2.5-08 | `PreCompact` counts planned and unplanned, and the restore names the checkpoint | Critical | PASS | `TC-2.5-08-planned-unplanned-counts-and-restore-name.md` |
+| TC-2.5-09 | The restore is sent once more after five minutes, then a health problem | Critical | PASS | `TC-2.5-09-restore-resent-then-problem.md` |
+| TC-2.5-10 | A real Claude Code session compacts and restores | Critical | BLOCKED | `TC-2.5-10-live-compaction-and-restore.md` |
 | TC-2.13-01 | A User's comment becomes one `user-reply` item, the opener is rung, the cursor moves | Critical | PASS | `TC-2.13-01-user-reply-item-from-a-comment.md` |
 | TC-2.13-02 | A lost loop re-reads the same cursor and writes no duplicate | Critical | PASS | `TC-2.13-02-lost-loop-re-reads-the-cursor.md` |
 | TC-2.13-03 | `decision record` writes the record, the copy and `escalation.answered` | Critical | PASS | `TC-2.13-03-decision-record-copy-and-answer.md` |
@@ -362,3 +374,16 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   the cursor in `github-watch.json`, the copy and the records are the runner's own. A case plays a loop that
   died before its write by putting the older cursor back. The 2.13 run's evidence lives in
   `tests/uat/run/2026-11-01-17/` with its `summary.md`.
+- The 2.5 cases use `/tmp/cfuat-25/home`, served by the runner from a scratch copy of `runtime/` whose
+  `config/` holds a filled `factory.toml` and the python preset, and whose `AppTokenOnFirstUse` answers a
+  stand-in token, so no keychain is touched. A stand-in `claude` at `/tmp/cfuat-25/tools/claude/2.1.308/claude`
+  answers `--version` and `agents --json` from the registry (one Agent `busy` when
+  `registry/uat-status.json` says so). The Profile of every registered session comes from `write-session.py`,
+  so `checkpoint_wait_min` is 1 for TC-2.5-02. `seed-state.py` writes the step the case starts from, so no
+  case waits 10, 40 or 90 real minutes; `stand-in-session.py` is the pane that prints `❯ ` and records every
+  typed line, so the gated `send-keys` is observable. TC-2.5-09 drives the real use case with a clock the
+  script moves; every other case drives the real runner's `tick`. Each restore case starts on a freshly
+  started runner, because the five-minute restore pacing is runner memory, not a state-file field. The
+  `timer:publishing.loop` and `timer:control.deploy-runtime` problems the ticks open (this home has no
+  `origin`) are noise the cases read around. The 2.5 run's evidence lives in `tests/uat/run/2026-11-01-18/`
+  with its `summary.md`.

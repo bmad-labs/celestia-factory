@@ -9,6 +9,8 @@ from celestia.modules.guarding.usecases.fakes import RUNNER_DOWN, FakeRegistry, 
 from celestia.modules.sessions.models.requests.register_session_start_request import (
     RegisterSessionStartRequest,
 )
+from celestia.modules.sessions.usecases.fakes import FakeCompactionStates
+from celestia.modules.sessions.usecases.fakes import FakeRecords as RecordingRecords
 from celestia.modules.sessions.usecases.fakes import FakeRegistry as RecordingRegistry
 from celestia.modules.sessions.usecases.register_session_start_usecase import (
     RegisterSessionStartUseCase,
@@ -140,7 +142,7 @@ def test_should_accept_the_report_it_sends_when_the_runner_consumer_reads_it():
     producer.execute(_request(environment))
     [(method, params)] = runner.calls
     registry = RecordingRegistry([make_session("po", Role.PO, SESSION, 1001, marker="n-1")])
-    consumer = RegisterSessionStartUseCase(registry)
+    consumer = RegisterSessionStartUseCase(registry, RecordingRecords(), FakeCompactionStates())
 
     # Act
     presenter = consumer.execute(
