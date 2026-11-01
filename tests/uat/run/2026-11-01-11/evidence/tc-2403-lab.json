@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record": {"id": "01a19465-a5ab-7615-bb5e-998749af454b", "time": "2026-10-31T23:57:31.947Z", "agent": "lab-1-dev", "kind": "handover.written", "request_id": "lab-1-dev:checkpoint:0001", "scope": "checkpoint", "text": "## Doing - building 2-4; Next - the review"}}}
+exit=0

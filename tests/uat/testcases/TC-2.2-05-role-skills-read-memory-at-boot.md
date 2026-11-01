@@ -1,4 +1,4 @@
-# TC-2.2-05: Every Role skill reads the Agent Memory third, between the Handover Note and the User Priorities
+# TC-2.2-05: Every Role skill reads the Agent Memory after the Handover Note and before the User Priorities
 
 Proves the boot-read half of Story 2.2 acceptance criterion 4: each of the seven Role skills names
 `celestia memory list` and keeps the spine's read order (AD-1), with the command list still generated from
@@ -30,15 +30,15 @@ from pathlib import Path
 for path in sorted(Path("skills").glob("factory-*/SKILL.md")):
     boot = path.read_text(encoding="utf-8").split("## Boot", 1)[1].split("## Commands", 1)[0]
     order = [boot.index(name) for name in ("Handover Note", "Agent Memory", "User Priorities", "Blueprint")]
-    memory_line = next(line for line in boot.splitlines() if line.startswith("3. "))
+    memory_line = next(line for line in boot.splitlines() if line.startswith("2. "))
     print(
-        f"{path.parent.name}: boot order: {order == sorted(order)}; step 3 names memory list: "
+        f"{path.parent.name}: boot order: {order == sorted(order)}; step 2 names memory list: "
         f"{'celestia memory list' in memory_line}"
     )
 PY
 uv run --no-project tools/render_agent_commands.py --check
 ```  
-**Then** every Role skill names the Memory read in step 3 — verify: all seven lines of `$RUN_DIR/evidence/tc-2205-boot-order.txt` end with `step 3 names memory list: True`  
+**Then** every Role skill names the Memory read in step 2 — verify: all seven lines of `$RUN_DIR/evidence/tc-2205-boot-order.txt` end with `step 2 names memory list: True`  
 **And** the read order stays Handover Note, Agent Memory, User Priorities, Blueprint terms — verify: the same seven lines each carry `boot order: True`  
 **And** the generated command block is not hand-edited — verify: `render_agent_commands.py --check` prints nothing and exits 0  
 **And** each Role's generated command list holds `memory list` — verify: `grep -c "memory list" skills/factory-*/SKILL.md` prints `2` for every Role, the boot step and the list  

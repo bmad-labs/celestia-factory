@@ -1,0 +1,2 @@
+{"status": "invalid", "code": "CF101", "message": "scope: 'chapter' is not one of ['epic', 'story', 'checkpoint']; fix the named field and call again"}
+exit=2

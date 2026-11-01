@@ -1,0 +1,7 @@
+factory-architect: boot order: True; step 1 reads the note: True
+factory-delivery-manager: boot order: True; step 1 reads the note: True
+factory-dev: boot order: True; step 1 reads the note: True
+factory-operations-director: boot order: True; step 1 reads the note: True
+factory-po: boot order: True; step 1 reads the note: True
+factory-review-lead: boot order: True; step 1 reads the note: True
+factory-validator: boot order: True; step 1 reads the note: True
