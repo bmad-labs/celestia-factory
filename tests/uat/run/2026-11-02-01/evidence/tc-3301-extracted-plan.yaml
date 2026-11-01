@@ -1,0 +1,41 @@
+version: 1
+work_units:
+  - id: epic-4
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Notifications touch the whole app and need several Stories with one design.
+  - id: spec-password-reset
+    flow: quick
+    path: .ai-aftifacts/specs/spec-password-reset/SPEC.md
+    reason: One small, self-contained requirement.
+stories:
+  - id: 4-1
+    unit: epic-4
+    title: Send an email when a build fails
+    kind: feature
+    depends_on: []
+    touches: ["src/notify/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-20-notifications
+        sha256: 2b4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c
+  - id: 4-2
+    unit: epic-4
+    title: Send a daily digest
+    kind: feature
+    depends_on: ["4-1"]
+    touches: ["src/notify/digest/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-20-notifications
+        sha256: 2b4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c
+  - id: password-reset.1
+    unit: spec-password-reset
+    title: Reset password by email link
+    kind: feature
+    depends_on: []
+    touches: ["src/auth/reset/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-14-reset
+        sha256: 1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c

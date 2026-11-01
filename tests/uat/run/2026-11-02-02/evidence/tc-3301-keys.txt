@@ -1,0 +1,2 @@
+4-1-send-an-email-when-a-build-fails:=ok
+4-2-send-a-daily-digest:=ok

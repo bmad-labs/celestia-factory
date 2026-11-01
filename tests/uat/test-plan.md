@@ -282,6 +282,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.13-04 | A copy with no issue or PR is `CF101`; an unknown Escalation `CF102`; a reused request id `CF104` | High | PASS | `TC-2.13-04-decision-record-refusals.md` |
 | TC-2.13-05 | Only a Decision Record counts, in every Role skill; the generated block is clean | High | PASS | `TC-2.13-05-role-skills-only-a-decision-counts.md` |
 | TC-3.2-01 | The PO skill plans a small requirement in the quick flow | High | PASS 2026-11-01 (VM, run 2026-11-01-21) | `TC-3.2-01-po-plans-a-quick-flow-spec.md` |
+| TC-3.3-01 | The PO skill plans a large requirement in the project flow | High | PASS 2026-11-02 (VM, run 2026-11-02-04) | `TC-3.3-01-po-plans-a-large-requirement-in-the-project-flow.md` |
 
 ## 6. Test Data
 

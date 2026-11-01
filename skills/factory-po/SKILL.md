@@ -127,11 +127,115 @@ These rules make the plan read on the first try:
 
 ### Project flow
 
-A requirement that needs Epics uses the project flow: `bmad-create-epics-and-stories` writes
-`.ai-aftifacts/planning-artifacts/epics.md`, and `bmad-sprint-planning` writes
-`.ai-aftifacts/implementation-artifacts/sprint-status.yaml`. One compiled `epic-<N>-context.md` goes
-with each new Epic. Its work unit is `epic-<N>`, with `flow: project` and that `epics.md` as its `path`,
-and its Story ids are `<epic>-<story>`. The write list and the Plan PR rules below apply to both flows.
+A requirement that needs Epics uses the project flow. It writes three BMAD artifacts, then one work unit
+and its Stories.
+
+**Write `epics.md`.** Write `.ai-aftifacts/planning-artifacts/epics.md` in the
+`bmad-create-epics-and-stories` format: the Overview, the Requirements Inventory, the FR Coverage Map,
+the Epic List, then one `## Epic <N>: <title>` section per Epic, and inside it one
+`### Story <N>.<M>: <title>` section per Story. Start from
+`.claude/skills/bmad-create-epics-and-stories/templates/epics-template.md` and keep that heading
+shape. The installed skill halts at each menu for the User, so write the file yourself; never edit the
+skill. `sprint_plan.py` reads those headings, so any other shape loses the Story.
+
+A second Epic is added to the file: keep every existing `## Epic` section and add the new one after
+them. The script rebuilds `development_status` from the headings it parses, so a file that overwrote an
+earlier Epic drops that Epic's keys.
+
+```markdown
+## Epic 4: Notifications
+
+### Story 4.1: Send an email when a build fails
+
+### Story 4.2: Send a daily digest
+```
+
+**Generate `sprint-status.yaml`.** Run the `bmad-sprint-planning` script:
+
+```bash
+uv run .claude/skills/bmad-sprint-planning/scripts/sprint_plan.py generate \
+  --epic-file .ai-aftifacts/planning-artifacts/epics.md \
+  --status-file .ai-aftifacts/implementation-artifacts/sprint-status.yaml \
+  --stories-dir .ai-aftifacts/implementation-artifacts \
+  --project "<project name from _bmad/config.toml>" \
+  --date "$(date '+%m-%d-%Y %H:%M')"
+```
+
+Read its JSON report. `generate` does not check `--date`, so pass the format it writes: a placeholder
+becomes `last_updated`, fails `validate`, and turns the staleness check off.
+
+Once you have written at least one Epic and one Story, two `warnings` are expected and ignored: the
+template's own title line `# <project name> - Epic Breakdown` and its `## Epic List` heading trip the
+Epic/Story-like heading check. An untouched template has no Epic and no Story, so the script writes no
+report: it exits `1` with `{"ok": false, "error": "no epics or stories parsed …"}`. Act only on a
+warning whose `file:line` names a Story or Epic heading you wrote: fix that heading and run the script
+again. A `dropped_orphans` entry means the file lost an Epic it had before: put that `## Epic` section
+back before the Plan PR. Never hand-edit `sprint-status.yaml`: the script owns its keys, and it keeps
+the statuses the file already has.
+
+**Compile the epic context.** For each new Epic, follow
+`.claude/skills/bmad-build/compile-epic-context.md` and write
+`.ai-aftifacts/implementation-artifacts/epic-<N>-context.md`. Its first line is
+`# Epic <N> Context: <title>`. Compile the new Epics only. A Lab never compiles epic context: it halts
+`blocked` with `epic context missing` when the file is absent.
+
+**Add the plan entries.** The work unit is `epic-<N>`, with `flow: project`,
+`path: .ai-aftifacts/planning-artifacts/epics.md`, and one line of `reason`. Each Story entry carries the
+same seven fields as the quick flow: `id`, `unit`, `title`, `kind`, `depends_on`, `touches` and
+`blueprint_refs`. Write the id as the BMAD heading `### Story <N>.<M>` with a dash in place of the dot:
+Story `4.1` gives `4-1`. Quick and project units sit in one `work_units` list in run order, and their
+Stories sit in one `stories` list in global build order:
+
+```yaml
+version: 1
+work_units:
+  - id: epic-4
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Notifications touch the whole app and need several Stories with one design.
+  - id: spec-password-reset
+    flow: quick
+    path: .ai-aftifacts/specs/spec-password-reset/SPEC.md
+    reason: One small, self-contained requirement.
+stories:
+  - id: 4-1
+    unit: epic-4
+    title: Send an email when a build fails
+    kind: feature
+    depends_on: []
+    touches: ["src/notify/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-20-notifications
+        sha256: 2b4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c
+  - id: 4-2
+    unit: epic-4
+    title: Send a daily digest
+    kind: feature
+    depends_on: ["4-1"]
+    touches: ["src/notify/digest/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-20-notifications
+        sha256: 2b4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c
+  - id: password-reset.1
+    unit: spec-password-reset
+    title: Reset password by email link
+    kind: feature
+    depends_on: []
+    touches: ["src/auth/reset/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-14-reset
+        sha256: 1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c
+```
+
+List every project Story of an Epic in the order its `### Story <N>.<M>` heading has in `epics.md`.
+A project Story gets no spec file from you: the Dev Agent writes
+`.ai-aftifacts/implementation-artifacts/spec-<epic>-<story>-<slug>.md` when it starts that Story.
+A new Epic needs the User's Decision Record before its Plan PR merges (FR-5).
+
+The write list and the Plan PR rules below apply to both flows.
 
 ### The Plan PR
 

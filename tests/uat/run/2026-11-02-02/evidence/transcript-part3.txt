@@ -1,0 +1,12 @@
+## Epic 4: Notifications
+
+### Story 4.1: Send an email when a build fails
+
+### Story 4.2: Send a daily digest
+{"ok": true, "action": "generate", "status_file": "/Users/admin/celestia-factory/tests/uat/run/2026-11-02-02/epics/sprint-status.yaml", "dry_run": false, "fresh": false, "epics": 1, "stories": 2, "counts": {"backlog": 3, "optional": 1}, "generated": "11-01-2026 18:33", "last_updated": "11-01-2026 18:33", "warnings": [], "new_entries": [], "preserved": 4, "changed": 0, "upgraded_from_disk": [], "dropped_orphans": [], "legacy_mapped": [], "illegal": [], "in_sync": true, "explicit_set": []}
+4-1-send-an-email-when-a-build-fails:=ok
+4-2-send-a-daily-digest:=ok
+1
+1
+sprint=ok
+warnings=ok
