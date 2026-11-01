@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.13) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.13; Epic 3: 3.2 onward) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -82,6 +82,7 @@ are not repeated on the host, and a new case is not accepted from a host run.
 | 2.7 (the notice per end reason, `final-save` ending the wait, the missed save, the Role save lists) | YES: a real runner from a scratch `runtime/` copy with a stand-in App token and a scratch gate repo; `control.stop` sent from the run shell, which is registered as no session (an Agent shell is refused `CF201`), while registered shells and `sleep` processes stand in for the sessions, and the real `celestia final-save`, `diary add`, `memory add` and `wiki propose` do the save | YES: the inbox notice, `registry/stop.json` step times, the runner log's missed-save lines, `session.ended` with its `final_save` flag, the Diary and Memory read back by a later session, the Role skill files, the renderer's exit code | PASS 2026-11-01 (2.7) |
 | 2.5 (a live Claude Code compaction and restore) | YES: the VM's live session, the real doorbell, the real `handover write`, a real PreCompact count and the real restore message, after the `d954425` and `b1eb0d9` submit fixes | YES: `registry/health.json`, `meter/<session>.state.json`, the pane's wake and restore lines, `registry/sessions.json` counts, the handover records naming the checkpoint they restored from | PASS 2026-11-03 on the VM (runs 2026-11-03-02 and 2026-11-03-03): the compaction starts only through the Enter retry, because the runner types into a non-empty prompt and the Tab menu never opens |
 | 2.9 (a real Agent's `SendMessage`) | YES: a real `celestia start`, the Delivery Manager's own tab, and the `PostToolUse` hook from its Role `--settings` | YES: the DM file read back, the receiver's tab, the request id and the missing `guard.alert` | PASS 2026-11-03 (2.9) |
+| 3.2 (the PO skill's `## Plan` section: the quick-flow files, the `stories.yaml` fields, the plan entries, the Plan PR) | YES: the checkout's `skills/factory-po/SKILL.md` and `runtime/celestia` | YES: the grep hits, and the skill's own plan example read back by the Story 3.1 `YamlPlanRepository` | PASS 2026-11-01 (VM, run 2026-11-01-21) |
 | 1.13 (battery warning, sleep recovery) | NO: the VM cannot sleep (`sudo pmset sleepnow` answers `Unable to sleep system: error 0xe00002e2`, with `caffeinate` stopped first) and `tart suspend` cold-boots the guest; it has no battery (`pmset -g batt` reads `AC Power`, `hw.model` is `VirtualMac2,1`) | YES | BLOCKED 2026-11-03, the User runs them on a Mac that can suspend and run on battery |
 
 ### Prerequisites
@@ -280,6 +281,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.13-03 | `decision record` writes the record, the copy and `escalation.answered` | Critical | PASS | `TC-2.13-03-decision-record-copy-and-answer.md` |
 | TC-2.13-04 | A copy with no issue or PR is `CF101`; an unknown Escalation `CF102`; a reused request id `CF104` | High | PASS | `TC-2.13-04-decision-record-refusals.md` |
 | TC-2.13-05 | Only a Decision Record counts, in every Role skill; the generated block is clean | High | PASS | `TC-2.13-05-role-skills-only-a-decision-counts.md` |
+| TC-3.2-01 | The PO skill plans a small requirement in the quick flow | High | PASS 2026-11-01 (VM, run 2026-11-01-21) | `TC-3.2-01-po-plans-a-quick-flow-spec.md` |
 
 ## 6. Test Data
 
@@ -426,6 +428,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   (1.5-01, 1.5-02, 1.5-03, 1.7-03, 2.8-04, 2.11-08, 1.12-05, 1.12-06, 2.8-05, 2.9-06) ran on that Factory.
   Cases run against a live Factory keep their evidence and the product's own state; only the scratch home of
   TC-1.5-02 is removed.
+- The 3.2 cases read the checkout's `skills/factory-po/SKILL.md` and the Story 3.1 reader only: no runner,
+  no GitHub, no keychain. The run started a spec tree in `$RUN_DIR/spec-tree`, wrote the skill's own yaml
+  example as `factory-plan.yaml`, and removed the tree after the read. The run's evidence lives in
+  `tests/uat/run/2026-11-01-21/` with its `summary.md`.
 - `agent.channel.post` refuses a caller that is not a bound session (`CF201`), so a case that needs an Agent's
   own post, or an Agent's own `SendMessage`, types the command into that Agent's pane. Claude Code's `!` bash
   mode runs it as the session without a model turn; a plain sentence costs one turn.

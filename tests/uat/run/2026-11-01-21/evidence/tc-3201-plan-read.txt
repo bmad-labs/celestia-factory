@@ -1,0 +1,6 @@
+   Building pyyaml==6.0.2
+      Built pyyaml==6.0.2
+Installed 6 packages in 3ms
+unit=spec-password-reset flow=quick reason=One small, self-contained requirement.
+story=password-reset.1 unit=spec-password-reset kind=feature spec=1-reset-by-email-link.md
+exit=0
