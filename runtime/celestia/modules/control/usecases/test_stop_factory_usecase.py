@@ -7,6 +7,7 @@ from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.shutdown import ShutdownPhase
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 PO = make_session("po", Role.PO, "s-po", 48211, display_name="Nahida")
@@ -54,6 +55,7 @@ def test_should_send_one_shutdown_notice_to_every_session_and_ring_it_when_stop_
     notices = [record for _, record in records.appended]
     assert [record.fields["to"] for record in notices] == ["po", "architect"]
     assert {record.fields["item"] for record in notices} == {"notice"}
+    assert {record.fields["summary"] for record in notices} == {shutdown_notice("stop")}
     assert [record.request_id for record in notices] == [
         "runner:notice:stop:s-po",
         "runner:notice:stop:s-arch",

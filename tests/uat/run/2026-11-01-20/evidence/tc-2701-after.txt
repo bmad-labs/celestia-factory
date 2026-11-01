@@ -1,0 +1,4 @@
+po phase=done reason=stop noticed_at=2026-11-01T05:16:57Z final_save_at=2026-11-01T05:17:06Z term_at=2026-11-01T05:17:07Z
+stopping False finished_at 2026-11-01T05:17:17Z
+po save_to_sigterm_s 1.0
+po notice_to_sigterm_s 10.0

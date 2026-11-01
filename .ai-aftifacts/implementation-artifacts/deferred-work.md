@@ -124,3 +124,9 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-3-read-factory-records.md`
   summary: A records page is a name plus `n` or `limit`, with no offset or cursor, so a page the 25,000-token cap cuts cannot be continued; the Agent can only narrow the search or ask for a smaller page.
   evidence: low. `designs/03-ingress-api/_api.json` `agent.records.tail` carries `record`, `agent_id`, `channel`, `story_id` and `n`; `agent.records.search` adds `query` and `limit`. Nothing carries a position. The answer names the cut in `message`, which is the only recovery the contract allows.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-7-final-save-before-every-shutdown.md`
+  summary: A pause asks for no final save: its notice still says "finish your current step, then wait", because a pause stops no process and the design's pause notice names no save.
+  evidence: medium. PRD FR-36 names pause among the four ends, while `designs/01-project-structure/modules.md` line 43 gives `PauseFactoryUseCase` a plain `notice` item and `pause_factory_usecase.py:20` holds the design wording. `shared/domain/rules/shutdown_notice.py` leaves pause out on purpose. A `bmad-correct-course` pass must say which document wins before a pause asks for a save; the fix is one entry in `CAUSES` and one test.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-7-final-save-before-every-shutdown.md`
+  summary: The Epic restart, the Story end and the daily run have a notice text but no sender, because `StopSessionCommand` and `EpicRestartCommand` are not built.
+  evidence: medium. `epics.md` Stories 3.x, 4.x and 7.3 own those ends; `shared/domain/rules/shutdown_notice.py` holds their lines and its table test proves them, so the path that starts a step sends the same line and Story 2.7's "no second notice" rule holds when it lands.

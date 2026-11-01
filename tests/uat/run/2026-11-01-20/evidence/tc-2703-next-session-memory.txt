@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"entries": [{"id": "01a1958a-3a10-735a-837b-acdbdf2b69b9", "topic": "seed user", "text": "One seed user serves every test, so the Lab Wikis agree.", "time": "2026-11-01T05:17:06.448Z"}]}}
+exit=0

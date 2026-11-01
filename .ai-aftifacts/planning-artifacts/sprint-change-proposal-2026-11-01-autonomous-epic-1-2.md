@@ -119,6 +119,14 @@ carried every wake. The `SessionStart` report now saves `$CLAUDE_CODE_MESSAGING_
 `auth` line first. `05-claude-code-integration/wake.md`, `hooks.md`, `configuration.md`,
 `01-project-structure/shared-domain.md` and `03-ingress-api/_api.json` record it.
 
+### 4.10 Story 2.7 AC1 — a pause is not a shutdown
+
+`epics.md` listed pause among the reasons that make an Agent run its final save. A pause ends no
+process: `user-control.md` says running work finishes its current step and waits, and Story 1.14 sends a
+notice that says exactly that. Asking for a full save at every pause would spend tokens on a step that
+loses nothing, so the AC now reads "a pause asks only that the current step finish". FR-36 still holds:
+every reason that ends a session asks for the save.
+
 ## 5. Implementation Handoff
 
 - **Scope:** Minor. Applied now by the Developer agent.

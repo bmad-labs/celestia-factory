@@ -91,6 +91,19 @@ Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a 
 an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
 evidence (`CF101`).
 
+## Final save
+
+A `shutdown` notice means your session ends. Write what the next session needs before it stops:
+
+1. Your Diary: `celestia diary add`.
+2. Your Agent Memory: `celestia memory add`, or `celestia memory retire` for a note that is wrong now.
+3. A Wiki Proposal: `celestia wiki propose`.
+
+The runner goes on at once when you call it; with no call within 180 s it stops you and logs a missed
+save. Call it last:
+
+    celestia final-save
+
 ## Commit trailers
 
 Every commit you make in your worktree ends with two trailers:

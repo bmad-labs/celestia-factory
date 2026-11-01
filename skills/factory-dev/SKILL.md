@@ -77,6 +77,18 @@ evidence (`CF101`).
 Your Lab's own Wiki is yours to write with `celestia wiki write`: name the wiki your Lab id, such as
 `lab-1`, and the page inside it.
 
+## Final save
+
+A `shutdown` notice means your session ends. Write what the next session needs before it stops:
+
+1. Your Diary: `celestia diary add`.
+2. Your Lab Wiki: `celestia wiki write` with your Lab id, such as `lab-1`.
+
+The runner goes on at once when you call it; with no call within 180 s it stops you and logs a missed
+save. Call it last:
+
+    celestia final-save
+
 ## Commit trailers
 
 Every commit you make in your worktree ends with two trailers:

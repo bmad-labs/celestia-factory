@@ -878,7 +878,7 @@ So that nothing learned in a session is lost at a restart, pause or stop (FR-36)
 
 **Acceptance Criteria:**
 
-**Given** an Agent gets a `shutdown` notice (stop, pause, Epic restart, end of a Story run, end of a daily run, runtime update)
+**Given** an Agent gets a `shutdown` notice (stop, Epic restart, end of a Story run, end of a daily run, runtime update; a pause asks only that the current step finish)
 **When** it is a shared Agent (PO, Architect, DM, Review Lead, Operations Director)
 **Then** its Role skill updates its Diary and Agent Memory and sends a Wiki Proposal; the DM also updates the Lab Wikis
 **And** when it is a Lab Agent it updates its Diary and its Lab Wiki
