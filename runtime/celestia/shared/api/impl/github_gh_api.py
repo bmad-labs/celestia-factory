@@ -17,12 +17,14 @@ from celestia.shared.domain.constants.timings import (
     GITHUB_WRITE_INTERVAL,
 )
 from celestia.shared.domain.types.github_objects import (
+    CheckRun,
     Comment,
     Issue,
     IssueComment,
     NewIssue,
     NewPullRequest,
     PullRequest,
+    PullRequestState,
 )
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.utils.error_codes import ErrorCode
@@ -169,6 +171,28 @@ class GitHubGhApi:
             )
             for entry in answer.get("comments", [])
         )
+
+    def read_pr(self, number: int) -> PullRequestState:
+        answer = self._json(["pr", "view", str(number), "--json", "number,url,headRefOid,state,mergedAt"])
+        merged_at = answer.get("mergedAt") if isinstance(answer, dict) else None
+        return PullRequestState(
+            _integer(answer, "number"),
+            _text(answer, "url"),
+            _text(answer, "headRefOid"),
+            _text(answer, "state"),
+            merged_at if isinstance(merged_at, str) and merged_at else None,
+        )
+
+    def check_runs(self, sha: str) -> tuple[CheckRun, ...]:
+        pages = self._documents(["api", f"repos/{self._repo}/commits/{sha}/check-runs", "--paginate"])
+        return tuple(
+            CheckRun(_text(run, "name"), _text(run, "status"), _conclusion(run))
+            for page in pages
+            for run in (page.get("check_runs", []) if isinstance(page, dict) else [])
+        )
+
+    def issue_author(self, number: int) -> str:
+        return _login(self._json(["issue", "view", str(number), "--json", "author"]))
 
     def _json(self, arguments: list[str], body: str | None = None, write: bool = False) -> Any:
         """One `gh` answer read as JSON; a write is paced, a lookup is not."""
@@ -319,6 +343,12 @@ def _login(entry: Any) -> str:
     """`comments[].author.login`: the account that wrote the comment."""
     author = entry.get("author") if isinstance(entry, dict) else None
     return _text(author, "login")
+
+
+def _conclusion(run: Any) -> str | None:
+    """`check_runs[].conclusion`: null while the run has not finished, which is not a failure."""
+    value = run.get("conclusion") if isinstance(run, dict) else None
+    return value if isinstance(value, str) and value else None
 
 
 def _moment(entry: Any, field: str) -> datetime:

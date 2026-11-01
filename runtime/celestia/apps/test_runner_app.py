@@ -829,6 +829,60 @@ def test_should_serve_agent_decision_record_with_a_copy_when_a_session_calls_it(
     assert (record.kind, record.agent) == ("decision.recorded", "delivery-manager")
 
 
+def test_should_serve_agent_wiki_write_into_the_labs_folder_when_a_lab_agent_calls_it(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("lab-1-dev", Role.DEV, GUARD_SESSION, os.getpid(), display_name="Lab Dev")
+    )
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    params = {
+        "request_id": "lab-1-dev:wiki:seed-user",
+        "wiki": "lab-1",
+        "page": "testing/seed-user.md",
+        "text": "# Seed user\n\nShare one.\n",
+        "log_line": "testing/seed-user: first page",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.wiki.write", params))
+
+    # Assert
+    assert (result["status"], result["data"]) == ("ok", {"path": "labs/lab-1/wiki/testing/seed-user.md"})
+    folder = home.factory_root / "labs/lab-1/wiki"
+    assert (folder / "testing/seed-user.md").read_text() == "# Seed user\n\nShare one.\n"
+    assert (folder / "index.md").read_text() == "# Index\n\n- [testing/seed-user.md](testing/seed-user.md)\n"
+    assert len((folder / "log.md").read_text().splitlines()) == 1
+
+
+def test_should_serve_agent_wiki_propose_with_one_record_when_a_bound_session_calls_it(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("po", Role.PO, GUARD_SESSION, os.getpid(), display_name="Nahida")
+    )
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    params = {
+        "request_id": "po:wiki-propose:seed-user",
+        "slug": "seed-user",
+        "topic": "one seed user",
+        "text": "Share the App Validator's seed user.",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.wiki.propose", params))
+
+    # Assert
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    [record] = records.tail("wiki-proposals/index.jsonl", 1)
+    assert result["status"] == "ok"
+    assert result["data"] == {"record_id": record.id, "proposal_path": "wiki-proposals/seed-user.md"}
+    assert (record.kind, record.agent) == ("wiki.proposed", "po")
+    assert (home.factory_root / "wiki-proposals/seed-user.md").is_file()
+
+
 def test_should_save_the_messaging_socket_when_a_bound_session_reports_its_start(
     tmp_path, monkeypatch
 ):  # Arrange
