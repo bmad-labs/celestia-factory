@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-03-2026 02:00
+last_updated: 11-01-2026 22:20
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -72,8 +72,8 @@ development_status:
   2-13-the-user-s-answers-become-decision-records: done
   epic-2-retrospective: done
 
-  epic-3: backlog
-  3-1-one-factory-plan-index-over-both-bmad-flows: backlog
+  epic-3: in-progress
+  3-1-one-factory-plan-index-over-both-bmad-flows: review
   3-2-po-plans-a-small-requirement-in-the-quick-flow: backlog
   3-3-po-plans-a-large-requirement-in-the-project-flow: backlog
   3-4-setup-stories-first-when-the-repo-is-not-ready: backlog

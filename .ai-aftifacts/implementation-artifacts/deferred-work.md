@@ -96,3 +96,16 @@ A Story that fixes an item removes it here and from the spec it came from.
   summary: `claude agents --json` run by the runner listed only the User's own session, not the five Factory sessions, while the tick still wrote their statuses.
   evidence: medium. Measured 2026-11-03 on the real Factory; the statuses came from the tmux windows, not the list. Either the list ran against the User's config folder or the Factory's sessions were not registered in it. Worth one live check with the Factory `CLAUDE_CONFIG_DIR` before a Story changes the status source.
 
+
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
+  summary: The design names the Blueprint section hash but not how to compute it, so Story 6.6 would re-implement it and disagree with Story 3.1.
+  evidence: medium. AD-19 says only "with whitespace normalized" (`ARCHITECTURE-SPINE.md:489`). The implemented rule (GitHub slug anchor, heading line included, next same-or-higher heading, trailing spaces dropped, blank runs collapsed, LF, fenced blocks skipped) lives only in the Story 3.1 spec. A `bmad-correct-course` pass should move it into `designs/README.md` or `01-project-structure/shared-domain.md` before Story 6.6 starts.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
+  summary: `blueprint_refs[].doc` accepts any non-empty string, so a plan can point outside the Blueprint or at `..` paths.
+  evidence: medium. `factory-plan.schema.json:118-121` gives `doc` only `{"type":"string","minLength":1}`; Story 6.6 will resolve those paths to read Blueprint sections. The fix is a design change: a pattern limited to `.ai-aftifacts/planning-artifacts/{intent,prds,architecture,design,holdouts}/**`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
+  summary: Setext headings (`Title` over `=====`) are not Blueprint sections in the implemented hash rule.
+  evidence: low. `blueprint_section.py` recognises ATX headings only, which is what the Story 3.1 spec fixed. A design statement on which heading forms count would settle it; today no Blueprint here uses setext.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
+  summary: A missing or corrupt shipped `factory-plan.schema.json` reaches the caller as `CF999`, not `CF610`.
+  evidence: low. `YamlPlanRepository.__init__` builds the bundle at construction; a broken install therefore fails at app start. The deploy and `install-check` paths own install integrity; a Story should decide whether the reader names the file.

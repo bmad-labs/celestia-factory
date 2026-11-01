@@ -36,7 +36,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF408 | `BUDGET_LIMIT` | The daily budget is at 90 % or more; no new Story starts today | `celestia run set claimed`, `can_claim` |
 | refused | CF409 | `PLAN_LIMIT` | The plan rate limit is at 90 % or more; wait for the reset | `celestia run set claimed`, `can_claim` |
 | refused | CF410 | `PAUSED` | The Factory is paused; finish your current step and wait | `celestia run set`, `celestia request` |
-| refused | CF411 | `UNKNOWN_STORY` | No Story with this Factory Story id is in `factory-plan.yaml` | `celestia run set`, `celestia request` |
+| refused | CF411 | `UNKNOWN_STORY` | No Story with this Factory Story id is in `factory-plan.yaml` | `celestia board status`, `celestia request`, the plan read |
 | failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer; call again with the same request id | `GitHubGhApi` |
 | failed | CF502 | `GITHUB_REJECTED` | GitHub refused the call; the message carries GitHub's reason | `GitHubGhApi` |
 | failed | CF503 | `PUSH_REJECTED` | The push was rejected; fetch, rebase and push again | `celestia push`, runner |
@@ -49,6 +49,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF607 | `TOOL_CHECK_FAILED` | A required tool is missing or too old; install it with the printed `brew install` line and run the check again | `celestia install-check`, installer |
 | refused | CF608 | `CONFIG_INVALID` | A setting has a wrong value, an unknown key, or a missing Profile or Term Set file; the message names the file and key; fix it by a PR and start again | `start`, deploy |
 | refused | CF609 | `STAGING_CONFLICT` | `main` does not merge into `staging` without a conflict; the message names the files; merge `main` into `staging` by hand, push `staging`, and start again | `start` |
+| refused | CF610 | `PLAN_INVALID` | `factory-plan.yaml` breaks a rule: a duplicate Story or work-unit id, a `depends_on` that names no Story, a dependency cycle, a Story the plan lists before its dependency, a Story whose id or unit does not match its flow, an ambiguous spec file, or a schema violation; the message names the Story id, the cycle, or the JSON path; fix the plan in a Plan PR and read it again | runner plan read, `SyncBoardCommand` |
 | failed | CF999 | `UNKNOWN` | Unexpected error; the runner log has the detail | any unhandled error |
 
 ## Status mapping

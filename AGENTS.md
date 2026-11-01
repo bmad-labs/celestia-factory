@@ -21,7 +21,7 @@ Celestia Factory: an AI software factory that turns a BMAD-METHOD Blueprint into
 
 ## Running and verifying
 
-- Test: `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 pytest` from the repo root. Config in `pyproject.toml`; Python 3.14 from `.python-version`.
+- Test: `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` from the repo root. Config in `pyproject.toml`; Python 3.14 from `.python-version`.
 - Installer test: `node --test "installer/**/test_*.mjs"` from the repo root.
 - Format and lint: `uv run --no-project --with ruff==0.17.3 ruff format --check`, then `uv run --no-project --with ruff==0.17.3 ruff check`.
 - Apps run as `uv run --no-project runtime/celestia/apps/<app>.py` with PEP 723 inline dependencies. Example: `uv run --no-project runtime/celestia/apps/cli_app.py install-check`.
@@ -255,7 +255,7 @@ Run these after any implementation or bug fix, in this order:
 
 1. `uv run --no-project --with ruff==0.17.3 ruff format --check`
 2. `uv run --no-project --with ruff==0.17.3 ruff check`
-3. `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 pytest`
+3. `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest`
 4. `node --test "installer/**/test_*.mjs"`
 
 ## 10. Smell Check
