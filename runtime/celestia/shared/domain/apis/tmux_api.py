@@ -26,6 +26,10 @@ class TmuxApi(Protocol):
         """Every window of the `factory` session; `[]` when the session does not run."""
         ...
 
+    def end_session(self) -> bool:
+        """Close the `factory` session and its server; False when they are already gone."""
+        ...
+
     def kill_window(self, window_id: str) -> bool:
         """Close the window; False when it is already gone, so a caller can tell a closed tab from a failure."""
         ...

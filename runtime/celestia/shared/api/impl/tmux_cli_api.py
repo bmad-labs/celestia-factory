@@ -55,6 +55,16 @@ class TmuxCliApi:
             raise FactoryError(ErrorCode.UNKNOWN, f"tmux new-window printed {printed!r}, not '{format_}'")
         return TmuxWindow(fields[0], int(fields[1]))
 
+    def end_session(self) -> bool:
+        """Close the whole `factory` session; a server that is already gone answers False."""
+        ended = self._tmux("kill-session", "-t", SESSION)
+        if ended.returncode == 0:
+            return True
+        reason = ended.stderr.strip()
+        if any(answer in reason.lower() for answer in NO_WINDOW_ANSWERS):
+            return False
+        raise FactoryError(ErrorCode.UNKNOWN, f"tmux kill-session failed: {reason or ended.returncode}")
+
     def kill_window(self, window_id: str) -> bool:
         """Close one window; a window that is already gone answers False instead of raising."""
         killed = self._tmux("kill-window", "-t", window_id)

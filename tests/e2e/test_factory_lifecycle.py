@@ -109,7 +109,8 @@ def test_should_end_every_session_and_boot_the_job_out_when_the_cli_stops(factor
         ended = [record for record in target.records(agent_id) if record["kind"] == "session.ended"]
         assert [(record["end_reason"], record["final_save"]) for record in ended] == [("stop", True)]
     # The panes are closed; only the runner's log window is left.
-    assert target.windows() == ["runner-log"]
+    # The base log window goes with the session: a stop leaves no tmux server behind.
+    assert target.windows() == []
     # The CLI unloaded the launchd job after the shutdown, under its own label.
     assert target.launchd_calls()[0] == f"launchctl bootout gui/{os.getuid()}/dev.celestia.acme-shop.runner"
     # The stop is finished in the runner state the CLI read before it booted the job out.
