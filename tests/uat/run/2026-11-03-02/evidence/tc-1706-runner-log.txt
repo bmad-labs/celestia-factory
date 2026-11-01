@@ -1,0 +1,15 @@
+2026-11-01 11:56:29,409 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: architect: restarts at its next safe point (runtime-update)
+2026-11-01 11:56:29,490 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: review-lead: restarts at its next safe point (runtime-update)
+2026-11-01 11:56:29,571 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: operations-director: restarts at its next safe point (runtime-update)
+2026-11-01 11:56:29,655 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: delivery-manager: restarts at its next safe point (runtime-update)
+2026-11-01 11:56:29,737 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: po: restarts at its next safe point (runtime-update)
+2026-11-01 12:04:47,899 WARNING celestia.modules.sessions.usecases.restart_on_signal_usecase: po: the restart notice did not reach the session: agents/po/inbox.jsonl: request id runner:notice:restart:c4a2adc1-5ce8-401c-8f73-ff950f7ccd9f was used with different input; use a new request id
+2026-11-01 12:04:47,899 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: po: restarts at its next safe point (runtime-update)
+2026-11-01 12:04:47,902 WARNING celestia.modules.sessions.usecases.restart_on_signal_usecase: operations-director: the restart notice did not reach the session: agents/operations-director/inbox.jsonl: request id runner:notice:restart:aa725d70-3797-41f6-a7cd-fbea560398de was used with different input; use a new request id
+2026-11-01 12:04:47,902 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: operations-director: restarts at its next safe point (runtime-update)
+2026-11-01 12:04:47,904 WARNING celestia.modules.sessions.usecases.restart_on_signal_usecase: architect: the restart notice did not reach the session: agents/architect/inbox.jsonl: request id runner:notice:restart:36272722-0ee8-409c-9624-193720864723 was used with different input; use a new request id
+2026-11-01 12:04:47,904 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: architect: restarts at its next safe point (runtime-update)
+2026-11-01 12:04:47,907 WARNING celestia.modules.sessions.usecases.restart_on_signal_usecase: delivery-manager: the restart notice did not reach the session: agents/delivery-manager/inbox.jsonl: request id runner:notice:restart:0bac30d4-54a8-4885-b847-2e310ecb1743 was used with different input; use a new request id
+2026-11-01 12:04:47,907 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: delivery-manager: restarts at its next safe point (runtime-update)
+2026-11-01 12:04:47,909 WARNING celestia.modules.sessions.usecases.restart_on_signal_usecase: review-lead: the restart notice did not reach the session: agents/review-lead/inbox.jsonl: request id runner:notice:restart:bc850b79-d858-46b7-a2e4-c6d3f566c298 was used with different input; use a new request id
+2026-11-01 12:04:47,909 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: review-lead: restarts at its next safe point (runtime-update)

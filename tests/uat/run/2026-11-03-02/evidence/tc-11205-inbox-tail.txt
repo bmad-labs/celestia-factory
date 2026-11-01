@@ -1,0 +1,2 @@
+{"id":"01a1972c-f0c6-7242-94af-5a3037a97ce0","time":"2026-11-01T12:54:27.270Z","agent":"delivery-manager","kind":"inbox.item","request_id":"delivery-manager:channel-item:01a1972c-f0c4-704a-bfbc-a5a917e11a8c:po","to":"po","item":"message","ref":"01a1972c-f0c4-704a-bfbc-a5a917e11a8c","summary":"New message in general from delivery-manager: wake"}
+{"id":"01a1972d-027f-7003-b612-b897263d77af","time":"2026-11-01T12:54:31.807Z","agent":"po","kind":"inbox.acked","request_id":"po:inbox-ack:01a1972c-f0c6-7242-94af-5a3037a97ce0:1","items":["01a1972c-f0c6-7242-94af-5a3037a97ce0"]}

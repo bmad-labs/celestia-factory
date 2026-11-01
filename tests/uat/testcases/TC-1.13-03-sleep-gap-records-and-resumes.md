@@ -5,12 +5,15 @@ running, the next tick sees the wall clock ahead of the monotonic clock, writes 
 record with the interval, and the refresh entry of the same tick records and resumes every session
 that died. Every Factory clock then skips that interval through `AwakeDuration`.
 
-**Status**: BLOCKED. The agent cannot suspend the Mac: `pmset sleepnow` needs the User's administrator
-rights and suspends the whole machine, including the session running this case. The User runs this
-case with `pmset sleepnow` (or a closed lid) while the Factory works.
+**Status**: BLOCKED (2026-11-03, `tests/uat/run/2026-11-03-02`, on the macOS 15 VM `factory-lab`). The
+guest refuses sleep. `sudo pmset sleepnow` answers `Unable to sleep system: error 0xe00002e2` from an SSH
+shell and from the guest's own console shell, with the runner's `caffeinate` stopped first.
+`tart suspend factory-lab` followed by `tart run` did not restore memory: the guest came back after a cold
+boot (`uptime` 13 s), so the runner process did not survive and wrote no `runner.sleep` record. A Mac that
+can suspend with the runner alive is needed.
 
-**Host / environment**: the User's own Mac with a real Factory start: the User's product repo, GitHub
-App and keychain, at least the PO session live, and the runner under launchd.
+**Host / environment**: a Mac with a real Factory start: the product repo, the GitHub App and keychain, at
+least the PO session live, and the runner under launchd.
 
 ## Preconditions
 

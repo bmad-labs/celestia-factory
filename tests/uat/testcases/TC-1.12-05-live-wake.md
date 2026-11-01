@@ -51,7 +51,7 @@ tmux -L celestia send-keys -t "factory:Domain Keeper" Enter
 **And** the Agent ran `celestia inbox` — verify: `tmux -L celestia capture-pane -p -S -300 -t "factory:Nahida" | grep -c 'Bash(celestia inbox)'` prints at least `1`  
 **And** the item is acked — verify: `grep -c '"kind":"inbox.acked"' "$FACTORY_HOME/gate/state/.factory/agents/po/inbox.jsonl"` prints `1`  
 **And** the Agent went `busy` during the wake — verify: `python3 -c 'import json,sys; print([(s["agent_id"], s["status"]) for s in json.load(open(sys.argv[1]))["sessions"]])' "$FACTORY_HOME/registry/sessions.json"` shows `('po', 'busy')` while it works  
-**And** the same wake id appears on at most one rung — verify: `sort -u "$FACTORY_HOME/registry/doorbell/po.bell" 2>/dev/null | wc -l` prints `0` or `1`  
+**And** the new wake id appears once on one rung — verify: the bell file is an append log, so read the new id from the pane and count its lines: `ID=$(grep -o 'factory-wake id=[^]]*' "$RUN_DIR/evidence/tc-11205-po-pane.txt" | tail -1); grep -c "$ID" "$FACTORY_HOME/registry/doorbell/po.bell" 2>/dev/null` prints `0` (the socket rung, no file bell) or `1`  
 
 **Cleanup**:
 - Let the Agent finish its turn; nothing to reset.
@@ -89,3 +89,11 @@ Three corrections to this case, from the run:
 
 Evidence: `evidence/tc-11205-post.json`, `evidence/tc-11205-wake.txt`, `evidence/tc-11205-po-pane.txt`,
 `evidence/sessions-before-stop.json`.
+
+## Observed again (2026-11-03, `tests/uat/run/2026-11-03-02`, macOS 15 VM)
+
+PASS. The Delivery Manager's pane ran `celestia channel post` and the PO gained one wake line (`1` → `2`),
+ran `Bash(celestia inbox)` twice, and wrote one `inbox.acked`. The registry read `('po', 'busy')` while
+it worked, and `po.bell` did not grow (`2` lines before and after): the socket rung landed first. The
+bell file keeps one line per wake, so the old `sort -u` check counted every wake of the day; the check
+now counts the new id only.

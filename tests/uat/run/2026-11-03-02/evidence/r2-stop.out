@@ -1,0 +1,1 @@
+The Factory is still stopping after 205 s, so its launchd job stays loaded; run `celestia status` and `celestia stop` again

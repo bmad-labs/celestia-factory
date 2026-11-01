@@ -4,11 +4,13 @@ Proves Story 2.5 end to end on a live Factory session: Claude Code's `/compact` 
 a real compaction, the `PreCompact` hook reports `trigger: manual`, the `SessionStart` report comes with
 source `compact`, and the Agent follows the restore message by reading its checkpoint and recent Diary.
 
-**Status**: BLOCKED (2026-11-01). The agent cannot run it: it needs a Factory-launched Claude Code 2.1.308
-session, which needs `celestia start` with the User's GitHub App, keychain and product repo, and spends the
-User's provider budget. The User runs it.
+**Status**: FAIL (2026-11-03, `tests/uat/run/2026-11-03-02`, on the macOS 15 VM `factory-lab`). The
+context trigger and the restore half work; step 2 does not. The runner's socket line starts no compaction,
+and its 30 s fallback types the focus note into the prompt without submitting it, so the text stays a
+draft and the runner opens `compaction:po`. A manual `/compact` typed into the tab does compact, and the
+restore message then arrives.
 
-**Host / environment**: the User's real Factory home and product repo. No scratch home: the point is a real
+**Host / environment**: a real Factory home and product repo with live sessions. The point is a real
 `claude` process, its real compaction and its real hooks.
 
 ## Preconditions
@@ -35,7 +37,25 @@ User's provider budget. The User runs it.
 
 **Cleanup**: none; the Factory goes on with the compacted session.
 
-## Why BLOCKED
+## Observed (2026-11-03, `tests/uat/run/2026-11-03-02`)
+
+FAIL. With `active_compact_at` lowered to `0.02` for the PO Profile, the doorbell rang at 12:21:53 for
+`2.63 %` of the window and the Agent saved checkpoint `01a1970f-4502-703b-a721-785bdf333c39`. Step 2
+then stalled:
+
+- `meter/<session>.state.json` stayed at `phase: compact-sent`, and
+  `grep /compact` in the pane shows the focus note sitting in the prompt, unsubmitted.
+- `registry/health.json` gained `compaction:po — po started no compaction within 30 s of the typed focus
+  note` at 12:26:58, and `registry/sessions.json` kept `compactions: 0`.
+- A manual `/compact` typed into the tab did compact: `compactions: 1`, and the restore message arrived:
+  `[factory-wake id=w-2] This session was just compacted. Restore your state: read checkpoint 01a1970f…`.
+  The Agent read the checkpoint and said it was back where it was.
+- The same stall repeated on the next round (12:54:49) for the new session, so it is not a one-off.
+
+The typed line is long and wraps over three lines; tmux sends it as one literal paste and the Enter in
+the same call does not submit it. That is the defect this case found.
+
+## Why it was BLOCKED before
 
 - The control the case needs is a real `/compact` and a real `SessionStart` source `compact`, which only a
   live Claude Code process produces. The runner's part is proven by TC-2.5-01 to TC-2.5-09.
