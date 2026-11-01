@@ -1,0 +1,465 @@
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from celestia.shared.api.impl.github_gh_api import GitHubGhApi
+from celestia.shared.domain.types.app_identity import AppIdentity
+from celestia.shared.domain.types.github_objects import NewIssue, NewPullRequest
+from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+REPO = GitHubRepo("acme", "shop")
+CONFIG_DIR = Path("/home/.celestia/acme-shop/gh")
+PR_URL = "https://github.com/acme/shop/pull/42"
+ISSUE_URL = "https://github.com/acme/shop/issues/60"
+COMMENT_URL = "https://github.com/acme/shop/issues/60#issuecomment-1003"
+
+
+class FakeRun:
+    """Answers each call with the next (returncode, stdout, stderr) and records argv and options."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.calls = []
+
+    @property
+    def argvs(self):
+        return [argv for argv, _ in self.calls]
+
+    def __call__(self, argv, **options):
+        self.calls.append((list(argv), options))
+        answer = self.answers.pop(0) if self.answers else (0, "", "")
+        if isinstance(answer, BaseException):
+            raise answer
+        return subprocess.CompletedProcess(argv, *answer)
+
+
+class FakeToken:
+    def __init__(self):
+        self.minted = 1
+        self.renewals = 0
+
+    def current(self):
+        return f"token{self.minted}"
+
+    def renew(self):
+        self.renewals += 1
+        self.minted += 1
+        return f"token{self.minted}"
+
+    def identity(self):
+        return AppIdentity("celestia-factory", 4242)
+
+
+class FakeClock:
+    """Monotonic time the test moves; every sleep is recorded, so the pace is visible."""
+
+    def __init__(self):
+        self.now = 0.0
+        self.slept = []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+def _target(mock_run, token=None, clock=None):
+    token = token or FakeToken()
+    clock = clock or FakeClock()
+    return GitHubGhApi(
+        REPO,
+        CONFIG_DIR,
+        token,
+        token.renew,
+        mock_run,
+        environment={"PATH": "/usr/bin", "GH_TOKEN": "the-users-own", "GH_HOST": "ghe.example"},
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+    )
+
+
+def test_should_pass_the_token_the_factory_config_and_no_prompt_when_gh_runs():
+    # Arrange
+    mock_run = FakeRun((0, PR_URL, ""))
+    target = _target(mock_run)
+
+    # Act
+    target.create_label("factory:story")
+
+    # Assert
+    [(_, options)] = mock_run.calls
+    assert options["env"]["GH_TOKEN"] == "token1"
+    assert options["env"]["GH_CONFIG_DIR"] == str(CONFIG_DIR)
+    assert options["env"]["GH_PROMPT_DISABLED"] == "1"
+    assert options["env"]["GH_NO_UPDATE_NOTIFIER"] == "1"
+    assert options["env"]["NO_COLOR"] == "1"
+    assert options["env"]["PATH"] == "/usr/bin"
+    assert "GH_HOST" not in options["env"]
+    assert options["timeout"] == 30
+    assert all("token1" not in argument for argument in mock_run.argvs[0])
+
+
+def test_should_name_the_repo_on_a_high_level_command_and_never_on_gh_api_when_both_run():
+    # Arrange
+    mock_run = FakeRun((0, PR_URL, ""), (0, json.dumps({"id": 1009, "html_url": PR_URL}), ""))
+    target = _target(mock_run)
+
+    # Act
+    target.create_label("factory:story")
+    target.comment(42, "body", in_reply_to=1001)
+
+    # Assert
+    assert mock_run.argvs[0][-2:] == ["--repo", "acme/shop"]
+    assert "--repo" not in mock_run.argvs[1]
+    assert mock_run.argvs[1][:3] == ["gh", "api", "repos/acme/shop/pulls/42/comments/1001/replies"]
+
+
+def test_should_send_the_body_on_stdin_when_an_agent_write_runs():
+    # Arrange
+    mock_run = FakeRun((0, PR_URL, ""))
+    target = _target(mock_run)
+
+    # Act
+    target.open_pr(NewPullRequest("plan/epic-2", "staging", "Plan", "**[Nahida · PO]**\n\ntext"))
+
+    # Assert
+    [(argv, options)] = mock_run.calls
+    assert "--body-file" in argv and argv[argv.index("--body-file") + 1] == "-"
+    assert options["input"] == "**[Nahida · PO]**\n\ntext"
+    assert argv[:2] == ["gh", "pr"]
+
+
+def test_should_read_the_open_pull_request_of_the_branch_when_the_lookup_finds_one():
+    # Arrange
+    answer = json.dumps([{"number": 42, "url": PR_URL}])
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    found = target.find_pr("plan/epic-2")
+
+    # Assert
+    assert (found.number, found.url) == (42, PR_URL)
+
+
+def test_should_answer_no_pull_request_when_the_branch_has_none_open():
+    # Arrange
+    target = _target(FakeRun((0, "[]", "")))
+
+    # Act
+    found = target.find_pr("plan/epic-2")
+
+    # Assert
+    assert found is None
+
+
+def test_should_read_the_number_from_the_url_when_a_pull_request_is_created():
+    # Arrange
+    target = _target(FakeRun((0, f"{PR_URL}\n", "")))
+
+    # Act
+    opened = target.open_pr(NewPullRequest("plan/epic-2", "staging", "Plan", "body"))
+
+    # Assert
+    assert (opened.number, opened.url) == (42, PR_URL)
+
+
+def test_should_read_the_comment_id_from_the_url_when_an_issue_comment_is_posted():
+    # Arrange
+    mock_run = FakeRun((0, f"{COMMENT_URL}\n", ""))
+    target = _target(mock_run)
+
+    # Act
+    comment = target.comment(60, "**[Nahida · PO]**\n\ntext")
+
+    # Assert
+    assert (comment.id, comment.url) == (1003, COMMENT_URL)
+    assert mock_run.argvs[0][:4] == ["gh", "issue", "comment", "60"]
+
+
+def test_should_post_a_json_body_when_a_review_thread_reply_runs():
+    # Arrange
+    answer = json.dumps({"id": 1009, "html_url": PR_URL})
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    comment = target.comment(42, "a reply", in_reply_to=1001)
+
+    # Assert
+    assert (comment.id, comment.url) == (1009, PR_URL)
+    [(argv, options)] = mock_run.calls
+    assert argv[:2] == ["gh", "api"]
+    assert argv[argv.index("--method") + 1] == "POST"
+    assert argv[argv.index("--input") + 1] == "-"
+    assert json.loads(options["input"]) == {"body": "a reply"}
+
+
+def test_should_find_an_issue_comment_by_its_key_when_the_lookup_reads_the_comments():
+    # Arrange
+    answer = json.dumps(
+        {
+            "comments": [
+                {"author": {"login": "x"}, "body": "other", "url": COMMENT_URL},
+                {"body": "key=issue:po:abc", "url": COMMENT_URL},
+            ]
+        }
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    found = target.find_comment(60, "issue:po:abc", review_thread=False)
+
+    # Assert
+    assert (found.id, found.url) == (1003, COMMENT_URL)
+    assert mock_run.argvs[0][:5] == ["gh", "issue", "view", "60", "--json"]
+
+
+def test_should_read_every_page_when_the_review_comments_are_looked_up():
+    # Arrange
+    first = json.dumps([{"id": 1001, "body": "key=other", "html_url": PR_URL}])
+    second = json.dumps([{"id": 1009, "body": "key=comment:pr-42:abc", "html_url": PR_URL}])
+    mock_run = FakeRun((0, first + second, ""))
+    target = _target(mock_run)
+
+    # Act
+    found = target.find_comment(42, "comment:pr-42:abc", review_thread=True)
+
+    # Assert
+    assert (found.id, found.url) == (1009, PR_URL)
+    assert mock_run.argvs[0][-1] == "--paginate"
+
+
+def test_should_find_the_issue_whose_body_carries_the_key_when_the_app_opened_it():
+    # Arrange
+    answer = json.dumps(
+        [
+            {"number": 59, "url": ISSUE_URL, "body": "no key"},
+            {"number": 60, "url": ISSUE_URL, "body": "text\n\n<!-- key=issue:po:abc -->"},
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    found = target.find_issue("issue:po:abc")
+
+    # Assert
+    assert (found.number, found.url) == (60, ISSUE_URL)
+    argv = mock_run.argvs[0]
+    assert argv[:2] == ["gh", "issue"]
+    assert argv[argv.index("--app") + 1] == "celestia-factory"
+    assert argv[argv.index("--limit") + 1] == "50"
+
+
+def test_should_pass_each_label_and_the_user_when_an_issue_is_created_with_both():
+    # Arrange
+    mock_run = FakeRun((0, f"{ISSUE_URL}\n", ""))
+    target = _target(mock_run)
+
+    # Act
+    issue = target.open_issue(
+        NewIssue("Ready to try", "body", labels=("factory:release", "factory:story"), assignee="octocat")
+    )
+
+    # Assert
+    assert (issue.number, issue.url) == (60, ISSUE_URL)
+    argv = mock_run.argvs[0]
+    assert [argv[index + 1] for index, value in enumerate(argv) if value == "--label"] == [
+        "factory:release",
+        "factory:story",
+    ]
+    assert argv[argv.index("--assignee") + 1] == "octocat"
+
+
+def test_should_force_the_label_and_name_the_repo_when_a_label_is_created():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.create_label("factory:escalation")
+
+    # Assert
+    assert mock_run.argvs[0] == [
+        "gh",
+        "label",
+        "create",
+        "factory:escalation",
+        "--force",
+        "--repo",
+        "acme/shop",
+    ]
+
+
+@pytest.mark.parametrize("answer", [(4, "", "gh: not logged in"), (1, "", "HTTP 401: Bad credentials")])
+def test_should_renew_the_token_and_run_again_when_gh_refuses_it(answer):
+    # Arrange
+    mock_run = FakeRun(answer, (0, PR_URL, ""))
+    token = FakeToken()
+    target = _target(mock_run, token)
+
+    # Act
+    target.create_label("factory:story")
+
+    # Assert
+    assert token.renewals == 1
+    assert [options["env"]["GH_TOKEN"] for _, options in mock_run.calls] == ["token1", "token2"]
+
+
+def test_should_answer_cf502_when_the_renewed_token_is_refused_too():
+    # Arrange
+    mock_run = FakeRun((1, "", "HTTP 401: Bad credentials"), (1, "", "HTTP 401: Bad credentials"))
+    token = FakeToken()
+    target = _target(mock_run, token)
+
+    # Act
+    act = lambda: target.create_label("factory:story")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
+    assert token.renewals == 1
+
+
+def test_should_wait_the_retry_after_and_run_again_when_github_answers_a_rate_limit():
+    # Arrange
+    clock = FakeClock()
+    mock_run = FakeRun((1, "", "HTTP 403: API rate limit exceeded retry-after: 3"), (0, PR_URL, ""))
+    target = _target(mock_run, clock=clock)
+
+    # Act
+    target.create_label("factory:story")
+
+    # Assert
+    assert clock.slept == [3.0]
+    assert len(mock_run.calls) == 2
+
+
+def test_should_wait_at_most_sixty_seconds_when_the_rate_limit_names_more():
+    # Arrange
+    clock = FakeClock()
+    mock_run = FakeRun((1, "", "HTTP 403: rate limit retry-after: 600"), (0, PR_URL, ""))
+    target = _target(mock_run, clock=clock)
+
+    # Act
+    target.create_label("factory:story")
+
+    # Assert
+    assert clock.slept == [60.0]
+
+
+def test_should_answer_cf501_when_github_answers_the_rate_limit_again():
+    # Arrange
+    clock = FakeClock()
+    limit = (1, "", "HTTP 403: API rate limit exceeded")
+    target = _target(FakeRun(limit, limit), clock=clock)
+
+    # Act
+    act = lambda: target.create_label("factory:story")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_UNAVAILABLE
+
+
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        (
+            (1, "", "HTTP 403: Resource not accessible by integration"),
+            "Resource not accessible by integration",
+        ),
+        ((1, "", "HTTP 404: Not Found"), "Not Found"),
+        ((1, "", "HTTP 422: Validation Failed"), "Validation Failed"),
+    ],
+)
+def test_should_answer_cf502_with_the_github_message_when_github_refuses(answer, message):
+    # Arrange
+    target = _target(FakeRun(answer))
+
+    # Act
+    act = lambda: target.create_label("factory:story")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
+    assert message in raised.value.message
+
+
+def test_should_answer_cf501_when_github_reports_a_server_fault():
+    # Arrange
+    target = _target(FakeRun((1, "", "HTTP 502: Bad gateway")))
+
+    # Act
+    act = lambda: target.create_label("factory:story")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_UNAVAILABLE
+
+
+def test_should_answer_cf501_when_the_call_times_out():
+    # Arrange
+    target = _target(FakeRun(subprocess.TimeoutExpired("gh", 30)))
+
+    # Act
+    act = lambda: target.create_label("factory:story")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_UNAVAILABLE
+
+
+def test_should_answer_cf501_when_gh_is_not_installed():
+    # Arrange
+    target = _target(FakeRun(FileNotFoundError("gh")))
+
+    # Act
+    act = lambda: target.create_label("factory:story")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_UNAVAILABLE
+
+
+def test_should_keep_writes_one_second_apart_and_never_pace_a_lookup():
+    # Arrange
+    clock = FakeClock()
+    mock_run = FakeRun((0, "", ""), (0, "[]", ""), (0, "", ""))
+    target = _target(mock_run, clock=clock)
+
+    # Act
+    target.create_label("factory:story")
+    target.find_pr("plan/epic-2")
+    target.create_label("factory:release")
+
+    # Assert
+    assert clock.slept == [1.0]
+    assert len(mock_run.calls) == 3
+
+
+def test_should_not_wait_when_a_second_passed_since_the_last_write():
+    # Arrange
+    clock = FakeClock()
+    target = _target(FakeRun((0, "", ""), (0, "", "")), clock=clock)
+
+    # Act
+    target.create_label("factory:story")
+    clock.now += 5.0
+    target.create_label("factory:release")
+
+    # Assert
+    assert clock.slept == []

@@ -1,0 +1,117 @@
+import pytest
+
+from celestia.modules.github_writes.models.requests.post_comment_request import PostCommentRequest
+from celestia.modules.github_writes.usecases.fakes import COMMENT, FakeGitHub, FakeSessions
+from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.github_objects import Comment as CommentObject
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+PARAMS = {
+    "request_id": "delivery-manager:comment:42:1001",
+    "target": "pr",
+    "number": 42,
+    "text": "The Story has no audit criterion.",
+}
+
+
+def _target(github):
+    sessions = FakeSessions(
+        (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 4321, display_name="Domain Keeper"),)
+    )
+    return PostCommentUseCase(github, sessions)
+
+
+def _request(caller=DM, **changes):
+    return PostCommentRequest.from_params({**PARAMS, **changes}, caller)
+
+
+def test_should_comment_on_a_pr_with_the_header_and_the_marker_when_a_plain_comment_runs():
+    # Arrange
+    github = FakeGitHub()
+    target = _target(github)
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert (result.comment_id, result.url) == (COMMENT.id, COMMENT.url)
+    [(number, body, in_reply_to)] = github.commented
+    assert (number, in_reply_to) == (42, None)
+    assert body.startswith("**[Domain Keeper · Delivery Manager]**\n\nThe Story has no audit criterion.")
+    assert body.endswith("-->")
+    assert "key=comment:pr-42:" in body
+
+
+def test_should_look_the_key_up_in_the_issue_comments_when_no_review_thread_is_named():
+    # Arrange
+    github = FakeGitHub()
+    target = _target(github)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    [(kind, number, key, review_thread)] = github.lookups
+    assert (kind, number, review_thread) == ("comment", 42, False)
+    assert key.startswith("comment:pr-42:")
+
+
+def test_should_reply_in_the_review_thread_and_look_it_up_there_when_in_reply_to_is_set():
+    # Arrange
+    github = FakeGitHub()
+    target = _target(github)
+
+    # Act
+    target.execute(_request(in_reply_to=1001))
+
+    # Assert
+    [(_, _, _, review_thread)] = github.lookups
+    assert review_thread is True
+    [(_, _, in_reply_to)] = github.commented
+    assert in_reply_to == 1001
+
+
+def test_should_return_the_existing_comment_and_write_nothing_when_the_lookup_finds_it():
+    # Arrange
+    existing = CommentObject(1009, "https://github.com/acme/shop/pull/42#discussion_r1009")
+    github = FakeGitHub(existing_comment=existing)
+    target = _target(github)
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert (result.comment_id, result.url) == (1009, existing.url)
+    assert github.commented == []
+
+
+def test_should_refuse_cf101_when_a_review_thread_reply_names_an_issue():
+    # Arrange
+    target = PostCommentRequest
+
+    # Act
+    act = lambda: target.from_params({**PARAMS, "target": "issue", "in_reply_to": 1001}, DM)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "in_reply_to" in raised.value.message
+
+
+def test_should_refuse_cf207_when_the_caller_is_outside_every_factory_session():
+    # Arrange
+    target = PostCommentRequest
+
+    # Act
+    act = lambda: target.from_params(PARAMS, Caller())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY

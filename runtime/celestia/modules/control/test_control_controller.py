@@ -26,6 +26,7 @@ from celestia.modules.control.usecases.set_hold_usecase import SetHoldUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
 from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUseCase
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
+from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops
 from celestia.shared.domain.types.caller import Caller
@@ -56,6 +57,7 @@ def controller(config):
             FakeGit(),
             FakePermissions(),
             FakeAppToken(),
+            FakeGitHub(),
             "https://github.com/acme/shop.git",
             FactoryHome(Path("/home")),
             health,

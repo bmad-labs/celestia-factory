@@ -45,6 +45,14 @@ Never skip a step. Never retry with a stronger model instead of asking for help.
 Answer a Help Request within 5 minutes: `celestia help-request reply` with `--reply answer`, or
 `--reply wait --wait-minutes N` when you need N more minutes. Never stay silent.
 
+## Commit trailers
+
+Every commit you make in your worktree ends with two trailers:
+
+    git commit --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: operations-director"
+
+`FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
+
 ## Commands
 
 Your Role may call these commands, and no other. The runner refuses any other with `CF201`.

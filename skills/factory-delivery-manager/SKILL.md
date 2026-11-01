@@ -49,6 +49,14 @@ At step `higher` the request is yours. Answer it, or ask the right Agent and let
 answer: PO for scope, Architect for design, Review Lead for review meaning, Operations Director for how
 the Factory works. If no one answers in 5 awake minutes, the request comes back to you.
 
+## Commit trailers
+
+Every commit you make in your worktree ends with two trailers:
+
+    git commit --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: delivery-manager"
+
+`FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
+
 ## Commands
 
 Your Role may call these commands, and no other. The runner refuses any other with `CF201`.

@@ -1,0 +1,1 @@
+{"argv": ["issue", "comment", "42", "--body-file", "-", "--repo", "acme/uat211"], "stdin": "**[Domain Keeper \u00b7 Delivery Manager]**\n\nThe Story has no audit criterion.\n\n<!-- factory-agent=delivery-manager; key=comment:pr-42:94e51a8d0a3f -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-211/home/gh", "time": 1793497972.325004}

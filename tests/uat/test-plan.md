@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.10) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.11) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -63,6 +63,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 2.9 (the `PostToolUse` report, Term Set and Lab mapping, `contacts set`, Role skills) | YES: the real `celestia-hook post-tool-use`, the real runner on a scratch home whose config loads, shells registered as `delivery-manager`, `lab-1-dev` and `po`, the real `celestia contacts set` and `celestia status` | YES: the DM files read back, `registry/health.json`, the status data, the contacts document and its archive, the renderer's exit code | PASS 2026-11-01 (2.9) |
 | 2.10 (the five fields, start steps, reply, wait, the 5-minute clock, move-up, `higher`, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, one registered shell per Agent, a seeded `lab-1-general` Channel, old requests and a logged `runner.sleep`, and the real `loop` timer | YES: the response objects, `help/requests.jsonl` read back, the inbox files, the runner log's wake lines, the renderer's exit code | PASS 2026-11-01 (2.10) |
 | 2.10 (a live DM routing to the Architect) | NO: needs Factory-launched Claude Code sessions, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
+| 2.11 (`push`, `pr open`, `comment`, `issue open`, `gh` answers, pace, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH` (a stateful local GitHub), a stand-in App token, a local bare `origin`, and one registered shell per Agent | YES: the response objects and exit codes, origin's refs and the worktree HEAD, the `gh` log (argv, stdin, token, config folder, times), the Role skill files | PASS 2026-11-01 (2.11) |
+| 2.11 (the three labels on a real start) | NO: `control.start` needs the User's GitHub App, keychain, product repo, launchd and tmux | YES | BLOCKED, the User runs it |
 | 2.9 (a real Agent's `SendMessage`) | NO: needs a Factory-launched Claude Code session, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
@@ -220,6 +222,15 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.10-07 | Step `higher` is the DM's; routing Agents answer; silence bounces it back | Critical | PASS | `TC-2.10-07-higher-step-and-routing.md` |
 | TC-2.10-08 | Every Role skill says when to ask; the generated block is clean | High | PASS | `TC-2.10-08-role-skills-say-when-to-ask.md` |
 | TC-2.10-09 | A live DM routes a `higher` request to the Architect | Critical | BLOCKED | `TC-2.10-09-live-dm-routes-to-architect.md` |
+| TC-2.11-01 | `celestia push` pushes the caller's own branch from its own worktree | Critical | PASS | `TC-2.11-01-push-own-branch.md` |
+| TC-2.11-02 | `celestia pr open` writes through `gh` with the App token and the base of its kind | Critical | PASS | `TC-2.11-02-pr-open-through-gh.md` |
+| TC-2.11-03 | `celestia comment` posts once, replies in a review thread, and repeats safely | Critical | PASS | `TC-2.11-03-comment-through-gh.md` |
+| TC-2.11-04 | `celestia issue open` writes the issue, its label and the User as assignee | Critical | PASS | `TC-2.11-04-issue-open-through-gh.md` |
+| TC-2.11-05 | A refused token renews, a rate limit waits, a refusal is `CF502`, a timeout is `CF501` | Critical | PASS | `TC-2.11-05-gh-answer-handling.md` |
+| TC-2.11-06 | Writes go one at a time, at most one per second, under each Agent's own name | Critical | PASS | `TC-2.11-06-writes-one-per-second.md` |
+| TC-2.11-07 | Every Role skill adds the two commit trailers and no `Co-authored-by` | High | PASS | `TC-2.11-07-role-skills-commit-trailers.md` |
+| TC-2.11-08 | The Factory start creates the three labels | Critical | BLOCKED | `TC-2.11-08-labels-on-start.md` |
+| TC-2.11-09 | A rejected push is `CF503` | Critical | PASS | `TC-2.11-09-push-rejected.md` |
 
 ## 6. Test Data
 
@@ -317,5 +328,13 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   notes; the cases finish before that. The run's evidence lives in `tests/uat/run/2026-11-01-13/` with its
   `summary.md`.
 - The 2.10 cases use `/tmp/cfuat-210/home`, served by the runner straight from the checkout's `runtime/` with a missing config: the help paths need no config, so the socket still serves. `$RUN_DIR/seed.py` writes Lab 1's `general` Channel (only `celestia channel create` writes it for real), four old Help Requests and one `runner.sleep` interval, so the real `loop` timer shows the step clock in awake time without a six-minute wait and without suspending the Mac. Each Agent runs its own shell, registered by `write-session.py`, so the runner binds it by its process tree (AD-2); two Agents never share a pid. The run's evidence lives in `tests/uat/run/2026-11-01-14/` with its `summary.md`.
+- The 2.11 cases use `/tmp/cfuat-211/home` and a scratch copy of the checkout's `runtime/` whose
+  `AppTokenOnFirstUse` answers a stand-in token: no keychain and no network. `$RUN_DIR/fake-gh.py`, first on the
+  runner's `PATH`, is a stateful GitHub stand-in that logs argv, stdin, `GH_TOKEN`, `GH_CONFIG_DIR` and the
+  time of every call, so a case can prove what the runner sent, the retry order and the pace. Git is the real
+  `GitCliApi` against a local bare `origin`; `setup.py` lays the home, the origin and the Role worktrees out.
+  The timeout case reads the runner's answer with `rpc.py`, because the CLI's 30 s answer timeout and the 30 s
+  `gh` timeout are the same number. TC-2.11-08 needs a full `celestia start` and stays BLOCKED for the User.
+  The run's evidence lives in `tests/uat/run/2026-11-01-15/` with its `summary.md`.
 - `celestia status` is the User's command: an Agent's shell is refused with `CF201`, so the health message a
   lost direct message opens is read from the User's own shell, as TC-2.9-03 does.

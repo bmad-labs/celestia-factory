@@ -1,0 +1,7 @@
+factory-architect section=1 agent=1 role=1 ban=1 mentions=1
+factory-delivery-manager section=1 agent=1 role=1 ban=1 mentions=1
+factory-dev section=1 agent=1 role=1 ban=1 mentions=1
+factory-operations-director section=1 agent=1 role=1 ban=1 mentions=1
+factory-po section=1 agent=1 role=1 ban=1 mentions=1
+factory-review-lead section=1 agent=1 role=1 ban=1 mentions=1
+factory-validator section=1 agent=1 role=1 ban=1 mentions=1

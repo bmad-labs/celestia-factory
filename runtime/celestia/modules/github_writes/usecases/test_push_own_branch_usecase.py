@@ -1,0 +1,194 @@
+from pathlib import Path
+
+import pytest
+
+from celestia.modules.github_writes.models.requests.push_branch_request import PushBranchRequest
+from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
+from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit, token_refused
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.caller import Caller
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+DEV = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+
+
+class FakePushGit(FakeGit):
+    """`FakeGit` that keeps the worktree of every push, the one argument `celestia push` must get right."""
+
+    def __init__(self, **options):
+        super().__init__(**options)
+        self.worktrees = []
+
+    def push(self, worktree, branch, token):
+        self.worktrees.append(worktree)
+        super().push(worktree, branch, token)
+
+
+def _request(caller, branch):
+    return PushBranchRequest.from_params({"request_id": "po:push:1", "branch": branch}, caller)
+
+
+def _git(work, branch="plan/epic-2", refs=None):
+    """A git whose work clone holds the caller's worktree on `branch`, with HEAD at a commit."""
+    return FakePushGit(
+        repositories={work / "po"},
+        refs={"HEAD": "c9", f"refs/heads/{branch}": "c9"} if refs is None else refs,
+    )
+
+
+def test_should_push_head_to_the_own_branch_from_the_callers_worktree_when_the_branch_is_own(tmp_path):
+    # Arrange
+    git = _git(tmp_path)
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path)
+
+    # Act
+    result = target.execute(_request(PO, "plan/epic-2"))
+
+    # Assert
+    assert (result.branch, result.sha) == ("plan/epic-2", "c9")
+    assert git.calls == [("push", "plan/epic-2", "token1")]
+    assert git.worktrees == [tmp_path / "po"]
+
+
+def test_should_refuse_cf206_and_push_nothing_when_the_branch_is_another_roles(tmp_path):
+    # Arrange
+    git = _git(tmp_path)
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path)
+
+    # Act
+    act = lambda: target.execute(_request(PO, "retro/epic-1"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.BRANCH_NOT_OWN
+    assert git.calls == []
+
+
+def test_should_refuse_cf206_when_the_branch_is_not_in_the_callers_worktree(tmp_path):
+    # Arrange
+    git = _git(tmp_path, refs={"HEAD": "c9"})
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path)
+
+    # Act
+    act = lambda: target.execute(_request(PO, "plan/epic-2"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.BRANCH_NOT_OWN
+    assert "git switch -c plan/epic-2" in raised.value.message
+    assert git.calls == []
+
+
+def test_should_refuse_cf206_when_the_caller_has_no_worktree_of_its_own(tmp_path):
+    # Arrange
+    git = FakeGit()
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path)
+
+    # Act
+    act = lambda: target.execute(_request(PO, "plan/epic-2"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.BRANCH_NOT_OWN
+    assert git.calls == []
+
+
+def test_should_push_the_story_branch_of_its_own_story_when_a_dev_agent_pushes(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-1-2"
+    parked = tmp_path / "lab-1" / "story-1-5"
+    parked.mkdir(parents=True)
+    worktree.mkdir(parents=True)
+    git = FakePushGit(
+        repositories={worktree, parked},
+        refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"},
+    )
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path)
+
+    # Act
+    result = target.execute(_request(DEV, "story/1-2-login"))
+
+    # Assert
+    assert result.branch == "story/1-2-login"
+    assert git.calls == [("push", "story/1-2-login", "token1")]
+    assert git.worktrees == [worktree]
+
+
+def test_should_refuse_cf206_when_a_dev_agent_pushes_another_story_branch(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-1-2"
+    worktree.mkdir(parents=True)
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/1-20-login": "c9"})
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path)
+
+    # Act
+    act = lambda: target.execute(_request(DEV, "story/1-20-login"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.BRANCH_NOT_OWN
+    assert git.calls == []
+
+
+def test_should_let_cf503_through_when_github_rejects_the_push(tmp_path):
+    # Arrange
+    git = _git(tmp_path)
+    git.failures["push"] = [FactoryError(ErrorCode.PUSH_REJECTED, "git push: non-fast-forward")]
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path)
+
+    # Act
+    act = lambda: target.execute(_request(PO, "plan/epic-2"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PUSH_REJECTED
+
+
+def test_should_renew_the_token_and_push_again_when_github_refuses_it(tmp_path):
+    # Arrange
+    git = _git(tmp_path)
+    git.failures["push"] = [token_refused()]
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path)
+
+    # Act
+    result = target.execute(_request(PO, "plan/epic-2"))
+
+    # Assert
+    assert result.sha == "c9"
+    assert [call for call in git.calls if call[0] == "push"] == [
+        ("push", "plan/epic-2", "token1"),
+        ("push", "plan/epic-2", "token2"),
+    ]
+    assert git.worktrees == [tmp_path / "po", tmp_path / "po"]
+
+
+def test_should_refuse_cf207_when_the_caller_is_outside_every_factory_session():
+    # Arrange
+    target = PushBranchRequest
+
+    # Act
+    act = lambda: target.from_params({"request_id": "x", "branch": "plan/epic-2"}, Caller())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY
+
+
+def test_should_read_the_worktree_from_the_work_clone_when_a_shared_role_pushes(tmp_path):
+    # Arrange
+    git = _git(tmp_path)
+    target = PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path))
+
+    # Act
+    target.execute(_request(PO, "plan/epic-2"))
+
+    # Assert
+    assert git.worktrees == [tmp_path / "po"]

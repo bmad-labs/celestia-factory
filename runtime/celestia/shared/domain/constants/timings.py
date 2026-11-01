@@ -25,6 +25,10 @@ APP_TOKEN_RENEWAL_INTERVAL = timedelta(minutes=55)
 # A hung git or GitHub call is killed after this and counts as GitHub not answering (CF501).
 GIT_COMMAND_TIMEOUT = timedelta(seconds=120)
 GITHUB_CALL_TIMEOUT = timedelta(seconds=30)
+# GitHub writes go one at a time at most this often, to stay under the secondary rate limit (github.md).
+GITHUB_WRITE_INTERVAL = timedelta(seconds=1)
+# A rate-limited write waits at most this long inside one call, then the Agent retries with the same id.
+GITHUB_RATE_LIMIT_WAIT = timedelta(seconds=60)
 TRANSCRIPT_KEEP = timedelta(days=30)
 # `claude agents --json` takes about 0.19 s; a 5 s tick keeps a wake well inside the
 # 5-minute help clock.

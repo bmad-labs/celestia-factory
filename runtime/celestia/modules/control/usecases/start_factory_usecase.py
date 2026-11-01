@@ -18,9 +18,11 @@ from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.file_permissions_api import FilePermissionsApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_WORKTREE
+from celestia.shared.domain.constants.labels import FACTORY_LABELS
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import SHARED_ROLES, Role
 from celestia.shared.domain.repositories.blueprint_repository import BlueprintRepository
@@ -55,6 +57,7 @@ class StartFactoryUseCase:
         git: GitApi,
         permissions: FilePermissionsApi,
         app_token: AppTokenApi,
+        github: GitHubApi,
         origin_url: str,
         home: FactoryHome,
         health: HealthProblemRepository,
@@ -73,6 +76,7 @@ class StartFactoryUseCase:
         self._git = git
         self._permissions = permissions
         self._app_token = app_token
+        self._github = github
         self._origin_url = origin_url
         self._home = home
         self._health = health
@@ -96,6 +100,8 @@ class StartFactoryUseCase:
         self._stop.clear()
         # Every shared Agent joins `general` before the first session starts (Story 2.8).
         self._bus.execute(EnsureGeneralChannelCommand())
+        # The three labels exist before an Agent opens its first issue; a refusal is not a start refusal.
+        self._create_labels()
         running = self._launch_shared_agents(pin)
         self._hold_awake()
         headline = f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{warning}"
@@ -107,6 +113,14 @@ class StartFactoryUseCase:
             self._power.hold_awake(os.getpid())
         except FactoryError as error:
             logger.warning("the Mac is not held awake: %s", error.message)
+
+    def _create_labels(self) -> None:
+        """The three Factory labels (github.md); `--force` makes a repeat harmless and a failure is logged."""
+        for name in FACTORY_LABELS:
+            try:
+                self._github.create_label(name)
+            except FactoryError as error:
+                logger.warning("the label %s was not created: %s", name, error.message)
 
     def _check_blueprint(self, blueprint: Path) -> str:
         """Refuse on a missing required part; return the one warning for missing optional parts."""
