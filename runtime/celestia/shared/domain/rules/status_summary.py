@@ -48,13 +48,14 @@ def summarize(
     budget_share: float,
     guard: BudgetGuard,
     health_problems: int,
+    open_escalations: int = 0,
 ) -> str:
     """The whole answer, as three lines joined by a newline. `state` is `running`, `paused`, `stopping` or `stopped`."""
     return "\n".join(
         (
             _state_line(state, agents),
             _budget_line(budget_share, guard, health_problems),
-            _attention_line(blocked_names),
+            _attention_line(blocked_names, open_escalations),
         )
     )
 
@@ -88,10 +89,14 @@ def _problems(count: int) -> str:
     return "1 health problem" if count == 1 else f"{count} health problems"
 
 
-def _attention_line(blocked_names: Sequence[str]) -> str:
-    if not blocked_names:
-        return NO_QUESTION
-    return f"{_blocked_sentence(blocked_names)} {NO_QUESTION}"
+def _attention_line(blocked_names: Sequence[str], open_escalations: int) -> str:
+    parts = [_blocked_sentence(blocked_names)] if blocked_names else []
+    parts.append(_question_sentence(open_escalations) if open_escalations else NO_QUESTION)
+    return " ".join(parts)
+
+
+def _question_sentence(count: int) -> str:
+    return "1 question for you." if count == 1 else f"{count} questions for you."
 
 
 def _blocked_sentence(names: Sequence[str]) -> str:

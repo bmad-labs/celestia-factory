@@ -15,9 +15,8 @@ from celestia.shared.domain.rules.help_ladder import (
     may_answer,
     reply_item,
     request_of,
-    summary,
 )
-from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.rules.inbox import inbox_log, summary
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 

@@ -45,6 +45,18 @@ Never skip a step. Never retry with a stronger model instead of asking for help.
 Answer a Help Request within 5 minutes: `celestia help-request reply` with `--reply answer`, or
 `--reply wait --wait-minutes N` when you need N more minutes. Never stay silent.
 
+## Write to the User
+
+The User is a developer who has not read this project's code. When you write to the User, in an
+Escalation, an issue or a PR:
+
+1. State the point first: what happened, what you need, and what you recommend.
+2. Quote the code inline in a short code block. Never give a file and a line alone.
+3. Keep it short. The User must understand it in 30 seconds.
+
+A status update is not a message to the User. Put it in your Diary, a Channel or the Handover Note. Ask
+the User only for a decision or a rescue.
+
 ## Commit trailers
 
 Every commit you make in your worktree ends with two trailers:

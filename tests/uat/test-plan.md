@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.11) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.12) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -65,6 +65,7 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 2.10 (a live DM routing to the Architect) | NO: needs Factory-launched Claude Code sessions, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
 | 2.11 (`push`, `pr open`, `comment`, `issue open`, `gh` answers, pace, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH` (a stateful local GitHub), a stand-in App token, a local bare `origin`, and one registered shell per Agent | YES: the response objects and exit codes, origin's refs and the worktree HEAD, the `gh` log (argv, stdin, token, config folder, times), the Role skill files | PASS 2026-11-01 (2.11) |
 | 2.11 (the three labels on a real start) | NO: `control.start` needs the User's GitHub App, keychain, product repo, launchd and tmux | YES | BLOCKED, the User runs it |
+| 2.12 (open, close, refusals, deadline, guard day, status, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH`, a stand-in App token, a scratch gate repo whose state worktree ignores `.factory/`, a stand-in `claude` for the wake gate, one registered shell per Agent, and a live `sleep` registered as the DM | YES: the response objects and exit codes, the `gh` log (argv, stdin, token, config folder), `escalations.jsonl` and the inbox files read back, the bell file, `budget.json`, the status answer, the Role skill files | PASS 2026-11-01 (2.12) |
 | 2.9 (a real Agent's `SendMessage`) | NO: needs a Factory-launched Claude Code session, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
@@ -231,6 +232,13 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.11-07 | Every Role skill adds the two commit trailers and no `Co-authored-by` | High | PASS | `TC-2.11-07-role-skills-commit-trailers.md` |
 | TC-2.11-08 | The Factory start creates the three labels | Critical | BLOCKED | `TC-2.11-08-labels-on-start.md` |
 | TC-2.11-09 | A rejected push is `CF503` | Critical | PASS | `TC-2.11-09-push-rejected.md` |
+| TC-2.12-01 | `celestia escalation open` asks one question the User understands in 30 seconds | Critical | PASS | `TC-2.12-01-escalation-open-through-gh.md` |
+| TC-2.12-02 | Only the three Roles ask the User, and only from inside a session | Critical | PASS | `TC-2.12-02-roles-and-sessions-refused.md` |
+| TC-2.12-03 | Every Role skill states the writing rules, and the generated block is untouched | High | PASS | `TC-2.12-03-role-skills-writing-rules.md` |
+| TC-2.12-04 | The opener closes an answered Escalation, and no one else may | Critical | PASS | `TC-2.12-04-close-after-the-answer.md` |
+| TC-2.12-05 | A safe default is used when the deadline passes in awake time | Critical | PASS | `TC-2.12-05-deadline-default-in-awake-time.md` |
+| TC-2.12-06 | A guard day gives the DM one notice, and the DM asks the User once | Critical | PASS | `TC-2.12-06-budget-guard-dm-escalation.md` |
+| TC-2.12-07 | `celestia status` counts the question that waits for the User | High | PASS | `TC-2.12-07-status-counts-the-question.md` |
 
 ## 6. Test Data
 
@@ -338,3 +346,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   The run's evidence lives in `tests/uat/run/2026-11-01-15/` with its `summary.md`.
 - `celestia status` is the User's command: an Agent's shell is refused with `CF201`, so the health message a
   lost direct message opens is read from the User's own shell, as TC-2.9-03 does.
+- The 2.12 cases run the runner from a scratch copy of `runtime/` whose state worktree ignores `.factory/` in
+  git, so a seeded record survives the loop; a stand-in `claude` answers `--version` and `agents --json` from
+  the registry, so a wake rings the bell. The 2.12 run's evidence lives in `tests/uat/run/2026-11-01-16/` with
+  its `summary.md`.

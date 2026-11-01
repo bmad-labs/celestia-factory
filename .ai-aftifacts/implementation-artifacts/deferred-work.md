@@ -84,9 +84,6 @@
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
   summary: `control.json` `pause_reason` is not shown by `celestia status`, although `06-data-modeling/control.jsonc` calls it "plain words for status".
   evidence: low. The reasons that exist today are the default "User asked" (no information for the User) and the rate-limit reason, whose fact the budget guard already states as "Guard on: rate limited."; a full sentence would grow line one past the short-line reading.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
-  summary: `open_escalations` is always 0 and the summary always says "No question for you.".
-  evidence: low. No module writes `escalation.opened` yet; Story 2.12 owns the `help` module and the count. The record kind exists, but reading it now would be a reader for a feature with no writer. Story 2.12 replaces the zero with the open Escalation count.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-17-locked-runtime-deploy-and-profile-restart-limits.md`
   summary: A repeated runtime mismatch opens health problem `runtime`, not the `guard.alert` record Story 1.17's acceptance criterion names.
   evidence: medium for the design canon. `02-factory-records/P_ALERT.schema.json` closes `rule` to `protected-path`, `holdout-read`, `gh-write` and `not-factory-session`, and requires an `agent_id` (`^(po|architect|…)$`) and a `session_id` (UUID); a runner-side deploy alert has neither. A `bmad-correct-course` pass should add a `runtime-mismatch` rule and make the two ids optional for it, or add a `runner.alert` kind.

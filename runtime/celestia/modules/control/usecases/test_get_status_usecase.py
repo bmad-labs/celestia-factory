@@ -1,13 +1,20 @@
 from datetime import UTC, datetime
 
 from celestia.modules.control.models.requests.get_status_request import GetStatusRequest
-from celestia.modules.control.usecases.fakes import FakeHealth, FakeRegistry, FakeSnapshots
+from celestia.modules.control.usecases.fakes import (
+    FakeHealth,
+    FakeRecords,
+    FakeRegistry,
+    FakeSnapshots,
+)
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
 from celestia.modules.sessions.usecases.fakes import FakeStops
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import Shutdown
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.types.health_problem import HealthProblem
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
@@ -21,7 +28,7 @@ BUDGET_92 = {
 }
 
 
-def _target(sessions=(), documents=None, problems=(), shutdown=None):
+def _target(sessions=(), documents=None, problems=(), shutdown=None, records=None):
     health = FakeHealth()
     health.open = {problem.key: problem for problem in problems}
     return GetStatusUseCase(
@@ -29,6 +36,7 @@ def _target(sessions=(), documents=None, problems=(), shutdown=None):
         FakeStops(shutdown),
         FakeRegistry(sessions),
         FakeSnapshots(documents),
+        FakeRecords(records),
     )
 
 
@@ -189,3 +197,50 @@ def test_should_answer_each_agents_plain_state_when_the_status_is_read_as_data()
 
     # Assert
     assert [entry["state"] for entry in result.to_data()["agents"]] == ["working", "held"]
+
+
+def _escalation(request_id: str) -> Record:
+    fields = {
+        "issue": 57,
+        "escalation_kind": "rescue",
+        "question": "Should a locked account unlock by itself?",
+        "context": "PR 42 failed review 5 times.",
+        "options": ["Unlock", "Admin unlocks only"],
+        "recommendation": "Unlock",
+        "default": "Wait",
+        "default_safe": True,
+        "deadline": "2026-11-03T09:00:00Z",
+    }
+    return Record.create("delivery-manager", "escalation.opened", request_id, fields, NOW)
+
+
+def test_should_count_the_question_when_an_escalation_waits():
+    # Arrange
+    target = _target(records={ESCALATION_LOG: [_escalation("delivery-manager:escalation:1")]})
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert result.to_data()["open_escalations"] == 1
+    assert result.to_data()["summary"].endswith("1 question for you.")
+
+
+def test_should_count_no_question_when_the_escalation_was_answered():
+    # Arrange
+    opened = _escalation("delivery-manager:escalation:1")
+    answered = Record.create(
+        "delivery-manager",
+        "escalation.answered",
+        "delivery-manager:answer:1",
+        {"escalation_id": opened.id, "decision_id": "0199a6f0-0300-7000-8000-000000000300"},
+        NOW,
+    )
+    target = _target(records={ESCALATION_LOG: [opened, answered]})
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert result.to_data()["open_escalations"] == 0
+    assert result.to_data()["summary"].endswith("No question for you.")

@@ -1,0 +1,206 @@
+from datetime import UTC, datetime
+
+import pytest
+
+from celestia.modules.help.models.requests.open_escalation_request import OpenEscalationRequest
+from celestia.modules.help.usecases.fakes import (
+    ISSUE,
+    FakeConfig,
+    FakeGitHub,
+    FakeSessions,
+    repository,
+)
+from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
+from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+REPO = GitHubRepo("acme", "shop")
+DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+DEV = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+PARAMS = {
+    "request_id": "delivery-manager:escalation:1-2:rescue",
+    "escalation_kind": "rescue",
+    "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
+    "context": "PR 42 failed review 5 times:\n```py\nif attempts >= 5: lock_until = now + delta\n```",
+    "options": ["Unlock after 15 minutes", "Admin unlocks only"],
+    "recommendation": "Unlock after 15 minutes",
+    "default": "Story 1-2 waits; other Stories go on",
+    "default_safe": False,
+    "story_id": "1-2",
+    "pr": 42,
+}
+
+
+def _target(records, github=None):
+    sessions = FakeSessions(
+        (make_session("delivery-manager", Role.DELIVERY_MANAGER, "s-dm", 501, display_name="Nahida"),)
+    )
+    return OpenEscalationUseCase(
+        github or FakeGitHub(),
+        records,
+        sessions,
+        FakeConfig("phanes"),
+        REPO,
+        lambda: NOW,
+    )
+
+
+def test_should_open_one_issue_for_the_user_when_the_dm_asks(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    result = target.execute(OpenEscalationRequest.from_params(PARAMS, DM))
+
+    # Assert
+    [issue] = github.opened
+    assert issue.title == PARAMS["question"]
+    assert issue.labels == ("factory:escalation",)
+    assert issue.assignee == "phanes"
+    assert issue.body.startswith("**[Nahida · Delivery Manager]**\n\n**What happened**")
+    assert "<!-- factory-agent=delivery-manager; key=escalation:delivery-manager:" in issue.body
+    assert result.to_data() == {
+        "escalation_id": escalations_from(records.records(ESCALATION_LOG))[0].id,
+        "issue": 57,
+        "url": "https://github.com/acme/shop/issues/57",
+        "deadline": "2026-11-03T09:00:00Z",
+    }
+
+
+def test_should_write_the_opening_record_after_the_issue_exists_when_the_open_succeeds(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    target.execute(OpenEscalationRequest.from_params(PARAMS, DM))
+
+    # Assert
+    [record] = records.records(ESCALATION_LOG)
+    assert (record.kind, record.agent) == ("escalation.opened", "delivery-manager")
+    assert record.fields["issue"] == 57
+    assert record.fields["deadline"] == "2026-11-03T09:00:00Z"
+    assert record.fields["story_id"] == "1-2"
+    assert record.fields["pr"] == 42
+    assert "sha" not in record.fields
+    assert "help_id" not in record.fields
+
+
+def test_should_use_the_hours_the_call_names_when_it_states_a_deadline(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    target = _target(records)
+    params = {**PARAMS, "deadline_hours": 2, "request_id": "delivery-manager:escalation:2"}
+
+    # Act
+    result = target.execute(OpenEscalationRequest.from_params(params, DM))
+
+    # Assert
+    assert result.to_data()["deadline"] == "2026-11-02T11:00:00Z"
+
+
+def test_should_carry_the_pr_and_the_sha_when_a_silver_review_asks(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    target = _target(records)
+    params = {
+        **PARAMS,
+        "escalation_kind": "silver-review",
+        "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+        "request_id": "delivery-manager:escalation:silver",
+    }
+
+    # Act
+    target.execute(OpenEscalationRequest.from_params(params, DM))
+
+    # Assert
+    [escalation] = escalations_from(records.records(ESCALATION_LOG))
+    assert escalation.escalation_kind == "silver-review"
+    assert escalation.sha == "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
+
+
+def test_should_refuse_a_role_that_cannot_ask_the_user_when_a_dev_opens_one(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    request = OpenEscalationRequest.from_params({**PARAMS, "request_id": "lab-1-dev:escalation:1"}, DEV)
+
+    # Act
+    act = lambda: target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.ROLE_NOT_ALLOWED
+    assert github.opened == []
+
+
+def test_should_refuse_a_process_outside_a_session_when_the_caller_is_the_user(tmp_path):
+    # Arrange
+    target = OpenEscalationRequest.from_params
+
+    # Act
+    act = lambda: target(PARAMS, Caller())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY
+
+
+def test_should_return_the_first_issue_when_a_retry_comes_with_the_same_request_id(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    first = target.execute(OpenEscalationRequest.from_params(PARAMS, DM))
+
+    # Act
+    second = target.execute(OpenEscalationRequest.from_params(PARAMS, DM))
+
+    # Assert
+    assert second.to_data() == first.to_data()
+    assert len(github.opened) == 1
+    assert len(records.records(ESCALATION_LOG)) == 1
+
+
+def test_should_find_the_issue_by_key_when_the_record_was_lost(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub(existing_issue=ISSUE)
+    target = _target(records, github)
+
+    # Act
+    result = target.execute(OpenEscalationRequest.from_params(PARAMS, DM))
+
+    # Assert
+    assert github.opened == []
+    assert result.to_data()["issue"] == 57
+    [record] = records.records(ESCALATION_LOG)
+    assert record.fields["issue"] == 57
+
+
+def test_should_refuse_a_reused_request_id_when_the_question_changed(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    target = _target(records)
+    target.execute(OpenEscalationRequest.from_params(PARAMS, DM))
+    changed = {**PARAMS, "question": "Another question?"}
+
+    # Act
+    act = lambda: target.execute(OpenEscalationRequest.from_params(changed, DM))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED

@@ -6,8 +6,10 @@ looks for it on GitHub before it writes and returns the object it finds (AD-16).
 """
 
 import hashlib
+from collections.abc import Iterable
 from pathlib import Path
 
+from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 
 # Human titles of the fixed Roles. The Term Set names Agents, not Roles, so the header of a body uses these.
@@ -63,6 +65,11 @@ def agent_marker(agent_id: str, key: str) -> str:
 def body_for(text: str, display_name: str, role: Role, agent_id: str, key: str) -> str:
     """One Agent body: the header, the text, then the marker."""
     return f"{agent_header(display_name, role)}\n\n{text}\n\n{agent_marker(agent_id, key)}"
+
+
+def display_name_of(agent_id: str, sessions: Iterable[Session]) -> str:
+    """The Agent's display name from its registry entry: the name its launch and its tmux window carry."""
+    return next((session.display_name for session in sessions if session.agent_id == agent_id), agent_id)
 
 
 def outside_action_key(kind: str, target: str, request_id: str) -> str:

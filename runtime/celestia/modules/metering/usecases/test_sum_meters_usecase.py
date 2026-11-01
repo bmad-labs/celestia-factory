@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+from celestia.modules.control.commands.pause_factory_command import PauseFactoryCommand
 from celestia.modules.control.commands.resume_factory_command import ResumeFactoryCommand
 from celestia.modules.control.usecases.fakes import FakeBus, FakeConfig, FakeRegistry, FakeSnapshots
 from celestia.modules.metering.models.requests.sum_meters_request import SumMetersRequest
@@ -16,6 +17,17 @@ from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.enums.role import Role
 
 NOW = datetime(2026, 11, 2, 9, 12, 30, tzinfo=UTC)
+
+
+def _control_commands(bus):
+    """The pause and resume commands of the meter pass, apart from the notices it rings."""
+    return [
+        command
+        for command in bus.commands
+        if isinstance(command, (PauseFactoryCommand, ResumeFactoryCommand))
+    ]
+
+
 RESET = datetime(2026, 11, 2, 14, 0, tzinfo=UTC)
 DEV = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 VALIDATOR = "7a2b3c4d-5e6f-4a7b-9c8d-0e1f2a3b4c5d"
@@ -224,7 +236,11 @@ def test_should_notice_every_agent_once_when_the_day_reaches_one_hundred_percent
     assert len(notices) == 1
     assert notices[0].fields["ref"] == "budget.json"
     assert notices[0].fields["item"] == "notice"
-    assert [command.agent_id for command in bus.commands] == ["lab-1-dev", "lab-1-validator"]
+    assert [command.agent_id for command in bus.commands] == [
+        "lab-1-dev",
+        "lab-1-validator",
+        "delivery-manager",
+    ]
 
 
 def test_should_ignore_a_stale_reading_for_the_plan_window_when_the_guards_are_decided():
@@ -296,7 +312,7 @@ def test_should_keep_the_rate_limit_wait_when_the_reset_is_ahead():
     # Assert
     assert result.guard == str(BudgetGuard.RATE_LIMITED)
     assert snapshots.documents[BUDGET]["rate_limited_until"] == "2026-11-02T14:00:00Z"
-    assert bus.commands == []
+    assert _control_commands(bus) == []
 
 
 def test_should_resume_the_factory_when_the_rate_limit_reset_has_passed():
@@ -345,7 +361,7 @@ def test_should_leave_a_user_pause_alone_when_the_rate_limit_reset_has_passed():
 
     # Assert
     assert result.resumed is False
-    assert bus.commands == []
+    assert _control_commands(bus) == []
 
 
 def test_should_end_a_rate_limit_with_no_reset_when_the_windows_fall_below_the_claim_share():
@@ -425,4 +441,36 @@ def test_should_hold_a_rate_limit_with_no_reset_when_no_window_is_known():
     # Assert
     assert result.guard == str(BudgetGuard.RATE_LIMITED)
     assert result.resumed is False
+    assert _control_commands(bus) == []
+
+
+def test_should_give_the_dm_one_notice_when_a_guard_turns_on():
+    # Arrange
+    records, bus = FakeRecords(), FakeBus()
+    target = _target([_reading(cost_usd=92.0)], records=records, bus=bus)
+
+    # Act
+    first = target.execute(SumMetersRequest())
+    second = target.execute(SumMetersRequest())
+
+    # Assert
+    assert first.guard == str(BudgetGuard.CLAIMS_STOPPED)
+    assert second.guard == str(BudgetGuard.CLAIMS_STOPPED)
+    [item] = records.records("agents/delivery-manager/inbox.jsonl")
+    assert (item.fields["item"], item.fields["ref"]) == ("notice", "budget.json")
+    assert "raise the budget, or to wait (safe default)" in item.fields["summary"]
+    assert [command.agent_id for command in bus.commands] == ["delivery-manager"]
+
+
+def test_should_give_the_dm_no_notice_when_the_guard_is_off():
+    # Arrange
+    records, bus = FakeRecords(), FakeBus()
+    target = _target([_reading(cost_usd=3.0)], records=records, bus=bus)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.guard == str(BudgetGuard.NORMAL)
+    assert records.records("agents/delivery-manager/inbox.jsonl") == []
     assert bus.commands == []

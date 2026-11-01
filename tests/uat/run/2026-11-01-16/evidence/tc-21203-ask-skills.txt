@@ -1,0 +1,3 @@
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-delivery-manager/SKILL.md
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-operations-director/SKILL.md
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-review-lead/SKILL.md

@@ -11,7 +11,7 @@ RUNNER = "runner"
 BUDGET = "budget.json"
 
 
-def send_finish_step_notice(
+def send_notice(
     records: RecordRepository,
     bus: CommandBus,
     agent_id: str,
@@ -21,8 +21,8 @@ def send_finish_step_notice(
 ) -> bool:
     """Append one `notice` that points at `budget.json` and ring the Agent; True when it is new.
 
-    The same request id comes back on every tick of the day, so one notice per Agent per day is
-    enough and only the first one rings the Agent.
+    The same request id comes back on every tick, so one notice per Agent and reason is enough and only
+    the first one rings the Agent.
     """
     fields = {"to": agent_id, "item": NOTICE, "ref": BUDGET, "summary": summary}
     record = Record.create(RUNNER, "inbox.item", request_id, fields, now)

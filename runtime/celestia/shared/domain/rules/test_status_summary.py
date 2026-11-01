@@ -195,3 +195,25 @@ def test_should_stay_within_three_short_lines_when_every_agent_is_named():
     # Assert
     assert len(result.splitlines()) == 3
     assert all(len(line) <= 100 for line in result.splitlines())
+
+
+def test_should_count_the_question_when_an_escalation_waits():
+    # Arrange
+    target = summarize
+
+    # Act
+    result = target("running", [AgentState.IDLE], EMPTY, 0.0, BudgetGuard.NORMAL, 0, 2)
+
+    # Assert
+    assert result.splitlines()[-1] == "2 questions for you."
+
+
+def test_should_name_the_blocked_agent_and_the_question_when_both_wait():
+    # Arrange
+    target = summarize
+
+    # Act
+    result = target("running", [AgentState.BLOCKED], ["Nahida"], 0.0, BudgetGuard.NORMAL, 0, 1)
+
+    # Assert
+    assert result.splitlines()[-1] == "Nahida is blocked. Look in its tab. 1 question for you."

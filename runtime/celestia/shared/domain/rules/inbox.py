@@ -8,6 +8,12 @@ ITEM = "inbox.item"
 ACKED = "inbox.acked"
 NOTICE = "notice"
 RUNNER = "runner"
+SUMMARY_LIMIT = 200
+
+
+def summary(text: str) -> str:
+    """One line for an inbox item: whitespace collapsed, cut to the schema's 200 characters."""
+    return " ".join(text.split())[:SUMMARY_LIMIT]
 
 
 def inbox_log(agent_id: str) -> str:

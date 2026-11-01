@@ -153,6 +153,9 @@ class GitHubGhApi:
         url = self._call(arguments, request.body, write=True).strip()
         return Issue(_url_number(url), url)
 
+    def close_issue(self, number: int) -> None:
+        self._call(["issue", "close", str(number), "--reason", "completed"], None, write=True)
+
     def _json(self, arguments: list[str], body: str | None = None, write: bool = False) -> Any:
         """One `gh` answer read as JSON; a write is paced, a lookup is not."""
         output = self._call(arguments, body, write=write)

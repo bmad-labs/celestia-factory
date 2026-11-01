@@ -194,7 +194,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [6, 3, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [6, 4, 0]
     assert git.calls == []
 
 
@@ -233,6 +233,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
             [
                 "publishing.loop",
                 "clocks.advance-help",
+                "clocks.apply-escalation-deadlines",
                 "control.watch-power",
                 "control.deploy-runtime",
             ],
@@ -325,6 +326,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "clocks.rewake-inboxes",
         "metering.tick",
         "clocks.advance-help",
+        "clocks.apply-escalation-deadlines",
         "control.watch-power",
         "control.deploy-runtime",
         "publishing.loop",
@@ -741,6 +743,48 @@ def test_should_serve_agent_issue_open_with_the_bound_agents_marker_when_a_sessi
     assert issued.assignee == "octocat"
     assert issued.body.startswith("**[Neuvillette · Review Lead]**\n\nThe reasons.")
     assert "<!-- factory-agent=review-lead; key=issue:review-lead:" in issued.body
+
+
+def test_should_serve_agent_escalation_open_with_the_factory_label_when_a_session_calls_it(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "delivery-manager", Role.DELIVERY_MANAGER, GUARD_SESSION, os.getpid(), display_name="Nahida"
+        )
+    )
+    github = FakeGitHub()
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(github=github))
+    params = {
+        "request_id": "delivery-manager:escalation:1-2:rescue",
+        "escalation_kind": "rescue",
+        "question": "Should a locked account unlock by itself after 15 minutes?",
+        "context": "PR 42 failed review 5 times.",
+        "options": ["Unlock after 15 minutes", "Admin unlocks only"],
+        "recommendation": "Unlock after 15 minutes",
+        "default": "Story 1-2 waits; other Stories go on",
+        "default_safe": False,
+        "story_id": "1-2",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.escalation.open", params))
+
+    # Assert
+    assert result["status"] == "ok"
+    assert result["data"]["issue"] == 60
+    [issued] = github.issued
+    assert issued.labels == ("factory:escalation",)
+    assert issued.assignee == "octocat"
+    assert issued.body.startswith("**[Nahida · Delivery Manager]**\n\n**What happened**")
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    [record] = records.tail("escalations.jsonl", 1)
+    assert (record.kind, record.agent) == ("escalation.opened", "delivery-manager")
+    assert record.fields["issue"] == 60
 
 
 def test_should_save_the_messaging_socket_when_a_bound_session_reports_its_start(tmp_path, monkeypatch):

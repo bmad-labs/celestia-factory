@@ -1,10 +1,15 @@
-"""Test fakes for the help use cases: a journal, a record store and the clocks."""
+"""Test fakes for the help use cases: the records, the clocks, and the outside calls an Escalation makes."""
 
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.types.awake_duration import AwakeDuration
+from celestia.shared.domain.types.github_objects import Issue, NewIssue
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+
+ISSUE = Issue(57, "https://github.com/acme/shop/issues/57")
 
 
 class FakeJournal:
@@ -29,6 +34,47 @@ class FakeClock:
     def awake_since(self, moment: datetime) -> AwakeDuration:
         self.asked.append(moment)
         return AwakeDuration(self.awake.total_seconds())
+
+
+@dataclass
+class FakeGitHub:
+    """The two calls an Escalation makes, and the lookup that finds the issue a retry already opened."""
+
+    existing_issue: Issue | None = None
+    lookups: list[str] = field(default_factory=list)
+    opened: list[NewIssue] = field(default_factory=list)
+    closed: list[int] = field(default_factory=list)
+
+    def find_issue(self, key: str) -> Issue | None:
+        self.lookups.append(key)
+        return self.existing_issue
+
+    def open_issue(self, request: NewIssue) -> Issue:
+        self.opened.append(request)
+        return ISSUE
+
+    def close_issue(self, number: int) -> None:
+        self.closed.append(number)
+
+
+@dataclass
+class FakeSessions:
+    """The registry as the display-name lookup reads it."""
+
+    entries: tuple = ()
+
+    def sessions(self) -> list:
+        return list(self.entries)
+
+
+class FakeConfig:
+    """`config.load().factory.user_github_login`: the one setting an Escalation reads."""
+
+    def __init__(self, login: str = "phanes") -> None:
+        self.login = login
+
+    def load(self):
+        return SimpleNamespace(factory=SimpleNamespace(user_github_login=self.login))
 
 
 def repository(factory_root, now: datetime) -> JsonlRecordRepository:

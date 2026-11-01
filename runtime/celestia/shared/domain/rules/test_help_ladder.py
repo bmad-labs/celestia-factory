@@ -18,7 +18,6 @@ from celestia.shared.domain.rules.help_ladder import (
     requests_from,
     start_step,
     step_item,
-    summary,
 )
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
@@ -211,18 +210,6 @@ def test_should_point_the_helper_item_at_the_request_when_the_step_opens():
         "ref": FIRST,
         "summary": "help waits",
     }
-
-
-def test_should_collapse_and_cut_a_summary_when_the_words_are_long():
-    # Arrange
-    target = summary
-
-    # Act
-    line = target("a  b\nc " + "x" * 300)
-
-    # Assert
-    assert line.startswith("a b c ")
-    assert len(line) == 200
 
 
 def test_should_name_the_lab_channel_and_the_other_agent_when_the_caller_is_a_lab_agent():

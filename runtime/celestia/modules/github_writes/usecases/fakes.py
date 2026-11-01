@@ -28,6 +28,7 @@ class FakeGitHub:
     created_labels: list[str] = field(default_factory=list)
     lookups: list[tuple] = field(default_factory=list)
     pulled: list[NewPullRequest] = field(default_factory=list)
+    closed: list[int] = field(default_factory=list)
     commented: list[tuple[int, str, int | None]] = field(default_factory=list)
     issued: list[NewIssue] = field(default_factory=list)
 
@@ -59,6 +60,9 @@ class FakeGitHub:
     def open_issue(self, request: NewIssue) -> Issue:
         self.issued.append(request)
         return ISSUE
+
+    def close_issue(self, number: int) -> None:
+        self.closed.append(number)
 
 
 @dataclass

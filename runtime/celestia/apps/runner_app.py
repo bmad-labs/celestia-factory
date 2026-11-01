@@ -21,6 +21,9 @@ sys.path.insert(0, str(RUNTIME))
 
 from celestia.modules.clocks import clocks_module
 from celestia.modules.clocks.usecases.advance_help_clocks_usecase import AdvanceHelpClocksUseCase
+from celestia.modules.clocks.usecases.apply_escalation_deadlines_usecase import (
+    ApplyEscalationDeadlinesUseCase,
+)
 from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxesUseCase
 from celestia.modules.control import control_module
 from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
@@ -48,7 +51,9 @@ from celestia.modules.github_writes.usecases.post_comment_usecase import PostCom
 from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
 from celestia.modules.help import help_module
 from celestia.modules.help.help_controller import HelpController
+from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalationUseCase
 from celestia.modules.help.usecases.move_up_help_usecase import MoveHelpUpUseCase
+from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.modules.help.usecases.open_help_usecase import OpenHelpUseCase
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.modules.memory import memory_module
@@ -404,7 +409,8 @@ def build_runner(
     # The re-wake reads the statuses the refresh just saved, so it runs after it on the same tick.
     rewake = RewakeInboxesUseCase(sessions.registry, records, bus)
     advance_help = AdvanceHelpClocksUseCase(records, bus, outside.clock(records))
-    for timer, named in clocks_module.timer_entries(rewake, advance_help).items():
+    apply_deadlines = ApplyEscalationDeadlinesUseCase(records, bus, outside.clock(records))
+    for timer, named in clocks_module.timer_entries(rewake, advance_help, apply_deadlines).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     _close_problems_of_unregistered_entries(health, entries)
     start_config = _ConfigWithGoodLoadHook(config_repository, config_is_good)
@@ -442,6 +448,8 @@ def build_runner(
         OpenHelpUseCase(records, bus),
         ReplyHelpUseCase(records, bus),
         MoveHelpUpUseCase(records, bus),
+        OpenEscalationUseCase(github, records, sessions.registry, config_repository, repo),
+        CloseEscalationUseCase(github, records, repo),
     )
     github_writes = GithubWritesController(
         PushOwnBranchUseCase(outside.git, app_token, home.work),
@@ -625,7 +633,7 @@ def _control_controller(
     watch_power = WatchPowerUseCase(outside.power, snapshots, health)
     return ControlController(
         start,
-        GetStatusUseCase(health, stop, sessions.registry, snapshots),
+        GetStatusUseCase(health, stop, sessions.registry, snapshots, records),
         watch_power,
         pause,
         resume,

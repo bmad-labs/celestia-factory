@@ -18,9 +18,8 @@ from celestia.shared.domain.rules.help_ladder import (
     next_step,
     request_of,
     step_item,
-    summary,
 )
-from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.rules.inbox import inbox_log, summary
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 

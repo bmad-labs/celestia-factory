@@ -1,0 +1,294 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.escalation_status import EscalationStatus
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.escalation import (
+    ELLIPSIS,
+    ESCALATION_LABEL,
+    QUESTION_TITLE_LIMIT,
+    EscalationAsk,
+    closed_record,
+    deadline_after,
+    default_used_record,
+    escalations_from,
+    issue_url,
+    may_escalate,
+    opened_record,
+    same_ask,
+)
+from celestia.shared.domain.types.github_repo import GitHubRepo
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+REPO = GitHubRepo("acme", "shop")
+DEADLINE = datetime(2026, 11, 3, 9, 0, tzinfo=UTC)
+ASK = EscalationAsk(
+    question="Should a locked account unlock by itself after 15 minutes, or only by an admin?",
+    context="PR 42 failed review 5 times. The Lab built a timer:\n```py\nif attempts >= 5: lock_until = now + delta\n```",
+    options=("Unlock after 15 minutes", "Admin unlocks only"),
+    recommendation="Unlock after 15 minutes",
+    default="Story 1-2 waits; other Stories go on",
+    default_safe=False,
+    deadline=DEADLINE,
+)
+LINKS = {"story_id": "1-2", "pr": 42, "sha": None, "help_id": None}
+
+
+def _opened(**extra) -> Record:
+    fields = {
+        "issue": 57,
+        "escalation_kind": "rescue",
+        "question": ASK.question,
+        "context": ASK.context,
+        "options": list(ASK.options),
+        "recommendation": ASK.recommendation,
+        "default": ASK.default,
+        "default_safe": False,
+        "deadline": "2026-11-03T09:00:00Z",
+        **extra,
+    }
+    return Record.create("delivery-manager", "escalation.opened", "dm:escalation:1", fields, NOW)
+
+
+def test_should_keep_the_issue_title_on_one_line_when_the_question_is_short():
+    # Arrange
+    ask = EscalationAsk(
+        question="Raise the budget,\nor wait?",
+        context="x",
+        options=("a", "b"),
+        recommendation="a",
+        default="a",
+        default_safe=True,
+        deadline=DEADLINE,
+    )
+
+    # Act
+    title = ask.title()
+
+    # Assert
+    assert title == "Raise the budget, or wait?"
+
+
+def test_should_cut_the_issue_title_when_the_question_is_longer_than_the_limit():
+    # Arrange
+    ask = EscalationAsk(
+        question="x" * 300,
+        context="x",
+        options=("a", "b"),
+        recommendation="a",
+        default="a",
+        default_safe=True,
+        deadline=DEADLINE,
+    )
+
+    # Act
+    title = ask.title()
+
+    # Assert
+    assert len(title) == QUESTION_TITLE_LIMIT
+    assert title.endswith(ELLIPSIS)
+
+
+def test_should_put_what_happened_first_and_quote_the_code_when_the_body_is_written():
+    # Arrange
+    target = ASK
+
+    # Act
+    body = target.body()
+
+    # Assert
+    assert body.startswith("**What happened**\n\nPR 42 failed review 5 times.")
+    assert "```py\nif attempts >= 5: lock_until = now + delta\n```" in body
+    assert body.index("**What I need**") < body.index("**Options**")
+    assert body.index("**Options**") < body.index("**Recommendation**")
+    assert "- Unlock after 15 minutes\n- Admin unlocks only" in body
+    assert "**Default if you do not answer by 2026-11-03T09:00:00Z**" in body
+    assert "Story 1-2 waits; other Stories go on (not safe: the work waits for you)" in body
+
+
+def test_should_call_a_safe_default_safe_when_the_body_is_written():
+    # Arrange
+    ask = EscalationAsk(
+        question="Raise the budget, or wait?",
+        context="The day is spent.",
+        options=("Raise the budget", "Wait"),
+        recommendation="Raise the budget",
+        default="Wait for tomorrow",
+        default_safe=True,
+        deadline=DEADLINE,
+    )
+
+    # Act
+    body = ask.body()
+
+    # Assert
+    assert "Wait for tomorrow (safe: the Factory uses it)" in body
+
+
+@pytest.mark.parametrize(
+    ("role", "allowed"),
+    [
+        (Role.DELIVERY_MANAGER, True),
+        (Role.REVIEW_LEAD, True),
+        (Role.OPERATIONS_DIRECTOR, True),
+        (Role.PO, False),
+        (Role.ARCHITECT, False),
+        (Role.DEV, False),
+        (Role.VALIDATOR, False),
+    ],
+)
+def test_should_allow_only_the_three_roles_to_ask_the_user_when_the_role_is_checked(role, allowed):
+    # Arrange
+    target = may_escalate
+
+    # Act
+    answer = target(role)
+
+    # Assert
+    assert answer is allowed
+
+
+def test_should_use_twenty_four_hours_when_the_call_names_no_deadline():
+    # Arrange
+    target = deadline_after
+
+    # Act
+    deadline = target(NOW, None)
+
+    # Assert
+    assert deadline == NOW + timedelta(hours=24)
+
+
+def test_should_use_the_hours_the_call_names_when_it_states_them():
+    # Arrange
+    target = deadline_after
+
+    # Act
+    deadline = target(NOW, 2)
+
+    # Assert
+    assert deadline == NOW + timedelta(hours=2)
+
+
+def test_should_write_the_fr17_fields_and_the_links_when_the_opening_record_is_built():
+    # Arrange
+    target = opened_record
+
+    # Act
+    record = target(ASK, "delivery-manager", "dm:escalation:1", 57, NOW, "rescue", LINKS)
+
+    # Assert
+    assert (record.kind, record.agent) == ("escalation.opened", "delivery-manager")
+    assert record.fields["issue"] == 57
+    assert record.fields["deadline"] == "2026-11-03T09:00:00Z"
+    assert record.fields["story_id"] == "1-2"
+    assert record.fields["pr"] == 42
+    assert "sha" not in record.fields
+    assert "help_id" not in record.fields
+    assert ESCALATION_LABEL == "factory:escalation"
+
+
+def test_should_keep_the_open_and_close_of_an_escalation_apart_when_the_log_is_read():
+    # Arrange
+    opened = _opened()
+    answered = Record.create(
+        "delivery-manager",
+        "escalation.answered",
+        "dm:answer:1",
+        {"escalation_id": opened.id, "decision_id": "d"},
+        NOW,
+    )
+    used = Record.create(
+        "runner",
+        "escalation.default-used",
+        "runner:escalation-default:1",
+        {"escalation_id": opened.id, "default": "Story 1-2 waits", "awake_hours": 24.0},
+        NOW,
+    )
+
+    # Act
+    escalation = escalations_from([opened, answered, used])[0]
+
+    # Assert
+    assert escalation.status is EscalationStatus.ANSWERED
+    assert escalation.answer == answered
+    assert escalation.default_used == used
+
+
+def test_should_write_the_safe_default_used_when_the_deadline_passed():
+    # Arrange
+    escalation = escalations_from([_opened()])[0]
+    target = default_used_record
+
+    # Act
+    record = target(escalation, 24.0, "runner:escalation-default:1", NOW)
+
+    # Assert
+    assert (record.kind, record.agent) == ("escalation.default-used", "runner")
+    assert record.fields == {
+        "escalation_id": escalation.id,
+        "default": "Story 1-2 waits; other Stories go on",
+        "awake_hours": 24.0,
+    }
+
+
+def test_should_name_the_escalation_and_the_outcome_when_the_close_record_is_built():
+    # Arrange
+    escalation = escalations_from([_opened()])[0]
+    target = closed_record
+
+    # Act
+    record = target(escalation, "delivery-manager", "Story 1-2 re-dispatched", "dm:close:1", NOW)
+
+    # Assert
+    assert (record.kind, record.agent) == ("escalation.closed", "delivery-manager")
+    assert record.fields == {
+        "escalation_id": escalation.id,
+        "outcome": "Story 1-2 re-dispatched",
+    }
+
+
+def test_should_find_the_same_ask_when_a_retry_comes_with_the_same_words():
+    # Arrange
+    record = opened_record(ASK, "delivery-manager", "dm:escalation:1", 57, NOW, "rescue", LINKS)
+    target = same_ask
+
+    # Act
+    answer = target(record, ASK, "delivery-manager", "rescue", LINKS)
+
+    # Assert
+    assert answer
+
+
+def test_should_refuse_a_reused_request_id_when_the_words_changed():
+    # Arrange
+    record = opened_record(ASK, "delivery-manager", "dm:escalation:1", 57, NOW, "rescue", LINKS)
+    other = EscalationAsk(
+        question="Another question?",
+        context=ASK.context,
+        options=ASK.options,
+        recommendation=ASK.recommendation,
+        default=ASK.default,
+        default_safe=ASK.default_safe,
+        deadline=ASK.deadline,
+    )
+    target = same_ask
+
+    # Act
+    answer = target(record, other, "delivery-manager", "rescue", LINKS)
+
+    # Assert
+    assert not answer
+
+
+def test_should_compose_the_issue_page_when_the_record_holds_the_number():
+    # Arrange
+    target = issue_url
+
+    # Act
+    url = target(REPO, 57)
+
+    # Assert
+    assert url == "https://github.com/acme/shop/issues/57"
