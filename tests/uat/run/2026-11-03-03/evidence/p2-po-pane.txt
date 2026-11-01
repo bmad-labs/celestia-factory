@@ -1,0 +1,22 @@
+  runner can trigger it from the terminal. The checkpoint it points to
+  (01a1974c-57c8-70ef-9e1d-23a9ac798b8c) is already saved and holds the full
+  state. I'm not replying to the runner.
+
+  When the session resumes after compaction, it will boot from that checkpoint
+  and check the inbox first. The Glossary, Story order and task file questions
+  are still waiting on your answer.
+
+✻ Cooked for 2s · done 1:28 PM
+
+❯ /compact Keep the current task, open threads and decisions in progress. The
+  full state is in checkpoint 01a1974c-57c8-70ef-9e1d-23a9ac798b8c (celestia
+  records show --record handover --id 01a1974c-57c8-70ef-9e1d-23a9ac798b8c).
+
+✽ Compacting conversation… (29s · ↓ 1.9k tokens)
+  ⎿  Tip: Use ctrl+v to paste images from your clipboard
+
+─────────────────────────────────────────────────────────────────────── Nahida ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Nahida · $0.22 · ctx 20 · 5h —
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status

@@ -58,6 +58,10 @@ class TmuxApi(Protocol):
         """Press one named key, such as `Tab`."""
         ...
 
+    def clear_line(self, window_id: str) -> None:
+        """Clear whatever sits on the prompt line (Ctrl-U)."""
+        ...
+
     def press_enter(self, window_id: str) -> None:
         """Press Enter alone, for a typed line that is still sitting in the prompt."""
         ...

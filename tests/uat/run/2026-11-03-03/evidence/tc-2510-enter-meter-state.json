@@ -1,0 +1,9 @@
+{
+  "session_id": "b603080e-6312-407b-a6da-26070d656bcb",
+  "context_pct": 4.1,
+  "phase": "restore-sent",
+  "checkpoint_due": false,
+  "written_at": "2026-11-01T13:51:35Z",
+  "last_checkpoint_id": "01a19760-7337-77ff-8a53-f6543e6533b2",
+  "quiet_baseline_cost_usd": 0.4286638
+}

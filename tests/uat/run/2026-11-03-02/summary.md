@@ -79,7 +79,7 @@ through the LiteLLM proxy on the host.
   which proves the wake.
   - Deviation: the DM may route to any routing Agent, and every reply rings the requester, so a
     `wait` plus an `answer` gives two items.
-- **TC-2.5-10**: the context trigger worked: the doorbell rang with
+- **TC-2.5-10** (re-run after the submit fixes: PASS, see `../2026-11-03-03/`): the context trigger worked: the doorbell rang with
   `Your context is near its compaction point…` and the Agent saved checkpoint `01a1970f-4502-…`.
   Step 2 did not: the socket line did not start a compaction, the 30 s fallback typed the focus note
   and the text stayed an unsubmitted draft in the prompt, and the runner opened

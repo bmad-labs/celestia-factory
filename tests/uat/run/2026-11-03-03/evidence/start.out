@@ -1,0 +1,2 @@
+Started on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts. Agents running: Nahida, Zhongli, Domain Keeper, Neuvillette, Asmoday. Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them. Health problems: architect messaged "uds:/tmp/cc-socks/19952.sock", but no Agent has that display name; the message is not recorded. Opened the Factory view in iTerm2 (one tab per Agent).
+start=0

@@ -606,3 +606,35 @@ def test_should_not_press_enter_when_the_prompt_is_empty():
 
     # Assert: only the Enter that sent the typed line
     assert tmux.enters == 1
+
+
+def test_should_clear_an_old_focus_note_before_typing_the_next_one():
+    # Arrange
+    tmux = FakeTmux(prompt="❯ /compact an old note left behind")
+    clock = Clock()
+    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
+
+    # Act
+    clock.advance(31)
+    _run(target)
+
+    # Assert
+    assert tmux.clears == 1
+    assert tmux.typed[0] == ("@7", "/compact")
+
+
+def test_should_not_clear_a_draft_that_is_not_a_focus_note():
+    # Arrange
+    tmux = FakeTmux(prompt="❯ the User's own draft")
+    clock = Clock()
+    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
+
+    # Act
+    clock.advance(31)
+    _run(target)
+
+    # Assert
+    assert tmux.clears == 0
+    assert tmux.typed == []

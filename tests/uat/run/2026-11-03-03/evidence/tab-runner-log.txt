@@ -1,0 +1,12 @@
+730:2026-11-01 13:49:54,479 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again
+731:2026-11-01 13:49:59,595 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again
+733:2026-11-01 13:50:35,598 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the checkpoint doorbell rang for 4.0968 % of its window
+734:2026-11-01 13:51:21,708 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again
+735:2026-11-01 13:51:26,752 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again
+737:2026-11-01 13:51:54,116 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the checkpoint doorbell rang for 3.9587 % of its window
+771:2026-11-01 14:00:10,710 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the checkpoint doorbell rang for 3.8914 % of its window
+772:2026-11-01 14:04:23,736 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again
+773:2026-11-01 14:04:28,870 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again
+774:2026-11-01 14:05:25,348 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the checkpoint doorbell rang for 4.2236 % of its window
+775:2026-11-01 14:06:26,863 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again
+776:2026-11-01 14:06:31,969 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again

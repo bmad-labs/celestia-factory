@@ -120,6 +120,7 @@ class FakeTmux:
         self.ended = 0
         self.enters = 0
         self.typed: list[tuple[str, str]] = []
+        self.clears = 0
         self.keys_pressed: list[tuple[str, str]] = []
 
     def windows(self):
@@ -127,6 +128,10 @@ class FakeTmux:
         if self.error is not None:
             raise self.error
         return list(self.listed)
+
+    def clear_line(self, window_id):
+        self.clears += 1
+        self.prompt = "❯ "
 
     def type_text(self, window_id, text):
         self.typed.append((window_id, text))
