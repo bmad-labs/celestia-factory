@@ -192,7 +192,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [6, 2, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [6, 3, 0]
     assert git.calls == []
 
 
@@ -226,7 +226,15 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
 @pytest.mark.parametrize(
     ("timer", "expected"),
     [
-        ("loop", ["publishing.loop", "control.watch-power", "control.deploy-runtime"]),
+        (
+            "loop",
+            [
+                "publishing.loop",
+                "clocks.advance-help",
+                "control.watch-power",
+                "control.deploy-runtime",
+            ],
+        ),
         ("token", ["publishing.token"]),
     ],
 )
@@ -314,6 +322,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "sessions.restart-on-signal",
         "clocks.rewake-inboxes",
         "metering.tick",
+        "clocks.advance-help",
         "control.watch-power",
         "control.deploy-runtime",
         "publishing.loop",

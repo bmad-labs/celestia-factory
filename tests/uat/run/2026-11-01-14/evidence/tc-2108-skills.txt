@@ -1,0 +1,7 @@
+factory-architect ask=1 trigger=1 skip=1 model=1 reply=2
+factory-delivery-manager ask=1 trigger=1 skip=1 model=1 reply=2
+factory-dev ask=1 trigger=1 skip=1 model=1 reply=2
+factory-operations-director ask=1 trigger=1 skip=1 model=1 reply=2
+factory-po ask=1 trigger=1 skip=1 model=1 reply=2
+factory-review-lead ask=1 trigger=1 skip=1 model=1 reply=2
+factory-validator ask=1 trigger=1 skip=1 model=1 reply=2
