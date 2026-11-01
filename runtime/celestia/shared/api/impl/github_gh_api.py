@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from celestia.shared.domain.constants.timings import (
 from celestia.shared.domain.types.github_objects import (
     Comment,
     Issue,
+    IssueComment,
     NewIssue,
     NewPullRequest,
     PullRequest,
@@ -155,6 +157,18 @@ class GitHubGhApi:
 
     def close_issue(self, number: int) -> None:
         self._call(["issue", "close", str(number), "--reason", "completed"], None, write=True)
+
+    def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
+        answer = self._json(["issue", "view", str(number), "--json", "comments"])
+        return tuple(
+            IssueComment(
+                _comment_number(_text(entry, "url")),
+                _login(entry),
+                _moment(entry, "createdAt"),
+                _text(entry, "url"),
+            )
+            for entry in answer.get("comments", [])
+        )
 
     def _json(self, arguments: list[str], body: str | None = None, write: bool = False) -> Any:
         """One `gh` answer read as JSON; a write is paced, a lookup is not."""
@@ -299,6 +313,21 @@ def _text(entry: Any, field: str) -> str:
     if not isinstance(value, str) or not value:
         raise FactoryError(ErrorCode.GITHUB_REJECTED, f"gh answered no readable {field}")
     return value
+
+
+def _login(entry: Any) -> str:
+    """`comments[].author.login`: the account that wrote the comment."""
+    author = entry.get("author") if isinstance(entry, dict) else None
+    return _text(author, "login")
+
+
+def _moment(entry: Any, field: str) -> datetime:
+    """`comments[].createdAt`: an ISO-8601 time with its offset, as `gh --json` writes it."""
+    value = entry.get(field) if isinstance(entry, dict) else None
+    try:
+        return datetime.fromisoformat(_text(entry, field))
+    except ValueError:
+        raise FactoryError(ErrorCode.GITHUB_REJECTED, f"gh answered no readable {field}: {value}") from None
 
 
 def _url_number(url: str) -> int:

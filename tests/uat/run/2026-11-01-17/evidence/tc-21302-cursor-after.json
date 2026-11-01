@@ -1,0 +1,15 @@
+{
+  "issues_since": "2026-11-01T03:12:51Z",
+  "escalations": [
+    {
+      "issue": 60,
+      "seen_until": "2026-11-01T03:11:59Z"
+    },
+    {
+      "issue": 61,
+      "seen_until": "2026-11-01T03:14:14Z"
+    }
+  ],
+  "silver_prs": [],
+  "updated_at": "2026-11-01T03:14:52Z"
+}

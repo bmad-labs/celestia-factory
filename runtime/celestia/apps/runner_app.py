@@ -55,6 +55,7 @@ from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalat
 from celestia.modules.help.usecases.move_up_help_usecase import MoveHelpUpUseCase
 from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.modules.help.usecases.open_help_usecase import OpenHelpUseCase
+from celestia.modules.help.usecases.record_decision_usecase import RecordDecisionUseCase
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.modules.memory import memory_module
 from celestia.modules.memory.memory_controller import MemoryController
@@ -72,6 +73,7 @@ from celestia.modules.observing.observing_controller import ObservingController
 from celestia.modules.observing.usecases.drain_spool_usecase import DrainSpoolUseCase
 from celestia.modules.observing.usecases.record_alert_usecase import RecordAlertUseCase
 from celestia.modules.observing.usecases.record_sent_message_usecase import RecordSentMessageUseCase
+from celestia.modules.observing.usecases.watch_github_usecase import WatchGitHubUseCase
 from celestia.modules.publishing import publishing_module
 from celestia.modules.publishing.publishing_controller import PublishingController
 from celestia.modules.publishing.usecases.commit_state_usecase import CommitStateUseCase
@@ -437,6 +439,9 @@ def build_runner(
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     observing = _observing_controller(home, records, config_repository, health)
+    watch_github = WatchGitHubUseCase(github, records, snapshots, config_repository, bus)
+    for timer, named in observing_module.timer_entries(watch_github).items():
+        entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     talk = TalkController(
         CreateChannelUseCase(records),
         AddChannelMemberUseCase(records),
@@ -450,6 +455,7 @@ def build_runner(
         MoveHelpUpUseCase(records, bus),
         OpenEscalationUseCase(github, records, sessions.registry, config_repository, repo),
         CloseEscalationUseCase(github, records, repo),
+        RecordDecisionUseCase(github, records, sessions.registry),
     )
     github_writes = GithubWritesController(
         PushOwnBranchUseCase(outside.git, app_token, home.work),

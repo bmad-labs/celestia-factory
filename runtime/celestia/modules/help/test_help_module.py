@@ -14,6 +14,7 @@ from celestia.modules.help.usecases.fakes import (
 from celestia.modules.help.usecases.move_up_help_usecase import MoveHelpUpUseCase
 from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.modules.help.usecases.open_help_usecase import OpenHelpUseCase
+from celestia.modules.help.usecases.record_decision_usecase import RecordDecisionUseCase
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.types.caller import Caller
@@ -42,10 +43,11 @@ def _controller(records, github=None, sessions=None):
         MoveHelpUpUseCase(records, bus, lambda: NOW),
         OpenEscalationUseCase(github, records, sessions or FakeSessions(), FakeConfig(), REPO, lambda: NOW),
         CloseEscalationUseCase(github, records, REPO, lambda: NOW),
+        RecordDecisionUseCase(github, records, sessions or FakeSessions(), lambda: NOW),
     )
 
 
-def test_should_hold_the_four_help_methods_when_the_module_is_read(tmp_path):
+def test_should_hold_the_five_help_methods_when_the_module_is_read(tmp_path):
     # Arrange
     target = _controller(repository(tmp_path, NOW))
 
@@ -58,6 +60,7 @@ def test_should_hold_the_four_help_methods_when_the_module_is_read(tmp_path):
         "agent.help-request.reply",
         "agent.help-request.move-up",
         "agent.escalation.open",
+        "agent.decision.record",
     ]
 
 

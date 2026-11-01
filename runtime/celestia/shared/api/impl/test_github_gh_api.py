@@ -1,5 +1,6 @@
 import json
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -299,8 +300,43 @@ def test_should_close_the_issue_as_completed_when_the_opener_acted_on_the_answer
     ]
 
 
-def test_should_force_the_label_and_name_the_repo_when_a_label_is_created():
+def test_should_read_each_comment_with_its_author_time_and_url_when_the_issue_is_watched():
     # Arrange
+    answer = json.dumps(
+        {
+            "comments": [
+                {
+                    "author": {"login": "octocat"},
+                    "body": "unlock after 15 min is fine",
+                    "createdAt": "2026-11-02T08:30:00Z",
+                    "url": COMMENT_URL,
+                }
+            ]
+        }
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    comments = target.issue_comments(60)
+
+    # Assert
+    [comment] = comments
+    assert (comment.id, comment.author, comment.url) == (1003, "octocat", COMMENT_URL)
+    assert comment.created_at == datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
+    assert mock_run.argvs[0] == [
+        "gh",
+        "issue",
+        "view",
+        "60",
+        "--json",
+        "comments",
+        "--repo",
+        "acme/shop",
+    ]
+
+
+def test_should_force_the_label_and_name_the_repo_when_a_label_is_created():  # Arrange
     mock_run = FakeRun((0, "", ""))
     target = _target(mock_run)
 

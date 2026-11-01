@@ -6,6 +6,7 @@ looks for it on GitHub before it writes and returns the object it finds (AD-16).
 """
 
 import hashlib
+import re
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -50,6 +51,7 @@ BRANCH_PREFIXES: dict[Role, tuple[str, ...]] = {
 ASSIGN_USER_ROLES = frozenset({Role.DELIVERY_MANAGER, Role.REVIEW_LEAD, Role.OPERATIONS_DIRECTOR})
 _STORY_WORKTREE = "story-"
 _KEY_DIGEST = 12
+_OBJECT_URL = re.compile(r"^https://github\.com/[^/]+/[^/]+/(?:issues|pull)/(\d+)(?:[/#?].*)?$")
 
 
 def agent_header(display_name: str, role: Role) -> str:
@@ -85,6 +87,12 @@ def outside_action_key(kind: str, target: str, request_id: str) -> str:
 def pr_base(kind: str) -> str:
     """The base branch of a PR kind (AD-23); an unknown kind has no base."""
     return PR_BASES[kind]
+
+
+def issue_or_pr_number(url: str) -> int | None:
+    """The number in an issue or PR URL; None for a link that names neither."""
+    match = _OBJECT_URL.match(url.strip())
+    return int(match.group(1)) if match is not None else None
 
 
 def may_open_kind(role: Role, kind: str) -> bool:

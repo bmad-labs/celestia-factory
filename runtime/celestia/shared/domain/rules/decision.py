@@ -1,0 +1,53 @@
+"""The one record that counts as the User's answer, and the copy the User can correct (FR-18, AD-14).
+
+Every Role that hears the User say something runs `celestia decision record`; the words go into
+`.factory/decisions.jsonl`, and a copy on the issue or PR shows the User what the Factory wrote down. A
+message between Agents that says "the User said yes" is not a Decision Record and approves nothing.
+"""
+
+from collections.abc import Mapping
+from typing import Any
+
+from celestia.shared.domain.entities.record import Record
+
+DECISIONS_LOG = "decisions.jsonl"
+DECISION = "decision.recorded"
+# The fields the copy shows: the answer first, then the question, then where the User said it.
+COPY_TITLE = "**The User's answer, recorded**"
+COPY_WHERE = "**Said at:** "
+# `P_DECISION` link fields: a call that names one carries it, and the record carries no empty field.
+LINK_FIELDS = ("escalation_id", "pr", "sha", "work_unit")
+
+
+def copy_text(question: str, user_words: str, where: str) -> str:
+    """The copy posted on the issue or PR: the User's own words first, so a wrong record is easy to see."""
+    quoted = "\n".join(f"> {line}" for line in user_words.strip().splitlines())
+    return "\n".join([COPY_TITLE, "", quoted, "", f"**Question:** {question}", "", f"{COPY_WHERE}{where}"])
+
+
+def decision_fields(
+    subject: str,
+    question: str,
+    user_words: str,
+    where: str,
+    links: Mapping[str, Any],
+) -> dict[str, Any]:
+    """The `P_DECISION` fields of one record, the copy's URL aside: it is minted on GitHub."""
+    fields: dict[str, Any] = {
+        "subject": subject,
+        "question": question,
+        "user_words": user_words,
+        "where": where,
+    }
+    fields.update({name: links[name] for name in LINK_FIELDS if links.get(name) is not None})
+    return fields
+
+
+def same_decision(record: Record, agent_id: str, fields: Mapping[str, Any]) -> bool:
+    """True when a record with this request id already holds this same decision (a retry, not a reuse).
+
+    The copy's URL is left out: it is minted on GitHub, and a retry finds the same comment by its key.
+    """
+    expected = {name: value for name, value in fields.items() if name != "copy_url"}
+    stored = {name: value for name, value in record.fields.items() if name != "copy_url"}
+    return record.kind == DECISION and record.agent == agent_id and stored == expected

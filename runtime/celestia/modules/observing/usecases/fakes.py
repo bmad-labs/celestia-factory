@@ -1,9 +1,12 @@
 """Test fakes for the observing use cases."""
 
+from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
+from celestia.shared.domain.types.github_objects import IssueComment
 from celestia.shared.domain.types.health_problem import HealthProblem
+from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 
@@ -33,16 +36,17 @@ class FakeRecords:
 
 
 class FakeConfig:
-    """A config that loads to `term_set`, or raises `error` instead of loading."""
+    """A config that loads to `term_set` and `user_github_login`, or raises `error` instead."""
 
-    def __init__(self, term_set=None, error: FactoryError | None = None) -> None:
+    def __init__(self, term_set=None, error: FactoryError | None = None, login: str = "octocat") -> None:
         self.term_set = term_set
         self.error = error
+        self.login = login
 
     def load(self):
         if self.error is not None:
             raise self.error
-        return SimpleNamespace(term_set=self.term_set)
+        return SimpleNamespace(term_set=self.term_set, factory=SimpleNamespace(user_github_login=self.login))
 
 
 class FakeHealth:
@@ -73,6 +77,44 @@ class FakeSpool:
         self.drained += 1
         reports, self.reports = self.reports, []
         return reports
+
+
+class FakeJournal:
+    def note(self, path):
+        pass
+
+
+@dataclass
+class FakeSnapshots:
+    """`github-watch.json` in memory; `writes` counts the replaces, so a quiet loop is visible."""
+
+    document: dict[str, Any] | None = None
+    writes: int = 0
+
+    def read(self, name: str) -> dict[str, Any] | None:
+        return None if self.document is None else dict(self.document)
+
+    def replace(self, name: str, document) -> None:
+        self.document = dict(document)
+        self.writes += 1
+
+
+@dataclass
+class FakeGitHub:
+    """The one call the watch makes: the comments of an issue, or the error GitHub answered."""
+
+    comments: dict[int, tuple[IssueComment, ...]] = field(default_factory=dict)
+    error: FactoryError | None = None
+    failing: frozenset[int] = frozenset()
+    asked: list[int] = field(default_factory=list)
+
+    def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
+        self.asked.append(number)
+        if self.error is not None:
+            raise self.error
+        if number in self.failing:
+            raise FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 404: Not Found")
+        return self.comments.get(number, ())
 
 
 def alert_params(**changes) -> dict[str, Any]:

@@ -194,7 +194,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [6, 4, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [6, 5, 0]
     assert git.calls == []
 
 
@@ -222,7 +222,8 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
     assert len(git.commits) == 1
     assert not (home.factory_root / "stray.json").exists()
     assert len(list((home.factory_root / "archive" / "rejected").rglob("stray.json"))) == 1
-    assert home.write_journal.read_text() == ""
+    # The commit cleared the journal; only the watch's write, after it, waits for the next one.
+    assert home.write_journal.read_text() == "github-watch.json\n"
 
 
 @pytest.mark.parametrize(
@@ -236,6 +237,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
                 "clocks.apply-escalation-deadlines",
                 "control.watch-power",
                 "control.deploy-runtime",
+                "observing.watch-github",
             ],
         ),
         ("token", ["publishing.token"]),
@@ -329,6 +331,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "clocks.apply-escalation-deadlines",
         "control.watch-power",
         "control.deploy-runtime",
+        "observing.watch-github",
         "publishing.loop",
         "publishing.token",
     ]
@@ -787,8 +790,46 @@ def test_should_serve_agent_escalation_open_with_the_factory_label_when_a_sessio
     assert record.fields["issue"] == 60
 
 
-def test_should_save_the_messaging_socket_when_a_bound_session_reports_its_start(tmp_path, monkeypatch):
+def test_should_serve_agent_decision_record_with_a_copy_when_a_session_calls_it(tmp_path, monkeypatch):
     # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "delivery-manager", Role.DELIVERY_MANAGER, GUARD_SESSION, os.getpid(), display_name="Nahida"
+        )
+    )
+    github = FakeGitHub()
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(github=github))
+    params = {
+        "request_id": "delivery-manager:decision:pr-43",
+        "subject": "silver-pr",
+        "question": "PR 43 touches payments. Merge it?",
+        "user_words": "yes",
+        "where": "https://github.com/acme/shop/pull/43#pullrequestreview-3001",
+        "pr": 43,
+        "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.decision.record", params))
+
+    # Assert
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    [record] = records.tail("decisions.jsonl", 1)
+    assert result["status"] == "ok"
+    assert result["data"] == {"decision_id": record.id, "copy_url": record.fields["copy_url"]}
+    [(number, body, in_reply_to)] = github.commented
+    assert (number, in_reply_to) == (43, None)
+    assert body.startswith("**[Nahida · Delivery Manager]**\n\n**The User's answer, recorded**")
+    assert "<!-- factory-agent=delivery-manager; key=decision:43:" in body
+    assert (record.kind, record.agent) == ("decision.recorded", "delivery-manager")
+
+
+def test_should_save_the_messaging_socket_when_a_bound_session_reports_its_start(
+    tmp_path, monkeypatch
+):  # Arrange
     home = _guard_home(tmp_path, monkeypatch)
     _register_this_process(home)
     target = build_runner(home, REPO, tmp_path / "no-config", _outside())

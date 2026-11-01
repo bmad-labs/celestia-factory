@@ -1,0 +1,1 @@
+{"argv": ["issue", "view", "60", "--json", "comments", "--repo", "acme/uat213"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-213/home/gh", "time": 1793502771.765978}

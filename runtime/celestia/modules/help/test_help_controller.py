@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from celestia.modules.help.help_controller import HelpController
 from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalationUseCase
 from celestia.modules.help.usecases.fakes import (
@@ -11,6 +13,7 @@ from celestia.modules.help.usecases.fakes import (
 from celestia.modules.help.usecases.move_up_help_usecase import MoveHelpUpUseCase
 from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.modules.help.usecases.open_help_usecase import OpenHelpUseCase
+from celestia.modules.help.usecases.record_decision_usecase import RecordDecisionUseCase
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
@@ -19,6 +22,8 @@ from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.rules.help_ladder import HELP_LOG, requests_from
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 REPO = GitHubRepo("acme", "shop")
@@ -44,6 +49,7 @@ def _controller(records, github=None, sessions=None):
         MoveHelpUpUseCase(records, bus, lambda: NOW),
         OpenEscalationUseCase(github, records, sessions or FakeSessions(), FakeConfig(), REPO, lambda: NOW),
         CloseEscalationUseCase(github, records, REPO, lambda: NOW),
+        RecordDecisionUseCase(github, records, sessions or FakeSessions(), lambda: NOW),
     )
 
 
@@ -174,3 +180,44 @@ def test_should_close_the_issue_when_the_same_method_names_one(tmp_path):
         "url": "https://github.com/acme/shop/issues/57",
     }
     assert github.closed == [57]
+
+
+DECISION = {
+    "request_id": "delivery-manager:decision:pr-43",
+    "subject": "silver-pr",
+    "question": "PR 43 touches payments. Merge it?",
+    "user_words": "yes",
+    "where": "https://github.com/acme/shop/pull/43#pullrequestreview-3001",
+    "pr": 43,
+    "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+}
+
+
+def test_should_answer_the_decision_and_its_copy_when_the_record_method_runs(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    target = _controller(records)
+
+    # Act
+    response = target.agent_decision_record(DM, DECISION)
+
+    # Assert
+    [record] = records.records("decisions.jsonl")
+    assert response.to_dict()["status"] == "ok"
+    assert response.data == {
+        "decision_id": record.id,
+        "copy_url": "https://github.com/acme/shop/issues/57#issuecomment-1003",
+    }
+
+
+def test_should_refuse_the_decision_when_the_method_runs_outside_a_session(tmp_path):
+    # Arrange
+    target = _controller(repository(tmp_path, NOW))
+
+    # Act
+    act = lambda: target.agent_decision_record(Caller(), DECISION)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY

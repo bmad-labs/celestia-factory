@@ -1,0 +1,449 @@
+2026-11-01 10:11:51,641 INFO celestia.runner: runner for acme/uat213 serving /tmp/cfuat-213/home/registry/runner.sock
+2026-11-01 10:12:51,710 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:12:51,739 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:13:03,573 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:03,573 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:08,676 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:08,676 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:13,779 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:13,779 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:18,861 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:18,861 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:23,972 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:23,972 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:29,075 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:29,075 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:34,177 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:34,177 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:39,279 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:39,279 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:44,390 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:44,390 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:49,497 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:49,497 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:51,864 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:13:51,889 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:13:54,606 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:54,606 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:13:59,717 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:13:59,717 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:04,825 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:04,825 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:09,936 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:09,936 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:15,042 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:15,042 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:20,153 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:20,153 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:25,252 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:25,252 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:30,363 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:30,363 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:35,469 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:35,469 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:40,574 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:40,574 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:45,684 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:45,684 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:50,795 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:14:50,795 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 10:14:51,981 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:14:52,008 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:15:06,094 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:06,094 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:11,207 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:11,207 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:16,316 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:16,316 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:21,425 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:21,426 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:26,536 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:26,536 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:31,645 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:31,645 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:36,752 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:36,752 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:41,861 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:41,861 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:46,972 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:46,972 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:52,080 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:52,080 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:15:52,134 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:15:52,162 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:15:57,193 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:15:57,193 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:16:02,303 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:16:02,303 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:16:07,415 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:16:07,415 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:16:12,524 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:16:12,524 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:16:17,608 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:16:17,608 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:16:22,719 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 10:16:22,719 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-01 10:16:27,792 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:16:32,890 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:16:38,017 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:16:43,150 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:16:48,278 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:16:52,297 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:16:52,322 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:16:53,407 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:16:58,541 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:16:58,572 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:03,704 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:03,732 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:08,835 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:08,863 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:13,993 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:14,022 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:19,150 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:19,181 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:24,313 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:24,341 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:29,470 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:29,499 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:34,628 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:34,659 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:39,790 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:39,820 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:44,954 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:44,982 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:50,110 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:50,138 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:52,449 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:17:52,475 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-213/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-213/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:17:55,268 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:17:55,296 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`

@@ -5,6 +5,7 @@ from celestia.shared.domain.rules.github_writes import (
     agent_header,
     agent_marker,
     body_for,
+    issue_or_pr_number,
     may_assign_user,
     may_open_kind,
     outside_action_key,
@@ -68,6 +69,22 @@ def test_should_keep_one_key_for_a_retry_and_differ_between_calls_when_the_key_i
     assert again.startswith("pr:1-2:")
     assert len(again.split(":")[2]) == 12
     assert again != other
+
+
+def test_should_read_the_number_of_an_issue_or_pull_request_url_when_a_link_is_given():
+    # Arrange
+    target = issue_or_pr_number
+
+    # Act
+    numbers = [
+        target("https://github.com/acme/shop/issues/57"),
+        target("https://github.com/acme/shop/pull/43#pullrequestreview-3001"),
+        target("https://example.com/acme/shop/issues/57"),
+        target("acme/shop#57"),
+    ]
+
+    # Assert
+    assert numbers == [57, 43, None, None]
 
 
 def test_should_choose_the_base_from_the_pr_kind_when_the_kind_is_read():

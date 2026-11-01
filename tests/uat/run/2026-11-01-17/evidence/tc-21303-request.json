@@ -1,0 +1,1 @@
+{"request_id": "delivery-manager:decision:uat:62", "subject": "escalation", "question": "Should a locked account unlock by itself after 15 minutes?", "user_words": "unlock after 15 min is fine", "where": "https://github.com/acme/uat213/issues/62#issuecomment-2001", "escalation_id": "01a1951b-d3f0-7108-a456-ea4452d01eb2"}

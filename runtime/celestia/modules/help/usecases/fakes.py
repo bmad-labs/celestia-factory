@@ -6,10 +6,11 @@ from types import SimpleNamespace
 
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.types.awake_duration import AwakeDuration
-from celestia.shared.domain.types.github_objects import Issue, NewIssue
+from celestia.shared.domain.types.github_objects import Comment, Issue, NewIssue
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 
 ISSUE = Issue(57, "https://github.com/acme/shop/issues/57")
+COMMENT = Comment(1003, "https://github.com/acme/shop/issues/57#issuecomment-1003")
 
 
 class FakeJournal:
@@ -38,12 +39,16 @@ class FakeClock:
 
 @dataclass
 class FakeGitHub:
-    """The two calls an Escalation makes, and the lookup that finds the issue a retry already opened."""
+    """The two calls an Escalation makes, the lookup that finds the issue a retry already opened, and the
+    comment a Decision Record copies itself into."""
 
     existing_issue: Issue | None = None
+    existing_comment: Comment | None = None
     lookups: list[str] = field(default_factory=list)
     opened: list[NewIssue] = field(default_factory=list)
     closed: list[int] = field(default_factory=list)
+    comment_lookups: list[tuple] = field(default_factory=list)
+    commented: list[tuple[int, str]] = field(default_factory=list)
 
     def find_issue(self, key: str) -> Issue | None:
         self.lookups.append(key)
@@ -55,6 +60,14 @@ class FakeGitHub:
 
     def close_issue(self, number: int) -> None:
         self.closed.append(number)
+
+    def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
+        self.comment_lookups.append((number, key, review_thread))
+        return self.existing_comment
+
+    def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
+        self.commented.append((number, body))
+        return COMMENT
 
 
 @dataclass

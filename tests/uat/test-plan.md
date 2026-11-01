@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.12) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.13) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -66,6 +66,7 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 2.11 (`push`, `pr open`, `comment`, `issue open`, `gh` answers, pace, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH` (a stateful local GitHub), a stand-in App token, a local bare `origin`, and one registered shell per Agent | YES: the response objects and exit codes, origin's refs and the worktree HEAD, the `gh` log (argv, stdin, token, config folder, times), the Role skill files | PASS 2026-11-01 (2.11) |
 | 2.11 (the three labels on a real start) | NO: `control.start` needs the User's GitHub App, keychain, product repo, launchd and tmux | YES | BLOCKED, the User runs it |
 | 2.12 (open, close, refusals, deadline, guard day, status, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH`, a stand-in App token, a scratch gate repo whose state worktree ignores `.factory/`, a stand-in `claude` for the wake gate, one registered shell per Agent, and a live `sleep` registered as the DM | YES: the response objects and exit codes, the `gh` log (argv, stdin, token, config folder), `escalations.jsonl` and the inbox files read back, the bell file, `budget.json`, the status answer, the Role skill files | PASS 2026-11-01 (2.12) |
+| 2.13 (the GitHub watch, the `user-reply` item, the wake, the cursor, the lost loop, `decision record`, its copy and its answer, the refusals, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH` that also holds the issue comments, a stand-in App token, a scratch gate repo whose state worktree ignores `.factory/`, a stand-in `claude` for the wake gate, one registered shell per Agent, a live `sleep` registered as the DM, and the real `loop` timer | YES: the response objects and exit codes, the `gh` log (argv, stdin, token, config folder), `decisions.jsonl`, `escalations.jsonl`, `github-watch.json` and the inbox files read back, the bell file, the Role skill files, the renderer's exit code | PASS 2026-11-01 (2.13) |
 | 2.9 (a real Agent's `SendMessage`) | NO: needs a Factory-launched Claude Code session, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
@@ -239,6 +240,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.12-05 | A safe default is used when the deadline passes in awake time | Critical | PASS | `TC-2.12-05-deadline-default-in-awake-time.md` |
 | TC-2.12-06 | A guard day gives the DM one notice, and the DM asks the User once | Critical | PASS | `TC-2.12-06-budget-guard-dm-escalation.md` |
 | TC-2.12-07 | `celestia status` counts the question that waits for the User | High | PASS | `TC-2.12-07-status-counts-the-question.md` |
+| TC-2.13-01 | A User's comment becomes one `user-reply` item, the opener is rung, the cursor moves | Critical | PASS | `TC-2.13-01-user-reply-item-from-a-comment.md` |
+| TC-2.13-02 | A lost loop re-reads the same cursor and writes no duplicate | Critical | PASS | `TC-2.13-02-lost-loop-re-reads-the-cursor.md` |
+| TC-2.13-03 | `decision record` writes the record, the copy and `escalation.answered` | Critical | PASS | `TC-2.13-03-decision-record-copy-and-answer.md` |
+| TC-2.13-04 | A copy with no issue or PR is `CF101`; an unknown Escalation `CF102`; a reused request id `CF104` | High | PASS | `TC-2.13-04-decision-record-refusals.md` |
+| TC-2.13-05 | Only a Decision Record counts, in every Role skill; the generated block is clean | High | PASS | `TC-2.13-05-role-skills-only-a-decision-counts.md` |
 
 ## 6. Test Data
 
@@ -350,3 +356,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   git, so a seeded record survives the loop; a stand-in `claude` answers `--version` and `agents --json` from
   the registry, so a wake rings the bell. The 2.12 run's evidence lives in `tests/uat/run/2026-11-01-16/` with
   its `summary.md`.
+- The 2.13 cases use `/tmp/cfuat-213/home` and the same scratch `runtime/` and `claude` pattern. The
+  GitHub watch runs on the real `loop` timer, so a case that waits for it sleeps 65 s. The stand-in `gh`
+  holds the issue comments a case seeds, one by `octocat` and one by the Factory bot; the user-reply item,
+  the cursor in `github-watch.json`, the copy and the records are the runner's own. A case plays a loop that
+  died before its write by putting the older cursor back. The 2.13 run's evidence lives in
+  `tests/uat/run/2026-11-01-17/` with its `summary.md`.
