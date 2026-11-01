@@ -134,6 +134,8 @@ A planned Story does not get a hand-written spec. `bmad-build` writes the Story 
 
 **Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. It does not edit product code.
 
+**Reviewer subagent:** loads `bmad-code-review` and reviews the Story diff when `bmad-build` did not run its own review. Returns findings with file:line.
+
 **Research subagent:** loads `bmad-deep-recon` for a decision the evidence cannot settle. Returns cited findings.
 
 **Retrospective subagent:** loads `bmad-retrospective` at epic close. Returns sourced findings and action items.
@@ -159,10 +161,22 @@ The leader handles only the checkpoints:
 - approve the plan when `bmad-build` asks;
 - answer an intent gap through the decision ladder;
 - send a bad plan back to plan; do not patch the diff;
-- triage findings: fix in this Story, defer with a reason, or void the work;
+- triage findings: fix now when the Story can prove it, defer only when blocked, or void the work;
 - accept a deferral into `deferred_work.md`; never drop it silently.
 
 The builder must not commit. The leader commits and merges after gates, AC check and review, under the Activate contract.
+
+## Fix before defer
+
+Best effort means close what can be closed now. For every bug, review finding or deferred item:
+
+1. **Inside this Story and provable now** — dispatch the builder to fix it before the Story closes.
+2. **Unrelated but small and low risk** — fix it in the same Story after the AC pass, as its own commit.
+3. **Defer only when** another Story must land first, the user must act, a credential is missing, it is out of MVP scope, or it needs a correct-course design change.
+
+Every deferral names its blocker and the condition that unblocks it. "Not now" is not a reason.
+
+At Story close, re-read the deferred list. At epic close, sweep it: dispatch fixers for every item now actionable. Deferred work compounds; leaving fixable work behind lowers quality.
 
 ## Decision ladder
 
@@ -190,7 +204,7 @@ Per Story:
 2. **Build complete** — one subagent, one Story, no shared tree.
 3. **Gates run by the verifier subagent** — a fresh context, never the builder. It pastes counts, not exit codes, and falsifies: remove a guard or delete the tests and confirm red.
 4. **AC check by the verifier** — every criterion maps to a named test. The leader reads the mapping and spot-checks one row.
-5. **Review triaged** — the review `bmad-build` defines ran as an independent pass: by its reviewers, or by the leader when the builder cannot spawn them. Findings fixed or deferred with a reason. If no independent pass is possible, label it `review unavailable`.
+5. **Review ran** — confirm `bmad-build` ran its own review. If it did not, dispatch the reviewer subagent with `bmad-code-review` on the Story diff. No review means no close. Findings fixed or deferred with a reason. If no independent review is possible, label it `review unavailable`; do not call it reviewed.
 6. **UAT run by the verifier** — cases from the AC and design, `PASS` / `FAIL` / `BLOCKED` with the missing harness named. The product's own report is not the observation; the verifier's captured output is.
 7. **Commit** — after gates, AC check and review pass, commit and merge the Story branch under the Activate contract. Conventional Commits; no attribution trailer; no push unasked. Then start the next Story without asking.
 
@@ -199,9 +213,10 @@ Per Story:
 1. The planner subagent compiles or refreshes the epic context and Story order; the leader approves them.
 2. Build Stories in dependency order, one at a time. After each verified Story, commit, merge and continue without asking.
 3. Verify the Stories together, not only one by one.
-4. The retrospective subagent runs `bmad-retrospective` from the plans and evidence; the leader reviews its findings.
-5. The correct-course subagent drafts the proposal for the accepted actions; the leader approves it, and the user approves any planning-document change.
-6. Report the epic table.
+4. Sweep `deferred_work.md`: dispatch fixers for every item now actionable; keep only the truly blocked ones.
+5. The retrospective subagent runs `bmad-retrospective` from the plans and evidence; the leader reviews its findings.
+6. The correct-course subagent drafts the proposal for the accepted actions; the leader approves it, and the user approves any planning-document change.
+7. Report the epic table.
 
 If the user explicitly waives the retrospective, write a close evidence note and state the skipped risk.
 
@@ -216,6 +231,7 @@ These survive every deadline and every "no process theater":
 5. Retrospective, or a recorded waiver.
 6. Falsifiable gates with counts. Exit 0 alone proves nothing.
 7. No planning-document edit without a correct-course proposal and approval.
+8. Fix before defer: resolve what the current Story and harness can prove; defer only with a named blocker and unblock condition.
 
 | Excuse | Reality |
 | --- | --- |
@@ -226,6 +242,7 @@ These survive every deadline and every "no process theater":
 | "I should ask before committing" | Ask once at Activate. Per-Story approval prompts break the loop. |
 | "No subagent tool, so I built it myself" | Tell the user once. Silent role change removes the independent check. |
 | "Self-review is enough" | The builder reviews its own assumptions. Use the lenses or say unavailable. |
+| "Defer it; a later Story can fix it" | Deferred work compounds. Fix what this Story can prove now; name a real blocker before deferring. |
 | "The tests pass" | Zero tests also exit 0. Require counts and one mutation that goes red. |
 
 ## Report
