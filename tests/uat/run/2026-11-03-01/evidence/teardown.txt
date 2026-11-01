@@ -1,0 +1,7 @@
+== after stop: launchd
+Bad request.
+Could not find service "dev.celestia.bmad-labs-celestia-factory-test.runner" in domain for user gui: 1803062617
+== after stop: tmux server
+factory: 1 windows (created Sun Nov  1 15:16:23 2026)
+== windows
+0 runner-log 58979 zsh

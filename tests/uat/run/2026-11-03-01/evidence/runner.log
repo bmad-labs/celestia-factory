@@ -1,0 +1,33 @@
+2026-11-01 15:16:10,946 INFO celestia.runner: spool kept until /Users/tannt/.celestia/bmad-labs-celestia-factory-test/gate/state exists
+2026-11-01 15:16:10,946 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/tannt/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-11-01 15:16:11,004 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-01 15:16:11,036 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /private/tmp/cf-setup/repo/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-11-01 15:16:18,209 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime fbf624f9e8b5c9cfb8c86b0782114961cdf575c6 at /Users/tannt/.celestia/bmad-labs-celestia-factory-test/runtime/fbf624f9e8b5c9cfb8c86b0782114961cdf575c6
+2026-11-01 15:17:11,795 INFO celestia.modules.publishing.usecases.prepare_state_usecase: /Users/tannt/.celestia/bmad-labs-celestia-factory-test/gate/state existed before its worktree; its records move in after it is made
+2026-11-01 15:24:53,168 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 5 session(s)
+2026-11-01 15:25:10,165 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-11-01 15:25:24,053 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 59140 ends; its children are none
+2026-11-01 15:27:33,650 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-11-01 15:27:37,673 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-11-01 15:27:47,723 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 58981 ends; its children are none
+2026-11-01 15:27:52,788 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 59016 ends; its children are none
+2026-11-01 15:27:52,797 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-01 15:27:52,797 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-01 15:28:02,861 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 59441 ends; its children are none
+2026-11-01 15:28:02,895 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 59272 ends; its children are none
+2026-11-01 15:28:02,904 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-11-01 15:28:19,021 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/tannt/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-11-01 15:28:19,109 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-01 15:28:19,132 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /private/tmp/cf-setup/repo/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-11-01 15:28:41,901 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 5 session(s)
+2026-11-01 15:31:43,700 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: architect: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-01 15:31:43,701 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: po: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-01 15:31:43,701 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-01 15:31:43,701 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-01 15:31:43,701 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-01 15:31:53,798 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 75541 ends; its children are none
+2026-11-01 15:31:53,837 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 75529 ends; its children are none
+2026-11-01 15:31:53,865 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 75614 ends; its children are none
+2026-11-01 15:31:53,886 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 75568 ends; its children are none
+2026-11-01 15:31:53,903 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 75655 ends; its children are none
+2026-11-01 15:31:53,910 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped

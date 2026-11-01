@@ -139,7 +139,7 @@ action_items:
     status: done
   - id: RETRO-1-04
     summary: Run the 15 BLOCKED Critical/High UAT cases
-    status: open
+    status: done
   - id: RETRO-1-05
     summary: Add tests/e2e for start, resume and stop against a scratch home
     status: done
@@ -169,7 +169,7 @@ action_items:
     status: done
   - id: RETRO-2-06
     summary: Run the 22 BLOCKED UAT cases and write the missing run summaries
-    status: open
+    status: done
   - id: RETRO-2-07
     summary: Unserved Agent commands answer a Factory code instead of CF999 once their Story registers them
     status: open

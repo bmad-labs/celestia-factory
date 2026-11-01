@@ -1,0 +1,12 @@
+== channel.created count after second start
+1
+== total lines
+       6
+== labels after second start
+factory:story		#B60205
+factory:escalation		#C5DEF5
+factory:release		#E99695
+== status
+Running. 5 working.
+Budget used today: 10 %. 1 health problem.
+No question for you.

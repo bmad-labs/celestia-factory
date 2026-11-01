@@ -46,7 +46,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | Story | Control: drive it like the user | Observation: see the real result | Verdict |
 | --- | --- | --- | --- |
 | 1.1-1.4, 1.6, 1.10 | YES: a scratch checkout, a scratch product repo, real CLI and hook processes | YES: real files, exit codes, stdout/stderr | Runnable |
-| 1.5, 1.7 (pass path), 1.8, 1.9, 1.11 (recovery), 1.12 (live wake) | NO: needs the User's GitHub App, keychain, product repo, iTerm2 or a Factory-launched Claude Code session | YES | BLOCKED, the User runs them |
+| 1.5, 1.7 (pass path), 1.12 (live wake) | YES: the real product repo, the real GitHub App key in the login keychain, the real pinned Claude Code, the Factory's private tmux server | YES: the token file and its modes, the state worktree and its pushed commit, the worktrees, the Agent tabs, the inbox and the registry | PASS 2026-11-03 (1.5, 1.7, 1.12) |
+| 1.8, 1.9, 1.11 (recovery) | NO: needs the User's iTerm2, or a Factory-launched session in a specific recovery state | YES | BLOCKED, the User runs them |
 | 1.12 (inbox, hooks), 1.13 (hold, pause release) | YES: real runner, CLI, hooks, private tmux server | YES | PASS 2026-10-31 (1.12), PASS 2026-11-01 (1.13) |
 | 1.14 (pause, resume, hold, stop, skill) | YES: real runner under a scratch launchd label, real CLI, a registered pane and `sleep` processes | YES | PASS 2026-11-01 (1.14) |
 | 1.15 (status line, meter pass, rate limit) | YES: real runner from a scratch `runtime/` copy with a budget, the real status-line and hook shims, a registered pane | YES | PASS 2026-11-01 (1.15) |
@@ -59,19 +60,19 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 2.2 (Diary, Memory, `memory list`, Lab folder, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session; the long Memory is seeded, because 200 `memory add` calls would take minutes | YES: the response objects, the appended lines read back, the file paths, the entry order, the capped page | PASS 2026-11-01 (2.2) |
 | 2.4 (`handover write`, three scopes, Lab folder, `records show`, boot step 1) | YES: the real `celestia` CLI, a real runner on a scratch home, shells registered as `po` and `lab-1-dev`, and the Role skill files | YES: the response objects, the appended lines read back, the file paths, the `records show` and `records tail` answers, the boot sections, the renderer's exit code | PASS 2026-11-01 (2.4) |
 | 2.8 (create, add-member, post, Lab files, refs, wake attempt) | YES: the real `celestia` CLI, a real runner on a scratch home, shells registered as `po`, `architect`, `lab-1-dev` and `lab-1-validator` | YES: the response objects, the Channel and inbox files read back, the runner log's wake line, `records tail` on the Lab Channel | PASS 2026-11-01 (2.8) |
-| 2.8 (`general` at first start, a real Agent's wake) | NO: `control.start` needs the User's GitHub App, keychain and product repo, and a live wake needs a Factory-launched Claude Code session | YES | BLOCKED, the User runs them |
+| 2.8 (`general` at first start, a real Agent's wake) | YES: the real `celestia start` on the product repo, and the Delivery Manager's own pane posting with `celestia channel post` | YES: `channels/general.jsonl` read back after two starts, the receiver's inbox, its tab's wake line and the registry's `busy` | PASS 2026-11-03 (2.8) |
 | 2.9 (the `PostToolUse` report, Term Set and Lab mapping, `contacts set`, Role skills) | YES: the real `celestia-hook post-tool-use`, the real runner on a scratch home whose config loads, shells registered as `delivery-manager`, `lab-1-dev` and `po`, the real `celestia contacts set` and `celestia status` | YES: the DM files read back, `registry/health.json`, the status data, the contacts document and its archive, the renderer's exit code | PASS 2026-11-01 (2.9) |
 | 2.10 (the five fields, start steps, reply, wait, the 5-minute clock, move-up, `higher`, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, one registered shell per Agent, a seeded `lab-1-general` Channel, old requests and a logged `runner.sleep`, and the real `loop` timer | YES: the response objects, `help/requests.jsonl` read back, the inbox files, the runner log's wake lines, the renderer's exit code | PASS 2026-11-01 (2.10) |
 | 2.10 (a live DM routing to the Architect) | NO: needs Factory-launched Claude Code sessions, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
 | 2.11 (`push`, `pr open`, `comment`, `issue open`, `gh` answers, pace, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH` (a stateful local GitHub), a stand-in App token, a local bare `origin`, and one registered shell per Agent | YES: the response objects and exit codes, origin's refs and the worktree HEAD, the `gh` log (argv, stdin, token, config folder, times), the Role skill files | PASS 2026-11-01 (2.11) |
-| 2.11 (the three labels on a real start) | NO: `control.start` needs the User's GitHub App, keychain, product repo, launchd and tmux | YES | BLOCKED, the User runs it |
+| 2.11 (the three labels on a real start) | YES: the real `celestia start` on the product repo with the App token, and one label deleted first | YES: `gh label list` with the App token before and after | PASS 2026-11-03 (2.11) |
 | 2.12 (open, close, refusals, deadline, guard day, status, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH`, a stand-in App token, a scratch gate repo whose state worktree ignores `.factory/`, a stand-in `claude` for the wake gate, one registered shell per Agent, and a live `sleep` registered as the DM | YES: the response objects and exit codes, the `gh` log (argv, stdin, token, config folder), `escalations.jsonl` and the inbox files read back, the bell file, `budget.json`, the status answer, the Role skill files | PASS 2026-11-01 (2.12) |
 | 2.13 (the GitHub watch, the `user-reply` item, the wake, the cursor, the lost loop, `decision record`, its copy and its answer, the refusals, Role skills) | YES: a real runner from a scratch `runtime/` copy, a stand-in `gh` first on `PATH` that also holds the issue comments, a stand-in App token, a scratch gate repo whose state worktree ignores `.factory/`, a stand-in `claude` for the wake gate, one registered shell per Agent, a live `sleep` registered as the DM, and the real `loop` timer | YES: the response objects and exit codes, the `gh` log (argv, stdin, token, config folder), `decisions.jsonl`, `escalations.jsonl`, `github-watch.json` and the inbox files read back, the bell file, the Role skill files, the renderer's exit code | PASS 2026-11-01 (2.13) |
 | 2.5 (the triggers, the checkpoint wait, `/compact` by socket and by keys, the restore, the quiet baseline, `checkpoint_due` and the note, the `PreCompact` counts) | YES: a real runner on a scratch home whose stand-in `claude` answers `agents --json`, a registered shell per case, seeded meter readings and state files, the real `handover write` and `records show`, the real `post-tool-use`/`pre-compact`/`session-start` hooks, and one private tmux pane that shows a prompt | YES: `meter/<session>.state.json`, the bell file, `registry/health.json`, the hook's stdout, the listener's socket line, the pane's text, the registry's counts | PASS 2026-11-01 (2.5) |
 | 2.6 (Lab Wiki writes, the Role and page refusals, the proposal file and record, holdout refs, the three evidence kinds, Role skills) | YES: a real runner from a scratch `runtime/` copy whose config loads, a stand-in `gh` first on `PATH` holding three PRs, two issue authors and two check runs, a stand-in App token, a scratch gate repo whose state worktree ignores `.factory/`, one registered shell per Agent, and one seeded `decision.recorded` | YES: the response objects and exit codes, the pages, the archive, `log.md`, `index.md`, the proposal file and `wiki-proposals/index.jsonl` read back, the `gh` log (argv), the Role skill files, the renderer's exit code | PASS 2026-11-01 (2.6) |
 | 2.7 (the notice per end reason, `final-save` ending the wait, the missed save, the Role save lists) | YES: a real runner from a scratch `runtime/` copy with a stand-in App token and a scratch gate repo; `control.stop` sent from the run shell, which is registered as no session (an Agent shell is refused `CF201`), while registered shells and `sleep` processes stand in for the sessions, and the real `celestia final-save`, `diary add`, `memory add` and `wiki propose` do the save | YES: the inbox notice, `registry/stop.json` step times, the runner log's missed-save lines, `session.ended` with its `final_save` flag, the Diary and Memory read back by a later session, the Role skill files, the renderer's exit code | PASS 2026-11-01 (2.7) |
 | 2.5 (a live Claude Code compaction and restore) | NO: needs a Factory-launched Claude Code session, the User's GitHub App, keychain, product repo and provider budget | YES | BLOCKED, the User runs it |
-| 2.9 (a real Agent's `SendMessage`) | NO: needs a Factory-launched Claude Code session, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
+| 2.9 (a real Agent's `SendMessage`) | YES: a real `celestia start`, the Delivery Manager's own tab, and the `PostToolUse` hook from its Role `--settings` | YES: the DM file read back, the receiver's tab, the request id and the missing `guard.alert` | PASS 2026-11-03 (2.9) |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -116,6 +117,7 @@ chmod 755 "$FACTORY_HOME/bin/celestia"
 | --- | --- | --- |
 | `$PROJECT_ROOT` | the Factory checkout | `~/Work/celestia-factory` |
 | `$RUN_DIR` | this run's folder | `$PROJECT_ROOT/tests/uat/run/2026-10-31-01` |
+| `$PRODUCT_ROOT` | the product repo the Factory serves | a clone of the product repo under test |
 | `$FACTORY_HOME` | the scratch home the runner serves | `/tmp/cfuat-01/home` |
 | `$SESSION_ID` | the registered session id | a UUIDv4 |
 | `$AGENT_ID` | the registered Agent | `po` |
@@ -141,15 +143,15 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.4-01 | An append writes one schema-checked record line | Critical | PASS | `TC-1.4-01-append-writes-one-record-line.md` |
 | TC-1.4-02 | A repeated request id is idempotent, a changed one is refused | High | PASS | `TC-1.4-02-request-id-is-idempotent.md` |
 | TC-1.4-03 | A log rolls over and a snapshot keeps its old version | High | PASS | `TC-1.4-03-rollover-and-snapshot.md` |
-| TC-1.5-01 | The runner mints an App installation token | Critical | BLOCKED | `TC-1.5-01-mint-installation-token.md` |
-| TC-1.5-02 | A missing App key refuses the token mint with CF604 | High | BLOCKED | `TC-1.5-02-missing-app-key-refuses.md` |
-| TC-1.5-03 | The state branch is a clone, a worktree, and a bot commit | High | BLOCKED | `TC-1.5-03-state-branch-commit-and-push.md` |
+| TC-1.5-01 | The runner mints an App installation token | Critical | PASS | `TC-1.5-01-mint-installation-token.md` |
+| TC-1.5-02 | A missing App key refuses the token mint with CF604 | High | PASS | `TC-1.5-02-missing-app-key-refuses.md` |
+| TC-1.5-03 | The state branch is a clone, a worktree, and a bot commit | High | PASS | `TC-1.5-03-state-branch-commit-and-push.md` |
 | TC-1.6-01 | `celestia status` answers from the runner socket | Critical | PASS | `TC-1.6-01-status-answers-on-the-socket.md` |
 | TC-1.6-02 | A command without a runner refuses with CF601 and exit 1 | Critical | PASS | `TC-1.6-02-runner-down-refuses.md` |
 | TC-1.6-03 | The socket answers protocol faults and binds the caller | High | PASS | `TC-1.6-03-socket-protocol-and-callers.md` |
 | TC-1.7-01 | A Blueprint without a PRD or a technical design is refused | Critical | PASS | `TC-1.7-01-missing-blueprint-part-refuses.md` |
 | TC-1.7-02 | A `claude` whose version differs from the pin refuses the start | High | PASS | `TC-1.7-02-claude-version-drift-refuses.md` |
-| TC-1.7-03 | A passing start builds the work clone with its worktrees | High | BLOCKED | `TC-1.7-03-start-prepares-work-clone.md` |
+| TC-1.7-03 | A passing start builds the work clone with its worktrees | High | PASS | `TC-1.7-03-start-prepares-work-clone.md` |
 | TC-1.8-01 | One tmux window per shared Agent, each with its Profile flags | Critical | BLOCKED | `TC-1.8-01-agent-windows-and-profile-argv.md` |
 | TC-1.8-02 | A launch registers the session and records what it started with | Critical | BLOCKED | `TC-1.8-02-launch-records-and-settings-pins.md` |
 | TC-1.8-03 | One process per session id, and the pane pid is that process | High | PASS | `TC-1.8-03-one-process-per-session-id.md` |
@@ -166,8 +168,8 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.12-02 | `SessionStart` saves the socket and answers the bell path | High | PASS | `TC-1.12-02-session-start-saves-socket.md` |
 | TC-1.12-03 | `FileChanged` rings the doorbell | High | PASS | `TC-1.12-03-file-changed-rings.md` |
 | TC-1.12-04 | `CwdChanged` re-registers the bell watch | High | PASS | `TC-1.12-04-cwd-changed-rewatches.md` |
-| TC-1.12-05 | A real idle Agent is woken and reads its inbox | Critical | BLOCKED | `TC-1.12-05-live-wake.md` |
-| TC-1.12-06 | A paused Factory wakes only for a notice | Medium | BLOCKED | `TC-1.12-06-paused-wakes-notice-only.md` |
+| TC-1.12-05 | A real idle Agent is woken and reads its inbox | Critical | PASS | `TC-1.12-05-live-wake.md` |
+| TC-1.12-06 | A paused Factory wakes only for a notice | Medium | PASS | `TC-1.12-06-paused-wakes-notice-only.md` |
 | TC-1.13-01 | The runner holds `caffeinate` and releases it when paused | Critical | PASS | `TC-1.13-01-holds-caffeinate-and-releases-on-pause.md` |
 | TC-1.13-02 | One battery warning per battery period | High | BLOCKED | `TC-1.13-02-warns-once-per-battery-period.md` |
 | TC-1.13-03 | A sleep gap is recorded and a dead session resumes | Critical | BLOCKED | `TC-1.13-03-sleep-gap-records-and-resumes.md` |
@@ -211,14 +213,14 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.8-01 | `channel create` writes the header in the shared or Lab folder | Critical | PASS | `TC-2.8-01-channel-create.md` |
 | TC-2.8-02 | `channel add-member` follows the owner and public rules | Critical | PASS | `TC-2.8-02-channel-add-member.md` |
 | TC-2.8-03 | `channel post` writes one message, one item per receiver, then rings | Critical | PASS | `TC-2.8-03-channel-post.md` |
-| TC-2.8-04 | The first start opens a public `general` Channel | Critical | BLOCKED | `TC-2.8-04-general-channel-on-first-start.md` |
-| TC-2.8-05 | A Channel post wakes its receiver on a real session | Critical | BLOCKED | `TC-2.8-05-channel-post-wakes.md` |
+| TC-2.8-04 | The first start opens a public `general` Channel | Critical | PASS | `TC-2.8-04-general-channel-on-first-start.md` |
+| TC-2.8-05 | A Channel post wakes its receiver on a real session | Critical | PASS | `TC-2.8-05-channel-post-wakes.md` |
 | TC-2.9-01 | A delivered `SendMessage` is recorded in its sorted `dm-` Channel | Critical | PASS | `TC-2.9-01-send-message-recorded.md` |
 | TC-2.9-02 | A Lab member's name comes from `labs.jsonl` and its file stays shared | High | PASS | `TC-2.9-02-lab-name-and-shared-file.md` |
 | TC-2.9-03 | An unknown display name writes no record and opens one health problem | High | PASS | `TC-2.9-03-unknown-name-opens-one-problem.md` |
 | TC-2.9-04 | `contacts set` replaces the file whole, and only the Delivery Manager may run it | Critical | PASS | `TC-2.9-04-contacts-set-replaces.md` |
 | TC-2.9-05 | Every Role skill gives the contacts rule, and the generated block is untouched | High | PASS | `TC-2.9-05-role-skills-name-the-rule.md` |
-| TC-2.9-06 | A real Agent's `SendMessage` reaches the DM file | Critical | BLOCKED | `TC-2.9-06-live-agent-send-message.md` |
+| TC-2.9-06 | A real Agent's `SendMessage` reaches the DM file | Critical | PASS | `TC-2.9-06-live-agent-send-message.md` |
 | TC-2.10-01 | The five fields open a request at the Lab; an empty `looked` is `CF101` | Critical | PASS | `TC-2.10-01-help-request-open.md` |
 | TC-2.10-02 | The start step is the Lab, the Delivery Manager, or `higher` | Critical | PASS | `TC-2.10-02-start-step-per-role.md` |
 | TC-2.10-03 | A helper's answer closes the request as `answered` and rings the requester | Critical | PASS | `TC-2.10-03-answer-closes-the-request.md` |
@@ -235,7 +237,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.11-05 | A refused token renews, a rate limit waits, a refusal is `CF502`, a timeout is `CF501` | Critical | PASS | `TC-2.11-05-gh-answer-handling.md` |
 | TC-2.11-06 | Writes go one at a time, at most one per second, under each Agent's own name | Critical | PASS | `TC-2.11-06-writes-one-per-second.md` |
 | TC-2.11-07 | Every Role skill adds the two commit trailers and no `Co-authored-by` | High | PASS | `TC-2.11-07-role-skills-commit-trailers.md` |
-| TC-2.11-08 | The Factory start creates the three labels | Critical | BLOCKED | `TC-2.11-08-labels-on-start.md` |
+| TC-2.11-08 | The Factory start creates the three labels | Critical | PASS | `TC-2.11-08-labels-on-start.md` |
 | TC-2.11-09 | A rejected push is `CF503` | Critical | PASS | `TC-2.11-09-push-rejected.md` |
 | TC-2.12-01 | `celestia escalation open` asks one question the User understands in 30 seconds | Critical | PASS | `TC-2.12-01-escalation-open-through-gh.md` |
 | TC-2.12-02 | Only the three Roles ask the User, and only from inside a session | Critical | PASS | `TC-2.12-02-roles-and-sessions-refused.md` |
@@ -407,3 +409,19 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   `claude` on its `PATH`, so the tick keeps every registered stand-in session and no real window is
   touched. A case that outlives the 180 s timeout takes about four minutes. The 2.7 run's evidence lives in
   `tests/uat/run/2026-11-01-20/` with its `summary.md`.
+- The 2026-11-03 run (`tests/uat/run/2026-11-03-01/`) is the first one on a real product repo:
+  `$PRODUCT_ROOT` is a local clone of `bmad-labs/celestia-factory-test` whose `.factory-runtime/` holds the
+  installed runtime, and `$FACTORY_HOME` is its own `~/.celestia/bmad-labs-celestia-factory-test`. The User
+  authorised two `celestia start` calls, five real Claude Code sessions each, and the App key in the login
+  keychain; the runner minted its own token, and no key or token was printed. The ten live cases
+  (1.5-01, 1.5-02, 1.5-03, 1.7-03, 2.8-04, 2.11-08, 1.12-05, 1.12-06, 2.8-05, 2.9-06) ran on that Factory.
+  Cases run against a live Factory keep their evidence and the product's own state; only the scratch home of
+  TC-1.5-02 is removed.
+- `agent.channel.post` refuses a caller that is not a bound session (`CF201`), so a case that needs an Agent's
+  own post, or an Agent's own `SendMessage`, types the command into that Agent's pane. Claude Code's `!` bash
+  mode runs it as the session without a model turn; a plain sentence costs one turn.
+- `claude agents --json` on this machine lists only the User's own Claude Code session, not the Factory's, so a
+  `busy` proof reads `registry/sessions.json`, which the product's own tick writes.
+- `celestia stop` boots the launchd job out and ends the five Agent windows, but it leaves the private tmux
+  server `celestia` up with its base `runner-log` window; the next start reuses it. A run that must leave no
+  server ends with `tmux -L celestia kill-server`.
