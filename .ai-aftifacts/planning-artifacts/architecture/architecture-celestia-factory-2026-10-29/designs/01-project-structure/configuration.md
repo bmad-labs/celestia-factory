@@ -154,7 +154,11 @@ refuses the call (`CF608`).
 | `statusLine` | `~/.celestia/<repo>/bin/celestia-statusline` (runs `apps/statusline_app.py`), `refreshInterval: 30` | AD-13 |
 | `hooks` | the 8 events of [`../05-claude-code-integration/hooks.md`](../05-claude-code-integration/hooks.md) | AD-9, AD-10, AD-12 |
 | marker | `env.FACTORY_SETTINGS_MARKER` = launch nonce | The `SessionStart` check that ends sessions started without Factory settings (AD-1) |
-| `env.ANTHROPIC_BASE_URL`, `apiKeyHelper` | the User's `env` block in `~/.claude/settings.json`, when it names them | A User who points Claude Code at another endpoint, such as a local proxy, keeps it in that file. The Agents inherit the base URL, and `apiKeyHelper` (`bin/claude-key`) prints the key from the same file at request time, so no secret is copied (AD-15) |
+| `env.ANTHROPIC_BASE_URL`, `apiKeyHelper` | the User's `env` block or `apiKeyHelper` in `~/.claude/settings.json`, when it names one | A User who points Claude Code at another endpoint, such as a local proxy, keeps it in that file. The Agents inherit the base URL, and `apiKeyHelper` (`bin/claude-key`) prints the key from the same file at request time, so no secret is copied (AD-15) |
+
+A key in the User's `env` wins: the Factory writes its own `bin/claude-key` script, which prints that key.
+When the User names only an `apiKeyHelper`, that command is carried into every rendered settings file
+unchanged, so Claude Code runs the User's own helper. The Factory never reads or copies the key either way.
 
 The Profile's `model` is the Agent's model unless the User's `env` names an alias for its family
 (`ANTHROPIC_DEFAULT_OPUS_MODEL`, `…SONNET…`, `…HAIKU…`): the launch maps by family name, so `claude-opus-5-5`
