@@ -41,6 +41,15 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 
 ## 4. Test Environment
 
+### Where a run happens
+
+Every new UAT run happens on the Tart VM `factory-lab` (macOS 15), never on the host. Start it with
+`tart-box start` and stop it with `tart-box stop` when the run ends; `AGENTS.md` §15 holds the guide
+and the guest map.
+
+The runs dated 2026-10-31 and 2026-11-01 passed on the host. They stay in this plan as history. They
+are not repeated on the host, and a new case is not accepted from a host run.
+
 ### Harness gate
 
 | Story | Control: drive it like the user | Observation: see the real result | Verdict |

@@ -241,6 +241,7 @@ Every Story ends with a user acceptance test when the harness can run one. The c
 - **Failures:** a failed case keeps its state for investigation, then the main agent cleans it up.
 - **Result:** record it in the Story spec's `## Verification` — case id, PASS/FAIL/BLOCKED, run folder.
 - **Skip:** a Story with no user-visible behaviour needs no UAT; say so in its spec.
+- **Run every UAT on the VM (section 15).** Start the VM, run the cases there, stop the VM before the run summary. The host is not the test bed.
 
 **Detail:**
 
@@ -448,7 +449,105 @@ Paths are under `.ai-aftifacts/planning-artifacts/architecture/architecture-cele
 
 Everything under `.knowledge-base/technical/standards/` is written for NestJS and TypeScript. Do not follow it here.
 
-## 15. Authoritative References
+## 15. Test VM: tart-box and cua-mcp
+
+Every UAT run happens on the Tart VM. A case needs a real macOS desktop for some of it: keyboard
+input, a TCC prompt, a window that a screen-reading tool can see. Run the whole plan in one guest,
+never on the User's Mac and never on a Linux container. A run on the host is not valid evidence.
+
+### Lifecycle: the rule
+
+- The agent starts the VM before a UAT run: `tart-box start`.
+- The agent stops the VM when the run ends, PASS, FAIL or BLOCKED: `tart-box stop`.
+- Do not leave the VM running after a test run. Do not start it at login or on a schedule.
+  `tart-box start` and `tart-box stop` are the only switches.
+- Write the result only after `tart-box status` says `tart-box: factory-lab is off`.
+- `tart-box stop` also stops the guest MCP bridge, so the `cua-vm` tools stop answering. Start the
+  VM again before you use them.
+- A run that passed on the host before 2026-11-03 stays as history in `tests/uat/test-plan.md`. It is
+  not repeated on the host, and a new case is not accepted from a host run.
+
+### Commands
+
+`~/bin/tart-box` wraps Tart. Every command acts on `factory-lab` unless `TART_BOX_VM` says otherwise.
+
+| Command | Effect |
+| --- | --- |
+| `tart-box start` | Boot headless, wait for SSH, start the guest MCP bridge. |
+| `tart-box gui` | Boot with the VM window, for a click on the guest. |
+| `tart-box vnc` | Boot with Screen Sharing, for a macOS permission dialog. |
+| `tart-box stop` | Stop the bridge, shut the guest down. The VM ends off. |
+| `tart-box status` | Run state, MCP state, and the Tart list. Check this first and last. |
+| `tart-box ssh` | Shell into the guest as `admin`; the key does the login. |
+| `tart-box ip` | Print the guest IP. |
+| `tart-box logs` | Tail the run log at `~/.tart-box/factory-lab.log`. |
+| `tart-box mcp-start` / `mcp-stop` | Start or stop the guest MCP bridge alone. |
+| `tart-box delete` | Remove the VM and its disk. Needs the VM stopped. |
+
+The guest is `192.168.64.50` (static). SSH key `~/.ssh/factory_lab`, known hosts
+`~/.tart-box/known_hosts`. Guest account `admin`; log in by key, so no password sits in this repo.
+
+`tart-box status` reads its own pid file at `~/.tart-box/factory-lab.pid`. A VM started another way
+shows `tart-box: factory-lab is off` while `tart list` says `running`. Read both lines, and trust
+`tart list`. `tart-box stop` still stops that VM.
+
+### The MCP bridge (cua-mcp)
+
+- Endpoint: `http://192.168.64.50:8011/mcp`. Port from `TART_BOX_MCP_PORT`; default `8011`.
+- Wired in the project `opencode.json` as the server `cua-vm` (type `remote`). Call its tools through
+  `execute` under `tools["cua-vm"]`.
+- The bridge and cua-driver run **inside the guest**, never on the host. The guest LaunchAgent is
+  `dev.tart-box.mcp-proxy`; its log is `~/Library/Logs/tart-box-mcp.log` in the guest.
+- `tart-box start` starts the bridge. `tart-box status` prints `tart-box: mcp on
+  http://192.168.64.50:8011/mcp` when it answers. When it prints `mcp off`, run `tart-box mcp-start`
+  before you read the VM state.
+- `cua-driver` 0.38.0 sits in the guest with its TCC grants already written into the guest `TCC.db`.
+  The guest ships with SIP disabled, which is why that write is possible.
+- Start narrow: `list_windows({app:"Name"})` for `pid` and `window_id`, then `get_window_state` with a
+  `query`. Act with `run_steps`; confirm at a checkpoint with `verify_state`.
+
+### Inside the guest
+
+| Thing | Value |
+| --- | --- |
+| Factory source checkout | `/Users/admin/celestia-factory` |
+| Scratch product repo | `/Users/admin/uat/celestia-factory-test` |
+| CLI shim | `~/.celestia/bmad-labs-celestia-factory-test/bin/celestia` |
+| Toolchain | Homebrew, `uv` + Python 3.14, Node 26, `gh`, `tmux`, iTerm2, zsh + oh-my-zsh |
+| Claude Code | 2.1.308 at `~/.celestia/tools/claude/2.1.308/claude` |
+| Claude auth | `apiKeyHelper` with a VM-only LiteLLM key in the guest keychain item `factory-macos-vm-litellm`, account `claude` |
+| GitHub App key | guest keychain item `celestia.bmad-labs-celestia-factory-test.app-key` |
+
+Sync the host tree into the guest before a run:
+
+```
+rsync -a --delete \
+  --exclude .git --exclude _input --exclude __pycache__ \
+  --exclude .pytest_cache --exclude .ruff_cache --exclude .factory-runtime \
+  /Users/tannt/Work/GIT/Personal/Sources/celestia-factory/ \
+  admin@192.168.64.50:/Users/admin/celestia-factory/
+```
+
+### Rules for a VM run
+
+- **Secrets stay on the host.** Give the guest its own key; never copy the User's key, token or PEM
+  into the guest, and never print one.
+- **The guest `gh` login is interactive only.** `GH_TOKEN` sits in `~/.zshrc`, so a non-interactive
+  SSH session has no login. The Factory uses the App token from the keychain, not that PAT.
+- **The VM is a test bed, not a product repo.** No product-code edits, no Factory-repo commits and no
+  pushes from the host because of a VM run. A guest commit goes to the scratch repo only.
+- **Evidence is observed, not reported.** Copy the pane capture, record, log and meter file into
+  `tests/uat/run/<date>-<nn>/evidence/`. The product's own report is not the observation.
+- **Restore what you changed.** Put back a lowered threshold, a profile, or a config value before you
+  stop the VM, and say so in the summary.
+
+### Known limits
+
+- A battery case cannot run in a VM: the guest has no battery. Mark it BLOCKED.
+- Sleep is not available: `pmset sleepnow` is refused in the guest, and `tart suspend` comes back as a
+  cold boot. Mark a sleep case BLOCKED.
+
+## 16. Authoritative References
 
 - [README](README.md) — project overview
 - Build plan: `.ai-aftifacts/planning-artifacts/epics.md`
