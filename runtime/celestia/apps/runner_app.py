@@ -45,6 +45,7 @@ from celestia.modules.memory.usecases.add_diary_entry_usecase import AddDiaryEnt
 from celestia.modules.memory.usecases.add_memory_usecase import AddMemoryUseCase
 from celestia.modules.memory.usecases.list_memory_usecase import ListMemoryUseCase
 from celestia.modules.memory.usecases.retire_memory_usecase import RetireMemoryUseCase
+from celestia.modules.memory.usecases.write_handover_usecase import WriteHandoverUseCase
 from celestia.modules.metering import metering_module
 from celestia.modules.metering.metering_controller import MeteringController
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import HandleRateLimitUseCase
@@ -405,6 +406,7 @@ def build_runner(
         AddMemoryUseCase(records),
         ListMemoryUseCase(records),
         RetireMemoryUseCase(records, home.factory_root),
+        WriteHandoverUseCase(records),
     )
     reading = ReadingController(
         TailRecordsUseCase(records),

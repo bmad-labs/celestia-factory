@@ -12,4 +12,5 @@ def rpc_methods(controller: MemoryController) -> dict[str, Callable[[Caller, dic
         "agent.memory.add": controller.memory_add,
         "agent.memory.list": controller.memory_list,
         "agent.memory.retire": controller.memory_retire,
+        "agent.handover.write": controller.handover_write,
     }

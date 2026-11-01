@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record": {"id": "01a19465-7deb-751e-85cb-e4f6cff04a3c", "time": "2026-10-31T23:57:21.771Z", "agent": "po", "kind": "handover.written", "request_id": "po:handover:epic-2", "scope": "epic", "text": "## Next start\n- Story 2.5", "work_unit": "epic-2"}}}
+exit=0

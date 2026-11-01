@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1, 2.2, 2.3) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.4) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -57,6 +57,7 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 2.1 (help, `CF201`, input and holdout refusals, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session, and the Role skill files | YES: the printed help, the response objects, the exit codes and the command lists read back from `_api.json` | PASS 2026-11-01 (2.1) |
 | 2.3 (record reads, paging, archive, refusals) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session, and a seeded `.factory/` tree | YES: the response objects, the record order, the page size, the exit codes, and the seeded files read back | PASS 2026-11-01 (2.3) |
 | 2.2 (Diary, Memory, `memory list`, Lab folder, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session; the long Memory is seeded, because 200 `memory add` calls would take minutes | YES: the response objects, the appended lines read back, the file paths, the entry order, the capped page | PASS 2026-11-01 (2.2) |
+| 2.4 (`handover write`, three scopes, Lab folder, `records show`, boot step 1) | YES: the real `celestia` CLI, a real runner on a scratch home, shells registered as `po` and `lab-1-dev`, and the Role skill files | YES: the response objects, the appended lines read back, the file paths, the `records show` and `records tail` answers, the boot sections, the renderer's exit code | PASS 2026-11-01 (2.4) |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -188,7 +189,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.2-02 | `memory add` and `memory retire` append; retiring never deletes | Critical | PASS | `TC-2.2-02-memory-add-and-retire-append.md` |
 | TC-2.2-03 | `memory list` answers the active Memory, newest first, capped | Critical | PASS | `TC-2.2-03-memory-list-active-and-capped.md` |
 | TC-2.2-04 | A Lab Agent keeps its Diary and Memory in its Lab's folder | High | PASS | `TC-2.2-04-lab-agent-keeps-its-own-folder.md` |
-| TC-2.2-05 | Every Role skill reads the Agent Memory third at boot | High | PASS | `TC-2.2-05-role-skills-read-memory-at-boot.md` |
+| TC-2.2-05 | Every Role skill reads the Agent Memory after the Handover Note and before the User Priorities | High | PASS | `TC-2.2-05-role-skills-read-memory-at-boot.md` |
+| TC-2.4-01 | `handover write` appends one note for each scope, and a broken scope is refused | Critical | PASS | `TC-2.4-01-handover-write-appends.md` |
+| TC-2.4-02 | A Lab Agent keeps its Handover Note in its Lab's folder | High | PASS | `TC-2.4-02-lab-agent-keeps-its-note.md` |
+| TC-2.4-03 | `records show --record handover --id` answers a note in full | Critical | PASS | `TC-2.4-03-records-show-the-note.md` |
+| TC-2.4-04 | Every Role skill reads the Handover Note first at boot | High | PASS | `TC-2.4-04-role-skills-read-the-note-first.md` |
 
 ## 6. Test Data
 
@@ -262,3 +267,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   `$RUN_DIR/seed-long-memory.py` instead of 200 `memory add` calls, so the case stays under a minute; the
   file it writes is the line `memory add` writes. The 2.2 run's evidence lives in
   `tests/uat/run/2026-11-01-10/` with its `summary.md`.
+- The 2.4 cases reuse the same scratch-home pattern on `/tmp/cfuat-24/home`: each case registers its own
+  shell, `po` or `lab-1-dev`, and the three notes of TC-2.4-01 are the real write commands. A note with real
+  line breaks goes in as JSON on stdin, because a `--text` flag stores the `\n` the shell passes it. The 2.4
+  run's evidence lives in `tests/uat/run/2026-11-01-11/` with its `summary.md`.
