@@ -353,11 +353,13 @@ def test_should_inherit_the_users_provider_and_keep_the_key_out_of_the_settings(
     user.write_text(
         json.dumps(
             {
+                # The file names a helper too; the key in `env` wins, so the Factory's own script runs.
+                "apiKeyHelper": "/usr/local/bin/get-key",
                 "env": {
                     "ANTHROPIC_BASE_URL": "http://localhost:4000",
                     "ANTHROPIC_API_KEY": "sk-uat-secret",
                     "ANTHROPIC_DEFAULT_OPUS_MODEL": "copilot-opus-5.5",
-                }
+                },
             }
         )
     )
@@ -394,6 +396,23 @@ def test_should_keep_the_config_model_and_no_helper_when_the_user_names_no_provi
     assert "ANTHROPIC_BASE_URL" not in settings.get("env", {})
     argv = launcher.run.argvs[3]
     assert argv[argv.index("--model") + 1] == config.profiles[Role.PO].model
+
+
+def test_should_carry_the_users_key_helper_when_the_settings_name_no_key(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    user = tmp_path / "user" / ".claude" / "settings.json"
+    user.parent.mkdir(parents=True)
+    user.write_text(json.dumps({"apiKeyHelper": "/usr/local/bin/get-key"}))
+    home = launcher.home
+
+    # Act
+    launcher.target.execute(_command(home))
+
+    # Assert
+    settings = json.loads((home.settings / "po.json").read_text())
+    assert settings["apiKeyHelper"] == "/usr/local/bin/get-key"
+    assert not (home.bin / "claude-key").exists()
 
 
 def test_should_retry_once_and_register_the_second_window_when_the_first_pane_is_dead(tmp_path, config):

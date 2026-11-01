@@ -15,6 +15,7 @@ TEMPORARY_FILES = "*.tmp"
 # The records folder lives under the state worktree; a tick may write it before the worktree exists.
 FACTORY_FOLDER = ".factory"
 STASH_SUFFIX = ".pre-worktree"
+NOT_A_CLONE_SUFFIX = ".not-a-clone"
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,9 @@ class PrepareStateUseCase:
     def execute(self) -> PublishResponse:
         state = self._gate / STATE_WORKTREE
         if not self._git.is_repository(self._gate):
+            self._stash_gate()
             with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+            self._restore_gate()
         self._git.exclude(self._gate, TEMPORARY_FILES)
         if self._git.is_repository(state):
             return PublishResponse("state-ready")
@@ -53,6 +56,33 @@ class PrepareStateUseCase:
             raise
         self._restore(stashed, state)
         return PublishResponse("state-ready")
+
+    def _stash_gate(self) -> None:
+        """Move a `gate` folder that is not a clone aside, so `git clone` can make one there.
+
+        A start that failed after `gate/state/` was written leaves no `.git`, and `git clone` refuses a
+        destination that exists and is not empty. A failed clone keeps the stash, so the next start
+        copies its records back after its own clone.
+        """
+        if not self._gate.exists():
+            return
+        stash = self._gate.with_name(self._gate.name + NOT_A_CLONE_SUFFIX)
+        if stash.exists():
+            shutil.rmtree(stash)
+        self._gate.rename(stash)
+        logger.warning("%s is not a git clone; it moves to %s so the clone can be made", self._gate, stash)
+
+    def _restore_gate(self) -> None:
+        """Copy the records the stashed folder held into the new clone, then drop the stash."""
+        stash = self._gate.with_name(self._gate.name + NOT_A_CLONE_SUFFIX)
+        if not stash.is_dir():
+            return
+        records = stash / STATE_WORKTREE / FACTORY_FOLDER
+        if records.is_dir():
+            restored = self._gate / STATE_WORKTREE / FACTORY_FOLDER
+            restored.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(records, restored, dirs_exist_ok=True)
+        shutil.rmtree(stash, ignore_errors=True)
 
     def _stash_folder(self, state: Path) -> Path | None:
         """Move a plain `state/` folder aside so `worktree add` can create one there.
