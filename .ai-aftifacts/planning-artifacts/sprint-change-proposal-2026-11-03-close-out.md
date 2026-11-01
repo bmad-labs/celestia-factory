@@ -105,6 +105,13 @@ nothing here changes a requirement.
 | No offset or cursor paging in record reads | post-MVP |
 | Duplicated `bound_agent`, `record_id` presenter, worktree rule | post-MVP cleanup |
 
+### 4.12 Two defects the macOS 15 VM found (fixed in `238f162`)
+
+| Defect | Fix | Design text |
+| --- | --- | --- |
+| A User whose settings name only `apiKeyHelper` gave the Agents no key, and the smoke test failed with `authentication_failed` | `ClaudeProvider` carries the helper; the launch handler and the smoke settings write it unchanged; a key in `env` still wins | `configuration.md` now says so |
+| A start that failed before the gate clone left `gate/` without `.git`, and the next start could not clone | a `gate` that is not a repository is moved to `gate.not-a-clone`, cloned, and any `state/.factory` records are copied back | the code is the record; the design names no gate recovery |
+
 ## 5. Implementation Handoff
 
 - **Scope:** Minor. Batch A is direct implementation by the Developer agent; batch B is the User's
