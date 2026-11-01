@@ -66,6 +66,7 @@ Rules:
 - Do not edit intent, PRD, spine, or designs. If the design is wrong, stop and
   report the mismatch with file:line evidence.
 - Do not commit, merge, or push.
+- Fix every finding this Story can prove. Defer only when blocked; name the blocker.
 - Tests: <unit / integration / e2e / UAT level>.
 
 Deliver:
@@ -120,6 +121,21 @@ Return:
 - Verdict: PASS or FAIL, with reasons.
 
 An exit code with no counts is not evidence.
+```
+
+## Reviewer brief
+
+```markdown
+You are the reviewer for Story <id>.
+Load and follow `bmad-code-review` on the Story diff: <base>...<head>.
+
+Do not edit product code.
+Do not review unrelated pre-existing code unless the diff touches it.
+
+Return:
+- Findings: severity, file:line, quoted line, what is wrong, suggested fix.
+- Which findings block the Story and which can be deferred, with a blocker.
+- Verdict: PASS or FAIL.
 ```
 
 ## Research brief
@@ -236,7 +252,7 @@ AC mapping: <AC-1 -> test name>, ...
 Deviations: <none | exact deviation and reason>
 Deferred closed: <ids from deferred_work.md, or none>
 Open decisions: <none | question, options, recommendation>
-Deferred: <none | item and reason>
+Deferred: <none | item, blocker, unblock condition>
 Not verified: <what the harness cannot prove>
 ```
 
@@ -268,7 +284,7 @@ A decision with no source is a red flag.
 - [ ] Every AC maps to a test.
 - [ ] Every deferred item this epic unlocked is closed or re-homed.
 - [ ] UAT cases written; results are `PASS`, `FAIL`, or `BLOCKED` with the missing harness named.
-- [ ] Deferrals recorded with a reason.
+- [ ] Deferrals recorded with a blocker and an unblock condition; nothing fixable left behind.
 - [ ] Retrospective written from evidence.
 - [ ] Accepted improvements applied through `bmad-correct-course`.
 - [ ] Sprint status updated.
