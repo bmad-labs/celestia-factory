@@ -32,7 +32,9 @@
         "type": "object",
         "properties": {
           "agent_id": {
-            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/agentId"
+            "type": "string",
+            "minLength": 1,
+            "description": "A fixed Agent id (`po`, `lab-1-dev`) or the display name the active Term Set gives it"
           },
           "hold": {
             "type": "boolean"

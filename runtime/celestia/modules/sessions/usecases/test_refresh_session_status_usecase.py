@@ -3,6 +3,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from celestia.modules.control.usecases.fakes import FakeBus, FakeConfig
+from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.sessions.models.requests.refresh_sessions_request import RefreshSessionsRequest
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
 from celestia.modules.sessions.usecases.fakes import (
@@ -66,10 +68,11 @@ class Case:
         windows_error: FactoryError | None = None,
         clock: Clock | None = None,
         stops: FakeStops | None = None,
+        tail: str = "Error: the session ended\n",
     ) -> None:
         self.registry = FakeRegistry(sessions)
         self.claude = FakeClaudeCli(agents, error)
-        self.tmux = FakeTmux(windows, windows_error)
+        self.tmux = FakeTmux(windows, windows_error, tail=tail)
         self.claude_config = FakeClaudeConfig(transcripts)
         self.records = FakeRecords()
         self.bus = FakeBus()
@@ -195,8 +198,12 @@ def test_should_record_a_crash_and_resume_when_the_pane_is_dead(config):
     case.tick()
 
     # Assert
-    assert [record.fields["end_reason"] for _, record in case.records.appended] == ["crash"]
-    assert len(case.bus.commands) == 1
+    ended = [record for _, record in case.records.appended if record.kind == "session.ended"]
+    assert [record.fields["end_reason"] for record in ended] == ["crash"]
+    assert case.bus.commands == [
+        WakeAgentCommand("delivery-manager", "notice"),
+        LaunchSessionCommand("po", Role.PO, Path("/home/registry-root/work/po"), PROMPT, SESSION),
+    ]
     assert case.tmux.killed == ["@3"]
 
 
@@ -501,3 +508,71 @@ def test_should_resume_nothing_and_keep_every_status_when_a_stop_is_recorded(con
     assert result.statuses_kept is True
     assert case.bus.commands == []
     assert case.records.appended == []
+
+
+def test_should_keep_the_pane_tail_in_the_dm_notice_and_wake_the_dm_when_a_session_crashes(config):
+    # Arrange
+    case = Case(
+        config,
+        [_entry()],
+        windows=[WINDOW_DEAD],
+        transcripts=[SESSION],
+        tail="Error: no API key\nsecond line\n",
+    )
+
+    # Act
+    case.tick()
+
+    # Assert
+    [ended] = [record for _, record in case.records.appended if record.kind == "session.ended"]
+    [item] = [record for _, record in case.records.appended if record.kind == "inbox.item"]
+    assert case.tmux.tails == ["@3"]
+    assert (item.fields["to"], item.fields["item"], item.fields["ref"]) == (
+        "delivery-manager",
+        "notice",
+        ended.id,
+    )
+    assert item.fields["summary"] == "po crashed. Last lines: Error: no API key second line"
+    assert WakeAgentCommand("delivery-manager", "notice") in case.bus.commands
+
+
+def test_should_put_the_pane_tail_in_the_health_problem_when_the_crash_ends_the_session(config):
+    # Arrange
+    clock = Clock()
+    case = Case(
+        config,
+        [_entry(started_at=EARLY_START)],
+        windows=[WINDOW_DEAD],
+        transcripts=[SESSION],
+        clock=clock,
+        tail="Error: no API key\n",
+    )
+    case.tick()
+    clock.now = NOW + timedelta(seconds=10)
+    case.registry.registered = [_entry(marker="n-2", started_at=NOW + timedelta(seconds=5), window_id="@4")]
+    case.tmux.listed = [WINDOW_DEAD, TmuxWindowState("@4", PID, True)]
+
+    # Act
+    case.tick()
+
+    # Assert
+    assert case.health.messages[AGENTS_PROBLEM] == (
+        "po ended within 10 s of its start twice; the runner does not resume it. "
+        "Last lines: po: Error: no API key"
+    )
+
+
+def test_should_tell_the_delivery_manager_once_when_the_same_crash_tick_runs_twice(config):
+    # Arrange
+    case = Case(config, [_entry()], windows=[WINDOW_DEAD], transcripts=[SESSION])
+
+    # Act
+    case.tick()
+    case.tick()
+
+    # Assert
+    notices = [record for _, record in case.records.appended if record.kind == "inbox.item"]
+    assert len(notices) == 1
+    assert [command for command in case.bus.commands if isinstance(command, WakeAgentCommand)] == [
+        WakeAgentCommand("delivery-manager", "notice")
+    ]

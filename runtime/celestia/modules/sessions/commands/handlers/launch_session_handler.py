@@ -30,6 +30,7 @@ from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.session_launch import SessionLaunch
+from celestia.shared.domain.types.tmux_window import TmuxWindow
 from celestia.shared.files.repositories.factory_files import replace_file
 from celestia.shared.files.repositories.file_settings_repository import FileSettingsRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
@@ -41,6 +42,8 @@ from celestia.utils.factory_error import FactoryError
 RUNNER = "runner"
 # Claude Code calls this script for the key; it reads the User's settings and never a copy of the key.
 KEY_HELPER = "claude-key"
+# A `claude` that ended at once leaves a dead pane; one more launch is a retry, two is a failure.
+LAUNCH_ATTEMPTS = 2
 
 
 def _new_marker() -> str:
@@ -126,7 +129,7 @@ class LaunchSessionHandler:
             *self._claude.launch_argv(pin, launch),
         ]
         self._tmux.ensure_session()
-        window = self._tmux.new_window(display_name, command.cwd, argv)
+        window = self._launch_window(display_name, command.cwd, argv)
         try:
             started = self._now()
             self._registry.save(
@@ -146,6 +149,32 @@ class LaunchSessionHandler:
             self._tmux.kill_window(window.window_id)
             raise
         return display_name
+
+    def _launch_window(self, display_name: str, cwd: Path, argv: list[str]) -> TmuxWindow:
+        """Open the window, then prove its pane lives: one retry, then refuse `CF999` (AD-1).
+
+        A `claude` that ends at once leaves a dead pane behind; the tick's crash window would resume it
+        and spend its retry on the same failure. The read is one `list-windows`, not a wait.
+        """
+        for _ in range(LAUNCH_ATTEMPTS):
+            window = self._tmux.new_window(display_name, cwd, argv)
+            try:
+                alive = self._window_alive(window.window_id)
+            except BaseException:
+                self._tmux.kill_window(window.window_id)
+                raise
+            if alive:
+                return window
+            self._tmux.kill_window(window.window_id)
+        raise FactoryError(
+            ErrorCode.UNKNOWN,
+            f"{display_name} ended at once after {LAUNCH_ATTEMPTS} launches; its pane's last lines and "
+            "the runner log name the cause",
+        )
+
+    def _window_alive(self, window_id: str) -> bool:
+        """One read of the pane state: a missing window or a dead pane is not a running session."""
+        return any(window.window_id == window_id and not window.pane_dead for window in self._tmux.windows())
 
     def _settings(self, deployed: RuntimeDeploy) -> SettingsRepository:
         """The Role templates of the deployed runtime, rendered into the Factory home."""

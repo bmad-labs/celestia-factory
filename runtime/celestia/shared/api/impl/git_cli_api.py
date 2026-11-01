@@ -157,6 +157,11 @@ class GitCliApi:
         completed = self._call(path, ["remote", "get-url", "origin"])
         return completed.stdout.strip() if completed.returncode == 0 else None
 
+    def toplevel(self, path: Path) -> Path | None:
+        completed = self._call(path, ["rev-parse", "--show-toplevel"])
+        root = completed.stdout.strip()
+        return Path(root) if completed.returncode == 0 and root else None
+
     def rebase(self, worktree: Path, onto: str, author: AppIdentity) -> None:
         completed = self._call(worktree, ["rebase", onto], config=_author(author))
         if completed.returncode != 0:

@@ -297,6 +297,15 @@ class _ConfigWithGoodLoadHook:
         return config
 
 
+def _running_runtime_sha(home: FactoryHome) -> str | None:
+    """The SHA of the deploy this process started from; None when it runs from a checkout.
+
+    A runner keeps its own code until launchd reloads it, so `celestia start` compares this with the
+    deploy `registry/runtime.json` names.
+    """
+    return RUNTIME.name if RUNTIME.parent == home.runtime else None
+
+
 def build_runner(
     home: FactoryHome, repo: GitHubRepo, config_directory: Path, outside: OutsideCalls
 ) -> Runner:
@@ -304,6 +313,7 @@ def build_runner(
     # since sessions and tmux do not share the runner's working folder.
     socket = home.socket
     home = FactoryHome(home.root.absolute())
+    runtime_sha = _running_runtime_sha(home)
     uv = shutil.which("uv") or "uv"
     # One worker thread runs every controller call, from the socket and from the timers: the stores
     # keep in-memory indexes and are not thread-safe, and a state commit must see no write mid-way.
@@ -459,6 +469,7 @@ def build_runner(
         deploy,
         pause,
         resume,
+        runtime_sha,
     )
     for timer, named in control_module.timer_entries(control).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -647,6 +658,7 @@ def _control_controller(
     deploy: DeployRuntimeUseCase,
     pause: PauseFactoryUseCase,
     resume: ResumeFactoryUseCase,
+    runtime_sha: str | None,
 ) -> ControlController:
     prepare_claude_code = PrepareClaudeCodeUseCase(config, outside.install, outside.smoke, health)
     start = StartFactoryUseCase(
@@ -672,7 +684,7 @@ def _control_controller(
     watch_power = WatchPowerUseCase(outside.power, snapshots, health)
     return ControlController(
         start,
-        GetStatusUseCase(health, stop, sessions.registry, snapshots, records),
+        GetStatusUseCase(health, stop, sessions.registry, snapshots, records, runtime_sha),
         watch_power,
         pause,
         resume,

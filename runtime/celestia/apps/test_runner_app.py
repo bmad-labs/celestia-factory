@@ -113,11 +113,28 @@ class ToolsAnswer:
         if "new-window" in argv:
             self.windows += 1
             return (0, f"@{self.windows} {1000 + self.windows}\n", "")
+        if "list-windows" in argv:
+            # A launched pane lives: the launch proves it once, right after `new-window`.
+            return (
+                0,
+                "\n".join(f"@{number} {1000 + number} 0" for number in range(1, self.windows + 1)) + "\n",
+                "",
+            )
         return (0, "", "")
 
 
 RUNTIME = Path(runner_app.RUNTIME)
 RUNTIME_SPEC = "refs/remotes/origin/main:.factory-runtime"
+BLUEPRINT_PARTS = ["intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md"]
+BLUEPRINT_RELATIVE = ".ai-aftifacts/planning-artifacts"
+
+
+def _stage_blueprint(home: FactoryHome) -> None:
+    """The parts the Agents read: the fake git makes no checkout, so the test writes `work/staging`."""
+    for part in BLUEPRINT_PARTS:
+        path = home.work / "staging" / BLUEPRINT_RELATIVE / part
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("text\n")
 
 
 def _deploy(home: FactoryHome) -> None:
@@ -292,10 +309,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     # Arrange
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
-    blueprint = tmp_path / "blueprint"
-    for part in ["intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md", "SPEC.md", "holdouts/h.md"]:
-        (blueprint / part).parent.mkdir(parents=True, exist_ok=True)
-        (blueprint / part).write_text("text\n")
+    blueprint = _blueprint(tmp_path / "blueprint")
     git = FakeGit(refs={"refs/remotes/origin/main": SHA})
     built_for = []
 
@@ -305,12 +319,18 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
 
     outside = replace(_outside(git), app_token=app_token)
     _deploy(FactoryHome(tmp_path / "h"))
+    _stage_blueprint(FactoryHome(Path("h")))
     target = build_runner(home, REPO, tmp_path / "config", outside)
     install_config(tmp_path / "config", "node")
 
     # Act
     result, _ = asyncio.run(
-        _call_while_serving(target, home, "control.start", {"blueprint_path": str(blueprint)})
+        _call_while_serving(
+            target,
+            home,
+            "control.start",
+            {"blueprint_path": str(blueprint), "blueprint_relative_path": BLUEPRINT_RELATIVE},
+        )
     )
 
     # Assert
@@ -351,11 +371,17 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
         FakeGit(refs={"refs/remotes/origin/main": SHA}, trees={RUNTIME_SPEC: SHA}), mock_run, tools
     )
     _deploy(FactoryHome(tmp_path / "h"))
+    _stage_blueprint(FactoryHome(Path("h")))
     target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
 
     # Act
     result, _ = asyncio.run(
-        _call_while_serving(target, home, "control.start", {"blueprint_path": str(blueprint)})
+        _call_while_serving(
+            target,
+            home,
+            "control.start",
+            {"blueprint_path": str(blueprint), "blueprint_relative_path": BLUEPRINT_RELATIVE},
+        )
     )
 
     # Assert
@@ -1214,3 +1240,31 @@ def test_should_sum_the_meter_files_into_budget_when_the_tick_runs(tmp_path, mon
     assert budget["by_role"] == {"review-lead": 12.5}
     assert budget["guard"] == "normal"
     assert budget["budget_usd"] == 25.0
+
+
+def test_should_name_the_deploy_this_runner_started_from_when_it_runs_one(tmp_path, monkeypatch):
+    # Arrange
+    home = FactoryHome(tmp_path)
+    runtime = tmp_path / "runtime" / SHA
+    runtime.mkdir(parents=True)
+    monkeypatch.setattr(runner_app, "RUNTIME", runtime)
+    target = runner_app._running_runtime_sha
+
+    # Act
+    result = target(home)
+
+    # Assert
+    assert result == SHA
+
+
+def test_should_name_no_deploy_when_the_runner_runs_from_a_checkout(tmp_path, monkeypatch):
+    # Arrange
+    home = FactoryHome(tmp_path)
+    monkeypatch.setattr(runner_app, "RUNTIME", tmp_path / "checkout" / "runtime" / "celestia")
+    target = runner_app._running_runtime_sha
+
+    # Act
+    result = target(home)
+
+    # Assert
+    assert result is None

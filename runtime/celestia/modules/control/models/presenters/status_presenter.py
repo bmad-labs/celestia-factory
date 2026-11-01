@@ -31,6 +31,7 @@ class StatusPresenter:
 
     Beside the five fields the design names, it carries `guard` and `health_problems`, so `--json` answers
     what the summary says without a second call; the command answers keep `FactoryStatusPresenter`.
+    `runtime_sha` names the deploy this runner started from, so `celestia start` can tell an old one.
     """
 
     state: str
@@ -40,6 +41,8 @@ class StatusPresenter:
     open_escalations: int
     guard: BudgetGuard
     health_problems: tuple[str, ...]
+    # The SHA of the deploy this runner process started from; None when it runs from a checkout.
+    runtime_sha: str | None
 
     def to_data(self) -> dict[str, Any]:
         return {
@@ -50,4 +53,5 @@ class StatusPresenter:
             "open_escalations": self.open_escalations,
             "guard": str(self.guard),
             "health_problems": list(self.health_problems),
+            "runtime_sha": self.runtime_sha,
         }

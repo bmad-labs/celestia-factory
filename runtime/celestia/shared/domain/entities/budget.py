@@ -11,6 +11,7 @@ from typing import Any
 
 from celestia.shared.domain.entities.meter import RateWindow
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
+from celestia.shared.domain.enums.budget_guard_reason import BudgetGuardReason
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ class Budget:
     five_hour: RateWindow | None = None
     seven_day: RateWindow | None = None
     rate_limited_until: datetime | None = None
+    guard_reason: BudgetGuardReason | None = None
 
     def to_document(self) -> dict[str, Any]:
         """The whole file. `rate_limited_until` is written only while the guard waits for a reset."""
@@ -35,6 +37,7 @@ class Budget:
             "spent_usd": self.spent_usd,
             "by_role": dict(sorted(self.by_role.items())),
             "guard": str(self.guard),
+            "guard_reason": str(self.guard_reason) if self.guard_reason is not None else None,
             "updated_at": _date(self.updated_at),
         }
         if self.five_hour is not None:
@@ -67,6 +70,7 @@ class Budget:
                 if _number(spent) is not None
             },
             guard=_guard(document.get("guard")),
+            guard_reason=_guard_reason(document.get("guard_reason")),
             updated_at=updated_at,
             five_hour=RateWindow.from_document(document.get("five_hour")),
             seven_day=RateWindow.from_document(document.get("seven_day")),
@@ -85,6 +89,13 @@ def _guard(value: Any) -> BudgetGuard:
         return BudgetGuard(value)
     except ValueError:
         return BudgetGuard.NORMAL
+
+
+def _guard_reason(value: Any) -> BudgetGuardReason | None:
+    try:
+        return BudgetGuardReason(value)
+    except ValueError:
+        return None
 
 
 def _number(value: Any) -> float | None:

@@ -6,6 +6,7 @@ import pytest
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.transports.cli.runner_commands import (
+    blueprint_relative_path,
     factory_home,
     plain_summary,
     product_repo,
@@ -18,13 +19,18 @@ from celestia.utils.response import Response
 
 REPO = GitHubRepo("acme", "shop")
 STARTED = Response.ok("Done", {"state": "running", "summary": "Started."}).to_dict()
+DEPLOYED = "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978"
 
 
 class FakeRunner:
-    """Not running until `up_after` is_running checks have passed; records calls."""
+    """Not running until `up_after` is_running checks have passed; records calls.
 
-    def __init__(self, up_after=0):
+    `status` is the `control.status` answer; every other call answers `STARTED`.
+    """
+
+    def __init__(self, up_after=0, status=None):
         self.up_after = up_after
+        self.status = status or STARTED
         self.checks = 0
         self.calls = []
 
@@ -34,7 +40,7 @@ class FakeRunner:
 
     def call(self, method, params):
         self.calls.append((method, params))
-        return STARTED
+        return self.status if method == "control.status" else STARTED
 
 
 class FakeLaunchd:
@@ -76,7 +82,7 @@ def test_should_send_start_without_touching_launchd_when_runner_is_up(tmp_path):
     target = start
 
     # Act
-    result = target("bp", mock_runner, mock_launchd, _no_job)
+    result = target("bp", None, mock_runner, mock_launchd, _no_job)
 
     # Assert
     assert result.data["summary"] == "Started."
@@ -93,7 +99,7 @@ def test_should_write_plist_restart_job_and_wait_for_socket_when_runner_is_down(
     target = start
 
     # Act
-    result = target("bp", mock_runner, mock_launchd, job, monotonic=clock.monotonic, sleep=clock.sleep)
+    result = target("bp", None, mock_runner, mock_launchd, job, monotonic=clock.monotonic, sleep=clock.sleep)
 
     # Assert
     assert result.status == "ok"
@@ -114,6 +120,7 @@ def test_should_answer_cf601_naming_the_log_when_runner_never_opens_its_socket(t
     # Act
     result = target(
         "bp",
+        None,
         mock_runner,
         FakeLaunchd(tmp_path),
         _job(tmp_path),
@@ -206,3 +213,121 @@ def test_should_print_summary_when_ok_and_message_when_failed():
 
     # Assert
     assert result == ["Running.", "Your Role cannot use this command"]
+
+
+def _status(sha):
+    return Response.ok("Done", {"state": "running", "runtime_sha": sha}).to_dict()
+
+
+def test_should_send_start_without_touching_launchd_when_the_runner_runs_the_deployed_runtime(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner(status=_status(DEPLOYED))
+    mock_launchd = FakeLaunchd(tmp_path)
+    target = start
+
+    # Act
+    result = target("bp", None, mock_runner, mock_launchd, _no_job, lambda: DEPLOYED)
+
+    # Assert
+    assert result.status == "ok"
+    assert mock_launchd.steps == []
+    assert mock_runner.calls == [
+        ("control.status", {}),
+        ("control.start", {"blueprint_path": "bp"}),
+    ]
+
+
+def test_should_restart_the_job_once_when_the_runner_runs_another_runtime(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner(status=_status("a" * 40))
+    mock_launchd = FakeLaunchd(tmp_path)
+    target = start
+
+    # Act
+    result = target("bp", None, mock_runner, mock_launchd, _job(tmp_path), lambda: DEPLOYED)
+
+    # Assert
+    assert result.status == "ok"
+    assert [step[0] for step in mock_launchd.steps] == ["write_plist", "restart"]
+    assert mock_runner.calls == [
+        ("control.status", {}),
+        ("control.start", {"blueprint_path": "bp"}),
+    ]
+
+
+def test_should_send_the_pushed_blueprint_path_when_the_start_names_one(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner()
+    target = start
+
+    # Act
+    target(
+        "bp",
+        ".ai-aftifacts/planning-artifacts",
+        mock_runner,
+        FakeLaunchd(tmp_path),
+        _no_job,
+    )
+
+    # Assert
+    assert mock_runner.calls == [
+        (
+            "control.start",
+            {
+                "blueprint_path": "bp",
+                "blueprint_relative_path": ".ai-aftifacts/planning-artifacts",
+            },
+        )
+    ]
+
+
+class FakeTopLevel:
+    """`GitApi.toplevel` only: the root of the checkout, or None outside a work tree."""
+
+    def __init__(self, root):
+        self.root = root
+
+    def toplevel(self, path):
+        return self.root
+
+
+def test_should_answer_the_path_below_the_repo_root_when_the_blueprint_is_inside(tmp_path):
+    # Arrange
+    root = tmp_path.resolve()
+    blueprint = root / ".ai-aftifacts" / "planning-artifacts"
+    blueprint.mkdir(parents=True)
+    target = blueprint_relative_path
+
+    # Act
+    result = target(FakeTopLevel(root), root, blueprint)
+
+    # Assert
+    assert result == ".ai-aftifacts/planning-artifacts"
+
+
+def test_should_answer_none_when_the_blueprint_sits_outside_the_repo(tmp_path):
+    # Arrange
+    root = (tmp_path / "checkout").resolve()
+    root.mkdir()
+    blueprint = tmp_path / "elsewhere"
+    blueprint.mkdir()
+    target = blueprint_relative_path
+
+    # Act
+    result = target(FakeTopLevel(root), root, blueprint)
+
+    # Assert
+    assert result is None
+
+
+def test_should_answer_none_when_the_folder_is_not_a_git_work_tree(tmp_path):
+    # Arrange
+    blueprint = tmp_path / "blueprint"
+    blueprint.mkdir()
+    target = blueprint_relative_path
+
+    # Act
+    result = target(FakeTopLevel(None), tmp_path, blueprint)
+
+    # Assert
+    assert result is None

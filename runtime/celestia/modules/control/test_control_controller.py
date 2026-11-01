@@ -40,6 +40,7 @@ SINCE = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 
 
 BLUEPRINT = ["intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md", "SPEC.md", "holdouts/h.md"]
+RELATIVE = Path(".ai-aftifacts/planning-artifacts")
 
 
 @pytest.fixture
@@ -50,7 +51,9 @@ def controller(config):
         power, snapshots, registry = FakePower(), FakeSnapshots(), FakeRegistry()
         records, bus, stops = FakeRecords(), FakeBus(), FakeStops()
         start = StartFactoryUseCase(
-            FakeBlueprints({Path("/bp"): BLUEPRINT}),
+            FakeBlueprints(
+                {Path("/bp"): BLUEPRINT, FactoryHome(Path("/home")).work / "staging" / RELATIVE: BLUEPRINT}
+            ),
             FakeConfig(config),
             FakeClaude(),
             bus,
@@ -72,7 +75,7 @@ def controller(config):
         watch_power = WatchPowerUseCase(power, snapshots, health)
         return ControlController(
             start,
-            GetStatusUseCase(health, stops, registry, snapshots, records),
+            GetStatusUseCase(health, stops, registry, snapshots, records, None),
             watch_power,
             PauseFactoryUseCase(power, snapshots, registry, records, bus, health),
             ResumeFactoryUseCase(power, snapshots, registry, records, bus, health),
@@ -108,6 +111,7 @@ def test_should_answer_running_with_no_agent_when_status_is_asked(controller):
             "open_escalations": 0,
             "guard": "normal",
             "health_problems": [],
+            "runtime_sha": None,
         },
     }
 
@@ -130,7 +134,7 @@ def test_should_name_blueprint_when_start_is_called(controller):
     target = controller()
 
     # Act
-    result = target.start(USER, {"blueprint_path": "/bp"})
+    result = target.start(USER, {"blueprint_path": "/bp", "blueprint_relative_path": RELATIVE.as_posix()})
 
     # Assert
     assert result.data["summary"].startswith("Started on /bp.")

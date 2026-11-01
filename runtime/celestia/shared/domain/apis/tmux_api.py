@@ -42,6 +42,10 @@ class TmuxApi(Protocol):
         """The pane's last lines as shown, SGR colour codes kept, so the prompt line can be read."""
         ...
 
+    def pane_tail(self, window_id: str) -> str:
+        """The pane's last lines as plain text, for the crash report of a window that ended."""
+        ...
+
     def send_keys(self, window_id: str, text: str) -> None:
         """Type `text` into the pane literally, then press Enter."""
         ...

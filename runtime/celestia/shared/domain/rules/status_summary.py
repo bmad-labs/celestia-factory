@@ -8,6 +8,7 @@ act, and more than two blocked Agents are named two and counted so the line stay
 
 from collections.abc import Sequence
 
+from celestia.shared.domain.entities.control import DEFAULT_PAUSE_REASON
 from celestia.shared.domain.enums.agent_state import AgentState
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.enums.session_status import SessionStatus
@@ -49,24 +50,31 @@ def summarize(
     guard: BudgetGuard,
     health_problems: int,
     open_escalations: int = 0,
+    pause_reason: str | None = None,
 ) -> str:
     """The whole answer, as three lines joined by a newline. `state` is `running`, `paused`, `stopping` or `stopped`."""
     return "\n".join(
         (
-            _state_line(state, agents),
+            _state_line(state, agents, pause_reason),
             _budget_line(budget_share, guard, health_problems),
             _attention_line(blocked_names, open_escalations),
         )
     )
 
 
-def _state_line(state: str, agents: Sequence[AgentState]) -> str:
+def _state_line(state: str, agents: Sequence[AgentState], pause_reason: str | None) -> str:
     if state in HEADLINES:
         return HEADLINES[state]
     headline = "Paused." if state == "paused" else "Running."
-    if not agents:
-        return f"{headline} No Agent runs yet."
-    return f"{headline} {_counts(agents)}."
+    line = f"{headline} No Agent runs yet." if not agents else f"{headline} {_counts(agents)}."
+    if _reason_is_new(state, pause_reason):
+        return f"{line} {pause_reason}"
+    return line
+
+
+def _reason_is_new(state: str, pause_reason: str | None) -> bool:
+    """A pause the User did not take says why; the default reason adds nothing to "Paused"."""
+    return state == "paused" and pause_reason is not None and pause_reason != DEFAULT_PAUSE_REASON
 
 
 def _counts(agents: Sequence[AgentState]) -> str:

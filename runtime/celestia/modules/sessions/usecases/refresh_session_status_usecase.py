@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.sessions.models.requests.refresh_sessions_request import RefreshSessionsRequest
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
 from celestia.modules.sessions.usecases.relaunch import relaunch_command
@@ -23,6 +24,7 @@ from celestia.shared.domain.repositories.health_problem_repository import Health
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules.inbox import inbox_log, notice, summary
 from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.shared.domain.rules.session_health import is_early_crash, verdict_for
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -34,6 +36,8 @@ logger = logging.getLogger(__name__)
 RUNNER = "runner"
 # One key for both causes: the Agent list failing, and a session the runner stopped resuming (AD-1).
 AGENTS_PROBLEM = "claude-agents"
+# The Delivery Manager hears about every crash: it decides whether the Agent gets another launch.
+DELIVERY_MANAGER = "delivery-manager"
 
 
 class RefreshSessionStatusUseCase:
@@ -103,6 +107,7 @@ class RefreshSessionStatusUseCase:
         ended: list[str] = []
         resumed: list[str] = []
         stopped: list[str] = []
+        tails: dict[str, str] = {}
         for entry in entries:
             if entry.role not in SHARED_ROLES:
                 self._skip_lab(entry)
@@ -114,13 +119,17 @@ class RefreshSessionStatusUseCase:
                         blocked.append(entry.agent_id)
                 elif verdict.kind == "keep" and verdict.end_reason is not None:
                     # The retry budget is spent: record the end, and resume it never.
-                    self._end(entry, verdict.end_reason, now)
+                    record, fresh = self._end(entry, verdict.end_reason, now)
                     ended.append(entry.agent_id)
                     stopped.append(entry.agent_id)
+                    if verdict.end_reason == "crash" and fresh:
+                        tails[entry.agent_id] = self._report_crash(entry, record, now)
                 elif verdict.end_reason is not None:
-                    self._end(entry, verdict.end_reason, now)
+                    record, fresh = self._end(entry, verdict.end_reason, now)
                     ended.append(entry.agent_id)
-                    if verdict.end_reason == "crash":
+                    if verdict.end_reason == "crash" and fresh:
+                        # Read the lines and tell the DM before the window goes with its pane.
+                        tails[entry.agent_id] = self._report_crash(entry, record, now)
                         # A dead pane leaves its window behind: the runner would collect one per crash.
                         self._tmux.kill_window(entry.window_id)
                     if self._resume(entry, now):
@@ -128,7 +137,7 @@ class RefreshSessionStatusUseCase:
             except (FactoryError, OSError) as error:
                 # One entry never stops the rest of the tick; the next tick tries it again.
                 logger.warning("%s: the tick left this session alone: %s", entry.agent_id, error)
-        self._record_health(stopped, now)
+        self._record_health(stopped, tails, now)
         return TickResponse(len(entries), tuple(blocked), tuple(ended), tuple(resumed))
 
     def _stopping(self) -> bool:
@@ -176,8 +185,11 @@ class RefreshSessionStatusUseCase:
             entry.role,
         )
 
-    def _end(self, entry: Session, end_reason: EndReason, now: datetime) -> None:
-        """Append `session.ended` once per launch: its marker in the request id makes later ticks idempotent."""
+    def _end(self, entry: Session, end_reason: EndReason, now: datetime) -> tuple[Record, bool]:
+        """Append `session.ended` once per launch; the flag is False when an earlier tick wrote it.
+
+        Its marker in the request id makes later ticks idempotent, and only the first one tells the DM.
+        """
         fields = {
             "agent_id": entry.agent_id,
             "session_id": entry.session_id,
@@ -187,8 +199,45 @@ class RefreshSessionStatusUseCase:
             "final_save": False,
         }
         request_id = f"runner:session:{entry.session_id}:end:{entry.marker}"
-        record = Record.create(RUNNER, "session.ended", request_id, fields, now)
-        self._records.append(f"{agent_dir(entry.agent_id)}/sessions.jsonl", record)
+        path = f"{agent_dir(entry.agent_id)}/sessions.jsonl"
+        fresh = self._records.find_by_request_id(path, request_id) is None
+        return self._records.append(
+            path, Record.create(RUNNER, "session.ended", request_id, fields, now)
+        ), fresh
+
+    def _report_crash(self, entry: Session, record: Record, now: datetime) -> str:
+        """Keep the pane's last lines and tell the Delivery Manager; a gone pane keeps nothing.
+
+        The tail goes into the health problem message and into the notice, because no record kind holds
+        a pane's output (04-egress-api/tmux.md names the `capture-pane` read).
+        """
+        try:
+            tail = self._tmux.pane_tail(entry.window_id)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the pane tail did not read: %r", entry.agent_id, error)
+            tail = ""
+        self._notice_crash(entry, record, tail, now)
+        return tail
+
+    def _notice_crash(self, entry: Session, record: Record, tail: str, now: datetime) -> None:
+        """One `notice` points at the ended record and rings the Delivery Manager (D10, AD-12)."""
+        lines = tail.strip()
+        text = f"{entry.agent_id} crashed. Last lines: {lines}" if lines else f"{entry.agent_id} crashed"
+        try:
+            self._records.append(
+                inbox_log(DELIVERY_MANAGER),
+                notice(
+                    DELIVERY_MANAGER,
+                    f"runner:notice:crash:{entry.session_id}:{entry.marker}",
+                    record.id,
+                    summary(text),
+                    now,
+                ),
+            )
+            self._bus.execute(WakeAgentCommand(DELIVERY_MANAGER, "notice"))
+        except (FactoryError, OSError) as error:
+            # The end is recorded already; the DM reads it on the next wake or `celestia status`.
+            logger.warning("the crash notice to the Delivery Manager failed: %r", error)
 
     def _resume(self, entry: Session, now: datetime) -> bool:
         """Send the launch command of the session; a refusal is logged and the next tick retries it.
@@ -211,7 +260,7 @@ class RefreshSessionStatusUseCase:
             self._crashes[entry.agent_id] = self._crashes.get(entry.agent_id, 0) + 1
         return True
 
-    def _record_health(self, stopped: list[str], now: datetime) -> None:
+    def _record_health(self, stopped: list[str], tails: dict[str, str], now: datetime) -> None:
         """Hold the problem open while a session stays stopped; the first good tick without one closes it."""
         if not stopped:
             self._write(lambda: self._health.remove(AGENTS_PROBLEM))
@@ -220,6 +269,14 @@ class RefreshSessionStatusUseCase:
         message = (
             f"{', '.join(stopped)} ended within {window} s of its start twice; the runner does not resume it"
         )
+        # The pane's last lines are the only account of a crash; no record kind carries them.
+        last_lines = "; ".join(
+            f"{agent_id}: {tail.strip()}"
+            for agent_id, tail in tails.items()
+            if agent_id in stopped and tail.strip()
+        )
+        if last_lines:
+            message = f"{message}. Last lines: {last_lines}"
         self._write(lambda: self._health.add(AGENTS_PROBLEM, message, now))
 
     def _write(self, write: Callable[[], None]) -> None:

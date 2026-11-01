@@ -37,12 +37,14 @@ class GetStatusUseCase:
         registry: RegistryRepository,
         snapshots: SnapshotRepository,
         records: RecordRepository,
+        runtime_sha: str | None,
     ) -> None:
         self._health = health
         self._stop = stop
         self._registry = registry
         self._snapshots = snapshots
         self._records = records
+        self._runtime_sha = runtime_sha
 
     def execute(self, request: GetStatusRequest) -> StatusPresenter:
         problems = self._health.problems()
@@ -61,6 +63,7 @@ class GetStatusUseCase:
             guard,
             len(problems),
             open_escalations,
+            control.pause_reason,
         )
         return StatusPresenter(
             state=state,
@@ -70,6 +73,7 @@ class GetStatusUseCase:
             open_escalations=open_escalations,
             guard=guard,
             health_problems=tuple(problem.message for problem in problems),
+            runtime_sha=self._runtime_sha,
         )
 
     def _open_escalations(self) -> int:

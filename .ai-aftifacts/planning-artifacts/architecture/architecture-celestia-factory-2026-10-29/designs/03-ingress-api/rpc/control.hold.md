@@ -15,7 +15,7 @@
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `agent_id` | string (agentId) | Yes | Fixed Agent id (AD-2). Never a display name |
+| `agent_id` | string | Yes | A fixed Agent id (`po`, `lab-1-dev`) or the display name the active Term Set gives it |
 | `hold` | boolean | Yes |  |
 
 ## Result

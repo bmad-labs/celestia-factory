@@ -21,9 +21,9 @@ Celestia Factory: an AI software factory that turns a BMAD-METHOD Blueprint into
 
 ## Running and verifying
 
-- Test: `uv run --no-project --with pytest --with jsonschema pytest` from the repo root. Config in `pyproject.toml`; Python 3.14 from `.python-version`.
+- Test: `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 pytest` from the repo root. Config in `pyproject.toml`; Python 3.14 from `.python-version`.
 - Installer test: `node --test "installer/**/test_*.mjs"` from the repo root.
-- Format and lint: `uv run --no-project --with ruff ruff format --check`, then `uv run --no-project --with ruff ruff check`.
+- Format and lint: `uv run --no-project --with ruff==0.17.3 ruff format --check`, then `uv run --no-project --with ruff==0.17.3 ruff check`.
 - Apps run as `uv run --no-project runtime/celestia/apps/<app>.py` with PEP 723 inline dependencies. Example: `uv run --no-project runtime/celestia/apps/cli_app.py install-check`.
 - Design package checks: run from the `designs/` folder, commands in `designs/tools/README.md`.
 
@@ -252,9 +252,9 @@ Every Story ends with a user acceptance test when the harness can run one. The c
 
 Run these after any implementation or bug fix, in this order:
 
-1. `uv run --no-project --with ruff ruff format --check`
-2. `uv run --no-project --with ruff ruff check`
-3. `uv run --no-project --with pytest --with jsonschema pytest`
+1. `uv run --no-project --with ruff==0.17.3 ruff format --check`
+2. `uv run --no-project --with ruff==0.17.3 ruff check`
+3. `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 pytest`
 4. `node --test "installer/**/test_*.mjs"`
 
 ## 10. Smell Check
@@ -339,7 +339,7 @@ pyproject.toml, .python-version  pytest and ruff config; Python 3.14
 runtime/                         → <product>/.factory-runtime/ (Protected)
   VERSION
   celestia/                      The one Python package. Clean Architecture + Modular (D18)
-    modules/<module>/            Business modules (planned). One folder each:
+    modules/<module>/            Business modules. One folder each:
       usecases/                    one class per use case; __init__.py exports USE_CASES
       commands/handlers/           commands this module handles; __init__.py exports COMMAND_HANDLERS
       events/handlers/             in-process events; __init__.py exports EVENT_HANDLERS
@@ -372,14 +372,14 @@ runtime/                         → <product>/.factory-runtime/ (Protected)
     utils/                       response.py (status, code, message, data), error_codes.py (CF<NNN>)
     apps/                        One composition root per process
       cli_app.py                   celestia CLI (install-check today); thin client of the runner socket
-      runner_app.py                runner under launchd (planned, Story 1.6)
-      hook_app.py                  Claude Code hooks (planned, Story 1.10)
-      statusline_app.py            status-line meter (planned, Story 1.15)
-  settings/                      --settings templates per Role (planned, Story 1.8)
+      runner_app.py                runner under launchd
+      hook_app.py                  Claude Code hooks
+      statusline_app.py            status-line meter
+  settings/                      --settings templates per Role
   sandbox/                       [POST-MVP] sandbox profiles; empty in the MVP
   config/                        Defaults: factory.toml, profiles/, term-sets/; quality.toml comes from a preset
-skills/                          → <product>/.claude/skills/: factory + 7 factory-<role> skills (planned)
-bmad-custom/                     → <product>/_bmad/custom/: bmad-build-auto.toml, bmad-retrospective.toml (planned)
+skills/                          → <product>/.claude/skills/: factory + 7 factory-<role> skills
+bmad-custom/                     → <product>/_bmad/custom/: BMAD overrides, installed per product
 workflows/                       → <product>/.github/workflows/: factory-quality.yml (planned)
 tests/e2e/                       End-to-end tests against a scratch repo (planned)
 tests/smoke/                     Wake, guard and upgrade smoke tests (planned)

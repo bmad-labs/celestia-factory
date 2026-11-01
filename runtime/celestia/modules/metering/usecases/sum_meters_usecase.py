@@ -14,13 +14,14 @@ from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.meter import MeterBaseline, MeterReading, MeterState, RateWindow
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
+from celestia.shared.domain.enums.budget_guard_reason import BudgetGuardReason
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.meter_repository import MeterRepository
 from celestia.shared.domain.repositories.meter_state_repository import MeterStateRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
-from celestia.shared.domain.rules.budget_guard import spend_guard
+from celestia.shared.domain.rules.budget_guard import spend_guard, spend_guard_reason
 from celestia.utils.factory_error import FactoryError
 
 # `.factory/` names, as `06-data-modeling/` writes them.
@@ -91,8 +92,8 @@ class SumMetersUseCase:
                 readings, now, stored.seven_day if stored else None, lambda reading: reading.seven_day
             ),
         )
-        guard, until = self._guard(budget, stored, now)
-        budget = replace(budget, guard=guard, rate_limited_until=until)
+        guard, reason, until = self._guard(budget, stored, now)
+        budget = replace(budget, guard=guard, guard_reason=reason, rate_limited_until=until)
         self._write(stored, budget)
         noticed = self._notice_finish_step(budget, now, today)
         self._notice_guard(budget, now, today)
@@ -193,16 +194,16 @@ class SumMetersUseCase:
 
     def _guard(
         self, budget: Budget, stored: Budget | None, now: datetime
-    ) -> tuple[BudgetGuard, datetime | None]:
+    ) -> tuple[BudgetGuard, BudgetGuardReason | None, datetime | None]:
         """The guard on: a plan-limit wait first, then the spend the rule decides."""
         if stored is not None and stored.guard is BudgetGuard.RATE_LIMITED:
             until = stored.rate_limited_until
             if until is not None:
                 if now < until:
-                    return BudgetGuard.RATE_LIMITED, until
+                    return BudgetGuard.RATE_LIMITED, BudgetGuardReason.PLAN, until
             elif not self._windows_recovered(budget):
-                return BudgetGuard.RATE_LIMITED, None
-        return spend_guard(budget), None
+                return BudgetGuard.RATE_LIMITED, BudgetGuardReason.PLAN, None
+        return spend_guard(budget), spend_guard_reason(budget), None
 
     def _windows_recovered(self, budget: Budget) -> bool:
         """True when a plan window is back under the claim share.

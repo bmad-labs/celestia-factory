@@ -60,6 +60,7 @@ def test_should_write_the_guard_and_the_wait_when_the_guard_is_rate_limited():
         "spent_usd": 31.4,
         "by_role": {"dev": 9.1},
         "guard": "rate-limited",
+        "guard_reason": None,
         "updated_at": "2026-11-02T09:12:35Z",
         "rate_limited_until": "2026-11-02T14:00:00Z",
     }

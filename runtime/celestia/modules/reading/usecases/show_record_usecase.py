@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from celestia.modules.reading.models.presenters.records_presenter import RecordsPresenter
+from celestia.modules.reading.models.presenters.records_presenter import DONE, RecordsPresenter
 from celestia.modules.reading.models.requests.record_call import no_file
 from celestia.modules.reading.models.requests.show_record_request import ShowRecordRequest
 from celestia.shared.domain.entities.record import Record
@@ -16,6 +16,7 @@ from celestia.shared.domain.rules.record_files import (
     is_snapshot_path,
     record_globs,
 )
+from celestia.shared.domain.rules.record_read import OUTPUT_TOKEN_CAP, fit_text
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -23,8 +24,18 @@ from celestia.utils.factory_error import FactoryError
 SNAPSHOT_ONLY = "a snapshot path is a .json or .md file inside .factory/, outside archive/"
 
 
+def _message(path: str, kept: int, cut: bool) -> str:
+    """The answer's message: the cap's cut is named, so the Agent knows the file goes on."""
+    if not cut:
+        return DONE
+    return (
+        f"Stopped at the {OUTPUT_TOKEN_CAP:,}-token cap: returned the first {kept:,} characters "
+        f"of {path}; the rest is cut"
+    )
+
+
 class ShowRecordUseCase:
-    """`agent.records.show`: one record by id, or one snapshot file whole.
+    """`agent.records.show`: one record by id, or the start of one snapshot file.
 
     An id is unique across the store, and `agent.records.show` carries no `agent_id`, `channel` or
     `story_id`; so the id is looked for in every file of that record name, which is how a Handover Note
@@ -60,7 +71,8 @@ class ShowRecordUseCase:
             text = (self._factory_root / path).read_text(encoding="utf-8")
         except FileNotFoundError, IsADirectoryError, NotADirectoryError:
             raise FactoryError(ErrorCode.RECORD_UNKNOWN, f"{path}: no such file") from None
-        return RecordsPresenter.of_snapshot(path, text)
+        kept, cut = fit_text(text)
+        return RecordsPresenter.of_snapshot(path, kept, _message(path, len(kept), cut))
 
     def _by_id(self, name: str, record_id: str) -> Record:
         if name not in RECORD_BY_NAME:

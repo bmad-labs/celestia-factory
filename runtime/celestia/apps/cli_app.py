@@ -24,6 +24,7 @@ from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
+from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.domain.apis.iterm_api import ItermApi
@@ -32,7 +33,8 @@ from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import RUNNER_START_ANSWER_TIMEOUT
 from celestia.shared.domain.rules.agent_commands import AgentCommand, command_at
-from celestia.shared.domain.types.factory_home import claude_tools
+from celestia.shared.domain.types.factory_home import FactoryHome, claude_tools
+from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
 )
@@ -53,6 +55,7 @@ from celestia.shared.transports.cli.install_check import (
 )
 from celestia.shared.transports.cli.iterm_view import open_iterm_on_start, open_view
 from celestia.shared.transports.cli.runner_commands import (
+    blueprint_relative_path,
     call_runner,
     factory_home,
     plain_summary,
@@ -171,9 +174,18 @@ def _runner_command(
 
     launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
     # The runner does not run in the CLI's folder, so a relative path would point elsewhere.
-    blueprint_path = str(Path(arguments.blueprint_path).absolute())
+    blueprint = Path(arguments.blueprint_path)
+    blueprint_path = str(blueprint.absolute())
+    # The Agents read `staging` of the work clone, so the runner needs the path below the repo root.
+    relative_path = blueprint_relative_path(git, Path.cwd(), blueprint)
     starting = RunnerRpcApi(home.socket, answer_timeout=RUNNER_START_ANSWER_TIMEOUT)
-    return start(blueprint_path, starting, launchd, job)
+    return start(blueprint_path, relative_path, starting, launchd, job, lambda: _deployed_sha(home))
+
+
+def _deployed_sha(home: FactoryHome) -> str | None:
+    """The SHA `registry/runtime.json` names, or None before the first deploy; `start` reloads on a gap."""
+    deployed = FileRuntimeRepository(home.runtime, home.runtime_record, PosixFilePermissionsApi()).deployed()
+    return deployed.sha if deployed is not None else None
 
 
 def _with_view(response: Response, view: str) -> Response:

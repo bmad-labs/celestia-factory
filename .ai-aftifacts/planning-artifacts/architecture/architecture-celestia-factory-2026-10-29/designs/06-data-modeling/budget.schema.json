@@ -83,6 +83,14 @@
     },
     "updated_at": {
       "$ref": "_common.schema.json#/$defs/date"
+    },
+    "guard_reason": {
+      "enum": [
+        "budget",
+        "plan",
+        null
+      ],
+      "description": "Why the guard is on: the daily budget or a plan window. Null when the guard is normal"
     }
   },
   "additionalProperties": false

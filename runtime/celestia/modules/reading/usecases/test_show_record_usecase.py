@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from celestia.modules.reading.models.presenters.records_presenter import DONE
 from celestia.modules.reading.models.requests.show_record_request import ShowRecordRequest
 from celestia.modules.reading.usecases.fakes import FakeRecords
 from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
@@ -9,6 +10,7 @@ from celestia.shared.domain.entities.compaction_state import CompactionState
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.compaction_phase import CompactionPhase
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.record_read import CHARACTERS_PER_TOKEN, OUTPUT_TOKEN_CAP
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.files.repositories.json_compaction_state_repository import (
     JsonCompactionStateRepository,
@@ -74,6 +76,35 @@ def test_should_answer_the_file_when_a_snapshot_path_is_shown(tmp_path):
         "path": "budget.json",
         "text": '{"day": "2026-11-02", "spent_usd": 31.4}',
     }
+
+
+def test_should_cut_the_snapshot_at_the_token_cap_when_the_file_is_large(tmp_path):
+    # Arrange
+    text = "x" * (OUTPUT_TOKEN_CAP * CHARACTERS_PER_TOKEN + 500)
+    (tmp_path / "sessions.json").write_text(text)
+    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+
+    # Act
+    presenter = target.execute(ShowRecordRequest.from_params({"path": "sessions.json"}))
+
+    # Assert
+    assert presenter.text == text[: OUTPUT_TOKEN_CAP * CHARACTERS_PER_TOKEN]
+    assert presenter.message.startswith(f"Stopped at the {OUTPUT_TOKEN_CAP:,}-token cap")
+    assert presenter.message.endswith("the rest is cut")
+
+
+def test_should_answer_the_snapshot_whole_when_the_file_fits_the_cap(tmp_path):
+    # Arrange
+    text = "x" * (OUTPUT_TOKEN_CAP * CHARACTERS_PER_TOKEN)
+    (tmp_path / "control.json").write_text(text)
+    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+
+    # Act
+    presenter = target.execute(ShowRecordRequest.from_params({"path": "control.json"}))
+
+    # Assert
+    assert presenter.text == text
+    assert presenter.message == DONE
 
 
 def test_should_answer_the_page_when_a_wiki_page_is_shown(tmp_path):

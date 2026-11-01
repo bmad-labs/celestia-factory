@@ -22,3 +22,11 @@ class ClaudeInstallApi(Protocol):
         Raises `FactoryError` `CF605` when npm or the installed binary does not answer the pin.
         """
         ...
+
+    def prune(self, pin: str) -> None:
+        """Remove every install except `pin` and the one installed before it.
+
+        A session started on the older pin may still read it, so that folder stays too. A folder that
+        will not go is a warning, not a failed start.
+        """
+        ...

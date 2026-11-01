@@ -103,6 +103,7 @@ class FakeTmux:
         prompt: str = "❯ ",
         gone=(),
         kill_error: Exception | None = None,
+        tail: str = "Error: the session ended\n",
     ):
         self.listed = list(windows)
         self.error = error
@@ -114,6 +115,8 @@ class FakeTmux:
         self.keys = []
         self.gone = set(gone)
         self.kill_error = kill_error
+        self.tail = tail
+        self.tails: list[str] = []
 
     def windows(self):
         self.calls += 1
@@ -135,6 +138,10 @@ class FakeTmux:
 
     def prompt_text(self, window_id):
         return self.prompt
+
+    def pane_tail(self, window_id):
+        self.tails.append(window_id)
+        return self.tail
 
     def send_keys(self, window_id, text):
         self.keys.append((window_id, text))
@@ -178,7 +185,7 @@ class FakeRecords:
         return [record for saved_path, record in self.appended if saved_path == path]
 
     def find_by_request_id(self, path, request_id):
-        return None
+        return self._first.get((path, request_id))
 
 
 class FakeHealth:

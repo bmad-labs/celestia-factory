@@ -148,3 +148,16 @@ def test_should_keep_the_old_version_installed_when_the_new_pin_fails(config):
         act()
     assert "2.1.300" in install.pins
     assert PIN in install.pins
+    assert install.pruned == []
+
+
+def test_should_prune_the_older_installs_when_the_proved_pin_answers(config):
+    # Arrange
+    install = FakeClaudeInstall(installed=("2.1.300",))
+    target = _target(config, install=install)
+
+    # Act
+    target.execute(PrepareClaudeCodeRequest())
+
+    # Assert
+    assert install.pruned == [PIN]

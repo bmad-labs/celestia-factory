@@ -33,6 +33,7 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 | `open_escalations` |  | integer | Yes |  |
 | `guard` |  | string | Yes | The budget guard on; the same value budget.json holds. Values: `normal`, `claims-stopped`, `steps-stopped`, `rate-limited` |
 | `health_problems` |  | array of string | Yes | The open health problems, one message each |
+| `runtime_sha` |  | ['string', 'null'] | Yes | The SHA of the deployed runtime this runner started from; null when it runs from a checkout |
 
 ## Errors
 

@@ -1,9 +1,12 @@
 import io
 import json
+import logging
 import os
+import shutil
 import stat
 import tarfile
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -14,6 +17,8 @@ from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 SHA = "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978"
+SECOND = "1" * 40
+THIRD = "2" * 40
 FILES = {"celestia/apps/cli_app.py": "print('cli')\n", "config/factory.toml": "key = 1\n"}
 
 
@@ -130,10 +135,49 @@ def test_should_answer_no_digest_when_the_tree_of_the_record_is_gone(tmp_path):
     assert target.digest(SHA) is None
 
 
+def test_should_keep_the_live_tree_and_the_one_before_it_when_another_deploys(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+    second = target.install(SECOND, _write_archive(tmp_path), lambda folder: None)
+
+    # Act
+    third = target.install(THIRD, _write_archive(tmp_path), lambda folder: None)
+
+    # Assert
+    assert sorted(path.name for path in (tmp_path / "runtime").iterdir()) == sorted([second.sha, third.sha])
+    assert third.root.is_dir()
+    assert target.deployed() == third
+
+
+def test_should_keep_the_live_tree_and_log_a_warning_when_an_old_tree_will_not_go(
+    tmp_path, monkeypatch, caplog
+):
+    # Arrange
+    target = _repository(tmp_path)
+    first = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+    target.install(SECOND, _write_archive(tmp_path), lambda folder: None)
+    real_rmtree = shutil.rmtree
+
+    def refuse(folder, *arguments, **options):
+        if Path(folder) == first.root:
+            raise OSError("the folder is busy")
+        return real_rmtree(folder, *arguments, **options)
+
+    monkeypatch.setattr(shutil, "rmtree", refuse)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        third = target.install(THIRD, _write_archive(tmp_path), lambda folder: None)
+
+    # Assert
+    assert third.root.is_dir()
+    assert first.root.is_dir()
+    assert "could not remove the runtime tree" in caplog.text
+
+
 def _remove(folder):
     """Remove a read-only tree the way the runner would, folder by folder."""
     for directory, _, _ in os.walk(folder):
         os.chmod(directory, 0o755)
-    import shutil
-
     shutil.rmtree(folder)
