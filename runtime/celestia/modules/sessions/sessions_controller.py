@@ -1,6 +1,7 @@
 from typing import Any
 
 from celestia.modules.sessions.models.requests.advance_stop_request import AdvanceStopRequest
+from celestia.modules.sessions.models.requests.compact_session_request import CompactSessionRequest
 from celestia.modules.sessions.models.requests.confirm_final_save_request import (
     ConfirmFinalSaveRequest,
 )
@@ -15,6 +16,7 @@ from celestia.modules.sessions.models.requests.register_session_start_request im
 from celestia.modules.sessions.models.requests.restart_sessions_request import RestartSessionsRequest
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
 from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
+from celestia.modules.sessions.usecases.compact_session_usecase import CompactSessionUseCase
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
 from celestia.modules.sessions.usecases.count_compaction_usecase import CountCompactionUseCase
 from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
@@ -42,6 +44,7 @@ class SessionsController:
         confirm_final_save: ConfirmFinalSaveUseCase,
         count_compaction: CountCompactionUseCase,
         restart_on_signal: RestartOnSignalUseCase,
+        compact_session: CompactSessionUseCase,
     ) -> None:
         self._register_start = register_start
         self._refresh_status = refresh_status
@@ -50,6 +53,7 @@ class SessionsController:
         self._confirm_final_save = confirm_final_save
         self._count_compaction = count_compaction
         self._restart_on_signal = restart_on_signal
+        self._compact_session = compact_session
 
     def hook_session_start(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._register_start.execute(RegisterSessionStartRequest.from_params(params, caller))
@@ -74,3 +78,6 @@ class SessionsController:
 
     def restart_on_signal(self) -> TickResponse:
         return self._restart_on_signal.execute(RestartSessionsRequest())
+
+    def compact(self) -> TickResponse:
+        return self._compact_session.execute(CompactSessionRequest())

@@ -32,5 +32,5 @@ class ReadingController:
         return Response.ok(presenter.message, presenter.to_data())
 
     def records_show(self, caller: Caller, params: dict[str, Any]) -> Response:
-        presenter = self._show.execute(ShowRecordRequest.from_params(params))
+        presenter = self._show.execute(ShowRecordRequest.from_params(params), caller)
         return Response.ok(presenter.message, presenter.to_data())

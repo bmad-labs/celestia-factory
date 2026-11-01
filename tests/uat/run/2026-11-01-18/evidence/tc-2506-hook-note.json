@@ -1,0 +1,1 @@
+{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "Context is at 92 % of its compaction point and no state checkpoint exists yet. The checkpoint command is celestia handover write --scope checkpoint."}}

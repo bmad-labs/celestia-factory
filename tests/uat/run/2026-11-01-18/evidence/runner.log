@@ -1,0 +1,992 @@
+Installed 5 packages in 8ms
+2026-11-01 10:50:48,107 INFO celestia.runner: runner for acme/uat25 serving /tmp/cfuat-25/home/registry/runner.sock
+2026-11-01 10:51:05,003 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the checkpoint doorbell rang for 85.0 % of its window
+2026-11-01 10:51:20,232 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:51:48,155 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:51:48,186 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:52:48,247 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:52:48,270 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:52:51,543 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:52:56,639 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 10:53:48,344 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:53:48,369 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:54:07,575 WARNING celestia.modules.sessions.usecases.compact_session_usecase: po: the compact line waits for the gated send-keys
+2026-11-01 10:54:48,425 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:54:48,451 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:55:33,702 WARNING celestia.modules.sessions.usecases.compact_session_usecase: po: the inbox socket refused the line: the inbox socket /tmp/cfuat-25/msg.sock did not take the wake: [Errno 2] No such file or directory
+2026-11-01 10:55:33,703 WARNING celestia.modules.sessions.usecases.compact_session_usecase: po: the compact line waits for the gated send-keys
+2026-11-01 10:55:48,520 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:55:48,545 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:56:19,272 WARNING celestia.modules.sessions.usecases.compact_session_usecase: po: the compact line waits for the gated send-keys
+2026-11-01 10:56:48,619 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:56:48,648 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:57:48,721 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:57:48,749 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:58:41,226 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: every session status is kept: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number
+2026-11-01 10:58:48,819 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:58:48,846 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 10:59:32,396 INFO celestia.runner: runner for acme/uat25 serving /tmp/cfuat-25/home/registry/runner.sock
+2026-11-01 11:00:23,873 WARNING celestia.modules.metering.usecases.sum_meters_usecase: ec73a1e4-06d8-5779-b275-3429bd3373b1: the meter reading dropped from $4.60 to $4.21; a new baseline starts
+2026-11-01 11:00:32,465 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:00:32,497 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:01:32,566 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:01:32,590 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:02:32,658 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:02:32,686 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:03:32,756 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:03:32,784 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:03:47,606 INFO celestia.runner: runner for acme/uat25 serving /tmp/cfuat-25/home/registry/runner.sock
+2026-11-01 11:03:53,406 INFO celestia.modules.sessions.usecases.compact_session_usecase: PROBE po: presenter {'agent_id': 'po', 'wake_id': None, 'step': None}
+2026-11-01 11:03:58,508 INFO celestia.modules.sessions.usecases.compact_session_usecase: PROBE po: presenter {'agent_id': 'po', 'wake_id': None, 'step': None}
+2026-11-01 11:04:03,599 INFO celestia.modules.sessions.usecases.compact_session_usecase: PROBE po: presenter {'agent_id': 'po', 'wake_id': 'w-1', 'step': 'bell'}
+2026-11-01 11:04:47,673 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:04:47,703 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:05:36,687 INFO celestia.runner: runner for acme/uat25 serving /tmp/cfuat-25/home/registry/runner.sock
+2026-11-01 11:06:22,575 INFO celestia.runner: runner for acme/uat25 serving /tmp/cfuat-25/home/registry/runner.sock
+2026-11-01 11:07:22,644 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:07:22,676 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:08:22,735 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:08:22,762 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:09:22,827 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:09:22,854 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:13:44,172 INFO celestia.runner: runner for acme/uat25 serving /tmp/cfuat-25/home/registry/runner.sock
+2026-11-01 11:14:44,231 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:14:44,258 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-25/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-25/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:15:17,027 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 11:15:22,126 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 11:15:27,227 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`

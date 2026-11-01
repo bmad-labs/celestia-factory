@@ -194,7 +194,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [6, 5, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [7, 5, 0]
     assert git.calls == []
 
 
@@ -324,6 +324,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "sessions.stop-sessions",
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
+        "sessions.compact-sessions",
         "sessions.restart-on-signal",
         "clocks.rewake-inboxes",
         "metering.tick",
@@ -447,6 +448,7 @@ def test_should_register_the_sessions_tick_entry_when_the_config_is_missing(tmp_
         "sessions.stop-sessions",
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
+        "sessions.compact-sessions",
         "sessions.restart-on-signal",
         "clocks.rewake-inboxes",
         "metering.tick",

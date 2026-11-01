@@ -1,14 +1,20 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from celestia.modules.sessions.models.requests.register_session_start_request import (
     RegisterSessionStartRequest,
 )
-from celestia.modules.sessions.usecases.fakes import FakeRegistry
+from celestia.modules.sessions.usecases.fakes import FakeCompactionStates, FakeRecords, FakeRegistry
 from celestia.modules.sessions.usecases.register_session_start_usecase import (
     RegisterSessionStartUseCase,
 )
+from celestia.shared.domain.entities.compaction_state import CompactionState
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.compaction_phase import CompactionPhase
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -25,12 +31,38 @@ PARAMS = {
     "cwd": CWD,
 }
 CALLER = Caller("po", Role.PO, SESSION)
+NOW = datetime(2026, 11, 2, 10, 0, tzinfo=UTC)
+CHECKPOINT = "0199a6f0-0800-7000-8000-000000000800"
+
+
+def _checkpoint(record_id: str = CHECKPOINT, at: datetime = NOW, scope: str = "checkpoint") -> Record:
+    return Record(
+        record_id,
+        at.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        "po",
+        "handover.written",
+        f"po:handover:{record_id}",
+        {"scope": scope, "text": "## Doing\n- merging 1-2"},
+    )
 
 
 def _case(marker="n-1", socket=None, sessions=None):
+    target, registry, _ = _compaction_case(marker=marker, socket=socket, sessions=sessions)
+    return target, registry
+
+
+def _compaction_case(marker="n-1", socket=None, sessions=None, checkpoints=(), states=()):
     registered = [make_session("po", Role.PO, SESSION, 1001, marker=marker, messaging_socket=socket)]
     registry = FakeRegistry(registered if sessions is None else sessions)
-    return RegisterSessionStartUseCase(registry), registry
+    records = FakeRecords()
+    for checkpoint in checkpoints:
+        records.append(record_source("handover", agent_id="po"), checkpoint)
+    compaction_states = FakeCompactionStates(states)
+    return (
+        RegisterSessionStartUseCase(registry, records, compaction_states, now=lambda: NOW),
+        registry,
+        compaction_states,
+    )
 
 
 def test_should_save_the_messaging_socket_when_the_marker_and_the_session_match():
@@ -164,3 +196,68 @@ def test_should_save_the_messaging_token_with_the_socket_when_the_report_carries
     # Assert
     [saved] = registry.saved
     assert (saved.messaging_socket, saved.messaging_token) == (SOCKET, "tok-1")
+
+
+def test_should_move_to_the_restore_step_when_the_report_names_a_compaction():
+    # Arrange
+    target, _, states = _compaction_case(checkpoints=[_checkpoint()])
+    params = {**PARAMS, "source": "compact"}
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params(params, CALLER))
+
+    # Assert
+    [saved] = states.saves
+    assert (saved.phase, saved.last_checkpoint_id) == (CompactionPhase.RESTORE_SENT, CHECKPOINT)
+    assert saved.written_at == NOW
+
+
+def test_should_name_the_latest_checkpoint_when_a_compaction_moved_the_step():
+    # Arrange
+    older = "0199a6f0-0700-7000-8000-000000000700"
+    target, _, states = _compaction_case(
+        checkpoints=[_checkpoint(older), _checkpoint()],
+        states=[
+            CompactionState(
+                session_id=SESSION,
+                phase=CompactionPhase.COMPACT_SENT,
+                checkpoint_due=True,
+                written_at=NOW,
+                last_checkpoint_id=older,
+            )
+        ],
+    )
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params({**PARAMS, "source": "compact"}, CALLER))
+
+    # Assert
+    saved = states.states[SESSION]
+    assert (saved.phase, saved.last_checkpoint_id, saved.checkpoint_due) == (
+        CompactionPhase.RESTORE_SENT,
+        CHECKPOINT,
+        False,
+    )
+
+
+def test_should_move_no_step_when_another_source_starts_the_session():
+    # Arrange
+    target, _, states = _compaction_case(checkpoints=[_checkpoint()])
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params(PARAMS, CALLER))
+
+    # Assert
+    assert states.saves == []
+
+
+def test_should_restore_from_the_diary_when_the_compaction_saved_no_checkpoint():
+    # Arrange
+    target, _, states = _compaction_case()
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params({**PARAMS, "source": "compact"}, CALLER))
+
+    # Assert
+    [saved] = states.saves
+    assert (saved.phase, saved.last_checkpoint_id) == (CompactionPhase.RESTORE_SENT, None)

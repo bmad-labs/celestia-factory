@@ -15,7 +15,7 @@ from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.doorbell import line
+from celestia.shared.domain.rules.doorbell import checkpoint_message, line
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.utils.error_codes import ErrorCode
@@ -585,3 +585,87 @@ def test_should_send_the_session_token_with_the_socket_line_when_the_session_rep
 
     # Assert
     assert messaging.tokens == ["tok-1"]
+
+
+def test_should_send_the_carried_line_on_the_socket_when_a_compaction_wake_runs():
+    # Arrange
+    messaging, doorbell = FakeMessaging(), FakeDoorbell()
+    target = _handler(messaging=messaging, doorbell=doorbell)
+    message = checkpoint_message()
+
+    # Act
+    result = target.execute(WakeAgentCommand("po", message=message))
+
+    # Assert
+    assert (result.wake_id, result.step) == ("w-1", SOCKET)
+    [(path, body)] = messaging.lines
+    assert path == SOCKET_PATH
+    assert json.loads(body) == {
+        "type": "user",
+        "message": {"role": "user", "content": f"[factory-wake id=w-1] {message}"},
+    }
+    assert doorbell.rung == []
+
+
+def test_should_ring_the_bell_with_the_carried_line_when_the_socket_refuses():
+    # Arrange
+    doorbell = FakeDoorbell()
+    target = _handler(messaging=FakeMessaging(REFUSED_SOCKET), doorbell=doorbell)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po", message=checkpoint_message()))
+
+    # Assert
+    assert result.step == BELL
+    assert doorbell.rung == [("po", f"[factory-wake id=w-1] {checkpoint_message()}")]
+
+
+def test_should_type_the_carried_line_when_only_the_keys_are_open():
+    # Arrange
+    tmux = FakeTmux()
+    target = _handler(messaging=FakeMessaging(REFUSED_SOCKET), doorbell=FakeDoorbell(NO_BELL), tmux=tmux)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po", message=checkpoint_message()))
+
+    # Assert
+    assert result.step == KEYS
+    assert tmux.keys == [("@7", f"[factory-wake id=w-1] {checkpoint_message()}")]
+
+
+def test_should_send_no_carried_line_when_the_session_is_busy():
+    # Arrange
+    messaging = FakeMessaging()
+    target = _handler(agents=FakeAgents("busy"), messaging=messaging)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po", message=checkpoint_message()))
+
+    # Assert
+    assert (result.step, messaging.lines) == (None, [])
+
+
+def test_should_send_no_carried_line_when_the_factory_is_paused():
+    # Arrange
+    messaging = FakeMessaging()
+    target = _handler(messaging=messaging, control={"paused": True})
+
+    # Act
+    result = target.execute(WakeAgentCommand("po", message=checkpoint_message()))
+
+    # Assert
+    assert (result.step, messaging.lines) == (None, [])
+
+
+def test_should_send_the_carried_line_again_when_the_caller_asks_a_second_time():
+    # Arrange
+    messaging = FakeMessaging()
+    target = _handler(messaging=messaging)
+
+    # Act
+    first = target.execute(WakeAgentCommand("po", message=checkpoint_message()))
+    second = target.execute(WakeAgentCommand("po", message=checkpoint_message()))
+
+    # Assert
+    assert (first.step, second.step) == (SOCKET, SOCKET)
+    assert len(messaging.lines) == 2

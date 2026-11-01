@@ -15,6 +15,9 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
+from celestia.shared.files.repositories.json_compaction_state_repository import (
+    JsonCompactionStateRepository,
+)
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
@@ -228,7 +231,7 @@ def test_should_answer_the_whole_note_when_records_show_reads_its_id(target, tmp
     records = JsonlRecordRepository(
         tmp_path, FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
     )
-    show = ShowRecordUseCase(records, tmp_path)
+    show = ShowRecordUseCase(records, tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
     params = {"record": "handover", "id": written.data["record_id"]}
 
     # Act

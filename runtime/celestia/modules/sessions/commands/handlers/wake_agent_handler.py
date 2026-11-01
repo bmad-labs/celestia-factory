@@ -1,4 +1,3 @@
-import json
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -11,7 +10,7 @@ from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.doorbell_api import DoorbellApi
 from celestia.shared.domain.apis.messaging_api import MessagingApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
-from celestia.shared.domain.constants.timings import SEND_KEYS_QUIET_TIME, WAKE_PROOF_WINDOW
+from celestia.shared.domain.constants.timings import WAKE_PROOF_WINDOW
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
@@ -20,9 +19,11 @@ from celestia.shared.domain.repositories.config_repository import ConfigReposito
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.doorbell import carried_line
 from celestia.shared.domain.rules.doorbell import line as doorbell_line
 from celestia.shared.domain.rules.inbox import inbox_log, unacked
-from celestia.shared.domain.rules.prompt_draft import prompt_has_draft
+from celestia.shared.domain.rules.send_keys_gate import may_type_keys
+from celestia.shared.domain.rules.session_message import user_turn_line
 from celestia.shared.domain.rules.wake_policy import may_wake
 from celestia.utils.factory_error import FactoryError
 
@@ -51,7 +52,9 @@ class WakeAgentHandler:
     The ladder is the inbox socket, then the file doorbell, then a gated `send-keys`. A call sends at
     most one rung and returns, so the runner's one worker stays free and `celestia inbox` runs between
     ticks: a rung is proven by the Agent going `busy` or by an item it rang for being acked. A call
-    inside `WAKE_PROOF_WINDOW` after the rung landed sends nothing; a later call escalates.
+    inside `WAKE_PROOF_WINDOW` after the rung landed sends nothing; a later call escalates. A wake that
+    carries a `message` of its own — a compaction step (D23) — is sent through the same three rungs and
+    returns at the first that lands; the caller decides when to repeat it, so no proof is needed.
     """
 
     command_type: ClassVar[type[WakeAgentCommand]] = WakeAgentCommand
@@ -98,6 +101,8 @@ class WakeAgentHandler:
         if status == SessionStatus.BUSY:
             # The Agent works: the rung that landed reached it.
             return self._done(entry.agent_id, state)
+        if command.message is not None:
+            return self._send_carried(entry, command.message, status)
         waiting = unacked(self._records.records(inbox_log(entry.agent_id)))
         if state is not None and state.item_ids - {record.id for record in waiting}:
             # An item the wake rang for was acked.
@@ -152,12 +157,27 @@ class WakeAgentHandler:
             return self._ring(entry.agent_id, line)
         return self._type_keys(entry, line, control)
 
+    def _send_carried(self, entry: Session, message: str, status: str | None) -> WakePresenter:
+        """One line the caller owns: the same rungs, and no proof, because the caller repeats it itself."""
+        if status != SessionStatus.IDLE:
+            logger.debug("%s: status %s, no carried line", entry.agent_id, status)
+            return WakePresenter(entry.agent_id)
+        control = self._control()
+        if not may_wake(control.paused, []):
+            return WakePresenter(entry.agent_id)
+        wake_id = self._next_wake_id(entry.agent_id)
+        line = carried_line(wake_id, message)
+        for rung in RUNGS:
+            if self._send(rung, entry, line, control):
+                return WakePresenter(entry.agent_id, wake_id, rung)
+        logger.warning("%s: the carried line %s reached no rung", entry.agent_id, wake_id)
+        return WakePresenter(entry.agent_id, wake_id)
+
     def _send_socket(self, entry: Session, line: str) -> bool:
         if not entry.messaging_socket:
             return False
-        body = json.dumps({"type": "user", "message": {"role": "user", "content": line}})
         try:
-            self._messaging.send_line(entry.messaging_socket, body, entry.messaging_token)
+            self._messaging.send_line(entry.messaging_socket, user_turn_line(line), entry.messaging_token)
         except FactoryError as error:
             logger.warning("the inbox socket refused the wake, the bell comes next: %s", error.message)
             return False
@@ -173,15 +193,16 @@ class WakeAgentHandler:
 
     def _type_keys(self, entry: Session, line: str, control: ControlState) -> bool:
         """The last rung: only when nothing shows the User at the keyboard, scrolled back or drafting."""
-        if control.is_held(entry.agent_id):
-            return False
         try:
-            activity = self._tmux.last_client_activity()
-            if activity is not None and self._now() - activity < SEND_KEYS_QUIET_TIME:
-                return False
-            if self._tmux.pane_in_mode(entry.window_id):
-                return False
-            if prompt_has_draft(self._tmux.prompt_text(entry.window_id)):
+            allowed = may_type_keys(
+                control,
+                entry.agent_id,
+                self._now(),
+                self._tmux.last_client_activity(),
+                self._tmux.pane_in_mode(entry.window_id),
+                self._tmux.prompt_text(entry.window_id),
+            )
+            if not allowed:
                 return False
             self._tmux.send_keys(entry.window_id, line)
         except (FactoryError, OSError) as error:

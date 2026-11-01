@@ -1,0 +1,1 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record": {"id": "01a19549-00ae-72b6-b315-8ae49e79812e", "time": "2026-11-01T04:05:51.918Z", "agent": "po", "kind": "handover.written", "request_id": "po:checkpoint:uat-9", "scope": "checkpoint", "text": "## Doing\n- merging 1-2; waiting for the merge outcome"}}}

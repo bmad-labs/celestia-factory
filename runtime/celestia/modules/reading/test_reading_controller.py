@@ -12,6 +12,9 @@ from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUs
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.files.repositories.json_compaction_state_repository import (
+    JsonCompactionStateRepository,
+)
 from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
 
@@ -35,7 +38,7 @@ def _controller(root: Path) -> ReadingController:
     return ReadingController(
         TailRecordsUseCase(records),
         SearchRecordsUseCase(records),
-        ShowRecordUseCase(records, root),
+        ShowRecordUseCase(records, root, JsonCompactionStateRepository(root / "meter")),
     )
 
 

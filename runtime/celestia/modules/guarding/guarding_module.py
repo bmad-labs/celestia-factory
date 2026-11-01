@@ -2,6 +2,7 @@ from celestia.modules.guarding.guarding_controller import GuardingController
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
 from celestia.modules.guarding.usecases.check_session_start_usecase import CheckSessionStartUseCase
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
+from celestia.modules.guarding.usecases.note_checkpoint_due_usecase import NoteCheckpointDueUseCase
 from celestia.modules.guarding.usecases.report_message_sent_usecase import ReportMessageSentUseCase
 from celestia.modules.guarding.usecases.report_pre_compact_usecase import ReportPreCompactUseCase
 from celestia.modules.guarding.usecases.report_stop_failure_usecase import ReportStopFailureUseCase
@@ -13,6 +14,9 @@ from celestia.shared.domain.apis.spool_api import SpoolApi
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.guard_paths import GuardPaths
+from celestia.shared.files.repositories.json_compaction_state_repository import (
+    JsonCompactionStateRepository,
+)
 from celestia.utils.error_codes import ErrorCode
 
 # The events whose answer refuses a tool call; SessionStart ends a session.
@@ -38,6 +42,7 @@ def controller(
         ReportStopFailureUseCase(runner),
         ReportPreCompactUseCase(runner),
         ReportMessageSentUseCase(runner),
+        NoteCheckpointDueUseCase(JsonCompactionStateRepository(home.meter)),
     )
 
 

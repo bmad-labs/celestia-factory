@@ -8,6 +8,8 @@ from celestia.utils.factory_error import FactoryError
 SOURCES = ("startup", "resume", "clear", "compact")
 # A `/clear` starts a new session id inside the same `claude` process.
 SOURCE_CLEAR = "clear"
+# A compaction just finished: the session must restore its state (D23).
+SOURCE_COMPACT = "compact"
 
 
 @dataclass(frozen=True)
