@@ -118,12 +118,16 @@ class FakeTmux:
         self.tail = tail
         self.tails: list[str] = []
         self.ended = 0
+        self.enters = 0
 
     def windows(self):
         self.calls += 1
         if self.error is not None:
             raise self.error
         return list(self.listed)
+
+    def press_enter(self, window_id):
+        self.enters += 1
 
     def end_session(self):
         self.ended += 1

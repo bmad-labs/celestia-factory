@@ -550,3 +550,58 @@ def test_should_count_the_session_and_no_more_when_the_tick_runs():
 
     # Assert
     assert response.checked == 1
+
+
+def test_should_press_enter_again_when_the_typed_line_is_still_a_draft():
+    # Arrange
+    tmux = FakeTmux()
+    clock = Clock()
+    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
+    clock.advance(31)
+    _run(target)
+
+    # Act: the typed line stayed in the prompt, and two seconds have passed since the typing
+    tmux.prompt = f"❯ {compaction.focus_note(CHECKPOINT)}"
+    clock.advance(2)
+    _run(target)
+
+    # Assert
+    assert tmux.enters == 1
+    assert len(tmux.keys) == 1
+
+
+def test_should_press_enter_no_more_than_twice_when_the_draft_stays():
+    # Arrange
+    tmux = FakeTmux()
+    clock = Clock()
+    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
+    clock.advance(31)
+    _run(target)
+    tmux.prompt = f"❯ {compaction.focus_note(CHECKPOINT)}"
+
+    # Act
+    for _ in range(3):
+        clock.advance(2)
+        _run(target)
+
+    # Assert
+    assert tmux.enters == 2
+
+
+def test_should_not_press_enter_when_the_prompt_is_empty():
+    # Arrange
+    tmux = FakeTmux(prompt="❯ ")
+    clock = Clock()
+    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
+    clock.advance(31)
+    _run(target)
+
+    # Act
+    clock.advance(2)
+    _run(target)
+
+    # Assert
+    assert tmux.enters == 0

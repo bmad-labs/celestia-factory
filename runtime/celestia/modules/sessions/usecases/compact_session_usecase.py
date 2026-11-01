@@ -10,7 +10,12 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.messaging_api import MessagingApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
-from celestia.shared.domain.constants.timings import COMPACT_REPORT_WAIT, RESTORE_READ_WAIT
+from celestia.shared.domain.constants.timings import (
+    COMPACT_REPORT_WAIT,
+    COMPACT_SUBMIT_CHECK,
+    COMPACT_SUBMIT_RETRIES,
+    RESTORE_READ_WAIT,
+)
 from celestia.shared.domain.entities.compaction_state import CompactionState
 from celestia.shared.domain.entities.config import Profile
 from celestia.shared.domain.entities.control import ControlState
@@ -82,6 +87,9 @@ class CompactSessionUseCase:
         # its phase and its clock are in the state file.
         self._rang_again: set[str] = set()
         self._keys_at: dict[str, datetime] = {}
+        # A typed line that never left the prompt: when the last Enter went, and how many did.
+        self._entered_at: dict[str, datetime] = {}
+        self._entered: dict[str, int] = {}
         self._reported: set[str] = set()
         self._restore_at: dict[str, datetime] = {}
         self._restore_sends: dict[str, int] = {}
@@ -209,6 +217,8 @@ class CompactSessionUseCase:
         """Step 2: `/compact <focus note>` through the socket, then the 30 s fallback types it."""
         self._send_socket(entry, compaction.focus_note(checkpoint.id))
         self._keys_at.pop(entry.session_id, None)
+        self._entered_at.pop(entry.session_id, None)
+        self._entered.pop(entry.session_id, None)
         self._reported.discard(f"keys:{entry.session_id}")
         self._reported.discard(f"checkpoint:{entry.session_id}")
         self._restore_at.pop(entry.session_id, None)
@@ -263,6 +273,9 @@ class CompactSessionUseCase:
                 entry, compaction.focus_note(state.last_checkpoint_id), now
             ):
                 self._keys_at[entry.session_id] = now
+                self._entered_at[entry.session_id] = now
+            return state
+        if self._still_a_draft(entry, typed_at, now):
             return state
         if self._clock.awake_since(typed_at).total_seconds < COMPACT_REPORT_WAIT.total_seconds():
             return state
@@ -340,6 +353,35 @@ class CompactSessionUseCase:
             self._messaging.send_line(entry.messaging_socket, user_turn_line(text), entry.messaging_token)
         except FactoryError as error:
             logger.warning("%s: the inbox socket refused the line: %s", entry.agent_id, error.message)
+
+    def _still_a_draft(self, entry: Session, typed_at: datetime, now: datetime) -> bool:
+        """Press Enter again when the typed `/compact` line is still sitting in the prompt.
+
+        A first Enter can land while the session is still settling the socket line, and then the text
+        stays a draft forever. Bounded: two more Enters, each after a short pause, and only while the
+        prompt still holds `/compact`; an empty prompt never gets one.
+        """
+        entered_at = self._entered_at.get(entry.session_id, typed_at)
+        if self._clock.awake_since(entered_at).total_seconds < COMPACT_SUBMIT_CHECK.total_seconds():
+            return False
+        if self._entered.get(entry.session_id, 0) >= COMPACT_SUBMIT_RETRIES:
+            return False
+        try:
+            prompt = self._tmux.prompt_text(entry.window_id)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the prompt did not read: %r", entry.agent_id, error)
+            return False
+        if "/compact" not in prompt:
+            return False
+        try:
+            self._tmux.press_enter(entry.window_id)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the Enter did not land: %r", entry.agent_id, error)
+            return False
+        self._entered[entry.session_id] = self._entered.get(entry.session_id, 0) + 1
+        self._entered_at[entry.session_id] = now
+        logger.info("%s: the typed focus note was still a draft; Enter sent again", entry.agent_id)
+        return True
 
     def _type_keys(self, entry: Session, text: str, now: datetime) -> bool:
         """The gated `send-keys`, with the four gates a wake uses."""
