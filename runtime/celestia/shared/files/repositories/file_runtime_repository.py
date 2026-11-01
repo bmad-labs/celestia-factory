@@ -67,12 +67,14 @@ class FileRuntimeRepository:
             self._discard(staging)
             staging.mkdir()
             _extract(archive, staging)
-            self._permissions.set_read_only(staging, True)
-            _close_folders(staging)
             check(staging)
             deployed = self._runtime_folder / sha
             self._discard(deployed)
             staging.rename(deployed)
+            # Lock the tree after the rename: macOS 15 refuses to rename a read-only folder, and the
+            # digest leaves the mode out, so the order changes nothing else.
+            self._permissions.set_read_only(deployed, True)
+            _close_folders(deployed)
             record = RuntimeDeploy(sha, tree_digest(deployed), self._clock(), deployed)
             self._record(record)
             self._prune(record.sha, running_sha)

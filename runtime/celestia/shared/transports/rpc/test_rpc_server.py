@@ -380,7 +380,10 @@ def test_should_answer_parse_error_when_json_nests_too_deep():
         replies = _send_raw(line)
 
     # Assert
-    assert replies[0]["error"]["code"] == -32700
+    # The parser's nesting limit differs by 3.14 patch release: 3.14.6 raises before the request is
+    # read (-32700), 3.14.8 parses it into a list that is not a request (-32600). Both are answers;
+    # the point is that a deep nesting gets one and never takes the server down.
+    assert replies[0]["error"]["code"] in (-32700, -32600)
 
 
 def test_should_answer_status_while_worker_runs_a_long_entry():
