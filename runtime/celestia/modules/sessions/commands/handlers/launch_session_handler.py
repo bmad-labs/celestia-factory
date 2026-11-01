@@ -22,6 +22,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.session_env_repository import SessionEnvRepository
 from celestia.shared.domain.repositories.settings_repository import SettingsRepository
 from celestia.shared.domain.rules.claude_provider import ClaudeProvider, key_helper_script
+from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.shared.domain.rules.render_settings import broken_pins, permission_mode, render_settings
 from celestia.shared.domain.rules.runtime_root import factory_exec
 from celestia.shared.domain.rules.session_environment import session_environment
@@ -174,7 +175,7 @@ class LaunchSessionHandler:
         }
         request_id = f"runner:session:{launch.session_id}:{suffix}"
         record = Record.create(RUNNER, "session.started", request_id, fields, started)
-        self._records.append(f"agents/{command.agent_id}/sessions.jsonl", record)
+        self._records.append(f"{agent_dir(command.agent_id)}/sessions.jsonl", record)
 
     def _check_free(self, session_id: str, display_name: str, agents: list[AgentStatus]) -> None:
         live = [agent for agent in agents if agent.is_live]

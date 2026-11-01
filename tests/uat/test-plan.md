@@ -198,7 +198,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.3-01 | `records tail` and `records search` answer one log, paged, across its archive | Critical | PASS | `TC-2.3-01-tail-search-page-and-archive.md` |
 | TC-2.3-02 | A page over 25,000 tokens stops early and says so | High | PASS | `TC-2.3-02-page-stops-at-the-cap.md` |
 | TC-2.3-03 | `records show` answers one record by id and one snapshot file whole | Critical | PASS | `TC-2.3-03-show-one-record-or-snapshot.md` |
-| TC-2.3-04 | A name that names no file is `CF102`, a bad name is `CF101`, a holdout is `CF103` | High | PASS | `TC-2.3-04-refusals-cf102-cf101-cf103.md` |
+| TC-2.3-04 | An unknown or incomplete name is `CF102`, a bad path is `CF101`, a holdout is `CF103` | High | PASS | `TC-2.3-04-refusals-cf102-cf101-cf103.md` |
 | TC-2.2-01 | `diary add` appends one `diary.*` record, and a decision needs a reason | Critical | PASS | `TC-2.2-01-diary-add-appends-one-record.md` |
 | TC-2.2-02 | `memory add` and `memory retire` append; retiring never deletes | Critical | PASS | `TC-2.2-02-memory-add-and-retire-append.md` |
 | TC-2.2-03 | `memory list` answers the active Memory, newest first, capped | Critical | PASS | `TC-2.2-03-memory-list-active-and-capped.md` |

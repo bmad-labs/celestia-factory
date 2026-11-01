@@ -1,3 +1,9 @@
+# Deferred work register
+
+Each story spec also lists what it accepted in its `deferred:` frontmatter when the build could not
+resolve it without a design change; those entries are part of this register and are read the same way.
+A Story that fixes an item removes it here and from the spec it came from.
+
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-1-repo-scaffold-and-tool-check.md`
   summary: AGENTS.md gives two lint orders (line 25 "ruff check, then ruff format --check"; lines 240-241 the reverse).
   evidence: Both lines were written by Story 1.1; the fix edits an agent-context file.

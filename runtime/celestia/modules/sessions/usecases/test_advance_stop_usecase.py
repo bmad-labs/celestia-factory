@@ -311,3 +311,23 @@ def test_should_record_the_restart_reason_and_keep_the_step_when_a_restart_step_
     assert step.phase is ShutdownPhase.DONE
     assert stops.shutdown.stopping is True
     assert stops.shutdown.finished_at is None
+
+
+def test_should_write_a_lab_agents_end_record_in_its_lab_folder_when_the_stop_ends_it():
+    # Arrange
+    lab = make_session("lab-1-dev", Role.DEV, "s-dev", PID, display_name="Albedo", window_id="@9")
+    step = SessionShutdown(agent_id="lab-1-dev", phase=ShutdownPhase.TERM, noticed_at=NOW, term_at=NOW)
+    records = FakeRecords()
+    target = _target(
+        stops=FakeStops(Shutdown(True, NOW, (step,))),
+        registry=FakeRegistry([lab]),
+        records=records,
+        clock=Clock(NOW + timedelta(seconds=11)),
+    )
+
+    # Act
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    [(path, _)] = records.appended
+    assert path == "labs/lab-1/agents/lab-1-dev/sessions.jsonl"

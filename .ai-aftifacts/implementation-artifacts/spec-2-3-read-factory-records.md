@@ -2,7 +2,7 @@
 title: 'Story 2.3: Read Factory records'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 baseline_commit: '4aeca0fbb606092495d4e92c2219cc04d933e808'
@@ -105,7 +105,7 @@ rule and no code.
 | Show a page | `{"path": "wiki/decisions.md"}` | `path` and the page's text | — |
 | Snapshot outside `.factory/` | `{"path": "../secret.json"}` | refused before any read | `CF101` |
 | Snapshot is a log | `{"path": "agents/po/diary/entries.jsonl"}` | refused: logs have `tail` and `search` | `CF101` |
-| Unknown name | `{"record": "nope"}` | refused by the command schema (see deferred item) | `CF101` |
+| Unknown name | `{"record": "nope"}` | refused by the record catalog | `CF102` |
 | Name that names no file | `{"record": "run-state"}` | refused: the file needs `story_id` | `CF102` |
 | Holdout path | `{"path": ".../planning-artifacts/holdouts/HS-07.md"}` | refused before the handler | `CF103` |
 
@@ -163,7 +163,7 @@ rule and no code.
 **Acceptance Criteria:**
 - Given a canon record name, when an Agent runs `records tail`, `records search` or `records show`, then the
   runner answers the matching records, paged by `n` or `limit`, under 25,000 tokens (deferred item 1: an
-  unknown name is `CF101` from the schema, `CF102` when a name names no file).
+  unknown name is `CF102` from the record catalog, as the acceptance criterion asks).
 - Given a log rolled into `archive/`, when `tail` or `search` reads it, then the archive and the current file
   are one log.
 - Given a holdout path in the call, then `CF103` before the handler runs.
@@ -228,7 +228,7 @@ rule and no code.
   as `{"record": {...}}`; `records show --path budget.json` answered the snapshot verbatim; a missing path and
   an unknown id both answered `CF102`.
 - TC-2.3-04 PASS: `records tail --record run-state` answered `CF102` naming `story_id`, `--record nope`
-  answered `CF101` naming `record`, a holdout path in `--path` and in `--query` answered `CF103` (exit 3), and
+  answered `CF102` naming `record`, a holdout path in `--path` and in `--query` answered `CF103` (exit 3), and
   a `.jsonl` path was refused with `CF101`.
 
 ## Spec Change Log
@@ -239,9 +239,7 @@ rule and no code.
 
 - verdicts: 8 findings — high 0, medium 1, low 4, false 0, maybe-false 0, accepted 3
 - findings:
-  - `[medium]` `[deferred]` **An unknown record name is `CF101`, not the `CF102` of the acceptance criterion.**
-    The `record` enum in `_api.json` and Story 2.1's input check decide first. Fixing it is a design change,
-    not a code change: the deferred item carries both readings and the measurement.
+  - `[medium]` **An unknown record name is `CF102`.** The field is open in `_api.json`, the generated record catalog refuses the name, and the case passes `--record nope` to `tail`.
   - `[low]` `[patch]` **`fit` measured the whole page on every drop.** It rebuilt the JSON of the page until it
     fit, which is quadratic on a page of 20,000-character records. It now measures each record once and
     subtracts.

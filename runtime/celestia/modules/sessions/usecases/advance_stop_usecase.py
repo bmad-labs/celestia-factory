@@ -14,6 +14,7 @@ from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, 
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.utils.factory_error import FactoryError
 
 RUNNER = "runner"
@@ -146,7 +147,7 @@ class AdvanceStopUseCase:
         }
         request_id = f"runner:session:{entry.session_id}:end:{entry.marker}"
         record = Record.create(RUNNER, "session.ended", request_id, fields, now)
-        self._records.append(f"agents/{entry.agent_id}/sessions.jsonl", record)
+        self._records.append(f"{agent_dir(entry.agent_id)}/sessions.jsonl", record)
 
     def _finish_when_done(self, shutdown: Shutdown, now: datetime) -> Shutdown:
         """A stop whose sessions all ended is finished: `control.status` answers `stopped` from here.

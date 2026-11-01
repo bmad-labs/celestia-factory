@@ -70,7 +70,7 @@ development_status:
   2-11-agents-write-to-github-through-the-runner: done
   2-12-escalations-the-user-understands-in-30-seconds: done
   2-13-the-user-s-answers-become-decision-records: done
-  epic-2-retrospective: optional
+  epic-2-retrospective: done
 
   epic-3: backlog
   3-1-one-factory-plan-index-over-both-bmad-flows: backlog
@@ -152,3 +152,25 @@ action_items:
   - id: RETRO-1-08
     summary: Pin pytest, ruff and jsonschema versions in the test commands
     status: open
+  - id: RETRO-2-01
+    summary: TC-2.3-04, its evidence and the story spec answer CF102 for an unknown record name
+    status: done
+  - id: RETRO-2-02
+    summary: The spec frontmatter is declared part of the deferred register, with a header
+    status: done
+  - id: RETRO-2-03
+    summary: The three sessions.jsonl writers use the agent_dir rule, with a Lab test
+    status: done
+  - id: RETRO-2-04
+    summary: The six Epic 2 contract details are recorded in the batch proposal
+    status: done
+  - id: RETRO-2-05
+    summary: Independent review for wake, stop, deploy and restart Stories; tests/e2e
+    status: open
+  - id: RETRO-2-06
+    summary: Run the 22 BLOCKED UAT cases and write the missing run summaries
+    status: open
+  - id: RETRO-2-07
+    summary: Unserved Agent commands answer a Factory code instead of CF999 once their Story registers them
+    status: open
+

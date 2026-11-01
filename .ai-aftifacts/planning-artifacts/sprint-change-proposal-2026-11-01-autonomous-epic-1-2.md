@@ -28,7 +28,7 @@ accepted here so the design package matches the code that is already merged.
 
 - **Epic 1:** no AC text changes. Story 1.12 AC2 is corrected to the built wake ladder (three rungs, one
   per call). Stories 1.9–1.12 move to `done`.
-- **Epic 2:** unchanged. Issue 3 closes inside Epic 2: Stories 2.8 and 2.10 write `inbox.item` and wake
+- **Epic 2:** the Story decisions below add five contract details; issue 3 closes inside Epic 2: Stories 2.8 and 2.10 write `inbox.item` and wake
   the receiver, which makes UAT 1.12-05/06 runnable at the end of Epic 2.
 - **Design:** `configuration.md`, `hooks.md`, `shared-domain.md`, `modules.md`, `tmux.md`,
   `claude-cli.md`, `wake.md`, `hook.session-start.md`, `hook.alert` (source `_api.json` plus rendered
@@ -126,6 +126,20 @@ process: `user-control.md` says running work finishes its current step and waits
 notice that says exactly that. Asking for a full save at every pause would spend tokens on a step that
 loses nothing, so the AC now reads "a pause asks only that the current step finish". FR-36 still holds:
 every reason that ends a session asks for the save.
+
+### 4.11 Epic 2 contract details added while building
+
+Six design files changed as the Stories met their acceptance criteria, each described where it lives and
+summarised here so the register is complete:
+
+| Change | Why |
+| --- | --- |
+| `agent.memory.list` added to `_api.json` and `modules.md` | "the skill loads its active Memory" needs a computed active set, not a retire-reasoning read |
+| The `agent.records.*` `record` field is open, not an `enum` | a closed enum answered `CF101` before the lookup and made the AC's `CF102` unreachable |
+| `agent.channel.add-member` refuses with `CF201` | the AC names `CF201`; `CF205` stays the post-refusal code |
+| The `channel.created` Lab example holds only that Lab's Agents | the example contradicted D24 and the AC |
+| `control.status` `agents[]` carries `state` | the summary counted states the data did not answer |
+| `modules.md` puts the decision copy before `decision.recorded` | the answer carries its `copy_url`, and the retry finds the copy by key |
 
 ## 5. Implementation Handoff
 

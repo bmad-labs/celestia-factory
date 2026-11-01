@@ -23,6 +23,7 @@ from celestia.shared.domain.repositories.health_problem_repository import Health
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.shared.domain.rules.session_health import is_early_crash, verdict_for
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.session_verdict import EndReason
@@ -187,7 +188,7 @@ class RefreshSessionStatusUseCase:
         }
         request_id = f"runner:session:{entry.session_id}:end:{entry.marker}"
         record = Record.create(RUNNER, "session.ended", request_id, fields, now)
-        self._records.append(f"agents/{entry.agent_id}/sessions.jsonl", record)
+        self._records.append(f"{agent_dir(entry.agent_id)}/sessions.jsonl", record)
 
     def _resume(self, entry: Session, now: datetime) -> bool:
         """Send the launch command of the session; a refusal is logged and the next tick retries it.

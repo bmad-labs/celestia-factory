@@ -2,7 +2,7 @@
 title: 'Story 2.2: Agent Diary and Memory'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 baseline_commit: '3dd7cb6038776296557f3cb7ca29be384bbb9649'

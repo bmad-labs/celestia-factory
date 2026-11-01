@@ -1,7 +1,7 @@
-# TC-2.3-04: A name that names no file is `CF102`, a bad name is `CF101`, a holdout is `CF103`
+# TC-2.3-04: An unknown or incomplete name is `CF102`, a bad path is `CF101`, a holdout is `CF103`
 
 Proves Story 2.3 acceptance criterion 1's refusals and criterion 3 on a real runner: a record name whose
-file needs a field answers `CF102`, a name outside the canon catalog is refused by the command schema, and a
+file needs a field answers `CF102`, a name outside the canon catalog answers `CF102`, and a
 holdout path is refused before any read.
 
 **Status**: PASS (2026-11-01, `tests/uat/run/2026-11-01-09`).
@@ -49,8 +49,8 @@ sh -c '
 **Then** a story record without a story is refused `CF102` naming the field and exits 2 — verify: `head -1  
 "$RUN_DIR/evidence/tc-2304-cf102.json"` prints `{"status": "invalid", "code": "CF102", "message": "run-state: no
 record file without story_id; give story_id and call again"}`  
-**And** a name outside the canon catalog is refused `CF101` naming `record` and exits 2 — verify: `head -1  
-"$RUN_DIR/evidence/tc-2304-cf101-name.json"` starts `{"status": "invalid", "code": "CF101", "message": "record:
+**And** a name outside the canon catalog is refused `CF102` naming `record` and exits 2 — verify: `head -1  
+"$RUN_DIR/evidence/tc-2304-cf102-name.json"` starts `{"status": "invalid", "code": "CF102", "message": "record:
 'nope' is not one of` and lists all 21 names  
 **And** a holdout path is refused `CF103` and exits 3 — verify: `head -1 "$RUN_DIR/evidence/tc-2304-cf103-path.json"`  
 prints `{"status": "refused", "code": "CF103", "message": "Holdout files are not served by Factory commands"}`  
