@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.9) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.10) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -61,6 +61,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 2.8 (create, add-member, post, Lab files, refs, wake attempt) | YES: the real `celestia` CLI, a real runner on a scratch home, shells registered as `po`, `architect`, `lab-1-dev` and `lab-1-validator` | YES: the response objects, the Channel and inbox files read back, the runner log's wake line, `records tail` on the Lab Channel | PASS 2026-11-01 (2.8) |
 | 2.8 (`general` at first start, a real Agent's wake) | NO: `control.start` needs the User's GitHub App, keychain and product repo, and a live wake needs a Factory-launched Claude Code session | YES | BLOCKED, the User runs them |
 | 2.9 (the `PostToolUse` report, Term Set and Lab mapping, `contacts set`, Role skills) | YES: the real `celestia-hook post-tool-use`, the real runner on a scratch home whose config loads, shells registered as `delivery-manager`, `lab-1-dev` and `po`, the real `celestia contacts set` and `celestia status` | YES: the DM files read back, `registry/health.json`, the status data, the contacts document and its archive, the renderer's exit code | PASS 2026-11-01 (2.9) |
+| 2.10 (the five fields, start steps, reply, wait, the 5-minute clock, move-up, `higher`, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, one registered shell per Agent, a seeded `lab-1-general` Channel, old requests and a logged `runner.sleep`, and the real `loop` timer | YES: the response objects, `help/requests.jsonl` read back, the inbox files, the runner log's wake lines, the renderer's exit code | PASS 2026-11-01 (2.10) |
+| 2.10 (a live DM routing to the Architect) | NO: needs Factory-launched Claude Code sessions, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
 | 2.9 (a real Agent's `SendMessage`) | NO: needs a Factory-launched Claude Code session, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
@@ -209,6 +211,15 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.9-04 | `contacts set` replaces the file whole, and only the Delivery Manager may run it | Critical | PASS | `TC-2.9-04-contacts-set-replaces.md` |
 | TC-2.9-05 | Every Role skill gives the contacts rule, and the generated block is untouched | High | PASS | `TC-2.9-05-role-skills-name-the-rule.md` |
 | TC-2.9-06 | A real Agent's `SendMessage` reaches the DM file | Critical | BLOCKED | `TC-2.9-06-live-agent-send-message.md` |
+| TC-2.10-01 | The five fields open a request at the Lab; an empty `looked` is `CF101` | Critical | PASS | `TC-2.10-01-help-request-open.md` |
+| TC-2.10-02 | The start step is the Lab, the Delivery Manager, or `higher` | Critical | PASS | `TC-2.10-02-start-step-per-role.md` |
+| TC-2.10-03 | A helper's answer closes the request as `answered` and rings the requester | Critical | PASS | `TC-2.10-03-answer-closes-the-request.md` |
+| TC-2.10-04 | A wait reply keeps the request open and names the minutes | Critical | PASS | `TC-2.10-04-wait-reply-keeps-it-open.md` |
+| TC-2.10-05 | Five awake minutes move a step up; a sleep and a wait do not | Critical | PASS | `TC-2.10-05-five-awake-minutes.md` |
+| TC-2.10-06 | `move-up` opens the next step, and the three refusals | Critical | PASS | `TC-2.10-06-move-up-and-its-refusals.md` |
+| TC-2.10-07 | Step `higher` is the DM's; routing Agents answer; silence bounces it back | Critical | PASS | `TC-2.10-07-higher-step-and-routing.md` |
+| TC-2.10-08 | Every Role skill says when to ask; the generated block is clean | High | PASS | `TC-2.10-08-role-skills-say-when-to-ask.md` |
+| TC-2.10-09 | A live DM routes a `higher` request to the Architect | Critical | BLOCKED | `TC-2.10-09-live-dm-routes-to-architect.md` |
 
 ## 6. Test Data
 
@@ -305,5 +316,6 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   runner's `publishing.loop` timer fails on the missing keychain item 60 s after start, as `TC-1.16`'s run
   notes; the cases finish before that. The run's evidence lives in `tests/uat/run/2026-11-01-13/` with its
   `summary.md`.
+- The 2.10 cases use `/tmp/cfuat-210/home`, served by the runner straight from the checkout's `runtime/` with a missing config: the help paths need no config, so the socket still serves. `$RUN_DIR/seed.py` writes Lab 1's `general` Channel (only `celestia channel create` writes it for real), four old Help Requests and one `runner.sleep` interval, so the real `loop` timer shows the step clock in awake time without a six-minute wait and without suspending the Mac. Each Agent runs its own shell, registered by `write-session.py`, so the runner binds it by its process tree (AD-2); two Agents never share a pid. The run's evidence lives in `tests/uat/run/2026-11-01-14/` with its `summary.md`.
 - `celestia status` is the User's command: an Agent's shell is refused with `CF201`, so the health message a
   lost direct message opens is read from the User's own shell, as TC-2.9-03 does.

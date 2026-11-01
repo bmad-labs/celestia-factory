@@ -20,6 +20,7 @@ RUNTIME = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RUNTIME))
 
 from celestia.modules.clocks import clocks_module
+from celestia.modules.clocks.usecases.advance_help_clocks_usecase import AdvanceHelpClocksUseCase
 from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxesUseCase
 from celestia.modules.control import control_module
 from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
@@ -39,6 +40,11 @@ from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUs
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.help import help_module
+from celestia.modules.help.help_controller import HelpController
+from celestia.modules.help.usecases.move_up_help_usecase import MoveHelpUpUseCase
+from celestia.modules.help.usecases.open_help_usecase import OpenHelpUseCase
+from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.modules.memory import memory_module
 from celestia.modules.memory.memory_controller import MemoryController
 from celestia.modules.memory.usecases.add_diary_entry_usecase import AddDiaryEntryUseCase
@@ -384,7 +390,8 @@ def build_runner(
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     # The re-wake reads the statuses the refresh just saved, so it runs after it on the same tick.
     rewake = RewakeInboxesUseCase(sessions.registry, records, bus)
-    for timer, named in clocks_module.timer_entries(rewake).items():
+    advance_help = AdvanceHelpClocksUseCase(records, bus, outside.clock(records))
+    for timer, named in clocks_module.timer_entries(rewake, advance_help).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     _close_problems_of_unregistered_entries(health, entries)
     start_config = _ConfigWithGoodLoadHook(config_repository, config_is_good)
@@ -417,6 +424,11 @@ def build_runner(
         ReadInboxUseCase(records),
         SetContactsUseCase(snapshots),
     )
+    help = HelpController(
+        OpenHelpUseCase(records, bus),
+        ReplyHelpUseCase(records, bus),
+        MoveHelpUpUseCase(records, bus),
+    )
     memory = MemoryController(
         AddDiaryEntryUseCase(records),
         AddMemoryUseCase(records),
@@ -442,6 +454,7 @@ def build_runner(
             **reading_module.rpc_methods(reading),
             **memory_module.rpc_methods(memory),
             **talk_module.rpc_methods(talk),
+            **help_module.rpc_methods(help),
             **sessions_module.rpc_methods(sessions_controller),
             **metering_module.rpc_methods(metering),
         },

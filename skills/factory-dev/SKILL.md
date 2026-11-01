@@ -30,6 +30,21 @@ an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint`
 Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
 (FR-28). When you are unsure what the User cares about, look in User Priorities first.
 
+## Ask for help
+
+Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run
+`celestia help-request open` when: your build ends `blocked`; 3 tries failed; the goal is unclear; two
+documents disagree; a tool, an access right or a secret is missing; the budget is used up; or a
+discussion is stuck.
+
+Give all five: `blocked`, `tried`, `looked`, `options` and `recommendation`. The request opens at your
+step of the help ladder and moves up after 5 awake minutes without a reply.
+
+Never skip a step. Never retry with a stronger model instead of asking for help.
+
+Answer a Help Request within 5 minutes: `celestia help-request reply` with `--reply answer`, or
+`--reply wait --wait-minutes N` when you need N more minutes. Never stay silent.
+
 ## Commands
 
 Your Role may call these commands, and no other. The runner refuses any other with `CF201`.
