@@ -269,7 +269,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | `MoveHelpUpUseCase` | `agent.help-request.move-up` | Requester moves early when the helper cannot help (`HelpRequest.move_up`) | `RecordWrittenResponse` |
 | `OpenEscalationUseCase` | `agent.escalation.open` | DM, Review Lead, Operations Director only; opens the GitHub issue (FR-17 fields, code quoted inline), then writes `escalation.opened`. If lost: retry with the same request id; the key finds the issue | `EscalationResponse` |
 | `CloseEscalationUseCase` | `agent.escalation.open` with `close: true` | Opener only; writes `escalation.closed`; closes the issue | `EscalationResponse` |
-| `RecordDecisionUseCase` | `agent.decision.record` | Writes `decision.recorded`; posts its copy on the issue or PR; writes `escalation.answered` for a linked Escalation | `RecordWrittenResponse` |
+| `RecordDecisionUseCase` | `agent.decision.record` | Posts the copy on the issue or PR, then writes `decision.recorded` (the answer carries its `copy_url`), and writes `escalation.answered` for a linked Escalation. A retry finds the copy by its outside-action key | `DecisionPresenter` |
 
 ## `story` — runner app
 

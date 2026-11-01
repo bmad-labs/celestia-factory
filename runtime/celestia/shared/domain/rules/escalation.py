@@ -141,6 +141,16 @@ def default_used_record(escalation: Escalation, awake_hours: float, request_id: 
     return Record.create(RUNNER, DEFAULT_USED, request_id, fields, now)
 
 
+def answered_record(escalation: Escalation, decision_id: str, agent_id: str, now: datetime) -> Record:
+    """`escalation.answered`: the User answered, and the Decision Record holds the words (FR-18).
+
+    The request id names the decision, not the issue: the User may answer again and correct the first
+    record, and that second answer must be a new record rather than a reused request id.
+    """
+    fields = {"escalation_id": escalation.id, "decision_id": decision_id}
+    return Record.create(agent_id, ANSWERED, f"{agent_id}:escalation-answer:{decision_id}", fields, now)
+
+
 def closed_record(
     escalation: Escalation, opener: str, outcome: str, request_id: str, now: datetime
 ) -> Record:

@@ -3,6 +3,7 @@ from typing import Protocol
 from celestia.shared.domain.types.github_objects import (
     Comment,
     Issue,
+    IssueComment,
     NewIssue,
     NewPullRequest,
     PullRequest,
@@ -42,4 +43,8 @@ class GitHubApi(Protocol):
 
     def close_issue(self, number: int) -> None:
         """`gh issue close <n> --reason completed`: closing a closed issue is harmless, so a retry is safe."""
+        ...
+
+    def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
+        """`gh issue view <n> --json comments`: every comment of the issue, oldest first (D21)."""
         ...

@@ -14,4 +14,5 @@ def rpc_methods(
         "agent.help-request.reply": controller.agent_help_request_reply,
         "agent.help-request.move-up": controller.agent_help_request_move_up,
         "agent.escalation.open": controller.agent_escalation_open,
+        "agent.decision.record": controller.agent_decision_record,
     }

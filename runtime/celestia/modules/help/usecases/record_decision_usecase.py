@@ -1,0 +1,143 @@
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from celestia.modules.help.models.presenters.decision_presenter import DecisionPresenter
+from celestia.modules.help.models.requests.record_decision_request import RecordDecisionRequest
+from celestia.shared.domain.apis.github_api import GitHubApi
+from celestia.shared.domain.entities.escalation import Escalation
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.repositories.record_repository import RecordRepository
+from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.rules.decision import (
+    DECISION,
+    DECISIONS_LOG,
+    copy_text,
+    decision_fields,
+    same_decision,
+)
+from celestia.shared.domain.rules.escalation import (
+    ESCALATION_LOG,
+    answered_record,
+    escalations_from,
+)
+from celestia.shared.domain.rules.github_writes import (
+    body_for,
+    display_name_of,
+    issue_or_pr_number,
+    outside_action_key,
+)
+from celestia.shared.domain.types.github_objects import Comment
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+
+class RecordDecisionUseCase:
+    """`agent.decision.record`: the User's words become one `decision.recorded`, and a copy (FR-18).
+
+    The copy is posted before the record, because the record carries its URL; a retry finds the copy by
+    its outside-action key and writes the record it lost. A linked Escalation gets `escalation.answered`
+    after the record, so its deadline clock stops only once the answer is on disk.
+    """
+
+    def __init__(
+        self,
+        github: GitHubApi,
+        records: RecordRepository,
+        sessions: RegistryRepository,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._github = github
+        self._records = records
+        self._sessions = sessions
+        self._now = now
+
+    def execute(self, request: RecordDecisionRequest) -> DecisionPresenter:
+        now = self._now()
+        escalation = self._escalation(request)
+        fields = decision_fields(
+            request.subject, request.question, request.user_words, request.where, request.links()
+        )
+        earlier = self._records.find_by_request_id(DECISIONS_LOG, request.request_id)
+        if earlier is not None:
+            return self._answer_again(earlier, request, fields, escalation, now)
+        number = self._copy_target(request, escalation)
+        key = outside_action_key("decision", str(number), request.request_id)
+        copy = self._github.find_comment(number, key, review_thread=False) or self._post_copy(
+            number, key, request
+        )
+        record = self._records.append(
+            DECISIONS_LOG,
+            Record.create(
+                request.agent_id,
+                DECISION,
+                request.request_id,
+                {**fields, "copy_url": copy.url},
+                now,
+            ),
+        )
+        self._answer(escalation, record.id, request.agent_id, now)
+        return DecisionPresenter(record.id, copy.url)
+
+    def _answer_again(
+        self,
+        earlier: Record,
+        request: RecordDecisionRequest,
+        fields: dict,
+        escalation: Escalation | None,
+        now: datetime,
+    ) -> DecisionPresenter:
+        """The first answer of a retried call; a reused request id with other words is `CF104`."""
+        if not same_decision(earlier, request.agent_id, fields):
+            raise FactoryError(
+                ErrorCode.REQUEST_ID_REUSED,
+                f"{DECISIONS_LOG}: request id {request.request_id} was used with different input",
+            )
+        self._answer(escalation, earlier.id, request.agent_id, now)
+        return DecisionPresenter(earlier.id, str(earlier.fields["copy_url"]))
+
+    def _answer(self, escalation: Escalation | None, decision_id: str, agent_id: str, now: datetime) -> None:
+        """`escalation.answered` for a linked Escalation; a second write of the same decision writes nothing."""
+        if escalation is None:
+            return
+        self._records.append(ESCALATION_LOG, answered_record(escalation, decision_id, agent_id, now))
+
+    def _escalation(self, request: RecordDecisionRequest) -> Escalation | None:
+        if request.escalation_id is None:
+            return None
+        for escalation in escalations_from(self._records.records(ESCALATION_LOG)):
+            if escalation.id == request.escalation_id:
+                return escalation
+        raise FactoryError(ErrorCode.RECORD_UNKNOWN, f"No Escalation {request.escalation_id}")
+
+    def _copy_target(self, request: RecordDecisionRequest, escalation: Escalation | None) -> int:
+        """The issue or PR the copy goes on: `post_on`, else the Escalation's issue, else the PR.
+
+        `copy_url` is a required field, so every Decision Record needs one place the User can see it.
+        """
+        if request.post_on is not None:
+            number = issue_or_pr_number(request.post_on)
+            if number is not None:
+                return number
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID, "post_on: name an issue or pull request URL on GitHub"
+            )
+        if escalation is not None:
+            return escalation.issue
+        if request.pr is not None:
+            return request.pr
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID,
+            "post_on: the copy needs an issue or a pull request; name its URL, or link an Escalation",
+        )
+
+    def _post_copy(self, number: int, key: str, request: RecordDecisionRequest) -> Comment:
+        """The one `gh issue comment`: the User's words, under the Agent's header and marker (github.md)."""
+        text = copy_text(request.question, request.user_words, request.where)
+        body = body_for(
+            text,
+            display_name_of(request.agent_id, self._sessions.sessions()),
+            request.role,
+            request.agent_id,
+            key,
+        )
+        return self._github.comment(number, body)

@@ -1,0 +1,7 @@
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-architect/SKILL.md:1
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-delivery-manager/SKILL.md:1
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-dev/SKILL.md:1
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-operations-director/SKILL.md:1
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-po/SKILL.md:1
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-review-lead/SKILL.md:1
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-validator/SKILL.md:1

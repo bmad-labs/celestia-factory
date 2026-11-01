@@ -1,6 +1,7 @@
 """The GitHub objects a Factory write makes and the lookup returns (AD-16)."""
 
 from dataclasses import dataclass
+from datetime import datetime
 
 
 @dataclass(frozen=True)
@@ -44,4 +45,17 @@ class Issue:
     """An issue the lookup by key found, or the answer of `gh issue create`."""
 
     number: int
+    url: str
+
+
+@dataclass(frozen=True)
+class IssueComment:
+    """One comment on an issue: who wrote it, when, and where it is (D21).
+
+    The watch keeps no body: the inbox item points at the comment, and the Agent reads it on GitHub.
+    """
+
+    id: int
+    author: str
+    created_at: datetime
     url: str

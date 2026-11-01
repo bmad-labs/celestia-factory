@@ -1,0 +1,283 @@
+from datetime import UTC, datetime
+
+import pytest
+
+from celestia.modules.help.models.requests.record_decision_request import RecordDecisionRequest
+from celestia.modules.help.usecases.fakes import (
+    COMMENT,
+    FakeGitHub,
+    FakeSessions,
+    repository,
+)
+from celestia.modules.help.usecases.record_decision_usecase import RecordDecisionUseCase
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.decision import DECISIONS_LOG
+from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
+from celestia.shared.domain.types.caller import Caller
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+PARAMS = {
+    "request_id": "delivery-manager:decision:57",
+    "subject": "escalation",
+    "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
+    "user_words": "unlock after 15 min is fine",
+    "where": "https://github.com/acme/shop/issues/57#issuecomment-2001",
+}
+
+
+def _seed(records) -> str:
+    """One open Escalation on issue 57, as `celestia escalation open` writes it; its id is the answer."""
+    _seed_record(records)
+    return _opened_id(records)
+
+
+def _target(records, github=None):
+    sessions = FakeSessions(
+        (make_session("delivery-manager", Role.DELIVERY_MANAGER, "s-dm", 501, display_name="Nahida"),)
+    )
+    return RecordDecisionUseCase(github or FakeGitHub(), records, sessions, lambda: NOW)
+
+
+def test_should_post_the_copy_and_write_the_decision_when_the_user_answered_on_the_issue(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed(records)
+    github = FakeGitHub()
+    target = _target(records, github)
+    request = RecordDecisionRequest.from_params({**PARAMS, "escalation_id": escalation_id}, DM)
+
+    # Act
+    result = target.execute(request)
+
+    # Assert
+    [(number, body)] = github.commented
+    assert number == 57
+    assert body.startswith("**[Nahida · Delivery Manager]**\n\n**The User's answer, recorded**")
+    assert "key=decision:57:" in body
+    [record] = records.records(DECISIONS_LOG)
+    assert (record.kind, record.agent) == ("decision.recorded", "delivery-manager")
+    assert record.fields["subject"] == "escalation"
+    assert record.fields["user_words"] == "unlock after 15 min is fine"
+    assert record.fields["where"] == PARAMS["where"]
+    assert record.fields["escalation_id"] == escalation_id
+    assert record.fields["copy_url"] == COMMENT.url
+    assert result.to_data() == {"decision_id": record.id, "copy_url": COMMENT.url}
+
+
+def test_should_write_escalation_answered_when_the_decision_links_one(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed(records)
+    target = _target(records)
+    request = RecordDecisionRequest.from_params({**PARAMS, "escalation_id": escalation_id}, DM)
+
+    # Act
+    result = target.execute(request)
+
+    # Assert
+    [answered] = [
+        record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.answered"
+    ]
+    assert answered.agent == "delivery-manager"
+    assert answered.fields == {"escalation_id": escalation_id, "decision_id": result.decision_id}
+    [escalation] = escalations_from(records.records(ESCALATION_LOG))
+    assert escalation.status.value == "answered"
+
+
+def test_should_return_the_first_copy_when_the_same_request_id_runs_again(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed(records)
+    github = FakeGitHub()
+    target = _target(records, github)
+    request = {**PARAMS, "escalation_id": escalation_id}
+    first = target.execute(RecordDecisionRequest.from_params(request, DM))
+
+    # Act
+    second = target.execute(RecordDecisionRequest.from_params(request, DM))
+
+    # Assert
+    assert second.to_data() == first.to_data()
+    assert len(github.commented) == 1
+    assert len(records.records(DECISIONS_LOG)) == 1
+    answered = [record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.answered"]
+    assert len(answered) == 1
+
+
+def test_should_post_on_the_issue_the_retry_already_copied_into_when_the_record_was_lost(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed(records)
+    github = FakeGitHub(existing_comment=COMMENT)
+    target = _target(records, github)
+    request = RecordDecisionRequest.from_params({**PARAMS, "escalation_id": escalation_id}, DM)
+
+    # Act
+    result = target.execute(request)
+
+    # Assert
+    assert github.commented == []
+    assert [(number, review_thread) for number, _, review_thread in github.comment_lookups] == [(57, False)]
+    assert result.copy_url == COMMENT.url
+    assert len(records.records(DECISIONS_LOG)) == 1
+
+
+def test_should_refuse_a_reused_request_id_when_the_words_changed(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed(records)
+    target = _target(records)
+    target.execute(RecordDecisionRequest.from_params({**PARAMS, "escalation_id": escalation_id}, DM))
+    changed = {**PARAMS, "escalation_id": escalation_id, "user_words": "no, only an admin"}
+
+    # Act
+    act = lambda: target.execute(RecordDecisionRequest.from_params(changed, DM))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED
+
+
+def test_should_refuse_a_process_outside_a_session_when_the_caller_is_the_user():
+    # Arrange
+    target = RecordDecisionRequest.from_params
+
+    # Act
+    act = lambda: target(PARAMS, Caller())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY
+
+
+def test_should_refuse_an_escalation_id_no_record_holds_when_the_call_links_one(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    request = RecordDecisionRequest.from_params(
+        {**PARAMS, "escalation_id": "0199a6f0-0200-7000-8000-0000000002ff"}, DM
+    )
+
+    # Act
+    act = lambda: target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.RECORD_UNKNOWN
+    assert github.commented == []
+
+
+def test_should_refuse_a_decision_with_no_place_for_its_copy_when_no_issue_is_named(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    request = RecordDecisionRequest.from_params(
+        {
+            "request_id": "po:decision:reading",
+            "subject": "blueprint-reading",
+            "question": "Did I read the Blueprint right?",
+            "user_words": "yes",
+            "where": "session 6f1c2d3e, turn 4",
+        },
+        Caller("po", Role.PO, DM.session_id),
+    )
+
+    # Act
+    act = lambda: target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert github.commented == []
+    assert records.records(DECISIONS_LOG) == []
+
+
+def test_should_copy_the_approval_onto_the_pull_request_when_the_subject_is_a_silver_pr(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    request = RecordDecisionRequest.from_params(
+        {
+            "request_id": "delivery-manager:decision:pr-43",
+            "subject": "silver-pr",
+            "question": "PR 43 touches payments. Merge it?",
+            "user_words": "yes",
+            "where": "https://github.com/acme/shop/pull/43#pullrequestreview-3001",
+            "pr": 43,
+            "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+        },
+        DM,
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    assert [number for number, _ in github.commented] == [43]
+    [record] = records.records(DECISIONS_LOG)
+    assert (record.fields["pr"], record.fields["sha"]) == (
+        43,
+        "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+    )
+    assert "escalation_id" not in record.fields
+
+
+def test_should_copy_on_the_issue_the_call_names_when_post_on_names_one(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed(records)
+    github = FakeGitHub()
+    target = _target(records, github)
+    request = RecordDecisionRequest.from_params(
+        {
+            **PARAMS,
+            "escalation_id": escalation_id,
+            "post_on": "https://github.com/acme/shop/issues/61",
+        },
+        DM,
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    assert [number for number, _ in github.commented] == [61]
+
+
+def _seed_record(records) -> None:
+    records.append(
+        ESCALATION_LOG,
+        Record.create(
+            "delivery-manager",
+            "escalation.opened",
+            "delivery-manager:escalation:seed",
+            {
+                "issue": 57,
+                "escalation_kind": "decision",
+                "question": PARAMS["question"],
+                "context": "The Lab built a timer.",
+                "options": ["Unlock after 15 minutes", "Admin unlocks only"],
+                "recommendation": "Unlock after 15 minutes",
+                "default": "The Story waits",
+                "default_safe": False,
+                "deadline": "2026-11-03T09:00:00Z",
+            },
+            NOW,
+        ),
+    )
+
+
+def _opened_id(records) -> str:
+    return next(record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.opened").id

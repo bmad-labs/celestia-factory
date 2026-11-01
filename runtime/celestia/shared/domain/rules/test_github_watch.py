@@ -1,0 +1,151 @@
+from datetime import UTC, datetime
+
+from celestia.shared.domain.rules.github_watch import (
+    cursor,
+    issues_since,
+    last_seen,
+    new_comments,
+    reply_item,
+    watch_document,
+)
+from celestia.shared.domain.types.github_objects import IssueComment
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+EARLIER = datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
+LATER = datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
+DOCUMENT = {
+    "issues_since": "2026-11-02T08:00:00Z",
+    "escalations": [
+        {"issue": 57, "seen_until": "2026-11-02T08:30:00Z"},
+        {"issue": 58, "seen_until": "2026-11-02T08:45:00Z"},
+    ],
+    "silver_prs": [],
+    "updated_at": "2026-11-02T08:45:00Z",
+}
+
+
+def _comment(number: int = 1003, author: str = "octocat", created_at: datetime = LATER) -> IssueComment:
+    return IssueComment(
+        number, author, created_at, f"https://github.com/acme/shop/issues/57#issuecomment-{number}"
+    )
+
+
+def test_should_read_the_last_time_of_each_issue_when_the_cursor_is_read():
+    # Arrange
+    target = cursor
+
+    # Act
+    seen = target(DOCUMENT)
+
+    # Assert
+    assert seen == {57: EARLIER, 58: LATER}
+
+
+def test_should_read_no_entry_when_the_cursor_document_is_not_one():
+    # Arrange
+    documents = [None, {}, {"escalations": "57"}, {"escalations": [{"issue": "57"}, {"issue": 57}]}]
+
+    # Act
+    seen = [cursor(document) for document in documents]
+
+    # Assert
+    assert seen == [{}, {}, {}, {}]
+
+
+def test_should_start_the_issue_time_at_now_when_no_cursor_exists():
+    # Arrange
+    target = issues_since
+
+    # Act
+    since = target(None, NOW)
+
+    # Assert
+    assert since == NOW
+
+
+def test_should_write_the_four_fields_of_the_watch_document_when_the_cursor_moves():
+    # Arrange
+    target = watch_document
+
+    # Act
+    document = target({58: LATER, 57: EARLIER}, EARLIER, NOW)
+
+    # Assert
+    assert document == {
+        "issues_since": "2026-11-02T08:30:00Z",
+        "escalations": [
+            {"issue": 57, "seen_until": "2026-11-02T08:30:00Z"},
+            {"issue": 58, "seen_until": "2026-11-02T08:45:00Z"},
+        ],
+        "silver_prs": [],
+        "updated_at": "2026-11-02T09:00:00Z",
+    }
+
+
+def test_should_answer_only_the_users_comments_when_another_account_also_wrote():
+    # Arrange
+    comments = [
+        _comment(1001, "celestia-factory[bot]"),
+        _comment(1002, "octocat"),
+        _comment(1003, "OctoCat"),
+    ]
+
+    # Act
+    fresh = new_comments(comments, "octocat", EARLIER)
+
+    # Assert
+    assert [comment.id for comment in fresh] == [1002, 1003]
+
+
+def test_should_answer_a_comment_at_the_cursor_time_when_github_times_are_whole_seconds():
+    # Arrange
+    comments = [_comment(1001, created_at=EARLIER), _comment(1002, created_at=LATER)]
+    target = new_comments
+
+    # Act
+    fresh = target(comments, "octocat", EARLIER)
+
+    # Assert
+    assert [comment.id for comment in fresh] == [1001, 1002]
+
+
+def test_should_answer_every_user_comment_when_no_cursor_was_read():
+    # Arrange
+    comments = [_comment(1001, created_at=EARLIER), _comment(1002, created_at=LATER)]
+    target = new_comments
+
+    # Act
+    fresh = target(comments, "octocat", None)
+
+    # Assert
+    assert [comment.id for comment in fresh] == [1001, 1002]
+
+
+def test_should_keep_the_cursor_when_no_comment_is_new():
+    # Arrange
+    target = last_seen
+
+    # Act
+    moment = target((), EARLIER)
+
+    # Assert
+    assert moment == EARLIER
+
+
+def test_should_point_at_the_comment_and_copy_none_of_it_when_the_reply_item_is_written():
+    # Arrange
+    target = reply_item
+
+    # Act
+    item = target(57, _comment(), "delivery-manager", NOW)
+
+    # Assert
+    assert item.kind == "inbox.item"
+    assert item.agent == "runner"
+    assert item.request_id == "runner:user-reply:1003"
+    assert item.fields["to"] == "delivery-manager"
+    assert item.fields["item"] == "user-reply"
+    assert item.fields["ref"] == "https://github.com/acme/shop/issues/57#issuecomment-1003"
+    assert item.fields["summary"] == (
+        "The User replied on Escalation issue 57. Read the comment, then record the decision."
+    )

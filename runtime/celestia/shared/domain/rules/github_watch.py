@@ -1,0 +1,107 @@
+"""What the GitHub watch reads and what one User comment raises (D21, FR-18).
+
+No webhook reaches the Mac, so the runner polls the open Escalations every loop. The cursor is the time of
+the last User comment it reported, per issue number: a loop that dies between its read and its write finds
+the same cursor next time, re-reads those comments, and the item's request id keeps the second pass from
+writing a second item.
+"""
+
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any
+
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.rules.inbox import ITEM, RUNNER, summary
+from celestia.shared.domain.types.github_objects import IssueComment
+
+# `.factory/` names, as `06-data-modeling/` writes them.
+WATCH = "github-watch.json"
+USER_REPLY = "user-reply"
+REPLY_HINT = "The User replied on Escalation issue {issue}. Read the comment, then record the decision."
+
+
+def cursor(document: Mapping[str, Any] | None) -> dict[int, datetime]:
+    """The last User comment time read, per open Escalation; a document that does not read is empty."""
+    entries = document.get("escalations") if document is not None else None
+    if not isinstance(entries, list):
+        return {}
+    seen: dict[int, datetime] = {}
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            continue
+        issue = entry.get("issue")
+        moment = _moment(entry.get("seen_until"))
+        if isinstance(issue, int) and not isinstance(issue, bool) and moment is not None:
+            seen[issue] = moment
+    return seen
+
+
+def issues_since(document: Mapping[str, Any] | None, now: datetime) -> datetime:
+    """The time new User issues are read from; the first watch of a Factory starts it at `now`."""
+    moment = _moment(document.get("issues_since")) if document is not None else None
+    return moment or now
+
+
+def watch_document(seen: Mapping[int, datetime], issues_since: datetime, now: datetime) -> dict[str, Any]:
+    """`github-watch.json` as `06-data-modeling` shapes it, with its two watched kinds."""
+    return {
+        "issues_since": _text(issues_since),
+        "escalations": [
+            {"issue": issue, "seen_until": _text(moment)} for issue, moment in sorted(seen.items())
+        ],
+        "silver_prs": [],
+        "updated_at": _text(now),
+    }
+
+
+def new_comments(
+    comments: Sequence[IssueComment], login: str, since: datetime | None
+) -> tuple[IssueComment, ...]:
+    """The comments the User wrote that this watch has not read yet, oldest first.
+
+    GitHub times are whole seconds, so a comment may share the second of the cursor: it counts as new,
+    and the request id of its item keeps the second read from writing it again. `since` is None for an
+    issue no cursor names yet, whose every comment is unread. GitHub logins ignore case, so the
+    comparison does; a comment any other account wrote, the Factory's own copy included, is no answer.
+    """
+    wanted = login.casefold()
+    return tuple(
+        comment
+        for comment in comments
+        if comment.author.casefold() == wanted and (since is None or comment.created_at >= since)
+    )
+
+
+def last_seen(comments: Sequence[IssueComment], since: datetime) -> datetime:
+    """The cursor after reporting `comments`: the newest of them, or `since` when there is none."""
+    return max([since, *(comment.created_at for comment in comments)])
+
+
+def reply_item(issue: int, comment: IssueComment, opener: str, now: datetime) -> Record:
+    """One `inbox.item` of `user-reply`: it points at the comment and copies nothing of it.
+
+    The request id names the comment, so a loop that re-reads it writes no second item.
+    """
+    fields = {
+        "to": opener,
+        "item": USER_REPLY,
+        "ref": comment.url,
+        "summary": summary(REPLY_HINT.format(issue=issue)),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
+
+
+def _text(moment: datetime) -> str:
+    """A cursor time as every record writes it: ISO-8601 UTC with `Z`."""
+    return moment.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _moment(value: object) -> datetime | None:
+    """A cursor time in UTC; None when the text does not read."""
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
