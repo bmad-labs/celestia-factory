@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"items": [{"id": "01a19479-d4ed-750d-af23-21fde03bd93f", "time": "2026-11-01T00:19:34.765Z", "item": "message", "ref": "01a19479-d4ec-703a-9e1a-aaf07f25569c", "summary": "New message in lab-1-tc2803 from lab-1-dev: test data"}]}}
+exit=0

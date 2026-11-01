@@ -1084,8 +1084,8 @@
         "No such Channel"
       ],
       [
-        "CF205",
-        "Private Channel and you are not its owner"
+        "CF201",
+        "Only the owner may add another Agent; anyone may join a public Channel"
       ],
       [
         "CF301",

@@ -217,7 +217,9 @@ def test_should_notice_every_agent_once_when_the_day_reaches_one_hundred_percent
     assert first.noticed == ("lab-1-dev", "lab-1-validator")
     assert second.noticed == ()
     notices = [
-        record for record in records.records("agents/lab-1-dev/inbox.jsonl") if record.kind == "inbox.item"
+        record
+        for record in records.records("labs/lab-1/agents/lab-1-dev/inbox.jsonl")
+        if record.kind == "inbox.item"
     ]
     assert len(notices) == 1
     assert notices[0].fields["ref"] == "budget.json"

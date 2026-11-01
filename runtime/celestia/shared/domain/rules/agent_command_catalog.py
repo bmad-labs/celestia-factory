@@ -369,7 +369,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
             ("CF101", "Input does not match the schema"),
             ("CF104", "Request id reused with other input"),
             ("CF102", "No such Channel"),
-            ("CF205", "Private Channel and you are not its owner"),
+            ("CF201", "Only the owner may add another Agent; anyone may join a public Channel"),
             ("CF301", "The record file stayed locked"),
         ),
     },

@@ -77,6 +77,12 @@ def agent_dir(agent_id: str) -> str:
     return f"labs/lab-{lab.group(1)}/agents/{agent_id}" if lab else f"agents/{agent_id}"
 
 
+def lab_of(agent_id: str) -> str | None:
+    """The Lab id of a Lab Agent (`lab-1`), or None for a shared Agent (D25)."""
+    lab = LAB_AGENT.fullmatch(agent_id)
+    return f"lab-{lab.group(1)}" if lab else None
+
+
 def channel_file(channel: str) -> str:
     """A Channel's file (D24): `.factory/channels/<name>.jsonl`, or its Lab's folder without the prefix."""
     lab = LAB_CHANNEL.match(channel)

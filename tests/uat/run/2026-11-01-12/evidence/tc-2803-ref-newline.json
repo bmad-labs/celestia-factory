@@ -1,0 +1,2 @@
+{"status": "invalid", "code": "CF101", "message": "refs: a ref holds a line break; give the path or the link, never the file body"}
+exit=2

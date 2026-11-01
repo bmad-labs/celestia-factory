@@ -3,8 +3,10 @@
 Proves the pause gate on a real Agent: while the Factory is paused, a `help` item does not wake an idle
 Agent, and a `notice` does.
 
-**Status**: BLOCKED, for the same two reasons as TC-1.12-05: the case needs a Factory-launched session,
-and it needs items seeded with the runner stopped until Story 1.14 exposes a writer.
+**Status**: BLOCKED. A Factory-launched Claude Code session needs the User's GitHub App, Projects board,
+Blueprint and tokens (AGENTS.md), so only the User can run this case. Story 2.8's `celestia channel post`
+writes a `message` item; this case's `help` and `notice` items are seeded with the runner stopped and by
+`celestia pause`.
 
 **Host / environment**: the User's product repo, the Factory's own tmux server.
 

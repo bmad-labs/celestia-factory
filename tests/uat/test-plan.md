@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.4) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.8) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -58,6 +58,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 2.3 (record reads, paging, archive, refusals) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session, and a seeded `.factory/` tree | YES: the response objects, the record order, the page size, the exit codes, and the seeded files read back | PASS 2026-11-01 (2.3) |
 | 2.2 (Diary, Memory, `memory list`, Lab folder, Role skills) | YES: the real `celestia` CLI, a real runner on a scratch home, a shell registered as the calling session; the long Memory is seeded, because 200 `memory add` calls would take minutes | YES: the response objects, the appended lines read back, the file paths, the entry order, the capped page | PASS 2026-11-01 (2.2) |
 | 2.4 (`handover write`, three scopes, Lab folder, `records show`, boot step 1) | YES: the real `celestia` CLI, a real runner on a scratch home, shells registered as `po` and `lab-1-dev`, and the Role skill files | YES: the response objects, the appended lines read back, the file paths, the `records show` and `records tail` answers, the boot sections, the renderer's exit code | PASS 2026-11-01 (2.4) |
+| 2.8 (create, add-member, post, Lab files, refs, wake attempt) | YES: the real `celestia` CLI, a real runner on a scratch home, shells registered as `po`, `architect`, `lab-1-dev` and `lab-1-validator` | YES: the response objects, the Channel and inbox files read back, the runner log's wake line, `records tail` on the Lab Channel | PASS 2026-11-01 (2.8) |
+| 2.8 (`general` at first start, a real Agent's wake) | NO: `control.start` needs the User's GitHub App, keychain and product repo, and a live wake needs a Factory-launched Claude Code session | YES | BLOCKED, the User runs them |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -194,6 +196,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.4-02 | A Lab Agent keeps its Handover Note in its Lab's folder | High | PASS | `TC-2.4-02-lab-agent-keeps-its-note.md` |
 | TC-2.4-03 | `records show --record handover --id` answers a note in full | Critical | PASS | `TC-2.4-03-records-show-the-note.md` |
 | TC-2.4-04 | Every Role skill reads the Handover Note first at boot | High | PASS | `TC-2.4-04-role-skills-read-the-note-first.md` |
+| TC-2.8-01 | `channel create` writes the header in the shared or Lab folder | Critical | PASS | `TC-2.8-01-channel-create.md` |
+| TC-2.8-02 | `channel add-member` follows the owner and public rules | Critical | PASS | `TC-2.8-02-channel-add-member.md` |
+| TC-2.8-03 | `channel post` writes one message, one item per receiver, then rings | Critical | PASS | `TC-2.8-03-channel-post.md` |
+| TC-2.8-04 | The first start opens a public `general` Channel | Critical | BLOCKED | `TC-2.8-04-general-channel-on-first-start.md` |
+| TC-2.8-05 | A Channel post wakes its receiver on a real session | Critical | BLOCKED | `TC-2.8-05-channel-post-wakes.md` |
 
 ## 6. Test Data
 
@@ -271,3 +278,13 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   shell, `po` or `lab-1-dev`, and the three notes of TC-2.4-01 are the real write commands. A note with real
   line breaks goes in as JSON on stdin, because a `--text` flag stores the `\n` the shell passes it. The 2.4
   run's evidence lives in `tests/uat/run/2026-11-01-11/` with its `summary.md`.
+- The 2.8 cases use `/tmp/cfuat-28/home`, the same registered-shell pattern, and the real channel commands.
+  Two behaviours need a harness the agent does not have: a full `celestia start` (the User's GitHub App,
+  keychain and product repo) and a live Factory-launched Claude Code session (tokens). TC-2.8-04 and
+  TC-2.8-05 stay BLOCKED for the User. The wake attempt and the exact doorbell line were observed with a
+  stand-in session and the product's real `WakeAgentHandler`, with the config pin and `claude agents --json`
+  faked; that does not prove a real Agent goes `busy` or acks. The run's evidence lives in
+  `tests/uat/run/2026-11-01-12/` with its `summary.md`.
+- A record file removed by hand under a live runner is not recreated: the record store keeps its
+  request-id index in memory (D20). A case that cleans up a Channel file must restart the runner before it
+  runs again in the same home; TC-2.8-03 says so in its cleanup.

@@ -2,12 +2,18 @@ from datetime import UTC, datetime
 
 import pytest
 
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.talk.talk_controller import TalkController
+from celestia.modules.talk.usecases.add_channel_member_usecase import AddChannelMemberUseCase
+from celestia.modules.talk.usecases.create_channel_usecase import CreateChannelUseCase
 from celestia.modules.talk.usecases.fakes import FakeRecords
+from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
+from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.rules.record_files import channel_file
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -20,10 +26,31 @@ ITEM = {
     "ref": "0199a6f0-0100-7000-8000-000000000100",
     "summary": "Sucrose answered your question about the test database.",
 }
+CALLER = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 
 
-def _controller():
-    return TalkController(ReadInboxUseCase(FakeRecords()))
+def _controller(records=None, bus=None):
+    records = records or FakeRecords()
+    return TalkController(
+        CreateChannelUseCase(records),
+        AddChannelMemberUseCase(records),
+        PostToChannelUseCase(records, bus or CommandBus()),
+        ReadInboxUseCase(records),
+    )
+
+
+def _seed_channel(records, members=("lab-1-dev", "lab-1-validator")):
+    fields = {
+        "channel": "lab-1-general",
+        "owner": "lab-1-dev",
+        "visibility": "private",
+        "members": list(members),
+    }
+    records.append(
+        channel_file("lab-1-general"),
+        Record.create("lab-1-dev", "channel.created", "lab-1-dev:channel:lab-1-general", fields, NOW),
+    )
 
 
 def test_should_answer_the_items_and_ack_them_when_a_session_asks():
@@ -31,11 +58,10 @@ def test_should_answer_the_items_and_ack_them_when_a_session_asks():
     records = FakeRecords()
     item = Record.create("lab-1-validator", "inbox.item", "help-1", ITEM, NOW)
     records.append(inbox_log("lab-1-dev"), item)
-    target = TalkController(ReadInboxUseCase(records))
-    caller = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+    target = _controller(records)
 
     # Act
-    response = target.agent_inbox(caller, {})
+    response = target.agent_inbox(CALLER, {})
 
     # Assert
     assert response == Response.ok(
@@ -61,10 +87,9 @@ def test_should_answer_the_items_and_ack_them_when_a_session_asks():
 def test_should_refuse_with_cf207_when_the_caller_is_not_in_a_session():
     # Arrange
     target = _controller()
-    caller = Caller()
 
     # Act
-    act = lambda: target.agent_inbox(caller, {})
+    act = lambda: target.agent_inbox(Caller(), {})
 
     # Assert
     with pytest.raises(FactoryError) as raised:
@@ -75,10 +100,132 @@ def test_should_refuse_with_cf207_when_the_caller_is_not_in_a_session():
 def test_should_answer_nothing_waiting_when_the_inbox_is_empty():
     # Arrange
     target = _controller()
-    caller = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 
     # Act
-    response = target.agent_inbox(caller, {})
+    response = target.agent_inbox(CALLER, {})
 
     # Assert
     assert (response.message, response.data) == ("Nothing waiting", {"items": []})
+
+
+def test_should_answer_the_record_id_when_an_agent_creates_a_channel():
+    # Arrange
+    records = FakeRecords()
+    target = _controller(records)
+    params = {
+        "request_id": "lab-1-dev:channel:lab-1-general",
+        "channel": "lab-1-general",
+        "visibility": "private",
+        "members": ["lab-1-dev", "lab-1-validator"],
+    }
+
+    # Act
+    response = target.agent_channel_create(CALLER, params)
+
+    # Assert
+    [header] = records.records(channel_file("lab-1-general"))
+    assert response.message == "Done"
+    assert response.data == {"record_id": header.id}
+
+
+def test_should_refuse_with_cf207_when_a_channel_create_comes_from_outside_a_session():
+    # Arrange
+    target = _controller()
+    params = {
+        "request_id": "po:channel:general",
+        "channel": "general",
+        "visibility": "public",
+        "members": ["po"],
+    }
+
+    # Act
+    act = lambda: target.agent_channel_create(Caller(), params)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY
+
+
+def test_should_answer_the_record_id_when_the_owner_adds_a_member():
+    # Arrange
+    records = FakeRecords()
+    _seed_channel(records)
+    target = _controller(records)
+    params = {
+        "request_id": "lab-1-dev:channel-join:architect",
+        "channel": "lab-1-general",
+        "member": "architect",
+    }
+
+    # Act
+    response = target.agent_channel_add_member(CALLER, params)
+
+    # Assert
+    joined = records.records(channel_file("lab-1-general"))[-1]
+    assert (joined.kind, joined.fields["member"]) == ("channel.member-added", "architect")
+    assert response.data == {"record_id": joined.id}
+
+
+def test_should_refuse_with_cf201_when_an_agent_adds_another_to_a_private_channel():
+    # Arrange
+    records = FakeRecords()
+    _seed_channel(records)
+    target = _controller(records)
+    params = {"request_id": "po:channel-join:architect", "channel": "lab-1-general", "member": "architect"}
+
+    # Act
+    act = lambda: target.agent_channel_add_member(PO, params)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.ROLE_NOT_ALLOWED
+
+
+def test_should_answer_the_message_and_receivers_when_a_member_posts():
+    # Arrange
+    records = FakeRecords()
+    _seed_channel(records)
+    woken = []
+    bus = CommandBus()
+    bus.register(WakeAgentCommand, woken.append)
+    target = _controller(records, bus)
+    params = {
+        "request_id": "lab-1-dev:post:0012",
+        "channel": "lab-1-general",
+        "to": ["lab-1-validator"],
+        "topic": "test data",
+        "text": "Which seed user do your holdout runs log in with?",
+    }
+
+    # Act
+    response = target.agent_channel_post(CALLER, params)
+
+    # Assert
+    message = records.records(channel_file("lab-1-general"))[-1]
+    assert response.data == {"record_id": message.id, "delivered_to": ["lab-1-validator"]}
+    assert [command.agent_id for command in woken] == ["lab-1-validator"]
+    assert records.records(inbox_log("lab-1-validator"))[0].fields["ref"] == message.id
+
+
+def test_should_refuse_with_cf205_when_a_po_posts_to_a_lab_channel():
+    # Arrange
+    records = FakeRecords()
+    _seed_channel(records)
+    target = _controller(records)
+    params = {
+        "request_id": "po:post:0001",
+        "channel": "lab-1-general",
+        "to": ["lab-1-dev"],
+        "topic": "hi",
+        "text": "hello",
+    }
+
+    # Act
+    act = lambda: target.agent_channel_post(PO, params)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.NOT_CHANNEL_MEMBER

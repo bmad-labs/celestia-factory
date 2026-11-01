@@ -11,6 +11,7 @@ from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRunti
 from celestia.modules.control.usecases.prepare_claude_code_usecase import PrepareClaudeCodeUseCase
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.modules.talk.commands.ensure_general_channel_command import EnsureGeneralChannelCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
@@ -93,6 +94,8 @@ class StartFactoryUseCase:
         self._prepare_work_clone()
         # A new run of the Factory is not the one an earlier `celestia stop` reported as stopped.
         self._stop.clear()
+        # Every shared Agent joins `general` before the first session starts (Story 2.8).
+        self._bus.execute(EnsureGeneralChannelCommand())
         running = self._launch_shared_agents(pin)
         self._hold_awake()
         headline = f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{warning}"
