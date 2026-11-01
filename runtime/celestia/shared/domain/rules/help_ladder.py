@@ -28,7 +28,6 @@ WAIT = "wait"
 TIMEOUT = "timeout"
 WAIT_EXPIRED = "wait-expired"
 CANNOT_HELP = "cannot-help"
-SUMMARY_LIMIT = 200
 # The four Agents the DM may route a `higher` step to (FR-34): scope, design, review meaning, how it works.
 ROUTING_AGENTS = ("po", "architect", "review-lead", "operations-director")
 # Who answers each step: the Delivery Manager holds its own step and the `higher` step, where it either
@@ -162,11 +161,6 @@ def reply_item(
     """The item that tells the requester an answer or a wait waits; it points at the request."""
     fields = {"to": requester, "item": REPLY_ITEM, "ref": help_id, "summary": summary}
     return Record.create(helper, ITEM, f"{helper}:help-reply-item:{reply_id}", fields, now)
-
-
-def summary(text: str) -> str:
-    """One line for an inbox item: whitespace collapsed, cut to the schema's 200 characters."""
-    return " ".join(text.split())[:SUMMARY_LIMIT]
 
 
 def lab_general_channel(agent_id: str) -> str | None:

@@ -1,9 +1,12 @@
 from celestia.modules.github_writes.models.presenters.comment_presenter import CommentPresenter
-from celestia.modules.github_writes.models.requests.agent_call import display_name_of
 from celestia.modules.github_writes.models.requests.post_comment_request import PostCommentRequest
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
-from celestia.shared.domain.rules.github_writes import body_for, outside_action_key
+from celestia.shared.domain.rules.github_writes import (
+    body_for,
+    display_name_of,
+    outside_action_key,
+)
 
 
 class PostCommentUseCase:

@@ -164,23 +164,27 @@ def test_should_leave_an_answered_request_alone_when_its_step_runs_out(tmp_path)
     assert records.tail(HELP_LOG, 1)[0].kind == "help.replied"
 
 
-def test_should_send_the_higher_step_back_to_the_dm_when_it_runs_out(tmp_path):
+def test_should_ask_the_dm_to_escalate_when_the_higher_step_runs_out(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
     opened = _seed(records, "review-lead", HelpStep.HIGHER, ("delivery-manager",))
     clock = FakeClock(NOW + timedelta(minutes=5))
     clock.awake = timedelta(minutes=5)
-    target = AdvanceHelpClocksUseCase(records, _bus([]), clock)
+    woken = []
+    target = AdvanceHelpClocksUseCase(records, _bus(woken), clock)
 
     # Act
     target.execute(AdvanceHelpClocksRequest())
 
     # Assert
-    first, second = requests_from(records.records(HELP_LOG))
-    assert first.id == opened.id
-    assert first.moved_up.fields["reason"] == "timeout"
-    assert second.step == "delivery-manager"
-    assert second.parent_id == opened.id
+    [request] = requests_from(records.records(HELP_LOG))
+    assert request.id == opened.id
+    assert request.status == "moved-up"
+    assert request.moved_up.fields == {"help_id": opened.id, "reason": "timeout"}
+    [item] = records.records(inbox_log("delivery-manager"))
+    assert item.fields["item"] == "notice"
+    assert item.fields["ref"] == opened.id
+    assert woken == ["delivery-manager"]
 
 
 def test_should_write_the_moved_line_before_the_next_request_when_a_step_runs_out(tmp_path):

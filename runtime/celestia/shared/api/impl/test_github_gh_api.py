@@ -278,6 +278,27 @@ def test_should_pass_each_label_and_the_user_when_an_issue_is_created_with_both(
     assert argv[argv.index("--assignee") + 1] == "octocat"
 
 
+def test_should_close_the_issue_as_completed_when_the_opener_acted_on_the_answer():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.close_issue(57)
+
+    # Assert
+    assert mock_run.argvs[0] == [
+        "gh",
+        "issue",
+        "close",
+        "57",
+        "--reason",
+        "completed",
+        "--repo",
+        "acme/shop",
+    ]
+
+
 def test_should_force_the_label_and_name_the_repo_when_a_label_is_created():
     # Arrange
     mock_run = FakeRun((0, "", ""))

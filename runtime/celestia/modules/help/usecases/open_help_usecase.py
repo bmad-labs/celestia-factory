@@ -17,9 +17,8 @@ from celestia.shared.domain.rules.help_ladder import (
     open_record,
     start_step,
     step_item,
-    summary,
 )
-from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.rules.inbox import inbox_log, summary
 from celestia.shared.domain.rules.record_files import channel_file
 
 logger = logging.getLogger(__name__)

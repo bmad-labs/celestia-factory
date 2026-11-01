@@ -1,10 +1,14 @@
 from celestia.modules.github_writes.models.presenters.issue_presenter import IssuePresenter
-from celestia.modules.github_writes.models.requests.agent_call import display_name_of
 from celestia.modules.github_writes.models.requests.open_issue_request import OpenIssueRequest
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
-from celestia.shared.domain.rules.github_writes import body_for, may_assign_user, outside_action_key
+from celestia.shared.domain.rules.github_writes import (
+    body_for,
+    display_name_of,
+    may_assign_user,
+    outside_action_key,
+)
 from celestia.shared.domain.types.github_objects import NewIssue
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError

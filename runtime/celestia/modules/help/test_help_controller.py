@@ -1,16 +1,27 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from celestia.modules.help.help_controller import HelpController
-from celestia.modules.help.usecases.fakes import repository
+from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalationUseCase
+from celestia.modules.help.usecases.fakes import (
+    FakeConfig,
+    FakeGitHub,
+    FakeSessions,
+    repository,
+)
 from celestia.modules.help.usecases.move_up_help_usecase import MoveHelpUpUseCase
+from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.modules.help.usecases.open_help_usecase import OpenHelpUseCase
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.rules.help_ladder import HELP_LOG, requests_from
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.github_repo import GitHubRepo
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+REPO = GitHubRepo("acme", "shop")
 DEV = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 VALIDATOR = Caller("lab-1-validator", Role.VALIDATOR, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 
@@ -24,12 +35,15 @@ PARAMS = {
 }
 
 
-def _controller(records):
+def _controller(records, github=None, sessions=None):
     bus = CommandBus()
+    github = github or FakeGitHub()
     return HelpController(
         OpenHelpUseCase(records, bus, lambda: NOW),
         ReplyHelpUseCase(records, bus, lambda: NOW),
         MoveHelpUpUseCase(records, bus, lambda: NOW),
+        OpenEscalationUseCase(github, records, sessions or FakeSessions(), FakeConfig(), REPO, lambda: NOW),
+        CloseEscalationUseCase(github, records, REPO, lambda: NOW),
     )
 
 
@@ -79,3 +93,84 @@ def test_should_answer_the_next_step_when_the_requester_moves_up(tmp_path):
     # Assert
     assert response.data["moved_to"] == "delivery-manager"
     assert response.data["next_help_id"] == requests_from(records.records(HELP_LOG))[1].id
+
+
+DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+ESCALATION = {
+    "request_id": "delivery-manager:escalation:1-2:rescue",
+    "escalation_kind": "rescue",
+    "question": "Should a locked account unlock by itself after 15 minutes?",
+    "context": "PR 42 failed review 5 times.",
+    "options": ["Unlock after 15 minutes", "Admin unlocks only"],
+    "recommendation": "Unlock after 15 minutes",
+    "default": "Story 1-2 waits; other Stories go on",
+    "default_safe": False,
+    "story_id": "1-2",
+}
+
+
+def test_should_answer_the_issue_and_its_deadline_when_the_escalation_method_opens_one(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _controller(repository(tmp_path, NOW), github)
+
+    # Act
+    response = target.agent_escalation_open(DM, ESCALATION)
+
+    # Assert
+    assert response.to_dict()["status"] == "ok"
+    assert response.data["issue"] == 57
+    assert response.data["url"] == "https://github.com/acme/shop/issues/57"
+    assert response.data["deadline"] == "2026-11-03T09:00:00Z"
+    assert len(github.opened) == 1
+
+
+def test_should_close_the_issue_when_the_same_method_names_one(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    opened = records.append(
+        ESCALATION_LOG,
+        Record.create(
+            "delivery-manager",
+            "escalation.opened",
+            "delivery-manager:escalation:1",
+            {
+                "issue": 57,
+                "escalation_kind": "rescue",
+                "question": "Should a locked account unlock by itself?",
+                "context": "PR 42 failed review 5 times.",
+                "options": ["Unlock", "Admin unlocks only"],
+                "recommendation": "Unlock",
+                "default": "Wait",
+                "default_safe": True,
+                "deadline": (NOW + timedelta(hours=24)).isoformat(),
+            },
+            NOW,
+        ),
+    )
+    records.append(
+        ESCALATION_LOG,
+        Record.create(
+            "delivery-manager",
+            "escalation.answered",
+            "delivery-manager:answer:1",
+            {"escalation_id": opened.id, "decision_id": "0199a6f0-0300-7000-8000-000000000300"},
+            NOW,
+        ),
+    )
+    github = FakeGitHub()
+    target = _controller(records, github)
+
+    # Act
+    response = target.agent_escalation_open(
+        DM,
+        {"request_id": "delivery-manager:close:1", "close": opened.id, "outcome": "Story 1-2 went on"},
+    )
+
+    # Assert
+    assert response.data == {
+        "escalation_id": opened.id,
+        "issue": 57,
+        "url": "https://github.com/acme/shop/issues/57",
+    }
+    assert github.closed == [57]

@@ -1,0 +1,1 @@
+guard-notices: 1 [('notice', 'The budget guard is on: ask the User once today to raise the budget, or to wait (safe default).')]

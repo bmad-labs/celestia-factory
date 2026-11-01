@@ -1,0 +1,101 @@
+===== ../../testcases/TC-2.12-01-escalation-open-through-gh.md
+--- block 1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a194f4-dd12-7381-af4d-30f2c4d28f72", "issue": 60, "url": "https://github.com/acme/uat212/issues/60", "deadline": "2026-11-01T08:33:57Z"}}
+repo: acme/uat212
+token: uat-token-1 config-dir: /tmp/cfuat-212/home/gh
+title: Should a locked account unlock by itself after 15 minutes, or only by an admin?
+title-length: 79
+labels: ['factory:escalation']
+assignee: octocat
+header: **[Domain Keeper · Delivery Manager]**
+code-quoted: True
+order: ['**What happened**', '**What I need**', '**Options**', '**Recommendation**', '**Default']
+record: escalation.opened delivery-manager 60 rescue False
+deadline-hours: later
+--- block 2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a194f4-dd12-7381-af4d-30f2c4d28f72", "issue": 60, "url": "https://github.com/acme/uat212/issues/60", "deadline": "2026-11-01T08:33:57Z"}}
+creates: 1
+--- block 3
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a194f4-e118-705b-9422-80599f3e8924", "issue": 61, "url": "https://github.com/acme/uat212/issues/61", "deadline": "2026-11-02T02:33:58Z"}}
+title-length: 120 endswith-ellipsis: True
+--- block 4
+{"status": "invalid", "code": "CF104", "message": "escalations.jsonl: request id delivery-manager:escalation:uat:rescue was used with different input"}
+exit=2
+--- block 5
+===== ../../testcases/TC-2.12-02-roles-and-sessions-refused.md
+--- block 1
+{"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+exit=3
+--- block 2
+registered-pids: [42794, 42817]
+this-pid: 42828 bound: False
+{"status": "refused", "code": "CF207", "message": "This process is not inside a session the Factory runner started"}
+exit=3
+--- block 3
+===== ../../testcases/TC-2.12-03-role-skills-writing-rules.md
+--- block 1
+       7
+7
+7
+7
+--- block 2
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-delivery-manager/SKILL.md
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-operations-director/SKILL.md
+/Users/tannt/Work/GIT/Personal/Sources/celestia-factory/skills/factory-review-lead/SKILL.md
+3
+3
+3
+--- block 3
+exit=0
+3
+--- block 4
+===== ../../testcases/TC-2.12-04-close-after-the-answer.md
+--- block 1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a194f4-e4fc-703a-8f1f-2e8b1f1e87d5", "issue": 62, "url": "https://github.com/acme/uat212/issues/62", "deadline": "2026-11-02T02:33:59Z"}}
+answered 01a194f4-e4fc-703a-8f1f-2e8b1f1e87d5
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a194f4-e4fc-703a-8f1f-2e8b1f1e87d5", "issue": 62, "url": "https://github.com/acme/uat212/issues/62"}}
+exit=0
+close-argv: ['issue', 'close', '62', '--reason', 'completed', '--repo', 'acme/uat212']
+closed-records: [('delivery-manager', True, 'Story 1-2 re-dispatched with a 15-minute unlock.')]
+--- block 2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a194f4-e4fc-703a-8f1f-2e8b1f1e87d5", "issue": 62, "url": "https://github.com/acme/uat212/issues/62"}}
+closed-records: 1
+--- block 3
+{"status": "refused", "code": "CF303", "message": "Escalation 01a194f4-e4fc-703a-8f1f-2e8b1f1e87d5 is not yours to close"}
+exit=3
+--- block 4
+{"status": "refused", "code": "CF302", "message": "Escalation 01a194f4-ecf2-724d-9b2d-7f46a3d32ef6 is open; only an answered or default-used Escalation closes"}
+exit=3
+--- block 5
+===== ../../testcases/TC-2.12-05-deadline-default-in-awake-time.md
+--- block 1
+seeded 01a194f4-edc9-7078-ba75-122ad10220a9 01a194f4-edc9-7078-ba75-122b5c85fdbb 01a194f4-edc9-7078-ba75-122c3df9acde
+defaults-used: [('01a194f4-edc9-7078-ba75-122b5c85fdbb', 'Wait (safe)', 2.011)]
+slept-used: False
+safe-used: True
+unsafe-used: False
+dm-items: [('notice', 'The deadline passed: the Factory used the safe default. Wait (safe)')]
+[factory-wake id=w-1] New work is waiting. Run `celestia inbox`. Do not reply to this message.
+--- block 2
+defaults-used: 1
+--- block 3
+===== ../../testcases/TC-2.12-06-budget-guard-dm-escalation.md
+--- block 1
+reading 18613681-0828-5944-9164-1efa68475968 10.0
+budget: 10.0 10.0 steps-stopped
+guard-notices: 1 [('notice', 'The budget guard is on: ask the User once today to raise the budget, or to wait (safe default).')]
+--- block 2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a194f7-1e89-7139-ac52-7c0f9fdfa6df", "issue": 64, "url": "https://github.com/acme/uat212/issues/64", "deadline": "2026-11-02T02:36:25Z"}}
+guard-notices-after: 1
+budget-questions: [("Raise today's budget, or wait for tomorrow?", ['Raise the budget', 'Wait for tomorrow'], True)]
+--- block 3
+===== ../../testcases/TC-2.12-07-status-counts-the-question.md
+--- block 1
+open-in-log: 6
+Running. 3 idle.
+Budget used today: 100 %. Guard on: steps stopped. No health problem.
+6 questions for you.
+open-escalations: 6 log-says: 6
+summary-last-line: 6 questions for you.
+lines: 3
+--- block 2

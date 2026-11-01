@@ -1,0 +1,418 @@
+2026-11-01 09:33:42,845 INFO celestia.runner: runner for acme/uat212 serving /tmp/cfuat-212/home/registry/runner.sock
+2026-11-01 09:33:58,906 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: Another live session is named Domain Keeper
+2026-11-01 09:34:03,986 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: lab-1-dev: a dev session has no shared worktree; the tick leaves it alone
+2026-11-01 09:34:04,023 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:09,128 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:14,232 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:19,333 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:24,435 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:29,538 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:34,641 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:39,743 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:42,912 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:34:42,978 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:34:44,841 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:49,944 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:55,075 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:34:55,112 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:34:55,112 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:00,215 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:00,252 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:00,252 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:05,355 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:05,392 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:05,392 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:10,492 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:10,530 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:10,530 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:15,632 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:15,668 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:15,668 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:20,772 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:20,811 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:20,811 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:25,915 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:25,951 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:25,951 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:31,042 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:31,083 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:31,083 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:36,185 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:36,221 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:36,221 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:41,317 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:41,357 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:41,357 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:43,044 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:35:43,068 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:35:46,577 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:46,660 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:46,660 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:51,762 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:51,797 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:51,798 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:35:56,901 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:35:56,937 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:35:56,937 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:36:02,040 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:02,076 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:36:02,076 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:36:07,176 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:07,216 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:36:07,216 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:36:12,323 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:12,360 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-01 09:36:12,360 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-01 09:36:17,432 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:17,464 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:22,722 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:22,750 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:27,937 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:33,128 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:38,283 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:38,313 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:43,137 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:36:43,166 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:36:43,518 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:43,548 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:48,738 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:48,767 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:53,959 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:53,987 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:59,169 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:36:59,197 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:04,384 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:04,413 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:09,595 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:09,623 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:14,798 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:14,824 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:20,005 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:20,033 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:25,220 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:25,248 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:30,426 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:30,455 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:35,642 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:35,671 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:40,852 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:40,880 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:43,226 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:37:43,251 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:37:46,067 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:46,098 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:51,288 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:51,319 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:56,498 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:37:56,529 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:01,708 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:01,737 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:06,916 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:06,944 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:12,122 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:12,150 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:17,299 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:17,336 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:22,530 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:22,558 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:27,710 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:27,739 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:32,919 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:32,951 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:38,110 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:38,139 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:43,329 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:43,356 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:43,475 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:38:43,499 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-212/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-212/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 09:38:48,536 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:48,564 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:53,720 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:53,752 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:58,912 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:38:58,942 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:04,100 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:04,128 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:09,310 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:09,340 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:14,524 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:14,552 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:19,738 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:19,767 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:24,950 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-11-01 09:39:24,978 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: delivery-manager: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`

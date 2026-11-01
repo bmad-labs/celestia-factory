@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.rules.inbox import unacked
+from celestia.shared.domain.rules.inbox import summary, unacked
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 
@@ -65,3 +65,15 @@ def test_should_ignore_other_kinds_and_bad_ack_ids_when_the_log_is_read():
 
     # Assert
     assert result == [item]
+
+
+def test_should_collapse_and_cut_a_summary_when_the_words_are_long():
+    # Arrange
+    target = summary
+
+    # Act
+    line = target("a  b\nc " + "x" * 300)
+
+    # Assert
+    assert line.startswith("a b c ")
+    assert len(line) == 200

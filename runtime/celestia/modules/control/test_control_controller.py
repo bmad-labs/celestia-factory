@@ -72,7 +72,7 @@ def controller(config):
         watch_power = WatchPowerUseCase(power, snapshots, health)
         return ControlController(
             start,
-            GetStatusUseCase(health, stops, registry, snapshots),
+            GetStatusUseCase(health, stops, registry, snapshots, records),
             watch_power,
             PauseFactoryUseCase(power, snapshots, registry, records, bus, health),
             ResumeFactoryUseCase(power, snapshots, registry, records, bus, health),

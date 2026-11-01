@@ -9,10 +9,13 @@ from celestia.shared.domain.entities.shutdown import Shutdown
 from celestia.shared.domain.enums.agent_state import AgentState
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
+from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
 from celestia.shared.domain.rules.status_summary import agent_state, summarize
+from celestia.utils.factory_error import FactoryError
 
 BUDGET = "budget.json"
 
@@ -33,11 +36,13 @@ class GetStatusUseCase:
         stop: StopRepository,
         registry: RegistryRepository,
         snapshots: SnapshotRepository,
+        records: RecordRepository,
     ) -> None:
         self._health = health
         self._stop = stop
         self._registry = registry
         self._snapshots = snapshots
+        self._records = records
 
     def execute(self, request: GetStatusRequest) -> StatusPresenter:
         problems = self._health.problems()
@@ -45,6 +50,7 @@ class GetStatusUseCase:
         budget = self._budget()
         agents = _agent_views(self._registry.sessions(), control.holds)
         state, word = _state(self._stop.read(), control.paused)
+        open_escalations = self._open_escalations()
         share = budget.spend_share() if budget is not None else 0.0
         guard = budget.guard if budget is not None else BudgetGuard.NORMAL
         summary = summarize(
@@ -54,16 +60,26 @@ class GetStatusUseCase:
             share,
             guard,
             len(problems),
+            open_escalations,
         )
         return StatusPresenter(
             state=state,
             summary=summary,
             agents=agents,
             budget_used=round(share, 4),
-            open_escalations=0,
+            open_escalations=open_escalations,
             guard=guard,
             health_problems=tuple(problem.message for problem in problems),
         )
+
+    def _open_escalations(self) -> int:
+        """How many Escalations wait for the User; a log that cannot read counts none."""
+        try:
+            records = self._records.records(ESCALATION_LOG)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s did not read, the status counts no question: %r", ESCALATION_LOG, error)
+            return 0
+        return sum(1 for escalation in escalations_from(records) if escalation.is_open)
 
     def _budget(self) -> Budget | None:
         """Today's budget; a missing or unreadable file reads as nothing spent and no guard."""

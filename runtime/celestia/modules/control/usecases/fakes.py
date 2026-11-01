@@ -276,3 +276,13 @@ class FakeSmokeTest:
             scratch="/tmp/celestia-smoke-x",
             started=NOW,
         )
+
+
+class FakeRecords:
+    """A record store in memory: one list of records per path, answered oldest first."""
+
+    def __init__(self, files=None):
+        self.files = {path: list(records) for path, records in (files or {}).items()}
+
+    def records(self, path):
+        return list(self.files.get(path, []))

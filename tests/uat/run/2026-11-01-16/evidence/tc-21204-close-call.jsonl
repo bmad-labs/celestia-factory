@@ -1,0 +1,1 @@
+{"argv": ["issue", "close", "62", "--reason", "completed", "--repo", "acme/uat212"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-212/home/gh", "time": 1793500440.8299708}

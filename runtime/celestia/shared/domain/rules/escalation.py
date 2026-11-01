@@ -1,0 +1,174 @@
+"""One Escalation to the User: who may open it, what the issue says, and the records around it (FR-17, FR-20).
+
+`help` writes it and `clocks` uses its safe default, so the decision and the record shapes live here,
+once. The rules stay pure: a caller opens the issue, appends the records and rings the opener.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from celestia.shared.domain.constants.timings import ESCALATION_DEFAULT_DEADLINE
+from celestia.shared.domain.entities.escalation import Escalation
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.github_repo import GitHubRepo
+
+ESCALATION_LOG = "escalations.jsonl"
+OPENED = "escalation.opened"
+ANSWERED = "escalation.answered"
+DEFAULT_USED = "escalation.default-used"
+CLOSED = "escalation.closed"
+ESCALATION_LABEL = "factory:escalation"
+RUNNER = "runner"
+# A GitHub issue title is read in the list, so the question is cut to one line the User sees whole.
+QUESTION_TITLE_LIMIT = 120
+ELLIPSIS = "…"
+# FR-16: only these Roles ask the User directly.
+ESCALATION_ROLES = frozenset({Role.DELIVERY_MANAGER, Role.REVIEW_LEAD, Role.OPERATIONS_DIRECTOR})
+
+
+@dataclass(frozen=True)
+class EscalationAsk:
+    """The one question an Escalation asks, with the deadline the issue and the record show."""
+
+    question: str
+    context: str
+    options: tuple[str, ...]
+    recommendation: str
+    default: str
+    default_safe: bool
+    deadline: datetime
+
+    def title(self) -> str:
+        """The issue title: the question on one line, cut to `QUESTION_TITLE_LIMIT` characters."""
+        line = " ".join(self.question.split())
+        if len(line) <= QUESTION_TITLE_LIMIT:
+            return line
+        return line[: QUESTION_TITLE_LIMIT - len(ELLIPSIS)].rstrip() + ELLIPSIS
+
+    def body(self) -> str:
+        """The issue body in the order FR-20 asks: what happened, what is needed, the recommendation."""
+        lines = ["**What happened**", "", self.context.strip(), "", "**What I need**", "", self.question]
+        lines += ["", "**Options**", "", *(f"- {option}" for option in self.options)]
+        lines += ["", "**Recommendation**", "", self.recommendation]
+        lines += ["", f"**Default if you do not answer by {deadline_text(self.deadline)}**", ""]
+        lines += [f"{self.default} ({_safe_sentence(self.default_safe)})"]
+        return "\n".join(lines)
+
+
+def may_escalate(role: Role) -> bool:
+    """True for the Delivery Manager, the Review Lead and the Operations Director (FR-16)."""
+    return role in ESCALATION_ROLES
+
+
+def deadline_after(now: datetime, hours: int | None) -> datetime:
+    """The deadline `hours` after `now`; the design's 24 h when the call states none (FR-17)."""
+    length = ESCALATION_DEFAULT_DEADLINE if hours is None else timedelta(hours=hours)
+    return now + length
+
+
+def escalations_from(records: Sequence[Record]) -> tuple[Escalation, ...]:
+    """Every Escalation the log holds, oldest first; other kinds are ignored."""
+    answers: dict[str, Record] = {}
+    defaults: dict[str, Record] = {}
+    closed: dict[str, Record] = {}
+    for record in records:
+        escalation_id = record.fields.get("escalation_id")
+        if not isinstance(escalation_id, str):
+            continue
+        if record.kind == ANSWERED:
+            answers[escalation_id] = record
+        elif record.kind == DEFAULT_USED:
+            defaults[escalation_id] = record
+        elif record.kind == CLOSED:
+            closed[escalation_id] = record
+    return tuple(
+        Escalation.of(record, answers.get(record.id), defaults.get(record.id), closed.get(record.id))
+        for record in records
+        if record.kind == OPENED
+    )
+
+
+def deadline_text(moment: datetime) -> str:
+    """A deadline as the User reads it: ISO-8601 UTC, the form every record uses."""
+    return moment.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def issue_url(repo: GitHubRepo, number: int) -> str:
+    """The issue's page, for the answer of a call that read the number from a record."""
+    return f"https://github.com/{repo.owner}/{repo.name}/issues/{number}"
+
+
+def ask_fields(ask: EscalationAsk, escalation_kind: str, links: Mapping[str, Any]) -> dict[str, Any]:
+    """The `escalation.opened` fields the ask and its links carry, the issue aside."""
+    fields: dict[str, Any] = {
+        "escalation_kind": escalation_kind,
+        "question": ask.question,
+        "context": ask.context,
+        "options": list(ask.options),
+        "recommendation": ask.recommendation,
+        "default": ask.default,
+        "default_safe": ask.default_safe,
+        "deadline": deadline_text(ask.deadline),
+    }
+    fields.update({name: value for name, value in links.items() if value is not None})
+    return fields
+
+
+def opened_record(
+    ask: EscalationAsk,
+    agent_id: str,
+    request_id: str,
+    issue: int,
+    now: datetime,
+    escalation_kind: str,
+    links: Mapping[str, Any],
+) -> Record:
+    """`escalation.opened`, written after the issue exists (FR-17)."""
+    fields = {"issue": issue, **ask_fields(ask, escalation_kind, links)}
+    return Record.create(agent_id, OPENED, request_id, fields, now)
+
+
+def default_used_record(escalation: Escalation, awake_hours: float, request_id: str, now: datetime) -> Record:
+    """`escalation.default-used`: the deadline passed and the default was safe, so the runner used it."""
+    fields = {
+        "escalation_id": escalation.id,
+        "default": escalation.default,
+        "awake_hours": round(awake_hours, 3),
+    }
+    return Record.create(RUNNER, DEFAULT_USED, request_id, fields, now)
+
+
+def closed_record(
+    escalation: Escalation, opener: str, outcome: str, request_id: str, now: datetime
+) -> Record:
+    """`escalation.closed`: the opener acted on the answer and closed the issue."""
+    fields = {"escalation_id": escalation.id, "outcome": outcome}
+    return Record.create(opener, CLOSED, request_id, fields, now)
+
+
+def same_ask(
+    record: Record,
+    ask: EscalationAsk,
+    agent_id: str,
+    escalation_kind: str,
+    links: Mapping[str, Any],
+) -> bool:
+    """True when a record with this request id already holds this same ask (a retry, not a reuse).
+
+    The issue and the deadline are left out: the issue is minted outside the store, and the deadline is
+    computed from the retry's own time.
+    """
+    fields = {name: value for name, value in record.fields.items() if name != "issue"}
+    expected = ask_fields(ask, escalation_kind, links)
+    expected.pop("deadline")
+    fields.pop("deadline", None)
+    return record.kind == OPENED and record.agent == agent_id and fields == expected
+
+
+def _safe_sentence(default_safe: bool) -> str:
+    if default_safe:
+        return "safe: the Factory uses it"
+    return "not safe: the work waits for you"

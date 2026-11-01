@@ -7,7 +7,7 @@ from celestia.modules.control.commands.resume_factory_command import ResumeFacto
 from celestia.modules.metering.models.requests.sum_meters_request import SumMetersRequest
 from celestia.modules.metering.models.responses.meter_response import MeterResponse
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import REASON as RATE_LIMIT_REASON
-from celestia.modules.metering.usecases.notices import send_finish_step_notice
+from celestia.modules.metering.usecases.notices import send_notice
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.constants.limits import CLAIM_STOP_SHARE, METER_READING_MAX_AGE
 from celestia.shared.domain.entities.budget import Budget
@@ -27,6 +27,10 @@ from celestia.utils.factory_error import FactoryError
 CONTROL = "control.json"
 BUDGET = "budget.json"
 FINISH_STEP = "Today's budget is spent: finish your current step and wait for the next day or the User."
+DELIVERY_MANAGER = "delivery-manager"
+GUARD_NOTICE = (
+    "The budget guard is on: ask the User once today to raise the budget, or to wait (safe default)."
+)
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +95,7 @@ class SumMetersUseCase:
         budget = replace(budget, guard=guard, rate_limited_until=until)
         self._write(stored, budget)
         noticed = self._notice_finish_step(budget, now, today)
+        self._notice_guard(budget, now, today)
         resumed = self._release_rate_limit(budget, stored)
         return MeterResponse(spent_usd, str(guard), noticed, resumed)
 
@@ -228,7 +233,7 @@ class SumMetersUseCase:
         noticed = []
         for session in self._registry.sessions():
             try:
-                sent = send_finish_step_notice(
+                sent = send_notice(
                     self._records,
                     self._bus,
                     session.agent_id,
@@ -242,6 +247,26 @@ class SumMetersUseCase:
             if sent:
                 noticed.append(session.agent_id)
         return tuple(noticed)
+
+    def _notice_guard(self, budget: Budget, now: datetime, today: str) -> None:
+        """One notice per day tells the Delivery Manager to ask the User, raise or wait (FR-16, NFR-3).
+
+        The words name neither the guard nor the numbers: the item points at `budget.json`, and one
+        sentence that never changes keeps the day's one notice from colliding on its request id.
+        """
+        if budget.guard is BudgetGuard.NORMAL:
+            return
+        try:
+            send_notice(
+                self._records,
+                self._bus,
+                DELIVERY_MANAGER,
+                f"runner:notice:budget-guard:{today}",
+                GUARD_NOTICE,
+                now,
+            )
+        except Exception as error:  # noqa: BLE001 -- one notice never stops the meter pass
+            logger.warning("the budget guard notice to the DM failed: %r", error)
 
     def _release_rate_limit(self, budget: Budget, stored: Budget | None) -> bool:
         """After the reset, the pause the rate limit took ends through `control.resume` (AD-13)."""

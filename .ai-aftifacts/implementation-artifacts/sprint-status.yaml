@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-02-2026 16:00
+last_updated: 11-02-2026 18:00
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -68,7 +68,7 @@ development_status:
   2-9-direct-messages-recorded: done
   2-10-help-requests-and-the-help-ladder: done
   2-11-agents-write-to-github-through-the-runner: done
-  2-12-escalations-the-user-understands-in-30-seconds: backlog
+  2-12-escalations-the-user-understands-in-30-seconds: done
   2-13-the-user-s-answers-become-decision-records: backlog
   epic-2-retrospective: optional
 
