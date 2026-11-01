@@ -3,7 +3,8 @@
 A User who signs in to Claude Code with an account needs nothing here: the sessions use the config
 folder's own login. A User who points Claude Code at another endpoint (a local proxy, for example)
 keeps that endpoint in `~/.claude/settings.json`. The Agents get the same endpoint and model names,
-and the key is fetched at request time instead of being copied into a Factory file (AD-15).
+and the key is fetched at request time instead of being copied into a Factory file (AD-15). A User who
+signs in with an `apiKeyHelper` keeps it too: the Agents run the same command.
 """
 
 import json
@@ -29,14 +30,16 @@ class ClaudeProvider:
 
     base_url: str | None = None
     key_name: str | None = None
+    key_helper: str | None = None
     models: Mapping[str, str] = field(default_factory=dict)
 
     @classmethod
     def from_settings(cls, document: Mapping[str, Any] | None) -> ClaudeProvider:
         """The provider block of one `settings.json`; anything missing leaves the Agents on the login."""
-        environment = (document or {}).get("env")
+        settings = document or {}
+        environment = settings.get("env")
         if not isinstance(environment, Mapping):
-            return cls()
+            environment = {}
         base_url = environment.get(BASE_URL)
         key_name = next((name for name in KEY_NAMES if _text(environment.get(name))), None)
         models = {
@@ -44,15 +47,17 @@ class ClaudeProvider:
             for family, name in FAMILIES
             if isinstance(value := environment.get(name), str) and value
         }
+        helper = settings.get("apiKeyHelper")
         return cls(
             base_url=base_url if isinstance(base_url, str) and base_url else None,
             key_name=key_name,
+            key_helper=helper if _text(helper) else None,
             models=models,
         )
 
     @property
     def inherited(self) -> bool:
-        return self.base_url is not None or self.key_name is not None
+        return self.base_url is not None or self.key_name is not None or self.key_helper is not None
 
     def environment(self) -> dict[str, str]:
         """The non-secret variables a rendered settings file carries."""

@@ -36,6 +36,33 @@ def test_should_inherit_nothing_when_the_user_settings_hold_no_provider(document
     assert (provider.inherited, provider.environment(), provider.models) == (False, {}, {})
 
 
+def test_should_carry_the_key_helper_when_the_user_settings_name_one():
+    # Arrange
+    document = {"apiKeyHelper": "/usr/local/bin/get-key"}
+
+    # Act
+    provider = ClaudeProvider.from_settings(document)
+
+    # Assert
+    assert (provider.key_name, provider.key_helper, provider.inherited) == (
+        None,
+        "/usr/local/bin/get-key",
+        True,
+    )
+
+
+@pytest.mark.parametrize("helper", [None, "", "   ", 7], ids=["missing", "blank", "spaces", "not-text"])
+def test_should_carry_no_key_helper_when_the_user_settings_name_none(helper):
+    # Arrange
+    document = {} if helper is None else {"apiKeyHelper": helper}
+
+    # Act
+    provider = ClaudeProvider.from_settings(document)
+
+    # Assert
+    assert provider.key_helper is None
+
+
 def test_should_prefer_the_auth_token_over_the_api_key_when_both_are_set():
     # Arrange
     document = {"env": {"ANTHROPIC_AUTH_TOKEN": "bearer", "ANTHROPIC_API_KEY": "key"}}

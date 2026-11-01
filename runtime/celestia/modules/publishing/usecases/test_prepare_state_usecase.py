@@ -124,3 +124,103 @@ def test_should_put_the_records_back_when_the_worktree_cannot_be_made(tmp_path, 
         act()
     assert record.is_file()
     assert not (gate / "state.pre-worktree").exists()
+
+
+def test_should_replace_a_plain_gate_folder_when_no_clone_exists(tmp_path, mock_app_token, caplog):
+    # Arrange
+    gate = tmp_path / "gate"
+    gate.mkdir()
+    (gate / "leftover.txt").write_text("a failed start\n")
+    mock_git = FakeGit()
+    target = PrepareStateUseCase(mock_git, mock_app_token, REPO, gate)
+
+    # Act
+    result = target.execute()
+
+    # Assert
+    assert result.action == "state-ready"
+    assert ("clone", "https://github.com/acme/shop.git", gate, "token1") in mock_git.calls
+    assert not (gate / "leftover.txt").exists()
+    assert not (tmp_path / "gate.not-a-clone").exists()
+    assert f"{gate} is not a git clone" in caplog.text
+
+
+def test_should_keep_the_records_when_a_plain_gate_folder_holds_them(tmp_path, mock_app_token):
+    # Arrange
+    gate = tmp_path / "gate"
+    record = gate / "state" / ".factory" / "agents" / "po" / "sessions.jsonl"
+    record.parent.mkdir(parents=True)
+    record.write_text('{"kind":"session.started"}\n')
+    mock_git = FakeGit(refs={"refs/heads/factory/state": "abc"})
+    target = PrepareStateUseCase(mock_git, mock_app_token, REPO, gate)
+
+    # Act
+    result = target.execute()
+
+    # Assert
+    assert result.action == "state-ready"
+    assert record.read_text() == '{"kind":"session.started"}\n'
+    assert not (tmp_path / "gate.not-a-clone").exists()
+    assert not (gate / "state.pre-worktree").exists()
+
+
+def test_should_leave_a_real_gate_clone_untouched_when_it_already_is_a_repository(tmp_path, mock_app_token):
+    # Arrange
+    gate = tmp_path / "gate"
+    (gate / ".git").mkdir(parents=True)
+    marker = gate / "checked-out.txt"
+    marker.write_text("a clone\n")
+    mock_git = FakeGit(repositories={gate}, refs={"refs/heads/factory/state": "abc"})
+    target = PrepareStateUseCase(mock_git, mock_app_token, REPO, gate)
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert marker.read_text() == "a clone\n"
+    assert not (tmp_path / "gate.not-a-clone").exists()
+    assert not [call for call in mock_git.calls if call[0] == "clone"]
+
+
+def test_should_leave_no_gate_path_when_the_clone_fails_after_a_plain_folder(tmp_path, mock_app_token):
+    # Arrange
+    gate = tmp_path / "gate"
+    record = gate / "state" / ".factory" / "agents" / "po" / "sessions.jsonl"
+    record.parent.mkdir(parents=True)
+    record.write_text('{"kind":"session.started"}\n')
+    mock_git = FakeGit()
+    mock_git.failures["clone"] = [token_refused(), token_refused()]
+    target = PrepareStateUseCase(mock_git, mock_app_token, REPO, gate)
+
+    # Act
+    act = lambda: target.execute()
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert not gate.exists()
+    assert (
+        tmp_path / "gate.not-a-clone" / "state" / ".factory" / "agents" / "po" / "sessions.jsonl"
+    ).is_file()
+
+
+def test_should_copy_the_records_back_when_a_failed_clone_left_them_stashed(tmp_path, mock_app_token):
+    # Arrange
+    gate = tmp_path / "gate"
+    stashed_record = (
+        gate.with_name("gate.not-a-clone") / "state" / ".factory" / "agents" / "po" / "sessions.jsonl"
+    )
+    stashed_record.parent.mkdir(parents=True)
+    stashed_record.write_text('{"kind":"session.started"}\n')
+    mock_git = FakeGit(refs={"refs/heads/factory/state": "abc"})
+    target = PrepareStateUseCase(mock_git, mock_app_token, REPO, gate)
+
+    # Act
+    result = target.execute()
+
+    # Assert
+    assert result.action == "state-ready"
+    assert (gate / "state" / ".factory" / "agents" / "po" / "sessions.jsonl").read_text() == (
+        '{"kind":"session.started"}\n'
+    )
+    assert not (tmp_path / "gate.not-a-clone").exists()

@@ -239,6 +239,9 @@ class LaunchSessionHandler:
             environment.update(inherited)
         if provider.key_name is not None:
             settings["apiKeyHelper"] = str(self._key_helper(provider.key_name))
+        elif provider.key_helper is not None:
+            # The User's own helper stays where it is: it already knows how to reach the key.
+            settings["apiKeyHelper"] = provider.key_helper
         return settings
 
     def _key_helper(self, key_name: str) -> Path:

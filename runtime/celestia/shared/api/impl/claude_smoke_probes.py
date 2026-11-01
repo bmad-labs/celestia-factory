@@ -159,6 +159,8 @@ def settings(
         helper.write_text(key_helper_script(provider.key_name, user_settings), encoding="utf-8")
         helper.chmod(0o700)
         document["apiKeyHelper"] = str(helper)
+    elif provider.key_helper is not None:
+        document["apiKeyHelper"] = provider.key_helper
     return document
 
 
