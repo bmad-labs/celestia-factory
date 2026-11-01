@@ -47,6 +47,11 @@ def visibility_of(records: Sequence[Record]) -> str | None:
     return visibility if isinstance(visibility, str) else None
 
 
+def dm_channel(first: str, second: str) -> str:
+    """The one Channel two Agents share (AD-3): both fixed ids, sorted, so each pair names one file."""
+    return f"dm-{'-'.join(sorted((first, second)))}"
+
+
 def common_lab(members: Iterable[str]) -> str | None:
     """The one Lab every member belongs to (`lab-1`), or None when a member is shared or Labs differ."""
     labs = {lab_of(member) for member in members}

@@ -1,0 +1,4 @@
+Running. 2 idle.
+Budget used today: 0 %. 1 health problem.
+No question for you.
+exit=0

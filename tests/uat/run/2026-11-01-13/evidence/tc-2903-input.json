@@ -1,0 +1,1 @@
+{"session_id": "5d3c7fc1-0d3a-55e8-bd20-ceed777ac7a1", "cwd": "/tmp/cfuat-29", "hook_event_name": "PostToolUse", "tool_name": "SendMessage", "tool_input": {"to": "Sucrose", "message": "Are you there?"}}

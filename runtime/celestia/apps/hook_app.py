@@ -33,6 +33,7 @@ from celestia.utils.factory_error import FactoryError
 
 SESSION_START = "session-start"
 PRE_TOOL_USE = "pre-tool-use"
+POST_TOOL_USE = "post-tool-use"
 CWD_CHANGED = "cwd-changed"
 FILE_CHANGED = "file-changed"
 STOP_FAILURE = "stop-failure"
@@ -41,6 +42,7 @@ GUARD_SESSION_START = "guard-session-start"
 EVENTS = (
     SESSION_START,
     PRE_TOOL_USE,
+    POST_TOOL_USE,
     CWD_CHANGED,
     FILE_CHANGED,
     STOP_FAILURE,
@@ -94,6 +96,8 @@ def _decide(
         return controller.stop_failure(hook_input)
     if event == PRE_COMPACT:
         return controller.pre_compact(hook_input)
+    if event == POST_TOOL_USE:
+        return controller.post_tool_use(hook_input)
     return controller.pre_tool_use(hook_input, environment)
 
 

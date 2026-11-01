@@ -1,0 +1,191 @@
+from datetime import UTC, datetime
+
+from celestia.modules.observing.models.requests.record_sent_message_request import (
+    RecordSentMessageRequest,
+)
+from celestia.modules.observing.usecases.fakes import FakeConfig, FakeHealth, FakeRecords
+from celestia.modules.observing.usecases.record_sent_message_usecase import RecordSentMessageUseCase
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.domain.entities.config import TermSet
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+SESSION = "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
+TERM_SET = TermSet(
+    "teyvat",
+    "Name this Domain.",
+    {"delivery-manager": "Domain Keeper", "review-lead": "Neuvillette", "po": "Nahida"},
+)
+LAB = Record.create(
+    "runner",
+    "lab.created",
+    "runner:lab-create:lab-1",
+    {
+        "lab_id": "lab-1",
+        "work_unit": "epic-2",
+        "term_set": "teyvat",
+        "lab_name": "Mondstadt",
+        "dev_name": "Amber",
+        "validator_name": "Kokomi",
+        "port_base": 4100,
+    },
+    NOW,
+)
+
+
+def _target(records=None, config=None, health=None):
+    records = records or FakeRecords()
+    return (
+        RecordSentMessageUseCase(
+            records,
+            config or FakeConfig(TERM_SET),
+            health or FakeHealth(),
+            lambda: NOW,
+            lambda: "abc",
+        ),
+        records,
+    )
+
+
+def _request(**changes):
+    params = {"session_id": SESSION, "to": "Neuvillette", "text": "PR 42 is ready"}
+    return RecordSentMessageRequest.from_params(params | changes)
+
+
+def test_should_append_one_dm_message_when_the_receiver_name_is_known():
+    # Arrange
+    target, records = _target()
+
+    # Act
+    presenter = target.execute(_request(), "delivery-manager")
+
+    # Assert
+    [(path, record)] = records.appended
+    assert path == "channels/dm-delivery-manager-review-lead.jsonl"
+    assert (record.kind, record.agent, record.request_id) == (
+        "channel.message",
+        "runner",
+        f"runner:dm:{SESSION}:abc",
+    )
+    assert record.fields == {
+        "channel": "dm-delivery-manager-review-lead",
+        "from": "delivery-manager",
+        "to": ["review-lead"],
+        "topic": "PR 42 is ready",
+        "status": "open",
+        "text": "PR 42 is ready",
+        "via": "send-message",
+    }
+    assert (presenter.kind, presenter.ids) == ("channel.message", (record.id,))
+
+
+def test_should_sort_the_two_ids_when_the_receiver_sorts_first():
+    # Arrange
+    target, records = _target()
+
+    # Act
+    target.execute(_request(to="Domain Keeper"), "review-lead")
+
+    # Assert
+    [(path, record)] = records.appended
+    assert path == "channels/dm-delivery-manager-review-lead.jsonl"
+    assert (record.fields["from"], record.fields["to"]) == ("review-lead", ["delivery-manager"])
+
+
+def test_should_keep_a_lab_pair_in_the_shared_channels_folder_when_both_are_in_lab_1():
+    # Arrange
+    records = FakeRecords()
+    records.paths["labs.jsonl"] = [LAB]
+    target, records = _target(records)
+
+    # Act
+    target.execute(_request(to="Kokomi"), "lab-1-dev")
+
+    # Assert
+    [(path, record)] = records.appended
+    assert path == "channels/dm-lab-1-dev-lab-1-validator.jsonl"
+    assert record.fields["channel"] == "dm-lab-1-dev-lab-1-validator"
+
+
+def test_should_take_the_text_first_words_as_the_topic_when_the_message_is_long():
+    # Arrange
+    target, records = _target()
+    text = "Finding 3 asks\nfor a new audit table; " + "x" * 100
+
+    # Act
+    target.execute(_request(text=text), "delivery-manager")
+
+    # Assert
+    [(_, record)] = records.appended
+    assert record.fields["topic"] == ("Finding 3 asks for a new audit table; " + "x" * 100)[:80]
+    assert record.fields["text"] == text
+
+
+def test_should_name_the_channel_after_the_sender_when_an_agent_messages_itself():
+    # Arrange
+    target, records = _target()
+
+    # Act
+    target.execute(_request(to="Nahida"), "po")
+
+    # Assert
+    [(path, record)] = records.appended
+    assert path == "channels/dm-po-po.jsonl"
+    assert record.fields["to"] == ["po"]
+
+
+def test_should_write_no_record_and_open_one_problem_when_the_name_maps_to_no_agent():
+    # Arrange
+    health = FakeHealth()
+    target, records = _target(health=health)
+
+    # Act
+    presenter = target.execute(_request(to="Sucrose"), "delivery-manager")
+
+    # Assert
+    assert records.appended == []
+    assert presenter.to_data() == {"recorded": 0, "kind": "channel.message", "ids": []}
+    [problem] = health.problems()
+    assert problem.key == "dm-recipient"
+    assert '"Sucrose"' in problem.message
+    assert "delivery-manager" in problem.message
+
+
+def test_should_write_no_record_when_the_config_does_not_load():
+    # Arrange
+    health = FakeHealth()
+    target, records = _target(
+        config=FakeConfig(error=FactoryError(ErrorCode.CONFIG_INVALID, "factory.toml is missing")),
+        health=health,
+    )
+
+    # Act
+    presenter = target.execute(_request(), "delivery-manager")
+
+    # Assert
+    assert records.appended == []
+    assert presenter.ids == ()
+    [problem] = health.problems()
+    assert "factory.toml is missing" in problem.message
+
+
+class FakeJournal:
+    def note(self, path):
+        pass
+
+
+def test_should_write_the_line_the_record_store_accepts_when_the_dm_is_appended(tmp_path):
+    # Arrange
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    target = RecordSentMessageUseCase(records, FakeConfig(TERM_SET), FakeHealth(), lambda: NOW, lambda: "abc")
+
+    # Act
+    presenter = target.execute(_request(), "delivery-manager")
+
+    # Assert
+    [record] = records.records("channels/dm-delivery-manager-review-lead.jsonl")
+    assert record.fields["channel"] == "dm-delivery-manager-review-lead"
+    assert presenter.ids == (record.id,)

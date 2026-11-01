@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.8) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.9) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -60,6 +60,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 | 2.4 (`handover write`, three scopes, Lab folder, `records show`, boot step 1) | YES: the real `celestia` CLI, a real runner on a scratch home, shells registered as `po` and `lab-1-dev`, and the Role skill files | YES: the response objects, the appended lines read back, the file paths, the `records show` and `records tail` answers, the boot sections, the renderer's exit code | PASS 2026-11-01 (2.4) |
 | 2.8 (create, add-member, post, Lab files, refs, wake attempt) | YES: the real `celestia` CLI, a real runner on a scratch home, shells registered as `po`, `architect`, `lab-1-dev` and `lab-1-validator` | YES: the response objects, the Channel and inbox files read back, the runner log's wake line, `records tail` on the Lab Channel | PASS 2026-11-01 (2.8) |
 | 2.8 (`general` at first start, a real Agent's wake) | NO: `control.start` needs the User's GitHub App, keychain and product repo, and a live wake needs a Factory-launched Claude Code session | YES | BLOCKED, the User runs them |
+| 2.9 (the `PostToolUse` report, Term Set and Lab mapping, `contacts set`, Role skills) | YES: the real `celestia-hook post-tool-use`, the real runner on a scratch home whose config loads, shells registered as `delivery-manager`, `lab-1-dev` and `po`, the real `celestia contacts set` and `celestia status` | YES: the DM files read back, `registry/health.json`, the status data, the contacts document and its archive, the renderer's exit code | PASS 2026-11-01 (2.9) |
+| 2.9 (a real Agent's `SendMessage`) | NO: needs a Factory-launched Claude Code session, the User's GitHub App, keychain and product repo | YES | BLOCKED, the User runs it |
 | 1.13 (battery warning, sleep recovery) | NO: the agent cannot unplug the Mac or suspend it; `pmset sleepnow` needs administrator rights and stops this session | YES | BLOCKED, the User runs them |
 
 ### Prerequisites
@@ -201,6 +203,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.8-03 | `channel post` writes one message, one item per receiver, then rings | Critical | PASS | `TC-2.8-03-channel-post.md` |
 | TC-2.8-04 | The first start opens a public `general` Channel | Critical | BLOCKED | `TC-2.8-04-general-channel-on-first-start.md` |
 | TC-2.8-05 | A Channel post wakes its receiver on a real session | Critical | BLOCKED | `TC-2.8-05-channel-post-wakes.md` |
+| TC-2.9-01 | A delivered `SendMessage` is recorded in its sorted `dm-` Channel | Critical | PASS | `TC-2.9-01-send-message-recorded.md` |
+| TC-2.9-02 | A Lab member's name comes from `labs.jsonl` and its file stays shared | High | PASS | `TC-2.9-02-lab-name-and-shared-file.md` |
+| TC-2.9-03 | An unknown display name writes no record and opens one health problem | High | PASS | `TC-2.9-03-unknown-name-opens-one-problem.md` |
+| TC-2.9-04 | `contacts set` replaces the file whole, and only the Delivery Manager may run it | Critical | PASS | `TC-2.9-04-contacts-set-replaces.md` |
+| TC-2.9-05 | Every Role skill gives the contacts rule, and the generated block is untouched | High | PASS | `TC-2.9-05-role-skills-name-the-rule.md` |
+| TC-2.9-06 | A real Agent's `SendMessage` reaches the DM file | Critical | BLOCKED | `TC-2.9-06-live-agent-send-message.md` |
 
 ## 6. Test Data
 
@@ -288,3 +296,14 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 - A record file removed by hand under a live runner is not recreated: the record store keeps its
   request-id index in memory (D20). A case that cleans up a Channel file must restart the runner before it
   runs again in the same home; TC-2.8-03 says so in its cleanup.
+- The 2.9 cases use `/tmp/cfuat-29/home`, served by the runner from a scratch copy of `runtime/` whose
+  `config/` holds a filled `factory.toml`, the shipped `teyvat` Term Set, the five Profiles and the python
+  preset's `quality.toml`, because the DM mapping reads the Term Set. A stand-in
+  `/tmp/cfuat-29/tools/claude/2.1.308/claude` answers `agents --json` with the registry's sessions, so the
+  tick keeps them. `$RUN_DIR/seed.py` writes Lab 1's `lab.created` line (only `celestia lab create` writes it
+  for real, in Epic 4) and an old `contacts.json`, so the Lab mapping and "never merges" are observable. The
+  runner's `publishing.loop` timer fails on the missing keychain item 60 s after start, as `TC-1.16`'s run
+  notes; the cases finish before that. The run's evidence lives in `tests/uat/run/2026-11-01-13/` with its
+  `summary.md`.
+- `celestia status` is the User's command: an Agent's shell is refused with `CF201`, so the health message a
+  lost direct message opens is read from the User's own shell, as TC-2.9-03 does.

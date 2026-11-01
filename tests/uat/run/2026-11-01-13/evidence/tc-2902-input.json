@@ -1,0 +1,1 @@
+{"session_id": "a12fe519-45d9-5adf-bce9-9d31e6536091", "cwd": "/tmp/cfuat-29", "hook_event_name": "PostToolUse", "tool_name": "SendMessage", "tool_input": {"to": "Kokomi", "message": "Which seed user do your holdout runs log in with?"}}

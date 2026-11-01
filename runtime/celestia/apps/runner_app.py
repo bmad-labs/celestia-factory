@@ -54,6 +54,7 @@ from celestia.modules.observing import observing_module
 from celestia.modules.observing.observing_controller import ObservingController
 from celestia.modules.observing.usecases.drain_spool_usecase import DrainSpoolUseCase
 from celestia.modules.observing.usecases.record_alert_usecase import RecordAlertUseCase
+from celestia.modules.observing.usecases.record_sent_message_usecase import RecordSentMessageUseCase
 from celestia.modules.publishing import publishing_module
 from celestia.modules.publishing.publishing_controller import PublishingController
 from celestia.modules.publishing.usecases.commit_state_usecase import CommitStateUseCase
@@ -92,6 +93,7 @@ from celestia.modules.talk.usecases.create_channel_usecase import CreateChannelU
 from celestia.modules.talk.usecases.ensure_general_channel_usecase import EnsureGeneralChannelUseCase
 from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
+from celestia.modules.talk.usecases.set_contacts_usecase import SetContactsUseCase
 from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
 from celestia.shared.api.impl.claude_smoke_process_api import ClaudeSmokeProcessApi
@@ -407,12 +409,13 @@ def build_runner(
     metering = _metering_controller(home, outside, config_repository, sessions, records, snapshots, bus)
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
-    observing = _observing_controller(home, journal)
+    observing = _observing_controller(home, records, config_repository, health)
     talk = TalkController(
         CreateChannelUseCase(records),
         AddChannelMemberUseCase(records),
         PostToChannelUseCase(records, bus),
         ReadInboxUseCase(records),
+        SetContactsUseCase(snapshots),
     )
     memory = MemoryController(
         AddDiaryEntryUseCase(records),
@@ -621,11 +624,18 @@ def _metering_controller(
     )
 
 
-def _observing_controller(home: FactoryHome, journal: WriteJournal) -> ObservingController:
-    """`hook.alert` and the spool drain; the same record store and journal the commit checks."""
-    records = JsonlRecordRepository(home.factory_root, journal, JsonschemaValidator())
+def _observing_controller(
+    home: FactoryHome,
+    records: RecordRepository,
+    config: ConfigRepository,
+    health: JsonHealthProblemRepository,
+) -> ObservingController:
+    """`hook.alert`, `hook.message-sent` and the spool drain; the one record store the commit checks."""
     record_alert = RecordAlertUseCase(records, home.state_worktree.is_dir)
-    return ObservingController(record_alert, DrainSpoolUseCase(SpoolFileApi(home.spool), record_alert))
+    record_sent_message = RecordSentMessageUseCase(records, config, health)
+    return ObservingController(
+        record_alert, record_sent_message, DrainSpoolUseCase(SpoolFileApi(home.spool), record_alert)
+    )
 
 
 def _drain_spool(home: FactoryHome, observing: ObservingController) -> None:

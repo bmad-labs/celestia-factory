@@ -1,0 +1,7 @@
+factory-architect contacts=1 doorbell=1
+factory-delivery-manager contacts=1 doorbell=1
+factory-dev contacts=1 doorbell=1
+factory-operations-director contacts=1 doorbell=1
+factory-po contacts=1 doorbell=1
+factory-review-lead contacts=1 doorbell=1
+factory-validator contacts=1 doorbell=1
