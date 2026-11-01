@@ -331,3 +331,18 @@ def test_should_write_a_lab_agents_end_record_in_its_lab_folder_when_the_stop_en
     # Assert
     [(path, _)] = records.appended
     assert path == "labs/lab-1/agents/lab-1-dev/sessions.jsonl"
+
+
+def test_should_close_the_tmux_session_when_the_last_step_ends():
+    # Arrange
+    tmux = FakeTmux()
+    clock = Clock(NOW + timedelta(seconds=1))
+    target = _target(stops=FakeStops(_stop(final_save_at=NOW)), tmux=tmux, clock=clock)
+
+    # Act
+    target.execute(AdvanceStopRequest())
+    clock.now = NOW + timedelta(seconds=30)
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert tmux.ended == 1

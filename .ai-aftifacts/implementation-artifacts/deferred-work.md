@@ -88,3 +88,11 @@ A Story that fixes an item removes it here and from the spec it came from.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-7-final-save-before-every-shutdown.md`
   summary: The Epic restart, the Story end and the daily run have a notice text but no sender, because `StopSessionCommand` and `EpicRestartCommand` are not built.
   evidence: medium. `epics.md` Stories 3.x, 4.x and 7.3 own those ends; `shared/domain/rules/shutdown_notice.py` holds their lines and its table test proves them, so the path that starts a step sends the same line and Story 2.7's "no second notice" rule holds when it lands.
+
+- source_spec: `tests/uat/run/2026-11-03-01/summary.md`
+  summary: A `SendMessage` addressed to a socket path (`uds:/tmp/cc-socks/<pid>.sock`) is not mapped to a display name, so the runner opens health problem `dm-recipient` and records nothing.
+  evidence: high. Measured 2026-11-03 on the real Factory: the Review Lead's reply to the Delivery Manager used the socket address, and no Agent has that display name. A Story that reads the pid out of the socket path and maps it to the registry session would record it; the tool's addressing form is not in the design package.
+- source_spec: `tests/uat/run/2026-11-03-01/summary.md`
+  summary: `claude agents --json` run by the runner listed only the User's own session, not the five Factory sessions, while the tick still wrote their statuses.
+  evidence: medium. Measured 2026-11-03 on the real Factory; the statuses came from the tmux windows, not the list. Either the list ran against the User's config folder or the Factory's sessions were not registered in it. Worth one live check with the Factory `CLAUDE_CONFIG_DIR` before a Story changes the status source.
+

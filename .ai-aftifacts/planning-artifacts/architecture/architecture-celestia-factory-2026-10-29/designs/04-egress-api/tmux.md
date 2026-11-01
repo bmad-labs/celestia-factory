@@ -15,6 +15,7 @@ Agent named by its display name (AD-1, R24). Version `>= 3.6b`.
 | Doorbell by keys | `tmux -L celestia send-keys -t <window> -l '<doorbell line>'` then `send-keys -t <window> Enter` | `WakeAgentCommand`, step 3 only | exit code |
 | Compact by keys | `tmux -L celestia send-keys -t <window> -l '/compact <focus note>'` then `send-keys -t <window> Enter`, same gates | `CompactSessionUseCase`, when the socket line did not start a compaction (R83) | a `PreCompact` report with `trigger: manual` within 30 s |
 | Stop window | `tmux -L celestia kill-window -t <window>` after the session ended, or after a launch that failed once its window opened | `StopSessionCommand`, `LaunchSessionCommand` | exit code |
+| End session | `tmux -L celestia kill-session -t factory` after the last stop step ended | `AdvanceStopUseCase` | exit code; a server that is already gone is not a failure |
 
 `client_control_mode` is read but is not a gate input: the User's iTerm2 view attaches with `-CC` and so is a
 control client. The gate uses the latest `client_activity` across every client.

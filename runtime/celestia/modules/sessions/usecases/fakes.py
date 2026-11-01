@@ -117,12 +117,17 @@ class FakeTmux:
         self.kill_error = kill_error
         self.tail = tail
         self.tails: list[str] = []
+        self.ended = 0
 
     def windows(self):
         self.calls += 1
         if self.error is not None:
             raise self.error
         return list(self.listed)
+
+    def end_session(self):
+        self.ended += 1
+        return True
 
     def kill_window(self, window_id):
         if self.kill_error is not None:

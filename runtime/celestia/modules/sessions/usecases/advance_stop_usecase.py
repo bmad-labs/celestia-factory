@@ -160,4 +160,9 @@ class AdvanceStopUseCase:
         if shutdown.mode is ShutdownMode.RESTART:
             return shutdown
         logger.info("every session ended; the Factory is stopped")
+        # The base log window would outlive the stop and leave a server behind.
+        try:
+            self._tmux.end_session()
+        except (FactoryError, OSError) as error:
+            logger.warning("the tmux session was not closed: %r", error)
         return replace(shutdown, stopping=False, finished_at=now)
