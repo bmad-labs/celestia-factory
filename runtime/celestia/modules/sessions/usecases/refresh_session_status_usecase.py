@@ -29,6 +29,7 @@ from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.shared.domain.rules.session_health import is_early_crash, verdict_for
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.session_verdict import EndReason
+from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,8 @@ class RefreshSessionStatusUseCase:
         self._bus = bus
         self._health = health
         self._home = home
+        # The last tail read for each Agent: the health problem that opens a tick later still shows it.
+        self._tails: dict[str, str] = {}
         self._stop = stop
         self._now = now
         self._agents_failures = 0
@@ -120,12 +123,16 @@ class RefreshSessionStatusUseCase:
                 elif verdict.kind == "keep" and verdict.end_reason is not None:
                     # The retry budget is spent: record the end, and resume it never.
                     record, fresh = self._end(entry, verdict.end_reason, now)
-                    ended.append(entry.agent_id)
+                    if fresh:
+                        ended.append(entry.agent_id)
                     stopped.append(entry.agent_id)
                     if verdict.end_reason == "crash" and fresh:
                         tails[entry.agent_id] = self._report_crash(entry, record, now)
                 elif verdict.end_reason is not None:
                     record, fresh = self._end(entry, verdict.end_reason, now)
+                    if not fresh:
+                        # An earlier tick recorded this launch's end: nothing is left to resume.
+                        continue
                     ended.append(entry.agent_id)
                     if verdict.end_reason == "crash" and fresh:
                         # Read the lines and tell the DM before the window goes with its pane.
@@ -169,6 +176,8 @@ class RefreshSessionStatusUseCase:
         """
         if not is_early_crash(entry.started_at, now, LAUNCH_CRASH_WINDOW):
             self._crashes.pop(entry.agent_id, None)
+            # The session runs again: its last crash's tail is no longer news.
+            self._tails.pop(entry.agent_id, None)
         if status is None or status == entry.status:
             return False
         self._registry.save(replace(entry, status=status))
@@ -200,29 +209,48 @@ class RefreshSessionStatusUseCase:
         }
         request_id = f"runner:session:{entry.session_id}:end:{entry.marker}"
         path = f"{agent_dir(entry.agent_id)}/sessions.jsonl"
-        fresh = self._records.find_by_request_id(path, request_id) is None
-        return self._records.append(
-            path, Record.create(RUNNER, "session.ended", request_id, fields, now)
-        ), fresh
+        existing = self._records.find_by_request_id(path, request_id)
+        if existing is not None:
+            # A later tick can name another reason for the same launch: the first record stands.
+            return existing, False
+        try:
+            return self._records.append(
+                path, Record.create(RUNNER, "session.ended", request_id, fields, now)
+            ), True
+        except FactoryError as error:
+            if error.error_code is not ErrorCode.REQUEST_ID_REUSED:
+                raise
+            first = self._records.find_by_request_id(path, request_id)
+            if first is None:
+                raise
+            return first, False
 
     def _report_crash(self, entry: Session, record: Record, now: datetime) -> str:
         """Keep the pane's last lines and tell the Delivery Manager; a gone pane keeps nothing.
 
-        The tail goes into the health problem message and into the notice, because no record kind holds
-        a pane's output (04-egress-api/tmux.md names the `capture-pane` read).
+        The tail goes into the health problem message only: no record kind holds a pane's output, and the
+        inbox is committed (`04-egress-api/tmux.md`, `pane_tail`).
         """
         try:
             tail = self._tmux.pane_tail(entry.window_id)
         except (FactoryError, OSError) as error:
             logger.warning("%s: the pane tail did not read: %r", entry.agent_id, error)
             tail = ""
+        self._tails[entry.agent_id] = tail
         self._notice_crash(entry, record, tail, now)
         return tail
 
     def _notice_crash(self, entry: Session, record: Record, tail: str, now: datetime) -> None:
-        """One `notice` points at the ended record and rings the Delivery Manager (D10, AD-12)."""
-        lines = tail.strip()
-        text = f"{entry.agent_id} crashed. Last lines: {lines}" if lines else f"{entry.agent_id} crashed"
+        """One `notice` points at the ended record and rings the Delivery Manager (D10, AD-12).
+
+        The summary is fixed text: the state commit pushes this inbox file to the product repo, and a
+        pane's last lines can hold anything the session printed.
+        """
+        text = (
+            f"{entry.agent_id} crashed; its pane's last lines are kept by the runner"
+            if tail.strip()
+            else f"{entry.agent_id} crashed"
+        )
         try:
             self._records.append(
                 inbox_log(DELIVERY_MANAGER),
@@ -251,6 +279,16 @@ class RefreshSessionStatusUseCase:
         try:
             self._bus.execute(command)
         except FactoryError as error:
+            if early:
+                # The launch gave up: spend the budget now, so the next tick records the end and opens
+                # the health problem instead of retrying a launch that cannot start.
+                self._crashes[entry.agent_id] = self._crashes.get(entry.agent_id, 0) + 1
+                logger.warning(
+                    "%s: the resume was refused; the retry budget is spent: %s",
+                    entry.agent_id,
+                    error.message,
+                )
+                return False
             logger.warning(
                 "%s: the resume was refused, the next tick retries it: %s", entry.agent_id, error.message
             )
@@ -270,13 +308,19 @@ class RefreshSessionStatusUseCase:
             f"{', '.join(stopped)} ended within {window} s of its start twice; the runner does not resume it"
         )
         # The pane's last lines are the only account of a crash; no record kind carries them.
+        kept = {**self._tails, **tails}
         last_lines = "; ".join(
-            f"{agent_id}: {tail.strip()}"
-            for agent_id, tail in tails.items()
-            if agent_id in stopped and tail.strip()
+            f"{agent_id}: {kept[agent_id].strip()}" for agent_id in stopped if kept.get(agent_id, "").strip()
         )
         if last_lines:
             message = f"{message}. Last lines: {last_lines}"
+        else:
+            # The tail is read on the tick that ended the session; a later tick keeps what that one wrote.
+            open_problem = next(
+                (problem for problem in self._health.problems() if problem.key == AGENTS_PROBLEM), None
+            )
+            if open_problem is not None and "Last lines:" in open_problem.message:
+                message = open_problem.message
         self._write(lambda: self._health.add(AGENTS_PROBLEM, message, now))
 
     def _write(self, write: Callable[[], None]) -> None:

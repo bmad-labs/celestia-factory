@@ -1,0 +1,10 @@
+== modes (token, secrets folder)
+600 /Users/tannt/.celestia/bmad-labs-celestia-factory-test/secrets/app-token
+700 /Users/tannt/.celestia/bmad-labs-celestia-factory-test/secrets
+== token class (count of lines starting ghs_)
+1
+== token length only:      383
+== acts as the App
+bmad-labs/celestia-factory-test
+== app identity keys
+['bot_user_id', 'slug']

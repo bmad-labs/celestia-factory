@@ -353,6 +353,7 @@ def build_runner(
         health,
         home.gate,
         lambda folder: TomlConfigRepository(folder / "config", JsonschemaValidator()).load(),
+        lambda: runtime_sha,
     )
     # The timers hold these lists, so entries added after the runner started run from their next tick.
     entries: dict[str, list[TimerEntry]] = {"tick": [], "loop": [], "token": []}

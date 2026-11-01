@@ -11,6 +11,7 @@ Agent named by its display name (AD-1, R24). Version `>= 3.6b`.
 | User activity | `tmux -L celestia list-clients -F '#{client_activity} #{client_control_mode}'` | `WakeAgentCommand` (`send-keys` gate) | last key press time of a human client |
 | Pane mode | `tmux -L celestia display -p -t <window> '#{pane_in_mode}'` | `WakeAgentCommand` | `1` = the User scrolls: no `send-keys` |
 | Draft check | `tmux -L celestia capture-pane -p -e -t <window> -S -3` | `WakeAgentCommand` | text after the prompt marker (ignore the grey hint, R27) |
+| Crash tail | `tmux -L celestia capture-pane -p -t <window> -S -20` | `RefreshSessionStatusUseCase`, before the dead window goes | the last 20 lines, kept in health problem `claude-agents` and never in a committed record |
 | Doorbell by keys | `tmux -L celestia send-keys -t <window> -l '<doorbell line>'` then `send-keys -t <window> Enter` | `WakeAgentCommand`, step 3 only | exit code |
 | Compact by keys | `tmux -L celestia send-keys -t <window> -l '/compact <focus note>'` then `send-keys -t <window> Enter`, same gates | `CompactSessionUseCase`, when the socket line did not start a compaction (R83) | a `PreCompact` report with `trigger: manual` within 30 s |
 | Stop window | `tmux -L celestia kill-window -t <window>` after the session ended, or after a launch that failed once its window opened | `StopSessionCommand`, `LaunchSessionCommand` | exit code |

@@ -1,0 +1,13 @@
+== Agents running line count
+1
+== user checkout untouched
+untouched
+== general channel
+total 8
+drwxr-xr-x@ 3 tannt  290727152   96  1 Nov 15:16 .
+drwxr-xr-x@ 7 tannt  290727152  224  1 Nov 15:17 ..
+-rw-r--r--@ 1 tannt  290727152  313  1 Nov 15:16 general.jsonl
+== line count
+       1
+== first line
+{"id":"01a1962e-4e6a-75db-ac26-156af3494966","time":"2026-11-01T08:16:19.562Z","agent":"runner","kind":"channel.created","request_id":"runner:channel:general","channel":"general","owner":"delivery-manager","visibility":"public","members":["po","architect","delivery-manager","review-lead","operations-director"]}

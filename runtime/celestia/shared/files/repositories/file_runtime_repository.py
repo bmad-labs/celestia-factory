@@ -53,7 +53,11 @@ class FileRuntimeRepository:
         return _deploy(document, self._runtime_folder)
 
     def install(
-        self, sha: str, export: Callable[[Path], None], check: Callable[[Path], None]
+        self,
+        sha: str,
+        export: Callable[[Path], None],
+        check: Callable[[Path], None],
+        running_sha: str | None = None,
     ) -> RuntimeDeploy:
         staging = self._runtime_folder / f".{sha}{STAGING_SUFFIX}"
         archive = self._runtime_folder / ARCHIVE_NAME
@@ -71,7 +75,7 @@ class FileRuntimeRepository:
             staging.rename(deployed)
             record = RuntimeDeploy(sha, tree_digest(deployed), self._clock(), deployed)
             self._record(record)
-            self._prune(record.sha)
+            self._prune(record.sha, running_sha)
             return record
         finally:
             self._discard(staging)
@@ -99,18 +103,21 @@ class FileRuntimeRepository:
             os.chmod(directory, 0o755)
         shutil.rmtree(folder)
 
-    def _prune(self, live: str) -> None:
-        """Keep the live tree and the one deployed before it; a session may still run the one before it.
+    def _prune(self, live: str, running: str | None) -> None:
+        """Keep the live tree, the tree this runner started from, and the one before them.
 
-        Every older tree costs its whole copy. A tree that will not go is a warning: the deploy already
+        The running tree holds the code and the `config/` schemas of the process doing the deploy, and
+        launchd names it until a restart: removing it would leave the runner supervising nothing. Every
+        other old tree costs its whole copy. A tree that will not go is a warning: the deploy already
         succeeded, and the next one tries again.
         """
+        protected = {live, running} - {None}
         trees = sorted(
             (path for path in self._runtime_folder.iterdir() if path.is_dir()),
             key=lambda path: path.stat().st_mtime,
             reverse=True,
         )
-        for folder in [path for path in trees if path.name != live][1:]:
+        for folder in [path for path in trees if path.name not in protected][1:]:
             try:
                 self._discard(folder)
             except OSError as error:

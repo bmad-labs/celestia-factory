@@ -1,0 +1,6 @@
+== dm channel file
+{"id":"01a19633-d57b-73fd-87a0-8bee83644444","time":"2026-11-01T08:22:21.819Z","agent":"runner","kind":"channel.message","request_id":"runner:dm:2ad3d509-8397-4be1-bf7b-a8ef1562bd44:1a80c909cc074e638ea68b76be0555a3","channel":"dm-delivery-manager-review-lead","from":"delivery-manager","to":["review-lead"],"topic":"UAT TC-2.9-06: the delivery report reached you.","status":"open","text":"UAT TC-2.9-06: the delivery report reached you.","via":"send-message"}
+== line count
+       1
+== alerts tail (guard.alert count)
+no alerts file

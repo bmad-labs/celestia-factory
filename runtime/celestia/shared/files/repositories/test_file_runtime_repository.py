@@ -181,3 +181,23 @@ def _remove(folder):
     for directory, _, _ in os.walk(folder):
         os.chmod(directory, 0o755)
     shutil.rmtree(folder)
+
+
+def test_should_keep_the_tree_the_runner_runs_from_when_an_older_one_would_go(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    running = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+    second = target.install(SECOND, _write_archive(tmp_path), lambda folder: None, running.sha)
+    target.install(THIRD, _write_archive(tmp_path), lambda folder: None, running.sha)
+
+    # Act
+    fourth = target.install("3" * 40, _write_archive(tmp_path), lambda folder: None, running.sha)
+
+    # Assert
+    assert running.root.is_dir()
+    assert fourth.root.is_dir()
+    # The live tree, the tree this runner runs from, and one tree to fall back to.
+    assert sorted(path.name for path in (tmp_path / "runtime").iterdir()) == sorted(
+        [running.sha, THIRD, fourth.sha]
+    )
+    assert not second.root.exists()

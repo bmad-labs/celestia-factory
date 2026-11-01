@@ -1,0 +1,22 @@
+== claude agents (Factory pin)
+[
+  {
+    "pid": 42656,
+    "cwd": "/Users/tannt/Work/GIT/client/Sources/labs",
+    "kind": "interactive",
+    "startedAt": 1793326273945,
+    "sessionId": "098169bd-3a9a-4498-adcb-b5bbdf9f2700",
+    "name": "example-session",
+    "status": "idle"
+  }
+]
+
+== registry status
+architect idle
+review-lead idle
+operations-director idle
+delivery-manager idle
+po busy
+== po pane: factory-wake count
+can't find window: 'Nahida'
+0

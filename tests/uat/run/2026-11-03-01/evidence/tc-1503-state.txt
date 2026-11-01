@@ -1,0 +1,17 @@
+== worktree list porcelain (branch factory/state count)
+1
+== pushed? local HEAD vs origin/factory/state
+pushed
+== author
+celestia-factory[bot] <350774560+celestia-factory[bot]@users.noreply.github.com>
+== co-authored-by count
+0
+== records under .factory in HEAD
+13
+== journal
+-rw-------@ 1 tannt  290727152  18  1 Nov 15:17 /Users/tannt/.celestia/bmad-labs-celestia-factory-test/registry/write-journal.txt
+github-watch.json
+== HEAD sha
+2b42a4c5c04e3ae436024d6ffae0caf5ef707910
+refs/heads/factory/state
+2b42a4c5c04e3ae436024d6ffae0caf5ef707910

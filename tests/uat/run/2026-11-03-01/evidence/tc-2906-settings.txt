@@ -1,0 +1,1 @@
+['/Users/tannt/.celestia/bmad-labs-celestia-factory-test/bin/celestia-hook post-tool-use']
