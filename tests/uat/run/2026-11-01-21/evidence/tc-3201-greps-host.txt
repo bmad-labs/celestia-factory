@@ -1,0 +1,12 @@
+# Host copy, made 2026-11-02 against the same file the guest ran (rsync pushed it, then the guest sha256 matched).
+repo_commit: 80d31305fd30c9a85565e902065ad963f1b2aacd
+repo_dirty: yes, the Story 3.2 work is uncommitted
+SKILL.md sha256: 821b897857152b8e14fb9a9f882ffb92392b69abfe17226bb37636a28a3ab2ef
+plan_headings: 1
+no_status_rule: 1
+blueprint_refs_rule: 1
+touches_rule: 1
+bmad-spec_mentions: 3
+factory-plan_mentions: 3
+stories.yaml_mentions: 5
+kind_plan_mentions: 1

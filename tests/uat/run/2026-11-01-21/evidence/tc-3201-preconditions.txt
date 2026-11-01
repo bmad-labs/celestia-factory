@@ -1,0 +1,6 @@
+== preconditions ==
+plan-heading-count=1
+evidence-dir=ok
+host=Manageds-Virtual-Machine.local project_root=/Users/admin/celestia-factory run_dir=/Users/admin/celestia-factory/tests/uat/run/2026-11-01-21
+git_head=no .git in this copy
+skill_sha256=821b897857152b8e14fb9a9f882ffb92392b69abfe17226bb37636a28a3ab2ef

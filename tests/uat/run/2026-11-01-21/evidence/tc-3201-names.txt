@@ -1,0 +1,11 @@
+36:`.ai-aftifacts/implementation-artifacts/factory-plan.yaml`. The index lists every work unit and every
+45:Write the folder `.ai-aftifacts/specs/spec-<slug>/`, with the `bmad-spec` layout: `SPEC.md`,
+46:`.memlog.md`, `stories.yaml`, and one story spec per Story under `stories/`. The `<slug>` is lowercase
+47:letters, digits and dashes. Run the `bmad-spec` skill to write `SPEC.md` and `.memlog.md`. Never
+48:hand-edit `SPEC.md`: the skill derives it from `.memlog.md`. `bmad-spec` writes no `stories.yaml`
+51:`stories.yaml` is one top-level list, top to bottom in run order:
+68:Name each story spec `stories/<id>-<slug>.md`, with the `stories.yaml` id first. Keep exactly one
+74:Then add the work unit and its Stories to `factory-plan.yaml`:
+117:  `stories.yaml` id. The folder `spec-password-reset` gives the example `password-reset.1`.
+143:Run `celestia pr open` with `request_id`, `kind: plan`, `branch`, `title`, `summary` and `body`. The
+151:- `.ai-aftifacts/implementation-artifacts/factory-plan.yaml`

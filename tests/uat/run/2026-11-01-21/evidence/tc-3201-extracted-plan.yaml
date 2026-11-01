@@ -1,0 +1,17 @@
+version: 1
+work_units:
+  - id: spec-password-reset
+    flow: quick
+    path: .ai-aftifacts/specs/spec-password-reset/SPEC.md
+    reason: One small, self-contained requirement.
+stories:
+  - id: password-reset.1
+    unit: spec-password-reset
+    title: Reset password by email link
+    kind: feature
+    depends_on: []
+    touches: ["src/auth/reset/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-14-reset
+        sha256: 1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c
