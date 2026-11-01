@@ -1,12 +1,14 @@
 from typing import Protocol
 
 from celestia.shared.domain.types.github_objects import (
+    CheckRun,
     Comment,
     Issue,
     IssueComment,
     NewIssue,
     NewPullRequest,
     PullRequest,
+    PullRequestState,
 )
 
 
@@ -47,4 +49,16 @@ class GitHubApi(Protocol):
 
     def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
         """`gh issue view <n> --json comments`: every comment of the issue, oldest first (D21)."""
+        ...
+
+    def read_pr(self, number: int) -> PullRequestState:
+        """`gh pr view <n> --json number,url,headRefOid,state,mergedAt`: one PR as the gate reads it."""
+        ...
+
+    def check_runs(self, sha: str) -> tuple[CheckRun, ...]:
+        """`gh api repos/<r>/commits/<sha>/check-runs --paginate`: the CI checks of one SHA."""
+        ...
+
+    def issue_author(self, number: int) -> str:
+        """`gh issue view <n> --json author`: the login that filed the issue (FR-22 evidence)."""
         ...

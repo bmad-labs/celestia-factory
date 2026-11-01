@@ -336,6 +336,95 @@ def test_should_read_each_comment_with_its_author_time_and_url_when_the_issue_is
     ]
 
 
+def test_should_read_a_pull_request_with_its_head_sha_and_merge_time_when_the_evidence_needs_them():
+    # Arrange
+    answer = json.dumps(
+        {
+            "number": 42,
+            "url": PR_URL,
+            "headRefOid": "abc123",
+            "state": "MERGED",
+            "mergedAt": "2026-11-02T08:00:00Z",
+        }
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    pull = target.read_pr(42)
+
+    # Assert
+    assert (pull.number, pull.url, pull.head_sha, pull.state) == (42, PR_URL, "abc123", "MERGED")
+    assert pull.merged_at == "2026-11-02T08:00:00Z"
+    assert mock_run.argvs[0] == [
+        "gh",
+        "pr",
+        "view",
+        "42",
+        "--json",
+        "number,url,headRefOid,state,mergedAt",
+        "--repo",
+        "acme/shop",
+    ]
+
+
+def test_should_answer_no_merge_time_when_the_pull_request_is_still_open():
+    # Arrange
+    answer = json.dumps(
+        {"number": 42, "url": PR_URL, "headRefOid": "abc123", "state": "OPEN", "mergedAt": ""}
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    pull = target.read_pr(42)
+
+    # Assert
+    assert pull.merged_at is None
+
+
+def test_should_read_every_check_run_of_the_sha_when_the_evidence_needs_the_checks():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 2,
+            "check_runs": [
+                {"name": "factory-quality", "status": "completed", "conclusion": "success"},
+                {"name": "lint", "status": "in_progress", "conclusion": None},
+            ],
+        }
+    )
+    mock_run = FakeRun((0, pages, ""))
+    target = _target(mock_run)
+
+    # Act
+    runs = target.check_runs("abc123")
+
+    # Assert
+    assert [(run.name, run.status, run.conclusion) for run in runs] == [
+        ("factory-quality", "completed", "success"),
+        ("lint", "in_progress", None),
+    ]
+    assert mock_run.argvs[0] == [
+        "gh",
+        "api",
+        "repos/acme/shop/commits/abc123/check-runs",
+        "--paginate",
+    ]
+
+
+def test_should_read_the_author_login_when_an_issue_is_checked():
+    # Arrange
+    mock_run = FakeRun((0, json.dumps({"author": {"login": "octocat"}}), ""))
+    target = _target(mock_run)
+
+    # Act
+    author = target.issue_author(57)
+
+    # Assert
+    assert author == "octocat"
+    assert mock_run.argvs[0] == ["gh", "issue", "view", "57", "--json", "author", "--repo", "acme/shop"]
+
+
 def test_should_force_the_label_and_name_the_repo_when_a_label_is_created():  # Arrange
     mock_run = FakeRun((0, "", ""))
     target = _target(mock_run)

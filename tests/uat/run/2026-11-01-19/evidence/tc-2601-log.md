@@ -1,0 +1,3 @@
+- 2026-11-01T04:45:01Z testing/seed-user: why tests share one seed user
+- 2026-11-01T04:45:01Z notes: a second page
+- 2026-11-01T04:45:01Z testing/seed-user: the e2e run shares it too

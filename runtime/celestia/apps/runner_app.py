@@ -57,6 +57,11 @@ from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalatio
 from celestia.modules.help.usecases.open_help_usecase import OpenHelpUseCase
 from celestia.modules.help.usecases.record_decision_usecase import RecordDecisionUseCase
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
+from celestia.modules.knowledge import knowledge_module
+from celestia.modules.knowledge.knowledge_controller import KnowledgeController
+from celestia.modules.knowledge.usecases.lesson_evidence import LessonEvidence
+from celestia.modules.knowledge.usecases.propose_wiki_change_usecase import ProposeWikiChangeUseCase
+from celestia.modules.knowledge.usecases.write_wiki_page_usecase import WriteWikiPageUseCase
 from celestia.modules.memory import memory_module
 from celestia.modules.memory.memory_controller import MemoryController
 from celestia.modules.memory.usecases.add_diary_entry_usecase import AddDiaryEntryUseCase
@@ -185,6 +190,7 @@ from celestia.shared.files.repositories.rejected_change_file_repository import R
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
 )
+from celestia.shared.files.repositories.wiki_file_repository import WikiFileRepository
 from celestia.shared.transports.rpc.rpc_server import RpcServer, RunnerAlreadyRunningError
 from celestia.shared.transports.timers.timers import TIMER_PROBLEM_PREFIX, Timer, TimerEntry
 from celestia.utils.error_codes import ErrorCode
@@ -309,6 +315,8 @@ def build_runner(
     records = JsonlRecordRepository(home.factory_root, journal, JsonschemaValidator())
     # One snapshot store for every `.factory/` snapshot, so a wake reads `control.json` when it exists.
     snapshots = JsonSnapshotRepository(home.factory_root, journal)
+    # One store for every Wiki page and Wiki Proposal file, so each write is journaled once.
+    wiki_files = WikiFileRepository(home.factory_root, journal)
     health = JsonHealthProblemRepository(home.health_file)
     registry = JsonRegistryRepository(home.sessions_file)
     # The stop's steps live outside `.factory/`: they are runner state, not committed Factory records.
@@ -489,6 +497,11 @@ def build_runner(
         RetireMemoryUseCase(records, home.factory_root),
         WriteHandoverUseCase(records),
     )
+    lesson_evidence = LessonEvidence(records, github, config_repository, repo)
+    knowledge = KnowledgeController(
+        ProposeWikiChangeUseCase(records, wiki_files, lesson_evidence),
+        WriteWikiPageUseCase(wiki_files, lesson_evidence),
+    )
     reading = ReadingController(
         TailRecordsUseCase(records),
         SearchRecordsUseCase(records),
@@ -506,6 +519,7 @@ def build_runner(
             **observing_module.rpc_methods(observing),
             **reading_module.rpc_methods(reading),
             **memory_module.rpc_methods(memory),
+            **knowledge_module.rpc_methods(knowledge),
             **talk_module.rpc_methods(talk),
             **help_module.rpc_methods(help),
             **github_writes_module.rpc_methods(github_writes),

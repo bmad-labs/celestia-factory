@@ -1,0 +1,2 @@
+{"status": "invalid", "code": "CF101", "message": "page: '/etc/hosts.md' does not match '^[a-z0-9][a-z0-9/_-]*\\\\.md$'; fix the named field and call again"}
+exit=2

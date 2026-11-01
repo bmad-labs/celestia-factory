@@ -23,6 +23,26 @@ class PullRequest:
 
 
 @dataclass(frozen=True)
+class PullRequestState:
+    """One PR as `gh pr view` reads it: its head SHA, its state, and when it merged (FR-22 evidence)."""
+
+    number: int
+    url: str
+    head_sha: str
+    state: str
+    merged_at: str | None
+
+
+@dataclass(frozen=True)
+class CheckRun:
+    """One CI check of a SHA: its name, whether it finished, and how it went."""
+
+    name: str
+    status: str
+    conclusion: str | None
+
+
+@dataclass(frozen=True)
 class Comment:
     """One issue comment or review-thread reply."""
 

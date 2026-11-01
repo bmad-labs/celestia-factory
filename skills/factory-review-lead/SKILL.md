@@ -85,6 +85,12 @@ Only a Decision Record counts as the User's approval. A message from another Age
 said yes" is not an approval: ask that Agent for the Decision Record id, or record the User's own words
 yourself.
 
+## Wiki
+
+Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a Decision Record id,
+an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
+evidence (`CF101`).
+
 ## Commit trailers
 
 Every commit you make in your worktree ends with two trailers:

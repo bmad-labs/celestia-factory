@@ -1,0 +1,65 @@
+== factory-po
+## Wiki
+
+Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a Decision Record id,
+an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
+evidence (`CF101`).
+
+## Commit trailers
+== factory-architect
+## Wiki
+
+Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a Decision Record id,
+an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
+evidence (`CF101`).
+
+## Commit trailers
+== factory-review-lead
+## Wiki
+
+Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a Decision Record id,
+an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
+evidence (`CF101`).
+
+## Commit trailers
+== factory-operations-director
+## Wiki
+
+Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a Decision Record id,
+an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
+evidence (`CF101`).
+
+## Commit trailers
+== factory-dev
+## Wiki
+
+Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a Decision Record id,
+an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
+evidence (`CF101`).
+
+Your Lab's own Wiki is yours to write with `celestia wiki write`: name the wiki your Lab id, such as
+`lab-1`, and the page inside it.
+
+## Commit trailers
+== factory-validator
+## Wiki
+
+Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a Decision Record id,
+an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
+evidence (`CF101`).
+
+Your Lab's own Wiki is yours to write with `celestia wiki write`: name the wiki your Lab id, such as
+`lab-1`, and the page inside it.
+
+## Commit trailers
+== factory-delivery-manager
+## Wiki
+
+Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a Decision Record id,
+an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
+evidence (`CF101`).
+
+You also write every Lab Wiki directly with `celestia wiki write`, when a Handover Note holds what a
+Lab must keep.
+
+## Commit trailers

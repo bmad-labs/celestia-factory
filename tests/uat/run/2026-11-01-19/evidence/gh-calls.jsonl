@@ -1,0 +1,7 @@
+{"argv": ["issue", "view", "57", "--json", "author", "--repo", "acme/uat26"]}
+{"argv": ["issue", "view", "58", "--json", "author", "--repo", "acme/uat26"]}
+{"argv": ["pr", "view", "43", "--json", "number,url,headRefOid,state,mergedAt", "--repo", "acme/uat26"]}
+{"argv": ["pr", "view", "42", "--json", "number,url,headRefOid,state,mergedAt", "--repo", "acme/uat26"]}
+{"argv": ["api", "repos/acme/uat26/commits/abc123/check-runs", "--paginate"]}
+{"argv": ["pr", "view", "44", "--json", "number,url,headRefOid,state,mergedAt", "--repo", "acme/uat26"]}
+{"argv": ["api", "repos/acme/uat26/commits/012abc/check-runs", "--paginate"]}

@@ -1,0 +1,140 @@
+2026-11-01 11:44:53,039 INFO celestia.runner: runner for acme/uat26 serving /tmp/cfuat-26/home/registry/runner.sock
+2026-11-01 11:44:58,053 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:03,066 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:08,083 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:13,101 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:18,118 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:23,128 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:28,137 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:33,144 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:38,161 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:43,175 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:48,193 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:53,109 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:45:53,136 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:45:53,202 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:45:58,220 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:03,238 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:08,255 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:13,273 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:18,287 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:23,303 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:28,321 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:33,337 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:38,351 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:43,367 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:48,378 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:53,207 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/publishing_controller.py", line 23, in loop
+    self._commit_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 58, in execute
+    pushed = self._push_when_ahead()
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 81, in _push_when_ahead
+    self._push()
+    ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in _push
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/publishing/usecases/commit_state_usecase.py", line 91, in <lambda>
+    with_token(self._app_token, lambda token: self._git.push(self._state_worktree, STATE_BRANCH, token))
+                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/api/impl/git_cli_api.py", line 154, in push
+    self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git push: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:46:53,234 ERROR celestia.shared.transports.timers.timers: timer entry control.deploy-runtime failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/control/control_controller.py", line 74, in deploy_runtime
+    self._deploy_runtime.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in execute
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+  File "/private/tmp/cfuat-26/runtime/celestia/modules/control/usecases/deploy_runtime_usecase.py", line 60, in <lambda>
+    with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/api/impl/git_cli_api.py", line 78, in fetch
+    self._network(path, ["fetch", "--prune", "origin"], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-26/runtime/celestia/shared/api/impl/git_cli_api.py", line 191, in _network
+    raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git fetch: fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+2026-11-01 11:46:53,389 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
+2026-11-01 11:46:58,398 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-26/tools/claude/2.1.308/claude'
