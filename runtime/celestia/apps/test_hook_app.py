@@ -443,3 +443,41 @@ def test_should_stay_silent_when_the_runner_is_down_for_a_compaction(home):
 
     # Assert
     assert (exit_code, stdout) == (0, "")
+
+
+def test_should_report_a_delivered_send_message_and_stay_silent_when_the_post_tool_use_fires(home):
+    # Arrange
+    hook_input = {
+        "session_id": SESSION,
+        "hook_event_name": "PostToolUse",
+        "tool_name": "SendMessage",
+        "tool_input": {"to": "Neuvillette", "message": "PR 42 is ready"},
+    }
+
+    # Act
+    exit_code, stdout, calls = _main("post-tool-use", hook_input, home)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")
+    [(method, params)] = [(call["method"], call["params"]) for call in calls]
+    assert (method, params) == (
+        "hook.message-sent",
+        {"session_id": SESSION, "to": "Neuvillette", "text": "PR 42 is ready"},
+    )
+
+
+def test_should_report_nothing_when_another_tool_finishes(home):
+    # Arrange
+    hook_input = {
+        "session_id": SESSION,
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Read",
+        "tool_input": {"file_path": "README.md"},
+    }
+
+    # Act
+    exit_code, stdout, calls = _main("post-tool-use", hook_input, home, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")
+    assert calls == []

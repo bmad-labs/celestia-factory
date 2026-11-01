@@ -33,3 +33,18 @@ class FakeRecords:
 
     def find_by_request_id(self, path, request_id):
         return self._first.get((path, request_id))
+
+
+class FakeSnapshots:
+    """Snapshot documents by name, as `contacts.json` is replaced whole."""
+
+    def __init__(self, documents=None):
+        self.documents = dict(documents or {})
+        self.replaced = []
+
+    def read(self, name):
+        return self.documents.get(name)
+
+    def replace(self, name, document):
+        self.replaced.append(name)
+        self.documents[name] = dict(document)

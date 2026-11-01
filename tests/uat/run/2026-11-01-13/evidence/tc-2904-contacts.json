@@ -1,0 +1,14 @@
+{
+  "updated_at": "2026-11-01T00:48:05Z",
+  "updated_by": "delivery-manager",
+  "may_message": {
+    "lab-1-dev": [
+      "lab-1-validator",
+      "delivery-manager"
+    ],
+    "lab-1-validator": [
+      "lab-1-dev",
+      "delivery-manager"
+    ]
+  }
+}

@@ -66,6 +66,18 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{home}}/bin/celestia-hook post-tool-use",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "FileChanged": [
       {
         "hooks": [

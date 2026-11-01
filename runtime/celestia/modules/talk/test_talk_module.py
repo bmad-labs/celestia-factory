@@ -2,9 +2,10 @@ from celestia.modules.talk.talk_controller import TalkController
 from celestia.modules.talk.talk_module import rpc_methods
 from celestia.modules.talk.usecases.add_channel_member_usecase import AddChannelMemberUseCase
 from celestia.modules.talk.usecases.create_channel_usecase import CreateChannelUseCase
-from celestia.modules.talk.usecases.fakes import FakeRecords
+from celestia.modules.talk.usecases.fakes import FakeRecords, FakeSnapshots
 from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
+from celestia.modules.talk.usecases.set_contacts_usecase import SetContactsUseCase
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
@@ -17,10 +18,11 @@ def _controller(records=None):
         AddChannelMemberUseCase(records),
         PostToChannelUseCase(records, CommandBus()),
         ReadInboxUseCase(records),
+        SetContactsUseCase(FakeSnapshots()),
     )
 
 
-def test_should_hold_the_four_channel_and_inbox_methods_when_the_module_is_read():
+def test_should_hold_the_channel_inbox_and_contacts_methods_when_the_module_is_read():
     # Arrange
     target = _controller()
 
@@ -33,6 +35,7 @@ def test_should_hold_the_four_channel_and_inbox_methods_when_the_module_is_read(
         "agent.channel.add-member",
         "agent.channel.post",
         "agent.inbox",
+        "agent.contacts.set",
     ]
 
 

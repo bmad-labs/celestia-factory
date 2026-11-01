@@ -4,6 +4,7 @@ from celestia.modules.talk.usecases.ensure_general_channel_usecase import Ensure
 from celestia.modules.talk.usecases.post_inbox_item_usecase import PostInboxItemUseCase
 from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
+from celestia.modules.talk.usecases.set_contacts_usecase import SetContactsUseCase
 
 USE_CASES = [
     CreateChannelUseCase,
@@ -12,4 +13,5 @@ USE_CASES = [
     EnsureGeneralChannelUseCase,
     ReadInboxUseCase,
     PostInboxItemUseCase,
+    SetContactsUseCase,
 ]

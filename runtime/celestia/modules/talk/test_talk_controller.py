@@ -6,9 +6,10 @@ from celestia.modules.sessions.commands.wake_agent_command import WakeAgentComma
 from celestia.modules.talk.talk_controller import TalkController
 from celestia.modules.talk.usecases.add_channel_member_usecase import AddChannelMemberUseCase
 from celestia.modules.talk.usecases.create_channel_usecase import CreateChannelUseCase
-from celestia.modules.talk.usecases.fakes import FakeRecords
+from celestia.modules.talk.usecases.fakes import FakeRecords, FakeSnapshots
 from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
+from celestia.modules.talk.usecases.set_contacts_usecase import SetContactsUseCase
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
@@ -37,6 +38,7 @@ def _controller(records=None, bus=None):
         AddChannelMemberUseCase(records),
         PostToChannelUseCase(records, bus or CommandBus()),
         ReadInboxUseCase(records),
+        SetContactsUseCase(FakeSnapshots(), lambda: NOW),
     )
 
 
@@ -229,3 +231,32 @@ def test_should_refuse_with_cf205_when_a_po_posts_to_a_lab_channel():
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.NOT_CHANNEL_MEMBER
+
+
+def test_should_answer_the_contacts_path_when_the_delivery_manager_sets_them():
+    # Arrange
+    target = _controller()
+    delivery_manager = Caller(
+        "delivery-manager", Role.DELIVERY_MANAGER, "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
+    )
+    params = {"request_id": "delivery-manager:contacts:epic-1", "contacts": {"po": ["architect"]}}
+
+    # Act
+    response = target.agent_contacts_set(delivery_manager, params)
+
+    # Assert
+    assert response.data == {"path": "contacts.json"}
+
+
+def test_should_refuse_with_cf201_when_another_role_sets_the_contacts():
+    # Arrange
+    target = _controller()
+    params = {"request_id": "po:contacts:epic-1", "contacts": {"po": ["architect"]}}
+
+    # Act
+    act = lambda: target.agent_contacts_set(PO, params)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.ROLE_NOT_ALLOWED

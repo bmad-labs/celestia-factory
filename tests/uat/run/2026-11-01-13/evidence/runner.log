@@ -1,0 +1,28 @@
+2026-11-01 07:46:46,511 INFO celestia.runner: runner for cfuat/uat29 serving /tmp/cfuat-29/home/registry/runner.sock
+2026-11-01 07:47:22,650 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: lab-1-dev: a dev session has no shared worktree; the tick leaves it alone
+2026-11-01 07:47:46,526 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-29/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-29/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-29/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 34, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-29/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-29/runtime/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-29/runtime/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-29/runtime/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/private/tmp/cfuat-29/runtime/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.cfuat-uat29.app-key is missing
