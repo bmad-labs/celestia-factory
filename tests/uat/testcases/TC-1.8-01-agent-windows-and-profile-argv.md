@@ -6,10 +6,12 @@ the pinned `claude` with `--session-id`, `--name`, `--settings`, `--setting-sour
 `--strict-mcp-config`, the Profile's model, effort and autocompact window, and the first prompt. The
 window's process env carries the Factory variables and puts the `bin/` shim first on `PATH`.
 
-**Status**: BLOCKED. A real launch needs the User's GitHub App, Projects board and blueprint, and a
-`claude` logged in to the Factory config folder; the agent must not run either (AGENTS.md §9).
+**Status**: PASS (2026-11-03, `tests/uat/run/2026-11-03-02`, on the macOS 15 VM `factory-lab`). The five
+windows, the pane argv and the env matched. The model in the argv is the Profile's model — the VM's
+Profile names the LiteLLM model `copilot-opus-5.5` — so the check reads it from the registry entry.
 
-**Host / environment**: the User's product repo and the Factory's own tmux server; a real `celestia start`.
+**Host / environment**: a started Factory on a product repo and the Factory's own tmux server; a real
+`celestia start`.
 
 ## Preconditions
 
@@ -46,9 +48,12 @@ ps eww -p "$PANE_PID" > "$RUN_DIR/evidence/tc-0801-env.txt"
 **And** the pane pid is a `claude` of the pinned install, not a shell, and its argv names the Agent, the settings file and the Profile — verify: the check below prints `[]`  
 ```bash
 python3 - "$RUN_DIR/evidence/tc-0801-argv.txt" <<'PY'
-import os, sys
+import json, os, sys
 home = os.path.expanduser("~/.celestia/<repo>")
 line = open(sys.argv[1]).read()
+# The model comes from the Profile the launch recorded, never a literal: a test environment may pin
+# another provider's model name.
+entry = [x for x in json.load(open(f"{home}/registry/sessions.json"))["sessions"] if x["agent_id"] == "po"][0]
 expected = [
     os.path.dirname(home) + "/tools/claude/2.1.308/claude",
     "--session-id",
@@ -57,9 +62,9 @@ expected = [
     "--setting-sources project",
     "--strict-mcp-config",
     "--permission-mode acceptEdits",
-    "--model claude-opus-5-5",
-    "--effort high",
-    "--autocompact 1000000",
+    "--model " + entry["profile"]["model"],
+    "--effort " + entry["profile"]["effort"],
+    "--autocompact " + str(entry["profile"]["autocompact_window"]),
     '"Load the factory-po skill and follow its boot read order."',
 ]
 print([name for name in expected if name not in line])
@@ -92,3 +97,16 @@ PY
 rm -f "$RUN_DIR/evidence/tc-0801-pid.txt" "$RUN_DIR/evidence/tc-0801-argv.txt" "$RUN_DIR/evidence/tc-0801-env.txt" \
       "$RUN_DIR/evidence/tc-0801-start.out" "$RUN_DIR/evidence/tc-0801-start.err" "$RUN_DIR/evidence/tc-0801-start.exit"
 ```
+
+## Observed (2026-11-03, `tests/uat/run/2026-11-03-02`)
+
+PASS. `tmux -L celestia list-windows -t factory -F '#{window_name}'` printed `runner-log`, `Nahida`,
+`Zhongli`, `Domain Keeper`, `Neuvillette`, `Asmoday`. The PO pane pid 7548 ran
+`$HOME/.celestia/tools/claude/2.1.308/claude` with `--name Nahida`,
+`--settings …/settings/po.json`, `--setting-sources project`, `--strict-mcp-config`,
+`--permission-mode acceptEdits`, `--model copilot-opus-5.5`, `--effort high`, `--autocompact 1000000`
+and the boot prompt; `--mcp-config` count was `0`. The env carried `CLAUDE_CONFIG_DIR`,
+`CLAUDE_CODE_RETRY_WATCHDOG=1`, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0`, `DISABLE_UPDATES=1`,
+`FACTORY_AGENT_ID=po`, `FACTORY_ROLE=po`, `FACTORY_HOME`, `GH_CONFIG_DIR` and `<home>/bin:` first on
+`PATH`. The model name differs from the design's example because the VM's Profile pins the LiteLLM
+model; the check now reads the Profile from the registry entry.

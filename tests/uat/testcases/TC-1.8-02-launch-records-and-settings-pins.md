@@ -5,10 +5,12 @@ rendered `--settings` file for its Agent with the pinned keys and its own marker
 entry to the window and its `claude` pid, and appends one `session.started` naming model, effort,
 autocompact window, runtime SHA and transcript path.
 
-**Status**: BLOCKED. The launch runs only inside an ok `celestia start`, which needs the User's GitHub
-App, Projects board and blueprint (AGENTS.md §9).
+**Status**: PASS (2026-11-03, `tests/uat/run/2026-11-03-02`, on the macOS 15 VM `factory-lab`). Every pin,
+the marker, the `session.started` record and the skills symlink matched. The model is the Profile's
+model, so the check reads it from the registry entry.
 
-**Host / environment**: the User's product repo and the Factory's own tmux server; a real `celestia start`.
+**Host / environment**: a started Factory on a product repo and the Factory's own tmux server; a real
+`celestia start`.
 
 ## Preconditions
 
@@ -38,10 +40,18 @@ python3 -c 'import json,os; h=os.path.expanduser("~/.celestia/<repo>"); d=json.l
 **Then** the file is readable by its owner only — verify: `cat "$RUN_DIR/evidence/tc-0802-mode.txt"` prints `600`  
 **And** it keeps every pin and names this launch's marker — verify: `cat "$RUN_DIR/evidence/tc-0802-settings.txt"` prints `False accept 30 acceptEdits True True 10 18`  
 **And** the marker in the file is the one the running session carries — verify: `python3 -c 'import json,os,re; h=os.path.expanduser("~/.celestia/<repo>"); m=json.load(open(h+"/settings/po.json"))["env"]["FACTORY_SETTINGS_MARKER"]; s=[x for x in json.load(open(h+"/registry/sessions.json"))["sessions"] if x["agent_id"]=="po"][0]; print(m == s["marker"])'` prints `True`  
-**And** the Agent's history holds one `session.started` with the Profile it started with — verify: `python3 -c 'import json,os; h=os.path.expanduser("~/.celestia/<repo>"); r=[json.loads(l) for l in open(h+"/gate/state/.factory/agents/po/sessions.jsonl") if json.loads(l)["kind"]=="session.started"][-1]; print(r["resumed"], r["model"], r["effort"], r["autocompact_window"], len(r["runtime_sha"]), r["transcript"].endswith(r["session_id"]+".jsonl"))'` prints `False claude-opus-5-5 high 1000000 40 True`  
+**And** the Agent's history holds one `session.started` with the Profile it started with — verify: `python3 -c 'import json,os; h=os.path.expanduser("~/.celestia/<repo>"); e=[x for x in json.load(open(h+"/registry/sessions.json"))["sessions"] if x["agent_id"]=="po"][0]; r=[json.loads(l) for l in open(h+"/gate/state/.factory/agents/po/sessions.jsonl") if json.loads(l)["kind"]=="session.started"][-1]; print(r["resumed"], r["model"]==e["profile"]["model"], r["effort"]==e["profile"]["effort"], r["autocompact_window"]==e["profile"]["autocompact_window"], len(r["runtime_sha"]), r["transcript"].endswith(r["session_id"]+".jsonl"))'` prints `False True True True 40 True`  
 **And** `~/.claude/skills/` is linked as the Factory config's `skills/` — verify: `test -L ~/.celestia/<repo>/claude/skills; echo $?` prints `0`, and `readlink ~/.celestia/<repo>/claude/skills` prints `$HOME/.claude/skills`  
 
 **Cleanup**:
 ```bash
 rm -f "$RUN_DIR/evidence/tc-0802-mode.txt" "$RUN_DIR/evidence/tc-0802-settings.txt"
 ```
+
+## Observed (2026-11-03, `tests/uat/run/2026-11-03-02`)
+
+PASS. `settings/po.json` was mode `600`; its pins read `False accept 30 acceptEdits True True 10 18`; the
+file's `FACTORY_SETTINGS_MARKER` equalled the registry entry's `marker`; `session.started` read
+`False copilot-opus-5.5 high 1000000 40 True`; `claude/skills` was a symlink to
+`$HOME/.claude/skills`. The registry entry read `<PO pane pid> 36 busy` — `busy` rather than
+`starting`, because the five Agents were already working when the case read it.

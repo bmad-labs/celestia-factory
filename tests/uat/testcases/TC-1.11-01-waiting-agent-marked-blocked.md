@@ -4,11 +4,14 @@ Proves Story 1.11 acceptance criterion 1: each tick matches registry pids agains
 `claude agents --json`; an `idle` or `busy` session is left alone, and a `waiting` session takes the
 status `blocked` in the registry with no doorbell line and no `send-keys` into its tab.
 
-**Status**: BLOCKED. The case needs a Factory-launched `claude` session, which requires the User's
-GitHub App, Projects board and blueprint, and it types into the User's own iTerm2 view (AGENTS.md §9).
+**Status**: PASS (2026-11-03, `tests/uat/run/2026-11-03-02`, on the macOS 15 VM `factory-lab`). The PO
+went `waiting` on an `AskUserQuestion`, one tick wrote `blocked`, and nothing was typed into its tab.
 
-**Host / environment**: the User's product repo, a valid `factory.toml`, the Factory's own tmux server,
-and the Factory-owned `claude` logged in to `~/.celestia/<repo>/claude/`.
+The Role settings allow `Bash`, so a Bash approval prompt cannot appear. `AskUserQuestion` is the way to
+make a session `waiting`.
+
+**Host / environment**: a started Factory on a product repo, the Factory's own tmux server, and the
+Factory-owned `claude` logged in to `~/.celestia/<repo>/claude/`.
 
 ## Preconditions
 
@@ -48,3 +51,10 @@ sleep 12
 # Answer the pending prompt in the PO tab, so the Agent returns to idle; nothing else to reset.
 rm -f "$RUN_DIR/evidence/tc-1101-agents.txt"
 ```
+
+## Observed (2026-11-03, `tests/uat/run/2026-11-03-02`)
+
+PASS. `claude agents --json` read `['idle']` before and `['waiting']` after the question; one tick later
+`registry/sessions.json` read `blocked`. The pane's `factory-wake` count stayed `1`, the runner log held
+`0` `send-keys` lines, and `celestia status` printed `Nahida is blocked. Look in its tab.` The Agent was
+still `waiting`, so the status is not a wake.

@@ -1,0 +1,1 @@
+[('architect', 'idle'), ('operations-director', 'idle'), ('review-lead', 'idle'), ('po', 'busy'), ('delivery-manager', 'idle')]

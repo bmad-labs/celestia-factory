@@ -4,11 +4,14 @@ Proves Story 1.9 acceptance criterion 2: with the `factory` session up, `celesti
 `osascript` to open an iTerm2 window that attaches `tmux -L celestia -CC attach -d -t factory`, every
 Agent window shows as a tab, and a second `celestia open` leaves exactly one attached view.
 
-**Status**: BLOCKED. The step opens a window in the User's own iTerm2 and needs the macOS automation
-prompt answered, so the User runs it (AGENTS.md §9).
+**Status**: PASS (2026-11-03, `tests/uat/run/2026-11-03-02`, on the macOS 15 VM `factory-lab`). One
+iTerm2 window held six tabs against six tmux windows, and two `open` calls left exactly one control-mode
+client. The macOS automation prompt for `sshd-keygen-wrapper` → `iTerm` was answered once; until it is,
+every AppleEvent to iTerm2 hangs.
 
-**Host / environment**: this Mac with iTerm2 installed, in the User's own shell; the Factory's private
-tmux server `-L celestia` with session `factory` and its Agent windows.
+**Host / environment**: a Mac with iTerm2 installed; the Factory's private tmux server `-L celestia`
+with session `factory` and its Agent windows. Run it from the console shell, or answer the automation
+prompt for the shell that calls `osascript`.
 
 ## Preconditions
 
@@ -59,3 +62,17 @@ rm -f "$RUN_DIR/evidence/tc-0902.out" "$RUN_DIR/evidence/tc-0902.err" "$RUN_DIR/
       "$RUN_DIR/evidence/tc-0902-clients.txt" "$RUN_DIR/evidence/tc-0902b.out" \
       "$RUN_DIR/evidence/tc-0902b-clients.txt"
 ```
+
+## Observed (2026-11-03, `tests/uat/run/2026-11-03-02`)
+
+PASS. `celestia open` exited `0` and printed `Opened the Factory view in iTerm2 (one tab per Agent).`
+`count tabs of window 1` printed `6` against `6` tmux windows, and `tmux list-clients` printed `1`
+control-mode client. The second `open` left one client, six tabs and the six tmux windows.
+
+Two conditions matter, and both cost time here:
+
+- iTerm2 must run before `celestia open`. With iTerm2 closed, `create window` answers
+  `-2740: A class name can't go after this identifier` and the CLI prints the fallback sentence.
+- A stale iTerm2 state folder spreads the tabs over several windows (`5` tabs + `1` + `1`). Removing
+  `~/Library/Saved Application State/com.googlecode.iterm2.savedState` and restarting iTerm2 gives the
+  one-window, six-tab layout.

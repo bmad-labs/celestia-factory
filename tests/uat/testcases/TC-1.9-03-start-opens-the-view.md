@@ -5,11 +5,16 @@ exists, the CLI — not the runner — runs `osascript` to open the iTerm2 windo
 and the start summary gains one sentence saying so. The switch is `open_iterm_on_start` in the runtime
 `factory.toml`.
 
-**Status**: BLOCKED. The case needs a real `celestia start`, which requires the User's GitHub App,
-Projects board and blueprint, and it opens a window in the User's own iTerm2 (AGENTS.md §9).
+**Status**: PASS (2026-11-03, `tests/uat/run/2026-11-03-02`, on the macOS 15 VM `factory-lab`). With the
+switch on, `start` exited `0`, its summary ended with the view sentence and one control-mode client was
+attached.
 
-**Host / environment**: the User's product repo with a valid `factory.toml`, iTerm2 installed, in the
-User's own shell; the Factory's private tmux server `-L celestia`.
+Read the switch from the tree the CLI runs. The installer's `bin/celestia` reads its own installed
+`runtime/<sha>/config/factory.toml`, so a switch changed in the product config reaches `start` only when
+the CLI runs from the deployed tree.
+
+**Host / environment**: a product repo with a valid `factory.toml` and the switch on, iTerm2 installed;
+the Factory's private tmux server `-L celestia`.
 
 ## Preconditions
 
@@ -50,3 +55,10 @@ osascript -e 'tell application "iTerm2" to close window 1' 2>/dev/null || true
 rm -f "$RUN_DIR/evidence/tc-0903.out" "$RUN_DIR/evidence/tc-0903.err" \
       "$RUN_DIR/evidence/tc-0903.exit" "$RUN_DIR/evidence/tc-0903-clients.txt"
 ```
+
+## Observed (2026-11-03, `tests/uat/run/2026-11-03-02`)
+
+PASS. The deployed `factory.toml` carried `open_iterm_on_start = true` (count `1`). The one-line summary
+read `Started on … Agents running: Nahida, Zhongli, Domain Keeper, Neuvillette, Asmoday. Warning: … No
+health problem. Opened the Factory view in iTerm2 (one tab per Agent).` The exit code was `0`, `tmux
+list-clients` printed `1`, window 1 held `6` tabs, and both runner logs held `0` `osascript` lines.

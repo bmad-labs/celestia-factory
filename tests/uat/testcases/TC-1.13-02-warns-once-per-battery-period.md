@@ -4,12 +4,13 @@ Proves Story 1.13 acceptance criterion 2 on a real runner: while the Mac draws f
 loop records one `battery` health problem, which `celestia status` prints as a warning to the User;
 further loops keep that one problem, and AC power closes it, so the next period warns again.
 
-**Status**: BLOCKED. The agent cannot put the Mac on battery power: unplugging it is the User's own
-action, and nothing in the Factory fakes the power source on a real runner. The User runs this case on
-battery power, or on a Mac whose cable can be removed during the run.
+**Status**: BLOCKED (2026-11-03). The macOS 15 VM has no battery: `pmset -g batt` reads
+`Now drawing from 'AC Power'` and `hw.model` is `VirtualMac2,1`. Nothing in the Factory fakes the power
+source on a real runner, so no battery period can start. Run this case on a Mac that runs on battery, or
+on one whose cable can be removed during the run.
 
-**Host / environment**: the User's own Mac, running the real runner against a scratch Factory home. No
-GitHub access, no keychain, no product repo, no Agent session.
+**Host / environment**: a Mac, running the real runner against a scratch Factory home. No GitHub access,
+no keychain, no product repo, no Agent session.
 
 ## Preconditions
 

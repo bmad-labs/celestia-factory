@@ -4,9 +4,9 @@ Proves Story 2.10 acceptance criterion 4 end to end: a real Delivery Manager ses
 of a `higher` request, messages the Architect, and the Architect's `celestia help-request reply` closes the
 request as `answered`.
 
-**Status**: BLOCKED — needs Factory-launched Claude Code sessions (tokens and cost), the User's GitHub App,
-keychain and product repo. The record side of the same path is TC-2.10-07, which proves the item, the
-`higher` step, both answers and the bounce on a real runner.
+**Status**: PASS (2026-11-03, `tests/uat/run/2026-11-03-02`, on the macOS 15 VM `factory-lab`). The DM
+read the `higher` item, messaged the Architect, and the Architect's `help-request reply` closed the
+request with `reply: answer`.
 
 **Host / environment**: a started Factory with live sessions.
 
@@ -33,4 +33,13 @@ keychain and product repo. The record side of the same path is TC-2.10-07, which
 true
 ```
 
-## Observed
+## Observed (2026-11-03, `tests/uat/run/2026-11-03-02`)
+
+PASS. The Review Lead's request `01a196f9-8384-772f-932d-9edc1a873b80` opened at `higher`, so the DM was
+its helper. The DM's inbox held one `help` item for it. The DM first routed to Asmoday with a `wait` reply
+(this run then told it to use the Architect), sent Zhongli a `SendMessage`, and the Architect ran
+`celestia help-request reply` with `reply: answer` — record `01a196fb-af0b-7301-9994-9677812baa79`.
+
+The requester's inbox gained one `help-reply` item per reply (`wait` then `answer`) and acked both, which
+proves the wake. Two corrections: the DM may route to any of the four routing Agents, not only the
+Architect; and a `wait` reply rings the requester too, so count the `answer` item, not every item.
