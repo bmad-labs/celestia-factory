@@ -1,6 +1,6 @@
-2026-11-01 15:15:19,105 INFO celestia.runner: spool kept until /Users/tannt/.celestia/bmad-labs-celestia-factory-test-nokey/gate/state exists
-2026-11-01 15:15:19,105 INFO celestia.runner: runner for bmad-labs/bmad-labs-celestia-factory-test-nokey serving /Users/tannt/.celestia/bmad-labs-celestia-factory-test-nokey/registry/runner.sock
-2026-11-01 15:15:22,932 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
-2026-11-01 15:15:22,947 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /private/tmp/cf-setup/repo/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
-2026-11-01 15:15:28,962 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
-2026-11-01 15:15:28,978 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /private/tmp/cf-setup/repo/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-11-01 15:33:00,988 INFO celestia.runner: spool kept until /Users/tannt/.celestia/bmad-labs-celestia-factory-test-nokey/gate/state exists
+2026-11-01 15:33:00,988 INFO celestia.runner: runner for bmad-labs/celestia-factory-test-nokey serving /Users/tannt/.celestia/bmad-labs-celestia-factory-test-nokey/registry/runner.sock
+2026-11-01 15:33:01,251 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-01 15:33:01,265 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /private/tmp/cf-setup/repo/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-11-01 15:33:01,439 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-01 15:33:01,451 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /private/tmp/cf-setup/repo/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
