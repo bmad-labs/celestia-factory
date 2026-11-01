@@ -1,5 +1,36 @@
 # Leader Templates
 
+Name the skills; never paste or paraphrase their steps. The subagent loads each skill and follows it. If the brief and the skill disagree, the skill wins.
+
+## Test level confirmation
+
+Show this at Activate and again in each Story plan. Mark every level.
+
+```text
+                    /\
+                   /  \          UAT          <RUN|BLOCKED|SKIP>
+                  /    \         real app, VM, human
+                 /______\
+                /        \       E2E          <RUN|BLOCKED|SKIP>
+               /          \      CLI, socket, process
+              /____________\
+             /              \    Integration  <RUN|BLOCKED|SKIP>
+            /                \   repository, adapter, real DB
+           /__________________\
+          /                    \ Unit         <RUN|BLOCKED|SKIP>
+         /                      \ rules, use cases, fixtures
+        /________________________\
+```
+
+| Level | Covers | Does not cover |
+| --- | --- | --- |
+| Unit | Rules, use cases, edge inputs | Wiring, storage, process behavior |
+| Integration | Repository, adapter, contract, real storage | User-visible flow |
+| E2E | CLI, socket, process, scratch repo | Real GUI, human judgment |
+| UAT | Acceptance criteria as a user sees them | Internal edge cases already covered below |
+
+Every AC names the lowest level that proves it. Each mark carries its exact command, or the missing harness that blocks it.
+
 ## Subagent brief
 
 Give every subagent this brief. Replace the brackets. One Story per brief.
@@ -27,21 +58,15 @@ Goal:
 <one paragraph: the user-visible outcome>
 
 Rules:
-- Load the listed skills before reading code.
+- Load the listed skills before reading code. Follow them; this brief does not summarize them.
 - Read the context, the Story, and the cited references before coding.
-- Run `bmad-build`'s sequence: clarify and route, plan, implement, AC check, review.
-- If the design has intent gaps, irreversible actions or a broad footprint, return the written plan and wait for approval before implementing.
+- Let `bmad-build` write the Story file. Do not hand-write a spec for a planned Story; use `bmad-spec` only for an unplanned requirement.
 - Follow <AGENTS.md> and the design package.
 - Work only in <worktree or path>. Do not touch files owned by another Story.
 - Do not edit intent, PRD, spine, or designs. If the design is wrong, stop and
   report the mismatch with file:line evidence.
 - Do not commit, merge, or push.
 - Tests: <unit / integration / e2e / UAT level>.
-
-Review:
-- Run Blind Hunter, Edge Cases Hunter and Verification Gap Finder.
-- Fix findings that belong to this Story.
-- Put unrelated findings in `deferred_work.md` with a reason.
 
 Deliver:
 - Code and tests for every acceptance criterion.
@@ -54,16 +79,20 @@ Deliver:
 ## Planner brief
 
 ```markdown
-You are planning Story <id> from <epics.md path>. Do not write product code.
+You are planning Epic <n> from <epics.md path>. Do not write product code and do
+not write Story files for planned Stories.
 
-Read: <intent>, <PRD>, <spine>, <designs/README.md>, <epic context>.
-Use: bmad-create-epics-and-stories for the Epic and Story list, bmad-spec for the
-Story spec, bmad-sprint-planning for order and status.
+Read: <intent>, <PRD>, <spine>, <designs/README.md>.
+Read: <intent>, <PRD>, <spine>, <designs/README.md>.
+Load and follow: bmad-create-epics-and-stories, bmad-sprint-planning.
+Do not rely on a summary of either skill.
 
 Deliver:
 - Epic context: files, contracts, gates, deferred work, Story order.
-- Story spec: files, tasks, tests, AC-to-test map, open questions.
-- Deferred items this Story unlocks, with their ids.
+- Per planned Story: scope and dependencies, not a spec file.
+- An unplanned requirement that needs bmad-spec, if one exists.
+- Test plan: each AC mapped to a pyramid level, with command and any blocked harness.
+- Deferred items this Epic unlocks, with their ids.
 - Risks: intent gaps, irreversible actions, footprint.
 
 Return the plan for approval. Do not implement.
@@ -73,17 +102,19 @@ Return the plan for approval. Do not implement.
 
 ```markdown
 You are the verifier for Story <id>. Do not edit product code.
+Load `manual-testing` when the Story has UAT cases.
 
-Run, in order:
-1. Format and lint gates.
-2. The full test suite on the Story branch.
-3. Falsification: remove one guard and one test; confirm red; restore.
-4. AC audit: each AC maps to a named test at file:line.
-5. UAT: run the cases; capture the observed output.
+Run the project gates for this Story:
+- Format: <command>
+- Lint: <command>
+- Tests: <command>
+- UAT: <command, or the missing harness>
+
+For each gate, run it once, then break it once and confirm it fails.
 
 Return:
 - Command, full output, counts, and the SHA tested.
-- Mutation result: which test went red.
+- Falsification result: what you broke and which test went red.
 - AC map with file:line.
 - UAT: PASS / FAIL / BLOCKED, with missing harness named.
 - Verdict: PASS or FAIL, with reasons.
@@ -174,12 +205,14 @@ One Story per builder. `bmad-build-auto` is one Story per run and never orchestr
 
 `bmad-build` is always required. Add every supporting skill the Story needs:
 
+A planned Story uses `bmad-build`, which writes the Story file. `bmad-spec` is only for a requirement that is not in the plan.
+
 | Story needs | Skill |
 | --- | --- |
 | The build workflow | `bmad-build` |
 | Plan or re-slice Stories | `bmad-create-epics-and-stories` |
 | Sequence and status | `bmad-sprint-planning` |
-| Write a Story spec | `bmad-spec` |
+| Write an unplanned requirement spec | `bmad-spec` |
 | Retrospective | `bmad-retrospective` |
 | Correct-course proposal | `bmad-correct-course` |
 | Library, CLI, framework or API docs | `context7-mcp` |

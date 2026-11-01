@@ -20,7 +20,7 @@ BMAD adds planning only when the work needs it:
 | Epic: one outcome, several sessions | Requirements, Stories, one Build per Story, integrate, retrospective. |
 | Project: several epics or 20+ sessions | Shared PRD, UX, architecture; then the epic path per epic. |
 
-If the intent is not well defined, run the planning skills first: `bmad-brainstorming`, `bmad-forge-idea`, `bmad-deep-recon`, `bmad-product-brief`, `bmad-prfaq`, `bmad-prd`, `bmad-ux`, `bmad-architecture`. Then `bmad-create-epics-and-stories` writes the Epic and Story breakdown, and `bmad-spec` writes a Story spec when one is needed.
+If the intent is not well defined, run the planning skills first: `bmad-brainstorming`, `bmad-forge-idea`, `bmad-deep-recon`, `bmad-product-brief`, `bmad-prfaq`, `bmad-prd`, `bmad-ux`, `bmad-architecture`. Then `bmad-create-epics-and-stories` writes the Epic and Story breakdown, and `bmad-spec` writes a spec for a requirement that is not in the plan.
 
 Do not invent Stories yourself when `epics.md` already lists them. The leader executes the plan; `bmad-correct-course` replans when the plan is wrong.
 
@@ -36,7 +36,7 @@ Scan before planning:
 | Build plan | `epics.md` Story list, AC citing `FR-n` / `AD-n` |
 | Deferred work | `deferred_work.md` items and what each one waits on |
 | Gates | exact format, lint, test, installer commands |
-| Test harness | highest runnable level: unit, integration, e2e, UAT |
+| Test harness | highest runnable level and the blocked ones with their missing harness |
 | Subagents | dispatch works; worktrees or file isolation |
 | Git | branch, dirty tree, remote, approval policy |
 | Environment | credentials, VM/GUI, budget |
@@ -44,6 +44,35 @@ Scan before planning:
 Report `Ready` / `Missing` / `Blocked`.
 
 Ask for exactly three things if the user did not say: **scope**, **document location**, **test level**.
+
+Then show the testing pyramid for this project and mark each level `RUN`, `BLOCKED` or `SKIP`:
+
+```
+                    /\
+                   /  \          UAT
+                  /    \         real app, VM, human
+                 /______\
+                /        \       E2E
+               /          \      CLI, socket, process
+              /____________\
+             /              \    Integration
+            /                \   repository, adapter, real DB
+           /__________________\
+          /                    \ Unit
+         /                      \ rules, use cases, fixtures
+        /________________________\
+```
+
+| Level | Test kind | Typical harness |
+| --- | --- | --- |
+| Unit | Pure rules, use cases, table fixtures | `pytest`, `node --test`; no outside call |
+| Integration | Repository, adapter, contract, wiring | Real SQLite or temp file, fake outside APIs |
+| E2E | CLI, socket, process lifecycle | Scratch repo, real runner, fake credentials |
+| UAT | User-visible acceptance criteria | Real app, GUI, VM or human action |
+
+State which levels run, which test kinds each covers, and the exact command for each. A blocked level names the missing harness. Confirm the marked pyramid with the user before the first build.
+
+Run the highest level the harness supports. A higher level never replaces a lower one: UAT does not excuse missing unit tests.
 
 Then confirm the autonomy contract once:
 
@@ -57,9 +86,10 @@ Without that agreement, fall back to the repo policy: ask before each commit or 
 
 No build starts before a plan is approved.
 
-1. Dispatch the planner subagent: compile the epic context, map the Stories in dependency order, write the Story specs.
-2. The leader approves the plan, checks deferred work, and answers or queues open questions.
-3. Only then dispatch a builder, one Story at a time.
+1. Dispatch the planner subagent: compile the epic context and map the Stories in dependency order. It does not write Story files.
+2. If a requirement is not in the plan, dispatch a `bmad-spec` subagent first.
+3. The leader approves the plan, checks deferred work, and answers or queues open questions.
+4. Then dispatch `bmad-build`, one planned Story at a time. It writes the Story file, builds and verifies.
 
 Planning is delegated; approval is not.
 
@@ -71,21 +101,44 @@ Index the rest by heading and path. Deep-read only the current Story's AC, its `
 
 Precedence: spine over PRD; `designs/README.md` over a design subfolder; an installed tool over a doc about it.
 
+## Skill routing
+
+Every subagent must load the BMAD skill that covers its job. Name the skill in the brief; never paste or paraphrase its steps. The subagent loads it and follows it. If the brief and the skill disagree, the skill wins.
+
+If a skill exists, use it; never hand-write an artifact a skill owns.
+
+| Work | Skill | Produces |
+| --- | --- | --- |
+| Planned Story from `epics.md` | `bmad-build` | Story file, plan, code, tests, review |
+| Requirement not in the plan | `bmad-spec` first, then `bmad-build` | Spec, then the build |
+| Epic and Story breakdown | `bmad-create-epics-and-stories` | Epics and Stories |
+| Order and status | `bmad-sprint-planning` | Sprint status |
+| UAT cases | `manual-testing` | Test plan and cases |
+| Generated e2e tests | `bmad-qa-generate-e2e-tests` | Automated tests |
+| Independent review | `bmad-code-review` | Findings |
+| Research | `bmad-deep-recon` | Cited findings |
+| Epic close | `bmad-retrospective` | Retro and actions |
+| Planning-document change | `bmad-correct-course` | Proposal |
+| Library, CLI or API docs | `context7-mcp` | Usage answers |
+| Two failed fixes, cause unknown | `ultrathink-protocol` | Root cause |
+
+A planned Story does not get a hand-written spec. `bmad-build` writes the Story file, then builds and verifies it. An unplanned requirement gets a `bmad-spec` file first; `bmad-build` consumes it.
+
 ## Roles
 
 **Leader:** size the work, approve each plan, decide, read the verification evidence, triage review, commit, merge, report.
 
-**Planner subagent:** fresh context; compiles the epic context, writes the Story specs and plan; uses `bmad-create-epics-and-stories` for the Epic and Story breakdown, `bmad-spec` for the Story spec, and `bmad-sprint-planning` for order and status. Never implements.
+**Planner subagent:** fresh context; loads `bmad-create-epics-and-stories` and `bmad-sprint-planning` and follows them. Compiles the epic context and Story order. It does not write Story files.
 
-**Builder subagent:** fresh context; runs `bmad-build` for exactly one Story; returns the plan before coding when the design is flagged; implements; runs the three review lenses; reports.
+**Builder subagent:** fresh context; loads `bmad-build` and follows it for exactly one planned Story. `bmad-build` writes the Story file, plans, implements and verifies.
 
-**Verifier subagent:** independent of the builder; runs the format, lint, test and UAT checks; falsifies the gate; audits the AC-to-test map; returns pasted output with counts. It does not edit product code.
+**Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. It does not edit product code.
 
-**Research subagent:** uses `bmad-deep-recon` for a decision the evidence cannot settle. Returns cited findings.
+**Research subagent:** loads `bmad-deep-recon` for a decision the evidence cannot settle. Returns cited findings.
 
-**Retrospective subagent:** runs `bmad-retrospective` over the plans and evidence at epic close. Returns sourced findings and action items.
+**Retrospective subagent:** loads `bmad-retrospective` at epic close. Returns sourced findings and action items.
 
-**Correct-course subagent:** drafts a `bmad-correct-course` proposal with evidence. The leader decides; the user approves any planning-document change.
+**Correct-course subagent:** loads `bmad-correct-course` and drafts the proposal with evidence. The leader decides; the user approves any planning-document change.
 
 **`bmad-build-auto`:** one Story per run, unattended. It does not choose the next Story and does not own the backlog. Dispatch one per Story, or use it only after the patterns are stable.
 
@@ -97,32 +150,17 @@ The leader may do a trivial edit. Anything that needs a plan is delegated.
 
 **Context budget:** compile one epic context document, verify it is newer than the planning artifacts, and give each subagent only that document, its Story and cited references. Ask for compact reports.
 
-## One build, end to end
+## Build checkpoints
 
-`bmad-build` runs this sequence. The leader owns the approval and the loop-backs:
+`bmad-build` owns its sequence, its plan gate and its review lenses. Read that skill for them; this playbook does not restate them.
 
-```
-clarify and route -> plan -> approved plan -> implement -> fits AC?
-  -> review -> present -> result
-```
+The leader handles only the checkpoints:
 
-- **Design clean** on intent gaps, irreversible actions and footprint: light path. Approve and let it implement.
-- **Design flagged**: require the written plan, answer each open question, then approve.
-- **`intent_gap`**: answer from the contract, research or the user.
-- **`bad_plan`**: send it back to plan; do not patch the diff.
-- **`patch`**: builder fixes the finding.
-- **`reject`**: void the work and start over.
-- **`defer`**: record it in `deferred_work.md`; never drop it silently.
-
-Review uses three independent lenses:
-
-| Lens | Question |
-| --- | --- |
-| Blind Hunter | Find any 10 things to fix. |
-| Edge Cases Hunter | Which corner cases are forgotten? |
-| Verification Gap Finder | Is this covered by tests? |
-
-Fix findings that belong to this Story. Defer pre-existing or unrelated issues with a reason. If the plan was wrong, go back a layer; do not patch symptoms.
+- approve the plan when `bmad-build` asks;
+- answer an intent gap through the decision ladder;
+- send a bad plan back to plan; do not patch the diff;
+- triage findings: fix in this Story, defer with a reason, or void the work;
+- accept a deferral into `deferred_work.md`; never drop it silently.
 
 The builder must not commit. The leader commits and merges after gates, AC check and review, under the Activate contract.
 
@@ -148,17 +186,17 @@ Never hand-edit the PRD, spine or designs. Never delete a requirement to unblock
 
 Per Story:
 
-1. **Plan approved** — written by the planner subagent: files, tasks, tests, AC mapping, open questions answered. Before approving, read the deferred-work file. Include every item this Story unlocks; keep the rest deferred with a one-line reason.
+1. **Plan approved** — for a planned Story, the plan `bmad-build` writes; for an unplanned requirement, the `bmad-spec` file first. It names files, tasks, tests, AC mapping and open questions answered. Before approving, read the deferred-work file. Include every item this Story unlocks; keep the rest deferred with a one-line reason.
 2. **Build complete** — one subagent, one Story, no shared tree.
 3. **Gates run by the verifier subagent** — a fresh context, never the builder. It pastes counts, not exit codes, and falsifies: remove a guard or delete the tests and confirm red.
 4. **AC check by the verifier** — every criterion maps to a named test. The leader reads the mapping and spot-checks one row.
-5. **Review triaged** — the three lenses ran as an independent pass: by `bmad-build`'s reviewers, or by the leader when the builder cannot spawn them. Findings fixed or deferred with a reason. If no independent pass is possible, label it `review unavailable`.
+5. **Review triaged** — the review `bmad-build` defines ran as an independent pass: by its reviewers, or by the leader when the builder cannot spawn them. Findings fixed or deferred with a reason. If no independent pass is possible, label it `review unavailable`.
 6. **UAT run by the verifier** — cases from the AC and design, `PASS` / `FAIL` / `BLOCKED` with the missing harness named. The product's own report is not the observation; the verifier's captured output is.
 7. **Commit** — after gates, AC check and review pass, commit and merge the Story branch under the Activate contract. Conventional Commits; no attribution trailer; no push unasked. Then start the next Story without asking.
 
 ## Epic rhythm
 
-1. The planner subagent compiles or refreshes the epic context and the Story specs; the leader approves them.
+1. The planner subagent compiles or refreshes the epic context and Story order; the leader approves them.
 2. Build Stories in dependency order, one at a time. After each verified Story, commit, merge and continue without asking.
 3. Verify the Stories together, not only one by one.
 4. The retrospective subagent runs `bmad-retrospective` from the plans and evidence; the leader reviews its findings.
