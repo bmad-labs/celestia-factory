@@ -145,7 +145,7 @@ action_items:
     status: done
   - id: RETRO-1-06
     summary: Keep an independent review pass on wake, stop, deploy and restart Stories
-    status: open
+    status: done
   - id: RETRO-1-07
     summary: celestia start restarts a runner built from an older runtime SHA
     status: done
@@ -166,7 +166,7 @@ action_items:
     status: done
   - id: RETRO-2-05
     summary: Independent review for wake, stop, deploy and restart Stories; tests/e2e
-    status: open
+    status: done
   - id: RETRO-2-06
     summary: Run the 22 BLOCKED UAT cases and write the missing run summaries
     status: open

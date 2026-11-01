@@ -1,7 +1,8 @@
 # Sprint Change Proposal — close the Epic 1–2 registers
 
 - Date: 2026-11-03
-- Status: Proposed by the leader after Epic 2 closed; awaits the User's approval of the batch to run
+- Status: Approved by the User on 2026-11-03 (batch A and B1/B2). Batch A is executed; the review it asked
+  for found one critical and three real defects, all fixed in `5452548`; batch B runs on the real test repo
 - Trigger: the closing report of the Epic 1–2 run; the User asked to summarise the blocked UAT cases,
   the retrospective actions and the deferred work, then fix what can be fixed now
 - Mode: Batch
