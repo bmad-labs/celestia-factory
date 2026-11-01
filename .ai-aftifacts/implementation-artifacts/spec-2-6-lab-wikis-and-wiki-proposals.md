@@ -2,7 +2,7 @@
 title: 'Story 2.6: Lab Wikis and Wiki Proposals'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 baseline_revision: '0e782789fb28b965a350da4e48482aece77e4dd5'

@@ -2,7 +2,7 @@
 title: 'Story 2.4: Handover Notes'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 baseline_commit: '4ce7e1439c5be88705d601d2ddc767e3d5793409'

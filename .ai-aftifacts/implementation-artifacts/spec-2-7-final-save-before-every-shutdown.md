@@ -2,7 +2,7 @@
 title: 'Story 2.7: Final save before every shutdown'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 baseline_revision: 'e8f4f1fa45253d9110c211a011ef756034f0f237'

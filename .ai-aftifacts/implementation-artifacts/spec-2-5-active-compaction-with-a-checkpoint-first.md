@@ -2,7 +2,7 @@
 title: 'Story 2.5: Active compaction with a checkpoint first'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 context:

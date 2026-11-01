@@ -2,7 +2,7 @@
 title: 'Story 2.11: Agents write to GitHub through the runner'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 context:

@@ -2,7 +2,7 @@
 title: 'Story 2.1: Each Role sees only its own commands'
 type: 'feature'
 created: '2026-11-01'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 baseline_commit: '56fced179e0eef0ccfa2962d9047332595ecc318'
