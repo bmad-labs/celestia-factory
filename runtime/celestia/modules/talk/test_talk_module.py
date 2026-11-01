@@ -1,26 +1,45 @@
 from celestia.modules.talk.talk_controller import TalkController
 from celestia.modules.talk.talk_module import rpc_methods
+from celestia.modules.talk.usecases.add_channel_member_usecase import AddChannelMemberUseCase
+from celestia.modules.talk.usecases.create_channel_usecase import CreateChannelUseCase
 from celestia.modules.talk.usecases.fakes import FakeRecords
+from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
+from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
 
 
-def test_should_hold_the_inbox_method_when_the_module_is_read():
+def _controller(records=None):
+    records = records or FakeRecords()
+    return TalkController(
+        CreateChannelUseCase(records),
+        AddChannelMemberUseCase(records),
+        PostToChannelUseCase(records, CommandBus()),
+        ReadInboxUseCase(records),
+    )
+
+
+def test_should_hold_the_four_channel_and_inbox_methods_when_the_module_is_read():
     # Arrange
-    target = TalkController(ReadInboxUseCase(FakeRecords()))
+    target = _controller()
 
     # Act
     methods = rpc_methods(target)
 
     # Assert
-    assert list(methods) == ["agent.inbox"]
+    assert list(methods) == [
+        "agent.channel.create",
+        "agent.channel.add-member",
+        "agent.channel.post",
+        "agent.inbox",
+    ]
 
 
-def test_should_answer_the_empty_inbox_when_the_method_runs():
+def test_should_answer_the_empty_inbox_when_the_inbox_method_runs():
     # Arrange
-    controller = TalkController(ReadInboxUseCase(FakeRecords()))
-    [run] = rpc_methods(controller).values()
+    controller = _controller()
+    run = rpc_methods(controller)["agent.inbox"]
     caller = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 
     # Act

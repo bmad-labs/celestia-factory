@@ -28,12 +28,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -63,7 +63,7 @@
           "kind": "diary.decision",
           "request_id": "delivery-manager:diary:0042",
           "text": "Re-dispatch Story 1-2 with the lock counter in the session store.",
-          "reason": "Review finding 2 cites architecture §4.3: no new table for session data.",
+          "reason": "Review finding 2 cites architecture \u00a74.3: no new table for session data.",
           "story_id": "1-2",
           "refs": [
             "https://github.com/tannt/shop/pull/42#discussion_r1001"
@@ -75,12 +75,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -120,12 +120,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -144,7 +144,7 @@
     "module": "memory",
     "when": "The Agent added a lasting note to its Agent Memory.",
     "readers": "The owner, at every session start (Boot read order, AD-1).",
-    "requirements": "FR-36, PRD §3 Agent Memory",
+    "requirements": "FR-36, PRD \u00a73 Agent Memory",
     "examples": [
       {
         "title": "Review Lead memory",
@@ -166,12 +166,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -209,12 +209,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -278,12 +278,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -330,12 +330,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -376,12 +376,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -435,12 +435,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -479,12 +479,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -510,14 +510,13 @@
         "message": {
           "id": "0199a6f0-000d-7000-8000-00000000000d",
           "time": "2026-11-02T09:00:00Z",
-          "agent": "delivery-manager",
+          "agent": "lab-1-dev",
           "kind": "channel.created",
-          "request_id": "delivery-manager:channel:lab-1-general",
+          "request_id": "lab-1-dev:channel:lab-1-general",
           "channel": "lab-1-general",
-          "owner": "delivery-manager",
+          "owner": "lab-1-dev",
           "visibility": "private",
           "members": [
-            "delivery-manager",
             "lab-1-dev",
             "lab-1-validator"
           ]
@@ -528,12 +527,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -571,12 +570,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -640,12 +639,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -682,7 +681,7 @@
           "blocked": "The e2e test for the lock message cannot log in.",
           "tried": "Seed users from fixtures/users.json; all get 401.",
           "looked": [
-            "architecture §5 test data: no seed user named",
+            "architecture \u00a75 test data: no seed user named",
             "Lab Wiki: no page on test users"
           ],
           "options": [
@@ -708,7 +707,7 @@
           "blocked": "The e2e test for the lock message cannot log in.",
           "tried": "Seed users from fixtures/users.json; all get 401.",
           "looked": [
-            "architecture §5 test data: no seed user named",
+            "architecture \u00a75 test data: no seed user named",
             "Lab Wiki: no page on test users"
           ],
           "options": [
@@ -724,12 +723,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -787,12 +786,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -836,12 +835,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -891,12 +890,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -934,12 +933,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -978,12 +977,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1026,12 +1025,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1090,12 +1089,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1160,12 +1159,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1237,12 +1236,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1283,12 +1282,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1343,12 +1342,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1402,12 +1401,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1454,12 +1453,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1502,12 +1501,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1555,7 +1554,7 @@
               "path": "src/auth/lock.py",
               "line": 7,
               "severity": "should-fix",
-              "cites": "architecture §4.3",
+              "cites": "architecture \u00a74.3",
               "text": "Keep the counter in the session store, not a new table."
             }
           ]
@@ -1566,12 +1565,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1634,12 +1633,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1684,12 +1683,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1729,12 +1728,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1777,12 +1776,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1825,12 +1824,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1876,12 +1875,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1920,12 +1919,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -1969,12 +1968,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -2015,12 +2014,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",
@@ -2059,12 +2058,12 @@
       [
         "Reader gets an unknown `kind` or field",
         "Ignore it",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with the same fields",
         "Return the first record; write nothing",
-        "—"
+        "\u2014"
       ],
       [
         "Writer repeats a `request_id` with different fields",

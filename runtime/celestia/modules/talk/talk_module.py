@@ -7,4 +7,9 @@ from celestia.utils.response import Response
 
 
 def rpc_methods(controller: TalkController) -> dict[str, Callable[[Caller, dict[str, Any]], Response]]:
-    return {"agent.inbox": controller.agent_inbox}
+    return {
+        "agent.channel.create": controller.agent_channel_create,
+        "agent.channel.add-member": controller.agent_channel_add_member,
+        "agent.channel.post": controller.agent_channel_post,
+        "agent.inbox": controller.agent_inbox,
+    }

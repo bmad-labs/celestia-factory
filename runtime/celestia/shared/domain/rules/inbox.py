@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.rules.record_files import agent_dir
 
 ITEM = "inbox.item"
 ACKED = "inbox.acked"
@@ -10,8 +11,8 @@ RUNNER = "runner"
 
 
 def inbox_log(agent_id: str) -> str:
-    """`<agent-dir>/inbox.jsonl`: one Agent's items and acks (02-factory-records `inbox.item`)."""
-    return f"agents/{agent_id}/inbox.jsonl"
+    """`<agent-dir>/inbox.jsonl`: one Agent's items and acks (02-factory-records `inbox.item`, D25)."""
+    return f"{agent_dir(agent_id)}/inbox.jsonl"
 
 
 def notice(agent_id: str, request_id: str, ref: str, summary: str, now: datetime) -> Record:

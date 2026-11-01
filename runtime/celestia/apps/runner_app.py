@@ -82,7 +82,15 @@ from celestia.modules.sessions.usecases.register_session_start_usecase import (
 from celestia.modules.sessions.usecases.relaunch import RelaunchSession
 from celestia.modules.sessions.usecases.restart_on_signal_usecase import RestartOnSignalUseCase
 from celestia.modules.talk import talk_module
+from celestia.modules.talk.commands import COMMAND_HANDLERS as TALK_COMMAND_HANDLERS
+from celestia.modules.talk.commands.handlers.ensure_general_channel_handler import (
+    EnsureGeneralChannelHandler,
+)
 from celestia.modules.talk.talk_controller import TalkController
+from celestia.modules.talk.usecases.add_channel_member_usecase import AddChannelMemberUseCase
+from celestia.modules.talk.usecases.create_channel_usecase import CreateChannelUseCase
+from celestia.modules.talk.usecases.ensure_general_channel_usecase import EnsureGeneralChannelUseCase
+from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
 from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
@@ -400,7 +408,12 @@ def build_runner(
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     observing = _observing_controller(home, journal)
-    talk = TalkController(ReadInboxUseCase(records))
+    talk = TalkController(
+        CreateChannelUseCase(records),
+        AddChannelMemberUseCase(records),
+        PostToChannelUseCase(records, bus),
+        ReadInboxUseCase(records),
+    )
     memory = MemoryController(
         AddDiaryEntryUseCase(records),
         AddMemoryUseCase(records),
@@ -467,7 +480,12 @@ def _command_handlers(
     resume: ResumeFactoryUseCase,
     runtime: FileRuntimeRepository,
 ) -> list[
-    SyncStagingHandler | LaunchSessionHandler | WakeAgentHandler | PauseFactoryHandler | ResumeFactoryHandler
+    SyncStagingHandler
+    | LaunchSessionHandler
+    | WakeAgentHandler
+    | PauseFactoryHandler
+    | ResumeFactoryHandler
+    | EnsureGeneralChannelHandler
 ]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     built = {
@@ -485,11 +503,13 @@ def _command_handlers(
         ),
         PauseFactoryHandler: PauseFactoryHandler(pause),
         ResumeFactoryHandler: ResumeFactoryHandler(resume),
+        EnsureGeneralChannelHandler: EnsureGeneralChannelHandler(EnsureGeneralChannelUseCase(records)),
     }
     return [
         built[handler]
         for handler in [
             *DELIVERY_COMMAND_HANDLERS,
+            *TALK_COMMAND_HANDLERS,
             *SESSIONS_COMMAND_HANDLERS,
             *CONTROL_COMMAND_HANDLERS,
         ]

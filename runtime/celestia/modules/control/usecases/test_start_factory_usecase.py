@@ -24,6 +24,7 @@ from celestia.modules.delivery.commands.sync_staging_command import SyncStagingC
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.usecases.fakes import FakeStops
+from celestia.modules.talk.commands.ensure_general_channel_command import EnsureGeneralChannelCommand
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
@@ -124,7 +125,11 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
         f"Started on {BLUEPRINT}. Agents running: po, architect, delivery-manager, review-lead, "
         "operations-director. No health problem."
     )
-    assert mock_bus.commands == [SyncStagingCommand(), *[_launch(role) for role in ROLES]]
+    assert mock_bus.commands == [
+        SyncStagingCommand(),
+        EnsureGeneralChannelCommand(),
+        *[_launch(role) for role in ROLES],
+    ]
     assert mock_git.calls == [
         ("clone_local", HOME.gate, WORK, URL),
         ("fetch", WORK, "token1"),
@@ -294,6 +299,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
     handler = SyncStagingHandler(git, app_token, str(origin), home / "gate")
     bus.register(handler.command_type, handler.execute)
     bus.register(LaunchSessionCommand, lambda command: command.agent_id)
+    bus.register(EnsureGeneralChannelCommand, lambda command: None)
     return StartFactoryUseCase(
         FileBlueprintRepository(),
         FakeConfig(config),
@@ -410,6 +416,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
     # Assert
     assert mock_bus.commands == [
         SyncStagingCommand(),
+        EnsureGeneralChannelCommand(),
         _launch("architect", resume_session_id="s-architect"),
         _launch("review-lead"),
         _launch("operations-director"),
@@ -428,6 +435,7 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
     mock_bus.failures += [
         None,
         None,
+        None,
         FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Zhongli"),
     ]
     target = _target(config, bus=mock_bus)
@@ -440,14 +448,19 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
         ErrorCode.NAME_TAKEN,
         "Another live session is named Zhongli. Agents running: po",
     )
-    assert mock_bus.commands == [SyncStagingCommand(), _launch("po"), _launch("architect")]
+    assert mock_bus.commands == [
+        SyncStagingCommand(),
+        EnsureGeneralChannelCommand(),
+        _launch("po"),
+        _launch("architect"),
+    ]
 
 
 def test_should_pass_the_refusal_on_unchanged_when_the_first_launch_is_refused(config):
     # Arrange
     mock_bus = FakeBus()
     taken = FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Nahida")
-    mock_bus.failures += [None, taken]
+    mock_bus.failures += [None, None, taken]
     target = _target(config, bus=mock_bus)
 
     # Act

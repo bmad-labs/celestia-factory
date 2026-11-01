@@ -38,7 +38,7 @@ In the order the handler checks them.
 | invalid | CF101 | `INPUT_INVALID` | Input does not match the schema |
 | invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
 | invalid | CF102 | `RECORD_UNKNOWN` | No such Channel |
-| refused | CF205 | `NOT_CHANNEL_MEMBER` | Private Channel and you are not its owner |
+| refused | CF201 | `ROLE_NOT_ALLOWED` | Only the owner may add another Agent; anyone may join a public Channel |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |
 
 ## Examples

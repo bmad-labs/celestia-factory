@@ -3,11 +3,10 @@
 Proves the whole wake path on a real Claude Code session: an idle Agent with an unacked item goes `busy`
 after one rung, and the item ends up acked.
 
-**Status**: BLOCKED. Two things are missing, and neither belongs to the agent:
-1. A Factory-launched session needs the User's GitHub App, Projects board and blueprint (AGENTS.md).
-2. Nothing exposed to the User writes an `inbox.item` yet. The runner has `PostInboxItemUseCase`, but its
-   first caller is Story 1.14's pause notice; Epic 2 adds `celestia channel post`. Until then the item is
-   seeded with the runner stopped.
+**Status**: BLOCKED. A Factory-launched Claude Code session needs the User's GitHub App, Projects board,
+Blueprint and tokens (AGENTS.md), so only the User can run this case. Story 2.8 now gives the wake a
+production writer: `celestia channel post` appends one `inbox.item` per receiver. The `help` item this case
+uses is still seeded by hand with the runner stopped; TC-2.8-05 is the same live check with a Channel item.
 
 **Host / environment**: the User's product repo, the Factory's own tmux server.
 
