@@ -46,6 +46,7 @@ CONTROL = "control.json"
 HANDOVER = "handover"
 # One problem per Agent: the status line and the digest name the session that is stuck.
 PROBLEM = "compaction"
+COMPACT_COMMAND = "/compact"
 
 logger = logging.getLogger(__name__)
 
@@ -354,6 +355,22 @@ class CompactSessionUseCase:
         except FactoryError as error:
             logger.warning("%s: the inbox socket refused the line: %s", entry.agent_id, error.message)
 
+    def _type_compact(self, entry: Session, text: str) -> None:
+        """Type `/compact`, Tab (the command menu), the note, Enter.
+
+        Claude Code needs the Tab: typing the whole line and pressing Enter leaves it in the prompt as a
+        draft, which is exactly what TC-2.5-10 observed.
+        """
+        if text == COMPACT_COMMAND:
+            self._tmux.type_text(entry.window_id, COMPACT_COMMAND)
+            self._tmux.press_enter(entry.window_id)
+            return
+        note = text.removeprefix(COMPACT_COMMAND + " ")
+        self._tmux.type_text(entry.window_id, COMPACT_COMMAND)
+        self._tmux.press_key(entry.window_id, "Tab")
+        self._tmux.type_text(entry.window_id, " " + note)
+        self._tmux.press_enter(entry.window_id)
+
     def _still_a_draft(self, entry: Session, typed_at: datetime, now: datetime) -> bool:
         """Press Enter again when the typed `/compact` line is still sitting in the prompt.
 
@@ -399,7 +416,7 @@ class CompactSessionUseCase:
             )
             if not allowed:
                 return False
-            self._tmux.send_keys(entry.window_id, text)
+            self._type_compact(entry, text)
         except (FactoryError, OSError) as error:
             logger.warning("%s: the keys were not sent: %r", entry.agent_id, error)
             return False

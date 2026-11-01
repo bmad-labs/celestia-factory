@@ -50,6 +50,14 @@ class TmuxApi(Protocol):
         """The pane's last lines as plain text, for the crash report of a window that ended."""
         ...
 
+    def type_text(self, window_id: str, text: str) -> None:
+        """Type `text` literally into the pane, with no Enter."""
+        ...
+
+    def press_key(self, window_id: str, key: str) -> None:
+        """Press one named key, such as `Tab`."""
+        ...
+
     def press_enter(self, window_id: str) -> None:
         """Press Enter alone, for a typed line that is still sitting in the prompt."""
         ...
