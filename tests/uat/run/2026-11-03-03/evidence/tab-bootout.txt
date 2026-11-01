@@ -1,0 +1,5 @@
+Boot-out failed: 3: No such process
+Boot-out failed: 3: No such process
+bootout=3
+Boot-out failed: 3: No such process
+bootout=3

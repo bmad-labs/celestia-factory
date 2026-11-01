@@ -1,0 +1,4 @@
+2026-11-01T13:50:42.999Z 01a19760-7337-77ff-8a53-f6543e6533b2 '## State\nRestored after compaction (wake w-24) from checkpoint 01a1975f-1b17-722f-a9c8-3422db310723. Inbox emp'
+2026-11-01T13:52:03.610Z 01a19761-ae1a-72ea-b63d-c22d656f14cf '## State\nRestored after compaction (wake w-26) from checkpoint 01a19760-7337-77ff-8a53-f6543e6533b2. Inbox emp'
+2026-11-01T14:00:18.529Z 01a19769-3b61-73e6-8663-1ec9057586bd '## State\nBooted from handover 01a19761 (w-27). Inbox held the shutdown notice (control.json); did Diary 01a197'
+2026-11-01T14:05:41.534Z 01a1976e-291e-73eb-ba11-2f4019bae151 '## State\nRestored after compaction (wake w-2) from checkpoint 01a19769-3b61. Inbox empty. Ticket Tree unchange'

@@ -1,0 +1,9 @@
+{
+  "session_id": "a76ad0c9-e495-4751-8b7d-9d4dda17a2bf",
+  "context_pct": 4.2,
+  "phase": "compact-sent",
+  "checkpoint_due": false,
+  "written_at": "2026-11-01T14:05:50Z",
+  "last_checkpoint_id": "01a1976e-291e-73eb-ba11-2f4019bae151",
+  "quiet_baseline_cost_usd": 0.459715
+}

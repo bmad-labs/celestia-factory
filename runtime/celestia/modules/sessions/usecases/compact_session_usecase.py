@@ -36,6 +36,7 @@ from celestia.shared.domain.rules.doorbell import (
     restore_message,
     restore_message_without_checkpoint,
 )
+from celestia.shared.domain.rules.prompt_draft import prompt_has_draft
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.send_keys_gate import may_type_keys
 from celestia.shared.domain.rules.session_message import user_turn_line
@@ -366,10 +367,23 @@ class CompactSessionUseCase:
             self._tmux.press_enter(entry.window_id)
             return
         note = text.removeprefix(COMPACT_COMMAND + " ")
+        self._clear_own_draft(entry)
         self._tmux.type_text(entry.window_id, COMPACT_COMMAND)
         self._tmux.press_key(entry.window_id, "Tab")
         self._tmux.type_text(entry.window_id, " " + note)
         self._tmux.press_enter(entry.window_id)
+
+    def _clear_own_draft(self, entry: Session) -> None:
+        """Clear a `/compact` line a failed submit left behind; never touch the User's own text."""
+        try:
+            prompt = self._tmux.prompt_text(entry.window_id)
+        except FactoryError, OSError:
+            return
+        if COMPACT_COMMAND not in prompt:
+            return
+        if prompt_has_draft(prompt):
+            logger.info("%s: an old focus note was still in the prompt; it is cleared", entry.agent_id)
+            self._tmux.clear_line(entry.window_id)
 
     def _still_a_draft(self, entry: Session, typed_at: datetime, now: datetime) -> bool:
         """Press Enter again when the typed `/compact` line is still sitting in the prompt.
@@ -405,6 +419,9 @@ class CompactSessionUseCase:
         control = self._control()
         if not may_wake(control.paused, []):
             return False
+        # A `/compact` line a failed submit left behind is ours: clear it before the gate reads it, or
+        # the gate would refuse to type for the rest of the session.
+        self._clear_own_draft(entry)
         try:
             allowed = may_type_keys(
                 control,

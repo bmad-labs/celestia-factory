@@ -1,0 +1,12 @@
+[
+ {
+  "key": "dm-recipient",
+  "message": "po messaged \"uds:/tmp/cc-socks/12297.sock\", but no Agent has that display name; the message is not recorded",
+  "since": "2026-11-01T12:00:43.045998+00:00"
+ },
+ {
+  "key": "compaction:po",
+  "message": "po started no compaction within 30 s of the typed focus note",
+  "since": "2026-11-01T14:06:52.453292+00:00"
+ }
+]

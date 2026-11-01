@@ -4,11 +4,11 @@ Proves Story 2.5 end to end on a live Factory session: Claude Code's `/compact` 
 a real compaction, the `PreCompact` hook reports `trigger: manual`, the `SessionStart` report comes with
 source `compact`, and the Agent follows the restore message by reading its checkpoint and recent Diary.
 
-**Status**: FAIL (2026-11-03, `tests/uat/run/2026-11-03-02`, on the macOS 15 VM `factory-lab`). The
-context trigger and the restore half work; step 2 does not. The runner's socket line starts no compaction,
-and its 30 s fallback types the focus note into the prompt without submitting it, so the text stays a
-draft and the runner opens `compaction:po`. A manual `/compact` typed into the tab does compact, and the
-restore message then arrives.
+**Status**: PASS (2026-11-03, `tests/uat/run/2026-11-03-03`, on the macOS 15 VM `factory-lab`), after the
+two submit fixes. The whole step runs on a live session: the context trigger, the checkpoint, a
+`PreCompact` counted as planned, a real compaction, the restore message and the read-back. The command
+still submits only through the Enter retry: the runner types into a prompt that is not empty, so the
+`/compact` → Tab menu never opens. See `## Observed` for both runs.
 
 **Host / environment**: a real Factory home and product repo with live sessions. The point is a real
 `claude` process, its real compaction and its real hooks.
@@ -54,6 +54,34 @@ then stalled:
 
 The typed line is long and wraps over three lines; tmux sends it as one literal paste and the Enter in
 the same call does not submit it. That is the defect this case found.
+
+## Observed again (2026-11-03, `tests/uat/run/2026-11-03-03`, macOS 15 VM)
+
+PASS, with one finding. Two runs, one per submit fix.
+
+**`d954425` (Enter retry, runtime `438ffc5`).** Every round logged exactly two retries before the line
+submitted — 20 `the typed focus note was still a draft; Enter sent again` lines — and then compacted.
+`registry/sessions.json` read `compactions: 3, compactions_unplanned: 0`; the pane gained
+`[factory-wake id=w-22] This session was just compacted. Restore your state:` and the next checkpoint says
+`Restored after compaction (wake w-24) from checkpoint 01a1975f-…`; the meter ended at
+`phase: restore-sent` with a quiet baseline.
+
+**`b1eb0d9` (`/compact` → Tab → note → Enter, runtime `639e41a`).** The sequence is correct: from a clean
+prompt, typing `/compact` opens the command menu, Tab turns the line into
+`/compact  <optional custom summarization instructions>`, and the note lands as its argument. The
+runner's own attempt still needed the retry, because its prompt held a draft: with text already in the
+box the slash menu never opens and Tab is inert. The transcript puts the submit at the retry Enter
+(`14:04:28.870` Enter → `14:04:28.874` user message → `14:04:28.876` the `/compact` command), and the
+session continued from the compacted conversation at `14:04:56`. The restore message then arrived
+(`wake w-2`) and the next checkpoint names the checkpoint it restored from.
+
+Two things to fix next: clear the prompt, or refuse to type into a non-empty one, before the Tab
+sequence; and read the draft from the input line only, because the 2-second check reads the pane
+transcript, which keeps the `/compact` line visible after a compaction, so it reports "still a draft"
+even when the prompt is empty.
+
+The second round of the b1eb0d9 run stalled on the guest's LiteLLM key cap (`429 Budget has been
+exceeded`, meter total `$23.49` against a `$20` cap), not on the submit.
 
 ## Why it was BLOCKED before
 

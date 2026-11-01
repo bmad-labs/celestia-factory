@@ -117,6 +117,9 @@ class TmuxCliApi:
     def press_key(self, window_id: str, key: str) -> None:
         self._checked("send-keys", "-t", window_id, key)
 
+    def clear_line(self, window_id: str) -> None:
+        self._checked("send-keys", "-t", window_id, "C-u")
+
     def press_enter(self, window_id: str) -> None:
         self._checked("send-keys", "-t", window_id, "Enter")
 

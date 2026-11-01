@@ -1,0 +1,22 @@
+  - SendMessage: loaded.
+
+  What's still open
+  - Decisions: the only Decision Record is 01a1972d (create Epic 1). Nothing has
+    been recorded yet for the Glossary or the task file path, so I left
+    architecture.md unchanged. It still puts the task file next to the package.
+  - Inbox: empty.
+  - Contacts: .factory/contacts.json doesn't exist in this worktree. I don't
+    have a contacts list to check against, so I won't message any other Agent
+    until it shows up.
+
+  When the Glossary and path decision arrives, I'll check its Decision Record id
+
+  ❯ /compact                        Free up context by summarizing the
+                                    conversation so far
+    /autocompact                    Set how full the context gets before
+                                    auto-summarizing
+────────────────────────────────────────────────────────────────────── Zhongli ─
+❯ /compact
+────────────────────────────────────────────────────────────────────────────────
+  Zhongli · $0.12 · ctx 18 · 5h —
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
