@@ -33,8 +33,9 @@ tick: context_tokens >= active_compact_at × window      (from meter/<session_id
   │      no record → one more doorbell; then a health.digest problem; no compaction (the backstop stays)
   │
   ├─ 2. checkpoint present and session idle → send "/compact <focus note>"
-  │      inbox socket line first; if no PreCompact report (trigger manual) within 30 s → gated send-keys (R83);
-  │      a typed line still in the prompt 2 s later gets Enter again, at most twice
+  │      inbox socket line first; if no PreCompact report (trigger manual) within 30 s → gated keys (R83):
+  │      type `/compact`, Tab to select the command, the note, Enter; a line still in the prompt 2 s
+  │      later gets Enter again, at most twice
   │
   ├─ 3. PreCompact report (trigger manual) → compactions + 1
   │

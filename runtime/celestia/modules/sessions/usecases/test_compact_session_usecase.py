@@ -300,9 +300,11 @@ def test_should_type_the_focus_note_when_no_precompact_report_follows_the_socket
     clock.advance(31)
     _run(target)
 
-    # Assert
-    [(window, text)] = tmux.keys
-    assert (window, text) == ("@7", compaction.focus_note(CHECKPOINT))
+    # Assert: `/compact`, Tab for the command menu, the note, Enter
+    note = compaction.focus_note(CHECKPOINT).removeprefix("/compact ")
+    assert tmux.typed == [("@7", "/compact"), ("@7", " " + note)]
+    assert tmux.keys_pressed == [("@7", "Tab")]
+    assert tmux.enters == 1
 
 
 def test_should_keep_the_keys_shut_and_open_one_problem_when_the_typed_line_starts_nothing():
@@ -566,9 +568,8 @@ def test_should_press_enter_again_when_the_typed_line_is_still_a_draft():
     clock.advance(2)
     _run(target)
 
-    # Assert
-    assert tmux.enters == 1
-    assert len(tmux.keys) == 1
+    # Assert: one Enter typed the line, one more submitted the draft
+    assert tmux.enters == 2
 
 
 def test_should_press_enter_no_more_than_twice_when_the_draft_stays():
@@ -586,8 +587,8 @@ def test_should_press_enter_no_more_than_twice_when_the_draft_stays():
         clock.advance(2)
         _run(target)
 
-    # Assert
-    assert tmux.enters == 2
+    # Assert: the typing Enter plus the two bounded retries
+    assert tmux.enters == 3
 
 
 def test_should_not_press_enter_when_the_prompt_is_empty():
@@ -603,5 +604,5 @@ def test_should_not_press_enter_when_the_prompt_is_empty():
     clock.advance(2)
     _run(target)
 
-    # Assert
-    assert tmux.enters == 0
+    # Assert: only the Enter that sent the typed line
+    assert tmux.enters == 1

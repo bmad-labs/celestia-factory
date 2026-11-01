@@ -45,7 +45,14 @@ the last resort.
 
 ## 4. Detailed Change Proposals
 
-### 4.1 `TmuxApi.press_enter(window_id)`
+### 4.1 The typed sequence
+
+Claude Code needs `/compact`, then **Tab** to select the command from its menu, then the note, then
+Enter. Typing the whole line followed by Enter leaves it as a draft — the User confirmed this, and it is
+what TC-2.5-10 saw. `TmuxApi` gains `type_text`, `press_key` and `press_enter`, and the compact step
+types the four parts in order.
+
+### 4.1b `TmuxApi.press_enter(window_id)`
 
 `send-keys -t <window> Enter`, wrapped like `send_keys` so a failure raises `FactoryError`.
 

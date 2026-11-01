@@ -119,12 +119,20 @@ class FakeTmux:
         self.tails: list[str] = []
         self.ended = 0
         self.enters = 0
+        self.typed: list[tuple[str, str]] = []
+        self.keys_pressed: list[tuple[str, str]] = []
 
     def windows(self):
         self.calls += 1
         if self.error is not None:
             raise self.error
         return list(self.listed)
+
+    def type_text(self, window_id, text):
+        self.typed.append((window_id, text))
+
+    def press_key(self, window_id, key):
+        self.keys_pressed.append((window_id, key))
 
     def press_enter(self, window_id):
         self.enters += 1

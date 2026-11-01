@@ -111,6 +111,12 @@ class TmuxCliApi:
         # Twenty lines show the error that ended a `claude`; `-S -20` starts above the visible pane.
         return self._checked("capture-pane", "-p", "-t", window_id, "-S", "-20").stdout
 
+    def type_text(self, window_id: str, text: str) -> None:
+        self._checked("send-keys", "-t", window_id, "-l", text)
+
+    def press_key(self, window_id: str, key: str) -> None:
+        self._checked("send-keys", "-t", window_id, key)
+
     def press_enter(self, window_id: str) -> None:
         self._checked("send-keys", "-t", window_id, "Enter")
 
