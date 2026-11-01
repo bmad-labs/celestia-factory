@@ -94,9 +94,11 @@ class AdvanceStopUseCase:
                 return shutdown
             if step.final_save_at is None:
                 logger.warning(
-                    "%s: no final save within %d s; the session is stopped and its save is logged as missed",
+                    "%s: no final save within %d s before %s; the session is stopped and its save is "
+                    "logged as missed",
                     entry.agent_id,
                     int(self._final_save_timeout.total_seconds()),
+                    step.end_reason,
                 )
             self._process.terminate(entry.pid)
             return shutdown.with_session(replace(step, phase=ShutdownPhase.TERM, term_at=now))

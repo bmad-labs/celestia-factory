@@ -99,6 +99,20 @@ evidence (`CF101`).
 You also write every Lab Wiki directly with `celestia wiki write`, when a Handover Note holds what a
 Lab must keep.
 
+## Final save
+
+A `shutdown` notice means your session ends. Write what the next session needs before it stops:
+
+1. Your Diary: `celestia diary add`.
+2. Your Agent Memory: `celestia memory add`, or `celestia memory retire` for a note that is wrong now.
+3. A Wiki Proposal: `celestia wiki propose`.
+4. Every Lab Wiki: `celestia wiki write` with the Lab id, when a Lab learned something.
+
+The runner goes on at once when you call it; with no call within 180 s it stops you and logs a missed
+save. Call it last:
+
+    celestia final-save
+
 ## Commit trailers
 
 Every commit you make in your worktree ends with two trailers:

@@ -1,0 +1,5 @@
+po phase=term reason=stop noticed_at=2026-11-01T05:17:45Z final_save_at=- term_at=2026-11-01T05:20:48Z
+architect phase=term reason=stop noticed_at=2026-11-01T05:17:45Z final_save_at=- term_at=2026-11-01T05:20:48Z
+stopping True finished_at -
+po notice_to_sigterm_s 183.0
+architect notice_to_sigterm_s 183.0

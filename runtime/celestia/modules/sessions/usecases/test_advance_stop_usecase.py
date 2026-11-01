@@ -117,7 +117,7 @@ def test_should_send_sigterm_and_log_the_missed_save_when_the_timeout_runs_out(c
 
     # Assert
     assert process.terminated == [PID]
-    assert "no final save within 180 s" in caplog.text
+    assert "po: no final save within 180 s before stop" in caplog.text
 
 
 def test_should_send_the_sigterm_once_when_the_next_tick_runs_too():

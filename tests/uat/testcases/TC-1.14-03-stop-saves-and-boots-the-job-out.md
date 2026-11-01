@@ -40,7 +40,7 @@ sleep 3
 cp "$FACTORY_HOME/registry/stop.json" "$RUN_DIR/evidence/tc-1403-stop-record-saved.json"
 ```  
 **Then** `control.stop` answered at once, not after the shutdown — verify: the stop record exists within 6 s of the call, with all three steps in `phase: notice`  
-**And** every session got a `shutdown` notice — verify: `tail -1 "$FACTORY_HOME/gate/state/.factory/agents/po/inbox.jsonl"` holds `item: notice` and the summary `The Factory is stopping. Save your work now, then run \`celestia final-save\`.`  
+**And** every session got a `shutdown` notice — verify: `tail -1 "$FACTORY_HOME/gate/state/.factory/agents/po/inbox.jsonl"` holds `item: notice` and the summary `The Factory is stopping. Write your Diary, Agent Memory and a Wiki Proposal, then run \`celestia final-save\`.`  
 **And** the saved session is SIGTERMed before its timeout — verify: the record holds the `architect` step in `phase: term` with a `final_save_at` and a `term_at` about one tick after it  
 
 **When** the wait runs out for the other two sessions  

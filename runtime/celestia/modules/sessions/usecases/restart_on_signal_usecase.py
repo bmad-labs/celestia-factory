@@ -25,6 +25,7 @@ from celestia.shared.domain.repositories.runtime_repository import RuntimeReposi
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.inbox import inbox_log, notice
 from celestia.shared.domain.rules.restart_limits import restart_reason
+from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
 from celestia.shared.domain.types.session_verdict import EndReason
 from celestia.utils.factory_error import FactoryError
 
@@ -32,10 +33,6 @@ RESTART_PROBLEM = "restart"
 # A launch refused while the killed process is still listed succeeds on the next tick; three in a row is
 # a session that cannot come back, and the User has to see it.
 RELAUNCH_ATTEMPTS = 3
-NOTICE = (
-    "The Factory moves this session to the runtime merged on main. Save your work now, then run "
-    "`celestia final-save`."
-)
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +124,7 @@ class RestartOnSignalUseCase:
             else Shutdown(stopping=True, started_at=now, sessions=(step,), mode=ShutdownMode.RESTART)
         )
         # The session id keeps one restart's notices apart from an earlier restart of another session.
-        self._notify(entry, f"runner:notice:restart:{entry.session_id}", deployed_sha, now)
+        self._notify(entry, f"runner:notice:restart:{entry.session_id}", deployed_sha, reason, now)
         logger.info("%s: restarts at its next safe point (%s)", entry.agent_id, reason)
         return record
 
@@ -173,12 +170,14 @@ class RestartOnSignalUseCase:
             return None
         return self._process.rss_mb(entry.pid)
 
-    def _notify(self, entry: Session, request_id: str, deployed_sha: str, now: datetime) -> None:
+    def _notify(
+        self, entry: Session, request_id: str, deployed_sha: str, reason: EndReason, now: datetime
+    ) -> None:
         """One item says what happens and rings the Agent, so it saves before the signal (AD-1, D10)."""
         try:
             self._records.append(
                 inbox_log(entry.agent_id),
-                notice(entry.agent_id, request_id, f"runtime/{deployed_sha}", NOTICE, now),
+                notice(entry.agent_id, request_id, f"runtime/{deployed_sha}", shutdown_notice(reason), now),
             )
             self._bus.execute(WakeAgentCommand(entry.agent_id, "notice"))
         except (FactoryError, OSError) as error:

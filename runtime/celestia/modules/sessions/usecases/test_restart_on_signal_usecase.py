@@ -30,6 +30,7 @@ from celestia.shared.domain.entities.shutdown import (
 )
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -124,6 +125,7 @@ def test_should_enqueue_a_runtime_update_step_and_ring_the_session_when_it_runs_
         "notice",
         f"runtime/{SHA}",
     )
+    assert record.fields["summary"] == shutdown_notice("runtime-update")
 
 
 @pytest.mark.parametrize(
@@ -145,6 +147,8 @@ def test_should_enqueue_a_signal_restart_step_when_the_profile_limit_is_reached(
     # Assert
     [step] = target._stop.read().sessions
     assert (step.end_reason, step.relaunch) == ("signal-restart", Relaunch(Role.PO, SESSION))
+    [record] = target._records.records("agents/po/inbox.jsonl")
+    assert record.fields["summary"] == shutdown_notice("signal-restart")
 
 
 def test_should_enqueue_a_signal_restart_step_when_the_memory_limit_is_reached():

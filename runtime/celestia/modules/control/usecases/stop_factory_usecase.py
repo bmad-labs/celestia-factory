@@ -11,8 +11,9 @@ from celestia.shared.domain.repositories.health_problem_repository import Health
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
 
-NOTICE = "The Factory is stopping. Save your work now, then run `celestia final-save`."
+NOTICE = shutdown_notice("stop")
 HEADLINE = "Stopping. Each Agent saves its work first."
 
 logger = logging.getLogger(__name__)

@@ -1,0 +1,12 @@
+{
+  "status": "ok",
+  "code": "CF000",
+  "message": "Done",
+  "data": {
+    "state": "running",
+    "summary": "Stopping. Each Agent saves its work first. Health problems: claude agents --json failed 6 times in a row: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-27/tools/claude/2.1.308/claude'.",
+    "agents": [],
+    "budget_used": 0.0,
+    "open_escalations": 0
+  }
+}

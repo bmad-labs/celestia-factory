@@ -84,6 +84,20 @@ def test_should_send_one_notice_to_every_agent_and_ring_it_when_pause_runs():
     assert all(isinstance(command, WakeAgentCommand) for command in bus.commands)
 
 
+def test_should_ask_for_no_final_save_when_the_user_pauses():
+    # Arrange
+    records = FakeRecords()
+    target = _target(registry=FakeRegistry([SESSION]), records=records)
+
+    # Act
+    target.execute(PauseFactoryRequest())
+
+    # Assert
+    [notice] = [record for _, record in records.appended]
+    assert notice.fields["summary"] == "The Factory is pausing: finish your current step, then wait."
+    assert "final-save" not in notice.fields["summary"]
+
+
 def test_should_write_one_notice_per_minute_when_pause_runs_twice():
     # Arrange
     records = FakeRecords()

@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"records": [{"id": "01a1958a-3995-76c7-8d8e-ba1517489006", "time": "2026-11-01T05:17:06.325Z", "agent": "po", "kind": "diary.journal", "request_id": "po:diary:tc2701", "text": "Final save before the stop: the Lab Wikis carry the seed-user lesson."}]}}
+exit=0

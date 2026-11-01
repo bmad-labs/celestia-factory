@@ -1,0 +1,1 @@
+{"id":"01a1958a-72a0-73af-9c9c-277cef3631f9","time":"2026-11-01T05:17:20.927Z","agent":"runner","kind":"inbox.item","request_id":"runner:notice:stop:65b6d520-0f83-5564-8d74-43dc2a7dab09","to":"architect","item":"notice","ref":"control.json","summary":"The Factory is stopping. Write your Diary, Agent Memory and a Wiki Proposal, then run `celestia final-save`."}
