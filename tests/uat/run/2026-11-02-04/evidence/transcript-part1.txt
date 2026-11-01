@@ -1,0 +1,31 @@
+.ai-aftifacts/planning-artifacts/epics.md=ok
+bmad-create-epics-and-stories=ok
+.claude/skills/bmad-create-epics-and-stories/templates/epics-template.md=ok
+## Epic <N>: <title>=ok
+### Story <N>.<M>: <title>=ok
+.claude/skills/bmad-sprint-planning/scripts/sprint_plan.py generate=ok
+--epic-file=ok
+--status-file=ok
+--stories-dir=ok
+--project=ok
+--date=ok
+.ai-aftifacts/implementation-artifacts/sprint-status.yaml=ok
+.claude/skills/bmad-build/compile-epic-context.md=ok
+.ai-aftifacts/implementation-artifacts/epic-<N>-context.md=ok
+flow: project=ok
+spec-<epic>-<story>-<slug>.md=ok
+A Lab never compiles epic context=ok
+in the order its `### Story <N>.<M>` heading has in `epics.md`=ok
+unit=epic-4 flow=project reason=Notifications touch the whole app and need several Stories with one design.
+unit=spec-password-reset flow=quick reason=One small, self-contained requirement.
+story=4-1 unit=epic-4 kind=feature spec=none
+story=4-2 unit=epic-4 kind=feature spec=none
+story=password-reset.1 unit=spec-password-reset kind=feature spec=1-reset-by-email-link.md
+bmad-order=['4-1', '4-2']
+flows=ok
+epic-order=ok
+quick-spec=ok
+exit=0
+steps=ok
+plan-read=ok
+part1_rc=0
