@@ -208,7 +208,7 @@ The leader keeps the current-situation note fresh after every Story. A stale sta
 
 **Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. It owns the UAT cases: if a case is wrong, it fixes the case or harness. If the product is wrong, it records the defect and reports it to the leader; it never edits product code. The same session re-runs after a fix.
 
-**UAT Runner subagent:** runs the UAT cases exactly as written and returns observed output and evidence. The verifier spawns it when the harness allows nested agents; otherwise the leader dispatches it. It does not edit product code or test cases.
+**UAT Runner subagent:** runs the UAT cases exactly as written and returns observed output and evidence. Every run gets a fresh session; it is never reused. The verifier spawns it when the harness allows nested agents; otherwise the leader dispatches it. It does not edit product code or test cases.
 
 **Reviewer subagents (three per round):** each loads `bmad-code-review` with one lens: Blind Hunter, Edge Cases Hunter, or Verification Gap Finder. Every review round gets three fresh sessions; reviewers are never reused. They do not edit product code.
 
@@ -252,7 +252,7 @@ Each Story gets its own set of agents. Never reuse a session across Stories.
 | Builder | `builder-<story>` | Yes |
 | Reviewers (3 per round) | `review-<lens>-r<n>-<story>` | **No. Fresh every round** |
 | Verifier | `verifier-<story>` | Yes |
-| UAT Runner | `uat-<story>` | Yes |
+| UAT Runner | `uat-r<n>-<story>` | **No. Fresh every run** |
 
 The loop:
 
@@ -263,12 +263,12 @@ The loop:
 5. Findings go back to the **same builder session** to fix.
 6. The **same verifier session** re-runs the gates.
 7. A fix round starts a **new set of three reviewers** on the new diff. Close the previous three.
-8. The verifier prepares the UAT cases; the **UAT Runner** runs them.
-9. A failed case goes to the **verifier**, which fixes the case or harness, then asks the **same UAT Runner** to rerun the failed cases.
+8. The verifier prepares the UAT cases; a **fresh UAT Runner session** runs them.
+9. A failed case goes to the **verifier**, which fixes the case or harness, then a **new UAT Runner session** reruns the failed cases. Close the previous runner session.
 
 Repeat 5–9 until the Story passes. Close all remaining sessions when it does.
 
-Reuse is deliberate for the planner, builder, verifier and runner: each keeps its decisions, commands or evidence. Reviewers are deliberately fresh: a reviewer that already passed the diff is anchored to its earlier judgment.
+Reuse is deliberate for the planner, builder and verifier: each keeps its decisions or commands. Reviewers and the UAT Runner are deliberately fresh: each run is judged on the current artifact, not on an earlier judgment.
 
 Start a fresh session mid-Story only when:
 
@@ -289,7 +289,7 @@ Session reuse differs by harness. Use the one that applies.
 
 OpenCode rules:
 
-- One `sessionID` per persistent role: planner, builder, verifier, UAT Runner. Reviewers are new sessions each round.
+- One `sessionID` per persistent role: planner, builder, verifier. Reviewers and the UAT Runner are new sessions each round or run.
 - Round 2 and later reuse the id for planner, builder, verifier and UAT Runner. Reviewers are new each round.
 - A fresh subagent is correct only for a new Story, or when the session is exhausted or stale.
 - Nested dispatch is not available in OpenCode subagents (verified on v2.2.5). The leader dispatches the UAT Runner; the verifier sends rerun requests through the leader.
@@ -298,10 +298,10 @@ OpenCode rules:
 
 Claude Code rules:
 
-- Keep one teammate per persistent role: planner, builder, verifier, UAT Runner. Reviewers are new teammates each round.
+- Keep one teammate per persistent role: planner, builder, verifier. Reviewers and the UAT Runner are new teammates each round or run.
 - Hand the next instruction to the same teammate; do not respawn it.
 - Shut each teammate down when the Story passes or is abandoned. Do not carry teammates into the next Story.
-- Keep four persistent teammates: planner, builder, verifier, UAT Runner. Start three reviewer teammates each round and shut them down when the round ends.
+- Keep three persistent teammates: planner, builder, verifier. Start three reviewers each round and one UAT Runner each run; shut each down when it finishes.
 
 Nested agents:
 
@@ -394,9 +394,9 @@ Per Story:
 4. **AC check by the verifier** — every criterion maps to a named test. The leader reads the mapping and spot-checks one row.
 5. **Review ran** — dispatch three fresh reviewer subagents in parallel, each with one lens (`bmad-code-review`): Blind Hunter, Edge Cases Hunter, Verification Gap Finder. If the builder ran its own review, still run the three; do not collapse them. No review means no close. If no independent review is possible, label it `review unavailable`; do not call it reviewed.
 6. **Fix loop** — findings go back to the same builder session. The same verifier re-runs gates. After a fix, dispatch **three new reviewers**; close the previous three. Repeat until pass.
-7. **UAT** — the verifier prepares the cases from the AC and design; the UAT Runner runs them. Triage a failure:
-   - **Case wrong** — the verifier fixes the case or harness, then the same runner reruns the failed cases.
-   - **Product wrong** — the verifier records a defect report and sends it to the leader. The leader dispatches the builder to fix it; the same runner reruns afterwards. The verifier never edits product code.
+7. **UAT** — the verifier prepares the cases from the AC and design; a fresh UAT Runner session runs them. Triage a failure:
+   - **Case wrong** — the verifier fixes the case or harness, then a new UAT Runner session reruns the failed cases.
+   - **Product wrong** — the verifier records a defect report and sends it to the leader. The leader dispatches the builder to fix it; a new UAT Runner session reruns afterwards. The verifier never edits product code.
    Mark each case `PASS`, `FAIL`, `NOT RUN` (name what is missing) or `BLOCKED` (the case does not apply to this Story, and why). The product's own report is not the observation; the runner's captured output is.
 8. **Commit** — after gates, AC check and review pass, commit and merge the Story branch under the Activate contract. Conventional Commits; no attribution trailer; no push unasked. Then start the next Story without asking.
 
