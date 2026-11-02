@@ -4,6 +4,8 @@ Name the skills; never paste or paraphrase their steps. The subagent loads each 
 
 Every brief carries a context pack. A brief without one is incomplete.
 
+Keep one session per role per Story. Fix and re-review rounds continue in the same session; do not re-brief from scratch.
+
 ## Current situation note
 
 Keep one per epic and pass its path in every brief. Update it after each Story.
@@ -86,6 +88,7 @@ Goal:
 
 Rules:
 - Load the listed skills before reading code. Follow them; this brief does not summarize them.
+- If this is a fix round, continue this session and close the findings in <path>.
 - Read the context, the Story, and the cited references before coding.
 - Let `bmad-build` write the Story file. Do not hand-write a spec for a planned Story; use `bmad-spec` only for an unplanned requirement.
 - Follow <AGENTS.md> and the design package.
@@ -133,6 +136,7 @@ You are the verifier for Story <id>. Do not edit product code.
 Load `manual-testing` when the Story has UAT cases.
 
 Context: AC <FR-n/AD-n>, branch <head>, base <sha>, UAT cases <path>.
+If this is a re-run after a fix, continue this session.
 
 Run the project gates for this Story:
 - Format: <command>
@@ -159,6 +163,7 @@ You are the reviewer for Story <id>.
 Load and follow `bmad-code-review` on the Story diff: <base>...<head>.
 
 Context: Story AC, cited design files, decision log <path>.
+If this is a recheck, continue this session and confirm each prior finding is closed.
 Do not edit product code.
 Do not review unrelated pre-existing code unless the diff touches it.
 
@@ -276,6 +281,7 @@ A subagent's "done" is a hypothesis until the leader checks it. Require:
 ```markdown
 Story: <id>
 Commit state: uncommitted
+Sessions: builder=<id>, verifier=<id>, reviewer=<id>; rounds=<n>
 Skills used: <loaded skills, or "none beyond bmad-build">
 Gates: <command> -> <N passed>, <command> -> <N passed>
 AC mapping: <AC-1 -> test name>, ...

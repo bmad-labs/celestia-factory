@@ -150,11 +150,11 @@ The leader keeps the current-situation note fresh after every Story. A stale sta
 
 **Planner subagent:** fresh context; loads `bmad-create-epics-and-stories` and `bmad-sprint-planning` and follows them. Compiles the epic context and Story order. It does not write Story files.
 
-**Builder subagent:** fresh context; loads `bmad-build` and follows it for exactly one planned Story. `bmad-build` writes the Story file, plans, implements and verifies.
+**Builder subagent:** fresh context per Story; loads `bmad-build` and follows it for one planned Story. The same session fixes the review findings for that Story.
 
-**Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. It does not edit product code.
+**Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. The same session re-runs after a fix.
 
-**Reviewer subagent:** loads `bmad-code-review` and reviews the Story diff when `bmad-build` did not run its own review. Returns findings with file:line.
+**Reviewer subagent:** loads `bmad-code-review` and reviews the Story diff when `bmad-build` did not run its own review. The same session rechecks after a fix.
 
 **Research subagent:** loads `bmad-deep-recon` for a decision the evidence cannot settle. Returns cited findings.
 
@@ -185,6 +185,61 @@ The leader handles only the checkpoints:
 - accept a deferral into `deferred_work.md`; never drop it silently.
 
 The builder must not commit. The leader commits and merges after gates, AC check and review, under the Activate contract.
+
+## Session continuity
+
+Keep one session per role per Story. Record the ids.
+
+| Role | Session |
+| --- | --- |
+| Builder | `builder-<story>` |
+| Verifier | `verifier-<story>` |
+| Reviewer | `reviewer-<story>` |
+
+The loop:
+
+1. Builder implements.
+2. Verifier runs gates and tests.
+3. Reviewer reviews the diff.
+4. Findings go back to the **same builder session** to fix.
+5. The **same verifier session** re-runs the gates.
+6. The **same reviewer session** rechecks its findings.
+
+Repeat 4–6 until the Story passes.
+
+Reuse is deliberate: the builder keeps the decisions it made, the verifier keeps the commands it ran, and the reviewer confirms its own findings are closed. Re-briefing a fresh agent from scratch costs more and loses that trail.
+
+Start a fresh session only for a new Story, or when:
+
+- the session is out of context or behaving stale;
+- three rounds pass without convergence;
+- the work moves to a different failure domain.
+
+Say which, and why, in the report. Record the round count and session ids.
+
+## Harness mapping
+
+Session reuse differs by harness. Use the one that applies.
+
+| Harness | Start | Continue | End |
+| --- | --- | --- | --- |
+| OpenCode | `subagent` tool; save the returned `sessionID` | call `subagent` again with that `sessionID` | no explicit stop; the session idles and is reused when needed |
+| Claude Code | start an agent-team teammate for the role | send the next instruction to the same teammate; it stays awake between turns | shut the teammate down manually when the Story passes |
+
+OpenCode rules:
+
+- One `sessionID` per role per Story: builder, verifier, reviewer.
+- Round 2 and later reuse the id. Do not spawn a new subagent for a fix or a recheck.
+- A fresh subagent is correct only for a new Story, or when the session is exhausted or stale.
+
+Claude Code rules:
+
+- One teammate per role per Story. Keep it awake across implement, review, fix and recheck.
+- Hand the next instruction to the same teammate; do not respawn it.
+- Shut each teammate down when the Story passes or is abandoned. Do not carry teammates into the next Story.
+- Cap it at three teammates: builder, verifier, reviewer.
+
+No reuse support: fall back to fresh agents per round, and say so in the report.
 
 ## Fix before defer
 
@@ -222,11 +277,12 @@ Per Story:
 
 1. **Plan approved** — for a planned Story, the plan `bmad-build` writes; for an unplanned requirement, the `bmad-spec` file first. It names files, tasks, tests, AC mapping and open questions answered. Before approving, read the deferred-work file. Include every item this Story unlocks; keep the rest deferred with a one-line reason.
 2. **Build complete** — one subagent, one Story, no shared tree.
-3. **Gates run by the verifier subagent** — a fresh context, never the builder. It pastes counts, not exit codes, and falsifies: remove a guard or delete the tests and confirm red.
+3. **Gates run by the verifier subagent** — independent of the builder. It pastes counts, not exit codes, and falsifies: remove a guard or delete the tests and confirm red.
 4. **AC check by the verifier** — every criterion maps to a named test. The leader reads the mapping and spot-checks one row.
-5. **Review ran** — confirm `bmad-build` ran its own review. If it did not, dispatch the reviewer subagent with `bmad-code-review` on the Story diff. No review means no close. Findings fixed or deferred with a reason. If no independent review is possible, label it `review unavailable`; do not call it reviewed.
-6. **UAT run by the verifier** — cases from the AC and design, `PASS` / `FAIL` / `BLOCKED` with the missing harness named. The product's own report is not the observation; the verifier's captured output is.
-7. **Commit** — after gates, AC check and review pass, commit and merge the Story branch under the Activate contract. Conventional Commits; no attribution trailer; no push unasked. Then start the next Story without asking.
+5. **Review ran** — confirm `bmad-build` ran its own review. If it did not, dispatch the reviewer subagent with `bmad-code-review` on the Story diff. No review means no close. If no independent review is possible, label it `review unavailable`; do not call it reviewed.
+6. **Fix loop** — findings go back to the same builder session. The same verifier re-runs gates and UAT; the same reviewer rechecks its findings. Repeat until pass. New sessions only under the `Session continuity` rules.
+7. **UAT run by the verifier** — cases from the AC and design, `PASS` / `FAIL` / `BLOCKED` with the missing harness named. The product's own report is not the observation; the verifier's captured output is.
+8. **Commit** — after gates, AC check and review pass, commit and merge the Story branch under the Activate contract. Conventional Commits; no attribution trailer; no push unasked. Then start the next Story without asking.
 
 ## Epic rhythm
 
