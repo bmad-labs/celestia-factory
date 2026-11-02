@@ -35,7 +35,7 @@ project_key: NOKEY
 tracking_system: file-system
 story_location: .ai-aftifacts/implementation-artifacts
 development_status:
-  epic-1: in-progress
+  epic-1: done
   1-1-repo-scaffold-and-tool-check: done
   1-2-install-the-factory-into-a-product-repo: done
   1-3-validated-factory-settings: done
@@ -80,6 +80,7 @@ development_status:
   3-5-read-back-plan-pr-and-the-user-s-approval: backlog
   3-6-the-plan-on-the-github-progress-board: backlog
   3-7-blueprint-change-prs-from-the-po-and-architect-agents: backlog
+  3-8-clear-the-deferred-items-epic-3-can-prove: backlog
   epic-3-retrospective: optional
 
   epic-4: backlog

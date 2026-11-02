@@ -524,6 +524,7 @@ Sync the host tree into the guest before a run:
 rsync -a --delete \
   --exclude .git --exclude _input --exclude __pycache__ \
   --exclude .pytest_cache --exclude .ruff_cache --exclude .factory-runtime \
+  -e "ssh -i $HOME/.ssh/factory_lab -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.tart-box/known_hosts" \
   /Users/tannt/Work/GIT/Personal/Sources/celestia-factory/ \
   admin@192.168.64.50:/Users/admin/celestia-factory/
 ```

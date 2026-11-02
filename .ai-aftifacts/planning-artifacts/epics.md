@@ -1186,6 +1186,38 @@ So that the Blueprint never changes behind my back and the plan stays true to it
 **When** the runner sees a new `main` SHA
 **Then** it merges `main` into `staging` and wakes the PO Agent, which re-checks the planned Stories and opens a Plan PR for the ones the change affects
 
+### Story 3.8: Clear the deferred items Epic 3 can prove
+
+As the User,
+I want the small gaps Epic 3 can close now to be closed,
+So that the deferred register holds only work a later Story owns (sprint change proposal 2026-11-02, Group 2).
+
+**Acceptance Criteria:**
+
+**Given** a setup Story works in a `setup/<slug>` worktree
+**When** the Protected Files hook checks a write to `.factory-runtime/config/**` or `.github/workflows/**`
+**Then** the write is allowed, and the same write from a `story/*` worktree is still refused (`CF202`)
+
+**Given** an Agent sends a message to a socket address (`uds:…/<pid>.sock`)
+**Then** the runner maps the pid to its registry session and records the message in that Agent's channel
+**And** an unknown pid opens a health problem, as an unknown name does today
+
+**Given** `control.json` holds a `pause_reason`
+**When** the User runs `celestia status`
+**Then** the reason is shown
+
+**Given** the shipped `factory-plan.schema.json` is missing or corrupt
+**Then** the reader answers `CF610` and names the file
+
+**Given** an Agent calls an `agent.*` method no module serves
+**Then** the answer carries a named Factory code that says the command is not built yet, never `CF999`
+
+**Given** a Wiki page or snapshot is larger than the records page bound
+**Then** `celestia records show --path` refuses with the bound named
+
+**Given** the two live checks (`claude agents --json`, `celestia stop`)
+**Then** each finding is recorded, and is either fixed or deferred with evidence
+
 ## Epic 4: Labs build Stories into tested PRs
 
 The Delivery Manager creates named Labs and hands each the next ready Story. The Dev Agent builds it with `bmad-build-auto`; the App Validator uses the app like a user and runs the hidden Holdout Scenarios. The result is a PR with its checks passed. Stuck Labs get help or a rescue request; a Story that waits for the User never stops the others.
