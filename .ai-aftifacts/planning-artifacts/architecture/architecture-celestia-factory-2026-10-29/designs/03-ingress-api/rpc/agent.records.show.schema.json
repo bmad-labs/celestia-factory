@@ -42,7 +42,7 @@
           "path": {
             "type": "string",
             "minLength": 1,
-            "description": "Snapshot path inside .factory/"
+            "description": "Snapshot path inside .factory/; the answer is the start of the file, cut at the 25,000-token cap"
           }
         },
         "required": [],
@@ -87,7 +87,8 @@
                       "type": "string"
                     },
                     "text": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The file's text, at most the 25,000-token cap; a cut is named in `message`"
                     }
                   },
                   "required": [],

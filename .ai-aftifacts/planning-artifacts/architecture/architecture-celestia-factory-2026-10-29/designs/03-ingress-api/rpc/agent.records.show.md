@@ -18,7 +18,7 @@
 | --- | --- | --- | --- |
 | `record` | string | No | A record name from the canon catalog; an unknown name is CF102 |
 | `id` | string (uuid7) | No | UUIDv7, lower-case hex; sorts by time |
-| `path` | string | No | Snapshot path inside .factory/ |
+| `path` | string | No | Snapshot path inside .factory/; the answer is the start of the file, cut at the 25,000-token cap |
 
 Conditional rules:
 
@@ -33,7 +33,7 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 | --- | --- | --- | --- |
 | `record` | object | No |  |
 | `path` | string | No |  |
-| `text` | string | No |  |
+| `text` | string | No | The file's text, at most the 25,000-token cap; a cut is named in `message` |
 
 ## Errors
 

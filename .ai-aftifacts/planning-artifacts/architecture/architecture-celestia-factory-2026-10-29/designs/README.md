@@ -258,4 +258,5 @@ Places where this package (and the spine) now say something different from the P
 | P3 | FR-6: "The Delivery Manager updates a Story's board status … through a status script" | Through `celestia board status`; the runner makes the board write | D15, D20 |
 | P4 | FR-22 and FR-36 (Lab Wikis shared) | Unchanged in the PRD; the spine (AD-11) and this package now match it: that Lab's Agents and the DM write the Lab Wiki | T5 |
 | P5 | (new, no PRD text) The runner polls GitHub for the User's answers and issues; active compaction with a checkpoint; the iTerm2 view opens on start; one folder per Lab; idle compaction only after new activity, from 100K tokens | D21, D23, D24, D25, D26, D27 | — |
+| P6 | FR-36: "Before any Agent session ends — a restart at an Epic boundary (FR-35), a pause (FR-2), the end of a Story run, or the end of a daily run — the Agent saves what it learned one last time" | A pause stops no process, so it asks for no final save. The ends that stop a session keep it: `epic-restart`, `story-end`, `runtime-update` and `stop` | AD-1 |
 

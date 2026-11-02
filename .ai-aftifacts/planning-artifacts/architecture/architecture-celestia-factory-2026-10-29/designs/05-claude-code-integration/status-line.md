@@ -24,7 +24,7 @@ Shape: [`meter.schema.json`](meter.schema.json), example [`meter.example.json`](
 | `rate_limits.five_hour.used_percentage`, `.resets_at` | `five_hour` | the plan-limit guard (90 % stops claims, AD-13) |
 | `rate_limits.seven_day.used_percentage`, `.resets_at` | `seven_day` | the plan-limit guard |
 | `prompt_cache.cache_write_tokens`, `recache_tokens_if_cold` `[ASSUMPTION]` (R53, seen on 2.1.308) | `cache_write_tokens`, `recache_tokens_if_cold` | cold-wake waste in the daily review |
-| — | `written_at` | the runner ignores readings older than 5 minutes for the guards |
+| — | `written_at` | the runner ignores readings older than 5 minutes for the plan windows only; every reading of today still counts toward the spend guard |
 
 `rate_limits` and `prompt_cache` may be absent (before the first answer, or on some plans); the meter writes them only
 when present, and the runner then falls back to the last value it saw.

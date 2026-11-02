@@ -1,5 +1,6 @@
 // .factory/budget.json — one file, today. Spend and limits (AD-13, NFR-3).
-// Writer: runner, every meter pass (tick). Readers: claim check (can_claim), status, daily review.
+// Writer: runner, every meter pass (tick), and only when a value changes: `updated_at` is not a freshness stamp.
+// `archive/budget/` keeps one version per change. Readers: claim check (can_claim), status, daily review.
 {
   "day": "2026-11-02",                              // local date; resets at local midnight
   "budget_usd": 80,                                 // factory.toml budget_usd_per_day, copied at day start

@@ -68,9 +68,6 @@ A Story that fixes an item removes it here and from the spec it came from.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-1-each-role-sees-only-its-own-commands.md`
   summary: `celestia <command>` for a command no module serves yet answers `CF999` through the CLI, because the runner replies JSON-RPC `-32601` and the CLI maps a protocol fault to `CF999`.
   evidence: medium. Story 2.1 forwards all 31 Agent commands of `_api.json`, but only `agent.inbox` and `agent.final-save` have a handler until Stories 2.2-2.13. `celestia records tail --record diary` from a bound session printed `{"status": "failed", "code": "CF999", "message": "The runner refused the call (-32601): Method not found: agent.records.tail"}`. Each Epic 2 Story closes one command; a build-era refusal that names the Story would read better, and `03-ingress-api/agent-commands.md` has no code for it.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-1-each-role-sees-only-its-own-commands.md`
-  summary: `control.hold` accepts a display name, but its `_api.json` schema requires `common:agentId`, which a display name cannot match.
-  evidence: low. Nothing validates `control.*` input, so the mismatch is invisible today; a later Story that validates every method would refuse the User's `celestia hold Neuvillette`. `03-ingress-api/user-control.md` and the `factory` skill both promise the display name. The design owns the fix.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-3-read-factory-records.md`
   summary: `celestia records show --path` answers one file whole and is not capped by the 25,000-token rule; a Wiki page or snapshot can be larger than a record.
   evidence: low. `03-ingress-api/rpc/agent.records.show.md` has no page field, and Story 2.4 requires the full Handover Note. Records are safe because `text` is at most 20,000 characters in every schema; a `.md` page has no bound.

@@ -73,7 +73,7 @@ The v1 MVP favors a Factory that runs, so the User can experiment first (User, 2
   - the `SendMessage` contact block (AD-3);
   - the Operations Director holdout-overlap check (AD-10);
   - the Release to `main` and production deploy (AD-24).
-- **Accepted MVP risks:** an Agent can read what the User can read (keychain, `~/.ssh`, other Labs), run any local command, write the shared `.git`, forge a wake, message any session, and read holdouts through `Bash` or git history.
+- **Accepted MVP risks:** an Agent can read what the User can read (keychain, `~/.ssh`, other Labs), run any local command, write the shared `.git`, forge a wake, message any session, and read holdouts through `Bash` or git history; a detached grandchild that re-parents away from its Agent binds as the User and may call `control.*` (the post-MVP sandbox closes it).
 
 ## Invariants & Rules
 
@@ -133,7 +133,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - **Control contract.** The runner talks to a session only through a wake; the session talks to the runner only through `celestia` commands.
     - **Boot.** The first prompt names the Role skill. The Role skill loads `SendMessage` with `ToolSearch`. The read order is: Handover Note, Agent Memory, User Priorities, Blueprint terms.
     - **Pause.** The paused state is persisted in `.factory/control.json`. Paused sessions finish their current step and take no new work.
-    - **Shutdown** (R11). The runner sends `shutdown`. The Agent does its final save (FR-36) and calls `celestia final-save`. After that call, or after a timeout, the runner sends SIGTERM, then SIGKILL after a 10-second grace. Before a SIGKILL, it records the process tree; after it, it kills leftover children and deletes the stale socket record. After a timeout, it logs a missed save. The final save never depends on a hook: no `Stop` hook runs on a signal.
+    - **Shutdown** (R11). The runner sends `shutdown`. The Agent does its final save (FR-36) and calls `celestia final-save`. After that call, or after a timeout, the runner sends SIGTERM, then SIGKILL after a 10-second grace. Before a SIGKILL, it records the process tree; after it, it kills leftover children and deletes the stale socket record. After a timeout, it logs a missed save. The final save never depends on a hook: no `Stop` hook runs on a signal. The progress lives in `registry/stop.json`, runner-only and never committed, in one of two modes: `stop` for the Factory stop, `restart` for the per-session restarts at a safe point. `control.status` reads `stopping` while either mode runs; it never reads `restarting`, because a restart stops no process and the Factory keeps running.
     - **Outcome unknown.** After a resume, a tool call cut by a kill shows as "outcome unknown". Role skills check its effect before they run it again.
 
 ### AD-2 — Identity is bound by the runner at launch [ADOPTED, amended]
@@ -389,7 +389,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - The unit is list-price USD (R14). On a plan login it is notional (`costBasis: list`). The day boundary is local midnight.
   - The Factory refuses to start while the budget setting is empty.
   - **Budget guard.** At 90 % of the daily budget, the runner refuses new claims. At 100 %, the runner tells all Agents to finish their current step and wait.
-  - **Plan-limit guard** (R41). The binding limit on a plan is the seat's `rate_limits` (5-hour and 7-day), shared by every session and the User's own chat. The runner logs them in `budget.json`. When either reaches 90 %, it refuses new claims. At 100 %, or on a `StopFailure` hook with matcher `rate_limit`, it pauses all Agents until the earliest `resets_at`.
+  - **Plan-limit guard** (R41). The binding limit on a plan is the seat's `rate_limits` (5-hour and 7-day), shared by every session and the User's own chat. The runner logs them in `budget.json`. When either reaches 90 %, it refuses new claims. At 100 %, or on a `StopFailure` hook with matcher `rate_limit`, it pauses all Agents until the earliest `resets_at`. A pause with no known `resets_at` ends when a fresh reading shows both plan windows below 90 %, or when the User resumes. The 5-minute staleness rule governs the plan windows only: every reading of today still counts toward the spend guard.
   - Every session's env sets `CLAUDE_CODE_RETRY_WATCHDOG=1`. The runner treats `StopFailure: rate_limit` as "wait", never as a crash (R10).
 
 ### AD-14 — Separate GitHub identities; Agent writes go through `celestia` commands [amended]

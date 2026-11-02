@@ -1283,7 +1283,9 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                    'description': 'UUIDv7, lower-case hex; sorts by time'},
                             'path': {'type': 'string',
                                      'minLength': 1,
-                                     'description': 'Snapshot path inside .factory/'}},
+                                     'description': 'Snapshot path inside .factory/; the answer is '
+                                                    'the start of the file, cut at the '
+                                                    '25,000-token cap'}},
              'required': [],
              'additionalProperties': False,
              'oneOf': [{'required': ['record', 'id']}, {'required': ['path']}]}
