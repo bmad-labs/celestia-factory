@@ -1,0 +1,42 @@
+== board.json written by the mutated sync ==
+{
+  "owner": "octocat",
+  "project_number": 4,
+  "project_id": "PVT_board3",
+  "status_field_id": "PVTF_status",
+  "status_options": {
+    "Todo": "PVTSS_todo",
+    "Done": "PVTSS_done"
+  },
+  "epic_field_id": "FIELD_EPIC",
+  "order_field_id": "FIELD_ORDER",
+  "items": [
+    {
+      "story_id": "3-5",
+      "issue": 60,
+      "item_id": "ITEM_1"
+    },
+    {
+      "story_id": "3-6",
+      "issue": 61,
+      "item_id": "ITEM_2"
+    },
+    {
+      "story_id": "password-reset.1",
+      "issue": 62,
+      "item_id": "ITEM_3"
+    }
+  ],
+  "synced_at": "2026-11-02T16:04:46Z"
+}
+
+== item-add calls (case expects project 3) ==
+{"argv": ["project", "item-add", "4", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/60", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635476.3783119}
+{"argv": ["project", "item-add", "4", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/61", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635480.401668}
+{"argv": ["project", "item-add", "4", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/62", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635484.447547}
+
+== project view / field-create calls ==
+{"argv": ["project", "view", "4", "--owner", "octocat", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635473.2654169}
+{"argv": ["project", "field-create", "4", "--owner", "octocat", "--name", "Epic", "--data-type", "TEXT", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635473.2985961}
+{"argv": ["project", "field-create", "4", "--owner", "octocat", "--name", "Order", "--data-type", "NUMBER", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635474.333656}
+{"argv": ["project", "view", "4", "--owner", "octocat", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635546.78019}

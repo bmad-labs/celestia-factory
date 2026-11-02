@@ -205,7 +205,7 @@ def running_runner():
             FakeGit(),
             FakeProcessTree(),
             lambda config: FakeAppToken(),
-            lambda token, renew: FakeGitHub(),
+            lambda token, renew, board_token: FakeGitHub(),
             FakeClaude(),
             TmuxCliApi(lambda: "", FakeRun(lambda argv: (0, "", ""))),
             LoginShellEnvApi({}, FakeRun(lambda argv: (1, "", ""))),

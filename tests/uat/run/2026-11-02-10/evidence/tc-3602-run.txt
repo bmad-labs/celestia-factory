@@ -1,0 +1,52 @@
+--- block 1
+stand-in PR 61 at 8c9791ea4d66ba2ceb6949242ed8f52fcd16b90e
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a19cfc-4f79-71ce-ac33-f0bce5c8c7c7", "copy_url": "https://github.com/acme/uat36/pull/61#issuecomment-3001"}}
+cp: /tmp/cfuat-36/home/gate/state/.factory/board.json: No such file or directory
+cat: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-10/evidence/tc-3602-board.json: No such file or directory
+Traceback (most recent call last):
+  File "<stdin>", line 10, in <module>
+AssertionError: every project call must be retried once
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+AssertionError
+--- block 1 exited 0
+--- block 2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19cfc-4fd2-75d5-889b-022703db6571", "state": "accepted", "outcome": "PR 61 squash-merged to staging with epic-3 approved by 01a19cfc-4f79-71ce-ac33-f0bce5c8c7c7"}}
+project-calls: 3 board-pat-outside-board: 0
+uat-token-1 project view 3 --owner octocat --format json
+uat-token-1 project view 3 --owner octocat --format json
+uat-token-1 project view 3 --owner octocat --format json
+health: ['board:sync', 'claude-agents']
+--- block 2 exited 1
+--- block 3
+stand-in PR 62 at ff1dd4d0dffbec89b2e6049035dc9306c997b01a
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a19cff-19f3-765f-bbce-276a02aee2a4", "copy_url": "https://github.com/acme/uat36/pull/62#issuecomment-3002"}}
+--- block 3 exited 0
+--- block 4
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19cff-1a49-768f-ad13-c7d16930dcb0", "state": "accepted", "code": "CF402"}}
+{
+  "problems": [
+    {
+      "key": "board:sync",
+      "message": "gh project: HTTP 403: Resource not accessible by integration",
+      "since": "2026-11-02T15:59:49.928775+00:00"
+    },
+    {
+      "key": "claude-agents",
+      "message": "po ended within 10 s of its start twice; the runner does not resume it",
+      "since": "2026-11-02T15:59:15.803619+00:00"
+    }
+  ],
+  "updated_at": "2026-11-02T16:02:03.389798+00:00"
+}
+board:sync problems: 1
+message: gh project: HTTP 403: Resource not accessible by integration
+--- block 4 exited 0
+--- block 5
+Running. 2 idle.
+Budget used today: 0 %. 2 health problems.
+No question for you.
+items: 0 -> 0
+--- block 5 exited 0
+--- block 6
+--- block 6 exited 0

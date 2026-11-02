@@ -1,0 +1,156 @@
+"""What the board sync writes and when it is behind: the field text, the issue body, the cache name (AD-11, FR-6).
+
+The board mirrors the Ticket Tree, so the titles and the Story's own words come from the BMAD files the
+plan points at. Nothing here writes a plan or a BMAD file, and nothing here sets a Story status.
+"""
+
+import re
+from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime
+from typing import Any
+
+from celestia.shared.domain.constants.requests import DONE, MERGE
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.story import Story
+from celestia.shared.domain.entities.work_unit import WorkUnit
+
+# `.factory/` and `registry/` names, as `06-data-modeling/` and `github.md` write them.
+BOARD = "board.json"
+BOARD_PROBLEM = "board:sync"
+EPIC_FIELD = "Epic"
+ORDER_FIELD = "Order"
+STATUS_FIELD = "Status"
+STORIES = "stories.yaml"
+UNIT_SEPARATOR = " · "
+_PROJECT_FLOW = "project"
+# BMAD writes the Epic as `### Epic 3:` under `## Epic List`, and may write `## Epic 3:` elsewhere.
+_EPIC_HEADING = re.compile(r"^#{1,6} Epic ([1-9]\d*): (.+?)\s*$")
+_STORY_HEADING = re.compile(r"^#{1,6} Story ([1-9]\d*)\.([1-9]\d*): (.+?)\s*$")
+_HEADING = re.compile(r"^# (?!#)(.+?)\s*$")
+
+
+def story_key(story_id: str) -> str:
+    """The outside-action key of a Story's issue; the marker carries it, so a lost cache finds the issue."""
+    return f"board:story:{story_id}"
+
+
+def last_plan_merge(records: Iterable[Record]) -> datetime | None:
+    """The newest `request.done` of a `merge`: the plan change the board has to catch up with."""
+    moments = [
+        moment
+        for record in records
+        if record.kind == DONE and record.fields.get("action") == MERGE
+        for moment in (_moment(record.time),)
+        if moment is not None
+    ]
+    return max(moments, default=None)
+
+
+def board_is_behind(synced_at: str | None, last_plan_merge_time: datetime | None) -> bool:
+    """True when the cache is older than the last Plan merge, or names no usable time.
+
+    A missing cache is behind as soon as one Plan PR has merged, which is how a failed sync retries on
+    the next loop. Before the first merge there is nothing to catch up with.
+    """
+    if last_plan_merge_time is None:
+        return False
+    synced = _moment(synced_at)
+    return synced is None or synced < last_plan_merge_time
+
+
+def cache_synced_at(document: Mapping[str, Any] | None, owner: str, project_number: int) -> str | None:
+    """The cache's own time for this board; None when it is absent, or names another owner or project.
+
+    A cache of another board holds item ids of another project, so the sync reads it as no cache at all
+    and the handler ignores it the same way.
+    """
+    if not isinstance(document, Mapping):
+        return None
+    if (document.get("owner"), document.get("project_number")) != (owner, project_number):
+        return None
+    synced = document.get("synced_at")
+    return synced if isinstance(synced, str) else None
+
+
+def unit_title(unit: WorkUnit, document: str | None) -> str:
+    """`<unit id> · <unit title>`, or the unit id alone when the document names no title for it."""
+    title = _epic_title(unit, document) if unit.flow == _PROJECT_FLOW else _spec_title(document)
+    return f"{unit.id}{UNIT_SEPARATOR}{title}" if title else unit.id
+
+
+def project_story_text(story: Story, document: str | None) -> str:
+    """The Story's own paragraph under its `### Story` heading in `epics.md`; "" when it has none.
+
+    BMAD writes the heading as `### Story 3.6:` and the plan writes the Story's id as `3-6`.
+    """
+    lines = _lines(document)
+    for index, line in enumerate(lines):
+        heading = _STORY_HEADING.match(line)
+        if heading is not None and f"{heading.group(1)}-{heading.group(2)}" == story.id:
+            return _paragraph(lines[index + 1 :])
+    return ""
+
+
+def quick_story_text(story: Story, document: object) -> str:
+    """The Story's `description` in `stories.yaml`; "" when the file is not a list or names no entry."""
+    if not isinstance(document, list):
+        return ""
+    identifier = story.id.rsplit(".", 1)[-1]
+    for entry in document:
+        if isinstance(entry, dict) and entry.get("id") == identifier:
+            description = entry.get("description")
+            return description.strip() if isinstance(description, str) else ""
+    return ""
+
+
+def issue_body(epic_label: str, story: Story, text: str) -> str:
+    """The issue body: the plan's facts, then the Story's own words when the sync read some."""
+    lines = [f"{EPIC_FIELD}: {epic_label}", f"{ORDER_FIELD}: {story.order}", f"Kind: {story.kind}"]
+    body = "\n".join(lines)
+    return f"{body}\n\n{text}" if text else body
+
+
+def _epic_title(unit: WorkUnit, document: str | None) -> str:
+    """The title of the `Epic <n>:` heading with the unit's own number, never another Epic's."""
+    number = unit.id.removeprefix("epic-")
+    for line in _lines(document):
+        heading = _EPIC_HEADING.match(line)
+        if heading is not None and heading.group(1) == number:
+            return heading.group(2)
+    return ""
+
+
+def _spec_title(document: str | None) -> str:
+    """The H1 of a quick unit's `SPEC.md`: the spec folder's own name for the requirement."""
+    for line in _lines(document):
+        heading = _HEADING.match(line)
+        if heading is not None:
+            return heading.group(1)
+    return ""
+
+
+def _paragraph(lines: list[str]) -> str:
+    """The first block of text after a heading: its blank lines skipped, then lines to the next blank."""
+    text: list[str] = []
+    for line in lines:
+        if not line.strip():
+            if text:
+                break
+            continue
+        text.append(line.strip())
+    return " ".join(text)
+
+
+def _lines(document: str | None) -> list[str]:
+    return [] if document is None else document.splitlines()
+
+
+def _moment(text: object) -> datetime | None:
+    """A record or cache time in UTC; None when the text names no readable time."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return moment.replace(tzinfo=moment.tzinfo or UTC).astimezone(UTC)

@@ -7,8 +7,6 @@ from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
-MERGE = "merge"
-
 
 @dataclass(frozen=True)
 class ExecuteRequestRequest:

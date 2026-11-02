@@ -8,6 +8,7 @@ import pytest
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
+from celestia.modules.publishing.commands.sync_board_command import SyncBoardCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.api.impl.git_cli_api import GitCliApi
@@ -103,6 +104,7 @@ class World:
     snapshots: FakeSnapshots
     target: ExecuteRequestUseCase
     woken: list = field(default_factory=list)
+    synced: list = field(default_factory=list)
 
 
 def _world(tmp_path, *, plan_text=PLAN_TEXT, seed_staging=None, make_github=None, paused=False) -> World:
@@ -123,8 +125,10 @@ def _world(tmp_path, *, plan_text=PLAN_TEXT, seed_staging=None, make_github=None
     )
     github = (make_github or FakeGitHub)(state)
     woken = []
+    synced = []
     bus = CommandBus()
     bus.register(WakeAgentCommand, lambda command: woken.append(command))
+    bus.register(SyncBoardCommand, lambda command: synced.append(command))
     target = ExecuteRequestUseCase(
         github,
         git,
@@ -137,7 +141,7 @@ def _world(tmp_path, *, plan_text=PLAN_TEXT, seed_staging=None, make_github=None
         gate / "approve",
         lambda: NOW,
     )
-    return World(origin, gate, head, github, records, snapshots, target, woken)
+    return World(origin, gate, head, github, records, snapshots, target, woken, synced)
 
 
 def _seed_decision(records, *, pr=PR, sha=None, unit=UNIT, subject="split") -> Record:
@@ -556,3 +560,26 @@ def test_should_pass_the_bmad_roots_it_read_when_the_plan_paths_are_checked(tmp_
         ".ai-aftifacts/planning-artifacts",
         ".ai-aftifacts/implementation-artifacts",
     )
+
+
+def test_should_send_no_board_sync_when_the_plan_pr_merges(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_decision(world.records, sha=world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head))
+
+    # Assert
+    assert world.synced == []
+
+
+def test_should_send_no_board_sync_when_the_merge_is_refused(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    world.target.execute(_request(sha=world.head))
+
+    # Assert
+    assert world.synced == []

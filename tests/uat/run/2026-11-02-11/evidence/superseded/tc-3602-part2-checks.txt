@@ -1,0 +1,36 @@
+== tree bytes ==
+       0 tc-3602-tree.txt
+== requests-2 kinds ==
+request.submitted merge 2026-11-02T16:35:51.898Z
+request.done merge 2026-11-02T16:35:51.898Z
+request.submitted merge 2026-11-02T16:38:54.914Z
+request.done merge 2026-11-02T16:38:54.914Z
+== health ==
+{
+  "problems": [
+    {
+      "key": "board:sync",
+      "message": "gh project: HTTP 403: Resource not accessible by integration",
+      "since": "2026-11-02T16:36:37.220696+00:00"
+    },
+    {
+      "key": "claude-agents",
+      "message": "po ended within 10 s of its start twice; the runner does not resume it",
+      "since": "2026-11-02T16:36:04.128150+00:00"
+    }
+  ],
+  "updated_at": "2026-11-02T16:38:51.607119+00:00"
+}
+== board calls ==
+{"argv": ["project", "view", "3", "--owner", "octocat", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637397.207665}
+{"argv": ["project", "view", "3", "--owner", "octocat", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637457.4760802}
+{"argv": ["project", "view", "3", "--owner", "octocat", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637517.6693509}
+== status ==
+Running. 2 idle.
+Budget used today: 0 %. 2 health problems.
+No question for you.
+health_problems: ['gh project: HTTP 403: Resource not accessible by integration', 'po ended within 10 s of its start twice; the runner does not resume it']
+== item count ==
+items: 0 -> 0
+== merge 62 ==
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19d20-ccc2-7574-9941-3e5fd9bbf137", "state": "accepted", "outcome": "PR 62 squash-merged to staging with epic-3 approved by 01a19d20-cc6e-7233-ae0f-1515e8d5faa3"}}

@@ -1,0 +1,6 @@
+the third part's issue create
+the item-add for that issue
+the two field writes for ITEM_4
+board.json as the case copied it: 3 items, synced_at 2026-11-02T16:32:52Z
+board.json once the same sync finished: 4 items, synced_at 2026-11-02T16:34:01Z
+board.json items once finished: [('3-5', 60, 'ITEM_1'), ('3-6', 61, 'ITEM_2'), ('password-reset.1', 62, 'ITEM_3'), ('3-7', 63, 'ITEM_4')]

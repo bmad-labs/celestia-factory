@@ -1,0 +1,49 @@
+== request.refused lines ==
+{"id":"01a19d07-e86c-72a7-aac1-b828227b22cb","time":"2026-11-02T16:11:43.539Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a19d07-e833-74e5-8c87-7159432d5da4","request_ref":"01a19d07-e833-74e5-8c87-7159432d5da4","action":"merge","code":"CF402","message":"`staging` moved since this Plan PR's branch point badced7, with more than `done` status lines; rebase the branch, record the answer again at the new head SHA, and ask again"}
+{"id":"01a19d0a-ac3f-7526-a563-d5602f84c45a","time":"2026-11-02T16:14:44.743Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a19d0a-ac07-7474-abec-460528d1c58e","request_ref":"01a19d0a-ac07-7474-abec-460528d1c58e","action":"merge","code":"CF402","message":"`staging` moved since this Plan PR's branch point badced7, with more than `done` status lines; rebase the branch, record the answer again at the new head SHA, and ask again"}
+
+== origin refs ==
+factory/state 8244ec6ace94fad442cdb00a4ef9cbfedca8c0cb state: 2026-11-02T16:15:41.293777+00:00
+main b1e1816f8564d87f4c36e4147c0614c4e4508f7d the installed Factory
+plan/epic-3 d6c94a04c9cfd745248d28dda1b44789d4fb8ed1 plan: epic-3 approved by 01a19d06-f392-743e-8297-271921246216
+plan/epic-3b fa8f4f07854a0baa7bde357a4497c220b0b42bef plan/epic-3b: one plan reason
+plan/epic-3c e1606055f857478da06af6457f8255fe687c374c plan/epic-3c: add Story 3-7
+staging d6c94a04c9cfd745248d28dda1b44789d4fb8ed1 plan: epic-3 approved by 01a19d06-f392-743e-8297-271921246216
+
+== po worktree log (the branch point of plan/epic-3b and plan/epic-3c) ==
+e160605 plan/epic-3c: add Story 3-7
+fa8f4f0 plan/epic-3b: one plan reason
+badced7 plan/epic-3: the Epic 3 plan
+671df9d the first commit
+
+== what staging has that the branch point does not ==
+diff --git a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+index 165fc3e..4dfa866 100644
+--- a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
++++ b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+@@ -1,6 +1,7 @@
+ version: 1
+ work_units:
+   - id: epic-3
++    approved_by: 01a19d06-f392-743e-8297-271921246216
+     flow: project
+     path: .ai-aftifacts/planning-artifacts/epics.md
+     reason: Several Stories share one design.
+
+== changes PR 52 does carry (staging..plan/epic-3b) ==
+diff --git a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+index 4dfa866..75720e7 100644
+--- a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
++++ b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+@@ -1,10 +1,9 @@
+ version: 1
+ work_units:
+   - id: epic-3
+-    approved_by: 01a19d06-f392-743e-8297-271921246216
+     flow: project
+     path: .ai-aftifacts/planning-artifacts/epics.md
+-    reason: Several Stories share one design.
++    reason: Several Stories share one design and one board.
+   - id: spec-password-reset
+     flow: quick
+     path: .ai-aftifacts/specs/spec-password-reset/SPEC.md

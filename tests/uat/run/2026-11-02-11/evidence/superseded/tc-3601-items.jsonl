@@ -1,0 +1,3 @@
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/60", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637812.340149}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/61", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637816.387209}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/62", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637820.422764}

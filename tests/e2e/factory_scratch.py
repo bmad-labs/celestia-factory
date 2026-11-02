@@ -273,7 +273,7 @@ class ScratchFactory:
         outside = replace(
             outside,
             app_token=lambda config: self.token,
-            github=lambda token, renew: self.github,
+            github=lambda token, renew, board_token: self.github,
         )
         self.runner = build_runner(self.home, REPO, self.installed / "config", outside)
         self._loop = asyncio.new_event_loop()

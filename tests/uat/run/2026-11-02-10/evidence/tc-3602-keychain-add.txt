@@ -1,0 +1,2 @@
+security: SecKeychainItemCreateFromContent (<default>): User interaction is not allowed.
+exit=36

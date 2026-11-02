@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["jsonschema==4.26.0"]
+# dependencies = ["jsonschema==4.26.0", "pyyaml==6.0.2"]
 # ///
 import argparse
 import asyncio
@@ -85,10 +85,13 @@ from celestia.modules.observing.usecases.record_alert_usecase import RecordAlert
 from celestia.modules.observing.usecases.record_sent_message_usecase import RecordSentMessageUseCase
 from celestia.modules.observing.usecases.watch_github_usecase import WatchGitHubUseCase
 from celestia.modules.publishing import publishing_module
+from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
+from celestia.modules.publishing.commands.handlers.sync_board_handler import SyncBoardHandler
 from celestia.modules.publishing.publishing_controller import PublishingController
 from celestia.modules.publishing.usecases.commit_state_usecase import CommitStateUseCase
 from celestia.modules.publishing.usecases.prepare_state_usecase import PrepareStateUseCase
 from celestia.modules.publishing.usecases.renew_app_token_usecase import RenewAppTokenUseCase
+from celestia.modules.publishing.usecases.sync_board_usecase import SyncBoardUseCase
 from celestia.modules.reading import reading_module
 from celestia.modules.reading.reading_controller import ReadingController
 from celestia.modules.reading.usecases.search_records_usecase import SearchRecordsUseCase
@@ -140,6 +143,7 @@ from celestia.shared.api.impl.macos_process_tree_api import MacosProcessTreeApi
 from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.api.impl.posix_process_api import PosixProcessApi
+from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
@@ -197,6 +201,7 @@ from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
 )
 from celestia.shared.files.repositories.wiki_file_repository import WikiFileRepository
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.shared.transports.rpc.rpc_server import RpcServer, RunnerAlreadyRunningError
 from celestia.shared.transports.timers.timers import TIMER_PROBLEM_PREFIX, Timer, TimerEntry
 from celestia.utils.error_codes import ErrorCode
@@ -217,7 +222,7 @@ class OutsideCalls:
     git: GitApi
     process_tree: ProcessTreeApi
     app_token: Callable[[Config], AppTokenApi]
-    github: Callable[[AppTokenApi, Callable[[], None]], GitHubApi]
+    github: Callable[[AppTokenApi, Callable[[], None], Callable[[], str | None]], GitHubApi]
     claude: ClaudeCliApi
     tmux: TmuxApi
     login_env: LoginEnvApi
@@ -273,7 +278,9 @@ def real_outside_calls(home: FactoryHome, repo: GitHubRepo, run: Run = subproces
         GitCliApi(),
         MacosProcessTreeApi(),
         app_token,
-        lambda token, renew: GitHubGhApi(repo, home.gh_config, token, renew, run),
+        lambda token, renew, board_token: GitHubGhApi(
+            repo, home.gh_config, token, renew, run, board_token=board_token
+        ),
         ClaudeCliProcessApi(home.claude_tools, home.claude_config, run),
         TmuxCliApi(lambda: login_env.environment().get("PATH", ""), run),
         login_env,
@@ -344,9 +351,15 @@ def build_runner(
     )
     config_repository = TomlConfigRepository(config_directory, JsonschemaValidator())
     app_token = AppTokenOnFirstUse(config_repository, outside.app_token)
+
+    def board_token() -> str | None:
+        """The Projects-only PAT, when the User put one in the keychain; a missing item is no start fault."""
+        login = config_repository.load().factory.user_github_login
+        return MacosKeychainApi().read(f"celestia.{repo.slug}.board-pat", login)
+
     # One renewal path for the 55-minute timer and for a `gh` that answers 401 (github.md).
     renew_token = RenewAppTokenUseCase(app_token)
-    github = outside.github(app_token, renew_token.execute)
+    github = outside.github(app_token, renew_token.execute, board_token)
     runtime = FileRuntimeRepository(home.runtime, home.runtime_record, PosixFilePermissionsApi())
     shims = FileRuntimeShimsRepository(home.bin, home.root.parent / "bin", uv)
     deployed = runtime.deployed()
@@ -363,13 +376,18 @@ def build_runner(
     )
     # The timers hold these lists, so entries added after the runner started run from their next tick.
     entries: dict[str, list[TimerEntry]] = {"tick": [], "loop": [], "token": []}
+    # One command bus per runner process; every module's handlers are on it. The publishing loop sends
+    # `SyncBoardCommand` through it, so it exists before the timers are registered.
+    bus = CommandBus()
 
     def config_is_good(config: Config) -> None:
         """Close the `config` problem; register the publishing entries if an invalid config kept them out."""
         health.remove(CONFIG_PROBLEM)
         if any(entry.name.startswith(PUBLISHING_PREFIX) for named in entries.values() for entry in named):
             return
-        publishing = _publishing_controller(home, repo, outside, app_token, journal, renew_token)
+        publishing = _publishing_controller(
+            home, repo, outside, app_token, journal, renew_token, records, snapshots, config_repository, bus
+        )
         for timer, named in publishing_module.timer_entries(publishing).items():
             entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
 
@@ -379,8 +397,6 @@ def build_runner(
         # The socket still serves, so the User sees the problem in `celestia status`.
         logger.error("config is invalid, nothing is published: %s", error.message)
         health.add(CONFIG_PROBLEM, error.message, datetime.now(UTC))
-    # One command bus per runner process; every module's handlers are on it.
-    bus = CommandBus()
     # The pause and resume paths are shared: `control.*` owns them, and the `metering` module sends
     # their commands for a plan limit (AD-13).
     pause = PauseFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health)
@@ -394,6 +410,8 @@ def build_runner(
         sessions,
         records,
         snapshots,
+        github,
+        health,
         pause,
         resume,
         runtime,
@@ -592,12 +610,15 @@ def _command_handlers(
     sessions: _SessionStores,
     records: RecordRepository,
     snapshots: JsonSnapshotRepository,
+    github: GitHubApi,
+    health: JsonHealthProblemRepository,
     pause: PauseFactoryUseCase,
     resume: ResumeFactoryUseCase,
     runtime: FileRuntimeRepository,
 ) -> list[
     SyncStagingHandler
     | GradeReadinessHandler
+    | SyncBoardHandler
     | LaunchSessionHandler
     | WakeAgentHandler
     | PauseFactoryHandler
@@ -609,6 +630,17 @@ def _command_handlers(
         SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate),
         GradeReadinessHandler: GradeReadinessHandler(
             GradeReadinessUseCase(records, FileBlueprintRepository(), outside.git, home.gate / MERGE_WORKTREE)
+        ),
+        SyncBoardHandler: SyncBoardHandler(
+            outside.git,
+            app_token,
+            home.gate / MERGE_WORKTREE,
+            YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator()),
+            github,
+            config,
+            snapshots,
+            health,
+            PyYamlParser(),
         ),
         LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, records, runtime),
         WakeAgentHandler: WakeAgentHandler(
@@ -629,6 +661,7 @@ def _command_handlers(
         built[handler]
         for handler in [
             *DELIVERY_COMMAND_HANDLERS,
+            *PUBLISHING_COMMAND_HANDLERS,
             *TALK_COMMAND_HANDLERS,
             *SESSIONS_COMMAND_HANDLERS,
             *CONTROL_COMMAND_HANDLERS,
@@ -792,9 +825,14 @@ def _publishing_controller(
     app_token: AppTokenApi,
     journal: WriteJournal,
     renew_token: RenewAppTokenUseCase,
+    records: RecordRepository,
+    snapshots: JsonSnapshotRepository,
+    config: ConfigRepository,
+    bus: CommandBus,
 ) -> PublishingController:
     return PublishingController(
         PrepareStateUseCase(outside.git, app_token, repo, home.gate),
+        SyncBoardUseCase(records, snapshots, config, bus),
         CommitStateUseCase(
             outside.git,
             app_token,

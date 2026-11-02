@@ -1,0 +1,7 @@
+Installed 5 packages in 4ms
+Traceback (most recent call last):
+  File "/tmp/cfuat-36/runtime/celestia/apps/runner_app.py", line 146, in <module>
+    from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
+  File "/private/tmp/cfuat-36/runtime/celestia/shared/api/impl/pyyaml_parser.py", line 3, in <module>
+    import yaml
+ModuleNotFoundError: No module named 'yaml'

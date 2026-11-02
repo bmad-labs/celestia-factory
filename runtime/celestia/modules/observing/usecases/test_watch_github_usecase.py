@@ -240,6 +240,7 @@ def test_should_write_no_snapshot_when_the_cursor_did_not_move(tmp_path):
     snapshots = FakeSnapshots(
         document={
             "issues_since": "2026-11-02T08:00:00Z",
+            "main_sha": "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912",
             "escalations": [{"issue": ISSUE, "seen_until": "2026-11-02T08:30:00Z"}],
             "silver_prs": [],
             "plan_prs": [],
@@ -442,3 +443,62 @@ def test_should_deliver_the_comment_when_the_first_sight_read_failed(tmp_path):
     working = FakeGitHub(pulls=pulls, comments={PLAN_PR: (_plan_comment(),)})
     _target(records, working, snapshots=snapshots).execute(WatchGitHubRequest())
     assert len(records.records(inbox_log("po"))) == 1
+
+
+def test_should_store_the_main_head_when_the_watch_writes_the_snapshot(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    github = FakeGitHub()
+
+    # Act
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert snapshots.document["main_sha"] == github.head
+
+
+def test_should_read_the_main_head_once_when_the_snapshot_has_no_cursor(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(records)
+    stored = {
+        "issues_since": "2026-11-02T08:30:00Z",
+        "escalations": [],
+        "silver_prs": [],
+        "plan_prs": [],
+        "updated_at": "2026-11-02T08:30:00Z",
+    }
+    snapshots = FakeSnapshots(stored)
+    github = FakeGitHub(comments={ISSUE: (_comment(),)})
+
+    # Act
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.heads == 1
+    assert snapshots.document["main_sha"] == github.head
+
+
+def test_should_keep_the_stored_main_head_when_a_quiet_loop_cannot_read_it(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    stored = {
+        "issues_since": "2026-11-02T08:30:00Z",
+        "main_sha": "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912",
+        "escalations": [],
+        "silver_prs": [],
+        "plan_prs": [],
+        "updated_at": "2026-11-02T08:30:00Z",
+    }
+    snapshots = FakeSnapshots(stored)
+    github = FakeGitHub(head_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "gh api timed out"))
+
+    # Act
+    target = _target(records, github, snapshots=snapshots)
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.heads == 1
+    assert snapshots.writes == 0
+    assert snapshots.document["main_sha"] == stored["main_sha"]

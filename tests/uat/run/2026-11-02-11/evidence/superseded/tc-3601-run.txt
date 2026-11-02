@@ -1,0 +1,128 @@
+--- block 1
+stand-in PR 51 at f4f981ef51e5354924bb72320e63a21ee4711df0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a19d24-4764-7668-be9f-b5fc2b3c7df9", "copy_url": "https://github.com/acme/uat36/pull/51#issuecomment-3001"}}
+--- block 1 exited 0
+--- block 2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19d24-47b5-71d2-9928-7c8bf2f09ee5", "state": "accepted", "outcome": "PR 51 squash-merged to staging with epic-3 approved by 01a19d24-4764-7668-be9f-b5fc2b3c7df9"}}
+{"argv": ["issue", "create", "--title", "3-5: Read-back, Plan PR and the User's approval", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub\nOrder: 1\nKind: feature\n\nAs the User, I want the plan read back to me before it merges.\n\n<!-- factory-agent=runner; key=board:story:3-5 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637811.325618}
+{"argv": ["issue", "create", "--title", "3-6: The plan on the GitHub Progress Board", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub\nOrder: 2\nKind: feature\n\nAs the User, I want every Epic and Story to show on my board.\n\n<!-- factory-agent=runner; key=board:story:3-6 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637815.372709}
+{"argv": ["issue", "create", "--title", "password-reset.1: Reset password by email link", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: spec-password-reset \u00b7 Password reset by email\nOrder: 3\nKind: feature\n\nSend a one-use link to the User's email.\n\n<!-- factory-agent=runner; key=board:story:password-reset.1 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637819.411238}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/60", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637812.340149}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/61", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637816.387209}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/62", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637820.422764}
+{"argv": ["project", "item-edit", "--id", "ITEM_1", "--project-id", "PVT_board3", "--field-id", "FIELD_EPIC", "--text", "epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637813.3311858}
+{"argv": ["project", "item-edit", "--id", "ITEM_1", "--project-id", "PVT_board3", "--field-id", "FIELD_ORDER", "--number", "1"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637814.3619788}
+{"argv": ["project", "item-edit", "--id", "ITEM_2", "--project-id", "PVT_board3", "--field-id", "FIELD_EPIC", "--text", "epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637817.400193}
+{"argv": ["project", "item-edit", "--id", "ITEM_2", "--project-id", "PVT_board3", "--field-id", "FIELD_ORDER", "--number", "2"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637818.394249}
+{"argv": ["project", "item-edit", "--id", "ITEM_3", "--project-id", "PVT_board3", "--field-id", "FIELD_EPIC", "--text", "spec-password-reset \u00b7 Password reset by email"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637821.4389498}
+{"argv": ["project", "item-edit", "--id", "ITEM_3", "--project-id", "PVT_board3", "--field-id", "FIELD_ORDER", "--number", "3"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637822.454389}
+{"argv": ["project", "field-create", "3", "--owner", "octocat", "--name", "Epic", "--data-type", "TEXT", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637809.277629}
+{"argv": ["project", "field-create", "3", "--owner", "octocat", "--name", "Order", "--data-type", "NUMBER", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793637810.307488}
+{
+  "owner": "octocat",
+  "project_number": 3,
+  "project_id": "PVT_board3",
+  "status_field_id": "PVTF_status",
+  "status_options": {
+    "Todo": "PVTSS_todo",
+    "Done": "PVTSS_done"
+  },
+  "epic_field_id": "FIELD_EPIC",
+  "order_field_id": "FIELD_ORDER",
+  "items": [
+    {
+      "story_id": "3-5",
+      "issue": 60,
+      "item_id": "ITEM_1"
+    },
+    {
+      "story_id": "3-6",
+      "issue": 61,
+      "item_id": "ITEM_2"
+    },
+    {
+      "story_id": "password-reset.1",
+      "issue": 62,
+      "item_id": "ITEM_3"
+    }
+  ],
+  "synced_at": "2026-11-02T16:43:42Z"
+}
+request.done: 2026-11-02T16:42:42.997Z first project call: 1793637809.24367 ['project', 'view', '3', '--owner', 'octocat', '--format', 'json']
+the board sync ran after request.done
+--- block 2 exited 0
+--- block 3
+BEFORE_ISSUES=3
+BEFORE_ITEMS=3
+BEFORE_EDITS=6
+stand-in PR 52 at 679150bde7d83e8bd386f267bf48355489be5563
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a19d25-3be6-75b9-b809-c72c0e79a662", "copy_url": "https://github.com/acme/uat36/pull/52#issuecomment-3002"}}
+--- block 3 exited 0
+--- block 4
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19d25-3c3b-751e-b935-1679b318f3cd", "state": "accepted", "outcome": "PR 52 squash-merged to staging with epic-3 approved by 01a19d25-3be6-75b9-b809-c72c0e79a662"}}
+issues: 3 -> 3
+items: 3 -> 3
+edits: 6 -> 12
+{
+  "owner": "octocat",
+  "project_number": 3,
+  "project_id": "PVT_board3",
+  "status_field_id": "PVTF_status",
+  "status_options": {
+    "Todo": "PVTSS_todo",
+    "Done": "PVTSS_done"
+  },
+  "epic_field_id": "FIELD_EPIC",
+  "order_field_id": "FIELD_ORDER",
+  "items": [
+    {
+      "story_id": "3-5",
+      "issue": 60,
+      "item_id": "ITEM_1"
+    },
+    {
+      "story_id": "3-6",
+      "issue": 61,
+      "item_id": "ITEM_2"
+    },
+    {
+      "story_id": "password-reset.1",
+      "issue": 62,
+      "item_id": "ITEM_3"
+    }
+  ],
+  "synced_at": "2026-11-02T16:44:47Z"
+}
+--- block 4 exited 0
+--- block 5
+BEFORE_ISSUES=3
+BEFORE_ITEMS=3
+stand-in PR 53 at 01c6a16735a668f28440f861dd47222678e372e8
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a19d26-43e6-7500-8c55-637fb5f1ec33", "copy_url": "https://github.com/acme/uat36/pull/53#issuecomment-3003"}}
+grep: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/gh-calls.jsonl: No such file or directory
+bash: line 11: test: : integer expression expected
+grep: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/gh-calls.jsonl: No such file or directory
+bash: line 11: test: : integer expression expected
+grep: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/gh-calls.jsonl: No such file or directory
+bash: line 11: test: : integer expression expected
+grep: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/gh-calls.jsonl: No such file or directory
+bash: line 11: test: : integer expression expected
+grep: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/gh-calls.jsonl: No such file or directory
+bash: line 11: test: : integer expression expected
+grep: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/gh-calls.jsonl: No such file or directory
+bash: line 11: test: : integer expression expected
+grep: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/gh-calls.jsonl: No such file or directory
+grep: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/gh-calls.jsonl: No such file or directory
+grep: /Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/gh-calls.jsonl: No such file or directory
+cp: /tmp/cfuat-36/home/gate/state/.factory/board.json: No such file or directory
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/admin/celestia-factory/tests/uat/run/2026-11-02-11/evidence/tc-3601-board-after-3.json'
+--- block 5 exited 0
+--- block 6
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19d26-443e-721d-8f81-0fc713530a18", "state": "accepted", "outcome": "PR 53 squash-merged to staging with epic-3 approved by 01a19d26-43e6-7500-8c55-637fb5f1ec33"}}
+issues: 3 -> 
+items: 3 -> 
+--- block 6 exited 1
+--- block 7
+--- block 7 exited 0

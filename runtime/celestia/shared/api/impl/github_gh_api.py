@@ -16,6 +16,7 @@ from celestia.shared.domain.constants.timings import (
     GITHUB_RATE_LIMIT_WAIT,
     GITHUB_WRITE_INTERVAL,
 )
+from celestia.shared.domain.types.board import BoardField, BoardProject
 from celestia.shared.domain.types.github_objects import (
     CheckRun,
     Comment,
@@ -49,6 +50,9 @@ class GitHubGhApi:
     A `401` renews the token and runs the call once more; a rate limit waits at most 60 s inside the call,
     then answers `CF501`; any other refusal is `CF502` with GitHub's message; a timeout or a network error
     is `CF501`, and the caller's retry is safe because the lookup finds the write that went through.
+
+    A board call the App may not make answers `HTTP 403`, which is not a rate limit: it runs once more
+    with the board PAT, when the User put one in the keychain (AD-14).
     """
 
     def __init__(
@@ -61,12 +65,15 @@ class GitHubGhApi:
         environment: Mapping[str, str] = os.environ,
         monotonic: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        board_token: Callable[[], str | None] = lambda: None,
     ) -> None:
         self._repo = repo
         self._config_dir = config_dir
         self._token = token
         self._renew = renew
         self._run = run
+        # Read only when a board write is refused; a missing item is no fault, a stale one is not hidden.
+        self._board_token = board_token
         # An inherited `GH_*` variable would point a Factory call at the User's own login (D22).
         self._base_environment = {
             name: value
@@ -198,6 +205,9 @@ class GitHubGhApi:
         answer = self._json(["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid"])
         return tuple(OpenPull(_integer(entry, "number"), _text(entry, "headRefName")) for entry in answer)
 
+    def main_sha(self) -> str:
+        return _text(self._json(["api", f"repos/{self._repo}/commits/main"]), "sha")
+
     def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
         answer = self._json(["pr", "view", str(number), "--json", "comments"])
         return tuple(
@@ -240,9 +250,81 @@ class GitHubGhApi:
     def issue_author(self, number: int) -> str:
         return _login(self._json(["issue", "view", str(number), "--json", "author"]))
 
-    def _json(self, arguments: list[str], body: str | None = None, write: bool = False) -> Any:
+    def board_read(self, owner: str, number: int) -> BoardProject:
+        project = self._json(
+            ["project", "view", str(number), "--owner", owner, "--format", "json"], board=True
+        )
+        listed = self._json(
+            ["project", "field-list", str(number), "--owner", owner, "--format", "json"], board=True
+        )
+        return BoardProject(
+            _text(project, "id"),
+            tuple(_board_field(entry) for entry in _listed(listed, "fields")),
+        )
+
+    def board_create_field(self, owner: str, number: int, name: str, data_type: str) -> BoardField:
+        answer = self._json(
+            [
+                "project",
+                "field-create",
+                str(number),
+                "--owner",
+                owner,
+                "--name",
+                name,
+                "--data-type",
+                data_type,
+                "--format",
+                "json",
+            ],
+            write=True,
+            board=True,
+        )
+        return BoardField(name, _created_id(answer), {})
+
+    def board_add_item(self, owner: str, number: int, issue: int) -> str:
+        answer = self._json(
+            [
+                "project",
+                "item-add",
+                str(number),
+                "--owner",
+                owner,
+                "--url",
+                f"https://github.com/{self._repo}/issues/{issue}",
+                "--format",
+                "json",
+            ],
+            write=True,
+            board=True,
+        )
+        return _created_id(answer)
+
+    def board_set(self, item: str, project_id: str, field_id: str, value: str | int) -> None:
+        flag, text = ("--number", str(value)) if isinstance(value, int) else ("--text", value)
+        self._call(
+            [
+                "project",
+                "item-edit",
+                "--id",
+                item,
+                "--project-id",
+                project_id,
+                "--field-id",
+                field_id,
+                flag,
+                text,
+            ],
+            None,
+            write=True,
+            board=True,
+        )
+
+    def _json(
+        self, arguments: list[str], body: str | None = None, write: bool = False, board: bool = False
+    ) -> Any:
         """One `gh` answer read as JSON; a write is paced, a lookup is not."""
-        output = self._call(arguments, body, write=write)
+        output = self._call(arguments, body, write=write, board=board)
         try:
             return json.loads(output)
         except ValueError:
@@ -265,12 +347,14 @@ class GitHubGhApi:
             documents.extend(document if isinstance(document, list) else [document])
         return documents
 
-    def _call(self, arguments: list[str], body: str | None, write: bool) -> str:
-        """One `gh` command, with the two retries `github.md` names: a refused token once, a rate limit once."""
+    def _call(self, arguments: list[str], body: str | None, write: bool, board: bool = False) -> str:
+        """One `gh` command, with the three retries `github.md` names: a refused token once, a rate
+        limit once, and a board call the App may not make once with the board PAT."""
         renewed = False
         waited = False
+        pat: str | None = None
         while True:
-            completed = self._attempt(arguments, body, write)
+            completed = self._attempt(arguments, body, write, pat)
             if completed.returncode == 0:
                 return completed.stdout
             error = completed.stderr.strip()
@@ -279,6 +363,11 @@ class GitHubGhApi:
                 self._renew()
                 renewed = True
                 continue
+            if board and pat is None and _permission_refused(error):
+                pat = self._board_token()
+                if pat is not None:
+                    logger.warning("gh %s is not the App's to make; trying the board PAT once", arguments[0])
+                    continue
             wait = _rate_limit_wait(error)
             if wait is not None and not waited:
                 waited = True
@@ -287,14 +376,14 @@ class GitHubGhApi:
             raise _answer_failure(arguments, completed.returncode, error)
 
     def _attempt(
-        self, arguments: list[str], body: str | None, write: bool
+        self, arguments: list[str], body: str | None, write: bool, token: str | None = None
     ) -> subprocess.CompletedProcess[str]:
         """One run; a write holds the runner-wide gate, so GitHub receives one at a time, one per second."""
         if not write:
-            return self._spawn(arguments, body)
+            return self._spawn(arguments, body, token)
         with self._gate:
             self._pace()
-            return self._spawn(arguments, body)
+            return self._spawn(arguments, body, token)
 
     def _pace(self) -> None:
         now = self._monotonic()
@@ -304,9 +393,12 @@ class GitHubGhApi:
                 self._sleep(wait)
         self._last_write = self._monotonic()
 
-    def _spawn(self, arguments: list[str], body: str | None) -> subprocess.CompletedProcess[str]:
+    def _spawn(
+        self, arguments: list[str], body: str | None, token: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
         argv = ["gh", *arguments]
-        if arguments[0] != "api":
+        # A project command belongs to an owner, not to a repository, so it takes no `--repo` (github.md).
+        if arguments[0] not in ("api", "project"):
             argv += ["--repo", str(self._repo)]
         try:
             return self._run(
@@ -315,7 +407,7 @@ class GitHubGhApi:
                 encoding="utf-8",
                 errors="replace",
                 input=body,
-                env=self._environment(),
+                env=self._environment(token),
                 timeout=GITHUB_CALL_TIMEOUT.total_seconds(),
                 check=False,
             )
@@ -324,11 +416,11 @@ class GitHubGhApi:
         except OSError as error:
             raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"gh {arguments[0]}: {error}") from None
 
-    def _environment(self) -> dict[str, str]:
+    def _environment(self, token: str | None) -> dict[str, str]:
         """The token, the Factory `gh` config and no prompt; the token stays out of argv (AD-14, D22)."""
         return {
             **self._base_environment,
-            "GH_TOKEN": self._token.current(),
+            "GH_TOKEN": self._token.current() if token is None else token,
             "GH_CONFIG_DIR": str(self._config_dir),
             "GH_PROMPT_DISABLED": "1",
             "GH_NO_UPDATE_NOTIFIER": "1",
@@ -365,6 +457,12 @@ def _answer_failure(arguments: list[str], returncode: int, error: str) -> Factor
             ErrorCode.GITHUB_UNAVAILABLE, f"gh {arguments[0]} failed with exit code {returncode}"
         )
     return FactoryError(ErrorCode.GITHUB_REJECTED, f"gh {arguments[0]}: {error}")
+
+
+def _permission_refused(error: str) -> bool:
+    """A plain `403`: a permission the App lacks, which the board PAT may have. A rate limit is not one."""
+    status = _HTTP_STATUS.search(error)
+    return status is not None and status.group(1) == "403" and _rate_limit_wait(error) is None
 
 
 def _body(entry: Any) -> str:
@@ -420,3 +518,30 @@ def _comment_number(url: str) -> int:
     if match is None:
         raise FactoryError(ErrorCode.GITHUB_REJECTED, f"gh answered no readable comment URL: {url}")
     return int(match.group(1))
+
+
+def _listed(answer: Any, field: str) -> list[Any]:
+    """`gh project field-list` answers `{"fields": [...]}`; a document without the list names nothing."""
+    entries = answer.get(field) if isinstance(answer, dict) else None
+    if not isinstance(entries, list):
+        raise FactoryError(ErrorCode.GITHUB_REJECTED, f"gh answered no readable {field}")
+    return entries
+
+
+def _board_field(entry: Any) -> BoardField:
+    """One `field-list` entry: its name, its id and, for a single-select field, its option ids."""
+    options = entry.get("options") if isinstance(entry, dict) else None
+    return BoardField(
+        _text(entry, "name"),
+        _text(entry, "id"),
+        {_text(option, "name"): _text(option, "id") for option in options if isinstance(option, dict)}
+        if isinstance(options, list)
+        else {},
+    )
+
+
+def _created_id(answer: Any) -> str:
+    """`field-create` and `item-add` answer the new id, as a bare string or as a document holding it."""
+    if isinstance(answer, str) and answer:
+        return answer
+    return _text(answer, "id")
