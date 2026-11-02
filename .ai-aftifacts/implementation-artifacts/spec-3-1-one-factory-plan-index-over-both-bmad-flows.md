@@ -211,7 +211,7 @@ into `runner_app` (Story 3.6 is its first consumer).
 | 67 | A backtick inside a fence's info string is not treated as text | low | rejected | CommonMark restricts backtick fences' info strings; no document here uses one. |
 | 68 | `splitlines()` also splits on `\v`, `\f`, `\u2028`, `\u2029` | low | patch | Now split on `\n` only, matching the LF rule. |
 | 69 | The cycle walk is recursive | low | rejected (row 11) | Same finding as row 11. |
-| 70 | A missing or corrupt shipped schema surfaces as `CF999` | low | defer | An install fault; the `install-check` and deploy checks own it. |
+| 70 | A missing or corrupt shipped schema surfaces as `CF999` | low | done (Story 3.8) | `_read_schema` now catches `OSError`, `TypeError` and `ValueError` and answers `CF610` naming the shipped schema path, so the install fault no longer reaches `CF999`. |
 
 ## Verification
 

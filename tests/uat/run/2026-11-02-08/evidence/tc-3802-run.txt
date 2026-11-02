@@ -1,0 +1,20 @@
+=== Given a registered caller and a live review-lead; When a delivered message to its socket pid
+registered delivery-manager delivery-manager delivery-manager 1532
+registered review-lead review-lead review-lead 1534
+--- Then: the hook exits 0 and answers nothing
+hook_exit=0
+stdout_empty=1
+stderr_empty=1
+--- And: one channel.message sits in the channel file
+       1
+--- And: from, to, via and the text
+delivery-manager ['review-lead'] send-message PR 42 is ready at 3f9a1c2
+--- And: no dm-recipient problem was opened
+health_absent=0
+=== Given an address whose pid names no session; When the hook reports to 99999
+registered delivery-manager delivery-manager delivery-manager 1548
+--- Then: nothing is recorded
+       1
+--- And: one dm-recipient problem names the address and the pid reason
+dm-recipient True True
+delivery-manager messaged "uds:/tmp/cc-socks/99999.sock", but no session in the registry has the pid that address names; the message is not recorded

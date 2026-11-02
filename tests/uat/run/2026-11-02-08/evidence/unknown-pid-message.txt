@@ -1,0 +1,4 @@
+recorded: {'recorded': 0, 'kind': 'channel.message', 'ids': []}
+appended: []
+key: dm-recipient
+message: delivery-manager messaged "uds:/tmp/cc-socks/99999.sock", but no session in the registry has the pid that address names; the message is not recorded

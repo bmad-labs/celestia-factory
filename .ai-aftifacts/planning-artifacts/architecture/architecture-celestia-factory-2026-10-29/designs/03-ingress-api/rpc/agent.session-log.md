@@ -42,6 +42,7 @@ In the order the handler checks them.
 | invalid | CF101 | `INPUT_INVALID` | Input does not match the schema |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Not the Operations Director |
 | invalid | CF102 | `RECORD_UNKNOWN` | No transcript kept (older than 30 days) |
+| failed | CF611 | `COMMAND_NOT_BUILT` | This command is not built yet |
 
 ## Examples
 

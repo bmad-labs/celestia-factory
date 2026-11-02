@@ -1,0 +1,2 @@
+{"status": "invalid", "code": "CF101", "message": "sync-staging is not a flag of celestia request; run `celestia request --help`"}
+exit=2

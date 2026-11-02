@@ -1,0 +1,296 @@
+Installed 5 packages in 3ms
+2026-11-02 07:10:49,881 INFO celestia.runner: runner for acme/uat38 serving /tmp/cfuat-38/home/registry/runner.sock
+2026-11-02 07:10:55,118 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:00,193 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:05,256 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:10,335 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:15,407 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:20,444 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:25,502 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:30,562 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:35,621 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:40,678 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:45,712 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:49,887 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-38/home/gate is not a git clone; it moves to /tmp/cfuat-38/home/gate.not-a-clone so the clone can be made
+2026-11-02 07:11:49,920 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat38.app-key is missing
+2026-11-02 07:11:50,773 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:11:55,811 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:00,871 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:05,965 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:11,064 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:16,156 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:21,226 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:26,303 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:31,367 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:36,432 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:41,507 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:46,572 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:49,946 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-38/home/gate is not a git clone; it moves to /tmp/cfuat-38/home/gate.not-a-clone so the clone can be made
+2026-11-02 07:12:49,965 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat38.app-key is missing
+2026-11-02 07:12:51,655 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:12:56,691 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:01,716 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:06,750 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:11,794 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:16,850 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:21,893 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:26,927 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:31,991 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:37,026 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:42,089 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:47,148 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:49,989 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-38/home/gate is not a git clone; it moves to /tmp/cfuat-38/home/gate.not-a-clone so the clone can be made
+2026-11-02 07:13:50,021 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat38.app-key is missing
+2026-11-02 07:13:52,186 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:13:57,225 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:02,257 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:07,297 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:12,335 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:17,367 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:22,415 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:27,471 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:32,506 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:37,565 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:42,638 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:14:46,270 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 5 session(s)
+2026-11-02 07:14:50,049 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-38/home/gate is not a git clone; it moves to /tmp/cfuat-38/home/gate.not-a-clone so the clone can be made
+2026-11-02 07:14:50,083 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat38.app-key is missing
+2026-11-02 07:15:50,114 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-38/home/gate is not a git clone; it moves to /tmp/cfuat-38/home/gate.not-a-clone so the clone can be made
+2026-11-02 07:15:50,148 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat38.app-key is missing
+2026-11-02 07:16:50,171 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-38/home/gate is not a git clone; it moves to /tmp/cfuat-38/home/gate.not-a-clone so the clone can be made
+2026-11-02 07:16:50,188 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat38.app-key is missing
+2026-11-02 07:17:47,894 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: po: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-02 07:17:47,897 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: architect: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-02 07:17:47,898 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-02 07:17:47,898 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-02 07:17:47,898 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-02 07:17:50,211 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-38/home/gate is not a git clone; it moves to /tmp/cfuat-38/home/gate.not-a-clone so the clone can be made
+2026-11-02 07:17:50,246 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat38.app-key is missing
+2026-11-02 07:17:57,942 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 2434 ends; its children are none
+2026-11-02 07:17:57,963 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: po: window @1 was not closed: FactoryError('tmux kill-window failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 07:17:57,975 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 2436 ends; its children are none
+2026-11-02 07:17:57,985 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: architect: window @1 was not closed: FactoryError('tmux kill-window failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 07:17:57,999 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 2438 ends; its children are none
+2026-11-02 07:17:58,007 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: window @1 was not closed: FactoryError('tmux kill-window failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 07:17:58,017 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 2440 ends; its children are none
+2026-11-02 07:17:58,025 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: window @1 was not closed: FactoryError('tmux kill-window failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 07:17:58,035 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: pid 2442 ends; its children are none
+2026-11-02 07:17:58,043 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: window @1 was not closed: FactoryError('tmux kill-window failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 07:17:58,044 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-11-02 07:17:58,049 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: the tmux session was not closed: FactoryError('tmux kill-session failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 07:17:58,093 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:03,148 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:08,214 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:13,257 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:18,322 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:23,375 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:28,436 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:33,492 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:38,559 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:43,624 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:48,654 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:50,276 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-38/home/gate is not a git clone; it moves to /tmp/cfuat-38/home/gate.not-a-clone so the clone can be made
+2026-11-02 07:18:50,305 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/private/tmp/cfuat-38/runtime/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat38.app-key is missing
+2026-11-02 07:18:53,695 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:18:58,737 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:19:03,799 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)

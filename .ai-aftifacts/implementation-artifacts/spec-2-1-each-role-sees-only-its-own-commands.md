@@ -10,19 +10,6 @@ warnings:
   - oversized
 deferred:
   - summary: >-
-      `celestia <command>` for a command this build does not serve answers `CF999` through the CLI, because
-      the runner replies JSON-RPC `-32601` and the CLI maps a protocol fault to `CF999`. Story 2.1 forwards
-      all 31 Agent commands, but only `agent.inbox` and `agent.final-save` have a handler until 2.2–2.13.
-    evidence: |-
-      Measured 2026-11-01 on the scratch runner: `celestia records tail --record diary` from a bound `po`
-      session printed `{"status": "failed", "code": "CF999", "message": "The runner refused the call
-      (-32601): Method not found: agent.records.tail"}`. Every Story of Epic 2 that registers a controller
-      closes one command; until then an Agent that calls one sees CF999, whose message names the protocol
-      error rather than a Factory one. A build-era refusal naming the Story that adds the command would
-      read better, and `03-ingress-api/agent-commands.md` has no code for it.
-    location: runtime/celestia/shared/api/impl/runner_rpc_api.py
-    severity: medium
-  - summary: >-
       `control.hold` takes a fixed id or a display name, but its `_api.json` schema requires
       `common:agentId`, which a display name cannot match. Nothing validates `control.*` input, so the
       mismatch is invisible today; a later Story that validates every method would refuse a display name.
@@ -84,7 +71,7 @@ log.
 | Schema mismatch | `{"record": "nope"}` | `CF101` names `record` | `CF101` |
 | Missing required field | `{}` for `agent.records.tail` | `CF101` names `record` | `CF101` |
 | Holdout ref | a `text` or `refs` value under `planning-artifacts/holdouts/` | refused | `CF103`, exit 3 |
-| Method not served | `agent.records.tail` before Story 2.3 | JSON-RPC `-32601` after the Role and input checks | `CF999` through the CLI (deferred) |
+| Method not served | `agent.records.tail` before Story 2.3 | JSON-RPC `CF611` after the Role and input checks (Story 3.8; was `-32601`) | `CF611` through the CLI (closed by Story 3.8) |
 | Unknown `agent.*` method | `agent.nope` | refused: no Role may call a method the catalog does not list | `CF201` |
 
 </frozen-after-approval>
@@ -281,6 +268,6 @@ read, the one-Role tuple), 0 deferred in this pass's triage (both deferred items
 medium, so `followup_review_recommended` is `false`.
 
 Residual risks: only `agent.inbox` and `agent.final-save` have handlers, so every other forwarded command
-answers `CF999` through the CLI until its Story lands (deferred, medium). The holdout rule matches the
+answers `CF611` through the CLI (closed by Story 3.8; was `CF999`, deferred, medium). The holdout rule matches the
 `planning-artifacts/holdouts` folder name rather than a config key, because no config key names it; AD-10
 fixes that path. No review subagent was available in this harness, so the review pass is a self-review.

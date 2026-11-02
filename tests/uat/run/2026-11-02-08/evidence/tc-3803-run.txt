@@ -1,0 +1,16 @@
+=== Given control.json holds paused: true and a reason the User did not take
+--- Then: the first line starts with Paused. and ends with the reason
+Paused. No Agent runs yet. The plan rate limit was reached; the Factory waits for the reset.
+--- And: the answer stays at three lines
+4
+--- And: --json exits 0
+exit=0
+--- And: --json carries the same summary with the reason
+paused True
+--- And: the --json keys are the eight the contract names
+['agents', 'budget_used', 'guard', 'health_problems', 'open_escalations', 'runtime_sha', 'state', 'summary']
+=== Given the same file holds the default reason 'User asked'
+--- Then: the state line is the plain Paused. sentence
+Paused. No Agent runs yet.
+--- And: 'User asked' is not on it
+0

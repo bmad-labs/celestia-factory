@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"state": "paused", "summary": "Paused. No Agent runs yet. The plan rate limit was reached; the Factory waits for the reset.\nBudget used today: 0 %. No health problem.\nNo question for you.", "agents": [], "budget_used": 0.0, "open_escalations": 0, "guard": "normal", "health_problems": [], "runtime_sha": null}}
+exit=0

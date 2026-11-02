@@ -1,0 +1,14 @@
+--- precondition: celestia request --help
+help_exit=0
+=== Given a shell bound as the Delivery Manager; When it runs celestia request --action sync-staging
+registered delivery-manager delivery-manager delivery-manager 1832
+--- Then: the command exits 1
+exit=1
+--- And: the code is CF611
+CF611
+--- And: the message names the command
+1
+--- And: the answer is not CF999
+0
+--- the whole answer
+{"status": "failed", "code": "CF611", "message": "agent.request is not built yet; a later Story adds it, and no Record was changed"}

@@ -8,6 +8,7 @@ from celestia.modules.observing.usecases.fakes import (
     FakeConfig,
     FakeHealth,
     FakeRecords,
+    FakeRegistry,
     FakeSpool,
     alert_params,
 )
@@ -33,7 +34,12 @@ def _target(records=None):
     records = records or FakeRecords()
     record_alert = RecordAlertUseCase(records, lambda: True, lambda: NOW)
     record_sent_message = RecordSentMessageUseCase(
-        records, FakeConfig(TERM_SET), FakeHealth(), lambda: NOW, lambda: "abc"
+        records,
+        FakeConfig(TERM_SET),
+        FakeHealth(),
+        FakeRegistry(),
+        now=lambda: NOW,
+        new_request_id=lambda: "abc",
     )
     return (
         ObservingController(record_alert, record_sent_message, DrainSpoolUseCase(FakeSpool(), record_alert)),
@@ -116,7 +122,9 @@ def test_should_replay_the_spool_when_the_runner_starts():
     spool = FakeSpool([{"method": "hook.alert", "params": alert_params()}])
     target = ObservingController(
         record_alert,
-        RecordSentMessageUseCase(records, FakeConfig(TERM_SET), FakeHealth(), lambda: NOW),
+        RecordSentMessageUseCase(
+            records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), now=lambda: NOW
+        ),
         DrainSpoolUseCase(spool, record_alert),
     )
 

@@ -1,6 +1,7 @@
 """AD-9, AD-23: the Protected paths a Role may write in its own worktree.
 
-The Role row decides, because no PR kind exists yet: each Agent runs one kind of change.
+The Role picks the AD-23 row; the worktree's branch narrows it: `setup/*` adds the Setup row's globs,
+and every other branch, including none, keeps the Role's own row.
 """
 
 import posixpath
@@ -61,13 +62,28 @@ WRITABLE: dict[Role, tuple[str, ...]] = {
     Role.DEV: (),
 }
 
+# AD-23 Setup row: "as Story, plus `.github/workflows/**` and `.factory-runtime/config/**`". Only the
+# Dev Agent authors a setup Story, so only its row grows.
+SETUP = "setup/"
+SETUP_WRITABLE: dict[Role, tuple[str, ...]] = {
+    Role.DEV: (".github/workflows/**", ".factory-runtime/config/**"),
+}
 
-def may_write(role: Role, worktree: Path, path: Path, priorities: str, wiki: str) -> bool:
+
+def may_write(
+    role: Role,
+    worktree: Path,
+    path: Path,
+    priorities: str,
+    wiki: str,
+    branch: str = "",
+) -> bool:
     """True when `role` may write `path` inside `worktree` (AD-9, AD-23).
 
     `priorities` and `wiki` are the required config paths (`user_priorities_path`, `factory_wiki_path`,
     `""` for a key the config leaves empty); both are refused to every Role. A path outside `worktree`
-    is refused: a session writes only its own worktree.
+    is refused: a session writes only its own worktree. `branch` is the worktree's branch; an unknown
+    or empty branch keeps the Role's row, which is the fail-closed answer.
     """
     relative = _relative(worktree, path)
     if relative is None or _matches(relative, GUARD_FILES):
@@ -76,7 +92,15 @@ def may_write(role: Role, worktree: Path, path: Path, priorities: str, wiki: str
         return False
     if not _matches(relative, PROTECTED):
         return True
-    return _matches(relative, WRITABLE.get(role, ()))
+    return _matches(relative, _row(role, branch))
+
+
+def _row(role: Role, branch: str) -> tuple[str, ...]:
+    """The AD-23 row the branch selects: `setup/*` adds the Setup globs, any other branch adds none."""
+    writable = WRITABLE.get(role, ())
+    if branch.startswith(SETUP):
+        return writable + SETUP_WRITABLE.get(role, ())
+    return writable
 
 
 def _relative(worktree: Path, path: Path) -> PurePosixPath | None:

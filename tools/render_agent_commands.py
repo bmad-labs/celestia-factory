@@ -47,6 +47,11 @@ design package at run time (D19, D20). Edit `_api.json` and run the script; do n
 # fmt: off
 COMMANDS: tuple[dict[str, object], ...] = (
 '''
+METHODS_HEADER = """
+
+# Every method the socket contract names, so a contract method no module serves answers `CF611`.
+CONTRACT_METHODS: frozenset[str] = frozenset({
+"""
 
 
 def api_commands(api: list[dict], definitions: dict) -> list[dict]:
@@ -68,9 +73,15 @@ def api_commands(api: list[dict], definitions: dict) -> list[dict]:
     return commands
 
 
-def catalog_source(commands: list[dict]) -> str:
+def api_methods(api: list[dict]) -> list[str]:
+    """Every method `_api.json` names on the socket, in the design's order."""
+    return [method["name"] for method in api if method["transport"] == "rpc"]
+
+
+def catalog_source(commands: list[dict], methods: list[str]) -> str:
     blocks = "".join(_catalog_entry(command) for command in commands)
-    return f"{HEADER}{blocks})\n"
+    method_lines = "".join(f'    "{method}",\n' for method in methods)
+    return f"{HEADER}{blocks})\n{METHODS_HEADER}{method_lines}}})\n"
 
 
 def skill_markdown(markdown: str, role: str, commands: list[dict]) -> str:
@@ -93,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     api = json.loads(API_FILE.read_text(encoding="utf-8"))
     definitions = json.loads(COMMON_SCHEMA.read_text(encoding="utf-8"))["$defs"]
     commands = api_commands(api, definitions)
-    rendered = {CATALOG: catalog_source(commands)}
+    rendered = {CATALOG: catalog_source(commands, api_methods(api))}
     for role, skill in ROLE_SKILLS.items():
         path = SKILLS / skill / "SKILL.md"
         rendered[path] = skill_markdown(path.read_text(encoding="utf-8"), role, commands)

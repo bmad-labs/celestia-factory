@@ -80,7 +80,7 @@ development_status:
   3-5-read-back-plan-pr-and-the-user-s-approval: backlog
   3-6-the-plan-on-the-github-progress-board: backlog
   3-7-blueprint-change-prs-from-the-po-and-architect-agents: backlog
-  3-8-clear-the-deferred-items-epic-3-can-prove: backlog
+  3-8-clear-the-deferred-items-epic-3-can-prove: done
   epic-3-retrospective: optional
 
   epic-4: backlog
@@ -173,5 +173,5 @@ action_items:
     status: done
   - id: RETRO-2-07
     summary: Unserved Agent commands answer a Factory code instead of CF999 once their Story registers them
-    status: open
+    status: done
 

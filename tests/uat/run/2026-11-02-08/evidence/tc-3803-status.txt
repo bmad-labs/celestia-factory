@@ -1,0 +1,4 @@
+Paused. No Agent runs yet. The plan rate limit was reached; the Factory waits for the reset.
+Budget used today: 0 %. No health problem.
+No question for you.
+exit=0

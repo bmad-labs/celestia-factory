@@ -1,0 +1,13 @@
+--- Then: the hook exits 0 and answers nothing
+exit=0
+setup_stdout_empty=1
+setup_stderr_bytes=0
+--- And: the branch the hook read is the setup branch
+setup/ci-workflow
+--- Then: the hook denies the call with CF202
+1
+1
+--- Then: the setup worktree's .factory-runtime/config/factory.toml is allowed
+exit=0
+config_stdout_empty=1
+config_stderr_bytes=0

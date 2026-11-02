@@ -203,6 +203,11 @@ class ErrorCode(Enum):
             "and read it again"
         ),
     )
+    COMMAND_NOT_BUILT = (
+        "CF611",
+        Status.FAILED,
+        "That command is not built yet; the message names the command, and a later Story adds it",
+    )
     UNKNOWN = ("CF999", Status.FAILED, "Unexpected error; the runner log has the detail")
 
     def __init__(self, code: str, status: Status, message: str) -> None:

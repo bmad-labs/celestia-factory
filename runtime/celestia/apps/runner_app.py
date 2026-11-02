@@ -480,7 +480,7 @@ def build_runner(
     metering = _metering_controller(home, outside, config_repository, sessions, records, snapshots, bus)
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
-    observing = _observing_controller(home, records, config_repository, health)
+    observing = _observing_controller(home, records, config_repository, health, sessions.registry)
     watch_github = WatchGitHubUseCase(github, records, snapshots, config_repository, bus)
     for timer, named in observing_module.timer_entries(watch_github).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -732,10 +732,11 @@ def _observing_controller(
     records: RecordRepository,
     config: ConfigRepository,
     health: JsonHealthProblemRepository,
+    registry: JsonRegistryRepository,
 ) -> ObservingController:
     """`hook.alert`, `hook.message-sent` and the spool drain; the one record store the commit checks."""
     record_alert = RecordAlertUseCase(records, home.state_worktree.is_dir)
-    record_sent_message = RecordSentMessageUseCase(records, config, health)
+    record_sent_message = RecordSentMessageUseCase(records, config, health, registry)
     return ObservingController(
         record_alert, record_sent_message, DrainSpoolUseCase(SpoolFileApi(home.spool), record_alert)
     )

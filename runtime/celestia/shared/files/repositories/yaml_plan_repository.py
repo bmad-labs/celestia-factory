@@ -8,7 +8,7 @@ from celestia.shared.domain.apis.yaml_parser import YamlParser
 from celestia.shared.domain.entities.story import BlueprintRef, Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.rules.plan_check import plan_problem
-from celestia.shared.files.repositories.schema_files import bundled_schema
+from celestia.shared.files.repositories import schema_files
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -79,8 +79,23 @@ class YamlPlanRepository:
 
     def _plan_schema(self) -> dict[str, Any]:
         if self._schema is None:
-            self._schema = bundled_schema(PLAN_SCHEMA)
+            self._schema = self._read_schema()
         return self._schema
+
+    def _read_schema(self) -> dict[str, Any]:
+        """The shipped schema, bundled once; a broken install names its own file instead of `CF999`.
+
+        A file that is valid JSON but not an object (`null`, `[]`) raises `TypeError` from the bundle,
+        which is the same install fault as a missing or unparsable file.
+        """
+        try:
+            return schema_files.bundled_schema(PLAN_SCHEMA)
+        except (OSError, TypeError, ValueError) as error:
+            raise FactoryError(
+                ErrorCode.PLAN_INVALID,
+                f"The shipped plan schema {schema_files.SCHEMAS / PLAN_SCHEMA} is missing or corrupt "
+                f"({error}); reinstall celestia-factory and read the plan again",
+            ) from None
 
     def _spec_file(self, story: Story, flow: str) -> Path | None:
         """The Story's BMAD spec, found by the prefix BMAD names it with; None before BMAD writes it."""

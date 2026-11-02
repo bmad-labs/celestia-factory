@@ -1,0 +1,4 @@
+2026-11-02 07:34:55,906 INFO celestia.runner: runner for acme/uat serving /tmp/cfuat-38/home/registry/runner.sock
+2026-11-02 07:35:01,062 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 07:35:06,072 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: every session status is kept: factory.toml is missing
+2026-11-02 07:35:06,072 WARNING celestia.modules.metering.usecases.sum_meters_usecase: the daily budget did not read; no meter pass this tick: FactoryError('factory.toml is missing')

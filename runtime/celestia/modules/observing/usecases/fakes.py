@@ -79,6 +79,16 @@ class FakeSpool:
         return reports
 
 
+class FakeRegistry:
+    """The registered sessions, in memory; a session needs only `agent_id` and `pid`."""
+
+    def __init__(self, sessions=()) -> None:
+        self.registered = list(sessions)
+
+    def sessions(self):
+        return self.registered
+
+
 class FakeJournal:
     def note(self, path):
         pass

@@ -84,6 +84,7 @@ are not repeated on the host, and a new case is not accepted from a host run.
 | 2.9 (a real Agent's `SendMessage`) | YES: a real `celestia start`, the Delivery Manager's own tab, and the `PostToolUse` hook from its Role `--settings` | YES: the DM file read back, the receiver's tab, the request id and the missing `guard.alert` | PASS 2026-11-03 (2.9) |
 | 3.2 (the PO skill's `## Plan` section: the quick-flow files, the `stories.yaml` fields, the plan entries, the Plan PR) | YES: the checkout's `skills/factory-po/SKILL.md` and `runtime/celestia` | YES: the grep hits, and the skill's own plan example read back by the Story 3.1 `YamlPlanRepository` | PASS 2026-11-01 (VM, run 2026-11-01-21) |
 | 3.4 (the start grade, the PO skill's setup section, the setup PR base) | YES: the VM's real `celestia start` on the product repo for the grade; the checkout's `skills/factory-po/SKILL.md` and `runtime/celestia` for the section; a scratch home, a local bare `origin` and a stand-in `gh` for the setup PR | YES: `grades/readiness.jsonl` and the `readiness` record read back, the grep hits and the section's own plan example read by `YamlPlanRepository`, the `gh` call log and the response object | NOT RUN |
+| 3.8 (the branch-keyed hook, the socket address, the pause reason, `CF611`, the records bound) | YES: a scratch home with the real runner, the real `celestia-hook` and the real CLI; two throwaway git repos on `setup/*` and `story/*` | YES: the hook's empty answer or `CF202`, the DM Channel file, the status lines and `--json`, the CLI's `CF611`, the cut `text` and its `message` | PASS 2026-11-02 (VM, run 2026-11-02-08) |
 | 1.13 (battery warning, sleep recovery) | NO: the VM cannot sleep (`sudo pmset sleepnow` answers `Unable to sleep system: error 0xe00002e2`, with `caffeinate` stopped first) and `tart suspend` cold-boots the guest; it has no battery (`pmset -g batt` reads `AC Power`, `hw.model` is `VirtualMac2,1`) | YES | BLOCKED 2026-11-03, the User runs them on a Mac that can suspend and run on battery |
 
 ### Prerequisites
@@ -287,6 +288,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-3.4-01 | The start records the readiness grade of `staging` | Critical | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-01-start-records-the-readiness-grade.md` |
 | TC-3.4-02 | The PO skill plans setup Stories first | High | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-02-po-skill-plans-setup-stories-first.md` |
 | TC-3.4-03 | A setup PR targets `main` and needs its Story id | Critical | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-03-a-setup-pr-targets-main.md` |
+| TC-3.8-01 | The Protected Files hook picks the AD-23 row by branch | Critical | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-01-hook-picks-the-row-by-branch.md` |
+| TC-3.8-02 | A `SendMessage` addressed to a socket path is recorded | Critical | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-02-socket-addressed-message-recorded.md` |
+| TC-3.8-03 | `celestia status` shows the pause reason | High | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-03-status-shows-the-pause-reason.md` |
+| TC-3.8-04 | An unserved `agent.*` command answers `CF611`, never `CF999` | High | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-04-unserved-command-answers-cf611.md` |
+| TC-3.8-05 | `records show --path` stops at the records bound and names the cut | High | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-05-records-show-stops-at-the-bound.md` |
 
 ## 6. Test Data
 

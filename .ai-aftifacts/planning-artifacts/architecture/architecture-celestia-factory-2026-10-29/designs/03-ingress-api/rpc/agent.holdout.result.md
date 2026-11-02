@@ -46,6 +46,7 @@ In the order the handler checks them.
 | invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Not the App Validator |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |
+| failed | CF611 | `COMMAND_NOT_BUILT` | This command is not built yet |
 
 ## Examples
 

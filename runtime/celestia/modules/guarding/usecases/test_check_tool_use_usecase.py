@@ -24,9 +24,13 @@ def _input(tool_name, tool_input, cwd=WORKTREE):
     }
 
 
-def _use_case(runner=None, spool=None, paths=PATHS):
+def _use_case(runner=None, spool=None, paths=PATHS, branch=""):
     return CheckToolUseUseCase(
-        runner or FakeRunner(), spool or FakeSpool(), paths, new_request_id=lambda: "a" * 32
+        runner or FakeRunner(),
+        spool or FakeSpool(),
+        paths,
+        new_request_id=lambda: "a" * 32,
+        branch_of=lambda _worktree: branch,
     )
 
 
@@ -295,3 +299,32 @@ def test_should_keep_the_worktree_of_a_lab_agent_when_its_role_is_dev():
 
     # Assert
     assert (allowed.stdout, denied.stdout is not None) == (None, True)
+
+
+@pytest.mark.parametrize(
+    ("branch", "expected"),
+    [
+        ("setup/ci-workflow", None),
+        ("story/3-4-setup-stories-first", f"CF202 {ErrorCode.PROTECTED_PATH.message}"),
+        ("", f"CF202 {ErrorCode.PROTECTED_PATH.message}"),
+    ],
+)
+def test_should_read_the_ad23_row_of_the_branch_when_a_setup_path_is_written(branch, expected):
+    # Arrange
+    worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-3-4"
+    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev"}
+    target = _use_case(branch=branch)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(
+            _input("Write", {"file_path": f"{worktree}/.factory-runtime/config/factory.toml"}, worktree),
+            environment,
+        )
+    )
+
+    # Assert
+    reason = (
+        None if decision.stdout is None else decision.stdout["hookSpecificOutput"]["permissionDecisionReason"]
+    )
+    assert reason == expected

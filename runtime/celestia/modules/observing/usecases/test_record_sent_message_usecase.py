@@ -1,13 +1,17 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import pytest
 
 from celestia.modules.observing.models.requests.record_sent_message_request import (
     RecordSentMessageRequest,
 )
-from celestia.modules.observing.usecases.fakes import FakeConfig, FakeHealth, FakeRecords
+from celestia.modules.observing.usecases.fakes import FakeConfig, FakeHealth, FakeRecords, FakeRegistry
 from celestia.modules.observing.usecases.record_sent_message_usecase import RecordSentMessageUseCase
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.rules.display_names import pid_of_socket
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -36,13 +40,14 @@ LAB = Record.create(
 )
 
 
-def _target(records=None, config=None, health=None):
+def _target(records=None, config=None, health=None, registry=None):
     records = records or FakeRecords()
     return (
         RecordSentMessageUseCase(
             records,
             config or FakeConfig(TERM_SET),
             health or FakeHealth(),
+            registry or FakeRegistry(),
             lambda: NOW,
             lambda: "abc",
         ),
@@ -180,7 +185,9 @@ class FakeJournal:
 def test_should_write_the_line_the_record_store_accepts_when_the_dm_is_appended(tmp_path):
     # Arrange
     records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
-    target = RecordSentMessageUseCase(records, FakeConfig(TERM_SET), FakeHealth(), lambda: NOW, lambda: "abc")
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), lambda: NOW, lambda: "abc"
+    )
 
     # Act
     presenter = target.execute(_request(), "delivery-manager")
@@ -189,3 +196,59 @@ def test_should_write_the_line_the_record_store_accepts_when_the_dm_is_appended(
     [record] = records.records("channels/dm-delivery-manager-review-lead.jsonl")
     assert record.fields["channel"] == "dm-delivery-manager-review-lead"
     assert presenter.ids == (record.id,)
+
+
+def test_should_record_the_message_in_the_session_channel_when_the_address_names_its_pid():
+    # Arrange
+    session = SimpleNamespace(agent_id="review-lead", pid=48211)
+    target, records = _target(registry=FakeRegistry([session]))
+
+    # Act
+    presenter = target.execute(_request(to="uds:/tmp/cc-socks/48211.sock"), "delivery-manager")
+
+    # Assert
+    [(path, record)] = records.appended
+    assert path == "channels/dm-delivery-manager-review-lead.jsonl"
+    assert record.fields["to"] == ["review-lead"]
+    assert record.fields["via"] == "send-message"
+    assert presenter.ids == (record.id,)
+
+
+def test_should_open_the_problem_and_record_nothing_when_the_socket_pid_is_unknown():
+    # Arrange
+    health = FakeHealth()
+    session = SimpleNamespace(agent_id="review-lead", pid=48211)
+    target, records = _target(health=health, registry=FakeRegistry([session]))
+    address = "uds:/tmp/cc-socks/99999.sock"
+
+    # Act
+    presenter = target.execute(_request(to=address), "delivery-manager")
+
+    # Assert
+    assert records.appended == []
+    assert presenter.ids == ()
+    [problem] = health.problems()
+    assert problem.key == "dm-recipient"
+    assert address in problem.message
+    assert "pid" in problem.message
+    assert "display name" not in problem.message
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        ("uds:/tmp/cc-socks/48211.sock", 48211),
+        ("uds:48211.sock", 48211),
+        ("Neuvillette", None),
+        ("uds:/tmp/cc-socks/abc.sock", None),
+    ],
+)
+def test_should_read_the_pid_when_the_address_is_a_socket_path(address, expected):
+    # Arrange
+    target = pid_of_socket
+
+    # Act
+    pid = target(address)
+
+    # Assert
+    assert pid == expected

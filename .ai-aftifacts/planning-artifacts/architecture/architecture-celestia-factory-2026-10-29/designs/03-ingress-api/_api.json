@@ -2421,6 +2421,10 @@
       [
         "CF301",
         "The record file stayed locked"
+      ],
+      [
+        "CF611",
+        "This command is not built yet"
       ]
     ],
     "examples": [
@@ -2560,6 +2564,10 @@
       [
         "CF301",
         "The record file stayed locked"
+      ],
+      [
+        "CF611",
+        "This command is not built yet"
       ]
     ],
     "examples": [
@@ -2719,6 +2727,10 @@
       [
         "CF301",
         "The record file stayed locked"
+      ],
+      [
+        "CF611",
+        "This command is not built yet"
       ]
     ],
     "examples": [
@@ -2851,6 +2863,10 @@
       [
         "CF201",
         "Lab Agents cannot list other Labs"
+      ],
+      [
+        "CF611",
+        "This command is not built yet"
       ]
     ],
     "examples": [
@@ -2970,6 +2986,10 @@
       [
         "CF301",
         "The record file stayed locked"
+      ],
+      [
+        "CF611",
+        "This command is not built yet"
       ]
     ],
     "examples": [
@@ -3176,6 +3196,10 @@
       [
         "CF301",
         "The record file stayed locked"
+      ],
+      [
+        "CF611",
+        "This command is not built yet"
       ]
     ],
     "examples": [
@@ -4145,6 +4169,10 @@
       [
         "CF102",
         "No transcript kept (older than 30 days)"
+      ],
+      [
+        "CF611",
+        "This command is not built yet"
       ]
     ],
     "examples": [

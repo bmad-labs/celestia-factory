@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from pathlib import Path
+
 from celestia.modules.guarding.guarding_controller import GuardingController
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
 from celestia.modules.guarding.usecases.check_session_start_usecase import CheckSessionStartUseCase
@@ -32,11 +35,12 @@ def controller(
     paths: GuardPaths,
     home: FactoryHome,
     doorbell: DoorbellApi,
+    branch_of: Callable[[Path], str],
 ) -> GuardingController:
     """The controller of one hook process, with the stores the Role hooks read and write."""
     return GuardingController(
         CheckSessionStartUseCase(registry, runner, home),
-        CheckToolUseUseCase(runner, spool, paths),
+        CheckToolUseUseCase(runner, spool, paths, branch_of=branch_of),
         WatchDoorbellUseCase(registry, home),
         RingDoorbellUseCase(registry, doorbell),
         ReportStopFailureUseCase(runner),
