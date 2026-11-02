@@ -142,10 +142,12 @@ Load `manual-testing` when the Story has UAT cases.
 Context: AC <FR-n/AD-n>, branch <head>, base <sha>, UAT cases <path>.
 If this is a re-run after a fix, continue this session.
 
-You own the UAT cases. If you can spawn a subagent, spawn the UAT Runner from
-`## UAT Runner brief`; otherwise ask the leader to dispatch it. When a case
-fails, fix the case or harness, then ask the same runner to rerun only the
-failed cases.
+You own the UAT cases. If a case is wrong, fix the case or harness, then ask the
+same UAT Runner to rerun the failed cases. If the product is wrong, do not edit
+product code: record the defect below and return it to the leader.
+
+If you can spawn a subagent, spawn the UAT Runner from `## UAT Runner brief`;
+otherwise ask the leader to dispatch it.
 
 Run the project gates for this Story:
 - Format: <command>
@@ -178,6 +180,22 @@ Return:
 - For BLOCKED: the missing harness.
 
 On a rerun, run only the failed cases and continue in this session.
+```
+
+## Defect report
+
+The verifier writes this when the product is wrong. The leader routes it to the builder.
+
+```markdown
+# Defect: <short title>
+
+- Case: TC-<story>-<nn>
+- Story: <id>
+- Expected: <what the correct spec says>
+- Observed: <what happened, quoted from the runner output>
+- Evidence: <screenshot or log path>
+- Suspected area: <file:line, or "unknown">
+- Severity: <blocker | major | minor>
 ```
 
 ## Reviewer brief
