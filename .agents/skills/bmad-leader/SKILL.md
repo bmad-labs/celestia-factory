@@ -120,10 +120,29 @@ No build starts before a plan is approved.
 
 1. Dispatch the planner subagent: compile the epic context and map the Stories in dependency order. It does not write Story files.
 2. If a requirement is not in the plan, dispatch a `bmad-spec` subagent first.
-3. The leader approves the plan, checks deferred work, and answers or queues open questions.
-4. Then dispatch `bmad-build`, one planned Story at a time. It writes the Story file, builds and verifies.
+2. The leader reviews the plan against the intent, PRD, architecture spine and design package. Approval needs evidence, not optimism.
+3. The leader checks deferred work and answers or queues open questions.
+4. Only then dispatch `bmad-build`, one planned Story at a time. It writes the Story file, builds and verifies.
 
 Planning is delegated; approval is not.
+
+## Approve a plan
+
+A plan is approved only when every check passes. Cite `file:line` for each.
+
+| Check | Reject when |
+| --- | --- |
+| Intent | the outcome contradicts the intent, success criteria or out-of-scope list |
+| PRD | a requirement is dropped, weakened or invented |
+| Architecture | an `AD-n` is ignored or contradicted |
+| Design | naming, contracts, records or error codes break the design package |
+| Scope | the plan adds work no Story or requirement asks for |
+| AC | an acceptance criterion has no task or test |
+| Tests | no pyramid level, command or harness is named |
+| Deferred | an item this Story unlocks is missing |
+| Decisions | an open question is skipped or decided without evidence |
+
+A failing check sends the plan back as `bad_plan`. Fix the plan first, not the code. Never approve because the plan looks plausible or the builder seems confident.
 
 ## Read the contract cheaply
 
@@ -183,15 +202,15 @@ The leader keeps the current-situation note fresh after every Story. A stale sta
 
 **Leader:** size the work, approve each plan, decide, read the verification evidence, triage review, commit, merge, report.
 
-**Planner subagent:** fresh context; loads `bmad-create-epics-and-stories` and `bmad-sprint-planning` and follows them. Compiles the epic context and Story order. It does not write Story files.
+**Planner subagent:** fresh context per Story; loads `bmad-build` for the Plan phase only. At epic start it loads `bmad-create-epics-and-stories` and `bmad-sprint-planning` for the Story order. It does not implement.
 
-**Builder subagent:** fresh context per Story; loads `bmad-build` and follows it for one planned Story. The same session fixes the review findings for that Story.
+**Builder subagent:** fresh context per Story; loads `bmad-build` for the Implement phase only, from the approved plan. The same session fixes the review findings.
 
 **Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. It owns the UAT cases: if a case is wrong, it fixes the case or harness. If the product is wrong, it records the defect and reports it to the leader; it never edits product code. The same session re-runs after a fix.
 
 **UAT Runner subagent:** runs the UAT cases exactly as written and returns observed output and evidence. The verifier spawns it when the harness allows nested agents; otherwise the leader dispatches it. It does not edit product code or test cases.
 
-**Reviewer subagent:** loads `bmad-code-review` and reviews the Story diff when `bmad-build` did not run its own review. The same session rechecks after a fix.
+**Reviewer subagents (three per round):** each loads `bmad-code-review` with one lens: Blind Hunter, Edge Cases Hunter, or Verification Gap Finder. Every review round gets three fresh sessions; reviewers are never reused. They do not edit product code.
 
 **Research subagent:** loads `bmad-deep-recon` for a decision the evidence cannot settle. Returns cited findings.
 
@@ -227,27 +246,29 @@ The builder must not commit. The leader commits and merges after gates, AC check
 
 Each Story gets its own set of agents. Never reuse a session across Stories.
 
-| Role | Session |
-| --- | --- |
-| Builder | `builder-<story>` |
-| Verifier | `verifier-<story>` |
-| Reviewer | `reviewer-<story>` |
-| UAT Runner | `uat-<story>` |
+| Role | Session | Reused within Story |
+| --- | --- | --- |
+| Planner | `plan-<story>` | Yes |
+| Builder | `builder-<story>` | Yes |
+| Reviewers (3 per round) | `review-<lens>-r<n>-<story>` | **No. Fresh every round** |
+| Verifier | `verifier-<story>` | Yes |
+| UAT Runner | `uat-<story>` | Yes |
 
 The loop:
 
-1. Builder implements.
-2. Verifier runs gates and tests.
-3. Reviewer reviews the diff.
-4. Findings go back to the **same builder session** to fix.
-5. The **same verifier session** re-runs the gates.
-6. The **same reviewer session** rechecks its findings.
-7. The verifier prepares the UAT cases; the **UAT Runner** runs them.
-8. A failed case goes to the **verifier**, which fixes the case or harness, then asks the **same UAT Runner** to rerun the failed cases.
+1. Planner drafts the plan; the leader approves it.
+2. Builder implements.
+3. Verifier runs gates and tests.
+4. Three fresh reviewers review in parallel, one lens each.
+5. Findings go back to the **same builder session** to fix.
+6. The **same verifier session** re-runs the gates.
+7. A fix round starts a **new set of three reviewers** on the new diff. Close the previous three.
+8. The verifier prepares the UAT cases; the **UAT Runner** runs them.
+9. A failed case goes to the **verifier**, which fixes the case or harness, then asks the **same UAT Runner** to rerun the failed cases.
 
-Repeat 4–8 until the Story passes. Close all four sessions when it does.
+Repeat 5–9 until the Story passes. Close all remaining sessions when it does.
 
-Reuse within a Story is deliberate: the builder keeps its decisions, the verifier its commands, the reviewer its findings, the runner its evidence. A new session for every round costs more and loses that trail.
+Reuse is deliberate for the planner, builder, verifier and runner: each keeps its decisions, commands or evidence. Reviewers are deliberately fresh: a reviewer that already passed the diff is anchored to its earlier judgment.
 
 Start a fresh session mid-Story only when:
 
@@ -255,7 +276,7 @@ Start a fresh session mid-Story only when:
 - three rounds pass without convergence;
 - the work moves to a different failure domain.
 
-Say which, and why, in the report. Record the round count and all four session ids.
+Say which, and why, in the report. Record the round count and every reviewer round's session ids.
 
 ## Harness mapping
 
@@ -268,17 +289,19 @@ Session reuse differs by harness. Use the one that applies.
 
 OpenCode rules:
 
-- One `sessionID` per role per Story: builder, verifier, reviewer, UAT Runner.
-- Round 2 and later reuse the id. Do not spawn a new subagent for a fix or a recheck.
+- One `sessionID` per persistent role: planner, builder, verifier, UAT Runner. Reviewers are new sessions each round.
+- Round 2 and later reuse the id for planner, builder, verifier and UAT Runner. Reviewers are new each round.
 - A fresh subagent is correct only for a new Story, or when the session is exhausted or stale.
-- Nested dispatch is not available in OpenCode subagents (verified on v2.2.5). The leader dispatches the UAT Runner.
+- Nested dispatch is not available in OpenCode subagents (verified on v2.2.5). The leader dispatches the UAT Runner; the verifier sends rerun requests through the leader.
+- Do not rely on the builder spawning reviewers. Run `bmad-build` with its review skipped or light, then dispatch the three reviewers yourself.
+- If true nesting is unavoidable, a subagent may shell out to `opencode run --agent build --model <provider/model>`. That starts a new top-level session, not a child: it costs a second context and needs `--session` to continue. Use it only as a fallback.
 
 Claude Code rules:
 
-- One teammate per role per Story. Keep it awake across implement, review, fix and recheck.
+- Keep one teammate per persistent role: planner, builder, verifier, UAT Runner. Reviewers are new teammates each round.
 - Hand the next instruction to the same teammate; do not respawn it.
 - Shut each teammate down when the Story passes or is abandoned. Do not carry teammates into the next Story.
-- Cap it at four teammates: builder, verifier, reviewer, UAT Runner.
+- Keep four persistent teammates: planner, builder, verifier, UAT Runner. Start three reviewer teammates each round and shut them down when the round ends.
 
 Nested agents:
 
@@ -287,6 +310,29 @@ Nested agents:
 - Either way, the verifier owns the UAT case fix; the runner only runs cases.
 
 No reuse support: fall back to fresh agents per round, and say so in the report.
+
+## Phase split (OpenCode)
+
+OpenCode has no nested subagents, so the leader runs `bmad-build` as separate phases instead of one long subagent.
+
+| `bmad-build` phase | Owner | Session |
+| --- | --- | --- |
+| Clarify and route | Leader | — |
+| Plan | Planner subagent | `plan-<story>` |
+| Approved plan | Leader | — |
+| Implement | Builder subagent | `builder-<story>` |
+| Fits AC? | Leader, using verifier evidence | — |
+| Review | Three fresh reviewer subagents, one lens each | `review-<lens>-r<n>-<story>` |
+| Patch | Builder | `builder-<story>` |
+| Present and result | Leader | — |
+| Defer | Leader writes `deferred_work.md` | — |
+
+Rules:
+
+- Give each phase only its scope: plan-only, implement-only, one review lens.
+- Do not ask one subagent to run the whole workflow.
+- The leader keeps every checkpoint: clarify, approve, fit, route, present.
+- Other jobs — gates, UAT, research, retrospective, correct-course — go to their own subagents.
 
 ## Fix before defer
 
@@ -342,12 +388,12 @@ Patching code to satisfy a wrong spec hides the defect.
 
 Per Story:
 
-1. **Plan approved** — for a planned Story, the plan `bmad-build` writes; for an unplanned requirement, the `bmad-spec` file first. It names files, tasks, tests, AC mapping and open questions answered. Before approving, read the deferred-work file. Include every item this Story unlocks; keep the rest deferred with a one-line reason.
+1. **Plan approved** — for a planned Story, the plan `bmad-build` writes; for an unplanned requirement, the `bmad-spec` file first. It names files, tasks, tests, AC mapping and open questions answered. Apply the `Approve a plan` checks against intent, PRD, spine and design before approving. Before approving, read the deferred-work file. Include every item this Story unlocks; keep the rest deferred with a one-line reason.
 2. **Build complete** — one subagent, one Story, no shared tree.
 3. **Gates run by the verifier subagent** — independent of the builder. It pastes counts, not exit codes, and falsifies: remove a guard or delete the tests and confirm red.
 4. **AC check by the verifier** — every criterion maps to a named test. The leader reads the mapping and spot-checks one row.
-5. **Review ran** — confirm `bmad-build` ran its own review. If it did not, dispatch the reviewer subagent with `bmad-code-review` on the Story diff. No review means no close. If no independent review is possible, label it `review unavailable`; do not call it reviewed.
-6. **Fix loop** — findings go back to the same builder session. The same verifier re-runs gates; the same reviewer rechecks its findings. Repeat until pass. New sessions only under the `Session continuity` rules.
+5. **Review ran** — dispatch three fresh reviewer subagents in parallel, each with one lens (`bmad-code-review`): Blind Hunter, Edge Cases Hunter, Verification Gap Finder. If the builder ran its own review, still run the three; do not collapse them. No review means no close. If no independent review is possible, label it `review unavailable`; do not call it reviewed.
+6. **Fix loop** — findings go back to the same builder session. The same verifier re-runs gates. After a fix, dispatch **three new reviewers**; close the previous three. Repeat until pass.
 7. **UAT** — the verifier prepares the cases from the AC and design; the UAT Runner runs them. Triage a failure:
    - **Case wrong** — the verifier fixes the case or harness, then the same runner reruns the failed cases.
    - **Product wrong** — the verifier records a defect report and sends it to the leader. The leader dispatches the builder to fix it; the same runner reruns afterwards. The verifier never edits product code.

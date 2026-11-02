@@ -4,7 +4,7 @@ Name the skills; never paste or paraphrase their steps. The subagent loads each 
 
 Every brief carries a context pack. A brief without one is incomplete.
 
-Keep one session per role per Story. Fix and re-review rounds continue in the same session; do not re-brief from scratch.
+Keep one session per persistent role per Story: planner, builder, verifier, UAT Runner. Fix rounds continue in those sessions. Reviewers are fresh every round.
 
 ## Current situation note
 
@@ -114,20 +114,19 @@ Deliver:
 ## Planner brief
 
 ```markdown
-You are planning Epic <n> from <epics.md path>. Do not write product code and do
-not write Story files for planned Stories.
+You are planning Story <id>. Do not write product code and do not implement.
 
-Read: <intent>, <PRD>, <spine>, <designs/README.md>.
-Read: <intent>, <PRD>, <spine>, <designs/README.md>.
-Load and follow: bmad-create-epics-and-stories, bmad-sprint-planning.
+Load `bmad-build` for its Plan phase only.
+At epic start, load `bmad-create-epics-and-stories` and `bmad-sprint-planning` instead.
 Do not rely on a summary of either skill.
 
+Read: <intent>, <PRD>, <spine>, <designs/README.md>, <epic context>.
+
 Deliver:
-- Epic context: files, contracts, gates, deferred work, Story order.
-- Per planned Story: scope and dependencies, not a spec file.
-- An unplanned requirement that needs bmad-spec, if one exists.
+- Plan: files, tasks, tests, AC-to-test map, open questions.
+- Contract check: each task cites its `FR-n`, `AD-n` and design file; no out-of-scope work.
 - Test plan: each AC mapped to a pyramid level, with command and any `NOT RUN` harness.
-- Deferred items this Epic unlocks, with their ids.
+- Deferred items this Story unlocks, with their ids.
 - Risks: intent gaps, irreversible actions, footprint.
 
 Return the plan for approval. Do not implement.
@@ -201,11 +200,15 @@ The verifier writes this when the product is wrong. The leader routes it to the 
 ## Reviewer brief
 
 ```markdown
-You are the reviewer for Story <id>.
+You are the <Lens> reviewer for Story <id>, round <n>.
+Fresh context: you have not reviewed this Story before.
 Load and follow `bmad-code-review` on the Story diff: <base>...<head>.
+Review only through your lens:
+- Blind Hunter: find any 10 things to fix.
+- Edge Cases Hunter: find forgotten corner cases.
+- Verification Gap Finder: is this covered by tests?
 
 Context: Story AC, cited design files, decision log <path>.
-If this is a recheck, continue this session and confirm each prior finding is closed.
 Do not edit product code.
 Do not review unrelated pre-existing code unless the diff touches it.
 
@@ -323,7 +326,7 @@ A subagent's "done" is a hypothesis until the leader checks it. Require:
 ```markdown
 Story: <id>
 Commit state: uncommitted
-Sessions: builder=<id>, verifier=<id>, reviewer=<id>, uat=<id>; rounds=<n>
+Sessions: planner=<id>, builder=<id>, verifier=<id>, uat=<id>; reviewers: r1=<ids>, r2=<ids>; rounds=<n>
 Skills used: <loaded skills, or "none beyond bmad-build">
 Gates: <command> -> <N passed>, <command> -> <N passed>
 AC mapping: <AC-1 -> test name>, ...
