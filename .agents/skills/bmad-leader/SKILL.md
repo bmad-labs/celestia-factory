@@ -124,6 +124,26 @@ If a skill exists, use it; never hand-write an artifact a skill owns.
 
 A planned Story does not get a hand-written spec. `bmad-build` writes the Story file, then builds and verifies it. An unplanned requirement gets a `bmad-spec` file first; `bmad-build` consumes it.
 
+## Context pack
+
+Every brief carries a context pack so the subagent can work well without guessing. Give paths, not pasted documents.
+
+| Part | What to give |
+| --- | --- |
+| Source of truth | Epic context path, `epics.md` anchor, Story AC |
+| Current situation | Epic goal, Stories done / in progress / remaining, branch and commit head, blockers, open decisions, what comes next |
+| Requirements | `FR-n`, `AD-n`, design files, and which one wins on conflict |
+| Decisions | Decision-log rows already settled; do not reopen them |
+| Code map | Files and modules to read, entry points, a similar pattern to follow |
+| Conventions | The `AGENTS.md` rules that apply, naming, test style |
+| Verification | Exact gate commands, test level, UAT harness or its blocker |
+| Boundaries | Worktree path, files owned by other Stories, out of scope |
+| Deferred work | Items this Story closes, and items that stay blocked |
+
+A brief without a context pack is incomplete. The subagent reads the sources and the skills; the leader does not summarize either.
+
+The leader keeps the current-situation note fresh after every Story. A stale status is worse than none: the subagent builds against a world that no longer exists.
+
 ## Roles
 
 **Leader:** size the work, approve each plan, decide, read the verification evidence, triage review, commit, merge, report.
@@ -150,7 +170,7 @@ The leader may do a trivial edit. Anything that needs a plan is delegated.
 
 **No dispatch tool:** stop and tell the user once. If the user authorizes inline building, record the role change. The leader may then run the gates itself, but it must say the verification was not independent.
 
-**Context budget:** compile one epic context document, verify it is newer than the planning artifacts, and give each subagent only that document, its Story and cited references. Ask for compact reports.
+**Context budget:** compile one epic context document, verify it is newer than the planning artifacts, and keep a current-situation note. Give each subagent those two, its Story and cited references. Ask for compact reports.
 
 ## Build checkpoints
 
