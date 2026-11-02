@@ -9,6 +9,8 @@ from celestia.modules.delivery.usecases.grade_readiness_usecase import (
 )
 from celestia.modules.publishing.usecases.fakes import FakeGit
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 STAGING_SHA = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
@@ -33,15 +35,26 @@ GOLD_UNPROVEN = ["ci-green", "holdouts-on-staging"]
 
 
 class FakeRecords:
-    """Keeps every append in memory; `paths` answers the records of one log."""
+    """Keeps every append in memory, with the real request-id contract; `paths` answers the records of one log."""
 
     def __init__(self) -> None:
         self.appended: list[tuple[str, object]] = []
         self.paths: dict[str, list[object]] = {}
+        self._first: dict[tuple[str, str], object] = {}
 
     def append(self, path: str, record):
+        """Return the first record of a request id, or raise `CF104` when its content differs."""
+        first = self._first.get((path, record.request_id))
+        if first is not None:
+            if first.same_content(record):
+                return first
+            raise FactoryError(
+                ErrorCode.REQUEST_ID_REUSED,
+                f"{path}: request id {record.request_id} was used with different input; use a new request id",
+            )
         self.appended.append((path, record))
         self.paths.setdefault(path, []).append(record)
+        self._first[(path, record.request_id)] = record
         return record
 
     def tail(self, path: str, count: int):

@@ -1,0 +1,96 @@
+2026-11-02 18:22:57,677 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-02 18:23:57,971 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime d6bb0e652cfe8581abfc4db3532babaccf5d0570 at /tmp/cfuat-37/home/runtime/d6bb0e652cfe8581abfc4db3532babaccf5d0570
+2026-11-02 18:25:09,151 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:09,151 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:14,205 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:14,205 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:19,255 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:19,255 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:24,326 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:24,326 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:29,409 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:29,409 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:34,498 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:34,498 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:39,585 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:39,585 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:44,672 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:44,673 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:49,756 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:49,757 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:54,837 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:54,837 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:25:59,917 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:25:59,917 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:04,995 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:04,995 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:10,073 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:10,073 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:15,156 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:15,156 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:20,233 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:20,233 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:25,308 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:25,308 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:30,395 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:30,395 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:35,472 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:35,472 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:40,555 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:40,556 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:45,639 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:45,640 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:50,724 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:50,724 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:26:55,788 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:26:55,788 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:27:11,023 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:11,023 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:27:16,109 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:16,109 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:27:21,196 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:21,196 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:27:26,287 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:26,287 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:27:31,365 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:31,365 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:27:36,444 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:36,444 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:27:41,525 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:41,525 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:27:46,607 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:46,607 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:27:51,686 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:51,686 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:27:56,771 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:27:56,771 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:01,830 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:01,830 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:06,883 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:06,883 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:11,966 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:11,966 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:17,019 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:17,019 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:22,098 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:22,098 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:27,162 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:27,162 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:32,251 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:32,251 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:37,337 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:37,337 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:42,422 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:42,422 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:47,479 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:47,479 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:52,558 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:52,558 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:28:57,616 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:28:57,616 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:29:02,701 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:29:02,701 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:29:07,785 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:29:07,785 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:29:12,870 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 18:29:12,870 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung

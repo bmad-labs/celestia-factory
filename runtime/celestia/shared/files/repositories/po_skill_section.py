@@ -6,9 +6,9 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[5] / "skills" / "factory-po" / "SKILL.md"
 
 
-def section(heading: str) -> str:
+def section(heading: str, skill: Path = SKILL) -> str:
     """Return the lines from `heading` to the next level-1..3 heading, fences kept whole."""
-    lines = SKILL.read_text(encoding="utf-8").splitlines()
+    lines = skill.read_text(encoding="utf-8").splitlines()
     start = lines.index(heading)
     end = len(lines)
     fenced = False

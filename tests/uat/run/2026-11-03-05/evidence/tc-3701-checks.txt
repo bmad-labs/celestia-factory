@@ -1,0 +1,117 @@
+### test -f /Users/admin/celestia-factory/runtime/celestia/apps/hook_app.py
+--- rc=0
+### ls /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence
+tc-3701-checks.txt
+--- rc=0
+### uv --version
+uv 0.12.22 (Homebrew 2026-10-01 aarch64-apple-darwin)
+--- rc=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-branches.txt
+blueprint/scope
+blueprint/design
+plan/epic-3
+story/1-1-x
+--- rc=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-holdouts.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-intent.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-prds.exit
+exit=0
+exit=0
+exit=0
+--- rc=0
+### grep -c ^exit=0$ /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-holdouts.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-intent.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-prds.exit
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-holdouts.exit:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-intent.exit:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-prds.exit:1
+--- rc=0
+### wc -c /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-intent.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-prds.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-holdouts.json
+       0 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-intent.json
+       0 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-prds.json
+       0 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-holdouts.json
+       0 total
+--- rc=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-architecture.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-design.json
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "CF202 This path is Protected for your Role and PR kind; propose the change through the right PR"}}
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "CF202 This path is Protected for your Role and PR kind; propose the change through the right PR"}}
+--- rc=0
+### grep -c "permissionDecision": "deny" /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-architecture-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-architecture.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-design-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-design.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-holdouts-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-holdouts.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-intent-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-intent.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-prds-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-prds.json
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-architecture-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-architecture.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-design-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-design.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-holdouts-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-holdouts.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-intent-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-intent.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-prds-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-prds.json:0
+--- rc=0
+### grep -c CF202 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-architecture.json
+1
+--- rc=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-architecture.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-design.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-holdouts.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-intent.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-prds.exit
+exit=0
+exit=0
+exit=0
+exit=0
+exit=0
+--- rc=0
+### grep -c "permissionDecision": "deny" /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-architecture-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-architecture.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-design-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-design.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-holdouts-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-holdouts.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-intent-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-intent.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-prds-input.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-prds.json
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-architecture-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-architecture.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-design-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-design.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-holdouts-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-holdouts.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-intent-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-intent.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-prds-input.json:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-prds.json:1
+--- rc=0
+### grep -c "rule":"protected-path" /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/home/spool/hooks.jsonl
+5
+--- rc=0
+### grep -c "permissionDecision": "deny" /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-epics.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-plan-yaml.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-sprint.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-spec.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-epics.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-plan-yaml.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-sprint.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-spec.json
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-epics.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-plan-yaml.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-sprint.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-spec.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-epics.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-plan-yaml.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-sprint.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-spec.json:1
+--- rc=0
+### grep -c "rule":"protected-path" /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/home/spool/hooks.jsonl
+13
+--- rc=0
+### grep -c "permissionDecision": "deny" /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-readme.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-runtime.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-readme.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-runtime.json
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-readme.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-po-runtime.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-readme.json:1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-ar-runtime.json:1
+--- rc=0
+### grep -c "rule":"protected-path" /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/home/spool/hooks.jsonl
+17
+--- rc=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-plan-yaml.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-dev-spec.exit
+exit=0
+exit=0
+--- rc=0
+### wc -c /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-plan-yaml.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-dev-spec.json
+       0 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-plan-yaml.json
+       0 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-dev-spec.json
+       0 total
+--- rc=0
+### grep -c "rule":"protected-path" /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/home/spool/hooks.jsonl
+17
+--- rc=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-plan-epics.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-plan-spec.exit
+exit=0
+exit=0
+--- rc=0
+### wc -c /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-plan-epics.json /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-plan-spec.json
+       0 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-plan-epics.json
+       0 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/evidence/tc-3701-plan-spec.json
+       0 total
+--- rc=0
+### grep -c "rule":"protected-path" /Users/admin/celestia-factory/tests/uat/run/2026-11-03-05/home/spool/hooks.jsonl
+17
+--- rc=0

@@ -72,6 +72,25 @@ def test_should_open_a_blueprint_pr_on_main_when_the_architect_asks(tmp_path):
     assert github.pulled[0].base == "main"
 
 
+def test_should_open_a_blueprint_pr_on_main_with_the_summary_first_when_the_po_asks(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    worktree = tmp_path / "po"
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/blueprint/scope": "c9"})
+    sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
+    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig())
+    summary = "The PRD is missing the refund rule."
+
+    # Act
+    result = target.execute(_request(PO, branch="blueprint/scope", kind="blueprint", summary=summary))
+
+    # Assert
+    [opened] = github.pulled
+    assert (result.base, opened.base) == ("main", "main")
+    assert opened.body.startswith(f"**[Nahida · PO]**\n\n{summary}\n\n")
+    assert "**What I understood**" not in opened.body
+
+
 def test_should_refuse_cf201_before_any_github_call_when_the_role_cannot_open_the_kind(tmp_path):
     # Arrange
     github = FakeGitHub()

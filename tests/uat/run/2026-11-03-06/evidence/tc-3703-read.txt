@@ -1,0 +1,3 @@
+BLOCKED: the CF203 read deny is Story 4.6 and is not built in Story 3.7.
+The hook checks Write and Edit calls only (`CheckToolUseUseCase._check_write`, `request.is_write`), so a
+Read is answered allow today. Do not record a pass.

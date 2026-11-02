@@ -6,6 +6,7 @@ import pytest
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.observing.models.requests.watch_github_request import WatchGitHubRequest
 from celestia.modules.observing.usecases.fakes import (
     FakeConfig,
@@ -21,6 +22,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
+from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -62,15 +64,22 @@ def _comment(number: int = 1003, author: str = "octocat", created_at: datetime =
     )
 
 
-def _target(records, github=None, snapshots=None, config=None, woken=None):
-    """The real record store and bus; each wake notes its command and the items its receiver holds."""
+def _target(records, github=None, snapshots=None, config=None, woken=None, synced=None, sync_error=None):
+    """The real record store and bus; each wake and sync notes its command, and an item count."""
     bus = CommandBus()
     woken = woken if woken is not None else []
+    synced = synced if synced is not None else []
 
     def wake(command):
         woken.append((command, len(records.records(inbox_log(command.agent_id)))))
 
+    def sync(command):
+        synced.append(command)
+        if sync_error is not None:
+            raise sync_error
+
     bus.register(WakeAgentCommand, wake)
+    bus.register(SyncStagingCommand, sync)
     return WatchGitHubUseCase(
         github or FakeGitHub(),
         records,
@@ -502,3 +511,214 @@ def test_should_keep_the_stored_main_head_when_a_quiet_loop_cannot_read_it(tmp_p
     assert github.heads == 1
     assert snapshots.writes == 0
     assert snapshots.document["main_sha"] == stored["main_sha"]
+
+
+def test_should_send_one_sync_and_store_the_head_when_the_stored_main_head_moved(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    github = FakeGitHub()
+    synced = []
+
+    # Act
+    _target(records, github, snapshots=snapshots, synced=synced).execute(WatchGitHubRequest())
+
+    # Assert
+    assert synced == [SyncStagingCommand()]
+    assert snapshots.document["main_sha"] == github.head
+
+
+def test_should_send_no_second_sync_when_the_next_loop_reads_the_same_head(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    github = FakeGitHub()
+    synced = []
+
+    # Act
+    _target(records, github, snapshots=snapshots, synced=synced).execute(WatchGitHubRequest())
+    _target(records, github, snapshots=snapshots, synced=synced).execute(WatchGitHubRequest())
+
+    # Assert
+    assert synced == [SyncStagingCommand()]
+
+
+def test_should_send_no_sync_when_the_stored_head_equals_the_head_just_read(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    github = FakeGitHub()
+    snapshots = FakeSnapshots(
+        {
+            "issues_since": "2026-11-02T08:30:00Z",
+            "main_sha": github.head,
+            "escalations": [],
+            "silver_prs": [],
+            "plan_prs": [],
+            "updated_at": "2026-11-02T08:30:00Z",
+        }
+    )
+    synced = []
+
+    # Act
+    _target(records, github, snapshots=snapshots, synced=synced).execute(WatchGitHubRequest())
+
+    # Assert
+    assert synced == []
+
+
+def test_should_store_the_head_and_raise_nothing_when_the_sync_is_refused_cf609(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    github = FakeGitHub()
+    synced = []
+    refused = FactoryError(ErrorCode.STAGING_CONFLICT, "main does not merge into staging: README.md")
+
+    # Act
+    _target(records, github, snapshots=snapshots, synced=synced, sync_error=refused).execute(
+        WatchGitHubRequest()
+    )
+
+    # Assert
+    assert synced == [SyncStagingCommand()]
+    assert snapshots.document["main_sha"] == github.head
+
+
+def test_should_raise_a_sync_failure_other_than_cf609_out_of_the_loop(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    github = FakeGitHub()
+    refused = FactoryError(ErrorCode.CONFIG_MISSING, "origin has no `main` branch")
+    target = _target(records, github, snapshots=snapshots, sync_error=refused)
+
+    # Act
+    act = lambda: target.execute(WatchGitHubRequest())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value is refused
+    assert snapshots.document["main_sha"] == github.head
+
+
+def test_should_wake_the_opener_when_the_sync_fails_after_the_item_is_written(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(records)
+    github = FakeGitHub(comments={ISSUE: (_comment(),)})
+    woken = []
+    refused = FactoryError(ErrorCode.CONFIG_MISSING, "origin has no `main` branch")
+    target = _target(records, github, woken=woken, sync_error=refused)
+
+    # Act
+    act = lambda: target.execute(WatchGitHubRequest())
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert [item.fields["item"] for item in records.records(inbox_log(OPENER))] == ["user-reply"]
+    assert woken == [(WakeAgentCommand(OPENER, "user-reply"), 1)]
+
+
+def test_should_send_one_sync_when_the_stored_head_differs(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    github = FakeGitHub()
+    snapshots = FakeSnapshots(
+        {
+            "issues_since": "2026-11-02T08:30:00Z",
+            "main_sha": "a" * 40,
+            "escalations": [],
+            "silver_prs": [],
+            "plan_prs": [],
+            "updated_at": "2026-11-02T08:30:00Z",
+        }
+    )
+    synced = []
+
+    # Act
+    _target(records, github, snapshots=snapshots, synced=synced).execute(WatchGitHubRequest())
+
+    # Assert
+    assert synced == [SyncStagingCommand()]
+    assert snapshots.document["main_sha"] == github.head
+
+
+def _watch_file(tmp_path, text: str) -> JsonSnapshotRepository:
+    """A real snapshot store whose `github-watch.json` is `text`."""
+    root = tmp_path / ".factory"
+    root.mkdir()
+    (root / "github-watch.json").write_text(text, encoding="utf-8")
+    return JsonSnapshotRepository(root, FakeJournal())
+
+
+class UnwritableSnapshots(FakeSnapshots):
+    """A snapshot store whose replace fails, as a full disk would."""
+
+    def replace(self, name: str, document) -> None:
+        raise OSError("No space left on device")
+
+
+def test_should_raise_the_sync_failure_when_the_cursor_cannot_save(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = UnwritableSnapshots()
+    github = FakeGitHub()
+    refused = FactoryError(ErrorCode.CONFIG_MISSING, "origin has no `main` branch")
+    target = _target(records, github, snapshots=snapshots, sync_error=refused)
+
+    # Act
+    act = lambda: target.execute(WatchGitHubRequest())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value is refused
+
+
+def test_should_send_no_second_sync_when_the_first_sync_failed(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    github = FakeGitHub()
+    synced = []
+    refused = FactoryError(ErrorCode.CONFIG_MISSING, "origin has no `main` branch")
+    failing = _target(records, github, snapshots=snapshots, synced=synced, sync_error=refused)
+    with pytest.raises(FactoryError):
+        failing.execute(WatchGitHubRequest())
+
+    # Act
+    _target(records, github, snapshots=snapshots, synced=synced).execute(WatchGitHubRequest())
+
+    # Assert
+    assert synced == [SyncStagingCommand()]
+
+
+def test_should_store_a_fresh_document_when_the_watch_file_is_truncated(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    github = FakeGitHub()
+    snapshots = _watch_file(tmp_path, '{"main_sha": "9d4e0f')
+
+    # Act
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    stored = json.loads((tmp_path / ".factory" / "github-watch.json").read_text(encoding="utf-8"))
+    assert stored["main_sha"] == github.head
+
+
+def test_should_store_a_fresh_document_when_the_watch_file_is_a_json_array(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    github = FakeGitHub()
+    snapshots = _watch_file(tmp_path, "[]")
+
+    # Act
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    stored = json.loads((tmp_path / ".factory" / "github-watch.json").read_text(encoding="utf-8"))
+    assert isinstance(stored, dict)
+    assert stored["main_sha"] == github.head

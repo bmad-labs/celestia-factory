@@ -71,3 +71,28 @@ def test_should_answer_no_branch_when_the_gitdir_pointer_is_not_a_pointer(tmp_pa
 
     # Assert
     assert branch == ""
+
+
+def test_should_read_the_worktree_branch_when_the_cwd_is_a_subdirectory(tmp_path):
+    # Arrange
+    worktree = _clone(tmp_path / "work" / "dev", GITDIR_HEAD)
+    cwd = worktree / ".ai-aftifacts" / "planning-artifacts"
+    cwd.mkdir(parents=True)
+
+    # Act
+    branch = worktree_branch.read(cwd)
+
+    # Assert
+    assert branch == "setup/ci-workflow"
+
+
+def test_should_answer_no_branch_when_the_cwd_is_a_subdirectory_of_no_repository(tmp_path):
+    # Arrange
+    cwd = tmp_path / "work" / "dev" / ".ai-aftifacts"
+    cwd.mkdir(parents=True)
+
+    # Act
+    branch = worktree_branch.read(cwd)
+
+    # Assert
+    assert branch == ""

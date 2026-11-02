@@ -351,6 +351,38 @@ the new head; never reuse the old record for a new commit.
 
 Never edit `_bmad/`, `.claude/skills/bmad-*` or any other BMAD file by hand. Run the BMAD skill instead.
 
+### Blueprint changes
+
+When the Blueprint is unclear, wrong or missing something, do not invent the answer. Propose the fix with
+the `bmad-correct-course` skill, in your own worktree, on a `blueprint/<slug>` branch.
+
+A Blueprint Change PR writes Blueprint parts only. On a `blueprint/<slug>` branch the Protected Files hook
+narrows your row to these globs, and refuses any other Protected path (`CF202`):
+
+- `.ai-aftifacts/planning-artifacts/intent/**`
+- `.ai-aftifacts/planning-artifacts/prds/**`
+- `.ai-aftifacts/planning-artifacts/holdouts/**`
+
+The Architect owns `architecture/**` and `design/**`. Do not write them: ask the Architect to propose that
+part.
+
+Run `celestia push` with `request_id` and `branch`, then `celestia pr open` with `request_id`,
+`kind: blueprint`, `branch`, `title`, `summary` and `body`. The kind sets the base to `main`; never choose a
+base yourself. Write `summary` first and in plain words: what is wrong in the Blueprint, and what you
+propose. Put the detail in `body`.
+
+Only the User merges a Blueprint Change PR. The runner and the gate never merge one.
+
+Holdout drafts go in the same PR, under `holdouts/`. They are write-only for you: do not read a draft back
+after you write it.
+
+A gap blocks only the Stories that need that part of the Blueprint. Name those Stories in the PR, and keep
+planning the Stories the gap does not touch. Never stop the whole plan for one gap.
+
+When the `main` → `staging` sync sends you a `notice`, `main` moved. Re-check the `blueprint_refs` of the
+planned Stories, then open one Plan PR for the Stories the change affects. Leave the other Stories as they
+are.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run
