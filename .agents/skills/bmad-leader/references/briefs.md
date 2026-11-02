@@ -2,6 +2,26 @@
 
 Name the skills; never paste or paraphrase their steps. The subagent loads each skill and follows it. If the brief and the skill disagree, the skill wins.
 
+Every brief carries a context pack. A brief without one is incomplete.
+
+## Current situation note
+
+Keep one per epic and pass its path in every brief. Update it after each Story.
+
+```markdown
+# Epic <n> status
+
+Goal: <one sentence>
+Done: <Story id — commit>
+In progress: <Story id — what remains>
+Remaining: <Story ids in order>
+Branch / head: <branch> @ <sha>
+Blockers: <none | blocker and owner>
+Open decisions: <none | question and who decides>
+Next: <what happens after the current Story>
+Updated: <date> at <sha>
+```
+
 ## Test level confirmation
 
 Show this at Activate and again in each Story plan. Mark every level.
@@ -40,11 +60,18 @@ The Skills block is mandatory. Write "none beyond bmad-build" only after checkin
 ```markdown
 You are building Story <id> from <epics.md path>.
 
-Context:
+Context pack (read these before work):
+- Current situation: <epic goal; Stories done, in progress, remaining; branch and commit head; blockers; open decisions; what comes next>
 - Epic context: <path>
 - Story and acceptance criteria: <epics.md anchor>
-- Cited requirements: <FR-n>, <AD-n>
+- Requirements: <FR-n>, <AD-n>; precedence: <which wins>
 - Design: <design folder or files>
+- Decisions already made: <decision log path or ids>
+- Code to read: <files, modules, entry points>
+- Similar pattern: <one existing file to follow>
+- Conventions: <AGENTS.md sections, naming, test style>
+- Verification: <gate commands>, <test level>
+- Boundaries: <worktree>, <files owned by other Stories>, <out of scope>
 
 Deferred work:
 - Include <id> — this Story removes its blocker: <blocker>.
@@ -105,6 +132,8 @@ Return the plan for approval. Do not implement.
 You are the verifier for Story <id>. Do not edit product code.
 Load `manual-testing` when the Story has UAT cases.
 
+Context: AC <FR-n/AD-n>, branch <head>, base <sha>, UAT cases <path>.
+
 Run the project gates for this Story:
 - Format: <command>
 - Lint: <command>
@@ -129,6 +158,7 @@ An exit code with no counts is not evidence.
 You are the reviewer for Story <id>.
 Load and follow `bmad-code-review` on the Story diff: <base>...<head>.
 
+Context: Story AC, cited design files, decision log <path>.
 Do not edit product code.
 Do not review unrelated pre-existing code unless the diff touches it.
 
