@@ -162,7 +162,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | --- | --- | --- | --- |
 | `DispatchStoryCommand` | `story` (a `claimed` move) | Delegates to `DispatchStoryUseCase` | `{story_id, lab_id}` |
 | `GradeReadinessCommand` | `control` at start, after `SyncStagingCommand`; this module after a merge | Delegates to `GradeReadinessUseCase`; the handler names the SHA it graded from the merge tree's `HEAD` | `{trigger, blueprint?, previous?, merge_pr?}` |
-| `SyncStagingCommand` | `control`, this module | Logic in handler: merges `main` into `staging`; for a merged Setup PR, writes that Story's status-only `done` commit (`done_diff_only`, AD-6); lists Stories hit by Blueprint drift (`blueprint_drift`, AD-19) | `{}` |
+| `SyncStagingCommand` | `control`, `observing`, this module | Logic in handler: merges `main` into `staging`; for a merged Setup PR, writes that Story's status-only `done` commit (`done_diff_only`, AD-6); lists Stories hit by Blueprint drift (`blueprint_drift`, AD-19); after a clean merge sends `WakeAgentCommand` with a `notice` item to `po`, whose `summary` names the old and the new `main` SHA; on `CF609` opens the health problem `sync:main-staging` with the conflicting paths, and the next clean sync removes it | `{}` |
 
 ### Commands sent (owned elsewhere)
 
@@ -194,7 +194,7 @@ What the runner pushes on its own schedule.
 | Command | Sent by | Handler pattern | Payload |
 | --- | --- | --- | --- |
 | `PublishWikiCommand` | `clocks`, `delivery` | Logic in handler: when `.factory/wiki/` changed since the last publish, Wiki publish PR on `wiki/<date>`, path check (`wiki_publish_only`), `factory/graded`, squash merge (D17). If lost: the next sender; key `wiki:<date>:<sha>` finds an open PR | `{reason}` |
-| `SyncBoardCommand` | `delivery` | Logic in handler: reads `factory-plan.yaml`, `epics.md`, `SPEC.md`, `stories.yaml`; writes board text and structure, never status (AD-11) | `{}` |
+| `SyncBoardCommand` | `delivery` | Logic in handler: reads `factory-plan.yaml`, `epics.md`, `SPEC.md`, `stories.yaml`; one issue per Story (label `factory:story`), one board item, and the project fields `Epic` (text, `<unit id> · <unit title>`) and `Order` (number, the Story's 1-based index in `factory-plan.yaml`); takes the field id from `field-list` and creates the field when the board has none, then caches both ids in `board.json`; writes board text and structure, never status (AD-11) | `{}` |
 
 ## `observing` — runner app
 
@@ -212,7 +212,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | `RecordSentMessageUseCase` | `hook.message-sent` | Maps display names to fixed ids (`contacts.json`); appends to `dm-<id-a>-<id-b>` | `ObserveResponse` |
 | `RecordAlertUseCase` | `hook.alert` | Appends `guard.alert`; a holdout alert also sends `WakeAgentCommand` to the DM | `ObserveResponse` |
 | `RecordCompactionUseCase` | `hook.pre-compact` | Counts the compaction for `RestartOnSignalUseCase` | `ObserveResponse` |
-| `WatchGitHubUseCase` | timer `loop` | Polls comments on open Escalations and on open Plan PRs, reviews and comments on waiting Silver PRs, and new issues by the User (D21); adds an open `plan/*` PR to `plan_prs` on sight and drops it when the PR merges or closes; writes one `inbox.item` per new User message and moves the cursor; after commit `WakeAgentCommand` to the owner (the DM, or the PO for a Plan PR). If lost: the next loop reads from the same cursor | `ObserveResponse` |
+| `WatchGitHubUseCase` | timer `loop` | Polls comments on open Escalations and on open Plan PRs, reviews and comments on waiting Silver PRs, new issues by the User (D21), and the head of `main`; adds an open `plan/*` PR to `plan_prs` on sight and drops it when the PR merges or closes; writes one `inbox.item` per new User message and moves the cursor; when the `main` head differs from `main_sha`, after commit sends `SyncStagingCommand` and moves `main_sha` to that head in the same step, so one new head gets exactly one sync whatever its outcome (a missing `main_sha` sends the command once and stores the head); a `CF609` refusal reaches the DM as a health problem, never as a retry from this loop; after commit `WakeAgentCommand` to the owner (the DM, or the PO for a Plan PR). If lost: the next loop reads from the same cursor | `ObserveResponse` |
 | `DrainSpoolUseCase` | app start, timer `loop` | Replays `spool/hooks.jsonl` through the use cases above, then truncates the replayed lines. The one use case that calls another: it replays each report through `RecordAlertUseCase` | `ObserveResponse` |
 
 ---

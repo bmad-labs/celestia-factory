@@ -6,6 +6,8 @@
   "project_id": "PVT_kwHOAB12cd",                   // from gh project view
   "status_field_id": "PVTSSF_lAHOAB12",             // the Status single-select field
   "status_options": { "Planned": "f75ad846", "Building": "47fc9ee4", "In review": "98236657", "Merged": "0aa1b2c3" },
+  "epic_field_id": "PVTF_lAHOAB12ep",               // Projects v2 TEXT field "Epic": <unit id> · <unit title>
+  "order_field_id": "PVTF_lAHOAB12or",              // Projects v2 NUMBER field "Order": 1-based index in factory-plan.yaml
   "items": [ { "story_id": "1-2", "issue": 40, "item_id": "PVTI_lAHOAB12cd4F" } ],   // Story -> its issue -> its board item
   "synced_at": "2026-11-02T08:30:00Z"
 }

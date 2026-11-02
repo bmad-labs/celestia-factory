@@ -257,7 +257,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     - `story/*`, `setup/*`, `plan/*`, `retro/*`, `blueprint/*`, `proposal/*`, `wiki/*` — no deletion. The bot pushes; the gate may push `story/*` and `plan/*`, and only the one commit AD-16 adds to a PR head.
   - No merge queue and no auto-merge: both ignore App bypass. The gate merges with the plain merge API.
   - Blueprint Change PRs and Proposal PRs target `main`; only the User merges them.
-  - The runner merges `main` into `staging` at start, and after any merged Blueprint Change PR, Proposal or Setup PR; for a Setup PR it writes that Story's status-only `done` in the same sync (AD-6).
+  - The runner merges `main` into `staging` at start, after any merged Blueprint Change PR, Proposal or Setup PR, and on the loop that first sees a `main` head other than the `main_sha` cursor in `github-watch.json` (the cursor moves on sight, so one head gets one sync whatever its outcome, and a refused sync is retried only by the Delivery Manager's `celestia request sync-staging`); after such a sync it wakes the PO Agent with a `notice` item; for a Setup PR it writes that Story's status-only `done` in the same sync (AD-6).
   - `staging` reaches `main` only by the User, or by the runner under AD-24.
 
 ### AD-8 — Factory-owned clones outside the product repo [amended]
@@ -344,7 +344,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | `contacts.json`, Lab names | Delivery Manager |
 | Story `done` (spec and `sprint-status.yaml` status lines), the `approved_by:` line of a merged Plan PR's work unit, merge to `staging` | runner, on the Delivery Manager's request (AD-16) |
 | Progress Board status | Delivery Manager, through `celestia board status` |
-| Progress Board text and structure | runner, with the Factory board sync script after each merged Plan PR. It reads `factory-plan.yaml` (both flows, global order), `epics.md` (project text), `SPEC.md` and `stories.yaml` (quick text). It never writes BMAD files and never writes status. `github-sync` is not used: it finds no 6.12.4 story files and writes into them (R58). |
+| Progress Board text and structure | runner, with the Factory board sync script after each merged Plan PR. It reads `factory-plan.yaml` (both flows, global order), `epics.md` (project text), `SPEC.md` and `stories.yaml` (quick text). It never writes BMAD files and never writes status. It carries each Story's Epic and order in two project fields, `Epic` (text) and `Order` (number, the Story's 1-based index in `factory-plan.yaml`), and creates either field when the board has none. `github-sync` is not used: it finds no 6.12.4 story files and writes into them (R58). |
 | Review verdict (`.factory/reviews/<pr>/<sha>.json`): approve or send back, findings, blocking flags | Review Lead, through `celestia review verdict` |
 | PR Grade, Readiness Grade | grade scripts in the runner, from CI results and verdicts |
 | Holdout results | App Validator |
