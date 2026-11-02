@@ -1,0 +1,10 @@
+{
+  "problems": [
+    {
+      "key": "sync:main-staging",
+      "message": "CF609 main does not merge into staging: both changed README.md; merge main into staging by hand, push staging, and start again",
+      "since": "2026-11-02T19:01:09.262599+00:00"
+    }
+  ],
+  "updated_at": "2026-11-02T19:01:09.262650+00:00"
+}

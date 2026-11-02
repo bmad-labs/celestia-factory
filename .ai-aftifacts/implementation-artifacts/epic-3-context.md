@@ -1,7 +1,7 @@
 # Epic 3 Context: Hand over a Blueprint, get an approved plan on GitHub
 
-<!-- Compiled from planning artifacts at commit dd1f8b5 (2026-11-02): `epics.md` Epic 3 (Stories 3.1–3.8),
-     `sprint-status.yaml` (3.1–3.5 and 3.8 done, 3.6–3.7 backlog, retrospective optional), and the design
+<!-- Compiled from planning artifacts at commit 51f8040 (2026-11-03): `epics.md` Epic 3 (Stories 3.1–3.8),
+     `sprint-status.yaml` (3.1–3.6 and 3.8 done, 3.7 backlog, retrospective optional), and the design
      package at that commit. Regenerate if the planning docs change. -->
 
 ## 1. Goal
@@ -114,7 +114,7 @@ Nothing is built before that "yes", and the Blueprint never changes without a PR
 
 **Testable statements.**
 - `celestia pr open` for the `plan/<slug>` branch opens a PR to `staging` that carries only Ticket Tree files; its body starts with the read-back, one gap list, and the always-review areas or a note that none are named (`epics.md:1126-1127`).
-- A User comment on a waiting Plan PR becomes an `inbox.item` (`user-reply`) for the PO through the GitHub watch, which keeps a `plan_prs` cursor (`epics.md:1130-1131`; D21, `modules.md:215`, `06-data-modeling/github-watch.schema.json:59-78`).
+- A User comment on a waiting Plan PR becomes an `inbox.item` (`user-reply`) for the PO through the GitHub watch, which keeps a `plan_prs` cursor (`epics.md:1130-1131`; D21, `modules.md:215`, `06-data-modeling/github-watch.schema.json:64-83`).
 - The PO records the answer with `celestia decision record` (`epics.md:1131`).
 - The DM runs `celestia request merge` with `pr` and `sha` (no `story_id`; `work_unit` for a Plan PR). The runner answers `accepted`, writes `request.submitted`, checks the Decision Record and `plan_pr_only` (`CF412`), writes one `approved_by` commit, posts the `factory/graded` check on that SHA, squash-merges, and writes `request.done`; privileged requests run one at a time (`epics.md:1133-1135`; `modules.md:150`; `03-ingress-api/rpc/agent.request.md:25,31-36`).
 - It sets `approved_by` on the work unit, through the runner's one `approved_by` commit (`epics.md:1136`; `shared-domain.md:56`, `modules.md:142`).
@@ -128,50 +128,51 @@ Nothing is built before that "yes", and the Blueprint never changes without a PR
 
 **Refs.** FR-5, FR-6, FR-12, FR-18; AD-6, AD-7, AD-11, AD-14, AD-16, AD-23; D21, D22, DQ-1.
 
-**Must NOT.** Do not let an Agent merge: AD-16 says the runner executes, and "No Agent command merges" (`ARCHITECTURE-SPINE.md:402`). Do not let the Agent choose `--base`: "the PR kind (AD-23) … never chosen by the Agent" (`github.md:54`). Do not count an Agent's message as approval (`epics.md:1033-1034`). Do not text-merge `sprint-status.yaml` (`ARCHITECTURE-SPINE.md:241`).
+**Must NOT.** Do not let an Agent merge: AD-16 says the runner executes, and "No Agent command merges" (`ARCHITECTURE-SPINE.md:402`). Do not let the Agent choose `--base`: "the PR kind (AD-23) … never chosen by the Agent" (`github.md:57`). Do not count an Agent's message as approval (`epics.md:1033-1034`). Do not text-merge `sprint-status.yaml` (`ARCHITECTURE-SPINE.md:241`).
 
 ### Story 3.6: The plan on the GitHub Progress Board
 
-**Status.** `backlog` (`sprint-status.yaml:81`). Not built: no `SyncBoardCommand`, no `.factory/board.json` code.
+**Status.** `done` (`sprint-status.yaml:81`). Built: `SyncBoardCommand` with `publishing`'s loop timer, and `.factory/board.json`.
 
 **Outcome.** After each merged Plan PR the User sees every Epic and Story on the board, without opening the Factory.
 
 **Testable statements.**
-- The runner runs `SyncBoardCommand` after the merge. It reads `factory-plan.yaml` (order, both flows), `epics.md` (project text), `SPEC.md` and `stories.yaml` (quick text) (`epics.md:1153-1155`; `modules.md:197`).
-- Every Story has one GitHub issue, label `factory:story`, added to project `board_project_number`, with its Epic and order (`epics.md:1156`). The carrier of the Epic and the order is unnamed: Gap G1.
+- `publishing`'s loop timer sends `SyncBoardCommand` when `board.json` is absent or older than the last Plan merge, not the merge path (`modules.md:150,197`).
+- It reads `factory-plan.yaml` (order, both flows), `epics.md` (project text), `SPEC.md` and `stories.yaml` (quick text) (`epics.md:1153-1155`; `modules.md:197`).
+- Every Story has one GitHub issue, label `factory:story`, added to project `board_project_number`, with its Epic and order (`epics.md:1156`). The carriers are the project fields `Epic` (text, `<unit id> · <unit title>`) and `Order` (number, the Story's 1-based index), created by the sync when the board has none (`modules.md:197`; `board.schema.json:44-53`).
 - Project, field and option ids are cached in `.factory/board.json` (`epics.md:1157`; `06-data-modeling/board.schema.json`, `board.jsonc`).
-- It never writes a BMAD file and never sets a Story status (`epics.md:1158`; AD-11, `ARCHITECTURE-SPINE.md:347`; `modules.md:197`).
+- It never writes a BMAD file and never sets a Story status (`epics.md:1158`; AD-11, `ARCHITECTURE-SPINE.md:347`; `modules.md:197`). A Story's status stays with `celestia board status` through `ExecuteRequestUseCase` (`github.md:42`).
 - A second sync creates no duplicate issue or board item (`epics.md:1160-1161`).
-- On `HTTP 403` against a user-owned board, the runner uses the Projects-only PAT in keychain item `celestia.<repo>.board-pat`; otherwise it records a health problem with GitHub's message (`epics.md:1163-1165`; `github.md:39-41,78`; `04-egress-api/macos-host.md:47`; the health problem key is unnamed: Gap G2).
+- On `HTTP 403` against a user-owned board, the runner uses the Projects-only PAT in keychain item `celestia.<repo>.board-pat`; otherwise it opens the health problem `board:sync` with GitHub's message, and the next successful sync removes it (`epics.md:1163-1165`; `github.md:81`; `04-egress-api/macos-host.md:47`; `shared/domain/rules/board.py:19`).
 
 **Produces.** GitHub issues, board items, `.factory/board.json` (snapshot, writer runner). **Reads.** The plan index and both flows' BMAD text.
 
-**Load.** `modules.md:197` (`SyncBoardCommand`), `:175-197` (`publishing` module); AD-11 board row (`ARCHITECTURE-SPINE.md:347`); AD-14 "Progress Board" (`ARCHITECTURE-SPINE.md:408`); `04-egress-api/github.md` → Board rows (`:39-41`), 403 row (`:78`); `06-data-modeling/board.schema.json`, `board.example.json`, `board.jsonc`; `shared-domain.md:123` (`GitHubApi`).
+**Load.** `modules.md:197` (`SyncBoardCommand`), `:175-197` (`publishing` module); AD-11 board row (`ARCHITECTURE-SPINE.md:347`); AD-14 "Progress Board" (`ARCHITECTURE-SPINE.md:408`); `04-egress-api/github.md` → Board rows (`:39-43`), 403 row (`:81`); `06-data-modeling/board.schema.json`, `board.example.json`, `board.jsonc`; `shared-domain.md:123` (`GitHubApi`).
 
 **Refs.** FR-6; AD-11, AD-14, AD-23; D15 (all board writes run in the runner), D22; PRD correction P3 (`designs/README.md:258`).
 
-**Must NOT.** Do not use `.agents/skills/github-sync`: it "finds no 6.12.4 story files and writes into them" (`prd.md:206`; `ARCHITECTURE-SPINE.md:347`). Do not let the PO or any Agent write the board; the PO's command list has no board command (`agent-commands.md:44-46`). Do not set a status: `github.md:41` names `SyncBoardCommand` as a status writer, which contradicts the AC and `modules.md:197` — Gap G17.
+**Must NOT.** Do not use `.agents/skills/github-sync`: it "finds no 6.12.4 story files and writes into them" (`prd.md:206`; `ARCHITECTURE-SPINE.md:347`). Do not let the PO or any Agent write the board; the PO's command list has no board command (`agent-commands.md:44-46`). Do not set a status from the sync: AD-11 and `modules.md:197` give it board text and structure only.
 
 ### Story 3.7: Blueprint Change PRs from the PO and Architect Agents
 
-**Status.** `backlog` (`sprint-status.yaml:82`). Not built: no `main` watcher, no PO wake after a `main` merge.
+**Status.** `backlog` (`sprint-status.yaml:82`). Built so far: `pr open` accepts `kind: blueprint` and bases it on `main`; the Protected Files hook allows each Role its Blueprint globs (`protected_path.py:35-63`); the GitHub watch reads and stores the `main` head. Not built: the `blueprint/*` branch does not yet narrow the hook to the Blueprint row alone (AD-9 `:303`), the comparison that sends `SyncStagingCommand`, the PO wake, and the `sync:main-staging` health problem.
 
 **Outcome.** The PO and Architect Agents propose Blueprint fixes as PRs only the User can merge, and the plan follows the merge.
 
 **Testable statements.**
-- The PO (scope) or Architect (design) runs `bmad-correct-course` in its own worktree, writes only Blueprint globs, and opens a Blueprint Change PR to `main` with a plain summary first (`epics.md:1175-1176`; `github.md:54-55`; `shared/domain/rules/protected_path.py:35-48`; `shared/domain/rules/github_writes.py:29-46`).
+- The PO (scope) or Architect (design) runs `bmad-correct-course` in its own worktree, writes only Blueprint globs, and opens a Blueprint Change PR to `main` with a plain summary first (`epics.md:1175-1176`; `github.md:57-58`; `shared/domain/rules/protected_path.py:35-48`; `shared/domain/rules/github_writes.py:28-50`).
 - Work blocked by that gap waits; other work continues (`epics.md:1177`).
-- PO holdout drafts go under `holdouts/` in a Blueprint Change PR and the PO cannot read them back (deny rule) (`epics.md:1179-1180`; the write is allowed by `protected_path.py:46`; the read deny rule arrives in Epic 4 Story 4.6).
-- The `factory-architect` skill answers design questions from the help ladder, using `bmad-architecture` (`epics.md:1182-1183`; `skills/factory-architect/SKILL.md` has no such section yet).
-- When the User merges a Blueprint Change PR or any change to `main`, the runner sees a new `main` SHA, merges `main` into `staging`, and wakes the PO, which re-checks planned Stories and opens a Plan PR for the ones the change affects (`epics.md:1185-1187`; AD-7, `ARCHITECTURE-SPINE.md:259-260`; `modules.md:165`; `sync_staging_handler.py:34-72`). The trigger and the wake are unnamed: Gap G16.
+- PO holdout drafts go under `holdouts/` in a Blueprint Change PR and the PO cannot read them back (deny rule) (`epics.md:1179-1180`; the write is allowed by `protected_path.py:46`; a holdout path in a command is `CF103` (`rpc_server.py:218`); the read deny rule arrives in Epic 4 Story 4.6).
+- The `factory-architect` skill answers design questions from the help ladder, using `bmad-architecture` (`epics.md:1182-1183`; the ladder routes a `higher` step to `architect`, `help_ladder.py:32,67-71`; `skills/factory-architect/SKILL.md` has no such section yet).
+- When the User merges a Blueprint Change PR or any change to `main`, the runner sees a new `main` SHA, merges `main` into `staging`, and wakes the PO, which re-checks planned Stories and opens a Plan PR for the ones the change affects (`epics.md:1185-1187`; AD-7, `ARCHITECTURE-SPINE.md:260`; `modules.md:165,215`; `github-watch.schema.json:20-23`; `sync_staging_handler.py:34-72`).
 
-**Produces.** A Blueprint Change PR (no `.factory/` record of its own). The runner writes `guard.alert` on a denied holdout read. **Reads.** `blueprint_refs` hashes from Story 3.1.
+**Produces.** A Blueprint Change PR (no `.factory/` record of its own); one `inbox.item` (`notice`) to the PO after each `main` → `staging` sync, and the `sync:main-staging` health problem. **Reads.** `blueprint_refs` hashes from Story 3.1, and the `main` head.
 
-**Load.** AD-7 branch topology and `main` → `staging` sync (`ARCHITECTURE-SPINE.md:259-260`); AD-9 Blueprint globs (`:297`); AD-10 holdout guards (`:316-321`); AD-23 Blueprint Change row (`:549`); `modules.md:165` (`SyncStagingCommand`), `:215` (`WatchGitHubUseCase`); `shared-domain.md:58` (`blueprint_drift`); `research/bmad-flows.md:422-427`.
+**Load.** AD-7 branch topology and `main` → `staging` sync (`ARCHITECTURE-SPINE.md:259-260`); AD-9 Blueprint globs (`:297`); AD-10 holdout guards (`:316-318`); AD-23 Blueprint Change row (`:569`); `modules.md:165` (`SyncStagingCommand`), `:215` (`WatchGitHubUseCase`); `shared-domain.md:58` (`blueprint_drift`), `:64-79` (the hash rule); `research/bmad-flows.md:422-427`.
 
 **Refs.** FR-26, FR-5, FR-9, FR-16, FR-28; AD-7, AD-9, AD-10, AD-14, AD-16, AD-19, AD-23.
 
-**Must NOT.** Do not merge `main`: "Blueprint Change PRs and Proposal PRs target `main`; only the User merges them" (`ARCHITECTURE-SPINE.md:259`). Do not touch `main` from a Lab, and do not block the whole Factory on one gap (`epics.md:1177`). Do not invent a drift report: Epic 6 Story 6.6 owns the automated listing (`epics.md:1779`).
+**Must NOT.** Do not merge `main`: "Blueprint Change PRs and Proposal PRs target `main`; only the User merges them" (`ARCHITECTURE-SPINE.md:259`). Do not touch `main` from a Lab, and do not block the whole Factory on one gap (`epics.md:1177`). Do not invent a drift report: Epic 6 Story 6.6 owns the automated listing over `blueprint_refs` hashes (`epics.md:1779`; Gap G18).
 
 ### Story 3.8: Clear the deferred items Epic 3 can prove
 
@@ -238,12 +239,14 @@ Schema `designs/06-data-modeling/board.schema.json`; annotated `board.jsonc`; sn
 | `project_id` | string | yes | From `gh project view`. |
 | `status_field_id` | string | yes | The Status single-select field id. |
 | `status_options` | object | yes | Column name → option id. Names come from the board, not from the Factory. |
+| `epic_field_id` | string | yes | Projects v2 TEXT field `Epic`; created by the sync when the board has none. |
+| `order_field_id` | string | yes | Projects v2 NUMBER field `Order`; created by the sync when the board has none. |
 | `items[].story_id` | string | yes | Factory Story id. |
 | `items[].issue` | integer | yes | The Story's GitHub issue number. |
 | `items[].item_id` | string | yes | The Projects v2 item id. |
 | `synced_at` | string | yes | ISO-8601 UTC of the last sync. |
 
-No field holds the Epic or the order (`board.schema.json:42-64`, `board.example.json:12-18`): Gap G1.
+`items[]` closes its fields (`board.schema.json:54-74`); the Epic and the Order live on the item as those two project fields, not in the cache (`modules.md:197`).
 
 ### 4.3 Records this epic writes or reads
 
@@ -255,8 +258,8 @@ No field holds the Epic or the order (`board.schema.json:42-64`, `board.example.
 | `request.refused` | `requests.jsonl` | runner | `request.refused.schema.json` | Story 3.5. Fields: `request_ref`, `action`, `code`, `message`. |
 | `decision.recorded` | `decisions.jsonl` | the Agent that heard the User (`help`) | `decision.recorded.schema.json` | Story 3.5. Fields: `subject` (`split`, `new-epic`, …), `question`, `user_words`, `where`, optional `pr`, `sha`, `work_unit`, `escalation_id`, plus `copy_url`. |
 | `inbox.item` | `<agent-dir>/inbox.jsonl` | runner | `inbox.item.schema.json` | Story 3.5. Fields: `to`, `item` (`user-reply` here; `notice` for the PO wake in Story 3.7), `ref`, `summary`. |
-| `guard.alert` | `alerts.jsonl` | runner, from a hook report | `guard.alert.schema.json` | Story 3.7: a denied holdout read. |
-| `health.digest` | `health.jsonl` | runner (`clocks`) | `health.digest.schema.json` | Not the board-error home: see Gap G2. |
+| `guard.alert` | `alerts.jsonl` | runner, from a hook report | `guard.alert.schema.json` | Story 4.6: a denied holdout read. |
+| `health.digest` | `health.jsonl` | runner (`clocks`) | `health.digest.schema.json` | Not the board-error home: the board opens `board:sync` in `registry/health.json`. |
 
 All records use the envelope `id`, `time`, `agent`, `kind`, `request_id` (`02-factory-records/_envelope.schema.json`). A second write with the same `request_id` and fields returns the first record; different fields are `CF104`.
 
@@ -290,7 +293,7 @@ Catalogue text is quoted from `designs/01-project-structure/error-codes.md`.
 | `CF601` | failed | "The runner does not answer; run the command again in a minute" | The CLI when the control socket is down; hooks spool instead (D13). |
 | `CF604` | refused | "A required setting or Blueprint part is missing; the message names it" | `control.start`: a missing Blueprint part, `budget_usd_per_day`, `user_priorities_path`, `user_github_login`, `github_app_id`, `github_installation_id`, `board_project_number`. |
 | `CF608` | refused | "A setting has a wrong value, an unknown key, or a missing Profile or Term Set file" | Config load at start and deploy. |
-| `CF609` | refused | "`main` does not merge into `staging` without a conflict" | `control.start` and `celestia request sync-staging` (`SyncStagingCommand`). |
+| `CF609` | refused | "`main` does not merge into `staging` without a conflict" | `control.start`, `celestia request sync-staging` (`SyncStagingCommand`), and the GitHub watch loop (Story 3.7); the refusal also opens the health problem `sync:main-staging`. |
 | `CF610` | refused | "`factory-plan.yaml` breaks a rule: …" | Runner plan read and `SyncBoardCommand`; names the Story id, the cycle, or the JSON path. Story 3.8: a missing or corrupt shipped schema names the file. |
 | `CF611` | failed | "That command is not built yet; the message names the command" | The runner socket, for an `agent.*` method no module serves (Story 3.8). |
 | `CF999` | failed | "Unexpected error; the runner log has the detail" | Any unhandled error. |
@@ -310,8 +313,8 @@ Every command is one JSON-RPC call on the runner socket, `celestia <words>` ↔ 
 Notes that bind the call:
 - `request` and `board status` answer `accepted` and the outcome arrives as an `inbox.item` (`agent-commands.md:18`).
 - `merge` requires `pr` and `sha` (`agent.request.md:36`). A Story PR also names `story_id`; a Plan PR names `work_unit` and no grade (`agent.request.md:7,31-36`; `modules.md:150`).
-- `pr open` sets `--base` from `kind` (`github.md:54`); the body is `summary` + blank line + `body` + marker (`:55`).
-- The merge gate check JSON is `name: factory/graded`, `head_sha`, `status: completed`, `conclusion: success`, `external_id: merge:<pr>:<sha>` (`github.md:66`). The slash is an open assumption, DQ-1 (`designs/README.md:245`).
+- `pr open` sets `--base` from `kind` (`github.md:57`); the body is `summary` + blank line + `body` + marker (`:58`).
+- The merge gate check JSON is `name: factory/graded`, `head_sha`, `status: completed`, `conclusion: success`, `external_id: merge:<pr>:<sha>` (`github.md:69`). The slash is an open assumption, DQ-1 (`designs/README.md:245`).
 
 ## 7. Flows
 
@@ -330,7 +333,7 @@ Notes that bind the call:
 11. Runner checks the Decision Record for that PR, head SHA and work unit, and `plan_pr_only` on every changed path. `CF401` when the record is missing; `CF412` when another path changed.
 12. Runner writes one `approved_by` commit on the PR head, posts check run `factory/graded` on that SHA, squash-merges to `staging`, writes `request.done`, and wakes the DM with `request-outcome`.
 13. `delivery` sends `SyncBoardCommand` to `publishing`. It reads `factory-plan.yaml`, `SPEC.md`, `stories.yaml`; creates one issue per Story with label `factory:story`; adds each to `board_project_number`; caches ids in `.factory/board.json`. No status is written.
-14. The board sync puts the Epic and the order on the issue and the item: Gap G1.
+14. The board sync puts the Epic and the order on the board item, as the project fields `Epic` and `Order` (`modules.md:197`).
 
 ### 7.2 A project-flow plan
 
@@ -354,8 +357,8 @@ Notes that bind the call:
 6. **Request.** DM runs `celestia request merge` with `action: merge`, `pr`, `sha`, `work_unit`. Runner writes `request.submitted` and answers `accepted` before it checks anything (AD-16).
 7. **Checks, in order.** Paused (`CF410`) → Decision Record at that PR, head SHA and work unit (`CF401` if absent) → `plan_pr_only` on every changed path (`CF412`) → `staging` not moved by anything but `done` status lines or `factory_wiki_path` (`CF402`) → `staging` HEAD still equals the request SHA (`CF402`). No `grade.pr` exists, so `CF403` is not checked on a Plan PR (`modules.md:150`).
 8. **Approval commit.** The runner writes one commit on the PR head that changes only the `approved_by:` line of the requested work unit (`done_diff_only` Plan row, `shared-domain.md:56`; `modules.md:150`).
-9. **Check.** Runner posts `factory/graded` on the new head SHA with `conclusion: success` (`github.md:66`).
-10. **Merge.** `gh pr merge <n> --squash --match-head-commit <sha> --subject <title> --body <body>` (gate identity). A moved head is `CF402`; GitHub refusing the merge is `CF401` (`github.md:79-80`).
+9. **Check.** Runner posts `factory/graded` on the new head SHA with `conclusion: success` (`github.md:69`).
+10. **Merge.** `gh pr merge <n> --squash --match-head-commit <sha> --subject <title> --body <body>` (gate identity). A moved head is `CF402`; GitHub refusing the merge is `CF401` (`github.md:83-84`).
 11. **Record.** `request.done` with `request_ref`, `action: merge`, `outcome`, `outside_key: merge:<pr>:<sha>`. Wakes the DM with a `request-outcome` item.
 12. **After.** `SyncBoardCommand` for a Plan PR. `GradeReadinessCommand` and `SummarizeStoryCostCommand` belong to Story PRs (Epic 5); `modules.md:150` names all of them in one row.
 13. **Failure.** Any refusal writes `request.refused` with `code` and `message`; nothing merges. `ReconcileRunsUseCase` replays a `request.submitted` with no outcome.
@@ -365,9 +368,9 @@ Notes that bind the call:
 
 1. PO (scope) or Architect (design) finds the Blueprint unclear, wrong or missing something. It runs `bmad-correct-course` in `work/po/` or `work/architect/`, on a `blueprint/<slug>` branch (AD-8, AD-23).
 2. The Protected Files hook allows only the Role's Blueprint row: PO `intent/**`, `prds/**`, `holdouts/**`; Architect `architecture/**`, `design/**` (`protected_path.py:35-48`). Another path is `CF202`.
-3. It runs `celestia pr open` with `kind: blueprint`: base `main` from the kind, body starts with the plain summary (`github.md:54-55`).
+3. It runs `celestia pr open` with `kind: blueprint`: base `main` from the kind, body starts with the plain summary (`github.md:57-58`).
 4. Only the User merges it (AD-7). A PO holdout draft under `holdouts/` is write-only: the read deny rule is Epic 4 Story 4.6.
-5. The runner sees the new `main` SHA, merges `main` into `staging`, and wakes the PO, which re-checks the planned Stories (Gap G16).
+5. The watch loop reads the `main` head every loop; a head other than `main_sha` sends `SyncStagingCommand` and moves the cursor in the same step, so one head gets one sync. After a clean merge the handler wakes the PO with a `notice` naming the old and the new SHA; a `CF609` opens the health problem `sync:main-staging` and the loop does not retry. The PO then re-checks the planned Stories.
 6. Work blocked by the gap waits; other work continues (`epics.md:1177`).
 
 ## 8. Decisions that bind this epic
@@ -378,21 +381,21 @@ Notes that bind the call:
 - **AD-6** — "A Story PR never touches `sprint-status.yaml`, `epics.md`, epic context or `factory-plan.yaml`." (`:228`)
 - **AD-6** — "Plan PRs and Retro PRs merge one at a time. The runner never text-merges `sprint-status.yaml`. On a conflict, the PR goes back to its author, who re-runs its BMAD script on the new `staging`" (`:241`).
 - **AD-7** — MVP: rulesets are optional; "the runner's own merge preconditions and its `factory/graded` check run (AD-16) are the merge gate for `staging`. No Factory code merges `main`; the User does." (`:249`)
-- **AD-7** — "Blueprint Change PRs and Proposal PRs target `main`; only the User merges them." (`:259`) The runner merges `main` into `staging` at start and after a Blueprint Change or Proposal (`:260`).
+- **AD-7** — "Blueprint Change PRs and Proposal PRs target `main`; only the User merges them." (`:259`) The runner merges `main` into `staging` at start, after a Blueprint Change, Proposal or Setup PR, and "on the loop that first sees a `main` head other than the `main_sha` cursor in `github-watch.json` (the cursor moves on sight, so one head gets one sync whatever its outcome…)"; after such a sync it wakes the PO with a `notice` (`:260`).
 - **AD-8** — The User's checkout is never used. The PO works in `work/po/`, the Architect in `work/architect/`, each on its own branch (`:268-273`). The runner touches committed `epic-*-context.md` after it creates a Story worktree (`:284`).
 - **AD-9** — Protected globs include `Blueprint: .ai-aftifacts/planning-artifacts/{intent,prds,architecture,design}/**` and `holdouts/**` (`:297`). "Ticket Tree files are not Protected. Only the PO Agent writes them (AD-23)." (`:301`) A Ticket Tree write by another Role is still allowed by the hook: Gap G13.
 - **AD-11** — "Ticket Tree plan (quick: `SPEC.md`, `stories.yaml`; project: `epics.md`, `sprint-status.yaml` plan states, `epic-<N>-context.md`; both: `factory-plan.yaml`) | PO Agent, via Plan PR" (`:336`).
 - **AD-11** — Board text and structure: "runner, with the Factory board sync script after each merged Plan PR … It never writes BMAD files and never writes status." (`:347`)
-- **AD-11** — The runner owns "Story `done` (spec and `sprint-status.yaml` status lines), the `approved_by:` line of a merged Plan PR's work unit, merge to `staging`" (`:344`).
+- **AD-11** — The runner owns "Story `done` (spec and `sprint-status.yaml` status lines), the `approved_by:` line of a merged Plan PR's work unit, merge to `staging`" (`:345`).
 - **AD-14** — A Decision Record "approves Silver PRs, the split (FR-5), Escalation answers and new Epics. It never merges a PR to `main`." (`:416`)
 - **AD-14** — Progress Board: "If an App cannot write a user-owned Projects v2 board, the runner does every board write with a fine-grained PAT (Projects only)." (`:408`)
 - **AD-16** — "The Delivery Manager decides. It calls `celestia request` with `merge`, `grade`, `sync-staging`, `lab-create` or `lab-destroy`. The runner checks every precondition itself, and executes or refuses with a reason." (`:447`)
 - **AD-16** — Merge order: preconditions at the graded SHA, the `done` commit, the allowed-lines diff check, the `factory/graded` check, one PR at a time (`:449-454`).
-- **AD-19** — "Each Story entry in `factory-plan.yaml` lists `blueprint_refs` entries of the form `{doc, anchor, sha256}`. The hash is over the section text from its heading to the next heading of the same or a higher level, with whitespace normalized." (`:489`)
-- **AD-20** — "The Delivery Manager claims the next Story by the global order in `factory-plan.yaml` and `depends_on`, across both flows. Inside a unit, that order matches BMAD's own order." (`:501`) "Stories with overlapping `touches` globs never run at the same time." (`:501`)
-- **AD-22** — `factory.toml` (Protected) holds `always_review`, `app_start_command`, `board_project_number`, `user_priorities_path`, `user_github_login` (`:524-529`; `configuration.md:12-27`).
-- **AD-23** — Plan row: author PO Agent; writable globs `.ai-aftifacts/planning-artifacts/epics.md` (AD-23 writes it as `epics.md`; the file lives under `planning-artifacts/`), `.ai-aftifacts/specs/**`, `.ai-aftifacts/implementation-artifacts/{sprint-status.yaml,epic-*-context.md,factory-plan.yaml}`; pushed by bot; target `staging`; "gate, after Review Lead verdict (+ User for first split and new Epic)" (`:547`).
-- **AD-23** — Blueprint Change row: PO (scope) or Architect (design); Blueprint globs; holdout drafts write-only; target `main`; merged by User (`:549`). Setup row: Dev Agent; as Story plus `.github/workflows/**` and `.factory-runtime/config/**`; target `main`; merged by User (`:551`).
+- **AD-19** — "Each Story entry in `factory-plan.yaml` lists `blueprint_refs` entries of the form `{doc, anchor, sha256}`. The hash is over the section text from its heading to the next heading of the same or a higher level, with whitespace normalized." (`:509`) After each `main` → `staging` sync "a runner script lists the affected Stories" (`:510-512`; Epic 6 Story 6.6).
+- **AD-20** — "The Delivery Manager claims the next Story by the global order in `factory-plan.yaml` and `depends_on`, across both flows. Inside a unit, that order matches BMAD's own order." "Stories with overlapping `touches` globs never run at the same time." (`:521`)
+- **AD-22** — `factory.toml` (Protected) holds `always_review`, `app_start_command`, `board_project_number`, `user_priorities_path`, `user_github_login` (`:544-549`; `configuration.md:12-27`).
+- **AD-23** — Plan row: author PO Agent; writable globs `.ai-aftifacts/planning-artifacts/epics.md` (AD-23 writes it as `epics.md`; the file lives under `planning-artifacts/`), `.ai-aftifacts/specs/**`, `.ai-aftifacts/implementation-artifacts/{sprint-status.yaml,epic-*-context.md,factory-plan.yaml}`; pushed by bot; target `staging`; "gate, with a Decision Record for that PR and head SHA (AD-16); Review Lead verdict for in-Epic changes from Epic 5" (`:567`).
+- **AD-23** — Blueprint Change row: PO (scope) or Architect (design); Blueprint globs; holdout drafts write-only; target `main`; merged by User (`:569`). Setup row: Dev Agent; as Story plus `.github/workflows/**` and `.factory-runtime/config/**`; target `main`; merged by User (`:571`).
 - **D12** — Agents read GitHub with `gh`; writes go through `celestia` commands; a `PreToolUse` tripwire denies `gh` write subcommands (`designs/README.md:221`).
 - **D15** — "`celestia board status` is executed by the runner, like every board write, so the board has one writer with the App token or the PAT" (`designs/README.md:224`).
 - **D19** — Each Role skill lists only its own commands; the runner refuses any other with `CF201` (`designs/README.md:228`).
@@ -410,14 +413,14 @@ Notes that bind the call:
 | 3.3 | 3.1; `bmad-create-epics-and-stories`, `bmad-sprint-planning`; the compiled context format. | Project units, `sprint-status.yaml`, `epic-<N>-context.md` that Epic 4 dispatch needs. |
 | 3.4 | 3.1 (`kind: setup`); `readiness_grade`; config and the `other` preset. | `grade.readiness`; setup Stories at the front of the order. |
 | 3.5 | 3.1–3.4 (a plan to merge); Epic 2 `pr open`, `decision record`, the GitHub watch. | The merged plan, `request.*` records, the `factory/graded` check, `approved_by`. |
-| 3.6 | 3.5 (a merge event); `plan_pr_only` and the `approved_by` commit exist; the plan index and both flows' text; `board_project_number`. | Issues, board items, `board.json`. |
-| 3.7 | 3.1 (`blueprint_refs`); AD-7 sync; the Protected Files hook; a `main` watcher that no Story owns. | Blueprint Change PRs; a PO re-check after each `main` merge. |
+| 3.6 | 3.5 (a merge event); `plan_pr_only` and the `approved_by` commit exist; the plan index and both flows' text; `board_project_number`. | Issues, board items, `.factory/board.json`, the `board:sync` health problem. |
+| 3.7 | 3.1 (`blueprint_refs`); AD-7 sync; the Protected Files hook; the `main` cursor in `github-watch.json` and the `SyncStagingCommand` handler. | Blueprint Change PRs; one `main` → `staging` sync per new head; a PO wake after each sync. |
 | 3.8 | Epic 1 hook and registry, `control.json`, the records page, the shipped schemas. | The setup write row, the socket-address mapping, the pause reason, `CF610` naming the file, `CF611`, the records cut message, the two live-check findings. |
 
 Consumers outside this epic:
-- **Epic 4** — `can_claim` requires the Story in `factory-plan.yaml` (`CF411`) and `approved_by` on its work unit (`epics.md:1256`). `DispatchStoryUseCase` "touches every committed `epic-*-context.md`" (`epics.md:1275`). A Lab exists per work unit (`epics.md:1233`). The DM rejects a Story PR that adds a second `spec-<epic>-<story>-*` file or touches the plan files (`epics.md:1325-1326`). Story 4.6 adds the holdout read deny rule Story 3.7 needs.
+- **Epic 4** — `can_claim` requires the Story in `factory-plan.yaml` (`CF411`) and `approved_by` on its work unit (`epics.md:1256`). The runner creates the Story worktree, then touches every committed `epic-*-context.md` (`epics.md:1275-1276`; AD-8, `ARCHITECTURE-SPINE.md:284`). A Lab exists per work unit (`epics.md:1233`). The DM rejects a Story PR that adds a second `spec-<epic>-<story>-*` file or touches the plan files (`epics.md:1325-1326`). Story 4.6 adds the holdout read deny rule Story 3.7 needs.
 - **Epic 5** — Story 5.9 extends `grade.readiness` to every merge and adds the fix Story on a drop (`epics.md:1643`). Story 5.10 replaces the approval rule for in-Epic Plan PRs; the first split and a new unit still need a Decision Record (`epics.md:1662`).
-- **Epic 6** — Story 6.2 adds a `fix` Story through a Plan PR in the current unit (`epics.md:1699`). Story 6.5 opens the next unit's Plan PR when the current unit's last Story is `claimed` (`epics.md:1756`). Story 6.6 runs `blueprint_drift` over these `blueprint_refs` after each `main` → `staging` sync (`epics.md:1770,1779`).
+- **Epic 6** — Story 6.2 adds a `fix` Story through a Plan PR in the current unit (`epics.md:1699`). Story 6.5 opens the next unit's Plan PR when the current unit's last Story is `claimed` (`epics.md:1756`). Story 6.6 runs `blueprint_drift` over these `blueprint_refs` after each `main` → `staging` sync (`epics.md:1778-1784`; Gap G18).
 - **From Epic 1** — runner, control socket, `celestia` CLI with caller binding, config validation, Protected Files hook, GitHub App token, `SyncStagingCommand`.
 - **From Epic 2** — `pr open`, `issue open`, `comment`, `decision record`, the GitHub watch and `inbox.item`, `records *`, the `factory:*` labels.
 
@@ -425,21 +428,23 @@ Consumers outside this epic:
 
 ### Open
 
-**G1 — The board has no place for Epic or order.** Story 3.6 requires each Story "with its Epic and order" (`epics.md:1156`). The cache has only `story_id`, `issue`, `item_id` (`06-data-modeling/board.schema.json:42-64`), and the example shows the same three (`board.example.json:12-18`). Nothing names the carrier: issue title prefix, issue body fields, or more `items[]` fields. **Blocker for 3.6:** the builder must invent the carrier, and the User-visible requirement depends on it. Smallest correction: name the carrier in `board.schema.json` and in the `SyncBoardCommand` row (`modules.md:197`).
-
-**G2 — "Health problem" has no board-error shape.** Story 3.6 says the runner "records a health problem with GitHub's message" (`epics.md:1165`). `github.md:78` stops at `CF502` with GitHub's message and the PAT switch. A health problem is `HealthProblem` in `~/.celestia/<repo>/registry/health.json`, with `key`, `message`, `since` (`shared-domain.md:38,109`), not a `.factory/` record; `health.digest` has a fixed `check` list that excludes board errors (`02-factory-records/health.digest.md:28`). **Note for 3.6:** the key is free text, so `board:sync` is implementable; one line in `configuration.md` would settle the name.
-
 **G13 — The Protected Files hook does not enforce the PO-only Ticket Tree rule.** AD-9 keeps Ticket Tree files out of `PROTECTED` (`ARCHITECTURE-SPINE.md:301`), and `may_write` allows any path outside `PROTECTED` before it reads the Role row (`protected_path.py:93-94`). `spec-3-2` records the same finding. The merge-time `plan_pr_only` check carries the rule for a Plan PR. **Note for 3.2/3.5:** not blocking; the write rule is a Role duty plus the merge check.
 
 **G14 — Merge conflicts: send back or regenerate.** AD-6 says "On a conflict, the PR goes back to its author, who re-runs its BMAD script on the new `staging`" (`ARCHITECTURE-SPINE.md:241`). R22 recommends the stronger rule: "The gate never text-merges a Plan PR over a newer `sprint-status.yaml`. It re-runs `sprint_plan.py generate`" (`research/bmad-flows.md:136`). Story 3.5 follows AD-6 (`epics.md:1140`). **Note:** keep the send-back for Epic 3; regeneration is an AD-6 amendment for a later Epic.
 
 **G15 — `touches` may be empty.** The schema gives `touches` no `minItems` (`factory-plan.schema.json:85-91`), so `touches_overlap` can pass trivially (`shared-domain.md:50`). Story 3.1 states each Story has `touches` globs (`epics.md:1052`). **Note for 3.1/4.2:** add `"minItems": 1` and say what a docs-only Story declares.
 
-**G16 — The `main` → `staging` sync has no trigger and no result.** Story 3.7 says "When the runner sees a new `main` SHA Then it merges `main` into `staging` and wakes the PO Agent" (`epics.md:1185-1187`). AD-7 says the sync runs after a Blueprint Change, Proposal or Setup PR (`ARCHITECTURE-SPINE.md:260`), but no module row names who notices the new SHA: `SyncStagingCommand` is sent only by `control` at start and by `request sync-staging` (`modules.md:52,151,165`). `github-watch.json` has no `main` cursor and closes its fields with `additionalProperties: false` (`06-data-modeling/github-watch.schema.json:79-83`). The handler returns `{}` (`modules.md:165`), so nothing reports that a merge happened. **Blocker for 3.7:** the builder must invent where the last `main` SHA lives and how the wake is decided. Smallest correction: add a `main_sha` field to `github-watch.json` and name the loop that sends `SyncStagingCommand` and the PO wake. The automated drift list is Epic 6's (`epics.md:1779`); Story 3.7's PO re-check is the Agent's own pass over `blueprint_refs`.
-
-**G17 — `SyncBoardCommand` is named as a status writer.** The board call table says `SyncBoardCommand` sets a status (`github.md:41`), while `modules.md:197` and AD-11 say it never writes status (`ARCHITECTURE-SPINE.md:347`), and Story 3.6 repeats the ban (`epics.md:1158`). **Note for 3.6:** follow the AC and AD-11; one line in `github.md:41` should drop `SyncBoardCommand`.
+**G18 — The `SyncStagingCommand` drift list has no named carrier.** The handler row says it "lists Stories hit by Blueprint drift (`blueprint_drift`, AD-19)" (`modules.md:165`), but nothing says where that list goes: the PO's `notice`, a record, or the health digest. AD-19's listing also feeds the PR Grade and the re-check Story, which Epic 6 Story 6.6 owns (`epics.md:1778-1784`), and Story 3.7's AC asks only for the wake (`epics.md:1185-1187`). **Note for 3.7/6.6:** Story 3.7 sends the `notice` naming the old and the new `main` SHA and leaves the drift list to Story 6.6; the smallest correction is one clause in `modules.md:165` saying where the list goes.
 
 ### Closed
+
+**G1 — The board has no place for Epic or order.** Closed by Story 3.6. The sync creates or reuses the Projects v2 fields `Epic` (text, `<unit id> · <unit title>`) and `Order` (number, the Story's 1-based index) and caches their ids as `epic_field_id` and `order_field_id` (`06-data-modeling/board.schema.json:44-53`; `modules.md:197`; `board.example.json:12-13`).
+
+**G2 — "Health problem" has no board-error shape.** Closed by Story 3.6. The key is `board:sync` (`04-egress-api/github.md:81`; `shared/domain/rules/board.py:19`), and the record it opens is a `HealthProblem` in `registry/health.json` with `key`, `message`, `since` (`shared-domain.md:38,109`), not a `.factory/` record. `health.digest` still has a fixed `check` list that excludes board errors (`02-factory-records/health.digest.md:28`), which is correct: the two are separate surfaces.
+
+**G16 — The `main` → `staging` sync had no trigger and no result.** Closed in the design. AD-7 now names the loop "that first sees a `main` head other than the `main_sha` cursor in `github-watch.json`", the cursor moving on sight so one head gets one sync, and the PO wake after it (`ARCHITECTURE-SPINE.md:260`). `github-watch.json` requires `main_sha` (`06-data-modeling/github-watch.schema.json:20-23`), and `SyncStagingCommand`'s row names the drift list, the PO `notice` with the old and the new SHA, and the `sync:main-staging` health problem on `CF609` (`modules.md:165`); `WatchGitHubUseCase` sends it (`modules.md:215`). The code is Story 3.7's: `watch_github_usecase.py:176-188` reads and stores the head, and nothing compares it yet.
+
+**G17 — `SyncBoardCommand` was named as a status writer.** Closed by Story 3.6. The board call table now gives "Board: set status" to `ExecuteRequestUseCase` (`board-status`), not to `SyncBoardCommand` (`github.md:42`), which matches AD-11 (`ARCHITECTURE-SPINE.md:347`) and the AC's ban (`epics.md:1158`).
 
 **G3 — `grade.readiness` requires a merge, but Story 3.4 grades at start.** Closed by Story 3.4. The record now has `trigger` (`start` or `merge`), and `previous` and `merge_pr` are required only when `trigger` is `merge` (`02-factory-records/grade.readiness.md:30-40`).
 
@@ -472,10 +477,10 @@ Consumers outside this epic:
 - [x] A Plan PR merges only with a `decision.recorded` for that PR and head SHA, and only when every changed path is a Plan PR glob; refusals write `request.refused` with `CF401` or `CF412`.
 - [x] The merge posts `factory/graded` on the merged SHA, squash-merges, and writes `request.done` with an `outside_key`.
 - [x] Two Plan PRs never merge at once; a `sprint-status.yaml` conflict returns the PR to the PO.
-- [ ] `SyncBoardCommand` creates one issue per Story with `factory:story`, adds each to the board, caches ids in `board.json`, writes no status, and a second run adds nothing.
-- [ ] `HTTP 403` on a user-owned board switches to the PAT, or records a health problem with GitHub's message.
+- [x] `SyncBoardCommand` creates one issue per Story with `factory:story`, adds each to the board, caches ids in `board.json`, writes no status, and a second run adds nothing.
+- [x] `HTTP 403` on a user-owned board switches to the PAT, or records a health problem with GitHub's message.
 - [ ] A Blueprint Change PR targets `main`, carries only Blueprint globs, has a plain summary first, and only the User merges it.
 - [ ] The PO cannot read `holdouts/`; a PO draft there is write-only and any read is `CF203`.
 - [ ] A new `main` SHA triggers `main` → `staging`, a PO wake, and a Plan PR for the affected Stories.
-- [x] `ruff format --check`, `ruff check`, `pytest` and the installer tests pass for Stories 3.1–3.5 and 3.8.
+- [x] `ruff format --check`, `ruff check`, `pytest` and the installer tests pass for Stories 3.1–3.6 and 3.8.
 - [x] Each done Story has a UAT case in `tests/uat/`, run on the VM, with the result in `## Verification`; a Story with no user-visible surface records that instead.

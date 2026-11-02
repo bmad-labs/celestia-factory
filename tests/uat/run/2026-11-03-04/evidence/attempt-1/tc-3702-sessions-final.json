@@ -1,0 +1,32 @@
+{
+  "sessions": [
+    {
+      "agent_id": "po",
+      "role": "po",
+      "session_id": "ca368fa6-24e5-4c42-be3d-a65e4f362eb8",
+      "display_name": "Nahida",
+      "pid": 2284,
+      "window_id": "@2",
+      "marker": "n-a8f56e5880774b56",
+      "runtime_sha": "d6bb0e652cfe8581abfc4db3532babaccf5d0570",
+      "started_at": "2026-11-02T18:20:15Z",
+      "status": "starting",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "profile": {
+        "model": "copilot-opus-5.5",
+        "effort": "high",
+        "autocompact_window": 1000000,
+        "active_compact_at": 0.7,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 2,
+        "max_rss_mb": 6144,
+        "max_age_hours": 168
+      }
+    }
+  ],
+  "updated_at": "2026-11-02T18:20:15Z"
+}

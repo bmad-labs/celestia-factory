@@ -1,10 +1,13 @@
 from datetime import UTC, datetime
 
+import pytest
+
 from celestia.shared.domain.rules.github_watch import (
     cursor,
     issues_since,
     last_seen,
     main_cursor,
+    main_moved,
     new_comments,
     plan_cursor,
     plan_reply_item,
@@ -217,3 +220,37 @@ def test_should_answer_no_head_when_the_watch_document_is_missing_or_names_no_sh
 
     # Assert
     assert kept == [None, None, None, None]
+
+
+def test_should_answer_no_head_when_the_stored_head_is_all_zero():
+    # Arrange
+    document = {"main_sha": "0" * 40}
+
+    # Act
+    kept = main_cursor(document)
+
+    # Assert
+    assert kept is None
+
+
+@pytest.mark.parametrize(
+    ("document", "head", "expected"),
+    [
+        (None, MAIN, True),
+        ({}, MAIN, True),
+        ({"main_sha": MAIN}, MAIN, False),
+        ({"main_sha": MAIN}, "a" * 40, True),
+        ({"main_sha": "9d4e0f1"}, MAIN, True),
+        ({"main_sha": 7}, MAIN, True),
+        ({"main_sha": "0" * 40}, MAIN, True),
+    ],
+)
+def test_should_answer_whether_main_moved_when_the_stored_cursor_is_compared(document, head, expected):
+    # Arrange
+    target = main_moved
+
+    # Act
+    moved = target(document, head)
+
+    # Assert
+    assert moved is expected

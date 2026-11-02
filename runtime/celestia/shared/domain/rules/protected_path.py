@@ -1,7 +1,9 @@
 """AD-9, AD-23: the Protected paths a Role may write in its own worktree.
 
 The Role picks the AD-23 row; the worktree's branch narrows it: `setup/*` adds the Setup row's globs,
-and every other branch, including none, keeps the Role's own row.
+`blueprint/*` allows the Blueprint Change row's globs and nothing else, and every other branch,
+including none, keeps the Role's own row. Ticket Tree files are not Protected, so the `blueprint/*`
+rule answers before the Protected check.
 """
 
 import posixpath
@@ -30,22 +32,31 @@ PROTECTED = (
 # The rest of `.factory-runtime/` stays inside the Operations Director's Proposal row.
 GUARD_FILES = (".claude/settings*.json",)
 
+# AD-9, AD-23 Blueprint Change row: the PO writes scope, the Architect writes design. `WRITABLE` names
+# the shared tuples, so a change to a row happens once.
+PO_SCOPE = (f"{BLUEPRINT}/intent/**", f"{BLUEPRINT}/prds/**")
+# `bmad-correct-course` writes its proposal at the Blueprint root, on whichever Role runs it.
+CHANGE_PROPOSAL = f"{BLUEPRINT}/sprint-change-proposal-*.md"
+PO_BLUEPRINT = (*PO_SCOPE, f"{BLUEPRINT}/holdouts/**", CHANGE_PROPOSAL)
+ARCHITECT_BLUEPRINT = (f"{BLUEPRINT}/architecture/**", f"{BLUEPRINT}/design/**", CHANGE_PROPOSAL)
+
+# AD-9: the Ticket Tree files of the PO's rows. They are not Protected, so `may_write` reaches them before
+# its Protected check; this tuple composes the PO's row, and a Blueprint Change PR never gets them.
+TICKET_TREE = (
+    "epics.md",
+    f"{BLUEPRINT}/epics.md",
+    ".ai-aftifacts/specs/**",
+    f"{IMPLEMENTATION}/spec-*.md",
+    f"{IMPLEMENTATION}/sprint-status.yaml",
+    f"{IMPLEMENTATION}/epic-*-context.md",
+    f"{IMPLEMENTATION}/factory-plan.yaml",
+)
+
 # AD-23 rows; only the Protected globs above change an answer. The Ticket Tree entries are not Protected,
 # so every Role reaches them with the second half of `may_write`.
 WRITABLE: dict[Role, tuple[str, ...]] = {
-    Role.PO: (
-        "epics.md",
-        f"{BLUEPRINT}/epics.md",
-        ".ai-aftifacts/specs/**",
-        f"{IMPLEMENTATION}/spec-*.md",
-        f"{IMPLEMENTATION}/sprint-status.yaml",
-        f"{IMPLEMENTATION}/epic-*-context.md",
-        f"{IMPLEMENTATION}/factory-plan.yaml",
-        f"{BLUEPRINT}/intent/**",
-        f"{BLUEPRINT}/prds/**",
-        f"{BLUEPRINT}/holdouts/**",
-    ),
-    Role.ARCHITECT: (f"{BLUEPRINT}/architecture/**", f"{BLUEPRINT}/design/**"),
+    Role.PO: (*TICKET_TREE, *PO_SCOPE),
+    Role.ARCHITECT: ARCHITECT_BLUEPRINT,
     Role.DELIVERY_MANAGER: (
         f"{IMPLEMENTATION}/epic-*-retro-*.md",
         ".ai-aftifacts/specs/*/RETROSPECTIVE.md",
@@ -69,6 +80,13 @@ SETUP_WRITABLE: dict[Role, tuple[str, ...]] = {
     Role.DEV: (".github/workflows/**", ".factory-runtime/config/**"),
 }
 
+# AD-23 Blueprint Change row: the Blueprint globs alone. No other Role has a row, so it writes none of them.
+BLUEPRINT_BRANCH = "blueprint/"
+BLUEPRINT_WRITABLE: dict[Role, tuple[str, ...]] = {
+    Role.PO: PO_BLUEPRINT,
+    Role.ARCHITECT: ARCHITECT_BLUEPRINT,
+}
+
 
 def may_write(
     role: Role,
@@ -83,13 +101,18 @@ def may_write(
     `priorities` and `wiki` are the required config paths (`user_priorities_path`, `factory_wiki_path`,
     `""` for a key the config leaves empty); both are refused to every Role. A path outside `worktree`
     is refused: a session writes only its own worktree. `branch` is the worktree's branch; an unknown
-    or empty branch keeps the Role's row, which is the fail-closed answer.
+    or empty branch keeps the Role's row, which is the fail-closed answer, and a `blueprint/*` branch
+    allows the Role's Blueprint globs and nothing else.
     """
     relative = _relative(worktree, path)
     if relative is None or _matches(relative, GUARD_FILES):
         return False
     if _matches(relative, _path_globs(priorities)) or _matches(relative, _path_globs(wiki)):
         return False
+    # A Blueprint Change PR writes Blueprint globs only (AD-23): the row answers here, before the
+    # Protected check can pass a Ticket Tree or any other plain file.
+    if branch.casefold().startswith(BLUEPRINT_BRANCH):
+        return _matches(relative, BLUEPRINT_WRITABLE.get(role, ()))
     if not _matches(relative, PROTECTED):
         return True
     return _matches(relative, _row(role, branch))

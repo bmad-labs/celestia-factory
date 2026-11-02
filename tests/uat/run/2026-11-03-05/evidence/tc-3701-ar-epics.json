@@ -1,0 +1,1 @@
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "CF202 This path is Protected for your Role and PR kind; propose the change through the right PR"}}

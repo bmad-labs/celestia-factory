@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.inbox import ITEM, RUNNER, summary
 from celestia.shared.domain.types.github_objects import IssueComment
 
@@ -80,7 +81,29 @@ def watch_document(
 def main_cursor(document: Mapping[str, Any] | None) -> str | None:
     """The `main` head the last loop stored, or None when the document holds none this schema accepts."""
     value = document.get("main_sha") if document is not None else None
-    return value if isinstance(value, str) and _SHA.match(value) else None
+    if not isinstance(value, str) or not _SHA.match(value):
+        return None
+    # Git writes an all-zero id where there is no commit; it names no head.
+    return None if not value.strip("0") else value
+
+
+def main_moved(document: Mapping[str, Any] | None, head: str) -> bool:
+    """True when `head` is not the `main` cursor the document holds; a document with no cursor reads as moved."""
+    return main_cursor(document) != head
+
+
+def watch_snapshot(snapshots: SnapshotRepository) -> Mapping[str, Any] | None:
+    """`github-watch.json` when it reads as one document; a torn file or another shape reads as no cursor.
+
+    A torn file raises `ValueError` from the JSON read and a JSON array is not a document. Neither is a
+    `FactoryError`, so a reader that let them through would stop the loop every tick and never rewrite
+    the cursor.
+    """
+    try:
+        document = snapshots.read(WATCH)
+    except ValueError:
+        return None
+    return document if isinstance(document, Mapping) else None
 
 
 def new_comments(
