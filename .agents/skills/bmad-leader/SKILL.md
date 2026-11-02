@@ -160,9 +160,9 @@ The leader keeps the current-situation note fresh after every Story. A stale sta
 
 **Builder subagent:** fresh context per Story; loads `bmad-build` and follows it for one planned Story. The same session fixes the review findings for that Story.
 
-**Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. It owns the UAT cases: it fixes a case or harness defect, then asks the UAT executor to rerun the failed cases. The same session re-runs after a fix.
+**Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. It owns the UAT cases: it fixes a case or harness defect, then asks the UAT Runner to rerun the failed cases. The same session re-runs after a fix.
 
-**UAT executor subagent:** runs the UAT cases exactly as written and returns observed output and evidence. The verifier spawns it when the harness allows nested agents; otherwise the leader dispatches it. It does not edit product code or test cases.
+**UAT Runner subagent:** runs the UAT cases exactly as written and returns observed output and evidence. The verifier spawns it when the harness allows nested agents; otherwise the leader dispatches it. It does not edit product code or test cases.
 
 **Reviewer subagent:** loads `bmad-code-review` and reviews the Story diff when `bmad-build` did not run its own review. The same session rechecks after a fix.
 
@@ -205,7 +205,7 @@ Each Story gets its own set of agents. Never reuse a session across Stories.
 | Builder | `builder-<story>` |
 | Verifier | `verifier-<story>` |
 | Reviewer | `reviewer-<story>` |
-| UAT executor | `uat-<story>` |
+| UAT Runner | `uat-<story>` |
 
 The loop:
 
@@ -215,12 +215,12 @@ The loop:
 4. Findings go back to the **same builder session** to fix.
 5. The **same verifier session** re-runs the gates.
 6. The **same reviewer session** rechecks its findings.
-7. The verifier prepares the UAT cases; the **UAT executor** runs them.
-8. A failed case goes to the **verifier**, which fixes the case or harness, then asks the **same UAT executor** to rerun the failed cases.
+7. The verifier prepares the UAT cases; the **UAT Runner** runs them.
+8. A failed case goes to the **verifier**, which fixes the case or harness, then asks the **same UAT Runner** to rerun the failed cases.
 
 Repeat 4–8 until the Story passes. Close all four sessions when it does.
 
-Reuse within a Story is deliberate: the builder keeps its decisions, the verifier its commands, the reviewer its findings, the executor its evidence. A new session for every round costs more and loses that trail.
+Reuse within a Story is deliberate: the builder keeps its decisions, the verifier its commands, the reviewer its findings, the runner its evidence. A new session for every round costs more and loses that trail.
 
 Start a fresh session mid-Story only when:
 
@@ -241,22 +241,23 @@ Session reuse differs by harness. Use the one that applies.
 
 OpenCode rules:
 
-- One `sessionID` per role per Story: builder, verifier, reviewer, UAT executor.
+- One `sessionID` per role per Story: builder, verifier, reviewer, UAT Runner.
 - Round 2 and later reuse the id. Do not spawn a new subagent for a fix or a recheck.
 - A fresh subagent is correct only for a new Story, or when the session is exhausted or stale.
+- Nested dispatch is not available in OpenCode subagents (verified on v2.2.5). The leader dispatches the UAT Runner.
 
 Claude Code rules:
 
 - One teammate per role per Story. Keep it awake across implement, review, fix and recheck.
 - Hand the next instruction to the same teammate; do not respawn it.
 - Shut each teammate down when the Story passes or is abandoned. Do not carry teammates into the next Story.
-- Cap it at four teammates: builder, verifier, reviewer, UAT executor.
+- Cap it at four teammates: builder, verifier, reviewer, UAT Runner.
 
 Nested agents:
 
-- If the verifier can spawn a subagent, it spawns the UAT executor and keeps its id.
-- If it cannot, the leader dispatches the UAT executor, and the verifier sends the rerun request through the leader.
-- Either way, the verifier owns the UAT case fix; the executor only runs cases.
+- If the verifier can spawn a subagent, it spawns the UAT Runner and keeps its id.
+- If it cannot, the leader dispatches the UAT Runner, and the verifier sends the rerun request through the leader.
+- Either way, the verifier owns the UAT case fix; the runner only runs cases.
 
 No reuse support: fall back to fresh agents per round, and say so in the report.
 
@@ -300,7 +301,7 @@ Per Story:
 4. **AC check by the verifier** — every criterion maps to a named test. The leader reads the mapping and spot-checks one row.
 5. **Review ran** — confirm `bmad-build` ran its own review. If it did not, dispatch the reviewer subagent with `bmad-code-review` on the Story diff. No review means no close. If no independent review is possible, label it `review unavailable`; do not call it reviewed.
 6. **Fix loop** — findings go back to the same builder session. The same verifier re-runs gates; the same reviewer rechecks its findings. Repeat until pass. New sessions only under the `Session continuity` rules.
-7. **UAT** — the verifier prepares the cases from the AC and design; the UAT executor runs them. A failed case goes to the verifier to fix the case or harness, then the same executor reruns the failed cases. Mark each case `PASS`, `FAIL`, `NOT RUN` (name what is missing) or `BLOCKED` (the case does not apply to this Story, and why). The product's own report is not the observation; the executor's captured output is.
+7. **UAT** — the verifier prepares the cases from the AC and design; the UAT Runner runs them. A failed case goes to the verifier to fix the case or harness, then the same runner reruns the failed cases. Mark each case `PASS`, `FAIL`, `NOT RUN` (name what is missing) or `BLOCKED` (the case does not apply to this Story, and why). The product's own report is not the observation; the runner's captured output is.
 8. **Commit** — after gates, AC check and review pass, commit and merge the Story branch under the Activate contract. Conventional Commits; no attribution trailer; no push unasked. Then start the next Story without asking.
 
 ## Epic rhythm

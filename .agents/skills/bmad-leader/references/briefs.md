@@ -138,9 +138,9 @@ Load `manual-testing` when the Story has UAT cases.
 Context: AC <FR-n/AD-n>, branch <head>, base <sha>, UAT cases <path>.
 If this is a re-run after a fix, continue this session.
 
-You own the UAT cases. If you can spawn a subagent, spawn the UAT executor from
-`## UAT executor brief`; otherwise ask the leader to dispatch it. When a case
-fails, fix the case or harness, then ask the same executor to rerun only the
+You own the UAT cases. If you can spawn a subagent, spawn the UAT Runner from
+`## UAT Runner brief`; otherwise ask the leader to dispatch it. When a case
+fails, fix the case or harness, then ask the same runner to rerun only the
 failed cases.
 
 Run the project gates for this Story:
@@ -161,10 +161,10 @@ Return:
 An exit code with no counts is not evidence.
 ```
 
-## UAT executor brief
+## UAT Runner brief
 
 ```markdown
-You are the UAT executor for Story <id>. Do not edit product code or test cases.
+You are the UAT Runner for Story <id>. Do not edit product code or test cases.
 
 Run only: <case ids or path>.
 Capture observed output to: <evidence dir>.
