@@ -187,7 +187,7 @@ The leader keeps the current-situation note fresh after every Story. A stale sta
 
 **Builder subagent:** fresh context per Story; loads `bmad-build` and follows it for one planned Story. The same session fixes the review findings for that Story.
 
-**Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. It owns the UAT cases: it fixes a case or harness defect, then asks the UAT Runner to rerun the failed cases. The same session re-runs after a fix.
+**Verifier subagent:** independent of the builder; loads `manual-testing` for UAT and runs the project's gate commands. It owns the UAT cases: if a case is wrong, it fixes the case or harness. If the product is wrong, it records the defect and reports it to the leader; it never edits product code. The same session re-runs after a fix.
 
 **UAT Runner subagent:** runs the UAT cases exactly as written and returns observed output and evidence. The verifier spawns it when the harness allows nested agents; otherwise the leader dispatches it. It does not edit product code or test cases.
 
@@ -332,6 +332,7 @@ Before fixing, name the wrong layer:
 | --- | --- | --- |
 | Code matches the spec, result is wrong | Spec | Correct the spec first, then the code |
 | Code contradicts a correct spec | Code | Send it back to the builder |
+| UAT shows a product defect | Code | Verifier records a defect report; leader dispatches the builder |
 | Test asserts the wrong thing | Test | Fix the test; prove it fails for the right reason |
 | Cannot observe the result | Harness | Fix the harness, or mark `UNOBSERVED` |
 
@@ -347,7 +348,10 @@ Per Story:
 4. **AC check by the verifier** — every criterion maps to a named test. The leader reads the mapping and spot-checks one row.
 5. **Review ran** — confirm `bmad-build` ran its own review. If it did not, dispatch the reviewer subagent with `bmad-code-review` on the Story diff. No review means no close. If no independent review is possible, label it `review unavailable`; do not call it reviewed.
 6. **Fix loop** — findings go back to the same builder session. The same verifier re-runs gates; the same reviewer rechecks its findings. Repeat until pass. New sessions only under the `Session continuity` rules.
-7. **UAT** — the verifier prepares the cases from the AC and design; the UAT Runner runs them. A failed case goes to the verifier to fix the case or harness, then the same runner reruns the failed cases. Mark each case `PASS`, `FAIL`, `NOT RUN` (name what is missing) or `BLOCKED` (the case does not apply to this Story, and why). The product's own report is not the observation; the runner's captured output is.
+7. **UAT** — the verifier prepares the cases from the AC and design; the UAT Runner runs them. Triage a failure:
+   - **Case wrong** — the verifier fixes the case or harness, then the same runner reruns the failed cases.
+   - **Product wrong** — the verifier records a defect report and sends it to the leader. The leader dispatches the builder to fix it; the same runner reruns afterwards. The verifier never edits product code.
+   Mark each case `PASS`, `FAIL`, `NOT RUN` (name what is missing) or `BLOCKED` (the case does not apply to this Story, and why). The product's own report is not the observation; the runner's captured output is.
 8. **Commit** — after gates, AC check and review pass, commit and merge the Story branch under the Activate contract. Conventional Commits; no attribution trailer; no push unasked. Then start the next Story without asking.
 
 ## Epic rhythm
