@@ -11,8 +11,9 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
+from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.channel import MESSAGE, dm_channel
-from celestia.shared.domain.rules.display_names import display_name_index
+from celestia.shared.domain.rules.display_names import display_name_index, pid_of_socket
 from celestia.shared.domain.rules.record_files import channel_file
 from celestia.utils.factory_error import FactoryError
 
@@ -28,8 +29,9 @@ class RecordSentMessageUseCase:
     """`hook.message-sent`: one `channel.message` for a delivered `SendMessage` (FR-19, AD-3).
 
     The sender is the caller the socket bound, never a field of the report. The receiver arrives as a
-    display name. A name that maps to no Agent leaves no record, because a DM names two fixed ids, and
-    opens one health problem so the next `celestia status` shows it instead of losing the message.
+    display name or as the session's inbox socket address. A value that maps to no Agent leaves no
+    record, because a DM names two fixed ids, and opens one health problem so the next `celestia status`
+    shows it instead of losing the message.
     """
 
     def __init__(
@@ -37,12 +39,14 @@ class RecordSentMessageUseCase:
         records: RecordRepository,
         config: ConfigRepository,
         health: HealthProblemRepository,
+        registry: RegistryRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_request_id: Callable[[], str] = lambda: uuid.uuid4().hex,
     ) -> None:
         self._records = records
         self._config = config
         self._health = health
+        self._registry = registry
         self._now = now
         self._new_request_id = new_request_id
 
@@ -50,7 +54,7 @@ class RecordSentMessageUseCase:
         names = self._name_index()
         if names is None:
             return ObservePresenter.replayed(MESSAGE, [])
-        receiver = names.get(request.to)
+        receiver = names.get(request.to) or self._session_agent(request.to)
         if receiver is None:
             self._report_unnamed(sender, request.to)
             return ObservePresenter.replayed(MESSAGE, [])
@@ -77,10 +81,25 @@ class RecordSentMessageUseCase:
             return None
         return display_name_index(term_set, self._records.records(LABS_LOG))
 
-    def _report_unnamed(self, sender: str, name: str) -> None:
+    def _session_agent(self, address: str) -> str | None:
+        """The fixed id of the session a `uds:…/<pid>.sock` address names; None for a name or an unknown pid."""
+        pid = pid_of_socket(address)
+        if pid is None:
+            return None
+        return next(
+            (session.agent_id for session in self._registry.sessions() if session.pid == pid),
+            None,
+        )
+
+    def _report_unnamed(self, sender: str, addressed: str) -> None:
+        reason = (
+            "no session in the registry has the pid that address names"
+            if pid_of_socket(addressed) is not None
+            else "no Agent has that display name"
+        )
         self._health.add(
             UNNAMED_PROBLEM,
-            f'{sender} messaged "{name}", but no Agent has that display name; the message is not recorded',
+            f'{sender} messaged "{addressed}", but {reason}; the message is not recorded',
             self._now(),
         )
 

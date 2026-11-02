@@ -116,6 +116,50 @@ def _main(event, hook_input, home, environment=None, answer=None, with_runner=Tr
     return exit_code, sink.getvalue(), calls
 
 
+def _worktree(tmp_path, branch):
+    worktree = tmp_path / "worktree"
+    (worktree / ".git").mkdir(parents=True)
+    (worktree / ".git" / "HEAD").write_text(f"ref: refs/heads/{branch}\n", encoding="utf-8")
+    return worktree
+
+
+def test_should_allow_a_config_write_when_the_worktree_is_on_a_setup_branch(home, tmp_path):
+    # Arrange
+    worktree = _worktree(tmp_path, "setup/3-4-first-setup")
+    hook_input = {
+        **WRITE,
+        "cwd": str(worktree),
+        "tool_input": {"file_path": str(worktree / ".factory-runtime" / "config" / "factory.toml")},
+    }
+    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev"}
+
+    # Act
+    exit_code, stdout, calls = _main("pre-tool-use", hook_input, home, environment, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout, calls) == (0, "", [])
+
+
+def test_should_deny_a_config_write_and_report_it_when_the_worktree_is_on_a_story_branch(home, tmp_path):
+    # Arrange
+    worktree = _worktree(tmp_path, "story/3-4-first-setup")
+    hook_input = {
+        **WRITE,
+        "cwd": str(worktree),
+        "tool_input": {"file_path": str(worktree / ".factory-runtime" / "config" / "factory.toml")},
+    }
+    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev"}
+
+    # Act
+    exit_code, stdout, _ = _main("pre-tool-use", hook_input, home, environment, with_runner=False)
+
+    # Assert
+    answer = json.loads(stdout)
+    assert exit_code == 0
+    assert answer["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert answer["hookSpecificOutput"]["permissionDecisionReason"].startswith("CF202 ")
+
+
 def test_should_deny_a_protected_write_and_report_it_when_the_role_may_not_write_it(home):
     # Arrange
     event = "pre-tool-use"

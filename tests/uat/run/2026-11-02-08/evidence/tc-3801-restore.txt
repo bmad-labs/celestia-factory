@@ -1,0 +1,23 @@
+runner stopped
+repos_left=0
+restoring deploy 8eda3c9c8e02b400a87e7a0304b2f5942f682408
+restored 8eda3c9c8e02b400a87e7a0304b2f5942f682408
+{
+  "sha": "8eda3c9c8e02b400a87e7a0304b2f5942f682408",
+  "digest": "2e333906e1ef2ca574eb036c9d39b7d5d2f5bc903496239702f51123ac7709a5",
+  "deployed_at": "2026-11-02T01:57:25Z"
+}
+--- runtime folders
+8eda3c9c8e02b400a87e7a0304b2f5942f682408
+--- shim
+#!/bin/sh
+exec /opt/homebrew/bin/uv run --no-project /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8eda3c9c8e02b400a87e7a0304b2f5942f682408/celestia/apps/hook_app.py "$@"
+--- runner back
+1234 /opt/homebrew/bin/uv run --no-project /Users/admin/uat/celestia-factory-test/.factory-runtime/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+1236 /Users/admin/.cache/uv/environments-v2/runner-app-a8bee6480b52536d/bin/python /Users/admin/uat/celestia-factory-test/.factory-runtime/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+1234	0	dev.celestia.bmad-labs-celestia-factory-test.runner
+{
+  "sha": "8eda3c9c8e02b400a87e7a0304b2f5942f682408",
+  "digest": "2e333906e1ef2ca574eb036c9d39b7d5d2f5bc903496239702f51123ac7709a5",
+  "deployed_at": "2026-11-02T01:57:25Z"
+}

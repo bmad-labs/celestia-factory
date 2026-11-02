@@ -1,0 +1,1 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"state": "running", "summary": "Running again. Agents carry on from their last recorded state. Health problems: delivery-manager messaged \"uds:/tmp/cc-socks/99999.sock\", but no Agent has that display name; the message is not recorded.", "agents": [], "budget_used": 0.0, "open_escalations": 0}}

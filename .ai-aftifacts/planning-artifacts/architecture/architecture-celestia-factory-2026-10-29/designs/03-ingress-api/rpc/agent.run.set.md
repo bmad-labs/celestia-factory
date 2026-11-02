@@ -55,6 +55,7 @@ In the order the handler checks them.
 | refused | CF408 | `BUDGET_LIMIT` | Budget at 90 % |
 | refused | CF409 | `PLAN_LIMIT` | Plan limit at 90 % |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |
+| failed | CF611 | `COMMAND_NOT_BUILT` | This command is not built yet |
 
 ## Examples
 

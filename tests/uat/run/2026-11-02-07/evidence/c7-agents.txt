@@ -1,0 +1,20 @@
+# C7: claude agents --json, Factory config vs the shell's default
+## with CLAUDE_CONFIG_DIR=/Users/admin/.celestia/bmad-labs-celestia-factory-test/claude
+[
+  {
+    "pid": 2161,
+    "cwd": "/Users/admin",
+    "kind": "interactive",
+    "startedAt": 1793603606215,
+    "sessionId": "7c1a2b3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d",
+    "name": "C7probe",
+    "status": "idle"
+  }
+]
+exit=0
+## without CLAUDE_CONFIG_DIR (the User's ~/.claude)
+[]
+exit=0
+## the runner's own API call (no CLAUDE_CONFIG_DIR in the parent)
+api agents: [AgentStatus(session_id='7c1a2b3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d', name='C7probe', pid=2161, status='idle')]
+exit=0

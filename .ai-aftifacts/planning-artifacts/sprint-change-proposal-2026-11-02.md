@@ -155,3 +155,7 @@ backlog` to `sprint-status.yaml` and to `epics.md` under Epic 3.
 Approved by TanNT on 2026-11-02: all groups. Group 0 is applied; the Story 3.8 entry is in `epics.md`
 and `sprint-status.yaml`. Group 1 follows as its own approved design batch. Group 3 waits for its owner
 Stories.
+
+During the build, the C6 acceptance criterion was worded "refuses with the bound named", while the
+approved design clause in `c516f8a` has `records show` answer the head of the file and name the cut. The
+criterion in `epics.md` now matches the design; the design clause is the approval behind it.

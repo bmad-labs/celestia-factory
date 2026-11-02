@@ -1,0 +1,4 @@
+Paused. No Agent runs yet.
+Budget used today: 0 %. No health problem.
+No question for you.
+exit=0

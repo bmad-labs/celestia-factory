@@ -52,6 +52,7 @@ In the order the handler checks them.
 | failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer |
 | failed | CF502 | `GITHUB_REJECTED` | GitHub refused |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |
+| failed | CF611 | `COMMAND_NOT_BUILT` | This command is not built yet |
 
 ## Examples
 

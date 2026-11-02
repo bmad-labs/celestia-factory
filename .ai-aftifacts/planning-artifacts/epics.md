@@ -1213,7 +1213,7 @@ So that the deferred register holds only work a later Story owns (sprint change 
 **Then** the answer carries a named Factory code that says the command is not built yet, never `CF999`
 
 **Given** a Wiki page or snapshot is larger than the records page bound
-**Then** `celestia records show --path` refuses with the bound named
+**Then** `celestia records show --path` answers the head of the file and names the cut in its message
 
 **Given** the two live checks (`claude agents --json`, `celestia stop`)
 **Then** each finding is recorded, and is either fixed or deferred with evidence

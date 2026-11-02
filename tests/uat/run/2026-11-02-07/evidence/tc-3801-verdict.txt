@@ -1,0 +1,9 @@
+branch: setup/ci-workflow
+setup_exit: exit=0
+setup_stdout_bytes:        0
+setup_stderr_bytes:        0
+story_deny: 1
+story_cf202: 1
+story_exit: exit=0
+setup_config_exit: exit=0
+setup_config_stdout_bytes:        0

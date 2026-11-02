@@ -1,0 +1,5 @@
+home /tmp/cfuat-38/home
+runtime /tmp/cfuat-38/runtime
+runner_pid=1357
+socket_exit=0
+hook_shim_exit=0

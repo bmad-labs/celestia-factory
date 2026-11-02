@@ -36,11 +36,13 @@ class CheckToolUseUseCase:
         spool: SpoolApi,
         paths: GuardPaths,
         new_request_id: Callable[[], str] = lambda: str(uuid.uuid4()),
+        branch_of: Callable[[Path], str] = lambda _: "",
     ) -> None:
         self._runner = runner
         self._spool = spool
         self._paths = paths
         self._new_request_id = new_request_id
+        self._branch_of = branch_of
 
     def execute(self, request: CheckToolUseRequest) -> HookDecisionResponse:
         if request.is_write:
@@ -51,9 +53,15 @@ class CheckToolUseUseCase:
         return HookDecisionResponse.allow()
 
     def _check_write(self, request: CheckToolUseRequest) -> HookDecisionResponse:
+        branch = self._branch_of(request.worktree)
         for path in request.paths():
             if may_write(
-                request.role, request.worktree, Path(path), self._paths.priorities, self._paths.wiki
+                request.role,
+                request.worktree,
+                Path(path),
+                self._paths.priorities,
+                self._paths.wiki,
+                branch,
             ):
                 continue
             self._report(request, RULE_PROTECTED_PATH, path)

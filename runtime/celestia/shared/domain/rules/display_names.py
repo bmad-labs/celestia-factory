@@ -1,9 +1,11 @@
 """Display names to fixed ids, the one map a `SendMessage` needs (AD-3, FR-37).
 
 Records keep fixed ids. An Agent addresses another by the display name of the active Term Set, and a Lab's
-member names are generated per Lab (D14), so `labs.jsonl` is their one source.
+member names are generated per Lab (D14), so `labs.jsonl` is their one source. Claude Code may instead
+address a session by its inbox socket, `uds:…/<pid>.sock`; the pid names that session in the registry.
 """
 
+import re
 from collections.abc import Iterable
 
 from celestia.shared.domain.entities.config import TermSet
@@ -14,6 +16,14 @@ from celestia.shared.domain.rules.record_files import LAB_AGENT
 LAB_CREATED = "lab.created"
 LAB_DESTROYED = "lab.destroyed"
 LAB_MEMBERS = (("dev", "dev_name"), ("validator", "validator_name"))
+# The one socket form the `SendMessage` tool uses: `uds:` then the path, whose file name is `<pid>.sock`.
+SOCKET_ADDRESS = re.compile(r"uds:(?:.*/)?(\d+)\.sock")
+
+
+def pid_of_socket(address: str) -> int | None:
+    """The pid of a `uds:…/<pid>.sock` address, or None when the address is a display name."""
+    match = SOCKET_ADDRESS.fullmatch(address)
+    return int(match.group(1)) if match is not None else None
 
 
 def display_name_index(term_set: TermSet, lab_records: Iterable[Record]) -> dict[str, str]:

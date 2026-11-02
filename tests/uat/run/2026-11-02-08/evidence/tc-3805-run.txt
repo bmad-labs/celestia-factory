@@ -1,0 +1,15 @@
+--- precondition: no page is larger than the bound yet
+page_absent=0
+=== Given a Wiki page of 90,000 characters; When the Agent runs celestia records show
+registered lab-1-dev dev lab-1-dev 1961
+--- Then: the command exits 0
+exit=0
+--- And: text holds exactly the bound, 75,000 characters
+75000
+--- And: message names the 25,000-token cap and the cut
+Stopped at the 25,000-token cap: returned the first 75,000 characters of wiki/uat-big.md; the rest is cut
+=== Given a page inside the bound; When the Agent shows it
+registered lab-1-dev dev lab-1-dev 1971
+--- Then: the whole text comes back and message is Done
+exit=0
+'short page\n' 'Done'

@@ -49,9 +49,6 @@ A Story that fixes an item removes it here and from the spec it came from.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
   summary: The status summary groups working and idle Agents as counts and names only a blocked Agent.
   evidence: low. "Each Agent's state" reads per Agent, but five shared Agents with the `enterprise` Term Set need 127 characters for one per-Agent line, and Lab members add two more, so three short lines hold every fact only as counts. `--json` carries one `agents` entry per Agent with its own status and hold flag.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
-  summary: `control.json` `pause_reason` is not shown by `celestia status`, although `06-data-modeling/control.jsonc` calls it "plain words for status".
-  evidence: low. The reasons that exist today are the default "User asked" (no information for the User) and the rate-limit reason, whose fact the budget guard already states as "Guard on: rate limited."; a full sentence would grow line one past the short-line reading.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-17-locked-runtime-deploy-and-profile-restart-limits.md`
   summary: A repeated runtime mismatch opens health problem `runtime`, not the `guard.alert` record Story 1.17's acceptance criterion names.
   evidence: medium for the design canon. `02-factory-records/P_ALERT.schema.json` closes `rule` to `protected-path`, `holdout-read`, `gh-write` and `not-factory-session`, and requires an `agent_id` (`^(po|architect|…)$`) and a `session_id` (UUID); a runner-side deploy alert has neither. A `bmad-correct-course` pass should add a `runtime-mismatch` rule and make the two ids optional for it, or add a `runner.alert` kind.
@@ -65,12 +62,6 @@ A Story that fixes an item removes it here and from the spec it came from.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-18-claude-code-pin-and-smoke-test.md`
   summary: `StopFailure.error` is `unknown` for an API rejection, so Story 1.15's `rate_limit` match rests on a value no run has produced.
   evidence: medium. Measured 2026-11-01 on 2.1.308: an interactive turn the stub endpoint rejected with 400 fired `StopFailure` with `error: "unknown"`, `last_assistant_message` and `prompt_id`; a `-p` turn fires no `StopFailure` at all. `HandleRateLimitUseCase` matches the exact string `rate_limit`. A real plan limit is the only source of that value, and no run can arrange it.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-1-each-role-sees-only-its-own-commands.md`
-  summary: `celestia <command>` for a command no module serves yet answers `CF999` through the CLI, because the runner replies JSON-RPC `-32601` and the CLI maps a protocol fault to `CF999`.
-  evidence: medium. Story 2.1 forwards all 31 Agent commands of `_api.json`, but only `agent.inbox` and `agent.final-save` have a handler until Stories 2.2-2.13. `celestia records tail --record diary` from a bound session printed `{"status": "failed", "code": "CF999", "message": "The runner refused the call (-32601): Method not found: agent.records.tail"}`. Each Epic 2 Story closes one command; a build-era refusal that names the Story would read better, and `03-ingress-api/agent-commands.md` has no code for it.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-3-read-factory-records.md`
-  summary: `celestia records show --path` answers one file whole and is not capped by the 25,000-token rule; a Wiki page or snapshot can be larger than a record.
-  evidence: low. `03-ingress-api/rpc/agent.records.show.md` has no page field, and Story 2.4 requires the full Handover Note. Records are safe because `text` is at most 20,000 characters in every schema; a `.md` page has no bound.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-3-read-factory-records.md`
   summary: A records page is a name plus `n` or `limit`, with no offset or cursor, so a page the 25,000-token cap cuts cannot be continued; the Agent can only narrow the search or ask for a smaller page.
   evidence: low. `designs/03-ingress-api/_api.json` `agent.records.tail` carries `record`, `agent_id`, `channel`, `story_id` and `n`; `agent.records.search` adds `query` and `limit`. Nothing carries a position. The answer names the cut in `message`, which is the only recovery the contract allows.
@@ -82,11 +73,8 @@ A Story that fixes an item removes it here and from the spec it came from.
   evidence: medium. `epics.md` Stories 3.x, 4.x and 7.3 own those ends; `shared/domain/rules/shutdown_notice.py` holds their lines and its table test proves them, so the path that starts a step sends the same line and Story 2.7's "no second notice" rule holds when it lands.
 
 - source_spec: `tests/uat/run/2026-11-03-01/summary.md`
-  summary: A `SendMessage` addressed to a socket path (`uds:/tmp/cc-socks/<pid>.sock`) is not mapped to a display name, so the runner opens health problem `dm-recipient` and records nothing.
-  evidence: high. Measured 2026-11-03 on the real Factory: the Review Lead's reply to the Delivery Manager used the socket address, and no Agent has that display name. A Story that reads the pid out of the socket path and maps it to the registry session would record it; the tool's addressing form is not in the design package.
-- source_spec: `tests/uat/run/2026-11-03-01/summary.md`
-  summary: `claude agents --json` run by the runner listed only the User's own session, not the five Factory sessions, while the tick still wrote their statuses.
-  evidence: medium. Measured 2026-11-03 on the real Factory; the statuses came from the tmux windows, not the list. Either the list ran against the User's config folder or the Factory's sessions were not registered in it. Worth one live check with the Factory `CLAUDE_CONFIG_DIR` before a Story changes the status source.
+  summary: `claude agents --json` appeared to list only the User's own session, not the five Factory sessions, while the tick still wrote their statuses.
+  evidence: answered 2026-11-02 on `factory-lab` (`tests/uat/run/2026-11-02-07/evidence/c7-agents.txt`). The list is scoped to one `CLAUDE_CONFIG_DIR`: a real 2.1.308 session started on the Factory folder appeared with that folder and not with the User's, while it ran (`[]`); `ClaudeCliProcessApi.agents` (`claude_cli_process_api.py:57-63`) sets that folder itself. The 2026-11-03 line was measured by hand outside the Factory with the User's `~/.claude`, and the Factory `claude/projects/` holds the five Role folders, so the sessions did run on the Factory config. No code change. What stays: the tick writes statuses from the tmux windows when the list is empty, and the list holds only sessions that wrote `sessions/<pid>.json`, so a status source that reads it is worth its own Story.
 
 
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
@@ -98,9 +86,6 @@ A Story that fixes an item removes it here and from the spec it came from.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
   summary: Setext headings (`Title` over `=====`) are not Blueprint sections in the implemented hash rule.
   evidence: low. `blueprint_section.py` recognises ATX headings only, which is what the Story 3.1 spec fixed. A design statement on which heading forms count would settle it; today no Blueprint here uses setext.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
-  summary: A missing or corrupt shipped `factory-plan.schema.json` reaches the caller as `CF999`, not `CF610`.
-  evidence: low. `YamlPlanRepository.__init__` builds the bundle at construction; a broken install therefore fails at app start. The deploy and `install-check` paths own install integrity; a Story should decide whether the reader names the file.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-2-po-plans-a-small-requirement-in-the-quick-flow.md`
   summary: The Protected Files hook does not enforce the PO's Ticket Tree write rule, because AD-9 keeps those files out of `PROTECTED`.
   evidence: medium. `protected_path.py:15-46` lists only the Blueprint, `.factory-runtime/`, `.claude/`, `.mcp.json`, `_bmad/custom/` and `.github/workflows/`, and `may_write` returns True for any path outside `PROTECTED` before it reads the Role row (`:77-79`), so `.ai-aftifacts/specs/**` and `factory-plan.yaml` reach every Role. The `factory-po` skill therefore states the write rule as the PO's own duty, and the only plan-side check is the runner's merge-time Plan-PR-glob check, which has no named rule yet (Epic 3 context Gap G6). A `bmad-correct-course` pass must decide whether Ticket Tree files become Protected for the non-PO Roles, as AD-9 already does for Labs, or whether the merge check carries the rule alone.
@@ -114,11 +99,8 @@ A Story that fixes an item removes it here and from the spec it came from.
   summary: A readiness grade that drops after a merge does not wake the DM.
   evidence: low. `01-project-structure/modules.md` gives `GradeReadinessUseCase` "on a drop `WakeAgentCommand` to the DM", but only the `start` trigger is wired; `previous` exists only on a merge, so a start grade can never drop. The merge grading path in `delivery` (AD-16, Epic 5's `ExecuteRequestUseCase`) owns the comparison and the wake.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-4-setup-stories-first-when-the-repo-is-not-ready.md`
-  summary: The Protected Files hook still keys only by Role, so a setup Story's write to `.factory-runtime/config/**` or `.github/workflows/**` answers `CF202` until the branch-keyed AD-9 rule is built.
-  evidence: high. AD-9 (amended 2026-11-02) says the hook picks the AD-23 row by the worktree's branch, `story/*` for the Story row and `setup/*` for the Setup row, and AD-23's Setup row lets a Dev Agent write both globs. `protected_path.py:74` still holds `WRITABLE[Role.DEV] = ()` and `may_write` reads the Role alone, so the approved clause has no implementation yet. Owner: a Story after Epic 4.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-4-setup-stories-first-when-the-repo-is-not-ready.md`
   summary: The `main` → `staging` sync does not write a merged setup Story's status-only `done` commit, although AD-6 and AD-7 say it does.
   evidence: medium. The merge and `done` path is Story 5.x; `sync_staging_handler.py:34` has no `done_diff_only` caller yet. Until it lands, a merged setup Story stays `in-review`, and the `factory-po` skill says so.
 - source_spec: `tests/uat/run/2026-11-02-06/summary.md`
-  summary: A `celestia stop` call took over three minutes with five idle sessions and was killed; the same run had a `git fetch` timeout to github.com.
-  evidence: medium. Measured 2026-11-02 in the guest: `celestia stop` printed `stopping 5 session(s)` and did not return within three minutes, and the sessions stayed alive. Not reproduced; it needs its own investigation, and Story 1.14 owns stop.
+  summary: A `celestia stop` with five idle sessions takes about 192 s; a User who kills it at three minutes sees "still stopping" and live sessions, and the CLI prints nothing while it waits.
+  evidence: reproduced 2026-11-02 on `factory-lab` (`tests/uat/run/2026-11-02-07/evidence/c8-elapsed.txt`, `runner.log`). Five live sessions, a real runner, a launchd label: `celestia stop` returned after 192 s; the log reads `stopping 5 session(s)` at 0 s, five `no final save within 180 s before stop` at 180 s, five `pid … ends` at 191 s, `every session ended` at 192 s, and `registry/sessions.json` ends empty. Accepted by Story 3.8 on 2026-11-02: the 192 s is the designed window (`FINAL_SAVE_TIMEOUT` 180 s + `SHUTDOWN_GRACE` 10 s + a tick; the CLI's `STOP_WAIT` is 205 s), measured on the VM, not a hang, so the stop keeps this timing. Residual risk: the wait is silent, so the User cannot tell slow from stuck; a progress line in the CLI or a shorter first-save window is a later UX decision.

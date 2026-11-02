@@ -183,3 +183,30 @@ def test_should_allow_a_path_that_names_the_worktree_itself_when_no_protected_fo
 
     # Assert
     assert result is True
+
+
+@pytest.mark.parametrize(
+    ("role", "branch", "path", "expected"),
+    [
+        (Role.DEV, "setup/ci-workflow", ".factory-runtime/config/factory.toml", True),
+        (Role.DEV, "setup/ci-workflow", ".github/workflows/ci.yml", True),
+        (Role.DEV, "setup/ci-workflow", "src/auth/lock.py", True),
+        (Role.DEV, "story/3-4-setup-stories-first", ".github/workflows/ci.yml", False),
+        (Role.DEV, "story/3-4-setup-stories-first", ".factory-runtime/config/factory.toml", False),
+        (Role.DEV, "", ".github/workflows/ci.yml", False),
+        (Role.DEV, "feature/x", ".github/workflows/ci.yml", False),
+        (Role.DEV, "setup/ci-workflow", ".factory-runtime/celestia/app.py", False),
+        (Role.DEV, "setup/ci-workflow", ".claude/settings.json", False),
+        (Role.PO, "setup/ci-workflow", ".github/workflows/ci.yml", False),
+        (Role.OPERATIONS_DIRECTOR, "setup/ci-workflow", ".github/workflows/ci.yml", True),
+    ],
+)
+def test_should_select_the_ad23_row_by_branch_when_the_hook_checks_a_write(role, branch, path, expected):
+    # Arrange
+    worktree = WORKTREE
+
+    # Act
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch)
+
+    # Assert
+    assert result is expected

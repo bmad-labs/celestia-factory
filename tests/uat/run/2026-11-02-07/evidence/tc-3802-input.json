@@ -1,0 +1,1 @@
+{"session_id": "55d9a11a-0e44-509e-8f47-1ac9bbae9495", "cwd": "/tmp/cfuat-38", "hook_event_name": "PostToolUse", "tool_name": "SendMessage", "tool_input": {"to": "uds:/tmp/cc-socks/1732.sock", "message": "PR 42 is ready at 3f9a1c2"}}

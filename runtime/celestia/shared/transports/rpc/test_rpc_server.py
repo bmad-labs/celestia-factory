@@ -25,6 +25,7 @@ SOCKET = Path("registry/runner.sock")
 LOCK = Path("registry/runner.lock")
 AGENT = Caller("lab-1-dev", Role.DEV, "s-dev")
 PO = Caller("po", Role.PO, "s-po")
+DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "s-dm")
 CHANNEL_POST = {
     "request_id": "po:channel:0001",
     "channel": "general",
@@ -283,7 +284,7 @@ def test_should_refuse_with_cf201_when_the_catalog_does_not_list_an_agent_method
     assert replies[0]["result"]["code"] == "CF201"
 
 
-def test_should_answer_method_not_found_when_no_handler_and_no_agent_method_serves_the_call():
+def test_should_answer_method_not_found_when_the_contract_does_not_name_the_method():
     # Arrange
     call = b'{"jsonrpc": "2.0", "id": 3, "method": "hook.nope"}\n'
 
@@ -293,6 +294,37 @@ def test_should_answer_method_not_found_when_no_handler_and_no_agent_method_serv
 
     # Assert
     assert replies[0]["error"]["code"] == -32601
+
+
+def test_should_answer_cf611_and_name_the_command_when_no_handler_serves_a_contract_command():
+    # Arrange
+    call = (
+        b'{"jsonrpc": "2.0", "id": 3, "method": "agent.request",'
+        b' "params": {"request_id": "dm:request:0001", "action": "sync-staging"}}\n'
+    )
+
+    # Act
+    with serving(lambda peer_pid: DM):
+        replies = _send_raw(call)
+
+    # Assert
+    result = replies[0]["result"]
+    assert (result["status"], result["code"]) == ("failed", "CF611")
+    assert "agent.request" in result["message"]
+
+
+def test_should_answer_cf611_when_no_handler_serves_a_contract_method_outside_the_agent_prefix():
+    # Arrange
+    call = b'{"jsonrpc": "2.0", "id": 3, "method": "hook.stop"}\n'
+
+    # Act
+    with serving(lambda peer_pid: DM):
+        replies = _send_raw(call)
+
+    # Assert
+    result = replies[0]["result"]
+    assert (result["status"], result["code"]) == ("failed", "CF611")
+    assert "hook.stop" in result["message"]
 
 
 @pytest.mark.parametrize(

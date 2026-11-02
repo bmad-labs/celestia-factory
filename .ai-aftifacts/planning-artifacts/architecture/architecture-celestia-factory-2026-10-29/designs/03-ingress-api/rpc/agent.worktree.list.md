@@ -41,6 +41,7 @@ In the order the handler checks them.
 | --- | --- | --- | --- |
 | refused | CF207 | `SESSION_NOT_FACTORY` | The caller is not inside a session the runner started |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Lab Agents cannot list other Labs |
+| failed | CF611 | `COMMAND_NOT_BUILT` | This command is not built yet |
 
 ## Examples
 

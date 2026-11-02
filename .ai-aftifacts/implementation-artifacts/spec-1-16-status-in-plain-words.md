@@ -28,16 +28,6 @@ deferred:
       runtime/celestia/shared/domain/rules/status_summary.py
     severity: low
   - summary: >-
-      `control.json` `pause_reason` is not in the summary, although `06-data-modeling/control.jsonc` calls it
-      "plain words for status".
-    evidence: |-
-      The two reasons that exist today are the default "User asked" (no information for the User) and the
-      rate-limit reason, whose fact the budget guard already states as "Guard on: rate limited.". Showing a
-      full sentence would grow line one past the short-line reading.
-    location: >-
-      runtime/celestia/modules/control/usecases/get_status_usecase.py
-    severity: low
-  - summary: >-
       `open_escalations` is always 0 and the summary always says "No question for you."
     evidence: |-
       No module writes `escalation.opened` yet; Story 2.12 owns the `help` module and the count. The record kind

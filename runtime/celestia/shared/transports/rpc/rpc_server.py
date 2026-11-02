@@ -12,6 +12,7 @@ from typing import Any
 
 from celestia.shared.domain.apis.schema_validator import SchemaValidator
 from celestia.shared.domain.constants.timings import RUNNER_ANSWER_TIMEOUT
+from celestia.shared.domain.rules.agent_command_catalog import CONTRACT_METHODS
 from celestia.shared.domain.rules.agent_commands import AGENT_PREFIX, METHODS, may_call
 from celestia.shared.domain.rules.holdout_path import first_holdout
 from celestia.shared.domain.types.caller import Caller
@@ -144,14 +145,14 @@ class RpcServer:
             executor, self._dispatch, handler, method, request.get("params", {}), peer_pid
         )
         if response is None:
-            # A method this build does not serve; the caller's right to it was already checked.
+            # A method the contract does not name: a protocol fault.
             return _error(request["id"], METHOD_NOT_FOUND, f"Method not found: {method}")
         return {"jsonrpc": "2.0", "id": request["id"], "result": response.to_dict()}
 
     def _dispatch(
         self, handler: RpcHandler | None, method: str, params: dict[str, Any], peer_pid: int
     ) -> Response | None:
-        """The answer to one call; None when this build serves no handler for `method`."""
+        """The answer to one call; None when `method` is not a method the contract names."""
         try:
             caller = self._bind_caller(peer_pid)
             refusal = _refusal(caller, method)
@@ -161,7 +162,12 @@ class RpcServer:
             if problem is not None:
                 return problem
             if handler is None:
-                return None
+                if method not in CONTRACT_METHODS:
+                    return None
+                return Response.failure(
+                    ErrorCode.COMMAND_NOT_BUILT,
+                    f"{method} is not built yet; a later Story adds it, and no Record was changed",
+                )
             return handler(caller, params)
         except FactoryError as error:
             return Response.failure(error.error_code, error.message)

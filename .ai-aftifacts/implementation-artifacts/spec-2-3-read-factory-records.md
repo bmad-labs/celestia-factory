@@ -36,16 +36,6 @@ deferred:
     location: runtime/celestia/shared/domain/rules/record_files.py
     severity: medium
   - summary: >-
-      `celestia records show --path` answers one file whole and is not capped by the 25,000-token rule. A Wiki
-      page or a snapshot can be larger, because neither is schema-bounded the way a record is.
-    evidence: |-
-      `designs/03-ingress-api/rpc/agent.records.show.md` has no page field, and Story 2.4 requires the full
-      Handover Note ("the Agent gets that note in full"). Records are safe: `text` is at most 20,000
-      characters in every schema, about 6,700 tokens by the estimate used here. A `.md` page has no bound.
-      Measured: `records show --path budget.json` returned the file verbatim; no cap is applied by design.
-    location: runtime/celestia/modules/reading/usecases/show_record_usecase.py
-    severity: low
-  - summary: >-
       A page is a name plus `n` or `limit`; the API has no offset and no cursor, so a page the cap cuts cannot
       be continued. The Agent can only narrow the search or ask for a smaller page.
     evidence: |-

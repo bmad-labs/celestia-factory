@@ -441,3 +441,63 @@ def test_should_answer_the_units_when_another_story_has_two_spec_files(tmp_path)
 
     # Assert
     assert [unit.id for unit in units] == ["epic-1"]
+
+
+def test_should_name_the_shipped_schema_and_answer_cf610_when_the_schema_is_missing(tmp_path, monkeypatch):
+    # Arrange
+    _write(tmp_path, _plan([_unit("epic-1", "project")], [_story("1-1", "epic-1")]))
+    schemas = tmp_path / "schemas"
+    monkeypatch.setattr("celestia.shared.files.repositories.schema_files.SCHEMAS", schemas)
+    target = _target(tmp_path)
+
+    # Act
+    act = lambda: target.work_units()
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_INVALID
+    assert str(schemas / "06-data-modeling" / "factory-plan.schema.json") in raised.value.message
+
+
+def test_should_name_the_shipped_schema_and_answer_cf610_when_the_schema_is_not_json(tmp_path, monkeypatch):
+    # Arrange
+    _write(tmp_path, _plan([_unit("epic-1", "project")], [_story("1-1", "epic-1")]))
+    schemas = tmp_path / "schemas"
+    folder = schemas / "06-data-modeling"
+    folder.mkdir(parents=True)
+    (folder / "factory-plan.schema.json").write_text("{not json", encoding="utf-8")
+    monkeypatch.setattr("celestia.shared.files.repositories.schema_files.SCHEMAS", schemas)
+    target = _target(tmp_path)
+
+    # Act
+    act = lambda: target.work_units()
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_INVALID
+    assert str(schemas / "06-data-modeling" / "factory-plan.schema.json") in raised.value.message
+
+
+@pytest.mark.parametrize("document", ["null", "[]"])
+def test_should_name_the_shipped_schema_and_answer_cf610_when_the_schema_is_not_an_object(
+    tmp_path, monkeypatch, document
+):
+    # Arrange
+    _write(tmp_path, _plan([_unit("epic-1", "project")], [_story("1-1", "epic-1")]))
+    schemas = tmp_path / "schemas"
+    folder = schemas / "06-data-modeling"
+    folder.mkdir(parents=True)
+    (folder / "factory-plan.schema.json").write_text(document, encoding="utf-8")
+    monkeypatch.setattr("celestia.shared.files.repositories.schema_files.SCHEMAS", schemas)
+    target = _target(tmp_path)
+
+    # Act
+    act = lambda: target.work_units()
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_INVALID
+    assert str(schemas / "06-data-modeling" / "factory-plan.schema.json") in raised.value.message

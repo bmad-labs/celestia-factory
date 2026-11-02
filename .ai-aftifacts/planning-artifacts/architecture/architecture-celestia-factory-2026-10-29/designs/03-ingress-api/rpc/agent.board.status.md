@@ -44,6 +44,7 @@ In the order the handler checks them.
 | refused | CF411 | `UNKNOWN_STORY` | Unknown Story |
 | failed | CF601 | `RUNNER_UNAVAILABLE` | The runner does not answer; run the command again in a minute |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |
+| failed | CF611 | `COMMAND_NOT_BUILT` | This command is not built yet |
 
 ## Examples
 
