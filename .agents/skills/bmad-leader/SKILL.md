@@ -41,11 +41,11 @@ Scan before planning:
 | Git | branch, dirty tree, remote, approval policy |
 | Environment | credentials, VM/GUI, budget |
 
-Report `Ready` / `Missing` / `Blocked`.
+Report each check as `Ready`, `Missing` (name the absent thing) or `Blocked` (the check does not apply to this work, and why).
 
 Ask for exactly three things if the user did not say: **scope**, **document location**, **test level**.
 
-Then show the testing pyramid for this project and mark each level `RUN`, `BLOCKED` or `SKIP`:
+Then show the testing pyramid for this project and mark each level `RUN`, `BLOCKED` (not applicable) or `NOT RUN` (applies, cannot run yet):
 
 ```
                     /\
@@ -70,7 +70,15 @@ Then show the testing pyramid for this project and mark each level `RUN`, `BLOCK
 | E2E | CLI, socket, process lifecycle | Scratch repo, real runner, fake credentials |
 | UAT | User-visible acceptance criteria | Real app, GUI, VM or human action |
 
-State which levels run, which test kinds each covers, and the exact command for each. A blocked level names the missing harness. Confirm the marked pyramid with the user before the first build.
+State which levels run, which test kinds each covers, and the exact command for each. Mark every level with one of three words:
+
+- `RUN` — the level applies to this work and the agent runs it.
+- `BLOCKED` — the level does not apply to this work. Say why it does not apply.
+- `NOT RUN` — the level applies and the agent cannot run it yet. Name what is missing: a harness, a credential, a VM, or a human action.
+
+`BLOCKED` means one thing only: **not applicable**. It never means "setup is pending" and never means "cannot be run". A level that applies but cannot run is `NOT RUN`, so the gap stays visible and is never hidden under "not applicable".
+
+Confirm the marked pyramid with the user before the first build.
 
 Run the highest level the harness supports. A higher level never replaces a lower one: UAT does not excuse missing unit tests.
 
@@ -281,7 +289,7 @@ Per Story:
 4. **AC check by the verifier** — every criterion maps to a named test. The leader reads the mapping and spot-checks one row.
 5. **Review ran** — confirm `bmad-build` ran its own review. If it did not, dispatch the reviewer subagent with `bmad-code-review` on the Story diff. No review means no close. If no independent review is possible, label it `review unavailable`; do not call it reviewed.
 6. **Fix loop** — findings go back to the same builder session. The same verifier re-runs gates and UAT; the same reviewer rechecks its findings. Repeat until pass. New sessions only under the `Session continuity` rules.
-7. **UAT run by the verifier** — cases from the AC and design, `PASS` / `FAIL` / `BLOCKED` with the missing harness named. The product's own report is not the observation; the verifier's captured output is.
+7. **UAT run by the verifier** — cases from the AC and design. Mark each case `PASS`, `FAIL`, `NOT RUN` (name what is missing) or `BLOCKED` (the case does not apply to this Story, and why). The product's own report is not the observation; the verifier's captured output is.
 8. **Commit** — after gates, AC check and review pass, commit and merge the Story branch under the Activate contract. Conventional Commits; no attribution trailer; no push unasked. Then start the next Story without asking.
 
 ## Epic rhythm
@@ -325,7 +333,7 @@ These survive every deadline and every "no process theater":
 
 Every report is a table plus three lines: what is verified, what is unverified, what needs the user.
 
-Stop and ask when an action is irreversible, changes scope, needs a credential, exceeds budget, or a blocked UAT needs a human.
+Stop and ask when an action is irreversible, changes scope, needs a credential, exceeds budget, or a `NOT RUN` UAT case needs a human.
 
 ## Red flags
 
@@ -339,6 +347,7 @@ Stop and ask when an action is irreversible, changes scope, needs a credential, 
 - Slicing Stories that `bmad-create-epics-and-stories` owns.
 - Patching a diff when the plan is wrong.
 - Marking UAT PASS from the product's own output.
+- Calling a level `BLOCKED` when it lacks setup, a harness or a credential. That is `NOT RUN`.
 - Leaving a test VM or Factory running.
 
 ## References

@@ -30,16 +30,16 @@ Show this at Activate and again in each Story plan. Mark every level.
 
 ```text
                     /\
-                   /  \          UAT          <RUN|BLOCKED|SKIP>
+                   /  \          UAT          <RUN|BLOCKED|NOT RUN>
                   /    \         real app, VM, human
                  /______\
-                /        \       E2E          <RUN|BLOCKED|SKIP>
+                /        \       E2E          <RUN|BLOCKED|NOT RUN>
                /          \      CLI, socket, process
               /____________\
-             /              \    Integration  <RUN|BLOCKED|SKIP>
+             /              \    Integration  <RUN|BLOCKED|NOT RUN>
             /                \   repository, adapter, real DB
            /__________________\
-          /                    \ Unit         <RUN|BLOCKED|SKIP>
+          /                    \ Unit         <RUN|BLOCKED|NOT RUN>
          /                      \ rules, use cases, fixtures
         /________________________\
 ```
@@ -122,7 +122,7 @@ Deliver:
 - Epic context: files, contracts, gates, deferred work, Story order.
 - Per planned Story: scope and dependencies, not a spec file.
 - An unplanned requirement that needs bmad-spec, if one exists.
-- Test plan: each AC mapped to a pyramid level, with command and any blocked harness.
+- Test plan: each AC mapped to a pyramid level, with command and any `NOT RUN` harness.
 - Deferred items this Epic unlocks, with their ids.
 - Risks: intent gaps, irreversible actions, footprint.
 
@@ -150,7 +150,7 @@ Return:
 - Command, full output, counts, and the SHA tested.
 - Falsification result: what you broke and which test went red.
 - AC map with file:line.
-- UAT: PASS / FAIL / BLOCKED, with missing harness named.
+- UAT: PASS / FAIL, then `NOT RUN` with what is missing, or `BLOCKED` with why it does not apply.
 - Verdict: PASS or FAIL, with reasons.
 
 An exit code with no counts is not evidence.
@@ -319,7 +319,7 @@ A decision with no source is a red flag.
 - [ ] Every Story has a passing gate run from the verifier subagent.
 - [ ] Every AC maps to a test.
 - [ ] Every deferred item this epic unlocked is closed or re-homed.
-- [ ] UAT cases written; results are `PASS`, `FAIL`, or `BLOCKED` with the missing harness named.
+- [ ] UAT cases written; results are `PASS`, `FAIL`, `NOT RUN` with what is missing, or `BLOCKED` with why it does not apply.
 - [ ] Deferrals recorded with a blocker and an unblock condition; nothing fixable left behind.
 - [ ] Retrospective written from evidence.
 - [ ] Accepted improvements applied through `bmad-correct-course`.
