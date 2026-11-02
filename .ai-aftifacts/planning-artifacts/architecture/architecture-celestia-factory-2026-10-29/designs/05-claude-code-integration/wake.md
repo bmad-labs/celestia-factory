@@ -30,6 +30,11 @@ Story 1.12 builds steps 1 to 3. Step 4 (resume) arrives with Story 1.14, because
 own lock: `LaunchSessionHandler._check_free` refuses the session id, and stopping it needs `StopSessionCommand`.
 The 10-minute `[ASSUMPTION]` also belongs to Story 1.14, which owns the stop and the resume.
 
+The bell of step 2 arrives as a task notification, not as a user turn. Measured 2026-11-01 on 2.1.308: the session
+goes `idle` → `busy`, and the transcript records `<task-notification> … Stop hook blocking error from command
+"FileChanged": [factory-wake …`, never a `user` message. The wake is right; an Agent that reads only user turns sees
+no prompt, so it must read the notification too.
+
 A wake never waits. One `WakeAgentCommand` sends at most one rung and returns: the runner's one worker thread must
 stay free so `celestia inbox` can run and its ack can prove the rung. The `tick` proves the landed rung (`busy`, or
 one of the items it rang for acked) and escalates to the next rung only after `WAKE_PROOF_WINDOW` 10 s. A rung that

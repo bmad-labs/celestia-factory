@@ -54,11 +54,28 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `done_diff_only` | diff from graded SHA to new head → bool (only allowed status lines) | AD-6, AD-16 |
 | `staging_move_harmless` | diff of `staging` since the graded base → bool (only `done` status lines, or only `factory_wiki_path`), so not `stale-base` | AD-16, D17 |
 | `wiki_publish_only` | PR diff → bool (every path under `factory_wiki_path`) | AD-4, D17 |
-| `blueprint_drift` | `blueprint_refs` + current section hashes → affected Story ids | AD-19 |
+| `blueprint_drift` | `blueprint_refs` + current section hashes → affected Story ids (the hash rule is below) | AD-19 |
 | `lab_name_free` | generated names + `labs.jsonl` history → bool | FR-37 |
 | `runner_wrote` | changed state-worktree path, write journal → bool (`.factory/<p>`, `.factory/<p>.tmp`, `.factory/archive/<p minus suffix>/<time><suffix of p>` for a journaled `<p>`; and `.factory/archive/rejected/**`) | AD-5 |
 | `bind_caller` | peer pid chain, registered sessions → nearest session's `Caller`, the User, or none for an empty chain | AD-2 |
 | `blueprint_parts` | file paths under the Blueprint folder → required parts missing (`CF604`), optional parts missing (one warning). A part is present when one path matches one glob: intent `intent/**`; PRD `prds/**`; architecture `architecture/**`; technical design `design/**` or `architecture/**/designs/**`; spec `**/SPEC.md` (optional); Holdout Scenarios `holdouts/**` (optional) | FR-1, AD-9 |
+
+### Blueprint section hash
+
+`blueprint_drift` compares the `sha256` a Story's `blueprint_refs` entry recorded with the section's hash today (AD-19):
+
+- `anchor` is the heading's GitHub slug (`fr-12-login`): lower case, punctuation dropped, spaces turned to `-`. Up
+  to three leading spaces, a closing `#` run and the surrounding spaces are not part of the heading text.
+- The section starts at the heading line, that line included, and ends before the next heading of the same or a
+  higher level, so a nested `###` stays inside a `##` section.
+- Only ATX headings (`#` to `######`) delimit a section. A setext title, underlined with `=` or `-`, is body text,
+  not a section.
+- A heading inside a fenced code block (```` ``` ```` or `~~~`, closed by the same character at least as long) is
+  text, not a heading.
+- Whitespace is normalized before hashing: trailing spaces dropped per line, runs of blank lines collapsed to one,
+  LF endings, no leading or trailing blank line.
+- `sha256` is over the UTF-8 bytes of that text: 64 lowercase hex characters. A repeated anchor is unreachable; a
+  Blueprint does not repeat a heading.
 
 ### Readiness checks
 

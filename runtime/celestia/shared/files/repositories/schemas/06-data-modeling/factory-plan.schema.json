@@ -102,7 +102,9 @@
               "properties": {
                 "doc": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "pattern": "^\\.ai-aftifacts/planning-artifacts/(intent|prds|architecture|design|holdouts)/",
+                  "description": "A Blueprint file inside the planning folder; never a BMAD file"
                 },
                 "anchor": {
                   "type": "string",

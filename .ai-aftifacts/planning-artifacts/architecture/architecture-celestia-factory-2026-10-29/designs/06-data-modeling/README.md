@@ -31,6 +31,7 @@ files carry their notes as comments, so the example is also the annotated shape:
 | `.factory/github-watch.json` | Factory | runner (`WatchGitHubUseCase`) | [jsonc](github-watch.jsonc) · [schema](github-watch.schema.json) · [example](github-watch.example.json) |
 | `.factory/board.json` | Factory | runner (`SyncBoardCommand`) | [jsonc](board.jsonc) · [schema](board.schema.json) · [example](board.example.json) |
 | `~/.celestia/<repo>/registry/sessions.json` | Mac | runner | [jsonc](registry-sessions.jsonc) · [schema](registry-sessions.schema.json) · [example](registry-sessions.example.json) |
+| `~/.celestia/<repo>/registry/stop.json` | stop in progress | runner | runner-only progress, no schema: `mode` is `stop` for the Factory stop or `restart` for a per-session restart; absent when no stop runs. `control.status` reads `stopping` while either mode runs, never `restarting` |
 | `.ai-aftifacts/implementation-artifacts/factory-plan.yaml` | project | PO Agent, by Plan PR | [annotated example](factory-plan.example.yaml) · [schema](factory-plan.schema.json) |
 | `.factory-runtime/config/factory.toml` | product repo | the User, by PR | [annotated example](factory-config.example.toml) · [schema](factory-config.schema.json) |
 | `.factory-runtime/config/profiles/<role>.toml` | Role | the User, by PR | [annotated example](profile.example.toml) · [schema](profile.schema.json) |
@@ -38,6 +39,24 @@ files carry their notes as comments, so the example is also the annotated shape:
 | `.factory-runtime/config/quality.toml` | product repo | the User, by PR | [annotated example](quality.example.toml) · [schema](quality.schema.json) |
 | `~/.celestia/<repo>/meter/<session_id>.json`, `.state.json` | session | status line app / runner | [`../05-claude-code-integration/`](../05-claude-code-integration/) (`meter`, `compaction-state`) |
 | `.factory/**/*.jsonl` (39 record kinds) | — | runner | [`../02-factory-records/`](../02-factory-records/) |
+
+## BMAD files
+
+The Ticket Tree holds BMAD's own files beside `factory-plan.yaml`. The installed BMAD skills own their format and
+their path; the Factory reads them (`PlanRepository`, `SyncBoardCommand`) and never writes them.
+
+| Flow | File | Written by |
+| --- | --- | --- |
+| project | `planning_artifacts/epics.md` | `bmad-create-epics-and-stories` |
+| project | `implementation_artifacts/sprint-status.yaml` | `bmad-build` |
+| project | `implementation_artifacts/epic-<N>-context.md` | `bmad-build` (`compile-epic-context`) |
+| project | `implementation_artifacts/spec-<epic>-<story>-<slug>.md` (the story spec) | `bmad-build` |
+| quick | `<spec folder>/SPEC.md` | `bmad-spec` |
+| quick | `<spec folder>/stories.yaml` | `bmad-spec`, Story Breakdown |
+| quick | `<spec folder>/stories/<id>-<slug>.md` (the story spec) | `bmad-build` |
+
+`planning_artifacts` and `implementation_artifacts` are the BMAD config paths; in this repo they are
+`.ai-aftifacts/planning-artifacts/` and `.ai-aftifacts/implementation-artifacts/`.
 
 ## Layout of `.factory/`
 
