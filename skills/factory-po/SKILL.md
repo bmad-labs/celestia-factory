@@ -237,6 +237,71 @@ A new Epic needs the User's Decision Record before its Plan PR merges (FR-5).
 
 The write list and the Plan PR rules below apply to both flows.
 
+### Setup Stories first
+
+A repo that is not ready gets setup work before the first feature Story. Read the last Readiness Grade:
+run `celestia records tail --record readiness --n 1`. It answers the tier (`bronze`, `silver` or `gold`)
+and `failed_checks`: the ids that answered no.
+
+| Check id | What its setup Story does |
+| --- | --- |
+| `readme` | Add `README.md` at the repo root: what the app does, and how to run it. |
+| `gitignore` | Add a `.gitignore` for the product's language. |
+| `blueprint` | Nothing: the start refuses a repo without the required Blueprint parts, so this check never fails on a running Factory. |
+| `ci-workflow` | Add the CI workflow under `.github/workflows/`. |
+| `pr-template` | Add `.github/pull_request_template.md`, or one file under `.github/PULL_REQUEST_TEMPLATE/`. |
+| `app-start` | Set `app_start_command` and every empty Quality Contract command. |
+
+Plan one `kind: setup` Story for each failed check of the Bronze and Silver tiers, at the front of the
+`stories` list, before any feature Story. `ci-green` and `holdouts-on-staging` are Gold checks: a setup
+Story never fixes them, and a `gold` repo needs no setup Story at all.
+
+A stack setting that is not set is `""` in the config: the `other` preset leaves it empty (D28). Then the
+`app-start` check fails, and its one setup Story does more than set a command: it reads the product repo
+and sets `app_start_command` in `.factory-runtime/config/factory.toml` and every empty
+`checks.<name>.command` in `quality.toml`, so the Quality Contract runs from the first feature Story.
+
+Order the setup Stories with `depends_on` when one needs another, and give each one `touches` globs that
+name the files it changes. This example puts one setup Story before one feature Story:
+
+```yaml
+version: 1
+work_units:
+  - id: spec-checkout
+    flow: quick
+    path: .ai-aftifacts/specs/spec-checkout/SPEC.md
+    reason: One small, self-contained requirement.
+stories:
+  - id: checkout.setup
+    unit: spec-checkout
+    title: Set `app_start_command` and every empty `checks.<name>.command`
+    kind: setup
+    depends_on: []
+    touches: [".factory-runtime/config/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-1-app-start
+        sha256: 3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e
+  - id: checkout.1
+    unit: spec-checkout
+    title: Check out in one step
+    kind: feature
+    depends_on: ["checkout.setup"]
+    touches: ["src/checkout/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-2-checkout
+        sha256: 4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e
+```
+
+A setup Story's PR targets `main`, never `staging`. The Dev Agent that runs the setup Story opens it with
+`celestia pr open`, `kind: setup` and `story_id`; only a Dev Agent may open that kind
+(`PR_KIND_ROLES["setup"] = (Role.DEV,)`). The PR kind picks the base, so no one chooses it. Only the User
+merges a setup PR.
+
+The `main` → `staging` sync does not write a merged setup Story's status-only `done` commit yet. Until it
+does, a merged setup Story stays `in-review`: do not tell the User it is done.
+
 ### The Plan PR
 
 Work in your own worktree, on a `plan/<slug>` branch, and commit with your two trailers.

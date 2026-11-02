@@ -1,0 +1,18 @@
+celestia records tail --record readiness --n 1 -> 1
+failed_checks -> 1
+Bronze and Silver tiers -> 1
+before any feature Story -> 1
+`other` preset -> 1
+`app_start_command` -> 2
+`checks.<name>.command` -> 1
+kind: setup -> 3
+story_id -> 1
+`main` → `staging` sync -> 1
+readme -> 1
+gitignore -> 1
+blueprint -> 1
+ci-workflow -> 1
+pr-template -> 1
+app-start -> 2
+ci-green -> 1
+holdouts-on-staging -> 1

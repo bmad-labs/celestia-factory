@@ -83,6 +83,7 @@ are not repeated on the host, and a new case is not accepted from a host run.
 | 2.5 (a live Claude Code compaction and restore) | YES: the VM's live session, the real doorbell, the real `handover write`, a real PreCompact count and the real restore message, after the `d954425` and `b1eb0d9` submit fixes | YES: `registry/health.json`, `meter/<session>.state.json`, the pane's wake and restore lines, `registry/sessions.json` counts, the handover records naming the checkpoint they restored from | PASS 2026-11-03 on the VM (runs 2026-11-03-02 and 2026-11-03-03): the compaction starts only through the Enter retry, because the runner types into a non-empty prompt and the Tab menu never opens |
 | 2.9 (a real Agent's `SendMessage`) | YES: a real `celestia start`, the Delivery Manager's own tab, and the `PostToolUse` hook from its Role `--settings` | YES: the DM file read back, the receiver's tab, the request id and the missing `guard.alert` | PASS 2026-11-03 (2.9) |
 | 3.2 (the PO skill's `## Plan` section: the quick-flow files, the `stories.yaml` fields, the plan entries, the Plan PR) | YES: the checkout's `skills/factory-po/SKILL.md` and `runtime/celestia` | YES: the grep hits, and the skill's own plan example read back by the Story 3.1 `YamlPlanRepository` | PASS 2026-11-01 (VM, run 2026-11-01-21) |
+| 3.4 (the start grade, the PO skill's setup section, the setup PR base) | YES: the VM's real `celestia start` on the product repo for the grade; the checkout's `skills/factory-po/SKILL.md` and `runtime/celestia` for the section; a scratch home, a local bare `origin` and a stand-in `gh` for the setup PR | YES: `grades/readiness.jsonl` and the `readiness` record read back, the grep hits and the section's own plan example read by `YamlPlanRepository`, the `gh` call log and the response object | NOT RUN |
 | 1.13 (battery warning, sleep recovery) | NO: the VM cannot sleep (`sudo pmset sleepnow` answers `Unable to sleep system: error 0xe00002e2`, with `caffeinate` stopped first) and `tart suspend` cold-boots the guest; it has no battery (`pmset -g batt` reads `AC Power`, `hw.model` is `VirtualMac2,1`) | YES | BLOCKED 2026-11-03, the User runs them on a Mac that can suspend and run on battery |
 
 ### Prerequisites
@@ -283,6 +284,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-2.13-05 | Only a Decision Record counts, in every Role skill; the generated block is clean | High | PASS | `TC-2.13-05-role-skills-only-a-decision-counts.md` |
 | TC-3.2-01 | The PO skill plans a small requirement in the quick flow | High | PASS 2026-11-01 (VM, run 2026-11-01-21) | `TC-3.2-01-po-plans-a-quick-flow-spec.md` |
 | TC-3.3-01 | The PO skill plans a large requirement in the project flow | High | PASS 2026-11-02 (VM, run 2026-11-02-04) | `TC-3.3-01-po-plans-a-large-requirement-in-the-project-flow.md` |
+| TC-3.4-01 | The start records the readiness grade of `staging` | Critical | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-01-start-records-the-readiness-grade.md` |
+| TC-3.4-02 | The PO skill plans setup Stories first | High | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-02-po-skill-plans-setup-stories-first.md` |
+| TC-3.4-03 | A setup PR targets `main` and needs its Story id | Critical | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-03-a-setup-pr-targets-main.md` |
 
 ## 6. Test Data
 

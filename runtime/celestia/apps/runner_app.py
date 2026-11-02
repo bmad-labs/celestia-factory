@@ -42,7 +42,9 @@ from celestia.modules.control.usecases.start_factory_usecase import StartFactory
 from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUseCase
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
+from celestia.modules.delivery.commands.handlers.grade_readiness_handler import GradeReadinessHandler
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
 from celestia.modules.github_writes import github_writes_module
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
 from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
@@ -153,6 +155,7 @@ from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.process_tree_api import ProcessTreeApi
 from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
+from celestia.shared.domain.constants.branches import MERGE_WORKTREE
 from celestia.shared.domain.constants.timings import (
     APP_TOKEN_RENEWAL_INTERVAL,
     RUNNER_LOOP_INTERVAL,
@@ -577,6 +580,7 @@ def _command_handlers(
     runtime: FileRuntimeRepository,
 ) -> list[
     SyncStagingHandler
+    | GradeReadinessHandler
     | LaunchSessionHandler
     | WakeAgentHandler
     | PauseFactoryHandler
@@ -586,6 +590,9 @@ def _command_handlers(
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     built = {
         SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate),
+        GradeReadinessHandler: GradeReadinessHandler(
+            GradeReadinessUseCase(records, FileBlueprintRepository(), outside.git, home.gate / MERGE_WORKTREE)
+        ),
         LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, records, runtime),
         WakeAgentHandler: WakeAgentHandler(
             config,

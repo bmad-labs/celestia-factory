@@ -1,0 +1,1 @@
+2026-11-02 01:57:24,278 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 37d1eae is bronze; failed checks: readme, gitignore, ci-workflow, pr-template, ci-green, holdouts-on-staging
