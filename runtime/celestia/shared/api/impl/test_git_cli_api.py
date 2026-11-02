@@ -415,3 +415,63 @@ def test_should_name_the_tree_of_a_folder_and_archive_it_when_main_holds_a_runti
         assert tar.getnames() == ["VERSION"]
     assert target.tree_sha(gate, "refs/remotes/origin/main:.nowhere") is None
     assert target.tree_sha(gate, "refs/remotes/origin/nowhere:.factory-runtime") is None
+
+
+def test_should_answer_the_branch_point_and_changed_paths_when_a_plan_branch_diverged(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    base = target.ref_sha(gate, "refs/remotes/origin/main")
+    head = push_change(
+        origin,
+        "plan/epic-3",
+        ".ai-aftifacts/implementation-artifacts/factory-plan.yaml",
+        "version: 1\n",
+        tmp_path / "scratch",
+    )
+    target.fetch(gate, TOKEN)
+
+    # Act
+    branch_point = target.merge_base(gate, "origin/main", "origin/plan/epic-3")
+    paths = target.changed_paths(gate, "origin/main", head)
+
+    # Assert
+    assert branch_point == base
+    assert paths == (".ai-aftifacts/implementation-artifacts/factory-plan.yaml",)
+
+
+def test_should_answer_the_added_and_removed_lines_when_the_diff_is_read(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    head = push_change(origin, "plan/epic-3", "README.md", "other\n", tmp_path / "scratch")
+    target.fetch(gate, TOKEN)
+
+    # Act
+    text = target.diff(gate, "origin/main", head)
+
+    # Assert
+    assert "-product" in text
+    assert "+other" in text
+
+
+def test_should_answer_no_branch_point_when_the_histories_are_unrelated(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    other = tmp_path / "other"
+    run_git("init", "--quiet", "--initial-branch=plan", str(other))
+    (other / "plan.md").write_text("plan\n")
+    run_git("add", "plan.md", cwd=other)
+    run_git("commit", "--quiet", "-m", "unrelated", cwd=other)
+    run_git("push", "--quiet", str(origin), "plan", cwd=other)
+    target.fetch(gate, TOKEN)
+
+    # Act
+    branch_point = target.merge_base(gate, "origin/main", "plan")
+
+    # Assert
+    assert branch_point is None

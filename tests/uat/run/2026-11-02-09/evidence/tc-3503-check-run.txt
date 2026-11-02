@@ -1,0 +1,13 @@
+[
+ {
+  "name": "factory/graded",
+  "head_sha": "b148f0d49f1cf2ff03317481fa1def6b37c676d3",
+  "status": "completed",
+  "conclusion": "success",
+  "external_id": "merge:51:b148f0d49f1cf2ff03317481fa1def6b37c676d3",
+  "output": {
+   "title": "epic-3 approved",
+   "summary": "Decision Record 01a19bfe-6d2f-7727-9a65-9e6d784ae977; every path is a Ticket Tree file"
+  }
+ }
+]

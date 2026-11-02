@@ -23,6 +23,7 @@ from celestia.shared.domain.types.github_objects import (
     IssueComment,
     NewIssue,
     NewPullRequest,
+    OpenPull,
     PullRequest,
     PullRequestState,
 )
@@ -173,15 +174,60 @@ class GitHubGhApi:
         )
 
     def read_pr(self, number: int) -> PullRequestState:
-        answer = self._json(["pr", "view", str(number), "--json", "number,url,headRefOid,state,mergedAt"])
+        answer = self._json(
+            [
+                "pr",
+                "view",
+                str(number),
+                "--json",
+                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName",
+            ]
+        )
         merged_at = answer.get("mergedAt") if isinstance(answer, dict) else None
         return PullRequestState(
             _integer(answer, "number"),
             _text(answer, "url"),
             _text(answer, "headRefOid"),
+            _text(answer, "headRefName"),
+            _text(answer, "baseRefName"),
             _text(answer, "state"),
             merged_at if isinstance(merged_at, str) and merged_at else None,
         )
+
+    def open_pulls(self) -> tuple[OpenPull, ...]:
+        answer = self._json(["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid"])
+        return tuple(OpenPull(_integer(entry, "number"), _text(entry, "headRefName")) for entry in answer)
+
+    def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
+        answer = self._json(["pr", "view", str(number), "--json", "comments"])
+        return tuple(
+            IssueComment(
+                _comment_number(_text(entry, "url")),
+                _login(entry),
+                _moment(entry, "createdAt"),
+                _text(entry, "url"),
+            )
+            for entry in answer.get("comments", [])
+        )
+
+    def post_check_run(self, name: str, sha: str, external_id: str, title: str, summary: str) -> None:
+        document = {
+            "name": name,
+            "head_sha": sha,
+            "status": "completed",
+            "conclusion": "success",
+            "external_id": external_id,
+            "output": {"title": title, "summary": summary},
+        }
+        self._json(
+            ["api", f"repos/{self._repo}/check-runs", "--method", "POST", "--input", "-"],
+            body=json.dumps(document),
+            write=True,
+        )
+
+    def merge_pr(self, number: int, sha: str) -> None:
+        """No subject or body: GitHub takes the PR title and its commit list, which is the Plan default."""
+        self._call(["pr", "merge", str(number), "--squash", "--match-head-commit", sha], None, write=True)
 
     def check_runs(self, sha: str) -> tuple[CheckRun, ...]:
         pages = self._documents(["api", f"repos/{self._repo}/commits/{sha}/check-runs", "--paginate"])

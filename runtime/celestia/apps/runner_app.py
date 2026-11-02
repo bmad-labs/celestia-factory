@@ -41,9 +41,12 @@ from celestia.modules.control.usecases.set_hold_usecase import SetHoldUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
 from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUseCase
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
+from celestia.modules.delivery import delivery_module
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.grade_readiness_handler import GradeReadinessHandler
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.delivery.delivery_controller import DeliveryController
+from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
 from celestia.modules.github_writes import github_writes_module
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
@@ -155,7 +158,7 @@ from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.process_tree_api import ProcessTreeApi
 from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
-from celestia.shared.domain.constants.branches import MERGE_WORKTREE
+from celestia.shared.domain.constants.branches import APPROVE_WORKTREE, MERGE_WORKTREE
 from celestia.shared.domain.constants.timings import (
     APP_TOKEN_RENEWAL_INTERVAL,
     RUNNER_LOOP_INTERVAL,
@@ -501,7 +504,7 @@ def build_runner(
     )
     github_writes = GithubWritesController(
         PushOwnBranchUseCase(outside.git, app_token, home.work),
-        OpenPrUseCase(github, sessions.registry, outside.git, home.work),
+        OpenPrUseCase(github, sessions.registry, outside.git, home.work, config_repository),
         PostCommentUseCase(github, sessions.registry),
         OpenIssueUseCase(github, sessions.registry, config_repository),
     )
@@ -511,6 +514,19 @@ def build_runner(
         ListMemoryUseCase(records),
         RetireMemoryUseCase(records, home.factory_root),
         WriteHandoverUseCase(records),
+    )
+    delivery = DeliveryController(
+        ExecuteRequestUseCase(
+            github,
+            outside.git,
+            app_token,
+            config_repository,
+            records,
+            snapshots,
+            bus,
+            home.gate,
+            home.gate / APPROVE_WORKTREE,
+        )
     )
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)
     knowledge = KnowledgeController(
@@ -538,6 +554,7 @@ def build_runner(
             **talk_module.rpc_methods(talk),
             **help_module.rpc_methods(help),
             **github_writes_module.rpc_methods(github_writes),
+            **delivery_module.rpc_methods(delivery),
             **sessions_module.rpc_methods(sessions_controller),
             **metering_module.rpc_methods(metering),
         },

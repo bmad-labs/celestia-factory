@@ -95,3 +95,15 @@ class GitApi(Protocol):
     def rebase(self, worktree: Path, onto: str, author: AppIdentity) -> None:
         """Replay local commits onto `onto`; on a conflict, abort and raise `CF503`."""
         ...
+
+    def merge_base(self, path: Path, base: str, head: str) -> str | None:
+        """The commit `base` and `head` branched from; None when they share no history."""
+        ...
+
+    def changed_paths(self, path: Path, base: str, head: str) -> tuple[str, ...]:
+        """`git diff --name-only <base>...<head>`: the paths the head changes since the branch point."""
+        ...
+
+    def diff(self, path: Path, base: str, head: str) -> str:
+        """`git diff -U0 <base> <head>`: the added and removed lines, which step 3 reads."""
+        ...

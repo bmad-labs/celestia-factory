@@ -10,6 +10,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 
@@ -42,7 +43,7 @@ PR_KIND_ROLES: dict[str, tuple[Role, ...]] = {
 }
 # The branch kinds each Role owns (AD-8, AD-23); a Dev Agent's own kind names its Story (see `own_branch`).
 BRANCH_PREFIXES: dict[Role, tuple[str, ...]] = {
-    Role.PO: ("plan/", "blueprint/"),
+    Role.PO: (PLAN_BRANCH_PREFIX, "blueprint/"),
     Role.ARCHITECT: ("blueprint/",),
     Role.DELIVERY_MANAGER: ("retro/",),
     Role.OPERATIONS_DIRECTOR: ("proposal/",),

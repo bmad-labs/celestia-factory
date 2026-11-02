@@ -87,7 +87,7 @@ class ErrorCode(Enum):
     GRADE_BLOCKS_MERGE = (
         "CF401",
         Status.REFUSED,
-        "The PR is not Gold, or Silver with a User approval, at this SHA",
+        "The PR is not Gold, or Silver with a User approval, or a Plan PR with a Decision Record, at this SHA",
     )
     STALE_BASE = (
         "CF402",
@@ -130,6 +130,11 @@ class ErrorCode(Enum):
         "CF411",
         Status.REFUSED,
         "No Story with this Factory Story id is in `factory-plan.yaml`",
+    )
+    PLAN_PATH_REFUSED = (
+        "CF412",
+        Status.REFUSED,
+        "A Plan PR changes a path that is not a Ticket Tree file; move that change to a Story PR",
     )
     GITHUB_UNAVAILABLE = (
         "CF501",

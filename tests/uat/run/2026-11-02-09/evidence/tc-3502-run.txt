@@ -1,0 +1,14 @@
+--- block 1
+seeded PR 51 with a User comment and a bot comment
+{"id":"01a19bfc-55bc-73ab-8e72-ab35330f9ed9","time":"2026-11-02T11:19:27.903Z","agent":"runner","kind":"inbox.item","request_id":"runner:user-reply:2001","to":"po","item":"user-reply","ref":"https://github.com/acme/uat35/pull/51#issuecomment-2001","summary":"The User replied on Plan PR #51. Read the comment, then record the decision."}
+plan-items: 1 [('user-reply', 'po', 'https://github.com/acme/uat35/pull/51#issuecomment-2001')]
+plan-prs: [{'pr': 51, 'seen_until': '2026-11-02T11:19:27Z'}]
+fields: ['escalations', 'issues_since', 'plan_prs', 'silver_prs', 'updated_at']
+--- block 2
+PR 51 merged in the stand-in
+items: 1 -> 1
+plan-prs-now: []
+--- block 3
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a19bfe-6d2f-7727-9a65-9e6d784ae977", "copy_url": "https://github.com/acme/uat35/pull/51#issuecomment-3001"}}
+{"id":"01a19bfe-6d2f-7727-9a65-9e6d784ae977","time":"2026-11-02T11:21:44.978Z","agent":"po","kind":"decision.recorded","request_id":"po:decision:plan-51","subject":"split","question":"Approve the Epic 3 plan?","user_words":"yes","where":"https://github.com/acme/uat35/pull/51","pr":51,"sha":"e513fe1ceaf01141ffaaed8d88353fc060fed314","work_unit":"epic-3","copy_url":"https://github.com/acme/uat35/pull/51#issuecomment-3001"}
+--- block 4

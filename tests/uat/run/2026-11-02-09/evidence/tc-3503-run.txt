@@ -1,0 +1,14 @@
+fatal: ambiguous argument 'plan/epic-3': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+fatal: invalid object name 'plan/epic-3'.
+--- block 1
+stand-in PR 51 at e513fe1ceaf01141ffaaed8d88353fc060fed314
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19bfe-6db3-7260-a92a-3197120c0587", "state": "accepted", "outcome": "PR 51 squash-merged to staging with epic-3 approved by 01a19bfe-6d2f-7727-9a65-9e6d784ae977"}}
+{"id":"01a19bfe-6db3-7260-a92a-3197120c0587","time":"2026-11-02T11:21:45.139Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:merge:51:e513fe1ceaf01141ffaaed8d88353fc060fed314","action":"merge","pr":51,"sha":"e513fe1ceaf01141ffaaed8d88353fc060fed314","work_unit":"epic-3"}
+{"id":"01a19bfe-7532-71e4-875b-c32f826c6cb9","time":"2026-11-02T11:21:45.139Z","agent":"runner","kind":"request.done","request_id":"runner:request-done:01a19bfe-6db3-7260-a92a-3197120c0587","request_ref":"01a19bfe-6db3-7260-a92a-3197120c0587","action":"merge","outcome":"PR 51 squash-merged to staging with epic-3 approved by 01a19bfe-6d2f-7727-9a65-9e6d784ae977","outside_key":"merge:51:e513fe1ceaf01141ffaaed8d88353fc060fed314"}
+--- block 1 exited 128
+--- block 2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19bfe-6db3-7260-a92a-3197120c0587", "state": "accepted", "outcome": "PR 51 squash-merged to staging with epic-3 approved by 01a19bfe-6d2f-7727-9a65-9e6d784ae977"}}
+merge-calls: 1 -> 1
+--- block 3

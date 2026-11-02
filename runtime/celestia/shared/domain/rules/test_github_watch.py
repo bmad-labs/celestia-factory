@@ -5,6 +5,8 @@ from celestia.shared.domain.rules.github_watch import (
     issues_since,
     last_seen,
     new_comments,
+    plan_cursor,
+    plan_reply_item,
     reply_item,
     watch_document,
 )
@@ -20,6 +22,7 @@ DOCUMENT = {
         {"issue": 58, "seen_until": "2026-11-02T08:45:00Z"},
     ],
     "silver_prs": [],
+    "plan_prs": [{"pr": 51, "seen_until": "2026-11-02T08:40:00Z"}],
     "updated_at": "2026-11-02T08:45:00Z",
 }
 
@@ -63,12 +66,12 @@ def test_should_start_the_issue_time_at_now_when_no_cursor_exists():
     assert since == NOW
 
 
-def test_should_write_the_four_fields_of_the_watch_document_when_the_cursor_moves():
+def test_should_write_every_cursor_of_the_watch_document_when_one_moves():
     # Arrange
     target = watch_document
 
     # Act
-    document = target({58: LATER, 57: EARLIER}, EARLIER, NOW)
+    document = target({58: LATER, 57: EARLIER}, {51: EARLIER}, EARLIER, NOW)
 
     # Assert
     assert document == {
@@ -78,6 +81,7 @@ def test_should_write_the_four_fields_of_the_watch_document_when_the_cursor_move
             {"issue": 58, "seen_until": "2026-11-02T08:45:00Z"},
         ],
         "silver_prs": [],
+        "plan_prs": [{"pr": 51, "seen_until": "2026-11-02T08:30:00Z"}],
         "updated_at": "2026-11-02T09:00:00Z",
     }
 
@@ -149,3 +153,42 @@ def test_should_point_at_the_comment_and_copy_none_of_it_when_the_reply_item_is_
     assert item.fields["summary"] == (
         "The User replied on Escalation issue 57. Read the comment, then record the decision."
     )
+
+
+def test_should_read_the_last_time_of_each_plan_pr_when_the_plan_cursor_is_read():
+    # Arrange
+    target = plan_cursor
+
+    # Act
+    seen = target(DOCUMENT)
+
+    # Assert
+    assert seen == {51: datetime(2026, 11, 2, 8, 40, tzinfo=UTC)}
+
+
+def test_should_read_no_plan_entry_when_the_document_has_none():
+    # Arrange
+    documents = [None, {}, {"plan_prs": [{"pr": "51"}]}]
+
+    # Act
+    seen = [plan_cursor(document) for document in documents]
+
+    # Assert
+    assert seen == [{}, {}, {}]
+
+
+def test_should_point_the_plan_item_at_the_comment_and_send_it_to_the_po():
+    # Arrange
+    target = plan_reply_item
+
+    # Act
+    item = target(51, _comment(), NOW)
+
+    # Assert
+    assert item.request_id == "runner:user-reply:1003"
+    assert item.fields == {
+        "to": "po",
+        "item": "user-reply",
+        "ref": "https://github.com/acme/shop/issues/57#issuecomment-1003",
+        "summary": "The User replied on Plan PR #51. Read the comment, then record the decision.",
+    }

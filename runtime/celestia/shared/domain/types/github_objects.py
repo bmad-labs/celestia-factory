@@ -24,13 +24,26 @@ class PullRequest:
 
 @dataclass(frozen=True)
 class PullRequestState:
-    """One PR as `gh pr view` reads it: its head SHA, its state, and when it merged (FR-22 evidence)."""
+    """One PR as `gh pr view` reads it: its head SHA and branch, its base, its state, and when it merged.
+
+    The merge path picks its branch by the head name (AD-16 Plan branch); the merged time is FR-22 evidence.
+    """
 
     number: int
     url: str
     head_sha: str
+    head_branch: str
+    base_branch: str
     state: str
     merged_at: str | None
+
+
+@dataclass(frozen=True)
+class OpenPull:
+    """One open PR of the repository: its number and its head branch, as the watch lists them (D21)."""
+
+    number: int
+    branch: str
 
 
 @dataclass(frozen=True)

@@ -336,13 +336,15 @@ def test_should_read_each_comment_with_its_author_time_and_url_when_the_issue_is
     ]
 
 
-def test_should_read_a_pull_request_with_its_head_sha_and_merge_time_when_the_evidence_needs_them():
+def test_should_read_a_pull_request_with_its_branches_and_merge_time_when_the_merge_needs_them():
     # Arrange
     answer = json.dumps(
         {
             "number": 42,
             "url": PR_URL,
             "headRefOid": "abc123",
+            "headRefName": "plan/epic-3",
+            "baseRefName": "staging",
             "state": "MERGED",
             "mergedAt": "2026-11-02T08:00:00Z",
         }
@@ -355,6 +357,7 @@ def test_should_read_a_pull_request_with_its_head_sha_and_merge_time_when_the_ev
 
     # Assert
     assert (pull.number, pull.url, pull.head_sha, pull.state) == (42, PR_URL, "abc123", "MERGED")
+    assert (pull.head_branch, pull.base_branch) == ("plan/epic-3", "staging")
     assert pull.merged_at == "2026-11-02T08:00:00Z"
     assert mock_run.argvs[0] == [
         "gh",
@@ -362,7 +365,7 @@ def test_should_read_a_pull_request_with_its_head_sha_and_merge_time_when_the_ev
         "view",
         "42",
         "--json",
-        "number,url,headRefOid,state,mergedAt",
+        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName",
         "--repo",
         "acme/shop",
     ]
@@ -371,7 +374,15 @@ def test_should_read_a_pull_request_with_its_head_sha_and_merge_time_when_the_ev
 def test_should_answer_no_merge_time_when_the_pull_request_is_still_open():
     # Arrange
     answer = json.dumps(
-        {"number": 42, "url": PR_URL, "headRefOid": "abc123", "state": "OPEN", "mergedAt": ""}
+        {
+            "number": 42,
+            "url": PR_URL,
+            "headRefOid": "abc123",
+            "headRefName": "plan/epic-3",
+            "baseRefName": "staging",
+            "state": "OPEN",
+            "mergedAt": "",
+        }
     )
     target = _target(FakeRun((0, answer, "")))
 
@@ -609,3 +620,117 @@ def test_should_not_wait_when_a_second_passed_since_the_last_write():
 
     # Assert
     assert clock.slept == []
+
+
+def test_should_list_the_open_pulls_by_number_and_head_branch_when_the_watch_discovers_them():
+    # Arrange
+    answer = json.dumps(
+        [
+            {"number": 51, "headRefName": "plan/epic-3"},
+            {"number": 52, "headRefName": "plan/epic-4"},
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    pulls = target.open_pulls()
+
+    # Assert
+    assert [(pull.number, pull.branch) for pull in pulls] == [(51, "plan/epic-3"), (52, "plan/epic-4")]
+    assert mock_run.argvs[0] == [
+        "gh",
+        "pr",
+        "list",
+        "--state",
+        "open",
+        "--json",
+        "number,headRefName,headRefOid",
+        "--repo",
+        "acme/shop",
+    ]
+
+
+def test_should_read_the_comments_of_a_pull_request_when_the_watch_polls_it():
+    # Arrange
+    answer = json.dumps(
+        {
+            "comments": [
+                {
+                    "author": {"login": "octocat"},
+                    "createdAt": "2026-11-02T08:45:00Z",
+                    "url": f"{PR_URL}#issuecomment-2002",
+                }
+            ]
+        }
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    comments = target.pull_comments(51)
+
+    # Assert
+    assert [(comment.id, comment.author) for comment in comments] == [(2002, "octocat")]
+    assert comments[0].created_at == datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
+    assert mock_run.argvs[0] == [
+        "gh",
+        "pr",
+        "view",
+        "51",
+        "--json",
+        "comments",
+        "--repo",
+        "acme/shop",
+    ]
+
+
+def test_should_post_the_graded_check_on_the_sha_when_the_merge_gate_marks_it():
+    # Arrange
+    mock_run = FakeRun((0, json.dumps({"id": 9001}), ""))
+    target = _target(mock_run)
+
+    # Act
+    target.post_check_run("factory/graded", "abc123", "merge:51:abc123", "Plan approved", "1 record")
+
+    # Assert
+    argv, options = mock_run.calls[0]
+    assert argv == [
+        "gh",
+        "api",
+        "repos/acme/shop/check-runs",
+        "--method",
+        "POST",
+        "--input",
+        "-",
+    ]
+    assert json.loads(options["input"]) == {
+        "name": "factory/graded",
+        "head_sha": "abc123",
+        "status": "completed",
+        "conclusion": "success",
+        "external_id": "merge:51:abc123",
+        "output": {"title": "Plan approved", "summary": "1 record"},
+    }
+
+
+def test_should_squash_merge_and_pin_the_head_when_the_gate_merges():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.merge_pr(51, "abc123")
+
+    # Assert
+    assert mock_run.argvs[0] == [
+        "gh",
+        "pr",
+        "merge",
+        "51",
+        "--squash",
+        "--match-head-commit",
+        "abc123",
+        "--repo",
+        "acme/shop",
+    ]

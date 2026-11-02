@@ -7,7 +7,14 @@ MAIN_BRANCH = "main"
 STAGING_BRANCH = "staging"
 REMOTE_MAIN_BRANCH = f"origin/{MAIN_BRANCH}"
 REMOTE_STAGING_BRANCH = f"origin/{STAGING_BRANCH}"
+# The head branch of every Plan PR (AD-23 Plan row).
+PLAN_BRANCH_PREFIX = "plan/"
+# The BMAD layout the Factory reads: the plan, its specs and its implementation records (AD-6, D3).
+PLANNING_ARTIFACTS = ".ai-aftifacts/planning-artifacts"
+IMPLEMENTATION_ARTIFACTS = ".ai-aftifacts/implementation-artifacts"
 # The gate clone's runner-only merge workspace, `~/.celestia/<repo>/gate/merge/`.
 MERGE_WORKTREE = "merge"
+# The gate clone's worktree at a Plan PR head, `~/.celestia/<repo>/gate/approve/`: one commit is made there.
+APPROVE_WORKTREE = "approve"
 # The work clone's worktree at `staging` HEAD, `~/.celestia/<repo>/work/staging/`.
 STAGING_WORKTREE = "staging"

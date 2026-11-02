@@ -1,0 +1,2 @@
+.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+.ai-aftifacts/planning-artifacts/epics.md

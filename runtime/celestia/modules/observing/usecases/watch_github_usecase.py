@@ -8,34 +8,39 @@ from celestia.modules.observing.models.requests.watch_github_request import Watc
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi
+from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
 from celestia.shared.domain.rules.github_watch import (
+    PO,
     USER_REPLY,
     WATCH,
     cursor,
     issues_since,
     last_seen,
     new_comments,
+    plan_cursor,
+    plan_reply_item,
     reply_item,
     watch_document,
 )
 from celestia.shared.domain.rules.inbox import inbox_log
-from celestia.shared.domain.types.github_objects import IssueComment
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
 from celestia.utils.factory_error import FactoryError
 
 logger = logging.getLogger(__name__)
 
 
 class WatchGitHubUseCase:
-    """`loop`: each new comment by the User on an open Escalation becomes one `user-reply` item (D21).
+    """`loop`: each new comment by the User on an open Escalation or Plan PR becomes one `user-reply` item.
 
-    The opener gets the item and is rung, so it can record the answer. The cursor moves after the items are
-    written: a loop that dies between its read and its write re-reads the same comments, and each item's
-    request id returns the item it already wrote, so nothing is reported twice and nothing is skipped.
+    The opener, or the PO for a Plan PR, gets the item and is rung, so it can record the answer. The cursor
+    moves after the items are written: a loop that dies between its read and its write re-reads the same
+    comments, and each item's request id returns the item it already wrote, so nothing is reported twice
+    and nothing is skipped.
     """
 
     def __init__(
@@ -60,10 +65,31 @@ class WatchGitHubUseCase:
         if login is None:
             return ObservePresenter(USER_REPLY)
         stored = self._snapshots.read(WATCH)
-        seen = cursor(stored)
         moved: dict[int, datetime] = {}
+        plans: dict[int, datetime] = {}
         items: list[str] = []
         openers: dict[str, None] = {}
+        read, failure = self._watch_escalations(stored, login, now, moved, items, openers)
+        plan_read, plan_failure = self._watch_plans(stored, login, now, plans, items, openers)
+        failure = failure or plan_failure
+        if failure is not None and read + plan_read == 0:
+            raise failure
+        self._save(stored, moved, plans, now)
+        for opener in openers:
+            self._wake(opener)
+        return ObservePresenter(USER_REPLY, tuple(items))
+
+    def _watch_escalations(
+        self,
+        stored: dict[str, Any] | None,
+        login: str,
+        now: datetime,
+        moved: dict[int, datetime],
+        items: list[str],
+        openers: dict[str, None],
+    ) -> tuple[int, FactoryError | None]:
+        """Every open Escalation's new User comments; the count of issues actually read."""
+        seen = cursor(stored)
         read = 0
         failure: FactoryError | None = None
         for escalation in escalations_from(self._records.records(ESCALATION_LOG)):
@@ -75,8 +101,8 @@ class WatchGitHubUseCase:
             except FactoryError as error:
                 # One unreadable issue never hides the others; if every issue fails, the runner hears it.
                 logger.warning("the comments of issue %d did not read: %s", escalation.issue, error.message)
-                failure = failure or error
                 moved[escalation.issue] = since or escalation.opened_at
+                failure = failure or error
                 continue
             read += 1
             fresh = new_comments(comments, login, since)
@@ -87,12 +113,55 @@ class WatchGitHubUseCase:
                 items.append(item.id)
                 openers[escalation.opener] = None
             moved[escalation.issue] = last_seen(fresh, since or escalation.opened_at)
-        if failure is not None and not read:
-            raise failure
-        self._save(stored, moved, now)
-        for opener in openers:
-            self._wake(opener)
-        return ObservePresenter(USER_REPLY, tuple(items))
+        return read, failure
+
+    def _watch_plans(
+        self,
+        stored: dict[str, Any] | None,
+        login: str,
+        now: datetime,
+        plan_moved: dict[int, datetime],
+        items: list[str],
+        openers: dict[str, None],
+    ) -> tuple[int, FactoryError | None]:
+        """Every open Plan PR's new User comments, and the cursor of each PR still open.
+
+        No event says a Plan PR opened, so the loop lists the open PRs each time: a PR it has never seen
+        joins the cursor, and one that merged or closed leaves it. A failed list keeps every cursor, so a
+        lost loop re-reads rather than forgets.
+        """
+        plans = plan_cursor(stored)
+        try:
+            open_pulls = self._github.open_pulls()
+        except FactoryError as error:
+            logger.warning("the open pull requests did not read: %s", error.message)
+            plan_moved.update(plans)
+            return 0, error
+        read = 0
+        failure: FactoryError | None = None
+        for pull in open_pulls:
+            if not pull.branch.startswith(PLAN_BRANCH_PREFIX):
+                continue
+            since = plans.get(pull.number)
+            try:
+                comments = self._github.pull_comments(pull.number)
+            except FactoryError as error:
+                logger.warning("the comments of PR %d did not read: %s", pull.number, error.message)
+                # A PR seen for the first time stays out of the cursor, so the next loop reads it from the start.
+                if since is not None:
+                    plan_moved[pull.number] = since
+                failure = failure or error
+                continue
+            read += 1
+            fresh = new_comments(comments, login, since)
+            for comment in fresh:
+                item = self._append_plan_item(pull, comment, now)
+                if item is None:
+                    continue
+                items.append(item.id)
+                openers[PO] = None
+            plan_moved[pull.number] = last_seen(fresh, since or now)
+        return read, failure
 
     def _login(self) -> str | None:
         """The User's GitHub login; a config that does not load reports it and watches nothing."""
@@ -108,9 +177,21 @@ class WatchGitHubUseCase:
         written = self._records.append(inbox_log(opener), item)
         return written if written.id == item.id else None
 
-    def _save(self, stored: dict[str, Any] | None, seen: dict[int, datetime], now: datetime) -> None:
+    def _append_plan_item(self, pull: OpenPull, comment: IssueComment, now: datetime) -> Record | None:
+        """Write the PO's item for one Plan PR comment; None when it was already written."""
+        item = plan_reply_item(pull.number, comment, now)
+        written = self._records.append(inbox_log(PO), item)
+        return written if written.id == item.id else None
+
+    def _save(
+        self,
+        stored: dict[str, Any] | None,
+        seen: dict[int, datetime],
+        plans: dict[int, datetime],
+        now: datetime,
+    ) -> None:
         """Replace the cursor when it moved; a new version every loop would fill `.factory/archive/`."""
-        document = watch_document(seen, issues_since(stored, now), now)
+        document = watch_document(seen, plans, issues_since(stored, now), now)
         if stored is not None and _without_updated_at(stored) == _without_updated_at(document):
             return
         self._snapshots.replace(WATCH, document)

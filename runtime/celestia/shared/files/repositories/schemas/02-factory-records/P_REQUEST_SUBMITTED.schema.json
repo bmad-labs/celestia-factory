@@ -49,7 +49,7 @@
     },
     "work_unit": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/workUnit",
-      "description": "lab-create: the unit the Lab serves"
+      "description": "lab-create: the unit the Lab serves; plan merge: the unit the Plan PR adds"
     },
     "board_status": {
       "type": "string",
@@ -92,16 +92,28 @@
       "if": {
         "properties": {
           "action": {
-            "enum": [
-              "merge",
-              "grade"
-            ]
+            "const": "grade"
           }
         }
       },
       "then": {
         "required": [
           "story_id",
+          "pr",
+          "sha"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "merge"
+          }
+        }
+      },
+      "then": {
+        "required": [
           "pr",
           "sha"
         ]

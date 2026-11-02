@@ -20,7 +20,7 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.rules.inbox import inbox_log
-from celestia.shared.domain.types.github_objects import IssueComment
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -242,6 +242,7 @@ def test_should_write_no_snapshot_when_the_cursor_did_not_move(tmp_path):
             "issues_since": "2026-11-02T08:00:00Z",
             "escalations": [{"issue": ISSUE, "seen_until": "2026-11-02T08:30:00Z"}],
             "silver_prs": [],
+            "plan_prs": [],
             "updated_at": "2026-11-02T08:30:00Z",
         }
     )
@@ -297,3 +298,147 @@ def _answer(records) -> None:
 
 def _opened_id(records) -> str:
     return next(record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.opened").id
+
+
+PLAN_PR = 51
+PLAN_COMMENT = 2002
+
+
+def _plan_comment(number: int = PLAN_COMMENT, author: str = "octocat", created_at: datetime = ANSWER):
+    return IssueComment(
+        number, author, created_at, f"https://github.com/acme/shop/pull/{PLAN_PR}#issuecomment-{number}"
+    )
+
+
+def test_should_write_one_user_reply_item_for_the_po_when_the_user_comments_on_a_waiting_plan_pr(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    github = FakeGitHub(pulls=(OpenPull(PLAN_PR, "plan/epic-3"),), comments={PLAN_PR: (_plan_comment(),)})
+    woken = []
+    target = _target(records, github, woken=woken)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log("po"))
+    assert [item.fields for item in items] == [
+        {
+            "to": "po",
+            "item": "user-reply",
+            "ref": _plan_comment().url,
+            "summary": "The User replied on Plan PR #51. Read the comment, then record the decision.",
+        }
+    ]
+    assert result.to_data() == {"recorded": 1, "kind": "user-reply", "ids": [items[0].id]}
+    assert woken == [(WakeAgentCommand("po", "user-reply"), 1)]
+
+
+def test_should_move_the_plan_cursor_when_the_user_comments(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    github = FakeGitHub(pulls=(OpenPull(PLAN_PR, "plan/epic-3"),), comments={PLAN_PR: (_plan_comment(),)})
+    target = _target(records, github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert snapshots.document["plan_prs"] == [{"pr": PLAN_PR, "seen_until": "2026-11-02T09:00:00Z"}]
+
+
+def test_should_write_no_second_plan_item_when_the_loop_runs_again(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    github = FakeGitHub(pulls=(OpenPull(PLAN_PR, "plan/epic-3"),), comments={PLAN_PR: (_plan_comment(),)})
+    target = _target(records, github, snapshots=snapshots)
+    target.execute(WatchGitHubRequest())
+    woken = []
+
+    # Act
+    _target(records, github, snapshots=snapshots, woken=woken).execute(WatchGitHubRequest())
+
+    # Assert
+    assert len(records.records(inbox_log("po"))) == 1
+    assert github.asked == [PLAN_PR, PLAN_PR]
+    assert woken == []
+
+
+def test_should_drop_a_merged_plan_pr_when_the_open_list_no_longer_has_it(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    first = FakeGitHub(pulls=(OpenPull(PLAN_PR, "plan/epic-3"),), comments={PLAN_PR: (_plan_comment(),)})
+    _target(records, first, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Act
+    _target(records, FakeGitHub(), snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert snapshots.document["plan_prs"] == []
+
+
+def test_should_keep_the_plan_cursor_when_the_open_list_fails(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots(
+        document={
+            "issues_since": "2026-11-02T08:00:00Z",
+            "escalations": [],
+            "silver_prs": [],
+            "plan_prs": [{"pr": PLAN_PR, "seen_until": "2026-11-02T08:30:00Z"}],
+            "updated_at": "2026-11-02T08:30:00Z",
+        }
+    )
+    broker = FakeGitHub(list_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "gh pr list timed out"))
+
+    # Act
+    act = lambda: _target(records, broker, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert snapshots.document["plan_prs"] == [{"pr": PLAN_PR, "seen_until": "2026-11-02T08:30:00Z"}]
+
+
+def test_should_report_no_plan_comment_when_another_account_wrote_it(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    github = FakeGitHub(
+        pulls=(OpenPull(PLAN_PR, "plan/epic-3"),),
+        comments={PLAN_PR: (_plan_comment(author="celestia-factory[bot]"),)},
+    )
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert records.records(inbox_log("po")) == []
+
+
+class RefusingPullComments(FakeGitHub):
+    """A PR whose comment read answers a cut call: `CF501`."""
+
+    def pull_comments(self, number: int):
+        raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "gh pr view timed out")
+
+
+def test_should_deliver_the_comment_when_the_first_sight_read_failed(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(records)
+    snapshots = FakeSnapshots()
+    pulls = (OpenPull(PLAN_PR, "plan/epic-3"),)
+    broker = RefusingPullComments(pulls=pulls)
+
+    # Act
+    _target(records, broker, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert snapshots.document["plan_prs"] == []
+    working = FakeGitHub(pulls=pulls, comments={PLAN_PR: (_plan_comment(),)})
+    _target(records, working, snapshots=snapshots).execute(WatchGitHubRequest())
+    assert len(records.records(inbox_log("po"))) == 1

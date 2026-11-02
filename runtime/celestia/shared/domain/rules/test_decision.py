@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.decision import (
     DECISION,
+    approves_plan,
     copy_text,
     decision_fields,
     same_decision,
@@ -108,3 +109,72 @@ def test_should_not_match_when_another_agent_or_other_words_came_with_the_same_i
 
     # Assert
     assert (other_agent, other_words) == (False, False)
+
+
+def _plan_record(subject="split", **changes):
+    fields = {
+        "subject": subject,
+        "question": "Approve the Epic 3 plan?",
+        "user_words": "yes",
+        "where": "https://github.com/acme/shop/pull/51",
+        "pr": 51,
+        "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        "work_unit": "epic-3",
+        "copy_url": COPY_URL,
+    }
+    fields.update(changes)
+    return Record.create("po", DECISION, "po:decision:plan-51", fields, NOW)
+
+
+def test_should_approve_the_plan_when_the_record_names_that_pr_sha_and_unit():
+    # Arrange
+    target = approves_plan
+    record = _plan_record()
+
+    # Act
+    result = target(record, 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3")
+
+    # Assert
+    assert result is True
+
+
+def test_should_approve_a_new_epic_when_the_subject_names_one():
+    # Arrange
+    target = approves_plan
+    record = _plan_record("new-epic")
+
+    # Act
+    result = target(record, 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3")
+
+    # Assert
+    assert result is True
+
+
+def test_should_not_approve_when_another_sha_pr_or_unit_is_named():
+    # Arrange
+    target = approves_plan
+    record = _plan_record()
+
+    # Act
+    answers = (
+        target(record, 51, "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "epic-3"),
+        target(record, 52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3"),
+        target(record, 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-4"),
+    )
+
+    # Assert
+    assert answers == (False, False, False)
+
+
+def test_should_not_approve_a_merge_when_the_subject_is_not_a_plan_answer():
+    # Arrange
+    target = approves_plan
+    records = (_plan_record("silver-pr"), _plan_record("escalation"), _plan_record(None))
+
+    # Act
+    answers = tuple(
+        target(record, 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3") for record in records
+    )
+
+    # Assert
+    assert answers == (False, False, False)

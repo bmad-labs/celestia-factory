@@ -170,6 +170,17 @@ class GitCliApi:
                 ErrorCode.PUSH_REJECTED, f"rebase onto {onto} stopped: {completed.stderr.strip()}"
             )
 
+    def merge_base(self, path: Path, base: str, head: str) -> str | None:
+        completed = self._call(path, ["merge-base", base, head])
+        found = completed.stdout.strip()
+        return found if completed.returncode == 0 and found else None
+
+    def changed_paths(self, path: Path, base: str, head: str) -> tuple[str, ...]:
+        return tuple(self._local(path, ["diff", "--name-only", f"{base}...{head}"]).splitlines())
+
+    def diff(self, path: Path, base: str, head: str) -> str:
+        return self._local(path, ["diff", "-U0", base, head], strip=False)
+
     def _local(
         self,
         path: Path | None,

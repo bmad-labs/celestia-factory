@@ -229,7 +229,11 @@ def test_should_write_a_lesson_whose_merged_pull_request_passed_every_check_when
 ):
     # Arrange
     github = FakeGitHub(
-        pulls={42: PullRequestState(42, PR_URL, "abc123", "MERGED", "2026-11-02T08:00:00Z")},
+        pulls={
+            42: PullRequestState(
+                42, PR_URL, "abc123", "story/1-2-login", "staging", "MERGED", "2026-11-02T08:00:00Z"
+            )
+        },
         checks={"abc123": (CheckRun("factory-quality", "completed", "success"),)},
     )
     target, _ = _target(tmp_path, github)
@@ -245,7 +249,11 @@ def test_should_write_a_lesson_whose_merged_pull_request_passed_every_check_when
 def test_should_refuse_a_lesson_whose_pull_request_failed_a_check_when_it_names_one(tmp_path):
     # Arrange
     github = FakeGitHub(
-        pulls={42: PullRequestState(42, PR_URL, "abc123", "MERGED", "2026-11-02T08:00:00Z")},
+        pulls={
+            42: PullRequestState(
+                42, PR_URL, "abc123", "story/1-2-login", "staging", "MERGED", "2026-11-02T08:00:00Z"
+            )
+        },
         checks={"abc123": (CheckRun("factory-quality", "completed", "failure"),)},
     )
     target, _ = _target(tmp_path, github)
