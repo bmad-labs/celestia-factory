@@ -2,7 +2,7 @@
 title: 'Story 3.7 — Blueprint Change PRs from the PO and Architect Agents'
 type: 'feature'
 created: '2026-11-03'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -100,6 +100,40 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+Three review rounds, three fresh reviewers each, one lens per reviewer (Blind Hunter, Edge Cases Hunter,
+Verification Gap Finder). The verifier re-ran the gates and falsified every fix after each round.
+
+| Round | Finding | Lens | Severity | Decision | Fix |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The planned hook change was a no-op: `epics.md` and every Ticket Tree file stayed writable on `blueprint/*`, because the row was read only for `PROTECTED` paths | Blind | High | Fixed | `TICKET_TREE` refused on a `blueprint/*` branch |
+| 1 | The "send one sync" test could not fail: it asserted only the stored head | Verifier | Low | Fixed | Test asserts `synced == [SyncStagingCommand()]` |
+| 1 | No test for a non-`CF609` sync failure propagating after the store | Verifier | Low | Fixed | `test_should_raise_a_sync_failure_other_than_cf609_out_of_the_loop` |
+| 2 | A non-`CF609` sync failure advanced the cursor with no health problem, so `staging` stayed behind invisibly | Blind, Edge, Gap | High | Fixed by visibility, not by holding the head: AD-7:260 keeps "one head, one sync" | `sync:main-staging` opened for every sync failure |
+| 2 | The `notice` id named only the head while its summary named both, so a second write of the same head with a different `previous` raised `CF104` after the push | Blind, Edge | Medium | Fixed | Id and summary both carry `previous` |
+| 2 | The notice could name a head the merge did not include | Blind | Medium | Fixed | `_merge_and_push` returns the merged head |
+| 2 | A truncated or non-object `github-watch.json` locked the loop out permanently | Edge | Medium | Fixed | `watch_snapshot` reads a bad file as no cursor |
+| 2 | `Blueprint/scope` (wrong case), `README.md` and `runtime/*` escaped the Blueprint row | Edge | Medium | Fixed | Case-folded branch; the row decides every path on `blueprint/*` |
+| 2 | A subdirectory `cwd` lost the branch, so no branch rule applied | Blind | Medium | Fixed for the branch; containment stays deferred (see `deferred-work.md`) | `worktree_branch._root` walks to the worktree |
+| 2 | `_save` in `finally` could replace the sync error | Blind | Low | Fixed | The save logs an `OSError` instead of raising |
+| 3 | `bmad-correct-course` writes its proposal under the Blueprint root, which the new rule refused: the AC's own workflow broke | Blind | High | Fixed | `CHANGE_PROPOSAL` allowed on a Blueprint branch for PO and Architect |
+| 3 | A refused sync that later healed never woke the PO: the cursor already held the head | Blind, Edge | High | Fixed | A healed problem notifies, with the "now agree" summary |
+| 3 | Clone and fetch failures never opened the health problem | Blind | Medium | Fixed | `try` covers clone, fetch and merge |
+| 3 | The PO could write `holdouts/` on `story/*` and `plan/*` | Edge, UAT | Medium | Fixed | `PO_SCOPE` split; holdouts only on `blueprint/*` |
+| 3 | The `notice` never met the real record store or its schema; the health file was only a fake | Gap | Medium | Fixed | Real-store tests for the notice, the health file and the double sync |
+| 3 | `tests/uat/run/**` was inside the ruff scope and a run folder held a 909-file worktree clone | Gap | Low | Fixed | `extend-exclude`; `.gitignore` keeps the clone out |
+| 3 | An all-zero `main_sha` read as a real cursor | Edge | Low | Fixed | All-zero reads as no cursor |
+
+Accepted with a reason:
+
+- **No PO wake on a refused merge.** `modules.md:165` gives the refusal a health problem, and the plan must
+  follow what `staging` holds. The wake arrives on the healed clean sync.
+- **Containment still uses the hook's `cwd`.** Fixing it needs the registry's worktree path, or a nested
+  `.git` becomes a branch selector. Registered in `deferred-work.md`.
+- **The PO's ordinary row still holds the Blueprint globs.** `plan_pr_only` refuses the merge (`CF412`);
+  tightening the hook belongs with the unbuilt Protected-path-to-Bronze rule (AD-9:306).
+- **AC 1177 and AC 1182-1183 are skill text only.** The runtime half belongs to Story 4.9 (park and pull)
+  and the live turn to TC-3.7-04.
 
 ## Design Notes
 

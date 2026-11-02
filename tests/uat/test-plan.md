@@ -291,10 +291,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-3.4-01 | The start records the readiness grade of `staging` | Critical | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-01-start-records-the-readiness-grade.md` |
 | TC-3.4-02 | The PO skill plans setup Stories first | High | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-02-po-skill-plans-setup-stories-first.md` |
 | TC-3.4-03 | A setup PR targets `main` and needs its Story id | Critical | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-03-a-setup-pr-targets-main.md` |
-| TC-3.5-01 | `pr open` writes the read-back into a Plan PR that carries Ticket Tree files only | Critical | NOT RUN | `TC-3.5-01-the-read-back-opens-the-plan-pr.md` |
-| TC-3.5-02 | A User comment on a waiting Plan PR becomes one `user-reply` item for the PO | Critical | NOT RUN | `TC-3.5-02-a-comment-on-the-plan-pr-reaches-the-po.md` |
-| TC-3.5-03 | The Decision Record lets the runner stamp `approved_by` and squash-merge the plan | Critical | NOT RUN | `TC-3.5-03-the-user-approval-merges-the-plan.md` |
-| TC-3.5-04 | A Plan merge refuses `CF401`, `CF412` or `CF402` and merges nothing | Critical | NOT RUN | `TC-3.5-04-a-plan-merge-refuses-without-a-record-or-with-code.md` |
+| TC-3.5-01 | `pr open` writes the read-back into a Plan PR that carries Ticket Tree files only | Critical | PASS 2026-11-02 (VM, run `tests/uat/run/2026-11-02-09/`) | `TC-3.5-01-the-read-back-opens-the-plan-pr.md` |
+| TC-3.5-02 | A User comment on a waiting Plan PR becomes one `user-reply` item for the PO | Critical | PASS 2026-11-02 (VM, run `2026-11-02-09/`); the PO wake itself was not asserted, see its summary 5.2 | `TC-3.5-02-a-comment-on-the-plan-pr-reaches-the-po.md` |
+| TC-3.5-03 | The Decision Record lets the runner stamp `approved_by` and squash-merge the plan | Critical | PASS 2026-11-02 (VM, run `2026-11-02-09/`) | `TC-3.5-03-the-user-approval-merges-the-plan.md` |
+| TC-3.5-04 | A Plan merge refuses `CF401`, `CF412` or `CF402` and merges nothing | Critical | PASS 2026-11-02 (VM, run `2026-11-02-09/`); the rebase sub-case is NOT RUN | `TC-3.5-04-a-plan-merge-refuses-without-a-record-or-with-code.md` |
 | TC-3.6-01 | The plan reaches the Progress Board on the loop tick after a Plan PR merge, and a second sync adds nothing | Critical | PASS 2026-11-02 (VM, run `tests/uat/run/2026-11-02-11/`) | `TC-3.6-01-the-plan-reaches-the-board.md` |
 | TC-3.6-02 | A board the App is refused falls back to the board PAT, else the loop tick records `board:sync` | Critical | PASS 2026-11-02 (VM, run `tests/uat/run/2026-11-02-11/`) | `TC-3.6-02-board-falls-back-to-the-pat.md` |
 | TC-3.7-01 | A Blueprint Change PR from the PO touches only the Blueprint | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-06/`) | `TC-3.7-01-a-blueprint-pr-from-the-po-touches-only-the-blueprint.md` |

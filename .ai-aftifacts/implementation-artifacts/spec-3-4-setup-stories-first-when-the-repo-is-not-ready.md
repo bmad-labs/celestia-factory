@@ -2,7 +2,7 @@
 title: 'Story 3.4 — Setup Stories first when the repo is not ready'
 type: 'feature'
 created: '2026-11-02'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

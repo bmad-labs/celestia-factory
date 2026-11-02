@@ -2,7 +2,7 @@
 title: 'Story 3.8: Clear the deferred items Epic 3 can prove'
 type: 'feature'
 created: '2026-11-02'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'c516f8a'
 route: 'dispatch'
 review_loop_iteration: 0

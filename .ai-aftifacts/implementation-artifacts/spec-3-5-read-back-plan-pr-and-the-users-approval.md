@@ -2,7 +2,7 @@
 title: 'Story 3.5 — Read-back, Plan PR and the User''s approval'
 type: 'feature'
 created: '2026-11-02'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
