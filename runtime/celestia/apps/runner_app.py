@@ -415,6 +415,7 @@ def build_runner(
         pause,
         resume,
         runtime,
+        bus,
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -615,6 +616,7 @@ def _command_handlers(
     pause: PauseFactoryUseCase,
     resume: ResumeFactoryUseCase,
     runtime: FileRuntimeRepository,
+    bus: CommandBus,
 ) -> list[
     SyncStagingHandler
     | GradeReadinessHandler
@@ -627,7 +629,16 @@ def _command_handlers(
 ]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     built = {
-        SyncStagingHandler: SyncStagingHandler(outside.git, app_token, repo.url, home.gate),
+        SyncStagingHandler: SyncStagingHandler(
+            outside.git,
+            app_token,
+            repo.url,
+            home.gate,
+            records,
+            snapshots,
+            health,
+            bus,
+        ),
         GradeReadinessHandler: GradeReadinessHandler(
             GradeReadinessUseCase(records, FileBlueprintRepository(), outside.git, home.gate / MERGE_WORKTREE)
         ),

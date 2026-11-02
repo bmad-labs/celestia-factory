@@ -4,6 +4,8 @@ testpaths = ["runtime", "tests"]
 
 [tool.ruff]
 include = ["runtime/**/*.py", "tests/**/*.py", "tools/**/*.py"]
+# UAT run folders hold a real worktree clone next to the evidence; the harness is checked by the run.
+extend-exclude = ["tests/uat/run"]
 line-length = 110
 target-version = "py314"
 

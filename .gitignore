@@ -15,3 +15,6 @@ _input/videos/**/*.mp4
 _input/videos/**/*.webm
 _input/videos/**/*.mkv
 _input/videos/**/*.m4a
+
+# UAT run worktrees: real clones kept beside the evidence, never committed
+tests/uat/run/**/work-*/

@@ -1,0 +1,253 @@
+"""A stand-in `gh` for the Story 3.6 UAT: a tiny GitHub with a Projects v2 board.
+
+Every call appends one JSON line to `$UAT_GH_LOG` (argv, stdin, `GH_TOKEN`, `GH_CONFIG_DIR`, and the
+time), so a case can prove what the runner sent. `$UAT_GH_STATE` holds the pull requests, issues and
+comments; `$UAT_BOARD_STATE` holds the project, its fields and its items, so a second call sees the
+field, the issue and the item the first one made. GitHub is never called, no real token is used.
+
+Adapted from tests/uat/run/2026-11-02-09/fake-gh.py (Story 3.5) with the five `project` calls Story 3.6
+adds. When `$UAT_BOARD_STATE` names `"app_can_write": false`, every `project` call is refused while
+`GH_TOKEN` is not `uat-board-pat`, with GitHub's own 403 message, as TC-3.6-02 asks.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import UTC, datetime
+
+STATE = os.environ["UAT_GH_STATE"]
+BOARD = os.environ["UAT_BOARD_STATE"]
+LOG = os.environ["UAT_GH_LOG"]
+REPO = "acme/uat37"
+BOARD_PAT = "uat-board-pat"
+REFUSAL = "HTTP 403: Resource not accessible by integration"
+
+
+def load(path: str) -> dict:
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def save(path: str, document: dict) -> None:
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(document, handle, indent=2)
+
+
+def flag(arguments: list[str], name: str) -> str:
+    return arguments[arguments.index(name) + 1]
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def main() -> int:
+    arguments = sys.argv[1:]
+    body = "" if sys.stdin.isatty() else sys.stdin.read()
+    state = load(STATE)
+    for key, value in (
+        ("prs", []),
+        ("issues", []),
+        ("comments", {}),
+        ("reviews", []),
+        ("labels", []),
+        ("pulls", []),
+        ("merges", []),
+        ("check_runs", []),
+    ):
+        state.setdefault(key, value)
+    with open(LOG, "a", encoding="utf-8") as handle:
+        handle.write(
+            json.dumps(
+                {
+                    "argv": arguments,
+                    "stdin": body,
+                    "token": os.environ.get("GH_TOKEN"),
+                    "config_dir": os.environ.get("GH_CONFIG_DIR"),
+                    "time": time.time(),
+                }
+            )
+            + "\n"
+        )
+
+    failures = state.get("failures", [])
+    if failures:
+        failure = failures[0]
+        if failure.get("match", []) == arguments[: len(failure.get("match", []))]:
+            failures.pop(0)
+            state["failures"] = failures
+            save(STATE, state)
+            if failure.get("sleep"):
+                time.sleep(failure["sleep"])
+            sys.stderr.write(failure.get("message", "HTTP 500: fake failure") + "\n")
+            return failure.get("status", 1)
+
+    board = load(BOARD)
+    if (
+        arguments[0] == "project"
+        and not board.get("app_can_write", True)
+        and os.environ.get("GH_TOKEN") != BOARD_PAT
+    ):
+        sys.stderr.write(REFUSAL + "\n")
+        return 1
+
+    answer = _answer(state, board, arguments, body)
+    save(STATE, state)
+    save(BOARD, board)
+    if answer is not None:
+        print(answer)
+    return 0
+
+
+def _pull_view(state: dict, number: int) -> dict:
+    """The PR the merge reads, with every field `read_pr` and `pull_comments` ask for."""
+    answer = dict(state.get("pr") or {})
+    if not answer or int(answer.get("number", -1)) != int(number):
+        answer = next((dict(pr) for pr in state["prs"] if int(pr["number"]) == int(number)), {})
+    answer.setdefault("number", int(number))
+    answer.setdefault("url", f"https://github.com/{REPO}/pull/{number}")
+    answer.setdefault("headRefOid", state.get("head_sha", ""))
+    answer.setdefault("headRefName", "plan/epic-3")
+    answer.setdefault("baseRefName", "staging")
+    answer.setdefault("state", "OPEN")
+    answer.setdefault("mergedAt", None)
+    answer["comments"] = state["comments"].get(str(number), [])
+    return answer
+
+
+def _project(number: int, board: dict) -> dict:
+    project = board["project"]
+    return {
+        "id": project["id"],
+        "number": int(project.get("number", number)),
+        "title": project.get("title", "the board"),
+        "url": f"https://github.com/orgs/octocat/projects/{number}",
+    }
+
+
+def _board_answer(board: dict, arguments: list[str], body: str) -> str | None:
+    rest = arguments[1:]
+    if rest[0] == "view":
+        return json.dumps(_project(int(rest[1]), board))
+    if rest[0] == "field-list":
+        return json.dumps({"fields": board["fields"]})
+    if rest[0] == "field-create":
+        name, data_type = flag(rest, "--name"), flag(rest, "--data-type")
+        identifier = f"FIELD_{name.upper().replace(' ', '_')}"
+        board["fields"].append({"id": identifier, "name": name, "type": data_type, "options": []})
+        return json.dumps({"id": identifier})
+    if rest[0] == "item-add":
+        url = flag(rest, "--url")
+        identifier = f"ITEM_{len(board['items']) + 1}"
+        board["items"].append({"id": identifier, "url": url, "fields": {}})
+        return json.dumps({"id": identifier})
+    if rest[0] == "item-edit":
+        item = next(entry for entry in board["items"] if entry["id"] == flag(rest, "--id"))
+        field_id = flag(rest, "--field-id")
+        if "--number" in rest:
+            item["fields"][field_id] = int(flag(rest, "--number"))
+        else:
+            item["fields"][field_id] = flag(rest, "--text")
+        return None
+    sys.stderr.write(f"fake gh: unsupported project command {arguments}\n")
+    return None
+
+
+def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | None:
+    command, rest = arguments[0], arguments[1:]
+    if command == "project":
+        return _board_answer(board, arguments, body)
+    if command == "label":
+        state["labels"].append(rest[0])
+        return None
+    if command == "pr" and rest[0] == "list":
+        if "--head" in rest:
+            head = flag(rest, "--head")
+            return json.dumps([pr for pr in state["prs"] if pr["head"] == head])
+        return json.dumps(state["pulls"])
+    if command == "pr" and rest[0] == "create":
+        number = state.get("next_pr", 42)
+        state["next_pr"] = number + 1
+        state["prs"].append(
+            {
+                "number": number,
+                "url": f"https://github.com/{REPO}/pull/{number}",
+                "head": flag(rest, "--head"),
+                "base": flag(rest, "--base"),
+                "title": flag(rest, "--title"),
+                "body": body,
+            }
+        )
+        return f"https://github.com/{REPO}/pull/{number}"
+    if command == "pr" and rest[0] == "view":
+        return json.dumps(_pull_view(state, int(rest[1])))
+    if command == "pr" and rest[0] == "merge":
+        state["merges"].append({"number": int(rest[1]), "argv": rest})
+        answer = _pull_view(state, int(rest[1]))
+        if "--match-head-commit" in rest:
+            answer["headRefOid"] = flag(rest, "--match-head-commit")
+        head = answer["headRefOid"]
+        subprocess.run(
+            ["git", "--git-dir", os.environ["UAT_ORIGIN"], "update-ref", "refs/heads/staging", head],
+            check=True,
+            capture_output=True,
+        )
+        answer["state"] = "MERGED"
+        answer["mergedAt"] = now()
+        state["pr"] = {key: value for key, value in answer.items() if key != "comments"}
+        state["pulls"] = [pull for pull in state["pulls"] if int(pull["number"]) != int(rest[1])]
+        return None
+    if command == "issue" and rest[0] == "list":
+        return json.dumps(
+            [
+                {"number": issue["number"], "url": issue["url"], "body": issue.get("body", "")}
+                for issue in state["issues"]
+            ]
+        )
+    if command == "issue" and rest[0] == "create":
+        number = state.get("next_issue", 60)
+        state["next_issue"] = number + 1
+        url = f"https://github.com/{REPO}/issues/{number}"
+        state["issues"].append(
+            {
+                "number": number,
+                "url": url,
+                "title": flag(rest, "--title"),
+                "body": body,
+                "labels": [rest[i + 1] for i, value in enumerate(rest) if value == "--label"],
+            }
+        )
+        return url
+    if command == "issue" and rest[0] == "view":
+        return json.dumps({"comments": state["comments"].get(str(rest[1]), [])})
+    if command == "issue" and rest[0] == "comment":
+        comment_id = state.get("next_comment", 3001)
+        state["next_comment"] = comment_id + 1
+        url = f"https://github.com/{REPO}/pull/{rest[1]}#issuecomment-{comment_id}"
+        state["comments"].setdefault(str(rest[1]), []).append(
+            {
+                "id": comment_id,
+                "url": url,
+                "body": body,
+                "author": {"login": "celestia-factory[bot]"},
+                "createdAt": now(),
+            }
+        )
+        return url
+    if command == "api" and rest[0] == f"repos/{REPO}/commits/main":
+        return json.dumps({"sha": state.get("main_sha", "0" * 40)})
+    if command == "api" and rest[0].endswith("/check-runs") and "--method" in rest:
+        state["check_runs"].append(json.loads(body) if body.strip() else {})
+        return json.dumps({"id": len(state["check_runs"])})
+    if command == "api" and rest[0].endswith("/check-runs"):
+        return json.dumps({"check_runs": []})
+    if command == "api" and rest[0].endswith("/comments"):
+        return json.dumps(state["reviews"])
+    sys.stderr.write(f"fake gh: unsupported command {arguments}\n")
+    return None
+
+
+if __name__ == "__main__":
+    sys.exit(main())

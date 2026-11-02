@@ -20,7 +20,7 @@ IN_WORKTREE = WORKTREE / "epics.md"
         (Role.PO, ".ai-aftifacts/implementation-artifacts/epic-2-context.md", True),
         (Role.PO, ".ai-aftifacts/planning-artifacts/intent/i.md", True),
         (Role.PO, ".ai-aftifacts/planning-artifacts/prds/prd.md", True),
-        (Role.PO, ".ai-aftifacts/planning-artifacts/holdouts/HS-7.md", True),
+        (Role.PO, ".ai-aftifacts/planning-artifacts/holdouts/HS-7.md", False),
         (Role.PO, ".ai-aftifacts/planning-artifacts/architecture/a.md", False),
         (Role.PO, ".github/workflows/ci.yml", False),
         (Role.ARCHITECT, ".ai-aftifacts/planning-artifacts/architecture/a.md", True),
@@ -210,3 +210,181 @@ def test_should_select_the_ad23_row_by_branch_when_the_hook_checks_a_write(role,
 
     # Assert
     assert result is expected
+
+
+@pytest.mark.parametrize(
+    ("role", "path", "expected"),
+    [
+        (Role.PO, ".ai-aftifacts/planning-artifacts/intent/i.md", True),
+        (Role.PO, ".ai-aftifacts/planning-artifacts/prds/prd.md", True),
+        (Role.PO, ".ai-aftifacts/planning-artifacts/holdouts/HS-7.md", True),
+        (Role.PO, ".ai-aftifacts/planning-artifacts/architecture/a.md", False),
+        (Role.PO, ".ai-aftifacts/planning-artifacts/design/d.md", False),
+        (Role.ARCHITECT, ".ai-aftifacts/planning-artifacts/architecture/a.md", True),
+        (Role.ARCHITECT, ".ai-aftifacts/planning-artifacts/design/d.md", True),
+        (Role.ARCHITECT, ".ai-aftifacts/planning-artifacts/intent/i.md", False),
+        (Role.ARCHITECT, ".ai-aftifacts/planning-artifacts/holdouts/HS-7.md", False),
+        (Role.DEV, ".ai-aftifacts/planning-artifacts/intent/i.md", False),
+    ],
+)
+def test_should_apply_the_blueprint_change_row_when_the_branch_is_a_blueprint_branch(role, path, expected):
+    # Arrange
+    worktree = WORKTREE
+    branch = "blueprint/scope" if role is Role.PO else "blueprint/design"
+
+    # Act
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch)
+
+    # Assert
+    assert result is expected
+
+
+def test_should_keep_the_role_row_when_the_branch_is_not_a_blueprint_branch():
+    # Arrange
+    worktree = WORKTREE
+
+    # Act
+    result = may_write(
+        Role.PO,
+        worktree,
+        worktree / ".ai-aftifacts/planning-artifacts/architecture/a.md",
+        PRIORITIES,
+        WIKI,
+        "plan/epic-3",
+    )
+
+    # Assert
+    assert result is False
+
+
+TICKET_TREE_PATHS = (
+    "epics.md",
+    ".ai-aftifacts/planning-artifacts/epics.md",
+    ".ai-aftifacts/implementation-artifacts/factory-plan.yaml",
+    ".ai-aftifacts/implementation-artifacts/sprint-status.yaml",
+    ".ai-aftifacts/specs/spec-x/SPEC.md",
+    ".ai-aftifacts/implementation-artifacts/epic-1-context.md",
+)
+
+
+@pytest.mark.parametrize("role", [Role.PO, Role.ARCHITECT])
+@pytest.mark.parametrize("path", TICKET_TREE_PATHS)
+def test_should_refuse_every_ticket_tree_path_when_the_branch_is_a_blueprint_branch(role, path):
+    # Arrange
+    worktree = WORKTREE
+    branch = "blueprint/scope" if role is Role.PO else "blueprint/design"
+
+    # Act
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch)
+
+    # Assert
+    assert result is False
+
+
+@pytest.mark.parametrize("path", TICKET_TREE_PATHS)
+def test_should_allow_the_ticket_tree_paths_when_the_branch_is_a_plan_branch(path):
+    # Arrange
+    worktree = WORKTREE
+
+    # Act
+    result = may_write(Role.PO, worktree, worktree / path, PRIORITIES, WIKI, "plan/epic-3")
+
+    # Assert
+    assert result is True
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "epics.md",
+        "README.md",
+        "runtime/celestia/x.py",
+        ".ai-aftifacts/implementation-artifacts/sprint-change-proposal-2026-11-03-x.md",
+    ],
+)
+def test_should_refuse_every_path_outside_the_blueprint_globs_when_the_branch_is_a_blueprint_branch(path):
+    # Arrange
+    worktree = WORKTREE
+
+    # Act
+    result = may_write(Role.PO, worktree, worktree / path, PRIORITIES, WIKI, "Blueprint/scope")
+
+    # Assert
+    assert result is False
+
+
+def test_should_allow_the_blueprint_glob_when_the_branch_carries_another_case():
+    # Arrange
+    worktree = WORKTREE
+    path = worktree / ".ai-aftifacts/planning-artifacts/prds/prd.md"
+
+    # Act
+    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, "Blueprint/scope")
+
+    # Assert
+    assert result is True
+
+
+CHANGE_PROPOSAL = ".ai-aftifacts/planning-artifacts/sprint-change-proposal-2026-11-03-x.md"
+
+
+@pytest.mark.parametrize("role", [Role.PO, Role.ARCHITECT])
+def test_should_allow_the_change_proposal_at_the_blueprint_root_when_the_branch_is_a_blueprint_branch(role):
+    # Arrange
+    worktree = WORKTREE
+    branch = "blueprint/scope" if role is Role.PO else "blueprint/design"
+
+    # Act
+    result = may_write(role, worktree, worktree / CHANGE_PROPOSAL, PRIORITIES, WIKI, branch)
+
+    # Assert
+    assert result is True
+
+
+def test_should_refuse_the_change_proposal_under_implementation_artifacts_on_a_blueprint_branch():
+    # Arrange
+    worktree = WORKTREE
+    path = worktree / ".ai-aftifacts/implementation-artifacts/sprint-change-proposal-2026-11-03-x.md"
+
+    # Act
+    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, "blueprint/scope")
+
+    # Assert
+    assert result is False
+
+
+@pytest.mark.parametrize("branch", ["story/1-1-login", "plan/epic-3"])
+def test_should_refuse_a_holdout_draft_when_the_branch_is_not_a_blueprint_branch(branch):
+    # Arrange
+    worktree = WORKTREE
+    path = worktree / ".ai-aftifacts/planning-artifacts/holdouts/HS-7.md"
+
+    # Act
+    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, branch)
+
+    # Assert
+    assert result is False
+
+
+def test_should_allow_a_prd_when_the_branch_is_a_plan_branch():
+    # Arrange
+    worktree = WORKTREE
+    path = worktree / ".ai-aftifacts/planning-artifacts/prds/prd.md"
+
+    # Act
+    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, "plan/epic-3")
+
+    # Assert
+    assert result is True
+
+
+def test_should_allow_a_story_its_own_spec_when_the_branch_is_a_story_branch():
+    # Arrange
+    worktree = WORKTREE
+    path = worktree / ".ai-aftifacts/implementation-artifacts/spec-1-1-login.md"
+
+    # Act
+    result = may_write(Role.DEV, worktree, path, PRIORITIES, WIKI, "story/1-1-login")
+
+    # Assert
+    assert result is True

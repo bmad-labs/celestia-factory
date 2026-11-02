@@ -171,7 +171,7 @@ def test_should_use_the_same_request_id_when_the_same_sha_is_graded_at_start_twi
     # Assert
     assert [record.request_id for record in records.paths[READINESS_LOG]] == [
         f"runner:readiness:start:{STAGING_SHA[:12]}"
-    ] * 2
+    ]
 
 
 def test_should_refuse_cf604_and_write_nothing_when_staging_has_no_commit(tmp_path):

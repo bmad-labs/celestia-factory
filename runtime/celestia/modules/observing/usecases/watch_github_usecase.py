@@ -3,6 +3,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
+from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.observing.models.presenters.observe_presenter import ObservePresenter
 from celestia.modules.observing.models.requests.watch_github_request import WatchGitHubRequest
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
@@ -22,14 +23,17 @@ from celestia.shared.domain.rules.github_watch import (
     issues_since,
     last_seen,
     main_cursor,
+    main_moved,
     new_comments,
     plan_cursor,
     plan_reply_item,
     reply_item,
     watch_document,
+    watch_snapshot,
 )
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
+from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 logger = logging.getLogger(__name__)
@@ -42,6 +46,9 @@ class WatchGitHubUseCase:
     moves after the items are written: a loop that dies between its read and its write re-reads the same
     comments, and each item's request id returns the item it already wrote, so nothing is reported twice
     and nothing is skipped.
+
+    The `main` head moves the same way: a head other than `main_sha` sends one `SyncStagingCommand`, and
+    the head is stored in the same step, so a lost loop never sends the same head twice.
     """
 
     def __init__(
@@ -65,7 +72,7 @@ class WatchGitHubUseCase:
         login = self._login()
         if login is None:
             return ObservePresenter(USER_REPLY)
-        stored = self._snapshots.read(WATCH)
+        stored = watch_snapshot(self._snapshots)
         moved: dict[int, datetime] = {}
         plans: dict[int, datetime] = {}
         items: list[str] = []
@@ -76,9 +83,18 @@ class WatchGitHubUseCase:
         failure = failure or plan_failure
         if failure is not None and read + plan_read == 0:
             raise failure
-        self._save(stored, moved, plans, main, now)
         for opener in openers:
             self._wake(opener)
+        try:
+            if main_moved(stored, main):
+                self._sync_staging()
+        finally:
+            # The head is stored whatever the sync answered, so one head gets one sync (AD-7). A store
+            # that fails must not replace the error the sync raised.
+            try:
+                self._save(stored, moved, plans, main, now)
+            except OSError as error:
+                logger.warning("the watch cursor did not save: %r", error)
         return ObservePresenter(USER_REPLY, tuple(items))
 
     def _watch_escalations(
@@ -164,6 +180,15 @@ class WatchGitHubUseCase:
                 openers[PO] = None
             plan_moved[pull.number] = last_seen(fresh, since or now)
         return read, failure
+
+    def _sync_staging(self) -> None:
+        """Send the one sync this head gets; a `CF609` is the DM's health problem, never this loop's retry."""
+        try:
+            self._bus.execute(SyncStagingCommand())
+        except FactoryError as error:
+            if error.error_code is not ErrorCode.STAGING_CONFLICT:
+                raise
+            logger.warning("main does not merge into staging: %s", error.message)
 
     def _login(self) -> str | None:
         """The User's GitHub login; a config that does not load reports it and watches nothing."""

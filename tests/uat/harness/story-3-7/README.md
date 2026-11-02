@@ -1,0 +1,38 @@
+# Story 3.7 UAT harness
+
+The one harness `TC-3.7-02` uses. It lays out a scratch Factory home, a local bare `origin` with `staging`
+and `main`, the gate clone and its `merge/` worktree, a GitHub stand-in and a `claude` stand-in, then starts
+the runner and warms it up.
+
+A case uses it with three commands, from any folder, with `RUN_DIR` exported to that case's run folder:
+
+```bash
+export RUN_DIR="$PROJECT_ROOT/tests/uat/run/<date>-<nn>"
+"$PROJECT_ROOT/tests/uat/harness/story-3-7/start-harness.sh" fresh
+. "$PROJECT_ROOT/tests/uat/harness/story-3-7/env.sh"
+```
+
+`start-harness.sh fresh` rebuilds `/tmp/cfuat-37` and prints four facts a case checks:
+
+| Line | Meaning |
+| --- | --- |
+| `socket_exit=0` | the runner answers on `/tmp/cfuat-37/home/registry/runner.sock` |
+| `deployed_exit=0` | `registry/runtime.json` exists, so a session registered now carries the deployed SHA and is not a `runtime-update` restart |
+| `cursor_exit=0` | `github-watch.json` holds the head of `main`, so the first `loop` tick already ran |
+| `main=<sha>` | the head the cursor holds |
+
+`stop-harness.sh` stops the runner and removes `/tmp/cfuat-37`.
+
+Files:
+
+| File | What it is |
+| --- | --- |
+| `env.sh` | the paths and the stand-in settings, from `RUN_DIR` |
+| `setup.py` | the scratch home, the bare `origin`, the gate clone, the work clone, the board, and `gh-state.json` with `main_sha` seeded from `origin`'s `main` |
+| `fake-gh.py` | the stateful `gh` stand-in for `acme/uat37`; it logs every call and answers `api repos/acme/uat37/commits/main` from `main_sha` |
+| `write-session.py` | registers one shell as a session on the deployed SHA: `write-session.py <agent_id> <role> <display_name>` with `SESSION_PID` in the environment |
+| `claude-stand-in.py` | answers `--version` and `agents --json` from the scratch registry, so the tick keeps the sessions |
+| `start-harness.sh`, `stop-harness.sh` | the lifecycle above |
+
+No real GitHub, keychain, product repo or tmux server is touched. The App token is a stand-in in the scratch
+runtime copy (`uat-token-N`).

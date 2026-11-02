@@ -1,0 +1,126 @@
+### test -f /Users/admin/celestia-factory/runtime/celestia/apps/hook_app.py
+--- rc=0
+### ls /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence
+tc-3701-ar-architecture-input.json
+tc-3701-ar-architecture.err
+tc-3701-ar-architecture.exit
+tc-3701-ar-architecture.json
+tc-3701-ar-design-input.json
+tc-3701-ar-design.err
+tc-3701-ar-design.exit
+tc-3701-ar-design.json
+tc-3701-ar-epics-input.json
+tc-3701-ar-epics.err
+tc-3701-ar-epics.exit
+tc-3701-ar-epics.json
+tc-3701-ar-holdouts-input.json
+tc-3701-ar-holdouts.err
+tc-3701-ar-holdouts.exit
+tc-3701-ar-holdouts.json
+tc-3701-ar-intent-input.json
+tc-3701-ar-intent.err
+tc-3701-ar-intent.exit
+tc-3701-ar-intent.json
+tc-3701-ar-plan-yaml-input.json
+tc-3701-ar-plan-yaml.err
+tc-3701-ar-plan-yaml.exit
+tc-3701-ar-plan-yaml.json
+tc-3701-ar-prds-input.json
+tc-3701-ar-prds.err
+tc-3701-ar-prds.exit
+tc-3701-ar-prds.json
+tc-3701-ar-spec-input.json
+tc-3701-ar-spec.err
+tc-3701-ar-spec.exit
+tc-3701-ar-spec.json
+tc-3701-ar-sprint-input.json
+tc-3701-ar-sprint.err
+tc-3701-ar-sprint.exit
+tc-3701-ar-sprint.json
+tc-3701-branches.txt
+tc-3701-checks.txt
+tc-3701-dev-spec-input.json
+tc-3701-dev-spec.err
+tc-3701-dev-spec.exit
+tc-3701-dev-spec.json
+tc-3701-plan-epics-input.json
+tc-3701-plan-epics.err
+tc-3701-plan-epics.exit
+tc-3701-plan-epics.json
+tc-3701-plan-spec-input.json
+tc-3701-plan-spec.err
+tc-3701-plan-spec.exit
+tc-3701-plan-spec.json
+tc-3701-plan-yaml-input.json
+tc-3701-plan-yaml.err
+tc-3701-plan-yaml.exit
+tc-3701-plan-yaml.json
+tc-3701-po-architecture-input.json
+tc-3701-po-architecture.err
+tc-3701-po-architecture.exit
+tc-3701-po-architecture.json
+tc-3701-po-design-input.json
+tc-3701-po-design.err
+tc-3701-po-design.exit
+tc-3701-po-design.json
+tc-3701-po-epics-input.json
+tc-3701-po-epics.err
+tc-3701-po-epics.exit
+tc-3701-po-epics.json
+tc-3701-po-holdouts-input.json
+tc-3701-po-holdouts.err
+tc-3701-po-holdouts.exit
+tc-3701-po-holdouts.json
+tc-3701-po-intent-input.json
+tc-3701-po-intent.err
+tc-3701-po-intent.exit
+tc-3701-po-intent.json
+tc-3701-po-plan-yaml-input.json
+tc-3701-po-plan-yaml.err
+tc-3701-po-plan-yaml.exit
+tc-3701-po-plan-yaml.json
+tc-3701-po-prds-input.json
+tc-3701-po-prds.err
+tc-3701-po-prds.exit
+tc-3701-po-prds.json
+tc-3701-po-spec-input.json
+tc-3701-po-spec.err
+tc-3701-po-spec.exit
+tc-3701-po-spec.json
+tc-3701-po-sprint-input.json
+tc-3701-po-sprint.err
+tc-3701-po-sprint.exit
+tc-3701-po-sprint.json
+tc-3701-spool.jsonl
+tc-3703-checks.txt
+--- rc=0
+### grep -rn CF203 /Users/admin/celestia-factory/runtime/celestia --include=*.py
+/Users/admin/celestia-factory/runtime/celestia/utils/error_codes.py:51:        "CF203",
+--- rc=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence/tc-3703-write.exit
+exit=0
+alert-spool=1
+--- rc=0
+### wc -c /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence/tc-3703-write.json
+       0 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence/tc-3703-write.json
+--- rc=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence/tc-3703-branch.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence/tc-3703-before.txt
+blueprint/scope
+draft-exists=1
+--- rc=0
+### test ! -s spool
+test=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence/tc-3703-write.err
+--- rc=0
+### grep -n They are write-only for you /Users/admin/celestia-factory/skills/factory-po/SKILL.md
+376:Holdout drafts go in the same PR, under `holdouts/`. They are write-only for you: do not read a draft back
+--- rc=0
+### grep -c They are write-only for you /Users/admin/celestia-factory/skills/factory-po/SKILL.md
+1
+--- rc=0
+### cat /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence/tc-3703-read.exit
+exit=0
+--- rc=0
+### wc -c /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence/tc-3703-read.json
+       0 /Users/admin/celestia-factory/tests/uat/run/2026-11-03-04/evidence/tc-3703-read.json
+--- rc=0
