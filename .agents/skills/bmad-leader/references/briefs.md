@@ -138,6 +138,11 @@ Load `manual-testing` when the Story has UAT cases.
 Context: AC <FR-n/AD-n>, branch <head>, base <sha>, UAT cases <path>.
 If this is a re-run after a fix, continue this session.
 
+You own the UAT cases. If you can spawn a subagent, spawn the UAT executor from
+`## UAT executor brief`; otherwise ask the leader to dispatch it. When a case
+fails, fix the case or harness, then ask the same executor to rerun only the
+failed cases.
+
 Run the project gates for this Story:
 - Format: <command>
 - Lint: <command>
@@ -154,6 +159,21 @@ Return:
 - Verdict: PASS or FAIL, with reasons.
 
 An exit code with no counts is not evidence.
+```
+
+## UAT executor brief
+
+```markdown
+You are the UAT executor for Story <id>. Do not edit product code or test cases.
+
+Run only: <case ids or path>.
+Capture observed output to: <evidence dir>.
+
+Return:
+- Per case: id, PASS / FAIL / BLOCKED, command, observed output, evidence path.
+- For BLOCKED: the missing harness.
+
+On a rerun, run only the failed cases and continue in this session.
 ```
 
 ## Reviewer brief
@@ -281,7 +301,7 @@ A subagent's "done" is a hypothesis until the leader checks it. Require:
 ```markdown
 Story: <id>
 Commit state: uncommitted
-Sessions: builder=<id>, verifier=<id>, reviewer=<id>; rounds=<n>
+Sessions: builder=<id>, verifier=<id>, reviewer=<id>, uat=<id>; rounds=<n>
 Skills used: <loaded skills, or "none beyond bmad-build">
 Gates: <command> -> <N passed>, <command> -> <N passed>
 AC mapping: <AC-1 -> test name>, ...
