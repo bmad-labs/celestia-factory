@@ -600,3 +600,19 @@ notice on resume. No clause needed; recorded here so a builder does not add a pa
 7. **G2:** the board health problem key is `board:sync`.
 8. **G17:** `github.md:41` loses `SyncBoardCommand`.
 9. **Spine:** AD-11 (`:347`) and AD-7 (`:260`) each gain one clause, as written in E6 and F6.
+
+## Follow-up decision 10 — the board sync runs on the loop timer (approved 2026-11-02)
+
+Review of Story 3.6 found that sending `SyncBoardCommand` inside the merge path holds the runner's
+one worker while `gh project` writes run about one per second. Four writes per Story plus two field
+creates is about 33 s for the eight Stories of this Epic, past `RUNNER_ANSWER_TIMEOUT` (30 s,
+`timings.py:64`), so the Delivery Manager would answer `CF601` after a merge that had already
+succeeded.
+
+Decision: `publishing`'s existing `loop` timer owns the send. It runs `SyncBoardCommand` only when
+`board.json` is absent or its `synced_at` is older than the last `request.done` of a `merge`, so a
+board that is behind catches up on the next tick and a failed sync retries there. The merge path no
+longer sends it, so `celestia request merge` answers as soon as GitHub answers.
+
+Clauses changed: `modules.md` `ExecuteRequestUseCase` merge row, the "Commands sent" row, and the
+`SyncBoardCommand` row; `shared-domain.md`'s `board_set` signature. No change to `epics.md`.

@@ -147,7 +147,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | --- | --- | --- | --- |
 | `ExecuteRequestUseCase` | `agent.request` (`celestia request <action>`), `agent.board.status` | DM only (`CF201`); writes `request.submitted`, answers `accepted`, then checks preconditions itself (AD-16) and runs the action below; writes `request.done` or `request.refused`; after commit `WakeAgentCommand` to the DM. If lost: `ReconcileRunsUseCase` replays `request.submitted` records with no outcome | `RequestOutcomeResponse` |
 | — `grade` | inside `ExecuteRequestUseCase` | PR Grade from results keyed by SHA (`pr_grade`, `risk_flags`); writes `grade.pr` and `grading` | |
-| — `merge` | inside `ExecuteRequestUseCase` | Gold, or Silver + Decision Record, at the graded SHA; `stale-base` check (`staging_move_harmless`); `done` commit (`done_diff_only`); `factory/graded`; squash merge; writes `merging`, `merged`. After commit: `SummarizeStoryCostCommand`, readiness grade, `SyncBoardCommand` (Plan PR), `PublishWikiCommand` and `EpicRestartCommand` (Retro PR). If lost: `ReconcileRunsUseCase` replays from the last record; outside-action keys find done work. A Plan PR takes AD-16's Plan branch: a Decision Record at the head SHA instead of a grade (`CF401`), `plan_pr_only` (`CF412`), one `approved_by` commit, no `done` commit, then `SyncBoardCommand` only | |
+| — `merge` | inside `ExecuteRequestUseCase` | Gold, or Silver + Decision Record, at the graded SHA; `stale-base` check (`staging_move_harmless`); `done` commit (`done_diff_only`); `factory/graded`; squash merge; writes `merging`, `merged`. After commit: `SummarizeStoryCostCommand`, readiness grade, `PublishWikiCommand` and `EpicRestartCommand` (Retro PR). If lost: `ReconcileRunsUseCase` replays from the last record; outside-action keys find done work. A Plan PR takes AD-16's Plan branch: a Decision Record at the head SHA instead of a grade (`CF401`), `plan_pr_only` (`CF412`), one `approved_by` commit, no `done` commit. The board sync is not sent from this path: `publishing`'s loop timer runs it when the board is behind the last Plan merge, so board writes never hold the DM's answer | |
 | — `sync-staging` | inside `ExecuteRequestUseCase` | Runs `SyncStagingCommand` | |
 | — `lab-create`, `lab-destroy` | inside `ExecuteRequestUseCase` | Checks `max_labs`, name reuse (`lab_name_free`), active or parked Stories; writes `lab.*`; launches or stops the App Validator | |
 | — `board-status` | inside `ExecuteRequestUseCase` | Writes one Story's status on the Progress Board (D15) | |
@@ -170,7 +170,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | --- | --- | --- |
 | `LaunchSessionCommand`, `StopSessionCommand`, `WakeAgentCommand`, `EpicRestartCommand` | `sessions` | dispatch, Labs, outcomes, Retro PR merged |
 | `RecordRunCostCommand`, `SummarizeStoryCostCommand` | `metering` | runner-written states, merge |
-| `SyncBoardCommand`, `PublishWikiCommand` | `publishing` | Plan PR merged, Retro PR merged |
+| `SyncBoardCommand`, `PublishWikiCommand` | `publishing` | the board is behind the last Plan merge, a Retro PR merged |
 
 ## `publishing` — runner app
 
@@ -194,7 +194,7 @@ What the runner pushes on its own schedule.
 | Command | Sent by | Handler pattern | Payload |
 | --- | --- | --- | --- |
 | `PublishWikiCommand` | `clocks`, `delivery` | Logic in handler: when `.factory/wiki/` changed since the last publish, Wiki publish PR on `wiki/<date>`, path check (`wiki_publish_only`), `factory/graded`, squash merge (D17). If lost: the next sender; key `wiki:<date>:<sha>` finds an open PR | `{reason}` |
-| `SyncBoardCommand` | `delivery` | Logic in handler: reads `factory-plan.yaml`, `epics.md`, `SPEC.md`, `stories.yaml`; one issue per Story (label `factory:story`), one board item, and the project fields `Epic` (text, `<unit id> · <unit title>`) and `Order` (number, the Story's 1-based index in `factory-plan.yaml`); takes the field id from `field-list` and creates the field when the board has none, then caches both ids in `board.json`; writes board text and structure, never status (AD-11) | `{}` |
+| `SyncBoardCommand` | `publishing` (timer `loop`) | Logic in handler: only when `board.json` is absent or its `synced_at` is older than the last `request.done` of a `merge` (a board that is behind, which is how a failed sync retries); reads `factory-plan.yaml`, `epics.md`, `SPEC.md`, `stories.yaml`; one issue per Story (label `factory:story`), one board item, and the project fields `Epic` (text, `<unit id> · <unit title>`) and `Order` (number, the Story's 1-based index in `factory-plan.yaml`); takes the field id from `field-list` and creates the field when the board has none, then caches both ids in `board.json`; writes board text and structure, never status (AD-11) | `{}` |
 
 ## `observing` — runner app
 
