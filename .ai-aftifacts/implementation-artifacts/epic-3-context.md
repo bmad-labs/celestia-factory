@@ -269,7 +269,7 @@ Catalogue text is quoted from `designs/01-project-structure/error-codes.md`.
 
 | Code | Status | Catalogue message (short) | Raised by, in this epic |
 | --- | --- | --- | --- |
-| `CF101` | invalid | "The input does not match the command schema; fix the named field and call again" | Every command. `pr open` without `story_id` for `kind: story` or `setup`; `decision record` with `silver-pr` and no `sha`; `request lab-create` with no `names`. |
+| `CF101` | invalid | "The input does not match the command schema; fix the named field and call again" | Every command. `pr open` without `story_id` for `kind: story` or `setup`; `decision record` with `silver-pr` and no `sha`; `request lab-create` with no `names`. A Plan `merge` with no `work_unit` is `CF101` first, before `CF401` (spine AD-16). |
 | `CF102` | invalid | "No record or file with that name exists" | `celestia records *` when the PO reads a plan or BMAD file by name. |
 | `CF103` | refused | "Holdout files are not served by Factory commands" | Any command that takes a path or text ref, including the PO's holdout drafts. |
 | `CF104` | invalid | "This request id was used with different input; use a new request id" | Every write: `pr open`, `issue open`, `decision record`, `request`, `board status`. |
@@ -480,7 +480,7 @@ Consumers outside this epic:
 - [x] `SyncBoardCommand` creates one issue per Story with `factory:story`, adds each to the board, caches ids in `board.json`, writes no status, and a second run adds nothing.
 - [x] `HTTP 403` on a user-owned board switches to the PAT, or records a health problem with GitHub's message.
 - [ ] A Blueprint Change PR targets `main`, carries only Blueprint globs, has a plain summary first, and only the User merges it.
-- [ ] The PO cannot read `holdouts/`; a PO draft there is write-only and any read is `CF203`.
+- [x] A PO draft in `holdouts/` is write-only on a `blueprint/*` branch. The read deny `CF203` is Story 4.6's (Epic 4).
 - [ ] A new `main` SHA triggers `main` → `staging`, a PO wake, and a Plan PR for the affected Stories.
 - [x] `ruff format --check`, `ruff check`, `pytest` and the installer tests pass for Stories 3.1–3.6 and 3.8.
 - [x] Each done Story has a UAT case in `tests/uat/`, run on the VM, with the result in `## Verification`; a Story with no user-visible surface records that instead.

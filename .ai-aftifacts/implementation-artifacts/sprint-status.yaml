@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-03-2026 09:10
+last_updated: 11-03-2026 02:31
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -81,7 +81,7 @@ development_status:
   3-6-the-plan-on-the-github-progress-board: done
   3-7-blueprint-change-prs-from-the-po-and-architect-agents: done
   3-8-clear-the-deferred-items-epic-3-can-prove: done
-  epic-3-retrospective: optional
+  epic-3-retrospective: done
 
   epic-4: backlog
   4-1-create-and-close-named-labs: backlog
@@ -130,13 +130,16 @@ development_status:
   epic-7-retrospective: optional
 action_items:
   - id: RETRO-1-01
-    summary: A wake's socket rung needed the auth line; the spine, context and docstring now say so
+    summary: A wake's socket rung needed the auth line; the spine, context and 
+      docstring now say so
     status: done
   - id: RETRO-1-02
-    summary: Name meter.json and runtime.json in the layout; registry-sessions carries messaging_* and profile
+    summary: Name meter.json and runtime.json in the layout; registry-sessions 
+      carries messaging_* and profile
     status: done
   - id: RETRO-1-03
-    summary: Wake step 4 (resume) is marked deferred in the spine, not promised by Story 1.14
+    summary: Wake step 4 (resume) is marked deferred in the spine, not promised 
+      by Story 1.14
     status: done
   - id: RETRO-1-04
     summary: Run the 15 BLOCKED Critical/High UAT cases
@@ -145,7 +148,8 @@ action_items:
     summary: Add tests/e2e for start, resume and stop against a scratch home
     status: done
   - id: RETRO-1-06
-    summary: Keep an independent review pass on wake, stop, deploy and restart Stories
+    summary: Keep an independent review pass on wake, stop, deploy and restart 
+      Stories
     status: done
   - id: RETRO-1-07
     summary: celestia start restarts a runner built from an older runtime SHA
@@ -154,24 +158,106 @@ action_items:
     summary: Pin pytest, ruff and jsonschema versions in the test commands
     status: done
   - id: RETRO-2-01
-    summary: TC-2.3-04, its evidence and the story spec answer CF102 for an unknown record name
+    summary: TC-2.3-04, its evidence and the story spec answer CF102 for an 
+      unknown record name
     status: done
   - id: RETRO-2-02
-    summary: The spec frontmatter is declared part of the deferred register, with a header
+    summary: The spec frontmatter is declared part of the deferred register, 
+      with a header
     status: done
   - id: RETRO-2-03
-    summary: The three sessions.jsonl writers use the agent_dir rule, with a Lab test
+    summary: The three sessions.jsonl writers use the agent_dir rule, with a Lab
+      test
     status: done
   - id: RETRO-2-04
     summary: The six Epic 2 contract details are recorded in the batch proposal
     status: done
   - id: RETRO-2-05
-    summary: Independent review for wake, stop, deploy and restart Stories; tests/e2e
+    summary: Independent review for wake, stop, deploy and restart Stories; 
+      tests/e2e
     status: done
   - id: RETRO-2-06
     summary: Run the 22 BLOCKED UAT cases and write the missing run summaries
     status: done
   - id: RETRO-2-07
-    summary: Unserved Agent commands answer a Factory code instead of CF999 once their Story registers them
+    summary: Unserved Agent commands answer a Factory code instead of CF999 once
+      their Story registers them
     status: done
 
+  - id: "RETRO-3-01"
+    epic: 3
+    action: "Correct test-plan.md:294-297 from NOT RUN to PASS with run 2026-11-02-09,
+      keeping the two caveats the run states"
+    owner: "Epic 3 close-out"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-02"
+    epic: 3
+    action: "Reconcile DoD box epic-3-context.md:483: the CF203 holdout read deny
+      is Epic 4 Story 4.6, not Epic 3"
+    owner: "Epic 3 close-out"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-03"
+    epic: 3
+    action: "Correct modules.md:165: the sync writes no Setup Story done commit and
+      no drift list; the done commit is Epic 5's merge path and the list is Story
+      6.6"
+    owner: "Epic 6 Story 6.6 (correct-course)"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-04"
+    epic: 3
+    action: "Record Story 3.7's review rounds in spec-3-7's Review Triage Log, set
+      review_loop_iteration and status done, and set 3.3, 3.4, 3.5 and 3.8 to done"
+    owner: "Epic 3 close-out"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-05"
+    epic: 3
+    action: "Set epic-3 to done in sprint-status.yaml:75"
+    owner: "Epic 3 close-out"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-06"
+    epic: 3
+    action: "Correct epic-3-context.md:358 to CF101 for a Plan PR whose head SHA is
+      not the request's, and put that check first; AD-16 step 1 says so and the code
+      follows it"
+    owner: "Epic 3 close-out"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-07"
+    epic: 3
+    action: "Run TC-3.7-04 and the two TC-3.5 caveats (PO wake, rebase) on the VM"
+    owner: "User"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-08"
+    epic: 3
+    action: "Remove the three closed register entries at deferred-work.md:80-88, and
+      add Gap G15 (touches has no minItems) as its own entry"
+    owner: "Epic 4 Story 4.1"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-09"
+    epic: 3
+    action: "Give Epic 3's specs deferred: frontmatter, or change deferred-work.md:3-4
+      to name their prose sections"
+    owner: "Epic 4 Story 4.1"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-10"
+    epic: 3
+    action: "Set RETRO-1-04, RETRO-2-02, RETRO-2-05 and RETRO-2-06 to in-progress,
+      and give the 15 legacy items an action key the status view reads"
+    owner: "Epic 3 close-out"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-3-11"
+    epic: 3
+    action: "Fold the four notice-and-wake copies onto one helper with a ref parameter,
+      starting from control/usecases/notices.py:18"
+    owner: "post-MVP"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
