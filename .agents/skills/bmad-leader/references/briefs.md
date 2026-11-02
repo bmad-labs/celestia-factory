@@ -4,7 +4,7 @@ Name the skills; never paste or paraphrase their steps. The subagent loads each 
 
 Every brief carries a context pack. A brief without one is incomplete.
 
-Keep one session per persistent role per Story: planner, builder, verifier, UAT Runner. Fix rounds continue in those sessions. Reviewers are fresh every round.
+Keep one session per persistent role per Story: planner, builder, verifier. Fix rounds continue in those sessions. Reviewers are fresh every round; the UAT Runner is fresh every run.
 
 ## Current situation note
 
@@ -141,8 +141,8 @@ Load `manual-testing` when the Story has UAT cases.
 Context: AC <FR-n/AD-n>, branch <head>, base <sha>, UAT cases <path>.
 If this is a re-run after a fix, continue this session.
 
-You own the UAT cases. If a case is wrong, fix the case or harness, then ask the
-same UAT Runner to rerun the failed cases. If the product is wrong, do not edit
+You own the UAT cases. If a case is wrong, fix the case or harness, then ask a
+new UAT Runner to rerun the failed cases. If the product is wrong, do not edit
 product code: record the defect below and return it to the leader.
 
 If you can spawn a subagent, spawn the UAT Runner from `## UAT Runner brief`;
@@ -169,7 +169,9 @@ An exit code with no counts is not evidence.
 ## UAT Runner brief
 
 ```markdown
-You are the UAT Runner for Story <id>. Do not edit product code or test cases.
+You are the UAT Runner for Story <id>, run <n>.
+Fresh context: you have not run this Story before.
+Do not edit product code or test cases.
 
 Run only: <case ids or path>.
 Capture observed output to: <evidence dir>.
@@ -178,7 +180,7 @@ Return:
 - Per case: id, PASS / FAIL / BLOCKED, command, observed output, evidence path.
 - For BLOCKED: the missing harness.
 
-On a rerun, run only the failed cases and continue in this session.
+On a rerun, run only the failed cases. This is a fresh session; do not assume earlier evidence.
 ```
 
 ## Defect report
@@ -326,7 +328,7 @@ A subagent's "done" is a hypothesis until the leader checks it. Require:
 ```markdown
 Story: <id>
 Commit state: uncommitted
-Sessions: planner=<id>, builder=<id>, verifier=<id>, uat=<id>; reviewers: r1=<ids>, r2=<ids>; rounds=<n>
+Sessions: planner=<id>, builder=<id>, verifier=<id>; reviewers: r1=<ids>, r2=<ids>; uat: r1=<id>, r2=<id>; rounds=<n>
 Skills used: <loaded skills, or "none beyond bmad-build">
 Gates: <command> -> <N passed>, <command> -> <N passed>
 AC mapping: <AC-1 -> test name>, ...
