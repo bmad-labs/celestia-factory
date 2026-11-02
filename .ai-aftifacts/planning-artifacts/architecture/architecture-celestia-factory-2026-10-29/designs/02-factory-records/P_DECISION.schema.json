@@ -40,11 +40,12 @@
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
     },
     "pr": {
-      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "GitHub pull request number; required when a split or new-epic approval covers a Plan PR"
     },
     "sha": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
-      "description": "silver-pr: the graded SHA the approval covers"
+      "description": "silver-pr: the graded SHA the approval covers; split or new-epic: the Plan PR head SHA"
     },
     "work_unit": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/workUnit",

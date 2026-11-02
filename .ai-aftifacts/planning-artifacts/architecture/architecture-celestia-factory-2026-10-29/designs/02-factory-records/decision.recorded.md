@@ -28,8 +28,8 @@
 | `user_words` | string | Yes | Exactly what the User said |
 | `where` | string | Yes | Link to the GitHub comment or review, or session id + turn |
 | `escalation_id` | string (uuid7) | No | UUIDv7, lower-case hex; sorts by time |
-| `pr` | integer (prNumber) | No | GitHub pull request number |
-| `sha` | string (sha) | No | silver-pr: the graded SHA the approval covers |
+| `pr` | integer (prNumber) | No | GitHub pull request number; required when a split or new-epic approval covers a Plan PR |
+| `sha` | string (sha) | No | silver-pr: the graded SHA the approval covers; split or new-epic: the Plan PR head SHA |
 | `work_unit` | string (workUnit) | No | split or new-epic |
 | `copy_url` | string (url) | Yes | The copy posted on the issue or PR |
 

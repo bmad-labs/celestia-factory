@@ -139,7 +139,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | Item | Value |
 | --- | --- |
 | Controller | `DeliveryController`: JSON-RPC `agent.request`, `agent.board.status`, `hook.stop`; timer `loop` |
-| Writes | `run.build-result`, `run.state-changed` (`grading`, `merging`, `merged`), `grade.pr`, `grade.readiness`, `request.done`, `request.refused`, `lab.created`, `lab.destroyed`, `worktrees.json`; `done` commits |
+| Writes | `run.build-result`, `run.state-changed` (`grading`, `merging`, `merged`), `grade.pr`, `grade.readiness`, `request.done`, `request.refused`, `lab.created`, `lab.destroyed`, `worktrees.json`; `done` commits, and the `approved_by` commit of a Plan PR |
 
 ### Use cases
 
@@ -147,7 +147,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | --- | --- | --- | --- |
 | `ExecuteRequestUseCase` | `agent.request` (`celestia request <action>`), `agent.board.status` | DM only (`CF201`); writes `request.submitted`, answers `accepted`, then checks preconditions itself (AD-16) and runs the action below; writes `request.done` or `request.refused`; after commit `WakeAgentCommand` to the DM. If lost: `ReconcileRunsUseCase` replays `request.submitted` records with no outcome | `RequestOutcomeResponse` |
 | — `grade` | inside `ExecuteRequestUseCase` | PR Grade from results keyed by SHA (`pr_grade`, `risk_flags`); writes `grade.pr` and `grading` | |
-| — `merge` | inside `ExecuteRequestUseCase` | Gold, or Silver + Decision Record, at the graded SHA; `stale-base` check (`staging_move_harmless`); `done` commit (`done_diff_only`); `factory/graded`; squash merge; writes `merging`, `merged`. After commit: `SummarizeStoryCostCommand`, readiness grade, `SyncBoardCommand` (Plan PR), `PublishWikiCommand` and `EpicRestartCommand` (Retro PR). If lost: `ReconcileRunsUseCase` replays from the last record; outside-action keys find done work | |
+| — `merge` | inside `ExecuteRequestUseCase` | Gold, or Silver + Decision Record, at the graded SHA; `stale-base` check (`staging_move_harmless`); `done` commit (`done_diff_only`); `factory/graded`; squash merge; writes `merging`, `merged`. After commit: `SummarizeStoryCostCommand`, readiness grade, `SyncBoardCommand` (Plan PR), `PublishWikiCommand` and `EpicRestartCommand` (Retro PR). If lost: `ReconcileRunsUseCase` replays from the last record; outside-action keys find done work. A Plan PR takes AD-16's Plan branch: a Decision Record at the head SHA instead of a grade (`CF401`), `plan_pr_only` (`CF412`), one `approved_by` commit, no `done` commit, then `SyncBoardCommand` only | |
 | — `sync-staging` | inside `ExecuteRequestUseCase` | Runs `SyncStagingCommand` | |
 | — `lab-create`, `lab-destroy` | inside `ExecuteRequestUseCase` | Checks `max_labs`, name reuse (`lab_name_free`), active or parked Stories; writes `lab.*`; launches or stops the App Validator | |
 | — `board-status` | inside `ExecuteRequestUseCase` | Writes one Story's status on the Progress Board (D15) | |
@@ -212,7 +212,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | `RecordSentMessageUseCase` | `hook.message-sent` | Maps display names to fixed ids (`contacts.json`); appends to `dm-<id-a>-<id-b>` | `ObserveResponse` |
 | `RecordAlertUseCase` | `hook.alert` | Appends `guard.alert`; a holdout alert also sends `WakeAgentCommand` to the DM | `ObserveResponse` |
 | `RecordCompactionUseCase` | `hook.pre-compact` | Counts the compaction for `RestartOnSignalUseCase` | `ObserveResponse` |
-| `WatchGitHubUseCase` | timer `loop` | Polls comments on open Escalations, reviews and comments on waiting Silver PRs, and new issues by the User (D21); writes one `inbox.item` per new User message and moves the cursor; after commit `WakeAgentCommand` to the owner. If lost: the next loop reads from the same cursor | `ObserveResponse` |
+| `WatchGitHubUseCase` | timer `loop` | Polls comments on open Escalations and on open Plan PRs, reviews and comments on waiting Silver PRs, and new issues by the User (D21); adds an open `plan/*` PR to `plan_prs` on sight and drops it when the PR merges or closes; writes one `inbox.item` per new User message and moves the cursor; after commit `WakeAgentCommand` to the owner (the DM, or the PO for a Plan PR). If lost: the next loop reads from the same cursor | `ObserveResponse` |
 | `DrainSpoolUseCase` | app start, timer `loop` | Replays `spool/hooks.jsonl` through the use cases above, then truncates the replayed lines. The one use case that calls another: it replays each report through `RecordAlertUseCase` | `ObserveResponse` |
 
 ---

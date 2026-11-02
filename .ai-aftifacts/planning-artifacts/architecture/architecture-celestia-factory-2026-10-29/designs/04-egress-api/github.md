@@ -27,7 +27,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Operation | Command | Identity | Called by (use case) | Reads | Lookup before write |
 | --- | --- | --- | --- | --- | --- |
 | Open PR | `gh pr create --repo <r> --head <branch> --base <base> --title <title> --body-file -` | bot (Agent PRs), gate (Wiki publish) | `OpenPrUseCase`, `PublishWikiCommand` handler | PR URL on stdout | `gh pr list --repo <r> --head <branch> --state open --json number,url,headRefOid` |
-| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,state,mergedAt` | gate | `ExecuteRequestUseCase` (`grade`, `merge`) | `headRefOid`, `state`, `mergedAt` | — |
+| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName` | gate | `ExecuteRequestUseCase` (`grade`, `merge`) | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt` | — |
 | Review with inline comments | `gh api repos/<r>/pulls/<n>/reviews --method POST --input -` | bot | `SubmitVerdictUseCase` | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/reviews --paginate` (a body holding the key) |
 | Reply in a review thread | `gh api repos/<r>/pulls/<n>/comments/<id>/replies --method POST --input -` | bot | `PostCommentUseCase` (`in_reply_to`) | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/comments --paginate` |
 | Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
@@ -40,8 +40,9 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Board: add item | `gh project item-add <number> --owner <login> --url <issue url> --format json` | bot, or the board PAT | `SyncBoardCommand` handler | item `id` | `board.json` |
 | Board: set status | `gh project item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>` | bot, or the board PAT | `ExecuteRequestUseCase` (`board-status`), `SyncBoardCommand` handler | exit code | — (setting twice is harmless) |
 | Watch Escalations | `gh issue view <n> --repo <r> --json comments` | gate | `WatchGitHubUseCase` | `comments[].author.login`, `createdAt`, `body`, `url` | — |
-| Watch Silver PRs | `gh pr view <n> --repo <r> --json reviews,comments` | gate | `WatchGitHubUseCase` | `reviews[]`, `comments[]` by the User | — |
+| Watch PRs that wait for the User (Silver, Plan) | `gh pr view <n> --repo <r> --json reviews,comments` | gate | `WatchGitHubUseCase` | `reviews[]`, `comments[]` by the User | — |
 | Watch new User issues | `gh issue list --repo <r> --author <user login> --state all --limit 50 --json number,url,title,createdAt,body` | gate | `WatchGitHubUseCase` | issues newer than the cursor with no Factory marker | — |
+| Watch open Plan PRs | `gh pr list --repo <r> --state open --json number,headRefName,headRefOid` | gate | `WatchGitHubUseCase` | `number`, `headRefName` starting `plan/`, `headRefOid` | — |
 | Labels | `gh label create <name> --repo <r> --force` | bot | `StartFactoryUseCase` (`factory:story`, `factory:escalation`, `factory:release`) | exit code | `--force` makes it safe to repeat |
 
 ## Field sources
@@ -83,8 +84,8 @@ missing or refused. The adapter maps stderr to a class:
 
 ## GitHub watch (`WatchGitHubUseCase`, D21)
 
-No webhook reaches the Mac, so the runner polls what the User writes, every loop (60 s), with the three Watch
-commands above. Each new User message becomes one `inbox.item`: `user-reply` to the Escalation's opener,
-`user-review` to the DM for a Silver PR, `user-issue` to the DM for a new issue (FR-14). The cursor lives in the
-snapshot `github-watch.json`; a lost loop loses nothing, because the next loop reads from the same cursor. Cost: about
-1 + (open Escalations) + (waiting Silver PRs) `gh` calls a minute.
+No webhook reaches the Mac, so the runner polls what the User writes, every loop (60 s), with the four Watch
+commands above. Each new User message becomes one `inbox.item`: `user-reply` to the Escalation's opener, or to the PO
+for a Plan PR; `user-review` to the DM for a Silver PR; `user-issue` to the DM for a new issue (FR-14). The cursor
+lives in the snapshot `github-watch.json`; a lost loop loses nothing, because the next loop reads from the same
+cursor. Cost: about 2 + (open Escalations) + (waiting Silver PRs) + (open Plan PRs) `gh` calls a minute.

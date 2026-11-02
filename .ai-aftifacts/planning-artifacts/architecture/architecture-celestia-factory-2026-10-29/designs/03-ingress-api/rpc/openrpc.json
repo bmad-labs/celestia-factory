@@ -1592,14 +1592,16 @@
           "name": "pr",
           "required": false,
           "schema": {
-            "$ref": "#/components/schemas/prNumber"
+            "$ref": "#/components/schemas/prNumber",
+            "description": "GitHub pull request number; required when a `split` or `new-epic` approval covers a Plan PR"
           }
         },
         {
           "name": "sha",
           "required": false,
           "schema": {
-            "$ref": "#/components/schemas/sha"
+            "$ref": "#/components/schemas/sha",
+            "description": "Full git commit SHA; required when a `split` or `new-epic` approval covers a Plan PR"
           }
         },
         {
@@ -2188,7 +2190,7 @@
     },
     {
       "name": "agent.request",
-      "summary": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. The runner checks every precondition; the outcome comes to your inbox.",
+      "summary": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. The runner checks every precondition; the outcome comes to your inbox.",
       "paramStructure": "by-name",
       "params": [
         {
