@@ -1,0 +1,6 @@
+README.md no
+.gitignore no
+.github/workflows yes
+.github/pull_request_template.md no
+.github/PULL_REQUEST_TEMPLATE no
+app_start_command = "uv run main.py"          # from the stack preset; "" = not set (D28); how the App Validator starts the app (FR-1)

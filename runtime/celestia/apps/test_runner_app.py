@@ -310,7 +310,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
     blueprint = _blueprint(tmp_path / "blueprint")
-    git = FakeGit(refs={"refs/remotes/origin/main": SHA})
+    git = FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA})
     built_for = []
 
     def app_token(config):
@@ -368,7 +368,9 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
     mock_run = tools_run
     tools = tmp_path / "tools"
     outside = _outside(
-        FakeGit(refs={"refs/remotes/origin/main": SHA}, trees={RUNTIME_SPEC: SHA}), mock_run, tools
+        FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}, trees={RUNTIME_SPEC: SHA}),
+        mock_run,
+        tools,
     )
     _deploy(FactoryHome(tmp_path / "h"))
     _stage_blueprint(FactoryHome(Path("h")))
@@ -447,7 +449,7 @@ def test_should_refuse_with_cf604_and_open_no_window_when_main_holds_no_runtime(
         home,
         REPO,
         install_config(tmp_path / "config", "node"),
-        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}), tools_run),
+        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}), tools_run),
     )
 
     # Act
@@ -510,7 +512,9 @@ def test_should_end_and_resume_a_session_with_a_transcript_when_the_tick_runs(
         home,
         REPO,
         install_config(tmp_path / "config", "node"),
-        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}, trees={RUNTIME_SPEC: SHA}), tools_run),
+        _outside(
+            FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}, trees={RUNTIME_SPEC: SHA}), tools_run
+        ),
     )
 
     # Act
@@ -1018,7 +1022,11 @@ def test_should_log_one_runner_sleep_and_resume_the_dead_session_when_the_tick_s
         monkeypatch_home,
         REPO,
         install_config(tmp_path / "config", "node"),
-        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA}), tools_run, clock=lambda records: clock),
+        _outside(
+            FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}),
+            tools_run,
+            clock=lambda records: clock,
+        ),
     )
     target.timers["tick"].fire()
     JsonRegistryRepository(monkeypatch_home.sessions_file).save(

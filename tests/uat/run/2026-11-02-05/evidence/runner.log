@@ -1,0 +1,119 @@
+Installed 5 packages in 6ms
+2026-11-02 02:01:42,020 INFO celestia.runner: spool kept until /tmp/cfuat-34/home/gate/state exists
+2026-11-02 02:01:42,020 INFO celestia.runner: runner for acme/uat34 serving /tmp/cfuat-34/home/registry/runner.sock
+2026-11-02 02:01:47,038 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:01:52,057 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:01:57,078 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:02,088 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:07,101 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:12,114 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:17,126 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:22,133 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:27,143 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:32,149 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:37,162 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:42,025 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-34/home/gate is not a git clone; it moves to /tmp/cfuat-34/home/gate.not-a-clone so the clone can be made
+2026-11-02 02:02:42,758 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-34/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-34/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/common/utils/with_token.py", line 15, in with_token
+    return call(app_token.renew())
+  File "/private/tmp/cfuat-34/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in <lambda>
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/api/impl/git_cli_api.py", line 63, in clone
+    self._network(None, ["clone", "--no-checkout", url, str(path)], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/api/impl/git_cli_api.py", line 193, in _network
+    raise FactoryError(ErrorCode.GITHUB_REJECTED, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git clone: Cloning into '/tmp/cfuat-34/home/gate'...
+fatal: could not read Username for 'https://github.com': terminal prompts disabled
+2026-11-02 02:02:42,791 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:47,799 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:52,812 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:02:57,827 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:02,837 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:07,850 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:12,869 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:17,881 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:22,897 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:27,906 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:32,915 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:37,926 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:42,792 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-34/home/gate is not a git clone; it moves to /tmp/cfuat-34/home/gate.not-a-clone so the clone can be made
+2026-11-02 02:03:43,517 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-34/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-34/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/common/utils/with_token.py", line 15, in with_token
+    return call(app_token.renew())
+  File "/private/tmp/cfuat-34/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in <lambda>
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/api/impl/git_cli_api.py", line 63, in clone
+    self._network(None, ["clone", "--no-checkout", url, str(path)], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/api/impl/git_cli_api.py", line 193, in _network
+    raise FactoryError(ErrorCode.GITHUB_REJECTED, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git clone: Cloning into '/tmp/cfuat-34/home/gate'...
+fatal: could not read Username for 'https://github.com': terminal prompts disabled
+2026-11-02 02:03:43,548 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:48,563 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:53,578 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:03:58,591 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:03,604 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:08,621 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:13,635 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:18,650 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:23,661 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:28,677 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:33,693 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:38,710 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:43,545 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-34/home/gate is not a git clone; it moves to /tmp/cfuat-34/home/gate.not-a-clone so the clone can be made
+2026-11-02 02:04:44,266 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-34/runtime/celestia/modules/publishing/publishing_controller.py", line 22, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-34/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/common/utils/with_token.py", line 15, in with_token
+    return call(app_token.renew())
+  File "/private/tmp/cfuat-34/runtime/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in <lambda>
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+                                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/api/impl/git_cli_api.py", line 63, in clone
+    self._network(None, ["clone", "--no-checkout", url, str(path)], token)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-34/runtime/celestia/shared/api/impl/git_cli_api.py", line 193, in _network
+    raise FactoryError(ErrorCode.GITHUB_REJECTED, f"{command}: {error}")
+celestia.utils.factory_error.FactoryError: git clone: Cloning into '/tmp/cfuat-34/home/gate'...
+fatal: could not read Username for 'https://github.com': terminal prompts disabled
+2026-11-02 02:04:44,285 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:49,301 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:54,313 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:04:59,331 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:05:04,350 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:05:09,366 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:05:14,381 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:05:19,396 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'
+2026-11-02 02:05:24,419 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: [Errno 2] No such file or directory: '/tmp/cfuat-34/tools/claude/2.1.308/claude'

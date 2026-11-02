@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import stat
@@ -20,8 +21,11 @@ from celestia.modules.control.usecases.fakes import (
     FakeRegistry,
 )
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
+from celestia.modules.delivery.commands.grade_readiness_command import GradeReadinessCommand
+from celestia.modules.delivery.commands.handlers.grade_readiness_handler import GradeReadinessHandler
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
+from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
@@ -29,13 +33,17 @@ from celestia.modules.sessions.usecases.fakes import FakeStops
 from celestia.modules.talk.commands.ensure_general_channel_command import EnsureGeneralChannelCommand
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.constants.branches import MERGE_WORKTREE
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
+from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
+from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -138,6 +146,7 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
     )
     assert mock_bus.commands == [
         SyncStagingCommand(),
+        GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
         *[_launch(role) for role in ROLES],
     ]
@@ -349,6 +358,20 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
     bus = CommandBus()
     handler = SyncStagingHandler(git, app_token, str(origin), home / "gate")
     bus.register(handler.command_type, handler.execute)
+    # The readiness grade reads the tree the sync just pushed, so this start writes a real record.
+    grade = GradeReadinessHandler(
+        GradeReadinessUseCase(
+            JsonlRecordRepository(
+                FactoryHome(home).factory_root,
+                FileWriteJournal(home / "registry" / "write-journal.txt"),
+                JsonschemaValidator(),
+            ),
+            FileBlueprintRepository(),
+            git,
+            home / "gate" / MERGE_WORKTREE,
+        )
+    )
+    bus.register(grade.command_type, grade.execute)
     bus.register(LaunchSessionCommand, lambda command: command.agent_id)
     bus.register(EnsureGeneralChannelCommand, lambda command: None)
     return StartFactoryUseCase(
@@ -411,6 +434,35 @@ def test_should_build_the_work_clone_from_origin_and_leave_the_user_checkout_alo
     assert stat.S_IMODE((work / "po/README.md").stat().st_mode) & 0o200
 
 
+def test_should_record_the_readiness_grade_of_staging_when_a_real_start_runs(tmp_path, config):
+    # Arrange
+    origin = make_origin(tmp_path)
+    _push_blueprint(origin, tmp_path / "blueprint-seed")
+    checkout = tmp_path / "checkout"
+    run_git("clone", "--quiet", str(origin), str(checkout))
+    home = tmp_path / "home"
+    target = _real_target(config, home, origin)
+
+    # Act
+    target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    log = home / "gate/state/.factory/grades/readiness.jsonl"
+    record = json.loads(log.read_text(encoding="utf-8").strip())
+    assert record["kind"] == "grade.readiness"
+    assert record["trigger"] == "start"
+    assert record["sha"] == run_git("rev-parse", "staging", cwd=origin).strip()
+    assert record["grade"] == "bronze"
+    assert record["failed_checks"] == [
+        "gitignore",
+        "ci-workflow",
+        "pr-template",
+        "app-start",
+        "ci-green",
+        "holdouts-on-staging",
+    ]
+
+
 def test_should_move_staging_and_keep_role_work_when_started_again(tmp_path, config):
     # Arrange
     origin = make_origin(tmp_path)
@@ -471,6 +523,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
     # Assert
     assert mock_bus.commands == [
         SyncStagingCommand(),
+        GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
         _launch("architect", resume_session_id="s-architect"),
         _launch("review-lead"),
@@ -491,6 +544,7 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
         None,
         None,
         None,
+        None,
         FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Zhongli"),
     ]
     target = _target(config, bus=mock_bus)
@@ -505,6 +559,7 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
     )
     assert mock_bus.commands == [
         SyncStagingCommand(),
+        GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
         _launch("po"),
         _launch("architect"),
@@ -515,7 +570,7 @@ def test_should_pass_the_refusal_on_unchanged_when_the_first_launch_is_refused(c
     # Arrange
     mock_bus = FakeBus()
     taken = FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Nahida")
-    mock_bus.failures += [None, None, taken]
+    mock_bus.failures += [None, None, None, taken]
     target = _target(config, bus=mock_bus)
 
     # Act
@@ -538,7 +593,7 @@ def test_should_refuse_with_cf604_when_a_blueprint_part_exists_only_in_the_user_
     assert error.error_code is ErrorCode.CONFIG_MISSING
     assert "is not pushed" in error.message
     assert "no PRD" in error.message
-    assert mock_bus.commands == [SyncStagingCommand()]
+    assert mock_bus.commands == [SyncStagingCommand(), GradeReadinessCommand("start", RELATIVE)]
 
 
 def test_should_refuse_with_cf604_when_the_blueprint_is_outside_the_product_repo(config):

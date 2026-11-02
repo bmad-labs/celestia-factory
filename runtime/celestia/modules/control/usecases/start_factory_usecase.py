@@ -9,6 +9,7 @@ from celestia.modules.control.models.requests.prepare_claude_code_request import
 from celestia.modules.control.models.requests.start_factory_request import StartFactoryRequest
 from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
 from celestia.modules.control.usecases.prepare_claude_code_usecase import PrepareClaudeCodeUseCase
+from celestia.modules.delivery.commands.grade_readiness_command import GradeReadinessCommand
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.talk.commands.ensure_general_channel_command import EnsureGeneralChannelCommand
@@ -93,6 +94,9 @@ class StartFactoryUseCase:
         # The pinned install is proved before anything launches: a failed test refuses `CF606` (AD-22).
         pin = self._prepare_claude_code.execute(PrepareClaudeCodeRequest())
         self._bus.execute(SyncStagingCommand())
+        # The readiness grade of `staging`, now that the sync has brought it up to `main` (FR-32); it reads
+        # the Blueprint at the path this start named.
+        self._bus.execute(GradeReadinessCommand("start", request.blueprint_relative_path))
         # The runtime of `main` is what every launch runs: `CF604` while `main` holds none (Story 1.17).
         self._deploy_runtime.execute_for_start()
         self._prepare_work_clone()

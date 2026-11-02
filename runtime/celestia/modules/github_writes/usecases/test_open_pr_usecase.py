@@ -16,6 +16,7 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+DEV = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 ARCHITECT = Caller("architect", Role.ARCHITECT, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 PARAMS = {
     "request_id": "po:pr:epic-2",
@@ -139,3 +140,38 @@ def test_should_refuse_cf207_when_the_caller_is_outside_every_factory_session():
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY
+
+
+def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    worktree = tmp_path / "lab-1" / "story-3-4"
+    worktree.mkdir(parents=True)
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/3-4-setup": "c9"})
+    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path)
+    params = {
+        **PARAMS,
+        "kind": "setup",
+        "branch": "story/3-4-setup",
+        "story_id": "3-4",
+    }
+
+    # Act
+    result = target.execute(OpenPullRequestRequest.from_params(params, DEV))
+
+    # Assert
+    assert (result.base, github.pulled[0].base) == ("main", "main")
+
+
+def test_should_refuse_cf101_when_a_setup_pr_names_no_story():
+    # Arrange
+    target = OpenPullRequestRequest
+
+    # Act
+    act = lambda: target.from_params({**PARAMS, "kind": "setup"}, DEV)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "story_id" in raised.value.message

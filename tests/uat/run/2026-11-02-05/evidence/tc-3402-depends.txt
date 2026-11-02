@@ -1,0 +1,6 @@
+  - id: checkout.1
+    unit: spec-checkout
+    title: Check out in one step
+    kind: feature
+    depends_on: ["checkout.setup"]
+    touches: ["src/checkout/**"]

@@ -1,0 +1,1 @@
+{"id":"01a19a10-51ff-72a6-8163-b6bddf3d7afa","time":"2026-11-02T02:22:03.263Z","agent":"runner","kind":"grade.readiness","request_id":"runner:readiness:start:37d1eaee85eb","sha":"37d1eaee85ebedd3b14df28e3742a5b01d99dc7e","grade":"bronze","trigger":"start","failed_checks":["readme","gitignore","ci-workflow","pr-template","ci-green","holdouts-on-staging"]}

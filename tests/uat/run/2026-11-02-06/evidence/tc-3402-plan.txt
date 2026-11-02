@@ -1,0 +1,1 @@
+[('checkout.setup', 'setup'), ('checkout.1', 'feature')]
