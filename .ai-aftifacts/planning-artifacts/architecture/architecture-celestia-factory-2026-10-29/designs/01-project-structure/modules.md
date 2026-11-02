@@ -161,8 +161,8 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | Command | Sent by | Handler pattern | Payload |
 | --- | --- | --- | --- |
 | `DispatchStoryCommand` | `story` (a `claimed` move) | Delegates to `DispatchStoryUseCase` | `{story_id, lab_id}` |
-| `GradeReadinessCommand` | this module after a merge | Delegates to `GradeReadinessUseCase` | `{staging_sha}` |
-| `SyncStagingCommand` | `control`, this module | Logic in handler: merges `main` into `staging`; lists Stories hit by Blueprint drift (`blueprint_drift`, AD-19) | `{}` |
+| `GradeReadinessCommand` | `control` at start, after `SyncStagingCommand`; this module after a merge | Delegates to `GradeReadinessUseCase` | `{staging_sha}` |
+| `SyncStagingCommand` | `control`, this module | Logic in handler: merges `main` into `staging`; for a merged Setup PR, writes that Story's status-only `done` commit (`done_diff_only`, AD-6); lists Stories hit by Blueprint drift (`blueprint_drift`, AD-19) | `{}` |
 
 ### Commands sent (owned elsewhere)
 

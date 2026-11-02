@@ -236,7 +236,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - **Run result** (R6). The runner reads the result from the spec frontmatter `status`, `git status` and `HEAD` against `baseline_revision` in the Story worktree. It reads them on the Dev Agent's `Stop` hook or at the next runner loop. The `FACTORY_RESULT` line is only an echo. The runner never parses model text. A flip to `in-review` that did not happen is a `blocked` result.
   - Run evidence files (`bmad-build-auto-result-*.md`, saved `intent gap` patches) go to `.factory/runs/<story-id>/`. The runner moves them there. They never enter a Story PR.
   - The Factory never re-dispatches a `done` spec: that starts a paid follow-up review.
-  - `done` is written by the merge action (AD-16): one commit on top of the graded SHA that changes only status lines. These are the story spec frontmatter `status:` line and, in the project flow, that Story's line in `sprint-status.yaml` (and its Epic's line when it is the Epic's last Story). It never touches `last_updated:` or the `## Auto Run Result` text (R22). A Story spec never reaches `staging` at `in-review`: the next Story of that Epic would halt `blocked`.
+  - `done` is written by the merge action (AD-16), or by the runner during the `main` → `staging` sync for a Setup Story merged to `main` (AD-7): one commit on top of the graded SHA, or on top of that sync, that changes only status lines. These are the story spec frontmatter `status:` line and, in the project flow, that Story's line in `sprint-status.yaml` (and its Epic's line when it is the Epic's last Story). It never touches `last_updated:` or the `## Auto Run Result` text (R22). A Story spec never reaches `staging` at `in-review`: the next Story of that Epic would halt `blocked`.
   - **Retrospective** (R58). At each unit's end, the Delivery Manager runs `bmad-retrospective` headless with an explicit target: `-H <N>` for an Epic, `-H <spec folder path>` for a quick unit. It passes the previous unit's retro document path (from `factory-plan.yaml` order) as extra context. A persistent fact in `_bmad/custom/bmad-retrospective.toml` tells the retro to match commits by Factory Story id. The gate's squash-merge subject starts with that id, so the match is exact.
   - Plan PRs and Retro PRs merge one at a time. The runner never text-merges `sprint-status.yaml`. On a conflict, the PR goes back to its author, who re-runs its BMAD script on the new `staging` (R22).
   - Live states (`claimed`, `building`, and so on) stay in `.factory/runs/`. `sprint-status.yaml` holds only plan states, retro keys and `done`.
@@ -257,7 +257,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     - `story/*`, `plan/*`, `retro/*`, `blueprint/*`, `proposal/*`, `wiki/*` — no deletion. The bot pushes; the gate may push `story/*`.
   - No merge queue and no auto-merge: both ignore App bypass. The gate merges with the plain merge API.
   - Blueprint Change PRs and Proposal PRs target `main`; only the User merges them.
-  - The runner merges `main` into `staging` at start, and after any merged Blueprint Change PR or Proposal.
+  - The runner merges `main` into `staging` at start, and after any merged Blueprint Change PR, Proposal or Setup PR; for a Setup PR it writes that Story's status-only `done` in the same sync (AD-6).
   - `staging` reaches `main` only by the User, or by the runner under AD-24.
 
 ### AD-8 — Factory-owned clones outside the product repo [amended]
@@ -548,7 +548,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Retro | Delivery Manager | `.ai-aftifacts/implementation-artifacts/epic-*-retro-*.md`, `.ai-aftifacts/specs/*/RETROSPECTIVE.md`, `.ai-aftifacts/implementation-artifacts/sprint-status.yaml` | bot | `staging` | gate, after Review Lead verdict; one at a time with Plan PRs |
 | Blueprint Change | PO Agent (scope) or Architect Agent (design) | Blueprint globs; PO holdout drafts go to `holdouts/` (write only, the PO cannot read them back) | bot | `main` | User |
 | Proposal | Operations Director | `.factory-runtime/**`, `.claude/**`, `_bmad/custom/**`, `.github/workflows/**` | bot | `main` | User |
-| Setup (FR-1: CI, app start) | Dev Agent | as Story, plus `.github/workflows/**` | bot | `main` | User |
+| Setup (FR-1: CI, app start) | Dev Agent | as Story, plus `.github/workflows/**` | bot | `main` | User; the runner writes its `done` on the `main` → `staging` sync |
 | Wiki publish | runner (copy of `.factory/wiki/`) | `factory_wiki_path` only | gate | `staging` | gate, after the path check (AD-4) |
 
 ### AD-24 — Optional Release to `main` and production deploy, off by default [amended] [POST-MVP]

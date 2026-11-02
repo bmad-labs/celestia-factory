@@ -3382,7 +3382,8 @@
           "description": "What was built, what was decided and why"
         },
         "story_id": {
-          "$ref": "common:storyId"
+          "$ref": "common:storyId",
+          "description": "Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` → `staging` sync"
         }
       },
       "required": [
@@ -3399,7 +3400,10 @@
           "if": {
             "properties": {
               "kind": {
-                "const": "story"
+                "enum": [
+                  "story",
+                  "setup"
+                ]
               }
             }
           },
@@ -4489,7 +4493,8 @@
             "budget_used": 0.39,
             "open_escalations": 0,
             "guard": "normal",
-            "health_problems": []
+            "health_problems": [],
+            "runtime_sha": null
           }
         }
       }

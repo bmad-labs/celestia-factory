@@ -65,7 +65,8 @@
             "description": "What was built, what was decided and why"
           },
           "story_id": {
-            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId"
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId",
+            "description": "Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` → `staging` sync"
           }
         },
         "required": [
@@ -82,7 +83,10 @@
             "if": {
               "properties": {
                 "kind": {
-                  "const": "story"
+                  "enum": [
+                    "story",
+                    "setup"
+                  ]
                 }
               }
             },

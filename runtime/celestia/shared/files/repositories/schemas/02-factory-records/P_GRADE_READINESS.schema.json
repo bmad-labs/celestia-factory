@@ -2,13 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "P_GRADE_READINESS.schema.json",
   "title": "P_GRADE_READINESS",
-  "description": "Readiness Grade of staging after a merge (FR-32)",
+  "description": "Readiness Grade of staging at start or after a merge (FR-32)",
   "type": "object",
   "required": [
     "sha",
     "grade",
-    "previous",
-    "merge_pr",
+    "trigger",
     "failed_checks"
   ],
   "properties": {
@@ -19,12 +18,20 @@
     "grade": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/Grade"
     },
+    "trigger": {
+      "enum": [
+        "start",
+        "merge"
+      ],
+      "description": "start = graded at Factory start; merge = graded after a merge to staging"
+    },
     "previous": {
-      "$ref": "../06-data-modeling/_common.schema.json#/$defs/Grade"
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/Grade",
+      "description": "The grade before the merge; absent at start"
     },
     "merge_pr": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
-      "description": "The merge that triggered the grade"
+      "description": "The merge that triggered the grade; absent at start"
     },
     "failed_checks": {
       "type": "array",
@@ -37,5 +44,22 @@
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
       "description": "Set on the grade that comes back up: the fix that restored it"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "trigger": {
+            "const": "merge"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "previous",
+          "merge_pr"
+        ]
+      }
+    }
+  ]
 }

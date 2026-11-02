@@ -22,11 +22,11 @@
 | `title` | string | Yes |  |
 | `summary` | string | Yes | Plain words, read in 30 seconds |
 | `body` | string (text) | Yes | What was built, what was decided and why |
-| `story_id` | string (storyId) | No | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
+| `story_id` | string (storyId) | No | Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` → `staging` sync |
 
 Conditional rules:
 
-- When `kind` is `story`: `story_id` required.
+- When `kind` is `story` or `setup`: `story_id` required.
 
 ## Result
 
