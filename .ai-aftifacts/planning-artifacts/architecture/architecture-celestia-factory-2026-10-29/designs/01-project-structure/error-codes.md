@@ -26,7 +26,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF302 | `STATE_MOVE_INVALID` | This state change is not allowed from the current state | `celestia run set`, `celestia help-request *`, `celestia escalation open`, runner |
 | refused | CF303 | `NOT_OWNER` | Another Agent owns this record or state | every write |
 | refused | CF304 | `REVIEW_NOT_READY` | CI and the App Validator have not passed at this SHA | `celestia run set reviewing`, `celestia review verdict`, `grade` |
-| refused | CF401 | `GRADE_BLOCKS_MERGE` | The PR is not Gold, or Silver with a User approval, at this SHA | `merge` |
+| refused | CF401 | `GRADE_BLOCKS_MERGE` | The PR is not Gold, or Silver with a User approval, or a Plan PR with a Decision Record, at this SHA | `merge` |
 | refused | CF402 | `STALE_BASE` | `staging` moved since the grade; rebase, then validate, review and grade again | `merge` |
 | refused | CF403 | `SHA_NOT_GRADED` | This SHA has no grade; request `grade` first | `merge` |
 | refused | CF404 | `DONE_DIFF_INVALID` | The `done` commit changes more than status lines | `merge` |
@@ -37,6 +37,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF409 | `PLAN_LIMIT` | The plan rate limit is at 90 % or more; wait for the reset | `celestia run set claimed`, `can_claim` |
 | refused | CF410 | `PAUSED` | The Factory is paused; finish your current step and wait | `celestia run set`, `celestia request` |
 | refused | CF411 | `UNKNOWN_STORY` | No Story with this Factory Story id is in `factory-plan.yaml` | `celestia board status`, `celestia request`, the plan read |
+| refused | CF412 | `PLAN_PATH_REFUSED` | A Plan PR changes a path that is not a Ticket Tree file; move that change to a Story PR | `merge` (Plan PR), `plan_pr_only` |
 | failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer; call again with the same request id | `GitHubGhApi` |
 | failed | CF502 | `GITHUB_REJECTED` | GitHub refused the call; the message carries GitHub's reason | `GitHubGhApi` |
 | failed | CF503 | `PUSH_REJECTED` | The push was rejected; fetch, rebase and push again | `celestia push`, runner |

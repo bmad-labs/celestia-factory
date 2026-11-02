@@ -8,6 +8,7 @@
     "issues_since",
     "escalations",
     "silver_prs",
+    "plan_prs",
     "updated_at"
   ],
   "properties": {
@@ -54,6 +55,26 @@
         "additionalProperties": false
       },
       "description": "Silver PRs waiting for the User"
+    },
+    "plan_prs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "pr",
+          "seen_until"
+        ],
+        "properties": {
+          "pr": {
+            "$ref": "_common.schema.json#/$defs/prNumber"
+          },
+          "seen_until": {
+            "$ref": "_common.schema.json#/$defs/date"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Open Plan PRs, and the last User comment time read"
     },
     "updated_at": {
       "$ref": "_common.schema.json#/$defs/date"

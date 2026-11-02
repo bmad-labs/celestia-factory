@@ -51,9 +51,10 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `protected_path` | Role, PR kind, path → `allow` or `deny` (AD-9, AD-23 write matrix; `factory_wiki_path` denied to every Agent) | NFR-2, D17 |
 | `holdout_path` | path or `Bash` command text → bool | AD-10 |
 | `gh_write_command` | `Bash` command text → bool (`gh` write subcommands, `gh api` with a write method) | D12 |
-| `done_diff_only` | diff from graded SHA to new head → bool (only allowed status lines) | AD-6, AD-16 |
+| `done_diff_only` | diff from the graded or approved SHA to the new head, and the PR kind → bool (Story PR: only the allowed status lines, AD-6; Plan PR: only the `approved_by:` line of the requested work unit) | AD-6, AD-16 |
 | `staging_move_harmless` | diff of `staging` since the graded base → bool (only `done` status lines, or only `factory_wiki_path`), so not `stale-base` | AD-16, D17 |
 | `wiki_publish_only` | PR diff → bool (every path under `factory_wiki_path`) | AD-4, D17 |
+| `plan_pr_only` | changed paths of a PR diff, and the project's `planning_artifacts` and `implementation_artifacts` roots → `ok`, or the first path that is not a Plan path (AD-23 Plan row: `<planning_artifacts>/epics.md`, `.ai-aftifacts/specs/**`, `<implementation_artifacts>/sprint-status.yaml`, `<implementation_artifacts>/epic-*-context.md`, `<implementation_artifacts>/factory-plan.yaml`) | AD-23; caller `ExecuteRequestUseCase` merge, Plan branch |
 | `blueprint_drift` | `blueprint_refs` + current section hashes → affected Story ids (the hash rule is below) | AD-19 |
 | `lab_name_free` | generated names + `labs.jsonl` history → bool | FR-37 |
 | `runner_wrote` | changed state-worktree path, write journal → bool (`.factory/<p>`, `.factory/<p>.tmp`, `.factory/archive/<p minus suffix>/<time><suffix of p>` for a journaled `<p>`; and `.factory/archive/rejected/**`) | AD-5 |

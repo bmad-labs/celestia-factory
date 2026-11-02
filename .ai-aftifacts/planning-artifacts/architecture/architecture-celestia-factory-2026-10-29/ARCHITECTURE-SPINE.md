@@ -254,7 +254,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     - `main` — pull request required, 1 approval from someone other than the last pusher, required check `release-guard` (AD-24), no force push, no deletion. Bypass: the gate App, for pull requests only. The Bot never satisfies the approval for its own PRs, so its PRs wait for the User.
     - `staging` — pull request required (0 approvals), required check `factory/graded` pinned to the gate App (AD-16), no force push, no deletion, "require up to date" off. No bypass.
     - `factory/state` — restrict updates and deletions, no force push. Bypass: the gate App, always.
-    - `story/*`, `setup/*`, `plan/*`, `retro/*`, `blueprint/*`, `proposal/*`, `wiki/*` — no deletion. The bot pushes; the gate may push `story/*`.
+    - `story/*`, `setup/*`, `plan/*`, `retro/*`, `blueprint/*`, `proposal/*`, `wiki/*` — no deletion. The bot pushes; the gate may push `story/*` and `plan/*`, and only the one commit AD-16 adds to a PR head.
   - No merge queue and no auto-merge: both ignore App bypass. The gate merges with the plain merge API.
   - Blueprint Change PRs and Proposal PRs target `main`; only the User merges them.
   - The runner merges `main` into `staging` at start, and after any merged Blueprint Change PR, Proposal or Setup PR; for a Setup PR it writes that Story's status-only `done` in the same sync (AD-6).
@@ -342,7 +342,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Run state `reviewing` | Review Lead |
 | Run states `grading`, `merging`, `merged` | runner |
 | `contacts.json`, Lab names | Delivery Manager |
-| Story `done` (spec and `sprint-status.yaml` status lines), merge to `staging` | runner, on the Delivery Manager's request (AD-16) |
+| Story `done` (spec and `sprint-status.yaml` status lines), the `approved_by:` line of a merged Plan PR's work unit, merge to `staging` | runner, on the Delivery Manager's request (AD-16) |
 | Progress Board status | Delivery Manager, through `celestia board status` |
 | Progress Board text and structure | runner, with the Factory board sync script after each merged Plan PR. It reads `factory-plan.yaml` (both flows, global order), `epics.md` (project text), `SPEC.md` and `stories.yaml` (quick text). It never writes BMAD files and never writes status. `github-sync` is not used: it finds no 6.12.4 story files and writes into them (R58). |
 | Review verdict (`.factory/reviews/<pr>/<sha>.json`): approve or send back, findings, blocking flags | Review Lead, through `celestia review verdict` |
@@ -452,6 +452,26 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     3. It checks that the diff from the graded SHA to the new head changes only the allowed status lines (AD-6).
     4. It posts the check run `factory/graded` on that new head SHA, then merges at once with the plain merge API, as a squash whose subject starts with the Factory Story id.
     5. It merges one PR at a time.
+  - **Plan PR merge** (AD-23 Plan row, Story 3.5). A Plan PR has no Story id and, in Epic 3, no
+    grade. The runner picks this branch by the PR head branch `plan/<slug>` before it looks for
+    a grade, so `CF403` never applies. Checks, in this order:
+    1. The PR is open, its base is `staging`, its head branch is `plan/<slug>`, and its head SHA is
+       the request's `sha`. Else `CF101`, and the message names the branch and the base.
+    2. A `decision.recorded` exists with `pr` = this PR, `sha` = that head SHA, `subject` = `split`
+       or `new-epic`, and `work_unit` = the request's `work_unit`. This record replaces the grade.
+       In Epic 3 it also replaces the Review Lead verdict; Epic 5 adds the verdict for in-Epic
+       changes. Else `CF401`.
+    3. `staging_move_harmless` passes. Else `CF402`.
+    4. `plan_pr_only` passes over the diff `staging`...head. Else `CF412`, and the message names the
+       first path that is not a Ticket Tree file.
+    5. The runner pushes one commit on the head with the gate identity. It adds
+       `approved_by: <decision id>` to that work unit and changes nothing else.
+    6. `done_diff_only` passes from the approved SHA to the new head.
+    7. It posts the check run `factory/graded` on the new head SHA (DQ-1: the name is still an
+       assumption) with conclusion `success`, squash-merges, and writes `request.done` with the
+       outside key `merge:<pr>:<sha>`.
+    8. After the merge: `SyncBoardCommand` only. No `done` commit, no readiness grade, no cost
+       summary, no Wiki publish, no Epic restart.
   - No GitHub approval is used. The Gate check is the only merge gate. Any other push makes a new SHA with no check, so it cannot merge once the AD-7 ruleset is on (post-MVP). In the MVP, only the runner merges `staging`.
   - If `staging` moved since the grade, the runner refuses the merge with `stale-base`. The Lab rebases, and the PR is validated, reviewed and graded again. A move that changed only Ticket Tree status lines (the `done` commits of other Stories) or only `factory_wiki_path` (a Wiki publish PR) is not `stale-base`.
   - Every outside action (create a PR, issue, Escalation or comment; merge) carries an idempotency key `<kind>:<story-or-pr>:<sha-or-seq>`. The runner looks for the key on GitHub before it acts.
@@ -544,7 +564,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | PR kind | Author Role | Writable globs in its worktree | Pushed by | Target | Merged by |
 | --- | --- | --- | --- | --- | --- |
 | Story | Dev Agent | everything except Protected globs and other Ticket Tree files; its own Story spec file | bot | `staging` | gate, by grade |
-| Plan | PO Agent | `epics.md`, `.ai-aftifacts/specs/**`, `.ai-aftifacts/implementation-artifacts/{sprint-status.yaml,epic-*-context.md,factory-plan.yaml}` | bot | `staging` | gate, after Review Lead verdict (+ User for first split and new Epic) |
+| Plan | PO Agent | `.ai-aftifacts/planning-artifacts/epics.md`, `.ai-aftifacts/specs/**`, `.ai-aftifacts/implementation-artifacts/{sprint-status.yaml,epic-*-context.md,factory-plan.yaml}` | bot | `staging` | gate, with a Decision Record for that PR and head SHA (AD-16); Review Lead verdict for in-Epic changes from Epic 5 |
 | Retro | Delivery Manager | `.ai-aftifacts/implementation-artifacts/epic-*-retro-*.md`, `.ai-aftifacts/specs/*/RETROSPECTIVE.md`, `.ai-aftifacts/implementation-artifacts/sprint-status.yaml` | bot | `staging` | gate, after Review Lead verdict; one at a time with Plan PRs |
 | Blueprint Change | PO Agent (scope) or Architect Agent (design) | Blueprint globs; PO holdout drafts go to `holdouts/` (write only, the PO cannot read them back) | bot | `main` | User |
 | Proposal | Operations Director | `.factory-runtime/**`, `.claude/**`, `_bmad/custom/**`, `.github/workflows/**` | bot | `main` | User |

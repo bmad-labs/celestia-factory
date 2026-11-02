@@ -4,7 +4,7 @@
 | --- | --- |
 | Method | `agent.request` |
 | Command | `celestia request` (JSON on stdin; `celestia request --help` prints this contract) |
-| Description | Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. The runner checks every precondition; the outcome comes to your inbox. |
+| Description | Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. The runner checks every precondition; the outcome comes to your inbox. |
 | Group | runner |
 | Called by | `delivery-manager` |
 | Handled by | `delivery` · `DeliveryController` → `ExecuteRequestUseCase` |
@@ -32,7 +32,8 @@ Conditional rules:
 
 - When `action` is `lab-create`: `lab_id`, `work_unit`, `names` required.
 - When `action` is `lab-destroy`: `lab_id` required.
-- When `action` is `merge` or `grade`: `story_id`, `pr`, `sha` required.
+- When `action` is `grade`: `story_id`, `pr`, `sha` required.
+- When `action` is `merge`: `pr`, `sha` required.
 
 ## Result
 

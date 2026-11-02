@@ -123,16 +123,28 @@
             "if": {
               "properties": {
                 "action": {
-                  "enum": [
-                    "merge",
-                    "grade"
-                  ]
+                  "const": "grade"
                 }
               }
             },
             "then": {
               "required": [
                 "story_id",
+                "pr",
+                "sha"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "merge"
+                }
+              }
+            },
+            "then": {
+              "required": [
                 "pr",
                 "sha"
               ]

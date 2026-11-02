@@ -2150,10 +2150,12 @@
           "$ref": "common:uuid7"
         },
         "pr": {
-          "$ref": "common:prNumber"
+          "$ref": "common:prNumber",
+          "description": "GitHub pull request number; required when a `split` or `new-epic` approval covers a Plan PR"
         },
         "sha": {
-          "$ref": "common:sha"
+          "$ref": "common:sha",
+          "description": "Full git commit SHA; required when a `split` or `new-epic` approval covers a Plan PR"
         },
         "work_unit": {
           "$ref": "common:workUnit"
@@ -3024,7 +3026,7 @@
       "delivery-manager"
     ],
     "requirements": "AD-16, D14",
-    "description": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. The runner checks every precondition; the outcome comes to your inbox.",
+    "description": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. The runner checks every precondition; the outcome comes to your inbox.",
     "input": {
       "type": "object",
       "properties": {
@@ -3120,16 +3122,28 @@
           "if": {
             "properties": {
               "action": {
-                "enum": [
-                  "merge",
-                  "grade"
-                ]
+                "const": "grade"
               }
             }
           },
           "then": {
             "required": [
               "story_id",
+              "pr",
+              "sha"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "merge"
+              }
+            }
+          },
+          "then": {
+            "required": [
               "pr",
               "sha"
             ]

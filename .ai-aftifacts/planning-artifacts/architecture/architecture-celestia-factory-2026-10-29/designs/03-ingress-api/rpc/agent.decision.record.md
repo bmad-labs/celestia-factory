@@ -22,8 +22,8 @@
 | `user_words` | string | Yes |  |
 | `where` | string | Yes | Link, or session id + turn |
 | `escalation_id` | string (uuid7) | No | UUIDv7, lower-case hex; sorts by time |
-| `pr` | integer (prNumber) | No | GitHub pull request number |
-| `sha` | string (sha) | No | Full git commit SHA |
+| `pr` | integer (prNumber) | No | GitHub pull request number; required when a `split` or `new-epic` approval covers a Plan PR |
+| `sha` | string (sha) | No | Full git commit SHA; required when a `split` or `new-epic` approval covers a Plan PR |
 | `work_unit` | string (workUnit) | No | Work unit id: epic-<N> or spec-<slug> (the Factory's Epic) |
 | `post_on` | string | No | Issue or PR URL for the copy; default: the Escalation issue or the PR |
 

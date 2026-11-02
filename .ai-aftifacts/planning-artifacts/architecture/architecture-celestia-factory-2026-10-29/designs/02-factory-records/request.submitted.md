@@ -5,8 +5,8 @@
 | Kind | `request.submitted` |
 | File | `.factory/requests.jsonl` |
 | Class | log |
-| Writer | DM (`celestia request`, `celestia board status`) |
-| Module | `story` |
+| Writer | runner, on the DM's request (`celestia request`, `celestia board status`) |
+| Module | `delivery` |
 | Schema | [`P_REQUEST_SUBMITTED`](P_REQUEST_SUBMITTED.schema.json); record schema [`request.submitted.schema.json`](request.submitted.schema.json) |
 | Written when | The DM asked the runner for a privileged action (AD-16). |
 | Read by | The runner; its loop replays a request with no outcome. |
@@ -32,14 +32,15 @@
 |  | `lab` | string | Yes |  |
 |  | `dev` | string | Yes |  |
 |  | `validator` | string | Yes |  |
-| `work_unit` |  | string (workUnit) | No | lab-create: the unit the Lab serves |
+| `work_unit` |  | string (workUnit) | No | lab-create: the unit the Lab serves; plan merge: the unit the Plan PR adds |
 | `board_status` |  | string | No | board-status: the board column |
 
 Conditional rules:
 
 - When `action` is `lab-create`: `lab_id`, `work_unit`, `names` required.
 - When `action` is `lab-destroy`: `lab_id` required.
-- When `action` is `merge` or `grade`: `story_id`, `pr`, `sha` required.
+- When `action` is `grade`: `story_id`, `pr`, `sha` required.
+- When `action` is `merge`: `pr`, `sha` required.
 - When `action` is `board-status`: `story_id`, `board_status` required.
 
 ## Errors
