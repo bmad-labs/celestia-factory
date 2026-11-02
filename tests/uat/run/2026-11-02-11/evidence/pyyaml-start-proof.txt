@@ -1,0 +1,13 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["jsonschema==4.26.0", "pyyaml==6.0.2"]
+# ///
+--- the runner process line from tc-3601-preconditions.txt ---
+--- the uv environment that header resolves to ---
+/Users/admin/.cache/uv/environments-v2/runner-app-f6e43d4333349a4c
+pyyaml-6.0.2.dist-info
+yaml
+--- the same header run without --with, no arguments (imports run, argparse refuses) ---
+usage: runner_app [-h] --home HOME --repo REPO
+runner_app: error: the following arguments are required: --home, --repo
+exit=2

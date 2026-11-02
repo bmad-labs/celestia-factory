@@ -71,6 +71,10 @@ class FakeGitHub:
     def pull_comments(self, number: int) -> tuple:
         return ()
 
+    def main_sha(self) -> str:
+        """The watch stores this head each loop; no test here moves `main`."""
+        return "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
+
 
 @dataclass
 class FakeSessions:

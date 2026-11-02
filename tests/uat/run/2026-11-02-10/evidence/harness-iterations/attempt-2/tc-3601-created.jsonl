@@ -1,0 +1,2 @@
+{"argv": ["project", "field-create", "3", "--owner", "octocat", "--name", "Epic", "--data-type", "TEXT", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633766.742034}
+{"argv": ["project", "field-create", "3", "--owner", "octocat", "--name", "Order", "--data-type", "NUMBER", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633767.7813919}

@@ -1,0 +1,18 @@
+== the running runner (no --with on its command line) ==
+uv run --no-project /tmp/cfuat-36/runtime/celestia/apps/runner_app.py --home /tmp/cfuat-36/home --repo acme/uat36
+== its uv environment, the one the PEP 723 header asked for ==
+/Users/admin/.cache/uv/environments-v2/runner-app-f6e43d4333349a4c
+jsonschema
+jsonschema_specifications
+jsonschema_specifications-2025.9.1.dist-info
+jsonschema-4.26.0.dist-info
+pyyaml-6.0.2.dist-info
+yaml
+== runner.log first lines ==
+2026-11-02 16:34:36,817 INFO celestia.runner: runner for acme/uat36 serving /tmp/cfuat-36/home/registry/runner.sock
+2026-11-02 16:35:37,082 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime e1caca3692a48719f6488595b6fad7fd0289e380 at /tmp/cfuat-36/home/runtime/e1caca3692a48719f6488595b6fad7fd0289e380
+== the header it ran from ==
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["jsonschema==4.26.0", "pyyaml==6.0.2"]
+# ///

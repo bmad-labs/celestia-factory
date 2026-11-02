@@ -168,7 +168,7 @@ def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, p
         git or FakeGit(),
         FakeProcessTree(),
         lambda config: FakeAppToken(),
-        lambda token, renew: github or FakeGitHub(),
+        lambda token, renew, board_token: github or FakeGitHub(),
         ClaudeCliProcessApi(tools, Path("/claude"), run),
         TmuxCliApi(lambda: "", run),
         FakeLoginEnv(),
@@ -1366,3 +1366,35 @@ def test_should_refuse_cf201_when_a_po_session_asks_for_a_privileged_request(tmp
 
     # Assert
     assert (result["status"], result["code"]) == ("refused", "CF201")
+
+
+def test_should_read_the_board_pat_from_its_keychain_item_when_the_runner_is_built(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    asked = []
+    answers = ["github_pat_board", None]
+
+    def read(self, service, account):
+        asked.append((service, account))
+        return answers.pop(0)
+
+    monkeypatch.setattr(runner_app.MacosKeychainApi, "read", read)
+    captured = []
+
+    def factory(token, renew, board_token):
+        captured.append(board_token)
+        return FakeGitHub()
+
+    outside = replace(_outside(), github=factory)
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    [board_token] = captured
+    token = board_token()
+    missing = board_token()
+
+    # Assert
+    assert target is not None
+    assert token == "github_pat_board"
+    assert missing is None
+    assert asked == [("celestia.acme-shop.board-pat", "octocat")] * 2

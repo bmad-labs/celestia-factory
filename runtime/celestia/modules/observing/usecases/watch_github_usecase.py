@@ -21,6 +21,7 @@ from celestia.shared.domain.rules.github_watch import (
     cursor,
     issues_since,
     last_seen,
+    main_cursor,
     new_comments,
     plan_cursor,
     plan_reply_item,
@@ -71,10 +72,11 @@ class WatchGitHubUseCase:
         openers: dict[str, None] = {}
         read, failure = self._watch_escalations(stored, login, now, moved, items, openers)
         plan_read, plan_failure = self._watch_plans(stored, login, now, plans, items, openers)
+        main = self._main_sha(stored)
         failure = failure or plan_failure
         if failure is not None and read + plan_read == 0:
             raise failure
-        self._save(stored, moved, plans, now)
+        self._save(stored, moved, plans, main, now)
         for opener in openers:
             self._wake(opener)
         return ObservePresenter(USER_REPLY, tuple(items))
@@ -171,6 +173,20 @@ class WatchGitHubUseCase:
             logger.warning("the GitHub watch did not run: %s", error.message)
             return None
 
+    def _main_sha(self, stored: dict[str, Any] | None) -> str:
+        """The head of `main`, read every loop; a refused read keeps the head the document already holds.
+
+        A document without a cursor is valid on the first run: the loop reads the head and stores it.
+        """
+        try:
+            return self._github.main_sha()
+        except FactoryError as error:
+            logger.warning("the head of main did not read: %s", error.message)
+            kept = main_cursor(stored)
+            if kept is None:
+                raise
+            return kept
+
     def _append_item(self, issue: int, comment: IssueComment, opener: str, now: datetime) -> Record | None:
         """Write the opener's item; None when this call wrote nothing new, so a retry rings nobody twice."""
         item = reply_item(issue, comment, opener, now)
@@ -188,10 +204,11 @@ class WatchGitHubUseCase:
         stored: dict[str, Any] | None,
         seen: dict[int, datetime],
         plans: dict[int, datetime],
+        main: str,
         now: datetime,
     ) -> None:
         """Replace the cursor when it moved; a new version every loop would fill `.factory/archive/`."""
-        document = watch_document(seen, plans, issues_since(stored, now), now)
+        document = watch_document(seen, plans, issues_since(stored, now), main, now)
         if stored is not None and _without_updated_at(stored) == _without_updated_at(document):
             return
         self._snapshots.replace(WATCH, document)

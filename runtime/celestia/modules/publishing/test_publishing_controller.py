@@ -12,11 +12,14 @@ class FakeUseCase:
 
 def _controller(calls):
     return PublishingController(
-        FakeUseCase("prepare", calls), FakeUseCase("commit", calls), FakeUseCase("renew", calls)
+        FakeUseCase("prepare", calls),
+        FakeUseCase("sync-board", calls),
+        FakeUseCase("commit", calls),
+        FakeUseCase("renew", calls),
     )
 
 
-def test_should_prepare_then_commit_state_when_loop_runs():
+def test_should_prepare_then_sync_the_board_then_commit_state_when_loop_runs():
     # Arrange
     calls = []
     target = _controller(calls)
@@ -25,7 +28,7 @@ def test_should_prepare_then_commit_state_when_loop_runs():
     target.loop()
 
     # Assert
-    assert calls == ["prepare", "commit"]
+    assert calls == ["prepare", "sync-board", "commit"]
 
 
 def test_should_renew_app_token_when_token_timer_runs():

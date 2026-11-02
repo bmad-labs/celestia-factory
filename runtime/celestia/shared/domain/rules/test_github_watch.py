@@ -4,6 +4,7 @@ from celestia.shared.domain.rules.github_watch import (
     cursor,
     issues_since,
     last_seen,
+    main_cursor,
     new_comments,
     plan_cursor,
     plan_reply_item,
@@ -15,6 +16,7 @@ from celestia.shared.domain.types.github_objects import IssueComment
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 EARLIER = datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
 LATER = datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
+MAIN = "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
 DOCUMENT = {
     "issues_since": "2026-11-02T08:00:00Z",
     "escalations": [
@@ -71,11 +73,12 @@ def test_should_write_every_cursor_of_the_watch_document_when_one_moves():
     target = watch_document
 
     # Act
-    document = target({58: LATER, 57: EARLIER}, {51: EARLIER}, EARLIER, NOW)
+    document = target({58: LATER, 57: EARLIER}, {51: EARLIER}, EARLIER, MAIN, NOW)
 
     # Assert
     assert document == {
         "issues_since": "2026-11-02T08:30:00Z",
+        "main_sha": MAIN,
         "escalations": [
             {"issue": 57, "seen_until": "2026-11-02T08:30:00Z"},
             {"issue": 58, "seen_until": "2026-11-02T08:45:00Z"},
@@ -192,3 +195,25 @@ def test_should_point_the_plan_item_at_the_comment_and_send_it_to_the_po():
         "ref": "https://github.com/acme/shop/issues/57#issuecomment-1003",
         "summary": "The User replied on Plan PR #51. Read the comment, then record the decision.",
     }
+
+
+def test_should_answer_the_stored_head_when_the_watch_document_holds_one():
+    # Arrange
+    document = {"main_sha": MAIN}
+
+    # Act
+    kept = main_cursor(document)
+
+    # Assert
+    assert kept == MAIN
+
+
+def test_should_answer_no_head_when_the_watch_document_is_missing_or_names_no_sha():
+    # Arrange
+    documents = (None, {}, {"main_sha": "9d4e0f1"}, {"main_sha": 7})
+
+    # Act
+    kept = [main_cursor(document) for document in documents]
+
+    # Assert
+    assert kept == [None, None, None, None]

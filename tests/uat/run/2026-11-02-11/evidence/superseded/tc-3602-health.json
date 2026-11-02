@@ -1,0 +1,15 @@
+{
+  "problems": [
+    {
+      "key": "board:sync",
+      "message": "gh project: HTTP 403: Resource not accessible by integration",
+      "since": "2026-11-02T16:36:37.220696+00:00"
+    },
+    {
+      "key": "claude-agents",
+      "message": "po ended within 10 s of its start twice; the runner does not resume it",
+      "since": "2026-11-02T16:36:04.128150+00:00"
+    }
+  ],
+  "updated_at": "2026-11-02T16:38:51.607119+00:00"
+}

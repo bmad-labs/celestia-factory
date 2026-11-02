@@ -1,0 +1,3 @@
+{"argv": ["project", "view", "3", "--owner", "octocat", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635189.914499}
+{"argv": ["project", "view", "3", "--owner", "octocat", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635250.171442}
+{"argv": ["project", "view", "3", "--owner", "octocat", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793635310.355118}

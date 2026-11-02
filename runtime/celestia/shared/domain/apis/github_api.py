@@ -1,5 +1,6 @@
 from typing import Protocol
 
+from celestia.shared.domain.types.board import BoardField, BoardProject
 from celestia.shared.domain.types.github_objects import (
     CheckRun,
     Comment,
@@ -60,6 +61,10 @@ class GitHubApi(Protocol):
         """`gh pr list --state open --json number,headRefName`: the Plan PRs the watch can see (D21)."""
         ...
 
+    def main_sha(self) -> str:
+        """`gh api repos/<r>/commits/main`: the head of `main`, which the watch stores each loop (D21)."""
+        ...
+
     def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
         """`gh pr view <n> --json comments`: every comment of the PR, oldest first (D21)."""
         ...
@@ -78,4 +83,20 @@ class GitHubApi(Protocol):
 
     def issue_author(self, number: int) -> str:
         """`gh issue view <n> --json author`: the login that filed the issue (FR-22 evidence)."""
+        ...
+
+    def board_read(self, owner: str, number: int) -> BoardProject:
+        """`gh project view` and `gh project field-list`: the project id and every field id (D15)."""
+        ...
+
+    def board_create_field(self, owner: str, number: int, name: str, data_type: str) -> BoardField:
+        """`gh project field-create`: the field the board has none of, created as `TEXT` or `NUMBER`."""
+        ...
+
+    def board_add_item(self, owner: str, number: int, issue: int) -> str:
+        """`gh project item-add`: the accepted item's id, so the next sync edits it instead of adding it."""
+        ...
+
+    def board_set(self, item: str, project_id: str, field_id: str, value: str | int) -> None:
+        """`gh project item-edit`: one field of one non-draft item; the same value twice changes nothing."""
         ...

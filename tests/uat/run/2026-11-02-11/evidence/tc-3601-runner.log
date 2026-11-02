@@ -1,0 +1,46 @@
+2026-11-02 16:49:16,081 INFO celestia.runner: runner for acme/uat36 serving /tmp/cfuat-36/home/registry/runner.sock
+2026-11-02 16:50:16,087 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-11-02 16:50:30,242 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime e1caca3692a48719f6488595b6fad7fd0289e380 at /tmp/cfuat-36/home/runtime/e1caca3692a48719f6488595b6fad7fd0289e380
+2026-11-02 16:50:30,347 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: delivery-manager: restarts at its next safe point (runtime-update)
+2026-11-02 16:50:45,505 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:50:45,505 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:50:50,564 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:50:50,564 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:50:55,622 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:50:55,622 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:51:00,677 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:51:00,677 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:51:05,714 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:51:05,714 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:51:10,770 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:51:10,770 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:51:15,799 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:51:15,800 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:51:20,856 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:51:20,856 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:51:25,889 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:51:25,889 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:51:30,289 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-11-02 16:51:35,695 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:51:35,696 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-3 reached no rung
+2026-11-02 16:51:50,893 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:51:50,893 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung
+2026-11-02 16:51:55,924 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:51:55,924 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung
+2026-11-02 16:52:00,978 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:52:00,978 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung
+2026-11-02 16:52:06,020 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:52:06,020 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung
+2026-11-02 16:52:11,081 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:52:11,081 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung
+2026-11-02 16:52:16,128 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:52:16,128 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung
+2026-11-02 16:52:21,180 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:52:21,180 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung
+2026-11-02 16:52:26,234 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:52:26,234 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung
+2026-11-02 16:52:31,283 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:52:31,283 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung
+2026-11-02 16:52:35,672 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-11-02 16:52:45,052 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError("tmux display printed '', not '0' or '1'")
+2026-11-02 16:52:45,053 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-4 reached no rung

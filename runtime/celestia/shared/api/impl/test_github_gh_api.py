@@ -70,7 +70,7 @@ class FakeClock:
         self.now += seconds
 
 
-def _target(mock_run, token=None, clock=None):
+def _target(mock_run, token=None, clock=None, board_token=None):
     token = token or FakeToken()
     clock = clock or FakeClock()
     return GitHubGhApi(
@@ -82,6 +82,7 @@ def _target(mock_run, token=None, clock=None):
         environment={"PATH": "/usr/bin", "GH_TOKEN": "the-users-own", "GH_HOST": "ghe.example"},
         monotonic=clock.monotonic,
         sleep=clock.sleep,
+        board_token=board_token or (lambda: None),
     )
 
 
@@ -734,3 +735,216 @@ def test_should_squash_merge_and_pin_the_head_when_the_gate_merges():
         "--repo",
         "acme/shop",
     ]
+
+
+PROJECT_ANSWER = json.dumps({"id": "PVT_kwHOAB12cd", "number": 3, "title": "Progress Board"})
+FIELDS_ANSWER = json.dumps(
+    {
+        "fields": [
+            {
+                "id": "PVTSSF_lAHOAB12",
+                "name": "Status",
+                "options": [{"id": "f75ad846", "name": "Planned"}, {"id": "47fc9ee4", "name": "Merged"}],
+            },
+            {"id": "PVTF_lAHOAB12ep", "name": "Epic"},
+        ],
+        "totalCount": 2,
+    }
+)
+FORBIDDEN = (1, "", "HTTP 403: Resource not accessible by integration")
+
+
+def test_should_read_the_project_and_every_field_when_the_board_is_read():
+    # Arrange
+    mock_run = FakeRun((0, PROJECT_ANSWER, ""), (0, FIELDS_ANSWER, ""))
+    target = _target(mock_run)
+
+    # Act
+    project = target.board_read("tannt", 3)
+
+    # Assert
+    assert project.project_id == "PVT_kwHOAB12cd"
+    assert [(field.name, field.id) for field in project.fields] == [
+        ("Status", "PVTSSF_lAHOAB12"),
+        ("Epic", "PVTF_lAHOAB12ep"),
+    ]
+    assert project.field("Status").options == {"Planned": "f75ad846", "Merged": "47fc9ee4"}
+    assert project.field("Order") is None
+    assert mock_run.argvs[0] == ["gh", "project", "view", "3", "--owner", "tannt", "--format", "json"]
+    assert mock_run.argvs[1] == ["gh", "project", "field-list", "3", "--owner", "tannt", "--format", "json"]
+
+
+def test_should_leave_the_repository_flag_off_a_project_command_when_the_board_is_read():
+    # Arrange
+    mock_run = FakeRun((0, PROJECT_ANSWER, ""), (0, FIELDS_ANSWER, ""))
+    target = _target(mock_run)
+
+    # Act
+    target.board_read("tannt", 3)
+
+    # Assert
+    assert all("--repo" not in argv for argv in mock_run.argvs)
+
+
+def test_should_create_a_field_and_read_its_id_when_the_board_has_none():
+    # Arrange
+    mock_run = FakeRun((0, json.dumps({"id": "PVTF_lAHOAB12or"}), ""))
+    target = _target(mock_run)
+
+    # Act
+    field = target.board_create_field("tannt", 3, "Order", "NUMBER")
+
+    # Assert
+    assert (field.name, field.id, field.options) == ("Order", "PVTF_lAHOAB12or", {})
+    assert mock_run.argvs[0] == [
+        "gh",
+        "project",
+        "field-create",
+        "3",
+        "--owner",
+        "tannt",
+        "--name",
+        "Order",
+        "--data-type",
+        "NUMBER",
+        "--format",
+        "json",
+    ]
+
+
+def test_should_add_the_issue_by_its_number_when_the_board_item_is_added():
+    # Arrange
+    mock_run = FakeRun((0, json.dumps({"id": "PVTI_lAHOAB12cd4F"}), ""))
+    target = _target(mock_run)
+
+    # Act
+    item = target.board_add_item("tannt", 3, 60)
+
+    # Assert
+    assert item == "PVTI_lAHOAB12cd4F"
+    assert mock_run.argvs[0] == [
+        "gh",
+        "project",
+        "item-add",
+        "3",
+        "--owner",
+        "tannt",
+        "--url",
+        "https://github.com/acme/shop/issues/60",
+        "--format",
+        "json",
+    ]
+
+
+def test_should_set_a_text_field_and_a_number_field_when_the_board_item_is_edited():
+    # Arrange
+    mock_run = FakeRun((0, "", ""), (0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.board_set("PVTI_lAHOAB12cd4F", "PVT_kwHOAB12cd", "PVTF_lAHOAB12ep", "epic-3 · The plan")
+    target.board_set("PVTI_lAHOAB12cd4F", "PVT_kwHOAB12cd", "PVTF_lAHOAB12or", 14)
+
+    # Assert
+    assert mock_run.argvs[0] == [
+        "gh",
+        "project",
+        "item-edit",
+        "--id",
+        "PVTI_lAHOAB12cd4F",
+        "--project-id",
+        "PVT_kwHOAB12cd",
+        "--field-id",
+        "PVTF_lAHOAB12ep",
+        "--text",
+        "epic-3 · The plan",
+    ]
+    assert mock_run.argvs[1][-2:] == ["--number", "14"]
+
+
+def test_should_retry_a_board_call_with_the_board_pat_when_the_app_is_refused_with_403():
+    # Arrange
+    mock_run = FakeRun(FORBIDDEN, (0, "", ""))
+    target = _target(mock_run, board_token=lambda: "github_pat_board")
+
+    # Act
+    target.board_set("PVTI_lAHOAB12cd4F", "PVT_kwHOAB12cd", "PVTF_lAHOAB12or", 14)
+
+    # Assert
+    assert [options["env"]["GH_TOKEN"] for _, options in mock_run.calls] == [
+        "token1",
+        "github_pat_board",
+    ]
+
+
+def test_should_keep_the_app_token_when_a_command_is_not_a_board_call():
+    # Arrange
+    mock_run = FakeRun(FORBIDDEN)
+    target = _target(mock_run, board_token=lambda: "github_pat_board")
+
+    # Act
+    act = lambda: target.create_label("factory:story")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
+    assert len(mock_run.calls) == 1
+
+
+def test_should_not_retry_with_the_board_pat_when_the_board_call_is_a_rate_limit():
+    # Arrange
+    clock = FakeClock()
+    limit = (1, "", "HTTP 403: API rate limit exceeded")
+    mock_run = FakeRun(limit, (0, "", ""))
+    target = _target(mock_run, clock=clock, board_token=lambda: "github_pat_board")
+
+    # Act
+    target.board_set("PVTI_lAHOAB12cd4F", "PVT_kwHOAB12cd", "PVTF_lAHOAB12or", 14)
+
+    # Assert
+    assert [options["env"]["GH_TOKEN"] for _, options in mock_run.calls] == ["token1", "token1"]
+    assert clock.slept == [60.0]
+
+
+def test_should_answer_cf502_when_the_board_pat_is_refused_too():
+    # Arrange
+    mock_run = FakeRun(FORBIDDEN, FORBIDDEN)
+    target = _target(mock_run, board_token=lambda: "github_pat_board")
+
+    # Act
+    act = lambda: target.board_read("tannt", 3)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
+    assert "Resource not accessible by integration" in raised.value.message
+
+
+def test_should_answer_cf502_when_no_board_pat_is_configured_and_the_app_is_refused():
+    # Arrange
+    mock_run = FakeRun(FORBIDDEN)
+    target = _target(mock_run)
+
+    # Act
+    act = lambda: target.board_read("tannt", 3)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
+    assert len(mock_run.calls) == 1
+
+
+def test_should_read_the_head_of_main_when_the_watch_stores_its_cursor():
+    # Arrange
+    mock_run = FakeRun((0, json.dumps({"sha": "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"}), ""))
+    target = _target(mock_run)
+
+    # Act
+    head = target.main_sha()
+
+    # Assert
+    assert head == "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
+    assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/commits/main"]

@@ -1,0 +1,14 @@
+merge: accepted | PR 51 squash-merged to staging with epic-3 approved by 01a19d06-f392-743e-8297-271921246216
+request.done: 2026-11-02T16:10:40.996Z | first project call: 1793635887.376574 ['project', 'view', '3', '--owner', 'octocat', '--format', 'json']
+issue creates: 3
+titles: ["3-5: Read-back, Plan PR and the User's approval", '3-6: The plan on the GitHub Progress Board', 'password-reset.1: Reset password by email link']
+labels: ['factory:story', 'factory:story', 'factory:story']
+order in body: ['1', '2', '3']
+item-adds: [['item-add', '3', '--owner', 'octocat', '--url'], ['item-add', '3', '--owner', 'octocat', '--url'], ['item-add', '3', '--owner', 'octocat', '--url']]
+field-creates: [('Epic', 'TEXT'), ('Order', 'NUMBER')]
+text edits: [('ITEM_1', 'epic-3 · Hand over a Blueprint, get an approved plan on GitHub'), ('ITEM_2', 'epic-3 · Hand over a Blueprint, get an approved plan on GitHub'), ('ITEM_3', 'spec-password-reset · Password reset by email')]
+number edits: [('ITEM_1', '1'), ('ITEM_2', '2'), ('ITEM_3', '3')]
+single-select edits: []
+board keys: ['epic_field_id', 'items', 'order_field_id', 'owner', 'project_id', 'project_number', 'status_field_id', 'status_options', 'synced_at']
+board: {'owner': 'octocat', 'project_number': 3, 'project_id': 'PVT_board3', 'status_field_id': 'PVTF_status', 'status_options': {'Todo': 'PVTSS_todo', 'Done': 'PVTSS_done'}, 'epic_field_id': 'FIELD_EPIC', 'order_field_id': 'FIELD_ORDER', 'synced_at': '2026-11-02T16:11:40Z'}
+board items: [{'story_id': '3-5', 'issue': 60, 'item_id': 'ITEM_1'}, {'story_id': '3-6', 'issue': 61, 'item_id': 'ITEM_2'}, {'story_id': 'password-reset.1', 'issue': 62, 'item_id': 'ITEM_3'}]

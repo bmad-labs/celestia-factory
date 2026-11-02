@@ -1,0 +1,12 @@
+socket_exit=0
+2026-11-02 16:49:16,081 INFO celestia.runner: runner for acme/uat36 serving /tmp/cfuat-36/home/registry/runner.sock
+== runner process ==
+20343 uv run --no-project /tmp/cfuat-36/runtime/celestia/apps/runner_app.py --home /tmp/cfuat-36/home --repo acme/uat36
+20352 /Users/admin/.cache/uv/environments-v2/runner-app-f6e43d4333349a4c/bin/python /tmp/cfuat-36/runtime/celestia/apps/runner_app.py --home /tmp/cfuat-36/home --repo acme/uat36
+== health ==
+NO_HEALTH
+== preconditions ==
+/tmp/cfuat-36/bin/gh
+fields: ['Status']
+true
+fresh

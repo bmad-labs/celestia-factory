@@ -111,15 +111,19 @@ class FakeSnapshots:
 
 @dataclass
 class FakeGitHub:
-    """The watch's calls: an issue's or a PR's comments, the open PR list, and the error GitHub answered."""
+    """The watch's calls: an issue's or a PR's comments, the open PR list, the head of `main`, and the
+    error GitHub answered."""
 
     comments: dict[int, tuple[IssueComment, ...]] = field(default_factory=dict)
     pulls: tuple[OpenPull, ...] = ()
+    head: str = "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
     error: FactoryError | None = None
     list_error: FactoryError | None = None
+    head_error: FactoryError | None = None
     failing: frozenset[int] = frozenset()
     asked: list[int] = field(default_factory=list)
     listed: int = 0
+    heads: int = 0
 
     def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
         self.asked.append(number)
@@ -137,6 +141,12 @@ class FakeGitHub:
         if self.list_error is not None:
             raise self.list_error
         return self.pulls
+
+    def main_sha(self) -> str:
+        self.heads += 1
+        if self.head_error is not None:
+            raise self.head_error
+        return self.head
 
 
 def alert_params(**changes) -> dict[str, Any]:

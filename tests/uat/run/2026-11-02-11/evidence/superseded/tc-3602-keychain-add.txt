@@ -1,0 +1,9 @@
+$ security add-generic-password -s celestia.acme-uat36.board-pat -a octocat -w uat-board-pat -U
+security: SecKeychainItemCreateFromContent (<default>): User interaction is not allowed.
+exit=36
+$ security find-generic-password -s celestia.acme-uat36.board-pat -a octocat -w
+security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain.
+exit=44
+$ launchctl asuser 501 security add-generic-password ...
+Could not switch to audit session 0x186a3: 1: Operation not permitted
+exit=1

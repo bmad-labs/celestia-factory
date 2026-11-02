@@ -1,5 +1,6 @@
 from celestia.modules.publishing.usecases.commit_state_usecase import CommitStateUseCase
 from celestia.modules.publishing.usecases.prepare_state_usecase import PrepareStateUseCase
 from celestia.modules.publishing.usecases.renew_app_token_usecase import RenewAppTokenUseCase
+from celestia.modules.publishing.usecases.sync_board_usecase import SyncBoardUseCase
 
-USE_CASES = [CommitStateUseCase, PrepareStateUseCase, RenewAppTokenUseCase]
+USE_CASES = [CommitStateUseCase, PrepareStateUseCase, RenewAppTokenUseCase, SyncBoardUseCase]

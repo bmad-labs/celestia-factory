@@ -6,6 +6,7 @@ the same cursor next time, re-reads those comments, and the item's request id ke
 writing a second item.
 """
 
+import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
@@ -21,6 +22,8 @@ REPLY_HINT = "The User replied on Escalation issue {issue}. Read the comment, th
 # A Plan PR is the PO's: its comment answers a question only the PO asked (AD-16, FR-5).
 PLAN_REPLY_HINT = "The User replied on Plan PR #{pr}. Read the comment, then record the decision."
 PO = "po"
+# `_common.schema.json#/$defs/sha`: a commit id the `main` cursor accepts.
+_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 def cursor(document: Mapping[str, Any] | None) -> dict[int, datetime]:
@@ -58,11 +61,13 @@ def watch_document(
     seen: Mapping[int, datetime],
     plans: Mapping[int, datetime],
     issues_since: datetime,
+    main_sha: str,
     now: datetime,
 ) -> dict[str, Any]:
-    """`github-watch.json` as `06-data-modeling` shapes it: the issues, the Escalations, the Plan PRs."""
+    """`github-watch.json` as `06-data-modeling` shapes it: the issues, `main`, the Escalations, the PRs."""
     return {
         "issues_since": _text(issues_since),
+        "main_sha": main_sha,
         "escalations": [
             {"issue": issue, "seen_until": _text(moment)} for issue, moment in sorted(seen.items())
         ],
@@ -70,6 +75,12 @@ def watch_document(
         "plan_prs": [{"pr": pr, "seen_until": _text(moment)} for pr, moment in sorted(plans.items())],
         "updated_at": _text(now),
     }
+
+
+def main_cursor(document: Mapping[str, Any] | None) -> str | None:
+    """The `main` head the last loop stored, or None when the document holds none this schema accepts."""
+    value = document.get("main_sha") if document is not None else None
+    return value if isinstance(value, str) and _SHA.match(value) else None
 
 
 def new_comments(

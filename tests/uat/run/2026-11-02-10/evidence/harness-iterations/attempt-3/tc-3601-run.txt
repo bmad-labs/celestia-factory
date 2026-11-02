@@ -1,0 +1,127 @@
+--- block 1
+stand-in PR 51 at e3c2b8f5e49c3583604b79afb4e57ddc70c76375
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a19cec-509d-70bd-8eb9-11875e0cd71c", "copy_url": "https://github.com/acme/uat36/pull/51#issuecomment-3001"}}
+Traceback (most recent call last):
+  File "<stdin>", line 8, in <module>
+AssertionError: the board sync ran before request.done was written
+--- block 1 exited 0
+--- block 2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19cec-50ed-753c-b377-6c7834ddbef0", "state": "accepted", "outcome": "PR 51 squash-merged to staging with epic-3 approved by 01a19cec-509d-70bd-8eb9-11875e0cd71c"}}
+{"argv": ["issue", "create", "--title", "3-5: Read-back, Plan PR and the User's approval", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub\nOrder: 1\nKind: feature\n\nAs the User, I want the plan read back to me before it merges.\n\n<!-- factory-agent=runner; key=board:story:3-5 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633768.7978399}
+{"argv": ["issue", "create", "--title", "3-6: The plan on the GitHub Progress Board", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub\nOrder: 2\nKind: feature\n\nAs the User, I want every Epic and Story to show on my board.\n\n<!-- factory-agent=runner; key=board:story:3-6 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633772.851066}
+{"argv": ["issue", "create", "--title", "password-reset.1: Reset password by email link", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: spec-password-reset \u00b7 Password reset by email\nOrder: 3\nKind: feature\n\nSend a one-use link to the User's email.\n\n<!-- factory-agent=runner; key=board:story:password-reset.1 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633776.894953}
+{"argv": ["issue", "create", "--title", "3-5: Read-back, Plan PR and the User's approval", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub\nOrder: 1\nKind: feature\n\nAs the User, I want the plan read back to me before it merges.\n\n<!-- factory-agent=runner; key=board:story:3-5 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634141.363415}
+{"argv": ["issue", "create", "--title", "3-6: The plan on the GitHub Progress Board", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub\nOrder: 2\nKind: feature\n\nAs the User, I want every Epic and Story to show on my board.\n\n<!-- factory-agent=runner; key=board:story:3-6 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634145.414892}
+{"argv": ["issue", "create", "--title", "password-reset.1: Reset password by email link", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: spec-password-reset \u00b7 Password reset by email\nOrder: 3\nKind: feature\n\nSend a one-use link to the User's email.\n\n<!-- factory-agent=runner; key=board:story:password-reset.1 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634149.47624}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/60", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633769.8097658}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/61", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633773.865537}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/62", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633777.9043431}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/60", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634142.373255}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/61", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634146.424854}
+{"argv": ["project", "item-add", "3", "--owner", "octocat", "--url", "https://github.com/acme/uat36/issues/62", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634150.496285}
+{"argv": ["project", "item-edit", "--id", "ITEM_1", "--project-id", "PVT_board3", "--field-id", "FIELD_EPIC", "--text", "epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633770.828547}
+{"argv": ["project", "item-edit", "--id", "ITEM_1", "--project-id", "PVT_board3", "--field-id", "FIELD_ORDER", "--number", "1"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633771.826771}
+{"argv": ["project", "item-edit", "--id", "ITEM_2", "--project-id", "PVT_board3", "--field-id", "FIELD_EPIC", "--text", "epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633774.877943}
+{"argv": ["project", "item-edit", "--id", "ITEM_2", "--project-id", "PVT_board3", "--field-id", "FIELD_ORDER", "--number", "2"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633775.8922398}
+{"argv": ["project", "item-edit", "--id", "ITEM_3", "--project-id", "PVT_board3", "--field-id", "FIELD_EPIC", "--text", "spec-password-reset \u00b7 Password reset by email"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633778.923792}
+{"argv": ["project", "item-edit", "--id", "ITEM_3", "--project-id", "PVT_board3", "--field-id", "FIELD_ORDER", "--number", "3"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633779.938678}
+{"argv": ["project", "item-edit", "--id", "ITEM_1", "--project-id", "PVT_board3", "--field-id", "FIELD_EPIC", "--text", "epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634143.390114}
+{"argv": ["project", "item-edit", "--id", "ITEM_1", "--project-id", "PVT_board3", "--field-id", "FIELD_ORDER", "--number", "1"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634144.406239}
+{"argv": ["project", "item-edit", "--id", "ITEM_2", "--project-id", "PVT_board3", "--field-id", "FIELD_EPIC", "--text", "epic-3 \u00b7 Hand over a Blueprint, get an approved plan on GitHub"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634147.452802}
+{"argv": ["project", "item-edit", "--id", "ITEM_2", "--project-id", "PVT_board3", "--field-id", "FIELD_ORDER", "--number", "2"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634148.4674199}
+{"argv": ["project", "item-edit", "--id", "ITEM_3", "--project-id", "PVT_board3", "--field-id", "FIELD_EPIC", "--text", "spec-password-reset \u00b7 Password reset by email"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634151.489951}
+{"argv": ["project", "item-edit", "--id", "ITEM_3", "--project-id", "PVT_board3", "--field-id", "FIELD_ORDER", "--number", "3"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634152.517677}
+{"argv": ["project", "field-create", "3", "--owner", "octocat", "--name", "Epic", "--data-type", "TEXT", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633766.742034}
+{"argv": ["project", "field-create", "3", "--owner", "octocat", "--name", "Order", "--data-type", "NUMBER", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793633767.7813919}
+{"argv": ["project", "field-create", "3", "--owner", "octocat", "--name", "Epic", "--data-type", "TEXT", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634139.316808}
+{"argv": ["project", "field-create", "3", "--owner", "octocat", "--name", "Order", "--data-type", "NUMBER", "--format", "json"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634140.3519301}
+{
+  "owner": "octocat",
+  "project_number": 3,
+  "project_id": "PVT_board3",
+  "status_field_id": "PVTF_status",
+  "status_options": {
+    "Todo": "PVTSS_todo",
+    "Done": "PVTSS_done"
+  },
+  "epic_field_id": "FIELD_EPIC",
+  "order_field_id": "FIELD_ORDER",
+  "items": [
+    {
+      "story_id": "3-5",
+      "issue": 60,
+      "item_id": "ITEM_1"
+    },
+    {
+      "story_id": "3-6",
+      "issue": 61,
+      "item_id": "ITEM_2"
+    },
+    {
+      "story_id": "password-reset.1",
+      "issue": 62,
+      "item_id": "ITEM_3"
+    }
+  ],
+  "synced_at": "2026-11-02T15:42:32Z"
+}
+request.done: 2026-11-02T15:41:35.341Z first project call: 1793633766.7081778 ['project', 'view', '3', '--owner', 'octocat', '--format', 'json']
+--- block 2 exited 1
+--- block 3
+BEFORE_ISSUES=6
+BEFORE_ITEMS=6
+BEFORE_EDITS=12
+stand-in PR 52 at ffbd7a3460c3f7f5ee1130c841f2c4381bd3d359
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a19ced-343f-704f-b633-10decf2d21b7", "copy_url": "https://github.com/acme/uat36/pull/52#issuecomment-3002"}}
+--- block 3 exited 0
+--- block 4
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19ced-3499-7683-9819-c0696d339646", "state": "accepted", "code": "CF402"}}
+issues: 6 -> 6
+items: 6 -> 6
+edits: 12 -> 12
+{
+  "owner": "octocat",
+  "project_number": 3,
+  "project_id": "PVT_board3",
+  "status_field_id": "PVTF_status",
+  "status_options": {
+    "Todo": "PVTSS_todo",
+    "Done": "PVTSS_done"
+  },
+  "epic_field_id": "FIELD_EPIC",
+  "order_field_id": "FIELD_ORDER",
+  "items": [
+    {
+      "story_id": "3-5",
+      "issue": 60,
+      "item_id": "ITEM_1"
+    },
+    {
+      "story_id": "3-6",
+      "issue": 61,
+      "item_id": "ITEM_2"
+    },
+    {
+      "story_id": "password-reset.1",
+      "issue": 62,
+      "item_id": "ITEM_3"
+    }
+  ],
+  "synced_at": "2026-11-02T15:42:32Z"
+}
+--- block 4 exited 0
+--- block 5
+BEFORE_ISSUES=6
+BEFORE_ITEMS=6
+stand-in PR 53 at b896336b3b3ac2a7ad210fb2a9ff9d461547a064
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a19cef-f7a2-7584-bcc4-6cf2e604c424", "copy_url": "https://github.com/acme/uat36/pull/53#issuecomment-3003"}}
+--- block 5 exited 0
+--- block 6
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19cef-f7f1-74ff-98e1-8803f0ce7289", "state": "accepted", "code": "CF402"}}
+issues: 6 -> 6
+items: 6 -> 6
+{"argv": ["issue", "create", "--title", "password-reset.1: Reset password by email link", "--body-file", "-", "--label", "factory:story", "--repo", "acme/uat36"], "stdin": "Epic: spec-password-reset \u00b7 Password reset by email\nOrder: 3\nKind: feature\n\nSend a one-use link to the User's email.\n\n<!-- factory-agent=runner; key=board:story:password-reset.1 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-36/home/gh", "time": 1793634149.47624}
+items-after: [('3-5', 60), ('3-6', 61), ('password-reset.1', 62)]
+--- block 6 exited 0
+--- block 7
+--- block 7 exited 0

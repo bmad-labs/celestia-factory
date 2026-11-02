@@ -1,0 +1,2 @@
+$ security find-generic-password -s celestia.acme-uat36.board-pat -a octocat -w   (agent SSH session, item present, created in the GUI session)
+exit=36

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.modules.delivery.models.presenters.request_presenter import ACCEPTED, RequestPresenter
-from celestia.modules.delivery.models.requests.execute_request_request import MERGE, ExecuteRequestRequest
+from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
@@ -17,6 +17,7 @@ from celestia.shared.domain.constants.branches import (
     REMOTE_STAGING_BRANCH,
     STAGING_BRANCH,
 )
+from celestia.shared.domain.constants.requests import DONE, MERGE, REFUSED, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
@@ -37,10 +38,6 @@ from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
-REQUESTS_LOG = "requests.jsonl"
-SUBMITTED = "request.submitted"
-DONE = "request.done"
-REFUSED = "request.refused"
 OUTCOME = "request-outcome"
 CONTROL = "control.json"
 CHECK_RUN = "factory/graded"

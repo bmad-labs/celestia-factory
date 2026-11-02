@@ -1,0 +1,15 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["jsonschema==4.26.0", "pyyaml==6.0.2"]
+# ///
+--- runner log first lines ---
+Installed 1 package in 2ms
+2026-11-02 16:29:33,312 INFO celestia.runner: runner for acme/uat36 serving /tmp/cfuat-36/home/registry/runner.sock
+2026-11-02 16:30:33,618 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime e1caca3692a48719f6488595b6fad7fd0289e380 at /tmp/cfuat-36/home/runtime/e1caca3692a48719f6488595b6fad7fd0289e380
+--- preconditions ---
+socket_exit=0
+/tmp/cfuat-36/bin/gh
+fields: ['Status']
+true
+fresh
+NO_HEALTH

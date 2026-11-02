@@ -1,0 +1,11 @@
+--- /Users/admin/celestia-factory/tests/uat/run/2026-11-02-10/evidence/falsification-original-sync_board_handler.py	2026-11-02 16:02:25
++++ /Users/admin/celestia-factory/runtime/celestia/modules/publishing/commands/handlers/sync_board_handler.py	2026-11-02 16:02:28
+@@ -103,7 +103,7 @@
+ 
+     def _sync(self) -> None:
+         settings = self._config.load().factory
+-        owner, number = settings.user_github_login, settings.board_project_number
++        owner, number = settings.user_github_login, settings.board_project_number + 1
+         self._refresh_staging_tree()
+         units = {unit.id: unit for unit in self._plan.work_units()}
+         stories = self._plan.stories()

@@ -1,0 +1,51 @@
+== request.refused lines ==
+{"id":"01a19cf5-280e-7598-82a9-d828759738a5","time":"2026-11-02T15:51:14.544Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a19cf5-2770-72b7-929e-a9141f5a4ff1","request_ref":"01a19cf5-2770-72b7-929e-a9141f5a4ff1","action":"merge","code":"CF402","message":"`staging` moved since this Plan PR's branch point 423bb0c, with more than `done` status lines; rebase the branch, record the answer again at the new head SHA, and ask again"}
+{"id":"01a19cf7-eb7c-7474-b53f-c8cf962c369b","time":"2026-11-02T15:54:15.730Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a19cf7-eb32-76dc-9034-69a6a91644aa","request_ref":"01a19cf7-eb32-76dc-9034-69a6a91644aa","action":"merge","code":"CF402","message":"`staging` moved since this Plan PR's branch point 423bb0c, with more than `done` status lines; rebase the branch, record the answer again at the new head SHA, and ask again"}
+
+== origin refs ==
+factory/state 5bfd16972f0a959d2b52d050508e40f5488f055a state: 2026-11-02T15:55:11.506951+00:00
+main 90f480ff5ec8cdbb39eaab7f761dab5f340f7a90 the installed Factory
+plan/epic-3 bb47b1e9bfdf7d1a3ed3c28692f6812c8152efd8 plan: epic-3 approved by 01a19cf4-32ae-735a-90f9-b3f3af2b0298
+plan/epic-3b 28a303db7711659970604a71f9c60cc7615505ff plan/epic-3b: one plan reason
+plan/epic-3c e0d2adba75fe2b24ac84485194a91581ba6d7930 plan/epic-3c: add Story 3-7
+staging bb47b1e9bfdf7d1a3ed3c28692f6812c8152efd8 plan: epic-3 approved by 01a19cf4-32ae-735a-90f9-b3f3af2b0298
+
+== po worktree HEAD (the branch point of plan/epic-3b and plan/epic-3c) ==
+e0d2adb plan/epic-3c: add Story 3-7
+28a303d plan/epic-3b: one plan reason
+423bb0c plan/epic-3: the Epic 3 plan
+31d117b the first commit
+
+== merge-base staging plan/epic-3b ==
+423bb0cdfcb3628db92f8edfcaa44039ea4a7281
+== what staging has that the branch point does not ==
+diff --git a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+index 165fc3e..977737c 100644
+--- a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
++++ b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+@@ -1,6 +1,7 @@
+ version: 1
+ work_units:
+   - id: epic-3
++    approved_by: 01a19cf4-32ae-735a-90f9-b3f3af2b0298
+     flow: project
+     path: .ai-aftifacts/planning-artifacts/epics.md
+     reason: Several Stories share one design.
+
+== changes the PR does carry (staging..plan/epic-3b) ==
+diff --git a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+index 977737c..75720e7 100644
+--- a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
++++ b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+@@ -1,10 +1,9 @@
+ version: 1
+ work_units:
+   - id: epic-3
+-    approved_by: 01a19cf4-32ae-735a-90f9-b3f3af2b0298
+     flow: project
+     path: .ai-aftifacts/planning-artifacts/epics.md
+-    reason: Several Stories share one design.
++    reason: Several Stories share one design and one board.
+   - id: spec-password-reset
+     flow: quick
+     path: .ai-aftifacts/specs/spec-password-reset/SPEC.md
