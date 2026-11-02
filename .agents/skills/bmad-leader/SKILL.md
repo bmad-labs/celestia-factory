@@ -318,6 +318,25 @@ Use `bmad-correct-course` for a design or planning-document correction. Use `bma
 
 Never hand-edit the PRD, spine or designs. Never delete a requirement to unblock a diff.
 
+## Route a failure
+
+```text
+Spec ---> Code ---> Test ---> UAT
+ ^                              |
+ +--------- Fix Spec <----------+
+```
+
+Before fixing, name the wrong layer:
+
+| Evidence | Wrong layer | Action |
+| --- | --- | --- |
+| Code matches the spec, result is wrong | Spec | Correct the spec first, then the code |
+| Code contradicts a correct spec | Code | Send it back to the builder |
+| Test asserts the wrong thing | Test | Fix the test; prove it fails for the right reason |
+| Cannot observe the result | Harness | Fix the harness, or mark `UNOBSERVED` |
+
+Patching code to satisfy a wrong spec hides the defect.
+
 ## Verify and close
 
 Per Story:
