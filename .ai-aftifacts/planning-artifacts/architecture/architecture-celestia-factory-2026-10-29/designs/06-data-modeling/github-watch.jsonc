@@ -2,6 +2,7 @@
 // Writer: runner (WatchGitHubUseCase), every loop. A lost loop re-reads from the same cursor.
 {
   "issues_since": "2026-11-02T09:11:00Z",           // new User issues are read from here (FR-14)
+  "main_sha": "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912",   // head of main seen by the last loop; a new one means one sync and one PO wake, then this moves
   "escalations": [ { "issue": 57, "seen_until": "2026-11-02T09:10:42Z" } ],   // open Escalations: last User comment read
   "silver_prs": [ { "pr": 43, "seen_until": "2026-11-02T09:05:00Z" } ],      // Silver PRs waiting for the User
   "plan_prs": [ { "pr": 51, "seen_until": "2026-11-02T09:08:00Z" } ],      // open Plan PRs: last User comment read

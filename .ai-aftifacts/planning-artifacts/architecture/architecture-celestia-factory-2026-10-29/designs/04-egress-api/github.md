@@ -37,12 +37,15 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Merge gate check | `gh api repos/<r>/check-runs --method POST --input -` | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | `id`, `conclusion` | none: posted right before the merge |
 | Merge | `gh pr merge <n> --repo <r> --squash --match-head-commit <sha> --subject <title> --body <body>` | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | exit code | `gh pr view` shows `mergedAt` set → done |
 | Board: read ids | `gh project view <number> --owner <login> --format json`, `gh project field-list <number> --owner <login> --format json` | bot, or the board PAT (R68) | `SyncBoardCommand` handler (cached in `board.json`) | project id, field ids, option ids | — |
+| Board: create field | `gh project field-create <number> --owner <login> --name <name> --data-type TEXT --format json` (also `--data-type NUMBER`) | bot, or the board PAT | `SyncBoardCommand` handler, only when `field-list` has no field with that name | the new field id | the `field-list` name lookup makes it safe to repeat |
 | Board: add item | `gh project item-add <number> --owner <login> --url <issue url> --format json` | bot, or the board PAT | `SyncBoardCommand` handler | item `id` | `board.json` |
-| Board: set status | `gh project item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>` | bot, or the board PAT | `ExecuteRequestUseCase` (`board-status`), `SyncBoardCommand` handler | exit code | — (setting twice is harmless) |
+| Board: set status | `gh project item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>` | bot, or the board PAT | `ExecuteRequestUseCase` (`board-status`) | exit code | — (setting twice is harmless) |
+| Board: set item field | `gh project item-edit --id <item> --project-id <project> --field-id <field> --text <text>` (Epic), `gh project item-edit --id <item> --project-id <project> --field-id <field> --number <n>` (Order) | bot, or the board PAT | `SyncBoardCommand` handler | exit code | `board.json` (the item id) |
 | Watch Escalations | `gh issue view <n> --repo <r> --json comments` | gate | `WatchGitHubUseCase` | `comments[].author.login`, `createdAt`, `body`, `url` | — |
 | Watch PRs that wait for the User (Silver, Plan) | `gh pr view <n> --repo <r> --json reviews,comments` | gate | `WatchGitHubUseCase` | `reviews[]`, `comments[]` by the User | — |
 | Watch new User issues | `gh issue list --repo <r> --author <user login> --state all --limit 50 --json number,url,title,createdAt,body` | gate | `WatchGitHubUseCase` | issues newer than the cursor with no Factory marker | — |
 | Watch open Plan PRs | `gh pr list --repo <r> --state open --json number,headRefName,headRefOid` | gate | `WatchGitHubUseCase` | `number`, `headRefName` starting `plan/`, `headRefOid` | — |
+| Watch `main` | `gh api repos/<r>/commits/main` | gate | `WatchGitHubUseCase` | `.sha` | — |
 | Labels | `gh label create <name> --repo <r> --force` | bot | `StartFactoryUseCase` (`factory:story`, `factory:escalation`, `factory:release`) | exit code | `--force` makes it safe to repeat |
 
 ## Field sources
@@ -75,7 +78,7 @@ missing or refused. The adapter maps stderr to a class:
 | exit 0 | Done | Writes the command's record and answers the Agent |
 | exit 4, or `HTTP 401` | Token expired or refused | Renews the token once and runs the command again; then `CF502` and a `health.digest` problem |
 | `HTTP 403` with "rate limit" | Primary or secondary rate limit | Waits (≤ 60 s inside one call, else `CF501`); the Agent retries with the same `request_id` |
-| `HTTP 403` other | Missing permission (for example the App on a user-owned board, R68) | `CF502` with GitHub's message; board commands switch to the PAT when one is configured |
+| `HTTP 403` other | Missing permission (for example the App on a user-owned board, R68) | `CF502` with GitHub's message; board commands switch to the PAT when one is configured; when the board sync still fails, `SyncBoardCommand` opens the health problem `board:sync` with GitHub's message, and the next successful sync removes it (`HealthProblemRepository`, `registry/health.json`) |
 | `HTTP 404` | Not found or not visible | `CF502`; during `merge` the request is refused |
 | merge refused, head moved (`--match-head-commit`) | `stale-base` | `request.refused` `CF402` |
 | merge refused, not mergeable (rules, conflict) | | `request.refused` `CF401`; the DM decides |
@@ -84,8 +87,9 @@ missing or refused. The adapter maps stderr to a class:
 
 ## GitHub watch (`WatchGitHubUseCase`, D21)
 
-No webhook reaches the Mac, so the runner polls what the User writes, every loop (60 s), with the four Watch
+No webhook reaches the Mac, so the runner polls what the User writes, every loop (60 s), with the five Watch
 commands above. Each new User message becomes one `inbox.item`: `user-reply` to the Escalation's opener, or to the PO
 for a Plan PR; `user-review` to the DM for a Silver PR; `user-issue` to the DM for a new issue (FR-14). The cursor
 lives in the snapshot `github-watch.json`; a lost loop loses nothing, because the next loop reads from the same
-cursor. Cost: about 2 + (open Escalations) + (waiting Silver PRs) + (open Plan PRs) `gh` calls a minute.
+cursor. A new `main` head is not a message: the loop runs one `SyncStagingCommand` and moves `main_sha` on sight,
+so one head gets one sync. Cost: about 3 + (open Escalations) + (waiting Silver PRs) + (open Plan PRs) `gh` calls a minute.

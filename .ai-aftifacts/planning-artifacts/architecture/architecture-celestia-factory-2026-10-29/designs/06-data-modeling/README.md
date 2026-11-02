@@ -117,7 +117,7 @@ start.
 | Help Request and Escalation status | their records | `HelpRequest`, `Escalation` entities |
 | Display names | Term Set + `labs.jsonl` | presenters, `SendMessage` names |
 | Per-Story cost | `cost.reading` records | `cost.summary` at merge |
-| Story status on the board | Story spec status + run state | `SyncBoardCommand` |
+| Story status on the board | Story spec status + run state | Delivery Manager, through `celestia board status` (the runner executes it) |
 
 ## Delta vs the spine
 

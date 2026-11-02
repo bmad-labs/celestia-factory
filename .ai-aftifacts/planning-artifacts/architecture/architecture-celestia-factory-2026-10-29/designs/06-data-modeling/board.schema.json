@@ -10,6 +10,8 @@
     "project_id",
     "status_field_id",
     "status_options",
+    "epic_field_id",
+    "order_field_id",
     "items",
     "synced_at"
   ],
@@ -38,6 +40,16 @@
         "minLength": 1
       },
       "description": "Board column name -> option id"
+    },
+    "epic_field_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Projects v2 TEXT field `Epic`; created by the sync when the board has none"
+    },
+    "order_field_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Projects v2 NUMBER field `Order`; created by the sync when the board has none"
     },
     "items": {
       "type": "array",

@@ -6,6 +6,7 @@
   "type": "object",
   "required": [
     "issues_since",
+    "main_sha",
     "escalations",
     "silver_prs",
     "plan_prs",
@@ -15,6 +16,10 @@
     "issues_since": {
       "$ref": "_common.schema.json#/$defs/date",
       "description": "New User issues are read from this time"
+    },
+    "main_sha": {
+      "$ref": "_common.schema.json#/$defs/sha",
+      "description": "Head of `main` seen by the last loop. A different head means one sync of main into staging and one PO wake; the value moves on sight, whether that sync merged or refused"
     },
     "escalations": {
       "type": "array",

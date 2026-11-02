@@ -121,7 +121,7 @@ whole by its one owner, old version kept in `archive/` (AD-5).
 | — | `budget.json` | snap | runner | Every meter pass (AD-13) |
 | — | `worktrees.json` | snap | runner | Worktree create, park, remove, and every loop (AD-8) |
 | — | `github-watch.json` | snap | runner | Every loop: cursor of the GitHub watch (D21) |
-| — | `board.json` | snap | runner | Board sync: Story id → board item id and field option ids (D15) |
+| — | `board.json` | snap | runner | Board sync: Story id → board item id, field ids and field option ids (D15) |
 | — | `wiki/**`, `labs/<lab-id>/wiki/**` | snap (pages), log (`log.md`) | Librarian (Factory Wiki); that Lab's Agents and the DM (Lab Wiki, shared) | Wiki pages change (FR-22) |
 | — | `factory_wiki_path` on `staging` (default `docs/wiki/`), outside `.factory/` | copy | runner, by Wiki publish PR | Daily before the Operations Director run, and after each merged Retro PR, when `.factory/wiki/` changed (D17, AD-4) |
 
