@@ -1,0 +1,8 @@
+version: 1
+work_units:
+  - id: epic-3
+    approved_by: 01a19bfe-6d2f-7727-9a65-9e6d784ae977
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Several Stories share one design.
+stories: []

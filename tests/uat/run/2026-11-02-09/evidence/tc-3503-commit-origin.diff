@@ -1,0 +1,6 @@
+diff --git a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+index 6ab098d..64a4dad 100644
+--- a/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
++++ b/.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+@@ -3,0 +4 @@ work_units:
++    approved_by: 01a19bfe-6d2f-7727-9a65-9e6d784ae977

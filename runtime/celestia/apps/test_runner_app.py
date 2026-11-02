@@ -32,6 +32,7 @@ from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.file_change import FileChange
+from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_runtime_repository import tree_digest
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
@@ -1276,3 +1277,92 @@ def test_should_name_no_deploy_when_the_runner_runs_from_a_checkout(tmp_path, mo
 
     # Assert
     assert result is None
+
+
+class PlanPullGitHub(FakeGitHub):
+    """A Plan PR at the asked SHA: the merge reads it, finds no Decision Record, and refuses."""
+
+    def read_pr(self, number):
+        return PullRequestState(
+            number, f"https://github.com/acme/shop/pull/{number}", SHA, "plan/epic-3", "staging", "OPEN", None
+        )
+
+
+def test_should_serve_agent_request_and_refuse_cf401_when_a_bound_dm_merges_without_a_record(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "delivery-manager", Role.DELIVERY_MANAGER, GUARD_SESSION, os.getpid(), display_name="Nahida"
+        )
+    )
+    target = build_runner(
+        home, REPO, install_config(tmp_path / "config", "node"), _outside(github=PlanPullGitHub())
+    )
+    params = {
+        "request_id": "delivery-manager:request:merge:51:b7e2",
+        "action": "merge",
+        "pr": 51,
+        "sha": SHA,
+        "work_unit": "epic-3",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.request", params))
+
+    # Assert
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    requests = records.tail("requests.jsonl", 10)
+    assert result["status"] == "ok", result
+    assert result["data"] == {
+        "request_record_id": requests[0].id,
+        "state": "accepted",
+        "code": "CF401",
+    }
+    assert [record.kind for record in requests] == ["request.submitted", "request.refused"]
+    assert requests[1].fields["code"] == "CF401"
+
+
+def test_should_refuse_cf611_when_a_bound_dm_asks_for_an_action_no_story_built(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "delivery-manager", Role.DELIVERY_MANAGER, GUARD_SESSION, os.getpid(), display_name="Nahida"
+        )
+    )
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    params = {
+        "request_id": "delivery-manager:request:grade:51:b7e2",
+        "action": "grade",
+        "story_id": "3-5",
+        "pr": 51,
+        "sha": SHA,
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.request", params))
+
+    # Assert
+    assert (result["status"], result["code"]) == ("failed", "CF611")
+    assert "`request grade`" in result["message"]
+
+
+def test_should_refuse_cf201_when_a_po_session_asks_for_a_privileged_request(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("po", Role.PO, GUARD_SESSION, os.getpid(), display_name="Nahida")
+    )
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    params = {"request_id": "po:request:1", "action": "merge", "pr": 51, "sha": SHA, "work_unit": "epic-3"}
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.request", params))
+
+    # Assert
+    assert (result["status"], result["code"]) == ("refused", "CF201")

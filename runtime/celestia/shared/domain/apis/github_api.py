@@ -7,6 +7,7 @@ from celestia.shared.domain.types.github_objects import (
     IssueComment,
     NewIssue,
     NewPullRequest,
+    OpenPull,
     PullRequest,
     PullRequestState,
 )
@@ -52,7 +53,23 @@ class GitHubApi(Protocol):
         ...
 
     def read_pr(self, number: int) -> PullRequestState:
-        """`gh pr view <n> --json number,url,headRefOid,state,mergedAt`: one PR as the gate reads it."""
+        """`gh pr view <n> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName`."""
+        ...
+
+    def open_pulls(self) -> tuple[OpenPull, ...]:
+        """`gh pr list --state open --json number,headRefName`: the Plan PRs the watch can see (D21)."""
+        ...
+
+    def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
+        """`gh pr view <n> --json comments`: every comment of the PR, oldest first (D21)."""
+        ...
+
+    def post_check_run(self, name: str, sha: str, external_id: str, title: str, summary: str) -> None:
+        """`gh api repos/<r>/check-runs --method POST --input -`: the gate's pass mark before a merge."""
+        ...
+
+    def merge_pr(self, number: int, sha: str) -> None:
+        """`gh pr merge <n> --squash --match-head-commit <sha>`: GitHub refuses when the head moved."""
         ...
 
     def check_runs(self, sha: str) -> tuple[CheckRun, ...]:

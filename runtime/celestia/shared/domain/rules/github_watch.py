@@ -18,21 +18,33 @@ from celestia.shared.domain.types.github_objects import IssueComment
 WATCH = "github-watch.json"
 USER_REPLY = "user-reply"
 REPLY_HINT = "The User replied on Escalation issue {issue}. Read the comment, then record the decision."
+# A Plan PR is the PO's: its comment answers a question only the PO asked (AD-16, FR-5).
+PLAN_REPLY_HINT = "The User replied on Plan PR #{pr}. Read the comment, then record the decision."
+PO = "po"
 
 
 def cursor(document: Mapping[str, Any] | None) -> dict[int, datetime]:
     """The last User comment time read, per open Escalation; a document that does not read is empty."""
-    entries = document.get("escalations") if document is not None else None
+    return _comments_read(document, "escalations", "issue")
+
+
+def plan_cursor(document: Mapping[str, Any] | None) -> dict[int, datetime]:
+    """The last User comment time read, per open Plan PR; a closed PR is dropped from this list."""
+    return _comments_read(document, "plan_prs", "pr")
+
+
+def _comments_read(document: Mapping[str, Any] | None, name: str, number: str) -> dict[int, datetime]:
+    entries = document.get(name) if document is not None else None
     if not isinstance(entries, list):
         return {}
     seen: dict[int, datetime] = {}
     for entry in entries:
         if not isinstance(entry, Mapping):
             continue
-        issue = entry.get("issue")
+        subject = entry.get(number)
         moment = _moment(entry.get("seen_until"))
-        if isinstance(issue, int) and not isinstance(issue, bool) and moment is not None:
-            seen[issue] = moment
+        if isinstance(subject, int) and not isinstance(subject, bool) and moment is not None:
+            seen[subject] = moment
     return seen
 
 
@@ -42,14 +54,20 @@ def issues_since(document: Mapping[str, Any] | None, now: datetime) -> datetime:
     return moment or now
 
 
-def watch_document(seen: Mapping[int, datetime], issues_since: datetime, now: datetime) -> dict[str, Any]:
-    """`github-watch.json` as `06-data-modeling` shapes it, with its two watched kinds."""
+def watch_document(
+    seen: Mapping[int, datetime],
+    plans: Mapping[int, datetime],
+    issues_since: datetime,
+    now: datetime,
+) -> dict[str, Any]:
+    """`github-watch.json` as `06-data-modeling` shapes it: the issues, the Escalations, the Plan PRs."""
     return {
         "issues_since": _text(issues_since),
         "escalations": [
             {"issue": issue, "seen_until": _text(moment)} for issue, moment in sorted(seen.items())
         ],
         "silver_prs": [],
+        "plan_prs": [{"pr": pr, "seen_until": _text(moment)} for pr, moment in sorted(plans.items())],
         "updated_at": _text(now),
     }
 
@@ -87,6 +105,17 @@ def reply_item(issue: int, comment: IssueComment, opener: str, now: datetime) ->
         "item": USER_REPLY,
         "ref": comment.url,
         "summary": summary(REPLY_HINT.format(issue=issue)),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
+
+
+def plan_reply_item(pr: int, comment: IssueComment, now: datetime) -> Record:
+    """The Plan PR half of `reply_item`: the PO gets it, and the summary names the PR."""
+    fields = {
+        "to": PO,
+        "item": USER_REPLY,
+        "ref": comment.url,
+        "summary": summary(PLAN_REPLY_HINT.format(pr=pr)),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
 

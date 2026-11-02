@@ -1,0 +1,1 @@
+{"argv": ["pr", "merge", "51", "--squash", "--match-head-commit", "b148f0d49f1cf2ff03317481fa1def6b37c676d3", "--repo", "acme/uat35"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-35/home/gh", "time": 1793618507.0541399}

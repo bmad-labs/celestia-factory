@@ -26,13 +26,13 @@ def make_origin(folder: Path) -> Path:
     return folder / "origin.git"
 
 
-def push_change(origin: Path, branch: str, path: str, text: str, scratch: Path) -> str:
-    """Commit `text` to `path` on `branch` of origin (created from `main` when absent); return the commit."""
+def push_change(origin: Path, branch: str, path: str, text: str, scratch: Path, start: str = "main") -> str:
+    """Commit `text` to `path` on `branch` of origin (created from `start` when absent); return the commit."""
     run_git("clone", "--quiet", str(origin), str(scratch))
     if run_git("ls-remote", "--heads", "origin", branch, cwd=scratch):
         run_git("checkout", "--quiet", branch, cwd=scratch)
     else:
-        run_git("checkout", "--quiet", "-b", branch, cwd=scratch)
+        run_git("checkout", "--quiet", "-b", branch, f"origin/{start}", cwd=scratch)
     (scratch / path).parent.mkdir(parents=True, exist_ok=True)
     (scratch / path).write_text(text)
     run_git("add", path, cwd=scratch)

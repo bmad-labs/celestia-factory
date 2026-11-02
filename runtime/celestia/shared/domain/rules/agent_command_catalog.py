@@ -720,10 +720,13 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                              'time'},
                             'pr': {'type': 'integer',
                                    'minimum': 1,
-                                   'description': 'GitHub pull request number'},
+                                   'description': 'GitHub pull request number; required when a '
+                                                  '`split` or `new-epic` approval covers a Plan '
+                                                  'PR'},
                             'sha': {'type': 'string',
                                     'pattern': '^[0-9a-f]{40}$',
-                                    'description': 'Full git commit SHA'},
+                                    'description': 'Full git commit SHA; required when a `split` '
+                                                   'or `new-epic` approval covers a Plan PR'},
                             'work_unit': {'type': 'string',
                                           'pattern': '^(epic-[1-9][0-9]*|spec-[a-z0-9][a-z0-9-]*)$',
                                           'description': 'Work unit id: epic-<N> or spec-<slug> '
@@ -984,7 +987,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia request",
         "method": "agent.request",
-        "description": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. The runner checks every precondition; the outcome comes to your inbox.",
+        "description": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. The runner checks every precondition; the outcome comes to your inbox.",
         "roles": (
             "delivery-manager",
         ),
@@ -1033,8 +1036,10 @@ COMMANDS: tuple[dict[str, object], ...] = (
                         'then': {'required': ['lab_id', 'work_unit', 'names']}},
                        {'if': {'properties': {'action': {'const': 'lab-destroy'}}},
                         'then': {'required': ['lab_id']}},
-                       {'if': {'properties': {'action': {'enum': ['merge', 'grade']}}},
-                        'then': {'required': ['story_id', 'pr', 'sha']}}]}
+                       {'if': {'properties': {'action': {'const': 'grade'}}},
+                        'then': {'required': ['story_id', 'pr', 'sha']}},
+                       {'if': {'properties': {'action': {'const': 'merge'}}},
+                        'then': {'required': ['pr', 'sha']}}]}
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),

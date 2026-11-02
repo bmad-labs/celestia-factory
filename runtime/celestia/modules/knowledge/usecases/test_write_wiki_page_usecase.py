@@ -265,7 +265,17 @@ def test_should_refuse_a_lesson_that_names_a_decision_record_nobody_wrote_when_i
 def test_should_refuse_a_lesson_that_names_an_unmerged_pull_request_when_it_carries_one(tmp_path):
     # Arrange
     github = FakeGitHub(
-        pulls={42: PullRequestState(42, "https://github.com/acme/shop/pull/42", "abc123", "OPEN", None)}
+        pulls={
+            42: PullRequestState(
+                42,
+                "https://github.com/acme/shop/pull/42",
+                "abc123",
+                "story/1-2-login",
+                "staging",
+                "OPEN",
+                None,
+            )
+        }
     )
     target, _ = _target(tmp_path, github)
     text = "# Testing\n\n## Lesson\n\nShare one seed user (https://github.com/acme/shop/pull/42).\n"
@@ -286,7 +296,13 @@ def test_should_write_a_lesson_that_names_a_merged_pull_request_whose_checks_pas
     github = FakeGitHub(
         pulls={
             42: PullRequestState(
-                42, "https://github.com/acme/shop/pull/42", "abc123", "MERGED", "2026-11-02T08:00:00Z"
+                42,
+                "https://github.com/acme/shop/pull/42",
+                "abc123",
+                "story/1-2-login",
+                "staging",
+                "MERGED",
+                "2026-11-02T08:00:00Z",
             )
         },
         checks={"abc123": (CheckRun("factory-quality", "completed", "success"),)},

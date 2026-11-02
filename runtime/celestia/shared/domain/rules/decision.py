@@ -17,6 +17,8 @@ COPY_TITLE = "**The User's answer, recorded**"
 COPY_WHERE = "**Said at:** "
 # `P_DECISION` link fields: a call that names one carries it, and the record carries no empty field.
 LINK_FIELDS = ("escalation_id", "pr", "sha", "work_unit")
+# The two subjects whose answer approves a Plan PR's split (FR-5, AD-16 step 2).
+PLAN_SUBJECTS = ("split", "new-epic")
 
 
 def copy_text(question: str, user_words: str, where: str) -> str:
@@ -51,3 +53,18 @@ def same_decision(record: Record, agent_id: str, fields: Mapping[str, Any]) -> b
     expected = {name: value for name, value in fields.items() if name != "copy_url"}
     stored = {name: value for name, value in record.fields.items() if name != "copy_url"}
     return record.kind == DECISION and record.agent == agent_id and stored == expected
+
+
+def approves_plan(record: Record, pr: int, sha: str, work_unit: str) -> bool:
+    """True when this record is the User's approval of that Plan PR, at that head SHA, for that unit.
+
+    A split recorded in a session with no PR is a real answer about the split, but it approves no merge:
+    the approval covers the SHA the User read (FR-5, FR-18).
+    """
+    return (
+        record.kind == DECISION
+        and record.fields.get("subject") in PLAN_SUBJECTS
+        and record.fields.get("pr") == pr
+        and record.fields.get("sha") == sha
+        and record.fields.get("work_unit") == work_unit
+    )

@@ -64,6 +64,13 @@ class FakeGitHub:
     def close_issue(self, number: int) -> None:
         self.closed.append(number)
 
+    def open_pulls(self) -> tuple:
+        """No Plan PR waits in these tests; the watch reads an empty list."""
+        return ()
+
+    def pull_comments(self, number: int) -> tuple:
+        return ()
+
 
 @dataclass
 class FakeSessions:
@@ -76,10 +83,13 @@ class FakeSessions:
 
 
 class FakeConfig:
-    """`config.load().factory.user_github_login`: the one setting a write reads."""
+    """The two settings a GitHub write reads: the User's login, and the `always_review` globs."""
 
-    def __init__(self, login: str = "phanes") -> None:
+    def __init__(self, login: str = "phanes", always_review: tuple[str, ...] = ()) -> None:
         self.login = login
+        self.always_review = always_review
 
     def load(self):
-        return SimpleNamespace(factory=SimpleNamespace(user_github_login=self.login))
+        return SimpleNamespace(
+            factory=SimpleNamespace(user_github_login=self.login, always_review=self.always_review)
+        )

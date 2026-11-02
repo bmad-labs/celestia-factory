@@ -21,7 +21,7 @@ def _controller(tmp_path):
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
     return GithubWritesController(
         PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path)),
-        OpenPrUseCase(github, sessions, git, Path(tmp_path)),
+        OpenPrUseCase(github, sessions, git, Path(tmp_path), FakeConfig()),
         PostCommentUseCase(github, sessions),
         OpenIssueUseCase(github, sessions, FakeConfig()),
     )

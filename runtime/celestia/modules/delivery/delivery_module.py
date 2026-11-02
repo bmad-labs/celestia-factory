@@ -1,0 +1,12 @@
+from collections.abc import Callable
+from typing import Any
+
+from celestia.modules.delivery.delivery_controller import DeliveryController
+from celestia.shared.domain.types.caller import Caller
+from celestia.utils.response import Response
+
+
+def rpc_methods(
+    controller: DeliveryController,
+) -> dict[str, Callable[[Caller, dict[str, Any]], Response]]:
+    return {"agent.request": controller.agent_request}

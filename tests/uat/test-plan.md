@@ -288,6 +288,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-3.4-01 | The start records the readiness grade of `staging` | Critical | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-01-start-records-the-readiness-grade.md` |
 | TC-3.4-02 | The PO skill plans setup Stories first | High | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-02-po-skill-plans-setup-stories-first.md` |
 | TC-3.4-03 | A setup PR targets `main` and needs its Story id | Critical | PASS 2026-11-02 (VM, run 2026-11-02-06) | `TC-3.4-03-a-setup-pr-targets-main.md` |
+| TC-3.5-01 | `pr open` writes the read-back into a Plan PR that carries Ticket Tree files only | Critical | NOT RUN | `TC-3.5-01-the-read-back-opens-the-plan-pr.md` |
+| TC-3.5-02 | A User comment on a waiting Plan PR becomes one `user-reply` item for the PO | Critical | NOT RUN | `TC-3.5-02-a-comment-on-the-plan-pr-reaches-the-po.md` |
+| TC-3.5-03 | The Decision Record lets the runner stamp `approved_by` and squash-merge the plan | Critical | NOT RUN | `TC-3.5-03-the-user-approval-merges-the-plan.md` |
+| TC-3.5-04 | A Plan merge refuses `CF401`, `CF412` or `CF402` and merges nothing | Critical | NOT RUN | `TC-3.5-04-a-plan-merge-refuses-without-a-record-or-with-code.md` |
 | TC-3.8-01 | The Protected Files hook picks the AD-23 row by branch | Critical | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-01-hook-picks-the-row-by-branch.md` |
 | TC-3.8-02 | A `SendMessage` addressed to a socket path is recorded | Critical | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-02-socket-addressed-message-recorded.md` |
 | TC-3.8-03 | `celestia status` shows the pause reason | High | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-03-status-shows-the-pause-reason.md` |

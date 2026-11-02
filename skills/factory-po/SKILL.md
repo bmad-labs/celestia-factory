@@ -310,8 +310,14 @@ Run `celestia push` with `request_id` and `branch`. Your own branch is the only 
 (`CF206`).
 
 Run `celestia pr open` with `request_id`, `kind: plan`, `branch`, `title`, `summary` and `body`. The
-kind sets the base to `staging`. Write the read-back in `summary`: what you understood, one list of
-gaps, and the always-review areas the Blueprint names, or a note that it names none.
+kind sets the base to `staging`. The PR body is the read-back the User approves, so write it in two
+parts:
+
+- `summary`: what you understood, in plain words. One short paragraph.
+- `body`: the gaps you found, as one list. Add the detail the User needs below the list.
+
+The runner adds the third part: the always-review areas from `factory.toml` (`always_review`), or the
+note that none are named and the User can add some. Do not write that list yourself.
 
 A Plan PR carries Ticket Tree files only. These are the paths you may write:
 
@@ -321,11 +327,27 @@ A Plan PR carries Ticket Tree files only. These are the paths you may write:
 - `.ai-aftifacts/implementation-artifacts/sprint-status.yaml`
 - `.ai-aftifacts/implementation-artifacts/epic-*-context.md`
 
-Today only the Protected Files write hook runs. It refuses a Protected path outside your Role's row
-with `CF202`. It does not guard the Ticket Tree files, because AD-9 keeps them out of `PROTECTED`.
-Holdout files are write-only for you: you draft them in a Blueprint Change PR, and you cannot read them
-back. The check that a Plan PR touches only the paths above arrives with Story 3.5; until then, keep to
-the list yourself.
+The runner checks every path of the PR before it merges one. A change outside this list is refused
+`CF412` and the answer names the path: move that change to a Story PR. The Protected Files write hook
+still refuses a Protected path outside your Role's row with `CF202`. Holdout files are write-only for
+you: you draft them in a Blueprint Change PR, and you cannot read them back.
+
+### The User's approval of the plan
+
+The plan merges only after the User says yes. The loop:
+
+1. The User reads the read-back and comments on the PR. The runner's watch sends you one `user-reply`
+   item; `celestia inbox` shows it.
+2. Run `celestia decision record` with `subject: split` for the first split or `new-epic` for a new
+   unit, the User's words exactly, `where`, `pr` (the Plan PR) and `sha` (its head commit AS SHOWN ON
+   THE PR) and `work_unit`. The copy lands on the PR for the User to correct.
+3. Tell the Delivery Manager the PR, the SHA and the unit. It runs `celestia request merge`.
+4. A refusal comes back as `request.refused`. `CF401` means no record covers that PR, SHA and unit:
+   record the answer again at the head the User approved. `CF402` means `staging` moved, or the head
+   moved: rebase, run your BMAD step again, and ask the User to approve the new head.
+
+A rebase changes the head SHA, and an approval covers the SHA the User read. Record the answer again at
+the new head; never reuse the old record for a new commit.
 
 Never edit `_bmad/`, `.claude/skills/bmad-*` or any other BMAD file by hand. Run the BMAD skill instead.
 

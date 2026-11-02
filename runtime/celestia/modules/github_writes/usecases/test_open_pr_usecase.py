@@ -5,7 +5,7 @@ import pytest
 from celestia.modules.github_writes.models.requests.open_pull_request_request import (
     OpenPullRequestRequest,
 )
-from celestia.modules.github_writes.usecases.fakes import PR, FakeGitHub, FakeSessions
+from celestia.modules.github_writes.usecases.fakes import PR, FakeConfig, FakeGitHub, FakeSessions
 from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
 from celestia.modules.publishing.usecases.fakes import FakeGit
 from celestia.shared.domain.entities.fakes import make_session
@@ -32,12 +32,12 @@ def _request(caller, branch="plan/epic-2", **changes):
     return OpenPullRequestRequest.from_params({**PARAMS, "branch": branch, **changes}, caller)
 
 
-def _target(tmp_path, github=None, role="po"):
+def _target(tmp_path, github=None, role="po", config=None):
     worktree = tmp_path / role
     refs = {"HEAD": "c9", "refs/heads/plan/epic-2": "c9", "refs/heads/blueprint/design": "c9"}
     git = FakeGit(repositories={worktree}, refs=refs)
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
-    return OpenPrUseCase(github or FakeGitHub(), sessions, git, Path(tmp_path))
+    return OpenPrUseCase(github or FakeGitHub(), sessions, git, Path(tmp_path), config or FakeConfig())
 
 
 def test_should_open_a_plan_pr_on_staging_with_the_summary_first_when_the_po_asks(tmp_path):
@@ -52,7 +52,9 @@ def test_should_open_a_plan_pr_on_staging_with_the_summary_first_when_the_po_ask
     assert (result.pr, result.url, result.base) == (42, PR.url, "staging")
     [opened] = github.pulled
     assert (opened.branch, opened.base, opened.title) == ("plan/epic-2", "staging", "Epic 2 plan")
-    assert opened.body.startswith("**[Nahida · PO]**\n\nEpic 2 splits into four Stories.\n\n## Decided")
+    assert opened.body.startswith(
+        "**[Nahida · PO]**\n\n**What I understood**\n\nEpic 2 splits into four Stories."
+    )
     assert opened.body.endswith("-->")
     assert "key=pr:plan/epic-2:" in opened.body
 
@@ -148,7 +150,7 @@ def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
     worktree = tmp_path / "lab-1" / "story-3-4"
     worktree.mkdir(parents=True)
     git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/3-4-setup": "c9"})
-    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path)
+    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path, FakeConfig())
     params = {
         **PARAMS,
         "kind": "setup",
@@ -175,3 +177,34 @@ def test_should_refuse_cf101_when_a_setup_pr_names_no_story():
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert "story_id" in raised.value.message
+
+
+def test_should_name_the_gaps_and_the_always_review_areas_when_the_po_opens_a_plan_pr(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    config = FakeConfig(always_review=("src/auth/**", "db/migrations/**"))
+    target = _target(tmp_path, github, config=config)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    body = github.pulled[0].body
+    assert "**Gaps**\n\n## Decided\nFour Stories." in body
+    assert "**Always review**\n\n- `src/auth/**`\n- `db/migrations/**`" in body
+    assert body.index("**What I understood**") < body.index("**Gaps**") < body.index("**Always review**")
+
+
+def test_should_say_that_no_area_is_named_when_the_config_sets_none(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github, config=FakeConfig())
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    assert (
+        "**Always review**\n\nThe Blueprint names no always-review areas. You can add some in "
+        "`factory.toml` (`always_review`)." in github.pulled[0].body
+    )

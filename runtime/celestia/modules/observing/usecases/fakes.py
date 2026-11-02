@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
-from celestia.shared.domain.types.github_objects import IssueComment
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
 from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -111,12 +111,15 @@ class FakeSnapshots:
 
 @dataclass
 class FakeGitHub:
-    """The one call the watch makes: the comments of an issue, or the error GitHub answered."""
+    """The watch's calls: an issue's or a PR's comments, the open PR list, and the error GitHub answered."""
 
     comments: dict[int, tuple[IssueComment, ...]] = field(default_factory=dict)
+    pulls: tuple[OpenPull, ...] = ()
     error: FactoryError | None = None
+    list_error: FactoryError | None = None
     failing: frozenset[int] = frozenset()
     asked: list[int] = field(default_factory=list)
+    listed: int = 0
 
     def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
         self.asked.append(number)
@@ -125,6 +128,15 @@ class FakeGitHub:
         if number in self.failing:
             raise FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 404: Not Found")
         return self.comments.get(number, ())
+
+    def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
+        return self.issue_comments(number)
+
+    def open_pulls(self) -> tuple[OpenPull, ...]:
+        self.listed += 1
+        if self.list_error is not None:
+            raise self.list_error
+        return self.pulls
 
 
 def alert_params(**changes) -> dict[str, Any]:

@@ -1,0 +1,80 @@
+import pytest
+
+from celestia.shared.domain.rules.staging_move import staging_move_harmless
+
+WIKI = "docs/wiki/"
+
+
+def _diff(path: str, removed: str | None, added: str | None) -> str:
+    lines = [f"diff --git a/{path} b/{path}", f"--- a/{path}", f"+++ b/{path}", "@@ -1 +1 @@"]
+    if removed is not None:
+        lines.append(f"-{removed}")
+    if added is not None:
+        lines.append(f"+{added}")
+    return "\n".join(lines) + "\n"
+
+
+SPRINT = ".ai-aftifacts/implementation-artifacts/sprint-status.yaml"
+SPEC = ".ai-aftifacts/implementation-artifacts/spec-3-5-read-back.md"
+
+
+@pytest.mark.parametrize(
+    ("name", "diff", "expected"),
+    [
+        ("no move", "", True),
+        ("wiki page", _diff("docs/wiki/login.md", "old", "new"), True),
+        ("sprint status", _diff(f"{SPRINT}", "1-2-login: ready-for-dev", "1-2-login: done"), True),
+        ("spec status", _diff(f"{SPEC}", "status: in-review", "status: done"), True),
+        ("sprint comment", _diff(f"{SPRINT}", "1-2-login: done", "# see the plan"), False),
+        ("plan rewrite", _diff(f"{SPRINT}", "1-2-login: done", "1-3-signup: backlog"), False),
+        ("epics text", _diff(".ai-aftifacts/planning-artifacts/epics.md", "a", "b"), False),
+        ("source code", _diff("src/auth/login.py", "a", "b"), False),
+    ],
+)
+def test_should_answer_for_each_kind_of_move_when_staging_moved(name, diff, expected):
+    # Arrange
+    target = staging_move_harmless
+
+    # Act
+    result = target(diff, WIKI)
+
+    # Assert
+    assert result is expected, name
+
+
+def test_should_refuse_a_rename_when_the_diff_shows_no_content():
+    # Arrange
+    diff = (
+        "diff --git a/docs/old.md b/docs/new.md\n"
+        "similarity index 100%\n"
+        "rename from docs/old.md\n"
+        "rename to docs/new.md\n"
+    )
+
+    # Act
+    result = staging_move_harmless(diff, WIKI)
+
+    # Assert
+    assert result is False
+
+
+def test_should_refuse_a_moved_sprint_status_when_the_value_is_not_a_status():
+    # Arrange
+    diff = _diff(f"{SPRINT}", "1-2-login: done", "1-2-login: finished")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI)
+
+    # Assert
+    assert result is False
+
+
+def test_should_pass_a_wiki_move_when_no_wiki_path_is_configured():
+    # Arrange
+    diff = _diff("docs/wiki/login.md", "old", "new")
+
+    # Act
+    result = staging_move_harmless(diff, "")
+
+    # Assert
+    assert result is False

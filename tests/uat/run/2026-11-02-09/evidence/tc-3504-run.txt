@@ -1,0 +1,11 @@
+--- block 1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19bfa-9c88-7041-8ca3-12a6524804c5", "state": "accepted", "code": "CF401"}}
+{"id":"01a19bfa-9c99-74ae-ae96-4bdc129e91fb","time":"2026-11-02T11:17:34.984Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a19bfa-9c88-7041-8ca3-12a6524804c5","request_ref":"01a19bfa-9c88-7041-8ca3-12a6524804c5","action":"merge","code":"CF401","message":"no Decision Record approves PR 51 at ae86c76 for epic-3; the PO records the User's answer with subject `split` or `new-epic`, this PR, this SHA and the unit"}
+0
+--- block 2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19bfa-9dba-705d-9a8f-d5863de79d77", "state": "accepted", "code": "CF412"}}
+{"id":"01a19bfa-9dfc-714c-960a-c8f1648351b6","time":"2026-11-02T11:17:35.290Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a19bfa-9dba-705d-9a8f-d5863de79d77","request_ref":"01a19bfa-9dba-705d-9a8f-d5863de79d77","action":"merge","code":"CF412","message":"PR 52 changes src/auth/login.py, which is not a Ticket Tree file; move that change to a Story PR"}
+--- block 3
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a19bfa-a207-76bc-8af1-f0bf3ee63eb0", "state": "accepted", "code": "CF402"}}
+{"id":"01a19bfa-a239-7609-bc2a-1a579cb7e973","time":"2026-11-02T11:17:36.391Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a19bfa-a207-76bc-8af1-f0bf3ee63eb0","request_ref":"01a19bfa-a207-76bc-8af1-f0bf3ee63eb0","action":"merge","code":"CF402","message":"`staging` moved since this Plan PR's branch point fddf7f3, with more than `done` status lines; rebase the branch, record the answer again at the new head SHA, and ask again"}
+--- block 4
