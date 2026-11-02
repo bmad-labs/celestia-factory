@@ -1,0 +1,19 @@
+{
+  "sessions": [
+    {
+      "agent_id": "po",
+      "role": "po",
+      "session_id": "c1eef621-a97b-50e7-8731-1e4ffae26328",
+      "display_name": "Nahida",
+      "pid": 1424,
+      "window_id": "@1",
+      "marker": "n-uat36",
+      "runtime_sha": "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0
+    }
+  ],
+  "updated_at": "2026-11-02T09:00:00Z"
+}

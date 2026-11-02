@@ -1,0 +1,83 @@
+Installed 6 packages in 6ms
+2026-11-02 18:15:58,202 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-02 18:16:03,349 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:08,413 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:13,468 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:18,498 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:23,548 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:28,599 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:33,625 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:38,659 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:43,710 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:48,742 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:53,781 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:58,573 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime d6bb0e652cfe8581abfc4db3532babaccf5d0570 at /tmp/cfuat-37/home/runtime/d6bb0e652cfe8581abfc4db3532babaccf5d0570
+2026-11-02 18:16:58,848 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-02 18:16:58,871 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: po: restarts at its next safe point (runtime-update)
+2026-11-02 18:17:08,931 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:08,931 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:17:13,958 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:13,958 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:17:18,998 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:18,998 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:17:24,035 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:24,035 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:17:29,066 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:29,066 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:17:34,101 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:34,101 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:17:39,154 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:39,154 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:17:44,182 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:44,182 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:17:49,211 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:49,211 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:17:54,239 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:17:54,239 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-1 reached no rung
+2026-11-02 18:18:09,366 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:09,366 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:14,388 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:14,388 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:19,437 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:19,437 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:24,462 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:24,462 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:29,515 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:29,515 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:34,549 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:34,549 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:39,601 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:39,601 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:44,639 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:44,639 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:49,670 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:49,670 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:54,699 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:54,699 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:18:59,755 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:18:59,755 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:04,810 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:04,811 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:09,869 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:09,870 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:14,924 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:14,924 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:19,973 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:19,973 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:25,019 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:25,019 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:30,074 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:30,074 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:35,120 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:35,121 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:40,179 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:40,179 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:45,220 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:45,220 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:50,271 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:50,271 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:19:55,353 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-02 18:19:55,354 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-11-02 18:20:00,363 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: po: no final save within 180 s before runtime-update; the session is stopped and its save is logged as missed
+2026-11-02 18:20:10,467 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 1424 ends; its children are none
+2026-11-02 18:20:10,482 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: po: window @1 was not closed: FactoryError('tmux kill-window failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')

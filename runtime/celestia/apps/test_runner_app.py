@@ -223,10 +223,11 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
     (home.factory_root / "stray.json").write_text("{}")
     FileWriteJournal(home.write_journal).note("control.json")
     git = FakeGit(
+        refs={"refs/remotes/origin/main": SHA, "refs/remotes/origin/staging": SHA, "HEAD": SHA},
         changes=[
             FileChange(".factory/control.json", tracked=True, deleted=False),
             FileChange(".factory/stray.json", tracked=False, deleted=False),
-        ]
+        ],
     )
     target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(git))
 
@@ -711,7 +712,7 @@ def test_should_commit_a_guard_alert_when_one_state_commit_ran_before_it(tmp_pat
     # Arrange
     home = _guard_home(tmp_path, monkeypatch)
     _register_this_process(home)
-    git = FakeGit()
+    git = FakeGit(refs={"refs/remotes/origin/main": SHA, "refs/remotes/origin/staging": SHA, "HEAD": SHA})
     target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(git))
     FileWriteJournal(home.write_journal).note("control.json")
     git.changes = [FileChange(".factory/control.json", tracked=True, deleted=False)]
@@ -1080,7 +1081,13 @@ def test_should_hold_and_release_caffeinate_and_warn_once_when_the_loop_runs(tmp
         home,
         REPO,
         install_config(tmp_path / "config", "node"),
-        _outside(FakeGit(trees={RUNTIME_SPEC: SHA}), power=power),
+        _outside(
+            FakeGit(
+                refs={"refs/remotes/origin/main": SHA, "refs/remotes/origin/staging": SHA, "HEAD": SHA},
+                trees={RUNTIME_SPEC: SHA},
+            ),
+            power=power,
+        ),
     )
 
     # Act

@@ -1,0 +1,64 @@
+### Preconditions
+harness=0
+uv 0.12.22 (Homebrew 2026-10-01 aarch64-apple-darwin)
+git version 2.39.5 (Apple Git-154)
+/opt/homebrew/bin/gh
+no-runner=0
+
+### Given: the harness started fresh and warmed up
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1251
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a747736fc284ba878fdf351cf6f2886e9ae5b240
+{
+  "issues_since": "2026-11-02T19:12:39Z",
+  "main_sha": "a747736fc284ba878fdf351cf6f2886e9ae5b240",
+  "escalations": [],
+  "silver_prs": [],
+  "plan_prs": [],
+  "updated_at": "2026-11-02T19:12:39Z"
+}
+### grep -c socket_exit=0
+1
+### grep -c deployed_exit=0
+1
+### grep -c cursor_exit=0
+1
+### grep -c main=<head>
+1
+### git rev-parse main staging
+a747736fc284ba878fdf351cf6f2886e9ae5b240
+a747736fc284ba878fdf351cf6f2886e9ae5b240
+
+### When: a PO session is registered on the deployed SHA
+registered po po Nahida 1551
+po runtime_sha is deployed: True
+inbox-exists=1
+
+### When: the User merges a Blueprint Change PR, which moves main
+the stand-in now answers 81ab4cdb89cdcc24def65ee6a9fe11950ccab7d1 for commits/main
+notices: [('81ab4cdb89cdcc24def65ee6a9fe11950ccab7d1', 'runner:notice:main:a747736fc284ba878fdf351cf6f2886e9ae5b240:81ab4cdb89cdcc24def65ee6a9fe11950ccab7d1')]
+summary: main moved from a747736fc284ba878fdf351cf6f2886e9ae5b240 to 81ab4cdb89cdcc24def65ee6a9fe11950ccab7d1. Re-check the planned Stories.
+cursor: 81ab4cdb89cdcc24def65ee6a9fe11950ccab7d1 bells: 1 log health lines: 0
+staging holds: Refunds are allowed within 30 days.
+part 1 PASS
+part1_assert_exit=0
+
+### When: one more loop runs with main unchanged
+notices: 1 bells: 1 staging: 81ab4cdb89cdcc24def65ee6a9fe11950ccab7d1 -> 81ab4cdb89cdcc24def65ee6a9fe11950ccab7d1
+part 2 PASS
+part2_assert_exit=0
+
+### When: staging and main change the same line, so the next merge conflicts
+problem: CF609 main does not merge into staging: both changed README.md; merge main into staging by hand, push staging, and start again
+cursor: 38d38615c153f7bec8976b089e7005754f087d79 notices: 1 bells: 1
+staging: f948d8d52251dcfd43a3334db43d3afc324c6225 -> f948d8d52251dcfd43a3334db43d3afc324c6225 attempts: 1 -> 1
+part 3 PASS
+part3_assert_exit=0
+home_removed=0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-03-06/tc-3702.sh: line 220:  1551 Terminated: 15          sleep 900 > /dev/null 2>&1

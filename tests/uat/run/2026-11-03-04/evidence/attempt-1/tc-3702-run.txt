@@ -1,0 +1,55 @@
+### Preconditions
+--- runner socket
+socket_exit=0
+--- gh stand-in
+/tmp/cfuat-37/bin/gh
+--- origin heads
+fatal: Needed a single revision
+--- notices in the PO inbox
+--- sync problem
+--- watch at start
+--- gh state
+{"next_pr": 42, "next_issue": 60, "next_comment": 3001, "main_sha": "8db3020973fffb060758f7296971e936b01209a8"}--- sessions
+
+### Part 1 Given
+registered po po Nahida 1424
+{
+  "issues_since": "2026-11-02T18:16:58Z",
+  "main_sha": "8db3020973fffb060758f7296971e936b01209a8",
+  "escalations": [],
+  "silver_prs": [],
+  "plan_prs": [],
+  "updated_at": "2026-11-02T18:16:58Z"
+}
+### Part 1 Then
+M1=8db3020973fffb060758f7296971e936b01209a8
+1
+0
+
+### Part 1 When: the User merges a Blueprint Change PR
+the stand-in now answers 86fa844c8705b33eed90195460281917e0b94460 for commits/main
+notices: [('runtime/d6bb0e652cfe8581abfc4db3532babaccf5d0570', 'po', 'runner:notice:restart:c1eef621-a97b-50e7-8731-1e4ffae26328'), ('86fa844c8705b33eed90195460281917e0b94460', 'po', 'runner:notice:main:86fa844c8705b33eed90195460281917e0b94460')]
+summary: The Factory moves this session to the runtime merged on main. Write your Diary, Agent Memory and a Wiki Proposal, then run `celestia final-save`.
+cursor: 86fa844c8705b33eed90195460281917e0b94460 bells: 2
+staging holds: Refunds are allowed within 30 days.
+main-calls: 2 argv: ['api', 'repos/acme/uat37/commits/main']
+open problems: []
+Traceback (most recent call last):
+  File "<stdin>", line 16, in <module>
+AssertionError: one notice for the one new head
+
+### Part 2 When: one more loop runs with main unchanged
+notices: 2 bells: 2 staging: 86fa844c8705b33eed90195460281917e0b94460 -> 86fa844c8705b33eed90195460281917e0b94460
+Traceback (most recent call last):
+  File "<stdin>", line 9, in <module>
+AssertionError: no second notice for the same head
+
+### Part 3 When: the User merges again
+tc-3702.sh: line 158:  1424 Terminated: 15          sleep 900 > /dev/null 2>&1
+notices: [('runtime', 'The Factory moves this session to the runtime merged on main. Write your Diary, Agent Memory and a Wiki Proposal, then run `celestia final-save`.'), ('86fa844', 'main moved from 8db3020973fffb060758f7296971e936b01209a8 to 86fa844c8705b33eed90195460281917e0b94460. Re-check the planned Stories.'), ('f0d665a', 'main moved from 86fa844c8705b33eed90195460281917e0b94460 to f0d665a5dd7275ab7002d7287987d0765bfd29a1. Re-check the planned Stories.')] cursor: f0d665a
+Traceback (most recent call last):
+  File "<stdin>", line 8, in <module>
+AssertionError: the third head gets its own notice
+
+### Extra state
+done

@@ -30,6 +30,21 @@ an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint`
 Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
 (FR-28). When you are unsure what the User cares about, look in User Priorities first.
 
+## Answer a design question
+
+A design question reaches you on the `higher` rung of the help ladder, after the Delivery Manager routes
+it. Answer it from the Blueprint, with the `bmad-architecture` skill: read the Blueprint parts the question
+touches, and give the Agent the design the Blueprint already holds, in plain words.
+
+Do not invent design the Blueprint does not hold. When the Blueprint is unclear or wrong, say which part
+and why, then propose a Blueprint Change PR instead of an answer. A design that exists only in your reply
+is lost, and the next Agent reads a Blueprint that contradicts it.
+
+Write that PR with `bmad-correct-course`, in your own worktree, on a `blueprint/<slug>` branch. On that
+branch you write `architecture/**` and `design/**` only; the PO owns `intent/**`, `prds/**` and
+`holdouts/**`, and the hook refuses the rest (`CF202`). Run `celestia push`, then `celestia pr open` with
+`kind: blueprint`, which sets the base to `main`. Only the User merges it.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

@@ -43,6 +43,10 @@ from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
+from celestia.shared.files.repositories.json_health_problem_repository import (
+    JsonHealthProblemRepository,
+)
+from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -356,7 +360,17 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
     git = GitCliApi()
     app_token = FakeAppToken()
     bus = CommandBus()
-    handler = SyncStagingHandler(git, app_token, str(origin), home / "gate")
+    journal = FileWriteJournal(home / "registry" / "write-journal.txt")
+    handler = SyncStagingHandler(
+        git,
+        app_token,
+        str(origin),
+        home / "gate",
+        JsonlRecordRepository(FactoryHome(home).factory_root, journal, JsonschemaValidator()),
+        JsonSnapshotRepository(FactoryHome(home).factory_root, journal),
+        JsonHealthProblemRepository(FactoryHome(home).health_file),
+        bus,
+    )
     bus.register(handler.command_type, handler.execute)
     # The readiness grade reads the tree the sync just pushed, so this start writes a real record.
     grade = GradeReadinessHandler(
