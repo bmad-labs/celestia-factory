@@ -44,14 +44,18 @@ Show this at Activate and again in each Story plan. Mark every level.
         /________________________\
 ```
 
-| Level | Covers | Does not cover |
-| --- | --- | --- |
-| Unit | Rules, use cases, edge inputs | Wiring, storage, process behavior |
-| Integration | Repository, adapter, contract, real storage | User-visible flow |
-| E2E | CLI, socket, process, scratch repo | Real GUI, human judgment |
-| UAT | Acceptance criteria as a user sees them | Internal edge cases already covered below |
+| Level | Covers | Does not cover | Observed by |
+| --- | --- | --- | --- |
+| Unit | Rules, use cases, edge inputs | Wiring, storage, process behavior | Counts and named failures |
+| Integration | Repository, adapter, contract, real storage | User-visible flow | Rows read back from real storage |
+| E2E | CLI, socket, process, scratch repo | Real GUI, human judgment | Stdout, exit, response, state file |
+| UAT | Acceptance criteria as a user sees them | Internal edge cases already covered below | Screenshot, window state, real interaction |
 
 Every AC names the lowest level that proves it. Each mark carries its exact command, or the missing harness that blocks it.
+
+`RUN` requires the tool, the access and an observation method. For web use `playwright-cli` or a browser MCP; for desktop use `cua-driver` or a computer MCP. Capture a screenshot and inspect it for visual targets.
+
+If the highest applicable level is `NOT RUN`, tell the user to run the `close-loop-dev-setup` skill and name the missing tool.
 
 ## Subagent brief
 

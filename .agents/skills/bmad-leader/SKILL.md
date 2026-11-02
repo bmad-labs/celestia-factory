@@ -37,6 +37,7 @@ Scan before planning:
 | Deferred work | `deferred_work.md` items and what each one waits on |
 | Gates | exact format, lint, test, installer commands |
 | Test harness | highest runnable level and the blocked ones with their missing harness |
+| Close-loop tools | browser, desktop or VM control; screenshot capture and vision check |
 | Subagents | dispatch works; worktrees or file isolation |
 | Git | branch, dirty tree, remote, approval policy |
 | Environment | credentials, VM/GUI, budget |
@@ -63,12 +64,12 @@ Then show the testing pyramid for this project and mark each level `RUN`, `BLOCK
         /________________________\
 ```
 
-| Level | Test kind | Typical harness |
-| --- | --- | --- |
-| Unit | Pure rules, use cases, table fixtures | `pytest`, `node --test`; no outside call |
-| Integration | Repository, adapter, contract, wiring | Real SQLite or temp file, fake outside APIs |
-| E2E | CLI, socket, process lifecycle | Scratch repo, real runner, fake credentials |
-| UAT | User-visible acceptance criteria | Real app, GUI, VM or human action |
+| Level | Test kind | Tool present? | How the agent observes |
+| --- | --- | --- | --- |
+| Unit | Pure rules, use cases, table fixtures | `pytest`, `node --test` | Exit, counts, named failures |
+| Integration | Repository, adapter, contract, wiring | Real DB or temp file | Persisted rows read back independently |
+| E2E | CLI, socket, process lifecycle | Real process or runner | Stdout, exit code, socket response, state file |
+| UAT | User-visible acceptance criteria | Browser, desktop, VM | Screenshot, window state, real interaction |
 
 State which levels run, which test kinds each covers, and the exact command for each. Mark every level with one of three words:
 
@@ -76,11 +77,34 @@ State which levels run, which test kinds each covers, and the exact command for 
 - `BLOCKED` — the level does not apply to this work. Say why it does not apply.
 - `NOT RUN` — the level applies and the agent cannot run it yet. Name what is missing: a harness, a credential, a VM, or a human action.
 
+`RUN` describes what happened in this Story, not what the repo could do. A capable level that was not executed is `NOT RUN`, never `RUN`.
+
 `BLOCKED` means one thing only: **not applicable**. It never means "setup is pending" and never means "cannot be run". A level that applies but cannot run is `NOT RUN`, so the gap stays visible and is never hidden under "not applicable".
 
 Confirm the marked pyramid with the user before the first build.
 
 Run the highest level the harness supports. A higher level never replaces a lower one: UAT does not excuse missing unit tests.
+
+## Close-loop development
+
+Prefer the highest level where an agent can drive the product and observe the result itself. Human-like validation beats a green exit code.
+
+| Target | Tool | Observation |
+| --- | --- | --- |
+| Web UI | `playwright-cli` or a browser MCP | Click, type, assert the DOM, capture a screenshot and inspect it |
+| Desktop app | `cua-driver` or a computer MCP | Click, type, read window state, capture a screenshot and inspect it |
+| CLI, service | Shell, HTTP, socket | Stdout, exit code, response body, state file |
+| Mobile app | Emulator tool | Drive the app, capture a screenshot and inspect it |
+
+Rules:
+
+- A level is `RUN` only when the agent has the tool, the access, and a way to capture evidence.
+- For a visual target, capture a screenshot and inspect it. A passing DOM assertion alone misses layout and rendering defects.
+- The product's own report is never the observation. The captured output, image or state is.
+- If the highest applicable level is `NOT RUN`, tell the user to run the `close-loop-dev-setup` skill before the build. If that skill is not installed yet, say so and name the missing tool.
+- Unit, integration and regression tests still run. Close-loop validation is added, not substituted.
+
+The leader records the current capability per level at Activate and re-checks it after any environment change.
 
 Then confirm the autonomy contract once:
 
@@ -129,6 +153,9 @@ If a skill exists, use it; never hand-write an artifact a skill owns.
 | Planning-document change | `bmad-correct-course` | Proposal |
 | Library, CLI or API docs | `context7-mcp` | Usage answers |
 | Two failed fixes, cause unknown | `ultrathink-protocol` | Root cause |
+| Browser or web UI validation | `playwright-cli` | Driven page and screenshots |
+| Desktop validation | `cua-driver` | Driven app and screenshots |
+| Missing close-loop harness | `close-loop-dev-setup` | Working validation loop |
 
 A planned Story does not get a hand-written spec. `bmad-build` writes the Story file, then builds and verifies it. An unplanned requirement gets a `bmad-spec` file first; `bmad-build` consumes it.
 
