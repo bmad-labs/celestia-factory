@@ -76,7 +76,8 @@ In the order the handler checks them.
     "budget_used": 0.39,
     "open_escalations": 0,
     "guard": "normal",
-    "health_problems": []
+    "health_problems": [],
+    "runtime_sha": null
   }
 }
 ```

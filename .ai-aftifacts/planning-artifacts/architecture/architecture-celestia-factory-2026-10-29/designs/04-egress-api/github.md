@@ -48,7 +48,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 
 | Operation | Field | Source in the Factory | Rule |
 | --- | --- | --- | --- |
-| Open PR | `--title` | `celestia pr open` `title`; Wiki publish `wiki: publish <date>` | Story PRs start with the Factory Story id |
+| Open PR | `--title` | `celestia pr open` `title`; Wiki publish `wiki: publish <date>` | Story and Setup PRs start with the Factory Story id |
 | Open PR | `--head` | the caller's own branch, or `wiki/<date>` | own branch only (`CF206`) |
 | Open PR | `--base` | the PR kind (AD-23): Story, Plan, Retro, Wiki publish → `staging`; Blueprint, Proposal, Setup → `main` | never chosen by the Agent |
 | Open PR | body | `summary` + blank line + `body` + marker | plain summary first (FR-20) |
@@ -61,7 +61,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Open issue | `--label` | `factory:escalation`, `factory:release`, `factory:story` | |
 | Open issue | `--assignee` | `user_github_login` | only for DM, Review Lead, Operations Director (`CF201` otherwise) |
 | Merge | `--match-head-commit` | the head after the `done` commit (AD-16) | GitHub refuses if the head moved |
-| Merge | `--subject` | `<Factory Story id>: <PR title> (#<n>)` | the retrospective matches commits by Story id |
+| Merge | `--subject` | `<Factory Story id>: <PR title> (#<n>)` | the retrospective matches commits by Story id; a Setup PR is merged by the User, so its title starts with that id and becomes the squash subject |
 | Merge gate check | JSON | `name: factory/graded` (DQ-1), `head_sha`, `status: completed`, `conclusion: success`, `external_id: merge:<pr>:<sha>`, `output.title` = grade, `output.summary` = checks passed | |
 
 ## Answer handling

@@ -1108,12 +1108,13 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                      'description': 'What was built, what was decided and why'},
                             'story_id': {'type': 'string',
                                          'pattern': '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$',
-                                         'description': 'Factory Story id: project flow '
-                                                        '<epic>-<story>, quick flow '
-                                                        '<spec-slug>.<id> (AD-6)'}},
+                                         'description': 'Factory Story id. Required for `story` '
+                                                        'and `setup`; the runner writes a Setup '
+                                                        "Story's `done` on the `main` → `staging` "
+                                                        'sync'}},
              'required': ['request_id', 'kind', 'branch', 'title', 'summary', 'body'],
              'additionalProperties': False,
-             'allOf': [{'if': {'properties': {'kind': {'const': 'story'}}},
+             'allOf': [{'if': {'properties': {'kind': {'enum': ['story', 'setup']}}},
                         'then': {'required': ['story_id']}}]}
         ),
         "errors": (

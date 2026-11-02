@@ -1475,8 +1475,8 @@
     "schema": "P_GRADE_READINESS",
     "writer": "runner",
     "module": "delivery",
-    "when": "`staging` was graded after a merge (FR-32).",
-    "readers": "The DM (a drop adds a fix Story); SM-10.",
+    "when": "`staging` was graded at Factory start or after a merge (FR-32).",
+    "readers": "The PO (a start grade below Silver plans setup Stories); the DM (a drop adds a fix Story); SM-10.",
     "requirements": "FR-32, SM-10",
     "examples": [
       {
@@ -1489,10 +1489,28 @@
           "request_id": "runner:readiness:3f9a1c2b7d4e",
           "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
           "grade": "silver",
+          "trigger": "merge",
           "previous": "gold",
           "merge_pr": 42,
           "failed_checks": [
             "holdouts-on-staging"
+          ]
+        }
+      },
+      {
+        "title": "Grade at start",
+        "message": {
+          "id": "0199a6f0-0031-7000-8000-000000000031",
+          "time": "2026-11-02T08:55:00Z",
+          "agent": "runner",
+          "kind": "grade.readiness",
+          "request_id": "runner:readiness:0a1b2c3d4e5f",
+          "sha": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+          "grade": "bronze",
+          "trigger": "start",
+          "failed_checks": [
+            "ci-workflow",
+            "app-start"
           ]
         }
       }

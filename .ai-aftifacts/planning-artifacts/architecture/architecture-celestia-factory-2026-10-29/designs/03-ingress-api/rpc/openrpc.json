@@ -2465,7 +2465,8 @@
           "name": "story_id",
           "required": false,
           "schema": {
-            "$ref": "#/components/schemas/storyId"
+            "$ref": "#/components/schemas/storyId",
+            "description": "Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` → `staging` sync"
           }
         }
       ],

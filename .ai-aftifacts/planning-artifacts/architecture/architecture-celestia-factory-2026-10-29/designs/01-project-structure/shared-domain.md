@@ -60,6 +60,21 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `bind_caller` | peer pid chain, registered sessions → nearest session's `Caller`, the User, or none for an empty chain | AD-2 |
 | `blueprint_parts` | file paths under the Blueprint folder → required parts missing (`CF604`), optional parts missing (one warning). A part is present when one path matches one glob: intent `intent/**`; PRD `prds/**`; architecture `architecture/**`; technical design `design/**` or `architecture/**/designs/**`; spec `**/SPEC.md` (optional); Holdout Scenarios `holdouts/**` (optional) | FR-1, AD-9 |
 
+### Readiness checks
+
+`readiness_grade` receives one yes/no answer per id. The grade is the highest tier whose checks all pass; `failed_checks` lists the ids that answer no. The App Validator proves the start on its first run; the `app-start` check only proves that a command is set.
+
+| Check id | Tier | Passes when |
+| --- | --- | --- |
+| `readme` | Bronze | `README.md` exists at the repo root |
+| `gitignore` | Bronze | `.gitignore` exists at the repo root |
+| `blueprint` | Bronze | Every required Blueprint part is present (`blueprint_parts`) |
+| `ci-workflow` | Silver | At least one workflow file exists under `.github/workflows/` |
+| `pr-template` | Silver | `.github/pull_request_template.md` exists, or a file exists under `.github/PULL_REQUEST_TEMPLATE/` |
+| `app-start` | Silver | `app_start_command` is not `""` (D28) |
+| `ci-green` | Gold | Every required CI check passed on the graded `staging` SHA |
+| `holdouts-on-staging` | Gold | Every Holdout Scenario passed on the graded `staging` SHA |
+
 ## Repository interfaces (`repositories/`)
 
 Implemented in `shared/files/repositories/`; wired by the process app (guide §1.6).
