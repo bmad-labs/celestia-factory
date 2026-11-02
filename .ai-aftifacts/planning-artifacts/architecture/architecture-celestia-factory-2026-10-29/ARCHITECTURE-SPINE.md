@@ -249,12 +249,12 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - **MVP:** GitHub rulesets are optional. The runner's own merge preconditions and its `factory/graded` check run (AD-16) are the merge gate for `staging`. No Factory code merges `main`; the User does. The rulesets and the plan prerequisite below are [POST-MVP].
   - **Plan prerequisite** (R40) [POST-MVP]. Rulesets apply only to a public repo, or to a private repo on Pro (personal account) or Team (organization). The installer reads `GET /repos/<owner>/<repo>/rulesets` and refuses to start when the rulesets are missing or cannot apply.
   - Rulesets cannot name who may merge. Merge rights come only from bypass lists, App-pinned required checks and approvals (R40).
-  - Branches: `main`, `staging`, `factory/state`, `story/<id>-<slug>`, `plan/<slug>`, `retro/<slug>`, `blueprint/<slug>`, `proposal/<slug>`, `wiki/<date>`.
+  - Branches: `main`, `staging`, `factory/state`, `story/<id>-<slug>`, `setup/<slug>`, `plan/<slug>`, `retro/<slug>`, `blueprint/<slug>`, `proposal/<slug>`, `wiki/<date>`.
   - Rulesets [POST-MVP]:
     - `main` — pull request required, 1 approval from someone other than the last pusher, required check `release-guard` (AD-24), no force push, no deletion. Bypass: the gate App, for pull requests only. The Bot never satisfies the approval for its own PRs, so its PRs wait for the User.
     - `staging` — pull request required (0 approvals), required check `factory/graded` pinned to the gate App (AD-16), no force push, no deletion, "require up to date" off. No bypass.
     - `factory/state` — restrict updates and deletions, no force push. Bypass: the gate App, always.
-    - `story/*`, `plan/*`, `retro/*`, `blueprint/*`, `proposal/*`, `wiki/*` — no deletion. The bot pushes; the gate may push `story/*`.
+    - `story/*`, `setup/*`, `plan/*`, `retro/*`, `blueprint/*`, `proposal/*`, `wiki/*` — no deletion. The bot pushes; the gate may push `story/*`.
   - No merge queue and no auto-merge: both ignore App bypass. The gate merges with the plain merge API.
   - Blueprint Change PRs and Proposal PRs target `main`; only the User merges them.
   - The runner merges `main` into `staging` at start, and after any merged Blueprint Change PR, Proposal or Setup PR; for a Setup PR it writes that Story's status-only `done` in the same sync (AD-6).
@@ -300,7 +300,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     - CI: `.github/workflows/**`.
   - Ticket Tree files are not Protected. Only the PO Agent writes them (AD-23). The Protected Files hook denies Lab `Write` and `Edit` calls on every Ticket Tree file except the Story's own spec, `epic-*-context.md` included, so a Lab run that tries to recompile epic context halts `blocked` (R56). Post-MVP, the Lab sandbox profile also denies them, which covers `Bash`.
   - Worktree `.claude/settings*.json` stay Protected: a hook placed there would run outside the sandbox, and a `crossSessionInbound` change there would break messaging (R46, R60).
-  - Write rights per Role and PR kind are fixed in AD-23. A `PreToolUse` hook (the Protected Files hook) denies `Write` and `Edit` calls on Protected globs outside the Role's AD-23 row. [POST-MVP] Each sandbox profile also denies all other Protected globs, which covers `Bash`.
+  - Write rights per Role and PR kind are fixed in AD-23. A `PreToolUse` hook (the Protected Files hook) denies `Write` and `Edit` calls on Protected globs outside the Role's AD-23 row; it picks the row by the worktree's branch, `story/*` for the Story row and `setup/*` for the Setup row, so a setup Story may write its config and workflow files. [POST-MVP] Each sandbox profile also denies all other Protected globs, which covers `Bash`.
   - After each merge to `main`, the runner deploys `.factory-runtime/` to `~/.celestia/<repo>/runtime/<sha>/`. The deploy is read-only to sessions. The runner checks its hash every loop.
   - Every `--settings` file pins `disableAllHooks: false`, the sandbox profile and the permission mode. Hooks fail closed: if a hook errors, the call is denied.
   - A PR that touches Protected paths outside its AD-23 row is Bronze.
@@ -548,7 +548,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Retro | Delivery Manager | `.ai-aftifacts/implementation-artifacts/epic-*-retro-*.md`, `.ai-aftifacts/specs/*/RETROSPECTIVE.md`, `.ai-aftifacts/implementation-artifacts/sprint-status.yaml` | bot | `staging` | gate, after Review Lead verdict; one at a time with Plan PRs |
 | Blueprint Change | PO Agent (scope) or Architect Agent (design) | Blueprint globs; PO holdout drafts go to `holdouts/` (write only, the PO cannot read them back) | bot | `main` | User |
 | Proposal | Operations Director | `.factory-runtime/**`, `.claude/**`, `_bmad/custom/**`, `.github/workflows/**` | bot | `main` | User |
-| Setup (FR-1: CI, app start) | Dev Agent | as Story, plus `.github/workflows/**` | bot | `main` | User; the runner writes its `done` on the `main` → `staging` sync |
+| Setup (FR-1: CI, app start) | Dev Agent | as Story, plus `.github/workflows/**` and `.factory-runtime/config/**` | bot | `main` | User; the runner writes its `done` on the `main` → `staging` sync |
 | Wiki publish | runner (copy of `.factory/wiki/`) | `factory_wiki_path` only | gate | `staging` | gate, after the path check (AD-4) |
 
 ### AD-24 — Optional Release to `main` and production deploy, off by default [amended] [POST-MVP]
