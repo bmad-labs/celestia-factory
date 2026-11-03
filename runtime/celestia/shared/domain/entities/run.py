@@ -63,13 +63,15 @@ class Run:
     lab_id: str | None = None
     lab_loop: int = 0
     review_cycle: int = 0
+    sha: str | None = None
 
     @classmethod
     def from_records(cls, records: Iterable[Record]) -> Run:
         """The run a Story's state log describes; a log with no move is a Story no Lab has claimed.
 
         A move that names no `lab_id` keeps the Lab the earlier move named, and a move that names no
-        counter keeps the count it reached.
+        counter keeps the count it reached. `sha` is the last SHA a move recorded: the claim's start
+        commit until a later move names its own (Gap G22).
         """
         run = cls(story_id="", state=None)
         for record in records:
@@ -77,12 +79,14 @@ class Run:
                 continue
             fields = record.fields
             named = fields.get("lab_id")
+            sha = fields.get("sha")
             run = cls(
                 story_id=str(fields.get("story_id") or run.story_id),
                 state=_state(fields.get("to")),
                 lab_id=named if isinstance(named, str) and named else run.lab_id,
                 lab_loop=_count(fields.get("lab_loop"), run.lab_loop),
                 review_cycle=_count(fields.get("review_cycle"), run.review_cycle),
+                sha=sha if isinstance(sha, str) and sha else run.sha,
             )
         return run
 

@@ -33,6 +33,8 @@ from celestia.utils.factory_error import FactoryError
 RUNTIME = Path(__file__).resolve().parents[5]
 TEMPLATES = RUNTIME / "settings"
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+LAB = "lab-1"
+STORY = "4-3"
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 FACTORY_EXEC = [sys.executable, str(RUNTIME / "celestia" / "apps" / "factory_exec.py")]
 DEPLOY = RuntimeDeploy(SHA, "d" * 64, NOW, RUNTIME)
@@ -209,6 +211,28 @@ def test_should_open_the_window_register_the_pane_pid_and_record_the_start_when_
         "runtime_sha": SHA,
         "transcript": str(transcript_path(home.claude_config, cwd, SESSION)),
     }
+
+
+def test_should_record_the_story_a_dev_agent_builds_when_the_launch_names_one(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    prompt = "Load the factory-dev skill and follow its boot read order."
+
+    # Act
+    launcher.target.execute(
+        LaunchSessionCommand(
+            "lab-1-dev",
+            Role.DEV,
+            home.work / LAB / f"story-{STORY}",
+            prompt,
+            story_id=STORY,
+        )
+    )
+
+    # Assert
+    [session] = launcher.registry.sessions()
+    assert session.story_id == STORY
 
 
 def test_should_name_the_tmux_window_and_the_session_with_the_generated_name_when_one_is_given(

@@ -318,6 +318,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.2-04 | A paused Factory answers CF410, and resume lets the claim through | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-10`) | `TC-4.2-04-pause-refuses-a-claim-and-resume-allows-it.md` |
 | TC-4.2-05 | A day at 90 % answers CF408, and a plan window at 90 % answers CF409 | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-10`) | `TC-4.2-05-budget-and-plan-window-at-90-percent.md` |
 | TC-4.2-06 | A Dev Agent is CF303, `merged` → `claimed` is CF302, and the board column moves | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-10`) | `TC-4.2-06-cf303-cf302-and-the-board-column.md` |
+| TC-4.3-01 | A claim creates `lab-<n>/story-<id>/` on `story/<id>-<slug>` and starts `lab-<n>-dev` in it | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-12/`, 8/8) | `TC-4.3-01-a-claim-creates-the-worktree-and-the-dev-window.md` |
+| TC-4.3-02 | The first prompt names the Story section; a later one names the spec path | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-12/`, 13/13) | `TC-4.3-02-the-first-prompt-names-the-plan-then-the-spec.md` |
+| TC-4.3-03 | The Dev Agent reads the Handover Note first, then the run reads `building` | Critical | BLOCKED — needs a real Claude Code turn; the skill order is unit-proved by `test_dev_skill_boot.py::test_should_move_the_run_after_the_handover_note_when_the_dev_boots` | `TC-4.3-03-the-dev-reads-the-handover-note-then-moves-to-building.md` |
+| TC-4.3-04 | A killed Dev Agent is dispatched again within one loop, with a new session id | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-12/`, 10/10) | `TC-4.3-04-a-killed-dev-agent-is-dispatched-again.md` |
+| TC-4.3-05 | A leftover worktree moves to `work/.trash/` and the lane starts clean | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-12/`, 10/10) | `TC-4.3-05-a-leftover-worktree-moves-to-the-trash.md` |
+| TC-4.3-06 | A `done` spec is not dispatched and opens no window | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-12/`, 7/7) | `TC-4.3-06-a-done-spec-is-not-dispatched.md` |
 
 ## 6. Test Data
 
@@ -482,6 +488,18 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   spent and no keychain is touched. The `NOTICE` step waits for a final save or the real 180 s timeout, so
   TC-4.1-05 takes about four minutes. `labs.jsonl` and `runs/<story>/state.jsonl` are seeded lines for the
   refusal cases, because `celestia request lab-create` and `celestia run set` are the only writers.
+- The 4.3 cases reuse the same harness and the same `claude` stand-in as the 4.1 cases, because a launch of
+  `lab-<n>-dev` refuses `CF999` when its stand-in exits at once. Each case commits the `epic-4-context.md`
+  the Story worktree touches to `staging` and runs `git -C "$FACTORY_HOME/gate" fetch` first, so the claim
+  reads a plan and a `sha` the gate already holds. TC-4.3-02 seeds the `building` line a Dev Agent writes,
+  because a second claim from `claimed` is `CF302`; it then sets the context file's mtime to 0 so the touch
+  is observable. TC-4.3-03 needs the real pinned `claude` and one paid session, because the Boot order is
+  model behaviour a stand-in cannot show; it is BLOCKED for the User.
+- Every 4.3 window comparison uses `$FACTORY_HOME_PHYSICAL` (`env.sh`), because tmux prints `#{pane_current_path}`
+  as `/private/tmp/...` while the product keeps the logical `/tmp/...`; a case must never kill an empty target.
+  The stand-in records each launch's `argv` in `$FACTORY_HOME/registry/claude-argv.jsonl`, so a prompt is read
+  from the file, not from `ps` of a process that `exec`s `sleep`. Runner records are compact JSON: match
+  `"kind":"<name>"`, never `"kind": "<name>"`.
 - `tests/uat/harness/story-3-7/stop-harness.sh` now kills the private tmux server as well as the runner and
   the scratch home, and `start-harness.sh fresh` kills it again before laying a home out: run `2026-11-03-07`
   left a `Ganyu` window and its sleeping pane behind, so a later case counted two. Each case therefore

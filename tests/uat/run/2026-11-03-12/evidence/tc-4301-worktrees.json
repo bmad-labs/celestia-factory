@@ -1,0 +1,15 @@
+{
+  "updated_at": "2026-11-03T13:38:49Z",
+  "worktrees": [
+    {
+      "path": "/tmp/cfuat-37/home/work/lab-1/story-4-2",
+      "kind": "story",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "4-2",
+      "branch": "story/4-2-claim-the-next-ready-story",
+      "head": "8ee264776c138954ca2875c465d1adf8958d68cb",
+      "dirty": false
+    }
+  ]
+}

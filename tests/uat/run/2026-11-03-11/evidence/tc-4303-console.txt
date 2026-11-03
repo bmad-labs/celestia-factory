@@ -1,0 +1,34 @@
+CHECK PASS [PRE] test -f "$PROJECT_ROOT/tests/uat/harness/story-3-7/start-harness.sh"; echo $?
+PRE MANUAL (host-side): tart-box status
+CHECK PASS [PRE] test -x ~/.celestia/tools/claude/2.1.308/claude; echo $?
+CHECK PASS [PRE] security find-generic-password -s factory-macos-vm-litellm -a claude >/dev/null; echo $?
+PRE SKIP (no command pair): - [ ] `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"` prints no error)
+===== WHEN1 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2283
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a6cdececeec2ee9eeb5a5d5eb60fedf457280182
+handover seeded
+CHECK PASS [WHEN1] grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4303-harness.txt"
+CHECK PASS [WHEN1] grep -c '"kind": "handover.written"' "$FACTORY_HOME/gate/state/.factory/labs/lab-1/agents/lab-1-dev/handovers.jsonl"
+===== WHEN2 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a18e-db55-774a-b568-8ab7bcf13c26", "from": null, "to": "claimed"}}
+CHECK PASS [WHEN2] python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"]["to"])' "$RUN_DIR/evidence/tc-4303-claim.json"
+CHECK FAIL [WHEN2] python3 -c 'import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; last=rows[-1]; print(last["from"], last["to"], last["agent"])' "$RUN_DIR/evidence/tc-4303-state.jsonl"
+  expected: claimed building lab-1-dev
+  observed: None claimed delivery-manager
+CHECK FAIL [WHEN2] grep -c '^note-command True$' "$RUN_DIR/evidence/tc-4303-order.txt"
+  expected: 1
+  observed: 0
+CHECK FAIL [WHEN2] grep -c '^note-before-build True$' "$RUN_DIR/evidence/tc-4303-order.txt"
+  expected: 1
+  observed: 0
+===== CLEANUP =====
+tmux_stopped=0
+home_removed=0
+case-summary checks=9 pass=6 fail=3

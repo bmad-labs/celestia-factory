@@ -51,3 +51,26 @@ def test_should_send_the_launch_command_of_the_step_when_a_relaunch_runs():
     # Assert
     assert [command.agent_id for command in bus.commands] == ["po"]
     assert bus.commands[0].resume_session_id == SESSION
+
+
+def test_should_resume_a_validator_on_its_labs_worktree_when_it_relaunches():
+    # Arrange
+    config = FakeClaudeConfig(transcripts={SESSION})
+
+    # Act
+    command = relaunch_command("lab-1-validator", Role.VALIDATOR, SESSION, HOME, config)
+
+    # Assert
+    assert (command.cwd, command.resume_session_id) == (HOME.work / "lab-1" / "validator", SESSION)
+
+
+def test_should_send_no_command_when_a_dev_agent_relaunches():
+    # Arrange
+    bus = FakeBus()
+    target = RelaunchSession(bus, HOME, FakeClaudeConfig(transcripts={SESSION}))
+
+    # Act
+    target.execute("lab-1-dev", Relaunch(Role.DEV, SESSION))
+
+    # Assert
+    assert bus.commands == []

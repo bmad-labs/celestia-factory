@@ -215,6 +215,20 @@ def test_should_keep_the_profile_key_absent_when_a_session_has_none(tmp_path):
     assert "profile" not in json.loads(sessions_file.read_text())["sessions"][0]
 
 
+def test_should_write_and_read_the_story_when_the_entry_holds_one(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "registry" / "sessions.json"
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+    launched = replace(SESSION, story_id="4-3")
+
+    # Act
+    target.save(launched)
+
+    # Assert
+    [entry] = json.loads(sessions_file.read_text())["sessions"]
+    assert (entry["story_id"], target.sessions()) == ("4-3", [launched])
+
+
 def test_should_read_a_session_without_a_profile_when_the_entry_is_from_before_story_1_17(tmp_path):
     # Arrange
     sessions_file = tmp_path / "sessions.json"

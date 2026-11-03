@@ -1,0 +1,39 @@
+CHECK PASS [PRE] test -f "$PROJECT_ROOT/tests/uat/harness/story-3-7/start-harness.sh"; echo $?
+PRE MANUAL (host-side): tart-box status
+CHECK PASS [PRE] test ! -e /tmp/cfuat-37; echo $?
+PRE SKIP (no command pair): - [ ] `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"` prints no error)
+===== WHEN1 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3571
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=e921fa8f78f3661eb747857e3b0eb4957c920de9
+seeded building
+15188092-0b77-4ec0-ad94-32f7f131bdf0
+CHECK PASS [WHEN1] grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4304-harness.txt"
+CHECK PASS [WHEN1] grep -cE '^[0-9a-f-]{36}$' "$RUN_DIR/evidence/tc-4304-first-session-id.txt"
+===== WHEN2 =====
+15188092-0b77-4ec0-ad94-32f7f131bdf0
+Domain 1 Dev Agent|/private/tmp/cfuat-37/home/work/lab-1/story-4-2
+CHECK FAIL [WHEN2] grep -c '|'"$FACTORY_HOME"'/work/lab-1/story-4-2$' "$RUN_DIR/evidence/tc-4304-windows.txt"
+  expected: 1
+  observed: 0
+CHECK PASS [WHEN2] grep -c '"agent_id": "lab-1-dev"' "$FACTORY_HOME/registry/sessions.json"
+CHECK FAIL [WHEN2] test "$(cat "$RUN_DIR/evidence/tc-4304-first-session-id.txt")" != "$(cat "$RUN_DIR/evidence/tc-4304-second-session-id.txt")"; echo $?
+  expected: 0
+  observed: 1
+CHECK FAIL [WHEN2] grep -c '"kind": "session.ended"' "$RUN_DIR/evidence/tc-4304-session-records.jsonl"
+  expected: 1
+  observed: 0
+CHECK FAIL [WHEN2] grep -c '"kind": "session.started"' "$RUN_DIR/evidence/tc-4304-session-records.jsonl"
+  expected: 2
+  observed: 0
+CHECK PASS [WHEN2] python3 -c 'import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; print(rows[-1]["to"])' "$FACTORY_HOME/gate/state/.factory/runs/4-2/state.jsonl"
+===== CLEANUP =====
+tmux_stopped=0
+home_removed=0
+case-summary checks=10 pass=6 fail=4

@@ -20,3 +20,4 @@ class LaunchSessionCommand(Command):
     first_prompt: str
     resume_session_id: str | None = None
     display_name: str | None = None
+    story_id: str | None = None

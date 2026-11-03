@@ -10,3 +10,8 @@ def rpc_methods(
     controller: DeliveryController,
 ) -> dict[str, Callable[[Caller, dict[str, Any]], Response]]:
     return {"agent.request": controller.agent_request, "agent.board.status": controller.agent_board_status}
+
+
+def timer_entries(controller: DeliveryController) -> dict[str, dict[str, Callable[[], None]]]:
+    """Entries per runner timer, each named `<module>.<timer>`."""
+    return {"loop": {"delivery.reconcile": controller.loop}}

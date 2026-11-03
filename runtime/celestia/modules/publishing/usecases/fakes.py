@@ -1,5 +1,7 @@
 """Test fakes for the publishing use cases."""
 
+import shutil
+
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.utils.error_codes import ErrorCode
@@ -30,11 +32,12 @@ class FakeAppToken:
 class FakeGit:
     """git over an in-memory worktree. `failures[name]` lists errors the next calls of `name` raise."""
 
-    def __init__(self, repositories=(), refs=None, changes=(), trees=None):
+    def __init__(self, repositories=(), refs=None, changes=(), trees=None, branches=None):
         self.repositories = set(repositories)
         self.refs = dict(refs or {})
         self.trees = dict(trees or {})
         self.changes = list(changes)
+        self.branches = dict(branches or {})
         self.conflicts = []
         self.failures = {}
         self.calls = []
@@ -63,6 +66,9 @@ class FakeGit:
     def ref_sha(self, path, ref):
         return self.refs.get(ref)
 
+    def current_branch(self, worktree):
+        return self.branches.get(worktree)
+
     def tree_sha(self, path, spec):
         return self.trees.get(spec)
 
@@ -76,16 +82,30 @@ class FakeGit:
     def worktree_prune(self, path):
         self._call("worktree_prune", path)
 
+    def worktree_move(self, path, worktree, target):
+        self._call("worktree_move", path, worktree, target)
+        shutil.move(str(worktree), str(target))
+
+    def branch_create(self, path, branch, start):
+        self._call("branch_create", path, branch, start)
+        self.refs[f"refs/heads/{branch}"] = start
+
+    def worktree_detach(self, worktree):
+        self._call("worktree_detach", worktree)
+        self.branches[worktree] = None
+
     def exclude(self, path, pattern):
         self._call("exclude", path, pattern)
 
     def worktree_add(self, path, worktree, branch, start):
         self._call("worktree_add", path, worktree, branch, start)
         self.repositories.add(worktree)
+        self.branches[worktree] = branch
 
     def worktree_add_detached(self, path, worktree, ref):
         self._call("worktree_add_detached", path, worktree, ref)
         self.repositories.add(worktree)
+        self.branches[worktree] = None
 
     def reset_hard(self, worktree, ref):
         self._call("reset_hard", worktree, ref)

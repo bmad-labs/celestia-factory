@@ -1,4 +1,6 @@
+from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
+from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 
-USE_CASES = [ExecuteRequestUseCase, GradeReadinessUseCase]
+USE_CASES = [ExecuteRequestUseCase, GradeReadinessUseCase, DispatchStoryUseCase, ReconcileRunsUseCase]

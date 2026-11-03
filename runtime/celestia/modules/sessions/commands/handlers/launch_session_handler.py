@@ -286,6 +286,7 @@ class LaunchSessionHandler:
             compactions=0,
             compactions_unplanned=0,
             profile=launch.profile,
+            story_id=command.story_id,
         )
         if not launch.resumed:
             return session
