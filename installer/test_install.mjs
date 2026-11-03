@@ -93,6 +93,10 @@ test("should copy the 4 trees, write config and print the iTerm2 advice when ins
   for (const tree of [".claude/skills", "_bmad/custom", ".github/workflows", ".factory-runtime/sandbox"]) {
     assert.ok(fs.statSync(inTarget(tree)).isDirectory(), tree);
   }
+  assert.equal(
+    read(inTarget("_bmad", "custom", "bmad-build-auto.toml")),
+    read(PACKAGE_ROOT, "bmad-custom", "bmad-build-auto.toml"),
+  );
   const config = inTarget(".factory-runtime", "config");
   assert.ok(fs.existsSync(path.join(config, "factory.toml")));
   assert.ok(fs.existsSync(path.join(config, "quality.toml")));

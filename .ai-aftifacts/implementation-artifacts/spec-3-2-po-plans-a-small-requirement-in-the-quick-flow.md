@@ -93,11 +93,9 @@ enforcement the design does not give (see Open Question 1).
 - **A Story id drops the unit's `spec-` prefix.** The unit is `spec-password-reset` and its Story is
   `password-reset.1`, because `_common.schema.json` gives a quick Story id the form `<spec-slug>.<id>` and
   the reader splits on the first dot.
-- **The section names only the guards that run.** AD-9 keeps Ticket Tree files out of `PROTECTED`
-  (`ARCHITECTURE-SPINE.md:301`), so `may_write` lets every Role write them. The section therefore names
-  the Plan PR paths, says the Protected Files write hook is the only guard today, says holdout files are
-  write-only for the PO, and says the merge-time path check arrives with Story 3.5. The gap is in
-  `deferred-work.md`.
+- **The section names only the guards that run.** The section names the Plan PR paths, says the Protected
+  Files write hook is the only guard today, says holdout files are write-only for the PO, and says the
+  merge-time path check arrives with Story 3.5.
 
 ## Spec Change Log
 
