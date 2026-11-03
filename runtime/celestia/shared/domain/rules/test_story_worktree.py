@@ -6,6 +6,7 @@ from celestia.shared.domain.rules.story_worktree import (
     branch_is_ours,
     slug_of,
     story_branch,
+    story_id_of,
     story_worktree,
 )
 
@@ -29,6 +30,38 @@ def test_should_name_the_story_folder_when_a_lab_and_story_are_given(lab_id, sto
 
     # Assert
     assert answer.as_posix() == path
+
+
+@pytest.mark.parametrize(
+    ("path", "story_id"),
+    [
+        (f"{WORK}/lab-1/story-4-3", "4-3"),
+        (f"{WORK}/lab-12/story-1-2", "1-2"),
+        (f"{WORK}/lab-1/story-add-login.1", "add-login.1"),
+        (f"{WORK}/lab-1/story-4-3/", "4-3"),
+        (f"{WORK}/lab-1/story-4-3/src/auth/lock.py", "4-3"),
+        (f"{WORK}/lab-1/story-4-3/nested/lab-2/story-9-9", "9-9"),
+        (f"{WORK}/lab-1/story-4-3/nested/lab-2/story-9-9/src/a.py", "9-9"),
+        (f"{WORK}/lab-1/story-4-3/nested/lab-2", "4-3"),
+        ("work/lab-1/story-4-3", "4-3"),
+        (WORK, ""),
+        (f"{WORK}/story-4-3", ""),
+        (f"{WORK}/lab-1/not-a-story", ""),
+        (f"{WORK}/lab-x/story-4-3", ""),
+        (f"{WORK}/lab-0/story-4-3", ""),
+        (f"{WORK}/lab-1/story-", ""),
+        (f"{WORK}/lab-1/story-4-3-src", "4-3-src"),
+    ],
+)
+def test_should_read_the_story_id_when_the_path_is_a_lab_story_worktree(path, story_id):
+    # Arrange
+    given = Path(path)
+
+    # Act
+    answer = story_id_of(given)
+
+    # Assert
+    assert answer == story_id
 
 
 @pytest.mark.parametrize(

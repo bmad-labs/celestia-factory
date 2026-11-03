@@ -10,12 +10,35 @@ from pathlib import Path
 
 STORY_FOLDER_PREFIX = "story-"
 STORY_BRANCH_PREFIX = "story/"
+_LAB_FOLDER = re.compile(r"lab-[1-9][0-9]*")
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 
 
 def story_worktree(work: Path, lab_id: str, story_id: str) -> Path:
     """The one folder AD-8 gives a Story: `work/<lab-id>/story-<story-id>/`."""
     return work / lab_id / f"{STORY_FOLDER_PREFIX}{story_id}"
+
+
+def story_id_of(path: Path) -> str:
+    """The Story id a Lab worktree path carries, from its `story-<id>` folder below a `lab-<n>` folder.
+
+    A Lab session writes only inside its own Story worktree, so the folder is the whole answer: it keeps
+    the id whole, where the branch slug cannot be split off an id that holds hyphens or a dot (D2). A path
+    that nests one worktree inside another answers the deepest pair, which is the one the write lands in.
+    Any other layout answers "", which the guard reads as "no Story of its own" (fail closed).
+    """
+    parts = Path(path).parts
+    found = ""
+    for index in range(len(parts) - 1):
+        if not _LAB_FOLDER.fullmatch(parts[index]):
+            continue
+        folder = parts[index + 1]
+        if not folder.startswith(STORY_FOLDER_PREFIX):
+            continue
+        story_id = folder.removeprefix(STORY_FOLDER_PREFIX)
+        if story_id:
+            found = story_id
+    return found
 
 
 def story_branch(story_id: str, slug: str) -> str:

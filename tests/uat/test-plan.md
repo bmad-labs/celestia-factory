@@ -324,6 +324,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.3-04 | A killed Dev Agent is dispatched again within one loop, with a new session id | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-12/`, 10/10) | `TC-4.3-04-a-killed-dev-agent-is-dispatched-again.md` |
 | TC-4.3-05 | A leftover worktree moves to `work/.trash/` and the lane starts clean | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-12/`, 10/10) | `TC-4.3-05-a-leftover-worktree-moves-to-the-trash.md` |
 | TC-4.3-06 | A `done` spec is not dispatched and opens no window | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-12/`, 7/7) | `TC-4.3-06-a-done-spec-is-not-dispatched.md` |
+| TC-4.4-01 | A real build ends at `in-review` in a second commit with both trailers and one `FACTORY_RESULT` line | Critical | BLOCKED — needs one real `bmad-build-auto` run at the User's provider cost | `TC-4.4-01-a-build-ends-at-in-review-in-a-second-commit.md` |
+| TC-4.4-02 | With no `epic-4-context.md` the run halts `blocked` with `epic context missing`, compiles nothing and makes no hand-off commit | Critical | BLOCKED — same real run | `TC-4.4-02-a-missing-epic-context-blocks-the-build.md` |
+| TC-4.4-03 | A fresh worktree whose planning files are newer than the context still trusts it and reaches review | Critical | BLOCKED — same real run | `TC-4.4-03-a-stale-looking-context-is-trusted.md` |
+| TC-4.4-04 | The installed `bmad-build-auto` renders only `Edge Case Hunter` and `Verification Gap Reviewer` | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-14/`, 13/13) | `TC-4.4-04-only-two-review-lenses-render.md` |
+| TC-4.4-05 | The spec holds the understanding and the plan under `## Implementation Notes` before the first code commit, and that commit has both trailers | Critical | BLOCKED — same real run | `TC-4.4-05-the-story-holds-the-plan-before-code.md` |
+| TC-4.4-06 | A Lab `Write` on `epic-4-context.md` is `CF202` with one `guard.alert`, its own spec allowed | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-13/`, 9/9) | `TC-4.4-06-a-lab-write-to-epic-context-is-cf202.md` |
 
 ## 6. Test Data
 
@@ -504,3 +510,8 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   the scratch home, and `start-harness.sh fresh` kills it again before laying a home out: run `2026-11-03-07`
   left a `Ganyu` window and its sleeping pane behind, so a later case counted two. Each case therefore
   starts from a clean `tmux -L celestia`, and a case that dies before its own cleanup cannot poison the next.
+- The 4.4 cases split by what a turn buys. TC-4.4-04 and TC-4.4-06 need no model turn: the first installs a
+  scratch product and reads the rendered skill, the second runs the real hook from a pane registered as
+  `lab-1-dev`. TC-4.4-01, -02, -03 and -05 need one real `bmad-build-auto` run on the pinned Claude Code, so
+  they are BLOCKED for the User at the provider's cost; each reads the outcome from the worktree's own spec
+  and git history, never from the pane alone.

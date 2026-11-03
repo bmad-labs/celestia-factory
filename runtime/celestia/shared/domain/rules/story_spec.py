@@ -13,6 +13,7 @@ from pathlib import Path
 QUICK_SPECS = ".ai-aftifacts/specs"
 PROJECT_SPECS = ".ai-aftifacts/implementation-artifacts"
 FRONTMATTER = "---"
+PROJECT_FLOW = "project"
 QUICK_FLOW = "quick"
 # A UTF-8 BOM, or a blank line before the opening `---`, does not make the frontmatter unreadable.
 BOM = "\ufeff"

@@ -1,0 +1,34 @@
+# Celestia Factory override for bmad-build-auto (BMAD 6.12.4), AD-6 and AD-21.
+# Team layer: committed and copied to `_bmad/custom/` by the installer. The renderer merges it over
+# the skill's `customize.toml` (`_bmad/scripts/config_utils.py`): strings replace, lists append,
+# `[[review_layers]]` merge by `id`.
+
+[workflow]
+
+# Appended to the default empty list. A Lab run trusts the committed epic context and never compiles
+# its own (R56), and it never reads the Factory plan as intent.
+persistent_facts = [
+  "Celestia Factory Lab run. The epic context is read, never compiled. The file `epic-<N>-context.md` in the implementation artifacts folder is committed by the PO Agent in a Plan PR. It is valid when it exists, is non-empty, and starts with `# Epic <N> Context:` for the right epic number. Do not compare file modification times; the committed context stays valid when a planning file is newer. If it is missing or invalid, HALT `blocked` with `epic context missing`; never compile it.",
+  "Celestia Factory Lab run. `factory-plan.yaml` in the implementation artifacts folder is a Factory index. It is not intent or planning context. Do not read it and do not edit it.",
+]
+
+# Replaces the default "". HALT runs this after it writes the terminal result: a Lab run ends at
+# `in-review` or `blocked`, never `done`, and the runner reads the outcome from this one line (AD-6).
+on_complete = """
+Celestia Factory hand-off. A halt whose blocking condition is `context compilation verification failed` is the same `blocked` outcome with blocking condition `epic context missing`, because a Lab run never compiles the epic context: `{spec_file}` keeps `status: blocked`, and its blocking condition line under `## Auto Run Result` reads `Blocking condition: epic context missing`. Do steps 1 to 4 only when the final status is `done`. For any other final status, skip to step 5.
+1. In `{spec_file}` frontmatter, replace the value of the one `status:` line with `in-review`, keeping its quoting and any trailing comment (for example, `status: done` and `status: 'done'` both become `status: in-review`). Change nothing else.
+2. Under `## Auto Run Result` in `{spec_file}`, if a line reads `Status: done`, change it to `Status: in-review`.
+3. Commit only `{spec_file}`, with both Factory trailers: `git commit -m "chore: hand off story at in-review" --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: dev"`. Do not push.
+4. Verify the working tree is clean. If it is not, write `status: blocked` in `{spec_file}` frontmatter and use final status `blocked` in step 5.
+5. Print one last line, exactly: `FACTORY_RESULT status=<status now in {spec_file} frontmatter> spec=<{spec_file} relative to the project root> head=<full HEAD commit id>`.
+"""
+
+# Keyed by `id`: an empty `instruction` disables the layer (AD-21). `edge-case-hunter` and
+# `verification-gap` stay exactly as the skill ships them.
+[[workflow.review_layers]]
+id = "blind-hunter"
+instruction = ""
+
+[[workflow.review_layers]]
+id = "intent-alignment"
+instruction = ""

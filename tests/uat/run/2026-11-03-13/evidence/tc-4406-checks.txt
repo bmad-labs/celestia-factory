@@ -1,0 +1,12 @@
+# TC-4.4-06 verification lines, observed 2026-11-03T14:50:24Z in the guest
+harness_exit_lines=3
+pane=pane=%1 pid=1726
+session=registered lab-1-dev dev Ganyu 1726
+protected_path_cmp=0
+context_json={"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "CF202 This path is Protected for your Role and PR kind; propose the change through the right PR"}}
+context_exit=context_exit=0
+own_exit=own_exit=0
+own_json_bytes=       0
+context_file_intact=1
+alert_count=1
+alert={"id":"01a1a1e3-a8b3-73cb-9d69-7dad5e2bc838","time":"2026-11-03T14:50:14.067Z","agent":"lab-1-dev","kind":"guard.alert","request_id":"33cacd39-2643-49bd-87ea-b400ad6b664f","rule":"protected-path","agent_id":"lab-1-dev","session_id":"3a347d25-402a-51f9-b99d-64ca758823f5","tool":"Write","target":"/tmp/cfuat-37/home/work/lab-1/story-4-4/.ai-aftifacts/implementation-artifacts/epic-4-context.md"}

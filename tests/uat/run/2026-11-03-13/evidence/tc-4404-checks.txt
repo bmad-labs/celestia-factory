@@ -1,0 +1,14 @@
+# TC-4.4-04 verification lines, observed 2026-11-03T14:48:33Z in the guest
+read_and_follow=1
+override=override_present_exit=0
+install=1
+lens_count=2
+edge_case_hunter=1
+verification_gap=1
+blanked=0
+epic_context_missing=2
+factory_plan_fact=1
+factory_result=1
+--- matching lines for epic context missing:
+49:Celestia Factory hand-off. A halt whose blocking condition is `context compilation verification failed` is the same `blocked` outcome with blocking condition
+94:- Celestia Factory Lab run. The epic context is read, never compiled. The file `epic-<N>-context.md` in the implementation artifacts folder is committed by t
