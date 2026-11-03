@@ -1,0 +1,34 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=8985
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=202c10e5edb38cdd2d3183cd1c8a82b6c8117732
+seeded 5 labs
+5
+=== CHECK 1 socket
+1
+=== CHECK 2 deployed
+1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a053-a36a-70a9-aecf-1e33aa7c94b5", "state": "accepted", "code": "CF406"}}
+{"id":"01a1a053-a36a-70a9-aecf-1e33aa7c94b5","time":"2026-11-03T07:33:18.314Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:lab-create:lab-6","action":"lab-create","lab_id":"lab-6","work_unit":"epic-1","names":{"lab":"Snezhnaya","dev":"Tartaglia","validator":"Arlecchino"}}
+{"id":"01a1a053-a36e-72cf-8dbd-c9bc4db0a070","time":"2026-11-03T07:33:18.314Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a1a053-a36a-70a9-aecf-1e33aa7c94b5","request_ref":"01a1a053-a36a-70a9-aecf-1e33aa7c94b5","action":"lab-create","code":"CF406","message":"The Factory already runs the maximum number of Labs"}
+0
+lab-6-folder-exit=1
+windows-diff-exit=0
+=== CHECK 3 answer state code
+accepted CF406
+=== CHECK 4 request kinds and refusal codes
+['request.submitted', 'request.refused'] ['CF406']
+=== CHECK 5 no lab-6 line
+0
+=== CHECK 6 no lab-6 folder
+lab-6-folder-exit=1
+=== CHECK 7 no new window
+1
+=== CLEANUP
+tmux_stopped=0
+home_removed=0

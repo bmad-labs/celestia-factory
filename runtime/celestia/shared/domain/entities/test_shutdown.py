@@ -71,6 +71,7 @@ def test_should_skip_a_bad_step_and_keep_the_good_one_when_the_document_is_loade
     # Arrange
     document = {
         "stopping": True,
+        "mode": "stop",
         "started_at": "2026-11-02T09:00:00Z",
         "sessions": [
             {"agent_id": "po", "phase": "commute", "noticed_at": "2026-11-02T09:00:00Z"},
@@ -136,7 +137,7 @@ def test_should_keep_the_mode_and_the_restart_step_when_a_restart_record_round_t
     )
 
 
-def test_should_read_a_stop_record_when_it_was_written_before_the_restart_mode():
+def test_should_read_a_record_written_before_modes_existed_as_a_factory_stop():
     # Arrange
     document = {
         "stopping": True,
@@ -148,10 +149,43 @@ def test_should_read_a_stop_record_when_it_was_written_before_the_restart_mode()
     result = Shutdown.from_document(document)
 
     # Assert
-    assert (result.mode, result.session("po").end_reason, result.session("po").relaunch) == (
-        ShutdownMode.STOP,
-        "stop",
-        None,
+    assert (result.mode, result.session("po").end_reason) == (ShutdownMode.STOP, "stop")
+
+
+@pytest.mark.parametrize("mode", ["stopping", 7])
+def test_should_ignore_the_record_when_its_mode_does_not_read(mode):
+    # Arrange
+    document = {
+        "stopping": True,
+        "mode": mode,
+        "started_at": "2026-11-02T09:00:00Z",
+        "sessions": [{"agent_id": "po", "phase": "notice", "noticed_at": "2026-11-02T09:00:00Z"}],
+    }
+
+    # Act
+    result = Shutdown.from_document(document)
+
+    # Assert
+    assert result is None
+
+
+def test_should_keep_the_session_mode_and_its_end_reason_when_a_lab_destroy_record_round_trips():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.SESSION,
+        sessions=(_step("lab-1-validator", end_reason="lab-destroyed"),),
+    )
+
+    # Act
+    result = Shutdown.from_document(shutdown.to_document())
+
+    # Assert
+    assert result == shutdown
+    assert (result.mode, result.session("lab-1-validator").end_reason) == (
+        ShutdownMode.SESSION,
+        "lab-destroyed",
     )
 
 

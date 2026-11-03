@@ -1,0 +1,1 @@
+stop-file-after-exit=1

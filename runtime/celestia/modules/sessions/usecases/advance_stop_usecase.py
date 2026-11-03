@@ -15,6 +15,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.record_files import agent_dir
+from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 RUNNER = "runner"
@@ -30,7 +31,8 @@ class AdvanceStopUseCase:
     reason of its step) → the registry entry removed → its window closed (tmux.md). The step lives in
     `registry/stop.json`, so a restarted runner continues it and every answer of this use case is a
     small step the one worker thread can take. A `restart` record is the same order for the sessions
-    Story 1.17 restarts: its steps stay until `RestartOnSignalUseCase` launched them again.
+    Story 1.17 restarts: its steps stay until `RestartOnSignalUseCase` launched them again. A `session`
+    record ends one session, for a Lab destroy, and is deleted once its step is done.
     """
 
     def __init__(
@@ -78,10 +80,14 @@ class AdvanceStopUseCase:
             if shutdown.session(step.agent_id).phase is ShutdownPhase.DONE:
                 ended.append(step.agent_id)
         shutdown = self._finish_when_done(shutdown, now)
+        checked = len(shutdown.sessions) if shutdown is not None else len(recorded.sessions)
+        if shutdown is None:
+            # A `session` record is deleted once done, so `control.status` reads no stop from it.
+            return TickResponse(checked=checked, ended=tuple(ended))
         # A step that only sent its SIGTERM must be saved too, or the next tick sends it again.
         if shutdown != recorded:
             self._stop.save(shutdown)
-        return TickResponse(checked=len(shutdown.sessions), ended=tuple(ended))
+        return TickResponse(checked=checked, ended=tuple(ended))
 
     def _advance(
         self,
@@ -137,7 +143,11 @@ class AdvanceStopUseCase:
             logger.warning("%s: window %s was not closed: %r", entry.agent_id, entry.window_id, error)
 
     def _record_end(self, entry: Session, step: SessionShutdown, now: datetime) -> None:
-        """Append `session.ended` once per launch: its marker in the request id makes a repeat idempotent."""
+        """Append `session.ended` once per launch; an earlier tick's record of it stands.
+
+        Its marker in the request id makes a repeat idempotent, so a step whose end was recorded by a
+        tick that then failed still reaches DONE and the stop can finish.
+        """
         fields = {
             "agent_id": entry.agent_id,
             "session_id": entry.session_id,
@@ -146,19 +156,31 @@ class AdvanceStopUseCase:
             "final_save": step.final_save,
         }
         request_id = f"runner:session:{entry.session_id}:end:{entry.marker}"
-        record = Record.create(RUNNER, "session.ended", request_id, fields, now)
-        self._records.append(f"{agent_dir(entry.agent_id)}/sessions.jsonl", record)
+        path = f"{agent_dir(entry.agent_id)}/sessions.jsonl"
+        if self._records.find_by_request_id(path, request_id) is not None:
+            return
+        try:
+            self._records.append(path, Record.create(RUNNER, "session.ended", request_id, fields, now))
+        except FactoryError as error:
+            if error.error_code is not ErrorCode.REQUEST_ID_REUSED:
+                raise
+            if self._records.find_by_request_id(path, request_id) is None:
+                raise
 
-    def _finish_when_done(self, shutdown: Shutdown, now: datetime) -> Shutdown:
+    def _finish_when_done(self, shutdown: Shutdown, now: datetime) -> Shutdown | None:
         """A stop whose sessions all ended is finished: `control.status` answers `stopped` from here.
 
         A `restart` record is not finished here: its steps stay until `RestartOnSignalUseCase` launched
-        every session again, which then deletes the record.
+        every session again, which then deletes the record. A `session` record is deleted here, once,
+        because it stops nothing else.
         """
         if any(step.phase is not ShutdownPhase.DONE for step in shutdown.sessions):
             return shutdown
         if shutdown.mode is ShutdownMode.RESTART:
             return shutdown
+        if shutdown.mode is ShutdownMode.SESSION:
+            self._stop.clear()
+            return None
         logger.info("every session ended; the Factory is stopped")
         # The base log window would outlive the stop and leave a server behind.
         try:

@@ -34,6 +34,15 @@ SESSION_FIELDS = {
     "story_id": "1-2",
 }
 REQUEST_ID = "runner:session:6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5:start"
+LAB_FIELDS = {
+    "lab_id": "lab-1",
+    "work_unit": "epic-1",
+    "term_set": "teyvat",
+    "lab_name": "Liyue",
+    "dev_name": "Keqing",
+    "validator_name": "Ganyu",
+    "port_base": 4100,
+}
 
 
 def _session_started(request_id=REQUEST_ID, **changes):
@@ -63,6 +72,13 @@ def _repository(factory_root, lock_wait=timedelta(seconds=1), journal=None):
 
 def _lines(path):
     return path.read_text(encoding="utf-8").splitlines()
+
+
+def _write_state(factory_root, path):
+    """A state log on disk, written whole: `log_paths` reads the folder tree, not the records."""
+    file_path = factory_root / path
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    file_path.write_text("{}\n", encoding="utf-8")
 
 
 def test_should_write_one_line_with_envelope_and_fields_when_a_valid_record_is_appended(tmp_path):
@@ -276,6 +292,75 @@ def test_should_read_no_record_when_the_log_was_never_written(tmp_path):
 
     # Assert
     assert found == []
+
+
+def test_should_answer_every_story_state_log_and_no_archive_when_the_run_paths_are_asked(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    _write_state(tmp_path, "runs/1-2/state.jsonl")
+    _write_state(tmp_path, "runs/1-10/state.jsonl")
+    _write_state(tmp_path, "runs/1-2/holdouts.jsonl")
+    _write_state(tmp_path, "archive/runs/2026-11-01/1-2/state.jsonl")
+
+    # Act
+    paths = target.log_paths("runs/*/state.jsonl")
+
+    # Assert
+    assert paths == ("runs/1-10/state.jsonl", "runs/1-2/state.jsonl")
+
+
+def test_should_answer_the_log_its_archive_holds_when_the_live_file_is_gone(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    archived = tmp_path / "archive" / "runs" / "1-2" / "state" / "20261101T090000000000Z.jsonl"
+    archived.parent.mkdir(parents=True)
+    archived.write_text("{}\n", encoding="utf-8")
+
+    # Act
+    paths = target.log_paths("runs/*/state.jsonl")
+
+    # Assert
+    assert paths == ("runs/1-2/state.jsonl",)
+
+
+def test_should_read_the_archived_records_when_the_log_it_names_has_no_live_file(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    record = Record.create("runner", "lab.created", "runner:lab-create:lab-1", LAB_FIELDS, NOW)
+    archived = tmp_path / "archive" / "labs" / "20261101T090000000000Z.jsonl"
+    archived.parent.mkdir(parents=True)
+    archived.write_text(
+        json.dumps(
+            {
+                "id": record.id,
+                "time": record.time,
+                "agent": record.agent,
+                "kind": record.kind,
+                "request_id": record.request_id,
+                **LAB_FIELDS,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    [path] = target.log_paths("labs.jsonl")
+    found = target.records(path)
+
+    # Assert
+    assert (path, [saved.request_id for saved in found]) == ("labs.jsonl", ["runner:lab-create:lab-1"])
+
+
+def test_should_answer_no_path_when_the_factory_folder_was_never_written(tmp_path):
+    # Arrange
+    target = _repository(tmp_path / "missing")
+
+    # Act
+    paths = target.log_paths("runs/*/state.jsonl")
+
+    # Assert
+    assert paths == ()
 
 
 def test_should_keep_a_request_id_when_its_record_was_rolled_to_the_archive(tmp_path):

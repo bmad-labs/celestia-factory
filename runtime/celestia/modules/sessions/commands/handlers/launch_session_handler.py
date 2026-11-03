@@ -97,7 +97,7 @@ class LaunchSessionHandler:
         profile = replace(
             config.profiles[command.role], model=provider.model_for(config.profiles[command.role].model)
         )
-        display_name = config.term_set.display_name(command.agent_id)
+        display_name = command.display_name or config.term_set.display_name(command.agent_id)
         resumed = bool(command.resume_session_id)
         session_id = command.resume_session_id or self._new_session_id()
         self._check_free(session_id, display_name, self._claude.agents(pin))
@@ -208,12 +208,23 @@ class LaunchSessionHandler:
 
     def _check_free(self, session_id: str, display_name: str, agents: list[AgentStatus]) -> None:
         live = [agent for agent in agents if agent.is_live]
-        if self._locks.is_held(session_id) or any(agent.session_id == session_id for agent in live):
+        if self._lock_held(session_id) or any(agent.session_id == session_id for agent in live):
             raise FactoryError(
                 ErrorCode.SESSION_RUNNING, f"A live process already holds session {session_id}"
             )
         if any(agent.name == display_name and agent.session_id != session_id for agent in live):
             raise FactoryError(ErrorCode.NAME_TAKEN, f"Another live session is named {display_name}")
+
+    def _lock_held(self, session_id: str) -> bool:
+        """True when the session id's lock is held; a lock this probe cannot read refuses the launch."""
+        try:
+            return self._locks.is_held(session_id)
+        except OSError as error:
+            raise FactoryError(
+                ErrorCode.SESSION_RUNNING,
+                f"{self._home.session_lock(session_id)}: the lock of session {session_id} cannot be "
+                f"read ({error})",
+            ) from None
 
     def _render_settings(
         self,

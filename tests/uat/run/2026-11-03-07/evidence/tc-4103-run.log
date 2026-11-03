@@ -1,0 +1,61 @@
+===== block at case line 31 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3125
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=65b94cb6a7ab22de6804dc13741f715b34fdd265
+seeded Lab 1
+===== check at case line 60 =====
+cmd: grep -c 'socket_exit=0' "$RUN_DIR/evidence/tc-4103-harness.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 60 =====
+cmd: python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["lab_name"], r["dev_name"], r["validator_name"])' "$RUN_DIR/evidence/tc-4103-seeded-labs.jsonl"
+expected: [Liyue Keqing Ganyu]
+got: [Liyue Keqing Ganyu] rc=0
+RESULT: PASS
+===== block at case line 63 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a03a-b0ac-7537-97a7-640463936ef6", "state": "accepted", "code": "CF407"}}
+{"id":"01a1a03a-b0ac-7537-97a7-640463936ef6","time":"2026-11-03T07:06:03.308Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:lab-create:lab-2","action":"lab-create","lab_id":"lab-2","work_unit":"epic-1","names":{"lab":"liyue","dev":"Kokomi","validator":"Gorou"}}
+{"id":"01a1a03a-b0b0-7412-9a1a-ca1187cbd3ca","time":"2026-11-03T07:06:03.308Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a1a03a-b0ac-7537-97a7-640463936ef6","request_ref":"01a1a03a-b0ac-7537-97a7-640463936ef6","action":"lab-create","code":"CF407","message":"A generated name was used before in this project; generate new names"}
+0
+lab-2-folder-exit=1
+0
+===== check at case line 84 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])' "$RUN_DIR/evidence/tc-4103-create.json"
+expected: [accepted CF407]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])
+                                                           ~^^^^^^^^^
+KeyError: 'state'] rc=1
+RESULT: FAIL
+===== check at case line 85 =====
+cmd: python3 -c 'import json,sys; rs=[json.loads(l) for l in open(sys.argv[1])]; print([r["kind"] for r in rs], [r.get("code") for r in rs])' "$RUN_DIR/evidence/tc-4103-requests.jsonl"
+expected: [['request.submitted', 'request.refused'] ['CF407']]
+got: [['request.submitted', 'request.refused'] [None, 'CF407']] rc=0
+RESULT: FAIL
+===== check at case line 86 =====
+cmd: cat "$RUN_DIR/evidence/tc-4103-lab-2-lines.txt"
+expected: [0]
+got: [0] rc=0
+RESULT: PASS
+===== check at case line 87 =====
+cmd: cat "$RUN_DIR/evidence/tc-4103-folder.txt"
+expected: [lab-2-folder-exit=1]
+got: [lab-2-folder-exit=1] rc=0
+RESULT: PASS
+===== check at case line 88 =====
+cmd: cat "$RUN_DIR/evidence/tc-4103-kokomi-windows.txt"
+expected: [0]
+got: [0] rc=0
+RESULT: PASS
+===== block at case line 91 =====
+home_removed=0
+===== totals =====
+checks=7 passed=5 failed=2 manual=0

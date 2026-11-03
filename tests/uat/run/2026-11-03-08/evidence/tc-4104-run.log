@@ -1,0 +1,62 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=9747
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=9681edc8d341bfaa7e62b3d62b579262374aa48f
+seeded Lab 1 and Story 1-2 claimed in it
+registered lab-1-validator validator Ganyu 10017
+=== CHECK 1 socket
+1
+=== CHECK 2 deployed
+1
+=== CHECK 3 story state
+claimed lab-1
+=== CHECK 4 validator pid alive
+0
+=== CHECK 5 validator registered
+1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a055-b0bd-77db-b90d-a4ea5f308228", "state": "accepted", "code": "CF405"}}
+{"id":"01a1a055-b0bd-77db-b90d-a4ea5f308228","time":"2026-11-03T07:35:32.797Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:lab-destroy:lab-1","action":"lab-destroy","lab_id":"lab-1"}
+{"id":"01a1a055-b0c5-72fe-ba76-29741ae0a6d7","time":"2026-11-03T07:35:32.797Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a1a055-b0bd-77db-b90d-a4ea5f308228","request_ref":"01a1a055-b0bd-77db-b90d-a4ea5f308228","action":"lab-destroy","code":"CF405","message":"The Lab still holds an active or parked Story"}
+0
+stop-file-exit=1
+validator-alive-exit=0
+['lab-1-validator']
+=== CHECK 6 answer state code
+accepted CF405
+=== CHECK 7 request kinds and refusal codes
+['request.submitted', 'request.refused'] ['CF405']
+=== CHECK 8 no lab.destroyed
+0
+=== CHECK 9 no stop order
+stop-file-exit=1
+=== CHECK 10 validator alive
+validator-alive-exit=0
+=== CHECK 11 validator still registered
+['lab-1-validator']
+live-state-exit=1
+/tmp/cfuat-37/home/gate/state/.factory/archive/runs/1-2/state/20261101T090000000000Z.jsonl
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a055-b15d-74d3-a9b8-bff22aa3a068", "state": "accepted", "code": "CF405"}}
+0
+stop-file-exit=1
+validator-alive-exit=0
+=== CHECK 12 live state gone
+live-state-exit=1
+=== CHECK 13 archive copy
+1
+=== CHECK 14 archived answer state code
+accepted CF405
+=== CHECK 15 no lab.destroyed after
+0
+=== CHECK 16 no stop order after
+stop-file-exit=1
+=== CHECK 17 validator alive after
+validator-alive-exit=0
+=== CLEANUP
+tmux_stopped=0
+home_removed=0
+/tmp/cfuat-run/2026-11-03-08/drivers/driver-04.sh: line 141: 10017 Terminated: 15          sleep 900 > /dev/null 2>&1

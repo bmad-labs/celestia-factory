@@ -1,0 +1,136 @@
+===== block at case line 36 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=4003
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=63f9519692458e721c997472c390c53bfdf1e63e
+stand-in written: /tmp/cfuat-37/tools/claude/2.1.308/claude
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a03c-ce52-73ff-bc4c-be3a96722fa4", "state": "accepted", "outcome": "Lab lab-1 opened for epic-1"}}
+4305
+runner-log
+Ganyu
+===== check at case line 71 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["outcome"])' "$RUN_DIR/evidence/tc-4105-create.json"
+expected: [accepted Lab lab-1 opened for epic-1]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["outcome"])
+                                                           ~^^^^^^^^^
+KeyError: 'state'] rc=1
+RESULT: FAIL
+===== check at case line 72 =====
+cmd: grep -c '^Ganyu$' "$RUN_DIR/evidence/tc-4105-windows-before.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 72 =====
+cmd: kill -0 "$(cat "$RUN_DIR/evidence/tc-4105-validator-pid.txt")"; echo $?
+expected: [0]
+got: [0] rc=0
+RESULT: PASS
+===== block at case line 75 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a03c-cf1d-74a2-a354-774c79c9c5c3", "state": "accepted", "outcome": "Lab lab-1 closed"}}
+{"id":"01a1a03c-ce6d-7059-8804-d8c6caefef4a","time":"2026-11-03T07:08:21.970Z","agent":"runner","kind":"lab.created","request_id":"runner:lab-create:lab-1","lab_id":"lab-1","work_unit":"epic-1","term_set":"teyvat","lab_name":"Liyue","dev_name":"Keqing","validator_name":"Ganyu","port_base":4100}
+{"id":"01a1a03c-cf31-725f-8fdc-9774d49dafab","time":"2026-11-03T07:08:22.173Z","agent":"runner","kind":"lab.destroyed","request_id":"runner:lab-destroy:lab-1","lab_id":"lab-1","work_unit":"epic-1"}
+lab-folder-exit=0
+{
+  "stopping": true,
+  "mode": "session",
+  "started_at": "2026-11-03T07:08:22Z",
+  "sessions": [
+    {
+      "agent_id": "lab-1-validator",
+      "phase": "notice",
+      "noticed_at": "2026-11-03T07:08:22Z",
+      "end_reason": "lab-destroyed"
+    }
+  ]
+}
+cp: /tmp/cfuat-37/home/gate/state/.factory/agents/lab-1-validator/sessions.jsonl: No such file or directory
+cat: /tmp/cfuat-run/2026-11-03-07/evidence/tc-4105-validator-sessions.jsonl: No such file or directory
+runner-log
+stop-file-after-exit=1
+===== check at case line 108 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], "|", d["outcome"])' "$RUN_DIR/evidence/tc-4105-destroy.json"
+expected: [accepted | Lab lab-1 closed]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], "|", d["outcome"])
+                                                           ~^^^^^^^^^
+KeyError: 'state'] rc=1
+RESULT: FAIL
+===== check at case line 109 =====
+cmd: python3 -c 'import json,sys; rs=[json.loads(l) for l in open(sys.argv[1])]; print([r["kind"] for r in rs], [r.get("work_unit") for r in rs if r["kind"]=="lab.destroyed"])' "$RUN_DIR/evidence/tc-4105-labs.jsonl"
+expected: [['lab.created', 'lab.destroyed'] ['epic-1']]
+got: [['lab.created', 'lab.destroyed'] ['epic-1']] rc=0
+RESULT: PASS
+===== check at case line 110 =====
+cmd: cat "$RUN_DIR/evidence/tc-4105-folder.txt"
+expected: [lab-folder-exit=0]
+got: [lab-folder-exit=0] rc=0
+RESULT: PASS
+===== check at case line 111 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["mode"], [s["end_reason"] for s in d["sessions"]])' "$RUN_DIR/evidence/tc-4105-stop-notice.json"
+expected: [session ['lab-destroyed']]
+got: [session ['lab-destroyed']] rc=0
+RESULT: PASS
+===== check at case line 112 =====
+cmd: python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1]) if "session.ended" in l][0]; print(r["agent_id"], r["end_reason"], r["final_save"])' "$RUN_DIR/evidence/tc-4105-validator-sessions.jsonl"
+expected: [lab-1-validator lab-destroyed False]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; r=[json.loads(l) for l in open(sys.argv[1]) if "session.ended" in l][0]; print(r["agent_id"], r["end_reason"], r["final_save"])
+                                               ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-03-07/evidence/tc-4105-validator-sessions.jsonl'] rc=1
+RESULT: FAIL
+===== check at case line 113 =====
+cmd: grep -c 'lab-1-validator' "$RUN_DIR/evidence/tc-4105-sessions-after.json"
+expected: [0]
+got: [0] rc=1
+RESULT: PASS
+===== check at case line 114 =====
+cmd: grep -c '^Ganyu$' "$RUN_DIR/evidence/tc-4105-windows-after.txt"
+expected: [0]
+got: [0] rc=1
+RESULT: PASS
+===== check at case line 115 =====
+cmd: cat "$RUN_DIR/evidence/tc-4105-stop-after.txt"
+expected: [stop-file-after-exit=1]
+got: [stop-file-after-exit=1] rc=0
+RESULT: PASS
+===== check at case line 116 =====
+cmd: grep -c '"outside_key": "lab-destroy:lab-1"' "$RUN_DIR/evidence/tc-4105-requests.jsonl"
+expected: [1]
+got: [0] rc=1
+RESULT: FAIL
+===== block at case line 124 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a040-7d7c-75a1-8639-b02ad3e9c60e", "state": "accepted", "code": "CF101"}}
+1
+0
+===== check at case line 139 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])' "$RUN_DIR/evidence/tc-4105-replay.json"
+expected: [accepted CF101]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])
+                                                           ~^^^^^^^^^
+KeyError: 'state'] rc=1
+RESULT: FAIL
+===== check at case line 140 =====
+cmd: cat "$RUN_DIR/evidence/tc-4105-created-after.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 141 =====
+cmd: cat "$RUN_DIR/evidence/tc-4105-sara-windows.txt"
+expected: [0]
+got: [0] rc=0
+RESULT: PASS
+===== block at case line 144 =====
+home_removed=0
+===== totals =====
+checks=15 passed=10 failed=5 manual=0

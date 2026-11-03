@@ -225,6 +225,42 @@ def test_should_leave_every_session_alone_when_a_factory_stop_is_recorded():
     assert (bus.commands, target._records.appended) == ([], [])
 
 
+def test_should_leave_every_session_alone_when_a_lab_destroy_record_is_running():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.SESSION,
+        sessions=(SessionShutdown("lab-1-validator", ShutdownPhase.NOTICE, NOW, end_reason="lab-destroyed"),),
+    )
+    target, bus, _ = _target([_session(runtime_sha="a" * 40)], shutdown=shutdown)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() == shutdown
+    assert (bus.commands, target._records.appended) == ([], [])
+
+
+def test_should_drop_the_lab_destroy_step_when_it_is_done_and_relaunch_nothing():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(SessionShutdown("lab-1-validator", ShutdownPhase.DONE, NOW, end_reason="lab-destroyed"),),
+    )
+    target, bus, _ = _target([], shutdown=shutdown)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    assert bus.commands == []
+
+
 def test_should_launch_the_session_again_and_drop_its_step_when_the_step_is_done():
     # Arrange
     shutdown = Shutdown(

@@ -8,11 +8,14 @@ a path or a link rather than pasted content.
 from collections.abc import Iterable, Sequence
 
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.record_files import channel_file, lab_of
 
 CREATED = "channel.created"
 MEMBER_ADDED = "channel.member-added"
 MESSAGE = "channel.message"
+# D24: the one shared Agent a Lab Channel may carry beside that Lab's own members.
+EXTRA_MEMBER = Role.DELIVERY_MANAGER.value
 # A path or a link; a pasted file body is far longer. The design fixes no number (Story 2.8 deferred item).
 REF_MAX_LENGTH = 2048
 
@@ -53,9 +56,19 @@ def dm_channel(first: str, second: str) -> str:
 
 
 def common_lab(members: Iterable[str]) -> str | None:
-    """The one Lab every member belongs to (`lab-1`), or None when a member is shared or Labs differ."""
-    labs = {lab_of(member) for member in members}
-    return labs.pop() if len(labs) == 1 and None not in labs else None
+    """The one Lab every member belongs to (`lab-1`), or None when the Labs differ.
+
+    D24 lets a Lab Channel carry the Delivery Manager beside two or more of that Lab's Agents, so its
+    shared fixed id does not make the Labs differ there. A direct Channel between the DM and one Lab
+    Agent is a `dm-*` Channel, not a Lab Channel.
+    """
+    agents = tuple(dict.fromkeys(members))
+    labs = {lab_of(agent) for agent in agents if lab_of(agent) is not None}
+    shared = [agent for agent in agents if lab_of(agent) is None]
+    in_lab = len(agents) - len(shared)
+    if len(labs) == 1 and set(shared) == {EXTRA_MEMBER} and in_lab >= 2:
+        return labs.pop()
+    return labs.pop() if len(labs) == 1 and not shared else None
 
 
 def name_problem(name: str, members: Iterable[str]) -> str | None:

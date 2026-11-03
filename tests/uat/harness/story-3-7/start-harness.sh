@@ -14,6 +14,9 @@ pgrep -fl "runner_app.py --home /tmp/cfuat-37" | awk '{print $1}' | xargs -r kil
 sleep 1
 
 if [ "${1:-}" = "fresh" ]; then
+  # A previous case may have died before its cleanup: no window of the old home may survive into this one.
+  TMUX_BIN=$(command -v tmux 2>/dev/null || echo /opt/homebrew/bin/tmux)
+  "$TMUX_BIN" -L celestia kill-server 2>/dev/null || true
   # The stand-in's call log belongs to one scratch home: a fresh home starts with an empty log.
   if [ -s "$UAT_GH_LOG" ]; then
     mv "$UAT_GH_LOG" "$UAT_GH_LOG.$(date -u +%Y%m%dT%H%M%SZ).prev"

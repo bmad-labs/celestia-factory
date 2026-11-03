@@ -1,11 +1,11 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from celestia.modules.control.models.requests.stop_factory_request import StopFactoryRequest
 from celestia.modules.control.usecases.fakes import FakeBus, FakeHealth, FakeRegistry
 from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUseCase
 from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops
 from celestia.shared.domain.entities.fakes import make_session
-from celestia.shared.domain.entities.shutdown import ShutdownPhase
+from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownMode, ShutdownPhase
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
 
@@ -84,3 +84,38 @@ def test_should_record_a_finished_stop_when_no_session_runs():
 
     # Assert
     assert (stops.shutdown.stopping, stops.shutdown.finished_at) == (False, NOW)
+
+
+def test_should_keep_a_destroy_step_in_flight_when_the_factory_stop_joins_it():
+    # Arrange
+    dying = SessionShutdown(
+        "po",
+        ShutdownPhase.TERM,
+        NOW,
+        final_save_at=NOW,
+        term_at=NOW,
+        end_reason="lab-destroyed",
+    )
+    stops = FakeStops(Shutdown(True, NOW, (dying,), mode=ShutdownMode.SESSION))
+    target = _target(registry=FakeRegistry([PO, ARCHITECT]), stops=stops)
+
+    # Act
+    target.execute(StopFactoryRequest())
+
+    # Assert
+    shutdown = stops.shutdown
+    assert shutdown.session("po") == dying
+    assert (shutdown.mode, shutdown.session("architect").phase) == (ShutdownMode.STOP, ShutdownPhase.NOTICE)
+
+
+def test_should_keep_the_earlier_notice_time_when_both_steps_notice_the_same_agent():
+    # Arrange
+    earlier = SessionShutdown("po", ShutdownPhase.NOTICE, NOW - timedelta(minutes=3))
+    stops = FakeStops(Shutdown(True, NOW - timedelta(minutes=3), (earlier,), mode=ShutdownMode.SESSION))
+    target = _target(registry=FakeRegistry([PO]), stops=stops)
+
+    # Act
+    target.execute(StopFactoryRequest())
+
+    # Assert
+    assert stops.shutdown.session("po").noticed_at == earlier.noticed_at

@@ -1,0 +1,12 @@
+worktree /private/tmp/cfuat-37/home/work
+HEAD 826f7c53b19003815a8485feecbac92004d3f695
+branch refs/heads/staging
+
+worktree /private/tmp/cfuat-37/home/work/lab-1/validator
+HEAD 826f7c53b19003815a8485feecbac92004d3f695
+detached
+
+worktree /private/tmp/cfuat-37/home/work/po
+HEAD 826f7c53b19003815a8485feecbac92004d3f695
+branch refs/heads/plan/epic-3
+

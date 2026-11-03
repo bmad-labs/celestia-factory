@@ -47,13 +47,23 @@ class FakeStops:
 
 
 class FakeProcess:
-    """Records each signal and answers `children_of`; `error` is raised instead while it is set."""
+    """Records each signal and answers `children_of`; `error` is raised instead while it is set.
 
-    def __init__(self, children_of=None, error: Exception | None = None):
+    `commands` maps a pid to its command line: a pid outside it reads as gone.
+    """
+
+    def __init__(self, children_of=None, error: Exception | None = None, commands=None):
         self.children_of = children_of or {}
         self.error = error
+        self.commands = dict(commands or {})
         self.terminated = []
         self.killed = []
+
+    def rss_mb(self, pid):
+        return 128 if pid in self.commands else None
+
+    def command_of(self, pid):
+        return self.commands.get(pid)
 
     def terminate(self, pid):
         if self.error is not None:
@@ -183,11 +193,14 @@ class FakeRecords:
     """`JsonlRecordRepository`'s request-id contract: a repeat with the same fields returns the first
     record, and different fields raise `CF104`."""
 
-    def __init__(self):
+    def __init__(self, error: Exception | None = None):
         self.appended = []
         self._first = {}
+        self.error = error
 
     def append(self, path, record):
+        if self.error is not None:
+            raise self.error
         first = self._first.get((path, record.request_id))
         if first is not None:
             if first.same_content(record):
@@ -205,6 +218,9 @@ class FakeRecords:
 
     def records(self, path):
         return [record for saved_path, record in self.appended if saved_path == path]
+
+    def log_paths(self, pattern):
+        return []
 
     def find_by_request_id(self, path, request_id):
         return self._first.get((path, request_id))

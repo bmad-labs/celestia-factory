@@ -11,6 +11,7 @@ from celestia.modules.sessions.usecases.fakes import (
     FakeTmux,
 )
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import (
     SessionShutdown,
     Shutdown,
@@ -346,3 +347,145 @@ def test_should_close_the_tmux_session_when_the_last_step_ends():
 
     # Assert
     assert tmux.ended == 1
+
+
+def test_should_delete_the_session_record_and_keep_the_tmux_session_when_its_one_step_ends():
+    # Arrange
+    tmux, stops = (
+        FakeTmux(),
+        FakeStops(
+            _stop(
+                mode=ShutdownMode.SESSION,
+                phase=ShutdownPhase.TERM,
+                final_save_at=NOW,
+                term_at=NOW,
+                end_reason="lab-destroyed",
+            )
+        ),
+    )
+    records = FakeRecords()
+    target = _target(stops=stops, tmux=tmux, records=records, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    result = target.execute(AdvanceStopRequest())
+
+    # Assert
+    [ended] = [record for _, record in records.appended]
+    assert (ended.fields["end_reason"], stops.cleared) == ("lab-destroyed", 1)
+    assert (tmux.ended, stops.shutdown) == (0, None)
+    assert result.checked == 1
+
+
+def test_should_keep_the_session_record_until_its_step_is_done_when_the_save_is_still_pending():
+    # Arrange
+    stops = FakeStops(_stop(mode=ShutdownMode.SESSION, end_reason="lab-destroyed"))
+    target = _target(stops=stops, clock=Clock(NOW + timedelta(seconds=10)))
+
+    # Act
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert (stops.cleared, stops.shutdown.session("po").phase) == (0, ShutdownPhase.NOTICE)
+
+
+def test_should_signal_every_session_when_the_stop_holds_two_steps():
+    # Arrange
+    architect = make_session("architect", Role.ARCHITECT, "s-arch", 48212, display_name="Zhongli")
+    both = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        sessions=(
+            SessionShutdown("po", ShutdownPhase.NOTICE, NOW, final_save_at=NOW),
+            SessionShutdown("architect", ShutdownPhase.NOTICE, NOW, final_save_at=NOW),
+        ),
+    )
+    process = FakeProcess()
+    target = _target(
+        both, registry=FakeRegistry([PO, architect]), process=process, clock=Clock(NOW + timedelta(seconds=1))
+    )
+
+    # Act
+    result = target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert (process.terminated, result.checked) == ([PID, 48212], 2)
+
+
+def test_should_finish_the_stop_when_a_joined_record_carries_a_done_step_beside_a_live_one():
+    # Arrange
+    steps = (
+        SessionShutdown("lab-1-validator", ShutdownPhase.DONE, NOW, end_reason="lab-destroyed"),
+        SessionShutdown("po", ShutdownPhase.TERM, NOW, final_save_at=NOW, term_at=NOW),
+    )
+    stops = FakeStops(Shutdown(True, NOW, steps))
+    registry, records = FakeRegistry([PO]), FakeRecords()
+    target = _target(
+        stops=stops, registry=registry, records=records, clock=Clock(NOW + timedelta(seconds=11))
+    )
+
+    # Act
+    result = target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert (result.ended, registry.sessions(), stops.shutdown.stopping) == (("po",), [], False)
+
+
+def test_should_finish_the_step_when_another_tick_already_recorded_that_end():
+    # Arrange
+    records = FakeRecords()
+    earlier = Record.create(
+        "runner",
+        "session.ended",
+        f"runner:session:s-po:end:{PO.marker}",
+        {
+            "agent_id": "po",
+            "session_id": "s-po",
+            "end_reason": "crash",
+            "compactions": 0,
+            "final_save": False,
+        },
+        NOW,
+    )
+    records.append("agents/po/sessions.jsonl", earlier)
+    stops = FakeStops(_stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW))
+    target = _target(stops=stops, records=records, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    result = target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert (result.ended, stops.shutdown.stopping) == (("po",), False)
+    assert [record.request_id for _, record in records.appended] == [earlier.request_id]
+
+
+class RacingRecords(FakeRecords):
+    """One write that another tick won: `find` misses, `append` refuses, then the record is there."""
+
+    def __init__(self):
+        super().__init__()
+        self.races = 1
+
+    def find_by_request_id(self, path, request_id):
+        if self.races > 0:
+            return None
+        return super().find_by_request_id(path, request_id)
+
+    def append(self, path, record):
+        if self.races > 0:
+            self.races -= 1
+            self._first[(path, record.request_id)] = record
+            raise FactoryError(ErrorCode.REQUEST_ID_REUSED, f"{path}: another tick wrote this id")
+        return super().append(path, record)
+
+
+def test_should_finish_the_step_when_another_tick_raced_the_end_record():
+    # Arrange
+    records = RacingRecords()
+    stops = FakeStops(_stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW))
+    target = _target(stops=stops, records=records, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    result = target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert (result.ended, stops.shutdown.stopping) == (("po",), False)

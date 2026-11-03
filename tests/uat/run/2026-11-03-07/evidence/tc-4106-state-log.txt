@@ -1,0 +1,111 @@
+===== block at case line 34 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=5804
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=f3854935361f48ac952c6d5dec999199437e392d
+stand-in written: /tmp/cfuat-37/tools/claude/2.1.308/claude
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a042-f862-7243-8e45-e51a772911e5", "state": "accepted", "outcome": "Lab lab-1 opened for epic-1"}}
+{"id":"01a1a042-f866-730e-9230-63dd599efeba","time":"2026-11-03T07:15:05.958Z","agent":"runner","kind":"channel.created","request_id":"runner:channel:lab-1-general","channel":"lab-1-general","owner":"delivery-manager","visibility":"private","members":["lab-1-dev","lab-1-validator","delivery-manager"]}
+shared-folder-exit=1
+worktree /private/tmp/cfuat-37/home/work
+HEAD 826f7c53b19003815a8485feecbac92004d3f695
+branch refs/heads/staging
+
+worktree /private/tmp/cfuat-37/home/work/lab-1/validator
+HEAD 826f7c53b19003815a8485feecbac92004d3f695
+detached
+
+worktree /private/tmp/cfuat-37/home/work/po
+HEAD 826f7c53b19003815a8485feecbac92004d3f695
+branch refs/heads/plan/epic-3
+
+dot-git-file-exit=0
+HEAD
+826f7c53b19003815a8485feecbac92004d3f695
+f3854935361f48ac952c6d5dec999199437e392d
+===== check at case line 79 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["state"])' "$RUN_DIR/evidence/tc-4106-create.json"
+expected: [accepted]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["state"])
+                                                           ~^^^^^^^^^
+KeyError: 'state'] rc=1
+RESULT: FAIL
+===== check at case line 80 =====
+cmd: python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["kind"], r["channel"], r["owner"], r["visibility"])' "$RUN_DIR/evidence/tc-4106-channel.jsonl"
+expected: [channel.created lab-1-general delivery-manager private]
+got: [channel.created lab-1-general delivery-manager private] rc=0
+RESULT: PASS
+===== check at case line 81 =====
+cmd: python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["members"])' "$RUN_DIR/evidence/tc-4106-channel.jsonl"
+expected: [['lab-1-dev', 'lab-1-validator', 'delivery-manager']]
+got: [['lab-1-dev', 'lab-1-validator', 'delivery-manager']] rc=0
+RESULT: PASS
+===== check at case line 82 =====
+cmd: cat "$RUN_DIR/evidence/tc-4106-shared-folder.txt"
+expected: [shared-folder-exit=1]
+got: [shared-folder-exit=1] rc=0
+RESULT: PASS
+===== check at case line 83 =====
+cmd: grep -c '/tmp/cfuat-37/home/work/lab-1/validator' "$RUN_DIR/evidence/tc-4106-worktrees.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 84 =====
+cmd: cat "$RUN_DIR/evidence/tc-4106-dot-git.txt"
+expected: [dot-git-file-exit=0]
+got: [dot-git-file-exit=0] rc=0
+RESULT: PASS
+===== check at case line 85 =====
+cmd: cat "$RUN_DIR/evidence/tc-4106-branch.txt"
+expected: [HEAD]
+got: [HEAD] rc=0
+RESULT: PASS
+===== check at case line 86 =====
+cmd: diff "$RUN_DIR/evidence/tc-4106-worktree-head.txt" "$RUN_DIR/evidence/tc-4106-staging-head.txt"; echo $?
+expected: [0]
+got: [1c1
+< 826f7c53b19003815a8485feecbac92004d3f695
+---
+> f3854935361f48ac952c6d5dec999199437e392d
+1] rc=0
+RESULT: FAIL
+===== totals =====
+checks=8 passed=6 failed=2 manual=0
+===== extra evidence: refs now =====
+--- origin staging/main ---
+f3854935361f48ac952c6d5dec999199437e392d
+f3854935361f48ac952c6d5dec999199437e392d
+--- origin refs ---
+refs/heads/factory/state dbee791bf53aed04a5e0e59e57af50bd3e550c25
+refs/heads/main f3854935361f48ac952c6d5dec999199437e392d
+refs/heads/staging f3854935361f48ac952c6d5dec999199437e392d
+--- work clone refs ---
+refs/heads/plan/epic-3 826f7c53b19003815a8485feecbac92004d3f695
+refs/heads/staging 826f7c53b19003815a8485feecbac92004d3f695
+refs/remotes/origin/HEAD 826f7c53b19003815a8485feecbac92004d3f695
+refs/remotes/origin/main f3854935361f48ac952c6d5dec999199437e392d
+refs/remotes/origin/staging 826f7c53b19003815a8485feecbac92004d3f695
+--- work clone remote heads ---
+f3854935361f48ac952c6d5dec999199437e392d	HEAD
+dbee791bf53aed04a5e0e59e57af50bd3e550c25	refs/heads/factory/state
+f3854935361f48ac952c6d5dec999199437e392d	refs/heads/main
+f3854935361f48ac952c6d5dec999199437e392d	refs/heads/staging
+--- origin log staging ---
+dbee791 state: 2026-11-03T07:15:05.134327+00:00
+f385493 the installed Factory
+3ed6ad0 factory state
+826f7c5 the first commit
+--- gate merge worktree HEAD ---
+f3854935361f48ac952c6d5dec999199437e392d
+--- validator worktree HEAD ---
+826f7c53b19003815a8485feecbac92004d3f695
+--- registry entry ---
+6093
+===== end extra evidence =====
