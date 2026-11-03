@@ -302,6 +302,91 @@ def test_should_keep_the_worktree_of_a_lab_agent_when_its_role_is_dev():
 
 
 @pytest.mark.parametrize(
+    ("worktree", "path"),
+    [
+        (
+            "/Users/u/.celestia/acme-shop/work/lab-1/story-4-4",
+            ".ai-aftifacts/implementation-artifacts/spec-4-4-the-dev-agent-builds.md",
+        ),
+        (
+            "/Users/u/.celestia/acme-shop/work/lab-1/story-password-reset.1",
+            ".ai-aftifacts/specs/spec-password-reset/stories/1-reset-by-email-link.md",
+        ),
+        ("/Users/u/.celestia/acme-shop/work/lab-1/story-4-4", "src/auth/lock.py"),
+    ],
+)
+def test_should_allow_the_write_when_a_lab_dev_writes_its_own_storys_spec(worktree, path):
+    # Arrange
+    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev"}
+    runner = FakeRunner()
+    target = _use_case(runner)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(
+            _input("Write", {"file_path": f"{worktree}/{path}"}, worktree), environment
+        )
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+@pytest.mark.parametrize(
+    ("worktree", "role", "path"),
+    [
+        (
+            "/Users/u/.celestia/acme-shop/work/lab-1/story-4-4",
+            "dev",
+            ".ai-aftifacts/implementation-artifacts/epic-4-context.md",
+        ),
+        (
+            "/Users/u/.celestia/acme-shop/work/lab-1/story-4-4",
+            "dev",
+            ".ai-aftifacts/implementation-artifacts/factory-plan.yaml",
+        ),
+        (
+            "/Users/u/.celestia/acme-shop/work/lab-1/story-4-4",
+            "dev",
+            ".ai-aftifacts/implementation-artifacts/spec-4-3-claim-the-next-ready-story.md",
+        ),
+        (
+            "/Users/u/.celestia/acme-shop/work/lab-1/validator",
+            "validator",
+            ".ai-aftifacts/implementation-artifacts/spec-4-4-the-dev-agent-builds.md",
+        ),
+        (
+            "/Users/u/.celestia/acme-shop/work/lab-1/story-4-4",
+            "dev",
+            ".ai-aftifacts/planning-artifacts/epics.md",
+        ),
+    ],
+)
+def test_should_deny_the_write_and_report_it_when_a_lab_role_writes_another_storys_file(worktree, role, path):
+    # Arrange
+    environment = {"FACTORY_AGENT_ID": f"lab-1-{role}", "FACTORY_ROLE": role}
+    runner = FakeRunner()
+    target = _use_case(runner)
+    written = f"{worktree}/{path}"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": written}, worktree), environment)
+    )
+
+    # Assert
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF202 {ErrorCode.PROTECTED_PATH.message}",
+        }
+    }
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["target"]) == ("hook.alert", "protected-path", written)
+
+
+@pytest.mark.parametrize(
     ("branch", "expected"),
     [
         ("setup/ci-workflow", None),

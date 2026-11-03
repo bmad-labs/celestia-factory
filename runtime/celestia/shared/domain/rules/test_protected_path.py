@@ -4,11 +4,15 @@ import pytest
 
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.protected_path import may_write
+from celestia.shared.domain.rules.story_spec import spec_folder, spec_pattern
+from celestia.shared.domain.rules.story_worktree import story_branch, story_worktree
 
 WORKTREE = Path("/Users/u/.celestia/acme-shop/work/review-lead")
 PRIORITIES = "docs/priorities.md"
 WIKI = "docs/wiki/"
 IN_WORKTREE = WORKTREE / "epics.md"
+LAB = WORKTREE.parent / "lab-1" / "story-4-4"
+QUICK_LAB = WORKTREE.parent / "lab-1" / "story-password-reset.1"
 
 
 @pytest.mark.parametrize(
@@ -380,11 +384,185 @@ def test_should_allow_a_prd_when_the_branch_is_a_plan_branch():
 
 def test_should_allow_a_story_its_own_spec_when_the_branch_is_a_story_branch():
     # Arrange
-    worktree = WORKTREE
+    worktree = WORKTREE.parent / "lab-1" / "story-1-1"
     path = worktree / ".ai-aftifacts/implementation-artifacts/spec-1-1-login.md"
 
     # Act
     result = may_write(Role.DEV, worktree, path, PRIORITIES, WIKI, "story/1-1-login")
+
+    # Assert
+    assert result is True
+
+
+LAB_TICKET_TREE_PATHS = (
+    "epics.md",
+    ".ai-aftifacts/planning-artifacts/epics.md",
+    ".ai-aftifacts/implementation-artifacts/epic-4-context.md",
+    ".ai-aftifacts/implementation-artifacts/factory-plan.yaml",
+    ".ai-aftifacts/implementation-artifacts/sprint-status.yaml",
+    ".ai-aftifacts/implementation-artifacts/spec-4-3-claim-the-next-ready-story.md",
+    ".ai-aftifacts/implementation-artifacts/spec-4-40-other.md",
+    ".ai-aftifacts/specs/spec-cart/SPEC.md",
+    ".ai-aftifacts/specs/spec-password-reset/stories/2-another-story.md",
+)
+
+
+@pytest.mark.parametrize("role", [Role.DEV, Role.VALIDATOR])
+@pytest.mark.parametrize(
+    ("worktree", "path"),
+    [
+        (LAB, ".ai-aftifacts/implementation-artifacts/spec-4-4-the-dev-agent-builds.md"),
+        (LAB, ".ai-aftifacts/implementation-artifacts/spec-4-4-other-slug.md"),
+        (LAB, "src/auth/lock.py"),
+        (QUICK_LAB, ".ai-aftifacts/specs/spec-password-reset/stories/1-reset-by-email-link.md"),
+    ],
+)
+def test_should_allow_a_lab_roles_own_paths_when_the_worktree_names_the_story(role, worktree, path):
+    # Arrange
+    given = (worktree, worktree / path)
+
+    # Act
+    result = may_write(role, given[0], given[1], PRIORITIES, WIKI, "story/4-4-build")
+
+    # Assert
+    assert result is True
+
+
+@pytest.mark.parametrize("role", [Role.DEV, Role.VALIDATOR])
+@pytest.mark.parametrize("path", LAB_TICKET_TREE_PATHS)
+def test_should_refuse_a_ticket_tree_path_when_a_lab_role_writes_another_storys_file(role, path):
+    # Arrange
+    worktree = LAB
+
+    # Act
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, "story/4-4-build")
+
+    # Assert
+    assert result is False
+
+
+@pytest.mark.parametrize("role", [Role.DEV, Role.VALIDATOR])
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".ai-aftifacts/implementation-artifacts/spec-4-4-the-dev-agent-builds.md",
+        ".ai-aftifacts/implementation-artifacts/factory-plan.yaml",
+    ],
+)
+def test_should_refuse_every_ticket_tree_path_when_the_worktree_names_no_story(role, path):
+    # Arrange
+    worktree = WORKTREE
+
+    # Act
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, "story/4-4-build")
+
+    # Assert
+    assert result is False
+
+
+@pytest.mark.parametrize("role", [Role.DEV, Role.VALIDATOR])
+@pytest.mark.parametrize(
+    ("worktree", "path", "expected"),
+    [
+        (QUICK_LAB, ".ai-aftifacts/specs/spec-password-reset/stories/1-reset-by-email-link.md", True),
+        (QUICK_LAB, ".ai-aftifacts/specs/spec-cart/stories/1-other.md", False),
+        (QUICK_LAB, ".ai-aftifacts/specs/spec-cart/stories/SPEC.md", False),
+        (LAB, ".ai-aftifacts/specs/spec-cart/stories/4-other.md", False),
+    ],
+)
+def test_should_own_only_the_quick_spec_of_its_unit_when_a_lab_role_writes_one(
+    role, worktree, path, expected
+):
+    # Arrange
+    story_id = "password-reset.1" if worktree == QUICK_LAB else "4-4"
+
+    # Act
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, story_branch(story_id, "build"))
+
+    # Assert
+    assert result is expected
+
+
+@pytest.mark.parametrize(
+    ("lab_id", "story_id", "flow", "unit_id"),
+    [
+        ("lab-1", "4-4", "project", "epic-4"),
+        ("lab-1", "add-login.1", "quick", "spec-add-login"),
+    ],
+)
+def test_should_allow_the_spec_when_the_worktree_and_the_spec_name_come_from_their_rules(
+    lab_id, story_id, flow, unit_id
+):
+    # Arrange
+    worktree = story_worktree(WORKTREE.parent, lab_id, story_id)
+    name = spec_pattern(flow, story_id).replace("*", "a-slug")
+    path = worktree / spec_folder(flow, unit_id) / name
+
+    # Act
+    result = may_write(Role.DEV, worktree, path, PRIORITIES, WIKI, story_branch(story_id, "a-slug"))
+
+    # Assert
+    assert result is True
+
+
+def test_should_allow_its_own_spec_when_the_worktree_is_an_alias_of_the_story_folder(tmp_path):
+    # Arrange
+    story = tmp_path / "work" / "lab-1" / "story-4-4"
+    story.mkdir(parents=True)
+    alias = tmp_path / "work" / "current"
+    alias.symlink_to(story, target_is_directory=True)
+    spec = alias / ".ai-aftifacts" / "implementation-artifacts" / "spec-4-4-a-build.md"
+
+    # Act
+    result = may_write(Role.DEV, alias, spec, PRIORITIES, WIKI, story_branch("4-4", "a-build"))
+
+    # Assert
+    assert result is True
+
+
+def test_should_refuse_another_storys_spec_when_the_worktree_is_an_alias(tmp_path):
+    # Arrange
+    story = tmp_path / "work" / "lab-1" / "story-4-4"
+    story.mkdir(parents=True)
+    alias = tmp_path / "work" / "current"
+    alias.symlink_to(story, target_is_directory=True)
+    spec = alias / ".ai-aftifacts" / "implementation-artifacts" / "spec-4-3-a-build.md"
+
+    # Act
+    result = may_write(Role.DEV, alias, spec, PRIORITIES, WIKI, story_branch("4-4", "a-build"))
+
+    # Assert
+    assert result is False
+
+
+def test_should_refuse_a_ticket_tree_file_when_a_symlink_in_the_worktree_reaches_it(tmp_path):
+    # Arrange
+    worktree = tmp_path / "work" / "lab-1" / "story-4-4"
+    worktree.mkdir(parents=True)
+    ticket_tree = tmp_path / ".ai-aftifacts" / "implementation-artifacts"
+    ticket_tree.mkdir(parents=True)
+    (ticket_tree / "epic-4-context.md").write_text("# Epic 4 Context: x\n", encoding="utf-8")
+    link = worktree / "notes.md"
+    link.symlink_to(ticket_tree / "epic-4-context.md")
+
+    # Act
+    result = may_write(Role.DEV, worktree, link, PRIORITIES, WIKI, "story/4-4-build")
+
+    # Assert
+    assert result is False
+
+
+def test_should_allow_a_source_file_when_the_symlink_stays_inside_the_worktree(tmp_path):
+    # Arrange
+    worktree = tmp_path / "work" / "lab-1" / "story-4-4"
+    (worktree / "src").mkdir(parents=True)
+    real = worktree / "src" / "lock.py"
+    real.write_text("LOCK = True\n", encoding="utf-8")
+    link = worktree / "lock.py"
+    link.symlink_to(real)
+
+    # Act
+    result = may_write(Role.DEV, worktree, link, PRIORITIES, WIKI, "story/4-4-build")
 
     # Assert
     assert result is True

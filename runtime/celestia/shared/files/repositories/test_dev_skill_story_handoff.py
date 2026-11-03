@@ -1,0 +1,73 @@
+"""Story 4.4: the note before code, the trailers on every build commit, and the Story Handover Note.
+
+`epics.md:1304-1305` and NFR-6: the Dev Agent writes what it understood and what it will build in the
+Story before it codes, commits with the Factory trailers, and leaves a Story Handover Note at the end of
+the session. The text is the deliverable, so these tests read `skills/factory-dev/SKILL.md`.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from celestia.shared.files.repositories.po_skill_section import section
+
+DEV_SKILL = Path(__file__).resolve().parents[5] / "skills" / "factory-dev" / "SKILL.md"
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "`## Implementation Notes`",
+        "your understanding",
+        "your build plan",
+        "Before you change any code",
+        "Commit that text on its own first",
+    ],
+)
+def test_should_ask_for_the_understanding_and_the_plan_before_code_when_the_dev_reads_the_section(wording):
+    # Arrange
+    before = section("## Before you code", DEV_SKILL)
+
+    # Act
+    missing = wording not in before
+
+    # Assert
+    assert missing is False
+
+
+def test_should_end_the_before_code_section_at_the_build_auto_run_when_the_dev_reads_it():
+    # Arrange
+    before = section("## Before you code", DEV_SKILL).strip()
+
+    # Act
+    ends = before.endswith("Then run `bmad-build-auto` for the build.")
+
+    # Assert
+    assert ends is True
+
+
+@pytest.mark.parametrize(
+    "wording",
+    ["Factory-Agent:", "Factory-Role: dev", "`bmad-build-auto`", "`in-review` included"],
+)
+def test_should_name_both_trailers_for_every_build_commit_when_the_dev_reads_the_trailer_section(wording):
+    # Arrange
+    trailers = section("## Commit trailers", DEV_SKILL)
+
+    # Act
+    missing = wording not in trailers
+
+    # Assert
+    assert missing is False
+
+
+def test_should_ask_for_a_story_note_when_a_session_ends():
+    # Arrange
+    handover = section("## Handover", DEV_SKILL)
+    expected = ("Every Story session ends with a Story Handover Note", "`--scope story`")
+
+    # Act
+    missing = [line for line in expected if line not in handover]
+
+    # Assert
+    assert missing == []

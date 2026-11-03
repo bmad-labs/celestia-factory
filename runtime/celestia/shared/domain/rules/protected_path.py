@@ -4,12 +4,24 @@ The Role picks the AD-23 row; the worktree's branch narrows it: `setup/*` adds t
 `blueprint/*` allows the Blueprint Change row's globs and nothing else, and every other branch,
 including none, keeps the Role's own row. Ticket Tree files are not Protected, so the `blueprint/*`
 rule answers before the Protected check.
+
+A Lab Role -- `Role.DEV` or `Role.VALIDATOR` -- writes no Ticket Tree file but its own Story's spec,
+`epic-*-context.md` included (AD-9, R56). The Story id comes from the `story-<id>` folder of the
+worktree, and a path with no such folder keeps no Story of its own, so every Ticket Tree path is
+refused (fail closed).
 """
 
 import posixpath
 from pathlib import Path, PurePosixPath
 
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.story_spec import (
+    PROJECT_FLOW,
+    QUICK_FLOW,
+    spec_folder,
+    spec_pattern,
+)
+from celestia.shared.domain.rules.story_worktree import story_id_of
 
 BLUEPRINT = ".ai-aftifacts/planning-artifacts"
 IMPLEMENTATION = ".ai-aftifacts/implementation-artifacts"
@@ -87,6 +99,10 @@ BLUEPRINT_WRITABLE: dict[Role, tuple[str, ...]] = {
     Role.ARCHITECT: ARCHITECT_BLUEPRINT,
 }
 
+# AD-9: the two Roles that run in a Lab. They hold no AD-23 Ticket Tree row, so the guard reads their own
+# Story spec instead; the PO and the Delivery Manager keep theirs.
+LAB_ROLES = (Role.DEV, Role.VALIDATOR)
+
 
 def may_write(
     role: Role,
@@ -102,7 +118,8 @@ def may_write(
     `""` for a key the config leaves empty); both are refused to every Role. A path outside `worktree`
     is refused: a session writes only its own worktree. `branch` is the worktree's branch; an unknown
     or empty branch keeps the Role's row, which is the fail-closed answer, and a `blueprint/*` branch
-    allows the Role's Blueprint globs and nothing else.
+    allows the Role's Blueprint globs and nothing else. A Lab Role reaches no Ticket Tree file but the spec
+    of the Story its worktree folder names, and no folder means none.
     """
     relative = _relative(worktree, path)
     if relative is None or _matches(relative, GUARD_FILES):
@@ -114,8 +131,33 @@ def may_write(
     if branch.casefold().startswith(BLUEPRINT_BRANCH):
         return _matches(relative, BLUEPRINT_WRITABLE.get(role, ()))
     if not _matches(relative, PROTECTED):
+        # A Lab run writes no Ticket Tree file but its own Story spec (AD-9, R56); the runner's merge
+        # check still refuses a second spec for the same Story (AD-6).
+        if role in LAB_ROLES and _matches(relative, TICKET_TREE):
+            # An aliased worktree path (`work/current -> lab-1/story-4-4`) names no `story-<id>`
+            # folder as written, so the id comes from the folder it resolves to.
+            return _own_spec(relative, story_id_of(worktree.resolve(strict=False)))
         return True
     return _matches(relative, _row(role, branch))
+
+
+def _own_spec(relative: PurePosixPath, story_id: str) -> bool:
+    """True when `relative` is the spec of `story_id`, in the layout `story_spec` names for its flow.
+
+    A quick-flow Story id is `<spec-slug>.<id>`, so its unit folder is `spec-<spec-slug>` and its file
+    starts `<id>-`: both halves come from `story_spec`, so neither rule can drift from the other.
+    """
+    if not story_id:
+        return False
+    own = story_id.casefold()
+    # Only a quick-flow Story id holds the dot that separates its unit from its number (AD-6).
+    layouts = [(PROJECT_FLOW, own)]
+    if "." in own:
+        layouts.append((QUICK_FLOW, f"spec-{own.split('.', 1)[0]}"))
+    return any(
+        relative.full_match((spec_folder(flow, unit_id) / spec_pattern(flow, own)).as_posix())
+        for flow, unit_id in layouts
+    )
 
 
 def _row(role: Role, branch: str) -> tuple[str, ...]:
@@ -127,7 +169,18 @@ def _row(role: Role, branch: str) -> tuple[str, ...]:
 
 
 def _relative(worktree: Path, path: Path) -> PurePosixPath | None:
-    """`path` below `worktree`, case-folded; None when it is outside."""
+    """`path` below `worktree`, case-folded; None when it is outside, as written or once resolved.
+
+    A symlink the worktree holds must not reach a file the Role may not write, so the resolved target
+    answers, and the path as written stays a second guard.
+    """
+    written = _below(worktree, path)
+    resolved = _below(worktree.resolve(strict=False), (worktree / path).resolve(strict=False))
+    return resolved if written is not None and resolved is not None else None
+
+
+def _below(worktree: Path, path: Path) -> PurePosixPath | None:
+    """`path` below `worktree` as text, case-folded; None when it is outside."""
     root = PurePosixPath(posixpath.normpath(str(worktree)))
     candidate = PurePosixPath(posixpath.normpath(str(root / str(path))))
     try:
