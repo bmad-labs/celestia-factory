@@ -15,6 +15,16 @@ PARAMS = {
 RECORD = "0199a6f0-0400-7000-8000-000000000400"
 
 
+class StubReconcile:
+    """The loop entry as the controller sees it: one call, and the stories it dispatched."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def execute(self):
+        self.calls += 1
+
+
 class StubRequest:
     """The use case as the controller sees it: one call in, the presenter it was built with out."""
 
@@ -30,7 +40,7 @@ class StubRequest:
 def test_should_answer_the_request_record_and_the_outcome_when_the_method_runs():
     # Arrange
     use_case = StubRequest()
-    target = DeliveryController(use_case)
+    target = DeliveryController(use_case, StubReconcile())
 
     # Act
     response = target.agent_request(DM, PARAMS)
@@ -48,7 +58,7 @@ def test_should_answer_the_request_record_and_the_outcome_when_the_method_runs()
 def test_should_answer_the_refusal_code_when_the_runner_refused_the_action():
     # Arrange
     use_case = StubRequest(RequestPresenter(RECORD, "accepted", code="CF401"))
-    target = DeliveryController(use_case)
+    target = DeliveryController(use_case, StubReconcile())
 
     # Act
     response = target.agent_request(DM, PARAMS)
@@ -75,7 +85,7 @@ def test_should_answer_the_request_record_when_the_dm_sets_a_story_column():
     use_case = StubRequest(
         RequestPresenter(RECORD, "accepted", outcome="Story 1-2 is In review on the board")
     )
-    target = DeliveryController(use_case)
+    target = DeliveryController(use_case, StubReconcile())
 
     # Act
     response = target.agent_board_status(DM, BOARD_PARAMS)
@@ -95,3 +105,15 @@ def test_should_answer_the_request_record_when_the_dm_sets_a_story_column():
         "board-status",
         "In review",
     )
+
+
+def test_should_run_the_reconcile_when_the_loop_entry_fires():
+    # Arrange
+    reconcile = StubReconcile()
+    target = DeliveryController(StubRequest(), reconcile)
+
+    # Act
+    target.loop()
+
+    # Assert
+    assert reconcile.calls == 1

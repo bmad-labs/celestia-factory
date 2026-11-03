@@ -1,0 +1,2 @@
+2026-11-03 13:28:39,010 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-03 13:29:39,317 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 5c6a21b055b50b06bd5b354b8354b7057d611e09 at /tmp/cfuat-37/home/runtime/5c6a21b055b50b06bd5b354b8354b7057d611e09

@@ -1,0 +1,4 @@
+/tmp/cfuat-37/home/work/.trash
+/tmp/cfuat-37/home/work/.trash/20261103T132832Z
+/tmp/cfuat-37/home/work/.trash/20261103T132832Z/story-4-2
+/tmp/cfuat-37/home/work/.trash/20261103T132832Z/story-4-2/.ai-aftifacts

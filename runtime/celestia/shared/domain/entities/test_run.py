@@ -152,6 +152,53 @@ def test_should_read_the_last_state_the_lab_and_both_counters_when_the_log_is_re
     assert run.cycles() == (1, 0)
 
 
+def test_should_read_the_claim_sha_when_the_log_records_one():
+    # Arrange
+    records = [
+        _state_record("r1", {"from": None, "to": "claimed", "lab_id": LAB, "sha": "9f2c1b7e"}),
+        _state_record("r2", {"from": "claimed", "to": "building"}),
+    ]
+
+    # Act
+    run = Run.from_records(records)
+
+    # Assert
+    assert (run.state, run.sha) == (RunState.BUILDING, "9f2c1b7e")
+
+
+@pytest.mark.parametrize(
+    ("fields", "sha"),
+    [
+        ({"from": None, "to": "claimed", "lab_id": LAB}, None),
+        ({"from": None, "to": "claimed", "lab_id": LAB, "sha": ""}, None),
+        ({"from": None, "to": "claimed", "lab_id": LAB, "sha": 5}, None),
+    ],
+)
+def test_should_answer_no_sha_when_the_move_records_none(fields, sha):
+    # Arrange
+    records = [_state_record("r1", fields)]
+
+    # Act
+    run = Run.from_records(records)
+
+    # Assert
+    assert run.sha == sha
+
+
+def test_should_take_the_last_sha_when_a_later_move_records_one():
+    # Arrange
+    records = [
+        _state_record("r1", {"from": None, "to": "claimed", "lab_id": LAB, "sha": "9f2c1b7e"}),
+        _state_record("r2", {"from": "building", "to": "validating", "sha": "3f9a1c2b"}),
+    ]
+
+    # Act
+    run = Run.from_records(records)
+
+    # Assert
+    assert run.sha == "3f9a1c2b"
+
+
 def test_should_keep_the_lab_when_a_later_move_names_another_one():
     # Arrange
     records = [

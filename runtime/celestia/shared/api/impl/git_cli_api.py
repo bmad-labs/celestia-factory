@@ -81,6 +81,12 @@ class GitCliApi:
         completed = self._call(path, ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"])
         return completed.stdout.strip() if completed.returncode == 0 else None
 
+    def current_branch(self, worktree: Path) -> str | None:
+        """The branch name `HEAD` is on; `HEAD` itself means a detached worktree, which has no branch."""
+        completed = self._call(worktree, ["rev-parse", "--abbrev-ref", "HEAD"])
+        found = completed.stdout.strip()
+        return found if completed.returncode == 0 and found and found != "HEAD" else None
+
     def tree_sha(self, path: Path, spec: str) -> str | None:
         completed = self._call(path, ["rev-parse", "--verify", "--quiet", spec])
         return completed.stdout.strip() if completed.returncode == 0 else None
@@ -95,6 +101,15 @@ class GitCliApi:
 
     def worktree_prune(self, path: Path) -> None:
         self._local(path, ["worktree", "prune"])
+
+    def worktree_move(self, path: Path, worktree: Path, target: Path) -> None:
+        self._local(path, ["worktree", "move", str(worktree), str(target)])
+
+    def branch_create(self, path: Path, branch: str, start: str) -> None:
+        self._local(path, ["branch", branch, start])
+
+    def worktree_detach(self, worktree: Path) -> None:
+        self._local(worktree, ["checkout", "--quiet", "--detach"])
 
     def exclude(self, path: Path, pattern: str) -> None:
         exclude_file = path / ".git/info/exclude"

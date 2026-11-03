@@ -51,8 +51,8 @@ def test_should_write_the_agent_file_with_mode_0600_and_return_its_path_when_set
     assert stat.S_IMODE(result.stat().st_mode) == 0o600
 
 
-@pytest.mark.parametrize("role", [Role.VALIDATOR])
-def test_should_find_the_validator_template_when_the_runtime_templates_are_read(role):
+@pytest.mark.parametrize("role", [Role.VALIDATOR, Role.DEV])
+def test_should_find_the_lab_role_template_when_the_runtime_templates_are_read(role):
     # Arrange
     templates = Path(__file__).resolve().parents[4] / "settings"
     target = FileSettingsRepository(templates, templates)

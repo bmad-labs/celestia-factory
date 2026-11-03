@@ -1,0 +1,24 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=9005
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=cb2dab84dd17294f04d12b26a01ec443d58f6725
+status: 'done'
+CHECK 1.1 rc=0 got=[3] want=[3]
+CHECK 1.2 rc=0 got=[1] want=[1]
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a1a7-8018-7150-97ad-1e6745a197e1", "from": null, "to": "claimed"}}
+worktree-exit=1
+no server running on /private/tmp/tmux-501/celestia
+story-entries 0
+['delivery-manager']
+CHECK 2.3 rc=0 got=[ok claimed] want=[ok claimed]
+CHECK 2.4 rc=0 got=[1] want=[1]
+CHECK 2.5 rc=1 got=[0] want=[0]
+CHECK 2.6 rc=1 got=[0] want=[0]
+CHECK 2.7 rc=0 got=[1] want=[1]
+tmux_stopped=0
+home_removed=0
