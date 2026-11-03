@@ -27,10 +27,7 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-12-wake-an-agent-when-work-waits.md`
   summary: `last_client_activity` counts every tmux client's key press, so a programmatic control client would also hold the `send-keys` gate for 5 minutes.
   evidence: low. `tmux.md` names `#{client_control_mode}` in the format but the User's iTerm2 view itself attaches with `-CC`; filtering by mode would ignore the typing the gate protects. Sprint change proposal §4.4 records the rule.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-14-pause-resume-hold-and-stop.md`
-  summary: The pause gate `CF410` has no reader: the claim path that must refuse a new Story while paused is Story 4.2's `can_claim`.
-  evidence: accepted. Story 1.14 writes and clears `paused` in `control.json` and answers `CF410` from `ErrorCode.PAUSED`, but no use case claims a Story yet (`epics.md` Story 4.2 owns claims). Story 4.2 reads `ControlState.paused` from the same `JsonSnapshotRepository` in `can_claim`; its test must pin pause → `CF410`, resume → allowed.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-14-pause-resume-hold-and-stop.md`
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-12-wake-an-agent-when-work-waits.md`
   summary: Wake step 4 (stop the session at a safe point and resume it with the doorbell as its first prompt) is still not built.
   evidence: medium. `epics.md` Story 1.12 says "resume moves to Story 1.14", and `05-claude-code-integration/wake.md` gives the 10-minute assumption to this Story, but Story 1.14's own acceptance criteria do not ask for it and the runner's stop sequence is a different state machine (it ends sessions for good, while a wake resume keeps them). `wake_agent_handler.py` still stops after the gated `send-keys` and logs an unproven wake.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
@@ -45,9 +42,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
   summary: A rate-limit pause with no known `resets_at` ends only when a fresh reading shows both plan windows below 90 %, or when the User resumes.
   evidence: low. The hook's `resets_at` is a `[ASSUMPTION]` (DQ-3) and a plan that never reported `rate_limits` has no window either, so no rule in the design names the end of that wait; inventing a duration is worse than waiting for the User.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-15-cost-meter-and-budget-guard.md`
-  summary: The claim guard `CF408`/`CF409` has no caller until Story 4.2 builds the claim path.
-  evidence: accepted. `shared/domain/rules/budget_guard.py` answers the refusing code in the design's order (`CF410`, `CF408`, `CF409`) from `budget.json` and `control.json`, and `budget.json` records the guard, but no use case claims a Story yet (`epics.md` Story 4.2 owns `can_claim`). Story 4.2 must call `claim_refusal(budget, paused)` and map its string to `ErrorCode`; its tests should pin 90 % → `CF408`, a window at 90 % → `CF409`, 100 % → `CF408`, and paused before both.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-16-status-in-plain-words.md`
   summary: The status summary groups working and idle Agents as counts and names only a blocked Agent.
   evidence: low. "Each Agent's state" reads per Agent, but five shared Agents with the `enterprise` Term Set need 127 characters for one per-Agent line, and Lab members add two more, so three short lines hold every fact only as counts. `--json` carries one `agents` entry per Agent with its own status and hold flag.
@@ -119,3 +113,39 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/epic-4-context.md`
   summary: Closed, Gap G15 — `touches` may be empty. The design now requires at least one glob, so this register holds no open item for it; the `touches_overlap` rule and its claim caller are Story 4.2's.
   evidence: closed before Epic 4: `factory-plan.schema.json:85-91` has `"minItems": 1`, and `shared-domain.md:50` says a docs-only Story names the document it writes, never an empty list.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: A claim writes no `DispatchStoryCommand`: no worktree and no Dev Agent session follow `claimed`.
+  evidence: medium. Story 4.3 owns the dispatch (`epics.md:1273-1275`, `modules.md:156`); `SetRunStateUseCase` appends the one `run.state-changed` and sends nothing. Closes at Story 4.3.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: A run-state move records no cost: `RecordRunCostCommand` (`modules.md:283`) has no class, handler or record kind.
+  evidence: low. `metering` holds use cases only, and Epic 7 reads cost per Story (`epics.md:1795`). The move writes its record and nothing else; the closing Story adds the cost record.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: `to: reviewing` answers `CF611` until Epic 5, because its `CF304` guard is unbuilt.
+  evidence: medium. `agent.run.set.md:51`; the CI half is Story 5.1 and the App Validator half Story 4.7 (`error-codes.md:39`). The canon move is checked first, then the build refuses.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: A claim's `sha` is the gate's `origin/staging` at claim time, not the commit the worktree starts from.
+  evidence: medium. `run.state-changed.md:31` and Gap G22; the worktree is Story 4.3's (`epics.md:1275`), which must branch from the recorded `sha`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: `agent.run.set`'s published error table lists the `CF413` checks last, not in the criterion's order.
+  evidence: low, and a design finding. `03-ingress-api/rpc/agent.run.set.md:44-58` contradicts `epics.md:1256`; the code follows the criterion. A `bmad-correct-course` clause must reorder that table.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: `agent.run.set`'s published error table lacks the codes a real fault answers: `CF610` (the plan is invalid) and `CF604` (the gate clone has no `origin/staging`).
+  evidence: medium for the design canon. `03-ingress-api/rpc/agent.run.set.md:44-58` lists neither, and `shared/files/repositories/yaml_plan_repository.py:69-107` answers `CF610` while `set_run_state_usecase.py:_staging_sha` answers `CF604`. The code fails closed, so no plan is read when it cannot be parsed. Blocker: the design package; a `bmad-correct-course` clause must add both rows.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: A claim reads the plan from `gate/merge`, which only the board-sync and the `main`→`staging` timers refresh, so a fresh gate with no `merge/` worktree answers `CF411` until the first sync.
+  evidence: medium, and a design choice. `SyncBoardHandler` resets `gate/merge` on its own loop and the claim only reads it; a refresh before the plan read would add a fetch and a worktree reset to every claim. Blocker: the timer path; that refresh is the owner's decision, not this Story's.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: Nothing creates the Status options on a new Project board, so `celestia board status` answers `CF101` until the User's board holds the run-state columns.
+  evidence: medium, and a design change. `board.json`'s `status_options` is a lookup (`06-data-modeling/board.jsonc:7`), and `SyncBoardHandler` creates the Epic and Order fields only. Blocker: the board sync (Story 3.6 follow-up) or the DM skill; one of them must create the options or say who does.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: A snapshot file that exists but holds no JSON object (`budget.json` with `null`, `[]`, a number, or a body that is not JSON) is refused as `CF408`; the design names no code for an unreadable snapshot.
+  evidence: low, and a design finding. `01-project-structure/error-codes.md` has no code for a corrupt snapshot, and refusing the claim is the only safe answer (`Budget.from_document` answers None for any other shape, and `JsonSnapshotRepository.read` raises for a body that is not an object). Blocker: the design package; a `bmad-correct-course` clause must name the code this path answers.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: `agent.board.status` can answer `CF410` while a restart or a stop runs, and its published error table has no `CF410`.
+  evidence: low, and a design finding. `03-ingress-api/rpc/agent.board.status.md:44-54` lists `CF207`, `CF101`, `CF104`, `CF201`, `CF411`, `CF601`, `CF301`, `CF611`. A pause still lets the write run, but a stop or a restart refuses it (`_check_running`). Blocker: the design package; the same `bmad-correct-course` clause that fixes `agent.run.set`'s order must add the row.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: A `touches` entry is read as a glob whose bare literal path is a folder, and the design states no glob dialect: a regex such as `src/.*` matches only dotfiles, and a file-shaped entry also covers a subtree.
+  evidence: low, and a design change. Globs are read with `fnmatch`, where `*` never crosses `/`, so `src/.*` names `src/.env` and not `src/auth/x.py`. A literal path covers its subtree, so `src/**/test_*.py` and `src/auth/login.py` overlap through `src/auth/login.py/test_a.py`. Both readings are the rule's documented dialect, and `06-data-modeling/factory-plan.schema.json` states none, so a plan author cannot know them. Blocker: the design package; a schema or `designs/README.md` clause must say which dialect a plan author writes. No code fix: the rule answers the dialect it documents, and a false "overlap" only keeps two Stories apart.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
+  summary: A `control.json` that exists but cannot be read has no code of its own, so the claim and `agent.request` both refuse it as `CF410` (paused).
+  evidence: low, and a design finding. `01-project-structure/error-codes.md` gives `CF410` the meaning "the Factory is paused", and a corrupt control file is a different fault that must not let work start. `ControlState.from_document` fails closed for both paths; the report-only paths log and count the Factory as running. Blocker: the design package; a `bmad-correct-course` clause must name the code a corrupt control file answers.

@@ -1,0 +1,39 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=8324
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=cb850e98b5b5f3147779faf2faa7a7464aba1dd7
+Paused. Every Agent finishes its current step, then waits. No health problem.
+pause-exit=0
+{
+  "paused": true,
+  "holds": [],
+  "updated_at": "2026-11-03T10:56:10Z",
+  "paused_at": "2026-11-03T10:56:10Z",
+  "pause_reason": "User asked"
+}
+CHECK 1 PASS: #1 grep -c 'socket_exit=0' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-harness.txt"
+CHECK 2 PASS: #2 grep -c 'deployed_exit=0' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-harness.txt"
+CHECK 3 PASS: #3 grep -c '^pause-exit=0$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-pause.txt"
+CHECK 4 PASS: #4 grep -c '"paused": true' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-control-paused.json"
+registered delivery-manager delivery-manager Domain Keeper 8612
+{"status": "refused", "code": "CF410", "message": "The Factory is paused; finish your current step and wait"}
+state-exit=1
+Running again. Agents carry on from their last recorded state. No health problem.
+resume-exit=0
+registered delivery-manager delivery-manager Domain Keeper 8627
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a10d-6026-71d5-87ef-3187c3d8bc49", "from": null, "to": "claimed"}}
+{"id":"01a1a10d-6026-71d5-87ef-3187c3d8bc49","time":"2026-11-03T10:56:10.790Z","agent":"delivery-manager","kind":"run.state-changed","request_id":"delivery-manager:run:4-2:claimed:2","story_id":"4-2","from":null,"to":"claimed","lab_loop":0,"review_cycle":0,"lab_id":"lab-1","sha":"cb850e98b5b5f3147779faf2faa7a7464aba1dd7"}
+CHECK 5 PASS: #5 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["code"])' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-claim-paused.json"
+CHECK 6 PASS: #6 cat "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-state-after-paused.txt"
+CHECK 7 PASS: #7 grep -c '^resume-exit=0$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-resume.txt"
+CHECK 8 PASS: #8 grep -c '"paused": false' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-control-resumed.json"
+CHECK 9 PASS: #9 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"]["from"], d["data"]["to"])' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-claim-resumed.json"
+CHECK 10 PASS: #10 python3 -c 'import json,sys; rs=[json.loads(l) for l in open(sys.argv[1])]; print(len(rs), rs[0]["agent"], rs[0]["lab_id"], rs[0]["to"])' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4204-state.jsonl"
+tmux_stopped=0
+home_removed=0
+SUMMARY checks=10 fails=0

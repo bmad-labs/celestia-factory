@@ -1,0 +1,773 @@
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+
+import pytest
+
+from celestia.modules.publishing.usecases.fakes import FakeGit
+from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
+from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.run_state import RunState
+from celestia.shared.domain.types.caller import Caller
+from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
+from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+DEV = Caller("lab-1-dev", Role.DEV, "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
+REVIEW_LEAD = Caller("review-lead", Role.REVIEW_LEAD, "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e")
+STAGING = "c41f7a9d2b6e8f0a3c5d7e9f1b2a4c6d8e0f2a4b"
+APPROVED = "0199a6f0-0310-7000-8000-000000000310"
+SHA = "9f2c1b7e4a6d8c0b3e5f7a9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e"
+DOC = ".ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md"
+LAB = "lab-1"
+STORY = "4-2"
+LOCK = "4-1"
+OTHER = "4-3"
+PLAN = f"""\
+version: 1
+work_units:
+  - id: epic-4
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Several Stories share one design.
+    approved_by: {APPROVED}
+stories:
+  - id: 4-1
+    unit: epic-4
+    title: Create and close named Labs
+    kind: feature
+    depends_on: []
+    touches: ["src/labs/**"]
+    blueprint_refs:
+      - doc: {DOC}
+        anchor: story-4-1
+        sha256: {SHA}
+  - id: 4-2
+    unit: epic-4
+    title: Claim the next ready Story
+    kind: feature
+    depends_on: ["4-1"]
+    touches: ["src/story/**"]
+    blueprint_refs:
+      - doc: {DOC}
+        anchor: story-4-2
+        sha256: {SHA}
+  - id: 4-3
+    unit: epic-4
+    title: Dispatch a fresh Dev Agent
+    kind: feature
+    depends_on: []
+    touches: ["src/**"]
+    blueprint_refs:
+      - doc: {DOC}
+        anchor: story-4-3
+        sha256: {SHA}
+"""
+SPECS = {
+    ".ai-aftifacts/implementation-artifacts/spec-4-1-create-labs.md": "done",
+    ".ai-aftifacts/implementation-artifacts/spec-4-2-claim.md": "ready-for-dev",
+    ".ai-aftifacts/implementation-artifacts/spec-4-3-dispatch.md": "ready-for-dev",
+}
+
+
+@dataclass
+class FakeSnapshots:
+    """`control.json` and `budget.json` as the runner wrote them; a name the test leaves out is absent."""
+
+    documents: dict = field(default_factory=dict)
+    broken: dict = field(default_factory=dict)
+
+    def read(self, name):
+        if name in self.broken:
+            raise self.broken[name]
+        return self.documents.get(name)
+
+    def replace(self, name, document):
+        self.documents[name] = dict(document)
+
+
+@dataclass
+class World:
+    records: JsonlRecordRepository
+    snapshots: FakeSnapshots
+    git: FakeGit
+    target: SetRunStateUseCase
+
+
+def _world(
+    tmp_path,
+    *,
+    plan=PLAN,
+    approved_by=APPROVED,
+    lock_status="done",
+    documents=None,
+    broken=None,
+    staging=STAGING,
+) -> World:
+    staging_tree = tmp_path / "merge"
+    path = staging_tree / PLAN_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = plan.replace(
+        f"    approved_by: {APPROVED}\n", "" if approved_by is None else f"    approved_by: {approved_by}\n"
+    )
+    path.write_text(text)
+    for relative, status in SPECS.items():
+        spec = staging_tree / relative
+        spec.parent.mkdir(parents=True, exist_ok=True)
+        named = lock_status if relative.endswith("spec-4-1-create-labs.md") else status
+        spec.write_text(f"---\ntitle: A Story\nstatus: {named}\n---\n\n# A Story\n", encoding="utf-8")
+    records = JsonlRecordRepository(
+        tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
+    )
+    snapshots = FakeSnapshots(dict(documents or {}), dict(broken or {}))
+    git = FakeGit(refs={"origin/staging": staging} if staging is not None else {})
+    target = SetRunStateUseCase(
+        git,
+        tmp_path / "gate",
+        YamlPlanRepository(staging_tree, PyYamlParser(), JsonschemaValidator()),
+        records,
+        snapshots,
+        lambda: NOW,
+    )
+    return World(records, snapshots, git, target)
+
+
+def _request(**changes) -> SetRunStateRequest:
+    params = {
+        "request_id": "delivery-manager:run:4-2:claimed:1",
+        "story_id": STORY,
+        "to": "claimed",
+        "lab_id": LAB,
+    }
+    params.update(changes)
+    return SetRunStateRequest.from_params(params, DM)
+
+
+def _state_records(world, story_id=STORY):
+    return world.records.records(f"runs/{story_id}/state.jsonl")
+
+
+def _seed_run(world, story_id, state, lab_id, **fields):
+    """A Story already in a run state, as an earlier move wrote it."""
+    content = {"story_id": story_id, "from": None, "to": state, **fields}
+    if state == "claimed":
+        content.update(lab_id=lab_id, sha=STAGING)
+    record = Record.create("delivery-manager", "run.state-changed", f"seed:{story_id}:{state}", content, NOW)
+    return world.records.append(f"runs/{story_id}/state.jsonl", record)
+
+
+def test_should_write_one_claimed_move_when_every_check_passes(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    presented = world.target.execute(_request())
+
+    # Assert
+    [record] = _state_records(world)
+    assert presented.to_data() == {"record_id": record.id, "from": None, "to": "claimed"}
+    assert record.fields == {
+        "story_id": STORY,
+        "from": None,
+        "to": "claimed",
+        "lab_id": LAB,
+        "sha": STAGING,
+        "lab_loop": 0,
+        "review_cycle": 0,
+    }
+
+
+def test_should_stamp_the_move_with_the_caller_when_the_dm_claims(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    world.target.execute(_request())
+
+    # Assert
+    [record] = _state_records(world)
+    assert (record.agent, record.request_id) == ("delivery-manager", "delivery-manager:run:4-2:claimed:1")
+
+
+def test_should_refuse_cf411_and_write_nothing_when_the_plan_lacks_the_story(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    act = lambda: world.target.execute(_request(story_id="4-9"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, _state_records(world, "4-9")) == (ErrorCode.UNKNOWN_STORY, [])
+
+
+def test_should_refuse_cf413_naming_approved_by_when_the_unit_has_none(tmp_path):
+    # Arrange
+    world = _world(tmp_path, approved_by=None)
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.STORY_NOT_READY
+    assert "approved_by" in refused.value.message
+
+
+def test_should_refuse_cf413_naming_the_dependency_when_it_is_not_done(tmp_path):
+    # Arrange
+    world = _world(tmp_path, lock_status="in-review")
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, LOCK in refused.value.message) == (
+        ErrorCode.STORY_NOT_READY,
+        True,
+    )
+
+
+def test_should_refuse_cf413_naming_the_story_when_a_running_story_overlaps_it(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, OTHER, "claimed", "lab-2")
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, OTHER in refused.value.message) == (
+        ErrorCode.STORY_NOT_READY,
+        True,
+    )
+
+
+def test_should_refuse_cf413_when_another_lab_holds_the_parked_story(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", "lab-2")
+    _seed_run(world, STORY, "parked", "lab-2")
+
+    # Act
+    act = lambda: world.target.execute(_request(request_id="delivery-manager:run:4-2:again"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "lab-2" in refused.value.message) == (
+        ErrorCode.STORY_NOT_READY,
+        True,
+    )
+
+
+def test_should_refuse_cf410_when_the_factory_is_paused(tmp_path):
+    # Arrange
+    world = _world(tmp_path, documents={"control.json": {"paused": True}})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, _state_records(world)) == (ErrorCode.PAUSED, [])
+
+
+def test_should_refuse_cf408_when_the_budget_is_at_90_percent(tmp_path):
+    # Arrange
+    budget = {
+        "day": "2026-11-02",
+        "budget_usd": 100.0,
+        "spent_usd": 90.0,
+        "updated_at": "2026-11-02T08:00:00Z",
+    }
+    world = _world(tmp_path, documents={"budget.json": budget})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, _state_records(world)) == (ErrorCode.BUDGET_LIMIT, [])
+
+
+def test_should_refuse_cf408_when_the_budget_file_holds_no_budget(tmp_path):
+    # Arrange
+    world = _world(tmp_path, documents={"budget.json": {"day": "2026-11-02"}})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "budget.json" in refused.value.message) == (
+        ErrorCode.BUDGET_LIMIT,
+        True,
+    )
+    assert _state_records(world) == []
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("not JSON"),
+        ValueError("budget.json holds no JSON object (NoneType)"),
+        OSError("Is a directory"),
+    ],
+    ids=["not-json", "null-body", "directory"],
+)
+def test_should_refuse_cf408_when_the_budget_file_cannot_be_read(tmp_path, error):
+    # Arrange
+    world = _world(tmp_path, broken={"budget.json": error})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "budget.json" in refused.value.message) == (
+        ErrorCode.BUDGET_LIMIT,
+        True,
+    )
+    assert _state_records(world) == []
+
+
+def test_should_refuse_cf413_when_a_readiness_check_fails_before_a_corrupt_budget(tmp_path):
+    # Arrange
+    world = _world(tmp_path, approved_by=None, broken={"budget.json": ValueError("not JSON")})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "approved_by" in refused.value.message) == (
+        ErrorCode.STORY_NOT_READY,
+        True,
+    )
+
+
+def test_should_refuse_cf410_when_the_factory_is_paused_and_the_budget_is_corrupt(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        documents={"control.json": {"paused": True}},
+        broken={"budget.json": ValueError("not JSON")},
+    )
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, _state_records(world)) == (ErrorCode.PAUSED, [])
+
+
+def test_should_refuse_cf410_naming_the_file_when_control_json_cannot_be_read(tmp_path):
+    # Arrange
+    world = _world(tmp_path, broken={"control.json": OSError("Is a directory")})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "control.json" in refused.value.message) == (ErrorCode.PAUSED, True)
+    assert _state_records(world) == []
+
+
+def test_should_refuse_cf409_when_a_plan_window_is_at_90_percent(tmp_path):
+    # Arrange
+    budget = {
+        "day": "2026-11-02",
+        "budget_usd": 100.0,
+        "spent_usd": 1.0,
+        "updated_at": "2026-11-02T08:00:00Z",
+        "five_hour": {"used_pct": 90, "resets_at": "2026-11-02T14:00:00Z"},
+    }
+    world = _world(tmp_path, documents={"budget.json": budget})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, _state_records(world)) == (ErrorCode.PLAN_LIMIT, [])
+
+
+def test_should_claim_when_no_meter_pass_has_written_a_budget(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    presented = world.target.execute(_request())
+
+    # Assert
+    assert (presented.to_data()["to"], len(_state_records(world))) == ("claimed", 1)
+
+
+def test_should_refuse_cf302_when_the_move_is_not_in_the_canon_table(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "merged", LAB)
+
+    # Act
+    act = lambda: world.target.execute(_request(request_id="delivery-manager:run:4-2:merged"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (
+        ErrorCode.STATE_MOVE_INVALID,
+        2,
+    )
+
+
+def test_should_refuse_cf303_when_a_dev_agent_claims(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    act = lambda: world.target.execute(
+        SetRunStateRequest.from_params(
+            {"request_id": "lab-1-dev:run:4-2:claimed", "story_id": STORY, "to": "claimed", "lab_id": LAB},
+            DEV,
+        )
+    )
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, _state_records(world)) == (ErrorCode.NOT_OWNER, [])
+
+
+def test_should_refuse_cf611_and_write_nothing_when_the_move_is_to_reviewing(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB)
+    reviewing = SetRunStateRequest.from_params(
+        {"request_id": "review-lead:run:4-2:reviewing", "story_id": STORY, "to": "reviewing"}, REVIEW_LEAD
+    )
+
+    # Act
+    act = lambda: world.target.execute(reviewing)
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (
+        ErrorCode.COMMAND_NOT_BUILT,
+        2,
+    )
+
+
+def test_should_refuse_cf101_and_write_nothing_when_a_claim_names_no_lab(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    act = lambda: world.target.execute(_request(lab_id=None))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, _state_records(world)) == (ErrorCode.INPUT_INVALID, [])
+
+
+def test_should_answer_the_first_record_when_the_same_claim_comes_again(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    first = world.target.execute(_request())
+
+    # Act
+    second = world.target.execute(_request())
+
+    # Assert
+    assert second.to_data() == first.to_data()
+    assert len(_state_records(world)) == 1
+
+
+def test_should_refuse_cf104_when_the_same_request_id_names_another_lab(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(_request())
+
+    # Act
+    act = lambda: world.target.execute(_request(lab_id="lab-2"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (
+        ErrorCode.REQUEST_ID_REUSED,
+        1,
+    )
+
+
+def test_should_record_a_lab_loop_when_the_dm_reclaims_after_a_failed_build(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, lab_loop=0, review_cycle=0)
+    _seed_run(world, STORY, "building", LAB, lab_loop=0, review_cycle=0)
+
+    # Act
+    presented = world.target.execute(_request(request_id="delivery-manager:run:4-2:reclaim"))
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert presented.to_data()["from"] == "building"
+    assert (record.fields["lab_loop"], record.fields["lab_id"]) == (1, LAB)
+
+
+def test_should_keep_the_lab_out_of_a_move_that_names_none(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(_request())
+    building = SetRunStateRequest.from_params(
+        {"request_id": "lab-1-dev:run:4-2:building", "story_id": STORY, "to": "building"}, DEV
+    )
+
+    # Act
+    presented = world.target.execute(building)
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert presented.to_data()["from"] == "claimed"
+    assert "lab_id" not in record.fields
+
+
+def test_should_refuse_cf413_when_a_stale_run_log_names_a_story_the_plan_lacks(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, "9-9", "claimed", "lab-2")
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "9-9" in refused.value.message) == (
+        ErrorCode.STORY_NOT_READY,
+        True,
+    )
+
+
+def test_should_park_a_story_the_plan_does_not_hold_when_its_run_log_blocks_a_claim(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, "9-9", "claimed", "lab-2")
+
+    # Act
+    parked = world.target.execute(
+        _request(request_id="delivery-manager:run:9-9:parked", story_id="9-9", to="parked", lab_id=None)
+    )
+    presented = world.target.execute(_request(request_id="delivery-manager:run:4-2:claimed:2"))
+
+    # Assert
+    assert (parked.to_data()["to"], presented.to_data()["to"]) == ("parked", "claimed")
+
+
+def test_should_refuse_cf411_when_a_move_that_is_not_a_clearing_move_names_a_story_outside_the_plan(
+    tmp_path,
+):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, "9-9", "claimed", "lab-2")
+    building = SetRunStateRequest.from_params(
+        {"request_id": "lab-2-dev:run:9-9:building", "story_id": "9-9", "to": "building"}, DEV
+    )
+
+    # Act
+    act = lambda: world.target.execute(building)
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world, "9-9"))) == (
+        ErrorCode.UNKNOWN_STORY,
+        1,
+    )
+
+
+def test_should_park_a_story_while_the_factory_is_paused_and_the_budget_is_at_90_percent(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        documents={
+            "control.json": {"paused": True},
+            "budget.json": {
+                "day": "2026-11-02",
+                "budget_usd": 100.0,
+                "spent_usd": 90.0,
+                "updated_at": "2026-11-02T08:00:00Z",
+            },
+        },
+    )
+    _seed_run(world, "9-9", "claimed", "lab-2")
+
+    # Act
+    parked = world.target.execute(
+        _request(request_id="delivery-manager:run:9-9:parked", story_id="9-9", to="parked", lab_id=None)
+    )
+
+    # Assert
+    assert (parked.to_data()["to"], len(_state_records(world, "9-9"))) == ("parked", 2)
+
+
+def test_should_refuse_cf413_when_a_readiness_check_fails_before_a_corrupt_control_json(tmp_path):
+    # Arrange
+    world = _world(tmp_path, approved_by=None, broken={"control.json": ValueError("not JSON")})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "approved_by" in refused.value.message) == (
+        ErrorCode.STORY_NOT_READY,
+        True,
+    )
+
+
+def test_should_refuse_cf410_naming_the_file_when_control_json_is_not_json(tmp_path):
+    # Arrange
+    world = _world(tmp_path, broken={"control.json": ValueError("not JSON")})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "control.json" in refused.value.message) == (ErrorCode.PAUSED, True)
+    assert _state_records(world) == []
+
+
+@pytest.mark.parametrize("document", [[], 5, "paused", {"paused": "true"}, {"paused": 1}])
+def test_should_refuse_cf410_naming_the_file_when_control_json_is_not_a_control_document(tmp_path, document):
+    # Arrange
+    world = _world(tmp_path, documents={"control.json": document})
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "control.json" in refused.value.message) == (ErrorCode.PAUSED, True)
+    assert _state_records(world) == []
+
+
+def test_should_merge_a_story_the_plan_does_not_hold_when_the_runner_closes_it(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, "9-9", "claimed", "lab-2")
+    _seed_run(world, "9-9", "merging", "lab-2")
+    # Only the runner writes `merged` (AD-11), and it asks as itself; no Agent Role owns the target state.
+    merged = SetRunStateRequest(
+        agent_id="runner",
+        role="runner",
+        request_id="runner:run:9-9:merged",
+        story_id="9-9",
+        to=RunState.MERGED,
+    )
+
+    # Act
+    presented = world.target.execute(merged)
+
+    # Assert
+    assert (presented.to_data()["to"], len(_state_records(world, "9-9"))) == ("merged", 3)
+
+
+def test_should_refuse_cf604_when_the_gate_has_no_origin_staging(tmp_path):
+    # Arrange
+    world = _world(tmp_path, staging=None)
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, _state_records(world)) == (ErrorCode.CONFIG_MISSING, [])
+
+
+def test_should_refuse_cf104_when_another_caller_replays_the_request_id(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(_request())
+    replay = SetRunStateRequest.from_params(
+        {
+            "request_id": "delivery-manager:run:4-2:claimed:1",
+            "story_id": STORY,
+            "to": "claimed",
+            "lab_id": LAB,
+        },
+        DEV,
+    )
+
+    # Act
+    act = lambda: world.target.execute(replay)
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.REQUEST_ID_REUSED, 1)
+
+
+@pytest.mark.parametrize("field", ["request_id", "story_id"])
+def test_should_refuse_cf101_naming_the_field_when_the_move_leaves_it_out(tmp_path, field):
+    # Arrange
+    params = {"request_id": "delivery-manager:run:4-2:claimed:1", "story_id": STORY, "to": "claimed"}
+    params.pop(field)
+
+    # Act
+    act = lambda: SetRunStateRequest.from_params(params, DM)
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, field in refused.value.message) == (ErrorCode.INPUT_INVALID, True)
+
+
+def test_should_refuse_cf101_when_a_move_other_than_a_claim_names_another_lab(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(_request())
+    moved = SetRunStateRequest.from_params(
+        {"request_id": "lab-1-dev:run:4-2:building", "story_id": STORY, "to": "building", "lab_id": "lab-2"},
+        DEV,
+    )
+
+    # Act
+    act = lambda: world.target.execute(moved)
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.INPUT_INVALID, 1)

@@ -1,0 +1,24 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3592
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=b40150d6c4aabb33f668c2e648a218ab5176fef5
+registered delivery-manager delivery-manager Domain Keeper 3522
+CHECK 1 PASS expected=[1] actual=[1]
+CHECK 2 PASS expected=[1] actual=[1]
+approved_by refused CF413 True
+depends_on refused CF413 True
+touches refused CF413 True
+holder refused CF413 True
+records-after-refusals 1 parked
+CHECK 1 PASS expected=[1] actual=[1]
+CHECK 2 PASS expected=[1] actual=[1]
+CHECK 3 PASS expected=[1] actual=[1]
+CHECK 4 PASS expected=[1] actual=[1]
+CHECK 5 PASS expected=[1] actual=[1]
+tmux_stopped=0
+home_removed=0

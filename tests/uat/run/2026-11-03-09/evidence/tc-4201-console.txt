@@ -1,0 +1,24 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2829
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=2c27bf2b3c9ebcbcba09a9349d5f89b855a41702
+registered delivery-manager delivery-manager Domain Keeper 2764
+2c27bf2b3c9ebcbcba09a9349d5f89b855a41702
+CHECK 1 PASS expected=[1] actual=[1]
+CHECK 2 PASS expected=[1] actual=[1]
+CHECK 3 PASS expected=[1] actual=[1]
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a0fa-0bf7-73f6-8b38-da018c1280b1", "from": null, "to": "claimed"}}
+records 1
+run.state-changed delivery-manager None claimed lab-1 True 0 0
+CHECK 1 PASS expected=[ok CF000 None claimed] actual=[ok CF000 None claimed]
+CHECK 2 PASS expected=[1] actual=[1]
+CHECK 3 PASS expected=[1] actual=[1]
+CHECK 4 PASS expected=[1] actual=[1]
+CHECK 5 PASS expected=[True delivery-manager:run:4-2:claimed:1] actual=[True delivery-manager:run:4-2:claimed:1]
+tmux_stopped=0
+home_removed=0

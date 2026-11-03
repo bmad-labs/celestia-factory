@@ -1,0 +1,3 @@
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793703503.142279}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793703503.157887}
+{"argv": ["project", "item-edit", "--id", "ITEM_1", "--project-id", "PVT_board3", "--field-id", "PVTF_status", "--single-select-option-id", "PVTSS_done"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793703503.832082}

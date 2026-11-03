@@ -302,6 +302,13 @@ class GitHubGhApi:
 
     def board_set(self, item: str, project_id: str, field_id: str, value: str | int) -> None:
         flag, text = ("--number", str(value)) if isinstance(value, int) else ("--text", value)
+        self._board_edit(item, project_id, field_id, flag, text)
+
+    def board_set_single_select(self, item: str, project_id: str, field_id: str, option_id: str) -> None:
+        self._board_edit(item, project_id, field_id, "--single-select-option-id", option_id)
+
+    def _board_edit(self, item: str, project_id: str, field_id: str, flag: str, value: str) -> None:
+        """`gh project item-edit` with the one flag the field's kind takes; setting twice is harmless."""
         self._call(
             [
                 "project",
@@ -313,7 +320,7 @@ class GitHubGhApi:
                 "--field-id",
                 field_id,
                 flag,
-                text,
+                value,
             ],
             None,
             write=True,

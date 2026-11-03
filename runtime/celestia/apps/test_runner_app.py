@@ -1441,3 +1441,30 @@ def test_should_read_the_board_pat_from_its_keychain_item_when_the_runner_is_bui
     assert token == "github_pat_board"
     assert missing is None
     assert asked == [("celestia.acme-shop.board-pat", "octocat")] * 2
+
+
+def test_should_serve_agent_run_set_and_refuse_cf411_when_a_bound_dm_claims_outside_the_plan(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "delivery-manager", Role.DELIVERY_MANAGER, GUARD_SESSION, os.getpid(), display_name="Nahida"
+        )
+    )
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    params = {
+        "request_id": "delivery-manager:run:4-2:claimed:1",
+        "story_id": "4-2",
+        "to": "claimed",
+        "lab_id": "lab-1",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.run.set", params))
+
+    # Assert
+    assert (result["status"], result["code"]) == ("refused", "CF411")
+    assert "factory-plan.yaml" in result["message"]
+    assert not (home.factory_root / "runs" / "4-2" / "state.jsonl").exists()

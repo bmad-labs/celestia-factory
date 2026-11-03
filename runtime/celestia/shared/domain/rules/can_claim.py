@@ -1,0 +1,101 @@
+"""FR-7, AD-13, AD-20: whether a Lab may claim a Story now, and which check refuses it.
+
+The order is the acceptance criterion's (`epics.md:1256`): plan membership (`CF411`), the four readiness
+checks (`CF413`), then the pause, the daily budget and the plan window `claim_refusal` answers
+(`CF410`, `CF408`, `CF409`). The budget is a callable, so it is read only when the order reaches the
+guards: a `budget.json` that cannot be read refuses the claim, and that refusal may not jump a check
+that comes first. Codes travel as strings because `shared/domain/` owns no error-code type.
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from celestia.shared.domain.entities.budget import Budget
+from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.entities.story import Story
+from celestia.shared.domain.entities.work_unit import WorkUnit
+from celestia.shared.domain.rules.budget_guard import PAUSED, claim_refusal
+from celestia.shared.domain.rules.touches_overlap import any_overlap
+
+UNKNOWN_STORY = "CF411"
+STORY_NOT_READY = "CF413"
+DONE = "done"
+ANY_PATH = "**"
+
+
+@dataclass(frozen=True)
+class ClaimRefusal:
+    """Why a claim is refused: its code, and for `CF413` the check the message names."""
+
+    code: str
+    detail: str | None = None
+
+
+def can_claim(
+    story: Story,
+    unit: WorkUnit,
+    stories: Sequence[Story],
+    runs: Sequence[Run],
+    budget: Callable[[], Budget | None],
+    paused: Callable[[], bool],
+    lab_id: str,
+) -> ClaimRefusal | None:
+    """None when the Lab may claim the Story, else the refusing code in the criterion's order.
+
+    `paused` and `budget` are called once each, after the readiness checks and in that order: a
+    `control.json` or `budget.json` that cannot be read refuses the claim, and a refusal from either may
+    not jump a check the criterion puts first. `budget` answers None until a meter pass has written
+    `budget.json`, which spends nothing.
+    """
+    plan = {entry.id: entry for entry in stories}
+    if story.id not in plan:
+        return ClaimRefusal(UNKNOWN_STORY)
+    if not unit.approved_by:
+        return ClaimRefusal(
+            STORY_NOT_READY,
+            f"`approved_by`: work unit {unit.id} has no `approved_by` line yet; merge its Plan PR first",
+        )
+    open_dependency = next((needed for needed in story.depends_on if _status(plan.get(needed)) != DONE), None)
+    if open_dependency is not None:
+        return ClaimRefusal(
+            STORY_NOT_READY,
+            f"`depends_on`: Story {open_dependency} is not `done` yet; claim this Story after its merge",
+        )
+    running = [run for run in runs if run.running() and run.story_id != story.id]
+    clashing = next(
+        (run.story_id for run in running if any_overlap(story.touches, _touches(plan, run.story_id))),
+        None,
+    )
+    if clashing is not None:
+        return ClaimRefusal(
+            STORY_NOT_READY,
+            f"`touches`: Story {clashing} runs now and its globs overlap this Story's; wait for it to end",
+        )
+    holder = next((run for run in runs if run.story_id == story.id and run.held_elsewhere(lab_id)), None)
+    if holder is not None:
+        return ClaimRefusal(
+            STORY_NOT_READY,
+            f"Lab {holder.lab_id} still holds Story {story.id}; claim it in {holder.lab_id}, or park it "
+            "there first",
+        )
+    if paused():
+        return ClaimRefusal(PAUSED)
+    today = budget()
+    if today is None:
+        return None
+    refusal = claim_refusal(today, paused=False)
+    return None if refusal is None else ClaimRefusal(refusal)
+
+
+def _status(story: Story | None) -> str | None:
+    return None if story is None else story.status
+
+
+def _touches(plan: dict[str, Story], story_id: str) -> tuple[str, ...]:
+    """The Story's globs; a running Story the plan does not hold is read as touching every path.
+
+    A plan and a run log that disagree must stop two Labs writing one file, and the plan is the only
+    place a glob list comes from: no list here means the claim cannot prove the two do not meet.
+    """
+    story = plan.get(story_id)
+    return story.touches if story is not None else (ANY_PATH,)

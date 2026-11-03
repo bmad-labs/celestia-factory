@@ -58,15 +58,27 @@ def board_is_behind(synced_at: str | None, last_plan_merge_time: datetime | None
     return synced is None or synced < last_plan_merge_time
 
 
-def cache_synced_at(document: Mapping[str, Any] | None, owner: str, project_number: int) -> str | None:
-    """The cache's own time for this board; None when it is absent, or names another owner or project.
+def belongs_to_board(document: Mapping[str, Any] | None, owner: str, project_number: int) -> bool:
+    """True when the cache names this board: its owner and project number are the configured ones.
 
-    A cache of another board holds item ids of another project, so the sync reads it as no cache at all
-    and the handler ignores it the same way.
+    A cache of another board holds item ids of another project, so a write from it would land on the
+    wrong project's item. The number is compared as text: a cache that wrote `"3"` and a config that
+    holds `3` name one board, and a strict compare would hand every Story a second card.
     """
     if not isinstance(document, Mapping):
-        return None
-    if (document.get("owner"), document.get("project_number")) != (owner, project_number):
+        return False
+    return _text(document.get("owner")) == _text(owner) and _text(document.get("project_number")) == _text(
+        project_number
+    )
+
+
+def _text(value: object) -> str:
+    return "" if value is None else str(value)
+
+
+def cache_synced_at(document: Mapping[str, Any] | None, owner: str, project_number: int) -> str | None:
+    """The cache's own time for this board; None when it is absent, or names another owner or project."""
+    if not belongs_to_board(document, owner, project_number):
         return None
     synced = document.get("synced_at")
     return synced if isinstance(synced, str) else None

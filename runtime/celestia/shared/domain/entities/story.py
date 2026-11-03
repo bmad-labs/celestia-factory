@@ -16,7 +16,8 @@ class Story:
     """One `factory-plan.yaml` entry with its BMAD story spec, once the spec is found.
 
     `order` is the Story's 1-based place in the plan's one global build order; `spec_file` is None
-    until BMAD has written the spec.
+    until BMAD has written the spec. `status` is BMAD's own value, read from that spec's frontmatter
+    and never from the plan (AD-11).
     """
 
     id: str
@@ -28,3 +29,4 @@ class Story:
     blueprint_refs: tuple[BlueprintRef, ...]
     order: int
     spec_file: Path | None
+    status: str | None = None

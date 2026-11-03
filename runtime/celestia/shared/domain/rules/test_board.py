@@ -1,9 +1,12 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.story import BlueprintRef, Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.rules.board import (
+    belongs_to_board,
     board_is_behind,
     cache_synced_at,
     issue_body,
@@ -334,3 +337,25 @@ def test_should_answer_no_cache_time_when_the_document_is_missing_or_has_no_time
 
     # Assert
     assert answers == [None, None]
+
+
+@pytest.mark.parametrize(
+    ("document", "belongs"),
+    [
+        ({"owner": "tannt", "project_number": 3}, True),
+        ({"owner": "tannt", "project_number": "3"}, True),
+        ({"owner": "someone-else", "project_number": 3}, False),
+        ({"owner": "tannt", "project_number": 4}, False),
+        ({"owner": "tannt"}, False),
+        (None, False),
+    ],
+)
+def test_should_name_whether_the_cache_is_this_board_when_its_owner_and_project_are_read(document, belongs):
+    # Arrange
+    target = belongs_to_board
+
+    # Act
+    answer = target(document, "tannt", 3)
+
+    # Assert
+    assert answer is belongs

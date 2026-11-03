@@ -109,6 +109,13 @@ def _write_spec(staging, relative):
     return path
 
 
+def _write_status(staging, relative, status):
+    path = staging / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"---\ntitle: A Story\nstatus: {status}\n---\n\n# A Story\n", encoding="utf-8")
+    return path
+
+
 def _refusal(staging):
     target = _target(staging)
 
@@ -194,6 +201,71 @@ def test_should_load_the_story_without_a_spec_when_bmad_wrote_none(tmp_path):
 
     # Assert
     assert [story.spec_file for story in stories] == [None, None, None]
+    assert [story.status for story in stories] == [None, None, None]
+
+
+def test_should_read_the_status_the_spec_frontmatter_names_when_the_spec_is_found(tmp_path):
+    # Arrange
+    _write(tmp_path, PLAN)
+    _write_status(tmp_path, ".ai-aftifacts/implementation-artifacts/spec-1-1-login-form.md", "done")
+    _write_status(tmp_path, ".ai-aftifacts/implementation-artifacts/spec-1-2-lock.md", "ready-for-dev")
+    target = _target(tmp_path)
+
+    # Act
+    stories = target.stories()
+
+    # Assert
+    assert [story.status for story in stories] == ["done", "ready-for-dev", None]
+
+
+@pytest.mark.parametrize(
+    ("line", "status"),
+    [
+        ("status: done", "done"),
+        ("status: 'done'", "done"),
+        ('status: "done"', "done"),
+        ("status: 'ready-for-dev'", "ready-for-dev"),
+        ("status: 'done'  # merged yesterday", "done"),
+        ("status: done # merged yesterday", "done"),
+    ],
+)
+def test_should_read_the_status_when_bmad_quotes_the_value_and_when_it_does_not(tmp_path, line, status):
+    # Arrange
+    _write(tmp_path, PLAN)
+    path = tmp_path / ".ai-aftifacts/implementation-artifacts/spec-1-1-login-form.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"---\ntitle: A Story\n{line}\n---\n\n# A Story\n", encoding="utf-8")
+    target = _target(tmp_path)
+
+    # Act
+    [story, _, _] = target.stories()
+
+    # Assert
+    assert story.status == status
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "# A Story\n\nNo frontmatter here.\n",
+        "---\ntitle: A Story\n---\n\nstatus: done\n",
+        "---\nstatus: done\n\nNo closing fence.\n",
+        "---\nstatus:\n---\n",
+    ],
+)
+def test_should_answer_no_status_when_the_spec_names_none_in_its_frontmatter(tmp_path, text):
+    # Arrange
+    _write(tmp_path, PLAN)
+    path = tmp_path / ".ai-aftifacts/implementation-artifacts/spec-1-1-login-form.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    target = _target(tmp_path)
+
+    # Act
+    [story, _, _] = target.stories()
+
+    # Assert
+    assert story.status is None
 
 
 def test_should_write_nothing_when_the_plan_is_read(tmp_path):
