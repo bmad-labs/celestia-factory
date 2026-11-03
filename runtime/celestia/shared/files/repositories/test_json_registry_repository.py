@@ -229,6 +229,33 @@ def test_should_write_and_read_the_story_when_the_entry_holds_one(tmp_path):
     assert (entry["story_id"], target.sessions()) == ("4-3", [launched])
 
 
+def test_should_write_and_read_the_holdout_flag_when_the_entry_holds_one(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "registry" / "sessions.json"
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+    flagged = replace(SESSION, holdout_read=True)
+
+    # Act
+    target.save(flagged)
+
+    # Assert
+    [entry] = json.loads(sessions_file.read_text())["sessions"]
+    assert (entry["holdout_read"], target.sessions()) == (True, [flagged])
+
+
+def test_should_keep_the_holdout_key_absent_when_the_session_read_no_holdout(tmp_path):
+    # Arrange
+    sessions_file = tmp_path / "registry" / "sessions.json"
+    target = JsonRegistryRepository(sessions_file, lambda: NOW)
+
+    # Act
+    target.save(SESSION)
+
+    # Assert
+    assert "holdout_read" not in json.loads(sessions_file.read_text())["sessions"][0]
+    assert target.sessions()[0].holdout_read is False
+
+
 def test_should_read_a_session_without_a_profile_when_the_entry_is_from_before_story_1_17(tmp_path):
     # Arrange
     sessions_file = tmp_path / "sessions.json"

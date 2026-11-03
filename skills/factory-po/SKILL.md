@@ -30,6 +30,16 @@ an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint`
 Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
 (FR-28). When you are unsure what the User cares about, look in User Priorities first.
 
+## Holdout Scenarios
+
+You write holdout drafts under `.ai-aftifacts/planning-artifacts/holdouts/` in the same PR as their Stories,
+and they are write-only for you: do not read a draft back. A permission rule hides that folder, and the
+`PreToolUse` hook refuses a `Read`, `Grep`, `Glob` or `Bash` call that names it with `CF203`, writes one
+`guard.alert` and wakes the Delivery Manager.
+
+The holdouts are plain files, so the git history still shows them. Reading them there on purpose, with
+`git show`, `git log -p`, `git cat-file` or `git grep <rev>`, is forbidden.
+
 ## Plan
 
 You turn the Blueprint into one plan: the Ticket Tree files plus the one plan index,

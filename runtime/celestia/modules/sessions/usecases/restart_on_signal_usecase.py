@@ -117,7 +117,7 @@ class RestartOnSignalUseCase:
             phase=ShutdownPhase.NOTICE,
             noticed_at=now,
             end_reason=reason,
-            relaunch=Relaunch(entry.role, entry.session_id),
+            relaunch=Relaunch(entry.role, entry.session_id, entry.holdout_read),
         )
         record = (
             record.with_session(step)

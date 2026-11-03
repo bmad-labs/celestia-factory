@@ -1,0 +1,19 @@
+{
+  "sessions": [
+    {
+      "agent_id": "lab-1-validator",
+      "role": "validator",
+      "session_id": "ede837fa-c7da-5ce5-ae75-b2a948150100",
+      "display_name": "Albedo",
+      "pid": 3336,
+      "window_id": "@1",
+      "marker": "n-uat37",
+      "runtime_sha": "1dfacd2ba4768000e7e8df6abe230bb53d830f60",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0
+    }
+  ],
+  "updated_at": "2026-11-02T09:00:00Z"
+}

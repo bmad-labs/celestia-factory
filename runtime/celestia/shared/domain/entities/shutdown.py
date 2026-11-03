@@ -34,6 +34,9 @@ class Relaunch:
 
     role: Role
     session_id: str
+    # The entry's holdout flag: a transcript that read the hidden checks starts fresh for every Role but
+    # the App Validator (AD-10).
+    holdout_read: bool = False
 
 
 @dataclass(frozen=True)
@@ -123,6 +126,7 @@ class Shutdown:
                             "relaunch": {
                                 "role": str(session.relaunch.role),
                                 "session_id": session.relaunch.session_id,
+                                **({"holdout_read": True} if session.relaunch.holdout_read else {}),
                             }
                         }
                         if session.relaunch is not None
@@ -185,7 +189,7 @@ def _relaunch(value: Any) -> Relaunch | None:
     if not isinstance(session_id, str) or not session_id:
         return None
     try:
-        return Relaunch(Role(role), session_id)
+        return Relaunch(Role(role), session_id, value.get("holdout_read") is True)
     except ValueError:
         return None
 

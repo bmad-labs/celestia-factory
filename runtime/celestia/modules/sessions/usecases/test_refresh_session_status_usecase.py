@@ -399,6 +399,35 @@ def test_should_end_a_dead_dev_agent_and_leave_it_to_the_reconcile_when_the_tick
     assert [record.fields["end_reason"] for _, record in case.records.appended] == ["window-closed"]
 
 
+def test_should_start_fresh_when_a_flagged_session_resumes_and_its_role_is_not_the_validator(config):
+    # Arrange
+    case = Case(config, [_entry(holdout_read=True)], windows=[OTHER_WINDOW], transcripts=[SESSION])
+
+    # Act
+    case.tick()
+
+    # Assert
+    [command] = case.bus.commands
+    assert (command.agent_id, command.resume_session_id) == ("po", None)
+
+
+def test_should_resume_a_flagged_validator_when_its_window_is_gone(config):
+    # Arrange
+    case = Case(
+        config,
+        [_entry(agent_id="lab-1-validator", role=Role.VALIDATOR, holdout_read=True)],
+        windows=[OTHER_WINDOW],
+        transcripts=[SESSION],
+    )
+
+    # Act
+    case.tick()
+
+    # Assert
+    [command] = case.bus.commands
+    assert (command.agent_id, command.resume_session_id) == ("lab-1-validator", SESSION)
+
+
 def test_should_resume_a_dead_lab_validator_on_its_own_worktree_when_the_tick_runs(config):
     # Arrange
     case = Case(config, [_entry(agent_id="lab-1-validator", role=Role.VALIDATOR)], transcripts={SESSION})

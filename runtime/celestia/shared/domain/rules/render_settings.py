@@ -1,5 +1,5 @@
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +9,12 @@ PINNED = (("disableAllHooks", False), ("crossSessionInbound", "accept"), ("clean
 # The one status line every Role runs, and its refresh; a file without it meters nothing (AD-13).
 STATUS_LINE_COMMAND = "bin/celestia-statusline"
 STATUS_LINE_REFRESH_SECONDS = 30
+# The holdout folder as a worktree holds it (AD-10).
+HOLDOUT_FOLDER = ".ai-aftifacts/planning-artifacts/holdouts"
+# The worktree depths the code makes: `work/<role>`, and `work/<lab>/<story-…>` or `work/<lab>/validator`
+# (AD-8). A settings file is written once, at launch, and a Lab or Story worktree appears after it, so
+# each rule names a pattern and not one absolute path.
+HOLDOUT_WORKTREE_DEPTHS = ("*", "*/*")
 # Every hook each `--settings` file must carry; a file without one would let the Agent run unguarded
 # or leave a wake lost (AD-9, AD-12).
 HOOK_PINS = (
@@ -41,7 +47,16 @@ def render_settings(template: str, home: Path, marker: str, agent_id: str, role:
     return document
 
 
-def broken_pins(settings: Mapping[str, Any], marker: str) -> list[str]:
+def holdout_deny_rules(home: Path) -> tuple[str, ...]:
+    """The `Read` deny rules that hide the holdout folder in every worktree (AD-10).
+
+    One rule per worktree depth, because a settings file is written once and a Lab or Story worktree
+    appears after it. The path needs the double slash: Claude Code silently ignores a single one.
+    """
+    return tuple(f"Read(/{home}/work/{depth}/{HOLDOUT_FOLDER}/**)" for depth in HOLDOUT_WORKTREE_DEPTHS)
+
+
+def broken_pins(settings: Mapping[str, Any], marker: str, required_deny: Iterable[str] = ()) -> list[str]:
     """The pinned settings a rendered file does not keep; empty when it keeps them all."""
     broken = [f"{name} must be {json.dumps(value)}" for name, value in PINNED if settings.get(name) != value]
     mode = permission_mode(settings)
@@ -50,7 +65,12 @@ def broken_pins(settings: Mapping[str, Any], marker: str) -> list[str]:
     environment = settings.get("env")
     if not isinstance(environment, dict) or environment.get("FACTORY_SETTINGS_MARKER") != marker:
         broken.append("env.FACTORY_SETTINGS_MARKER must be {{marker}}")
-    return broken + _broken_hook_pins(settings.get("hooks")) + _broken_status_line(settings.get("statusLine"))
+    return (
+        broken
+        + _broken_hook_pins(settings.get("hooks"))
+        + _broken_status_line(settings.get("statusLine"))
+        + _broken_deny(settings.get("permissions"), required_deny)
+    )
 
 
 def permission_mode(settings: Mapping[str, Any]) -> Any:
@@ -64,6 +84,13 @@ def _broken_hook_pins(hooks: Any) -> list[str]:
         for event, command in HOOK_PINS
         if not _runs_command(hooks, event, command)
     ]
+
+
+def _broken_deny(permissions: Any, required: Iterable[str]) -> list[str]:
+    """Every holdout rule the file must carry; a single-slash form is not the same string (AD-10)."""
+    deny = permissions.get("deny") if isinstance(permissions, dict) else None
+    held = deny if isinstance(deny, list) else []
+    return [f"permissions.deny must hold {rule}" for rule in required if rule not in held]
 
 
 def _broken_status_line(status_line: Any) -> list[str]:

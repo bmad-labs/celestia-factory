@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from celestia.modules.control.usecases.fakes import FakeBus
 from celestia.modules.observing.observing_controller import ObservingController
 from celestia.modules.observing.usecases.drain_spool_usecase import DrainSpoolUseCase
 from celestia.modules.observing.usecases.fakes import (
@@ -32,7 +33,7 @@ MESSAGE = {
 
 def _target(records=None):
     records = records or FakeRecords()
-    record_alert = RecordAlertUseCase(records, lambda: True, lambda: NOW)
+    record_alert = RecordAlertUseCase(records, lambda: True, FakeBus(), FakeRegistry(), now=lambda: NOW)
     record_sent_message = RecordSentMessageUseCase(
         records,
         FakeConfig(TERM_SET),
@@ -42,7 +43,11 @@ def _target(records=None):
         new_request_id=lambda: "abc",
     )
     return (
-        ObservingController(record_alert, record_sent_message, DrainSpoolUseCase(FakeSpool(), record_alert)),
+        ObservingController(
+            record_alert,
+            record_sent_message,
+            DrainSpoolUseCase(FakeSpool(), record_alert, FakeRegistry()),
+        ),
         records,
     )
 
@@ -118,14 +123,14 @@ def test_should_refuse_a_message_report_from_the_user():
 def test_should_replay_the_spool_when_the_runner_starts():
     # Arrange
     records = FakeRecords()
-    record_alert = RecordAlertUseCase(records, lambda: True, lambda: NOW)
+    record_alert = RecordAlertUseCase(records, lambda: True, FakeBus(), FakeRegistry(), now=lambda: NOW)
     spool = FakeSpool([{"method": "hook.alert", "params": alert_params()}])
     target = ObservingController(
         record_alert,
         RecordSentMessageUseCase(
             records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), now=lambda: NOW
         ),
-        DrainSpoolUseCase(spool, record_alert),
+        DrainSpoolUseCase(spool, record_alert, FakeRegistry()),
     )
 
     # Act
