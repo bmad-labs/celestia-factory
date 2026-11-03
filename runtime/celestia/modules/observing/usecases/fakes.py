@@ -91,6 +91,10 @@ class FakeRegistry:
     def sessions(self):
         return self.registered
 
+    def save(self, session) -> None:
+        kept = [entry for entry in self.registered if entry.agent_id != session.agent_id]
+        self.registered = [*kept, session]
+
 
 class FakeJournal:
     def note(self, path):

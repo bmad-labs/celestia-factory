@@ -30,6 +30,17 @@ an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint`
 Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
 (FR-28). When you are unsure what the User cares about, look in User Priorities first.
 
+## Holdout Scenarios
+
+The hidden acceptance checks stay under `.ai-aftifacts/planning-artifacts/holdouts/`. They are not yours to
+read: a permission rule hides that folder, and the `PreToolUse` hook refuses a `Read`, `Grep`, `Glob` or
+`Bash` call that names it with `CF203`, writes one `guard.alert` and wakes the Delivery Manager. A session
+that trips that hook is not resumed.
+
+The holdouts are plain files, so the git history still shows them. Reading them there on purpose, with
+`git show`, `git log -p`, `git cat-file` or `git grep <rev>`, is forbidden. Build to the Story's acceptance
+criteria, never to a hidden check.
+
 ## Labs
 
 One Lab is one work unit's team. Open a Lab before you claim its first Story:

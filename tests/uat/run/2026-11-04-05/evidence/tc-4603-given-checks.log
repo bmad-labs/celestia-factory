@@ -1,0 +1,18 @@
+# checks for TC-4.6-03 phase given
+
+[PASS] G1 last
+  cmd: grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4603-harness.txt"
+  expected: '3'
+  observed: '3'
+
+[PASS] G2 last
+  cmd: python3 -c 'import json,re,sys; rows=json.load(open(sys.argv[1]))["sessions"]; pid=int(re.search(r"pid=(\d+)", open(sys.argv[2]).read()).group(1)); s=[x for x in rows if x["agent_id"]=="lab-1-validator"][0]; print(s["role"], s["pid"] == pid)' "$FACTORY_HOME/registry/sessions.json" "$RUN_DIR/evidence/tc-4603-pane.txt"
+  expected: 'validator True'
+  observed: 'validator True'
+
+[PASS] G3 last
+  cmd: python3 -c 'import json,sys,os; p=sys.argv[1]; rows=[json.loads(l) for l in open(p)] if os.path.exists(p) else []; print(len([x for x in rows if x["kind"]=="guard.alert"]))' "$FACTORY_HOME/gate/state/.factory/alerts.jsonl"
+  expected: '0'
+  observed: '0'
+
+# 3/3 PASS

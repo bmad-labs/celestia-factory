@@ -78,6 +78,7 @@ def _session(entry: dict) -> Session:
         messaging_token=_socket(entry.get("messaging_token")),
         profile=Profile.from_document(entry.get("profile")),
         story_id=_text_or_none(entry.get("story_id")),
+        holdout_read=entry.get("holdout_read") is True,
     )
 
 
@@ -104,6 +105,8 @@ def _entry(session: Session) -> dict[str, Any]:
         entry["profile"] = session.profile.to_document()
     if session.story_id is not None:
         entry["story_id"] = session.story_id
+    if session.holdout_read:
+        entry["holdout_read"] = True
     return entry
 
 

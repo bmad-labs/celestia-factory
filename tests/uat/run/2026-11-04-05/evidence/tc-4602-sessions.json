@@ -1,0 +1,21 @@
+{
+  "sessions": [
+    {
+      "agent_id": "lab-1-dev",
+      "role": "dev",
+      "session_id": "3a347d25-402a-51f9-b99d-64ca758823f5",
+      "display_name": "Ganyu",
+      "pid": 2789,
+      "window_id": "@1",
+      "marker": "n-uat37",
+      "runtime_sha": "1dfacd2ba4768000e7e8df6abe230bb53d830f60",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "story_id": "4-6",
+      "holdout_read": true
+    }
+  ],
+  "updated_at": "2026-11-03T20:28:17Z"
+}

@@ -41,6 +41,7 @@ from celestia.shared.domain.constants.branches import MERGE_WORKTREE
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
@@ -551,6 +552,31 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
     )
     assert mock_claude_config.trusted == [[WORK / role for role in ROLES]]
     assert deploy.started == 1
+
+
+def test_should_start_a_flagged_non_validator_fresh_when_it_is_registered(config):
+    # Arrange
+    registry = FakeRegistry(
+        [make_session("po", Role.PO, "s-po", 41, status=SessionStatus.DOWN, holdout_read=True)]
+    )
+    mock_bus = FakeBus()
+    mock_claude_config = FakeClaudeConfig(transcripts={"s-po"})
+    target = _target(config, bus=mock_bus, registry=registry, claude_config=mock_claude_config)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert mock_bus.commands == [
+        SyncStagingCommand(),
+        GradeReadinessCommand("start", RELATIVE),
+        EnsureGeneralChannelCommand(),
+        _launch("po"),
+        _launch("architect"),
+        _launch("delivery-manager"),
+        _launch("review-lead"),
+        _launch("operations-director"),
+    ]
 
 
 def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(config):

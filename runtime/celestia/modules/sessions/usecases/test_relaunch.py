@@ -74,3 +74,37 @@ def test_should_send_no_command_when_a_dev_agent_relaunches():
 
     # Assert
     assert bus.commands == []
+
+
+def test_should_start_fresh_when_the_transcript_read_holdouts_and_the_role_is_not_the_validator():
+    # Arrange
+    config = FakeClaudeConfig(transcripts={SESSION})
+
+    # Act
+    command = relaunch_command("po", Role.PO, SESSION, HOME, config, holdout_read=True)
+
+    # Assert
+    assert (command.resume_session_id, command.cwd) == (None, HOME.work / "po")
+
+
+def test_should_resume_when_the_transcript_read_holdouts_and_the_role_is_the_validator():
+    # Arrange
+    config = FakeClaudeConfig(transcripts={SESSION})
+
+    # Act
+    command = relaunch_command("lab-1-validator", Role.VALIDATOR, SESSION, HOME, config, holdout_read=True)
+
+    # Assert
+    assert command.resume_session_id == SESSION
+
+
+def test_should_carry_the_flag_into_the_launch_when_a_flagged_session_relaunches():
+    # Arrange
+    bus = FakeBus()
+    target = RelaunchSession(bus, HOME, FakeClaudeConfig(transcripts={SESSION}))
+
+    # Act
+    target.execute("po", Relaunch(Role.PO, SESSION, holdout_read=True))
+
+    # Assert
+    assert bus.commands[0].resume_session_id is None

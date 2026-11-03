@@ -137,6 +137,44 @@ def test_should_keep_the_mode_and_the_restart_step_when_a_restart_record_round_t
     )
 
 
+def test_should_keep_the_holdout_flag_of_a_restart_step_when_the_record_round_trips():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(
+            _step(
+                end_reason="signal-restart",
+                relaunch=Relaunch(Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", True),
+            ),
+        ),
+    )
+
+    # Act
+    result = Shutdown.from_document(shutdown.to_document())
+
+    # Assert
+    assert result == shutdown
+    assert result.session("po").relaunch.holdout_read is True
+
+
+def test_should_keep_the_holdout_key_absent_when_the_step_names_no_holdout():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(_step(end_reason="signal-restart", relaunch=Relaunch(Role.PO, "s-1")),),
+    )
+
+    # Act
+    document = shutdown.to_document()
+
+    # Assert
+    assert "holdout_read" not in document["sessions"][0]["relaunch"]
+
+
 def test_should_read_a_record_written_before_modes_existed_as_a_factory_stop():
     # Arrange
     document = {

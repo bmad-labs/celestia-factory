@@ -1,0 +1,28 @@
+# checks for TC-4.6-01 phase given
+
+[PASS] G1 last
+  cmd: grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4601-harness.txt"
+  expected: '3'
+  observed: '3'
+
+[PASS] G2 last
+  cmd: test -x "$HOOK"; echo $?
+  expected: '0'
+  observed: '0'
+
+[PASS] G3 last
+  cmd: python3 -c 'import json,sys; rows=json.load(open(sys.argv[1]))["sessions"]; print(sorted(s["agent_id"] for s in rows))' "$FACTORY_HOME/registry/sessions.json"
+  expected: "['delivery-manager', 'lab-1-dev']"
+  observed: "['delivery-manager', 'lab-1-dev']"
+
+[PASS] G4a last
+  cmd: test ! -s "$FACTORY_HOME/registry/doorbell/delivery-manager.bell"; echo $?
+  expected: '0'
+  observed: '0'
+
+[PASS] G4b last
+  cmd: python3 -c 'import json,sys,os; p=sys.argv[1]; rows=[json.loads(l) for l in open(p)] if os.path.exists(p) else []; print(len([x for x in rows if x["kind"]=="guard.alert"]))' "$FACTORY_HOME/gate/state/.factory/alerts.jsonl"
+  expected: '0'
+  observed: '0'
+
+# 5/5 PASS
