@@ -79,10 +79,26 @@ def _worktree(tmp_path, story_id=STORY, lab_id=LAB, status="in-review", names=(S
     for name in names:
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"---\nstatus: '{status}'\n---\n", encoding="utf-8")
+        path.write_text(_spec_text(status), encoding="utf-8")
     for name in evidence:
         (root / ARTIFACTS / name).write_text("x\n", encoding="utf-8")
     return root
+
+
+def _spec_text(status):
+    return f"---\nstatus: '{status}'\n---\n"
+
+
+def _files(names=(SPEC,), status="in-review", head=HEAD):
+    """The text each spec holds in the commit `head`, keyed as `FakeGit.file_at` reads it."""
+    return {f"{head}:{name}": _spec_text(status) for name in names}
+
+
+def _read_git(head=HEAD, changed=(SPEC,), files=None, **given):
+    """The git a read sees: a worktree branch at `head`, whose specs the commit also holds."""
+    if files is None:
+        files = _files(head=head)
+    return FakeGit(refs={"HEAD": head}, changed=changed, files=files, **given)
 
 
 def _case(
@@ -103,7 +119,7 @@ def _case(
     target = ReadBuildResultUseCase(
         records,
         FakeRegistry(sessions),
-        git or FakeGit(refs={"HEAD": HEAD}, changed=(SPEC,)),
+        git or _read_git(files=_files(names, status)),
         locks or FakeLocks(),
         process or FakeProcess(),
         bus,
@@ -159,7 +175,10 @@ def test_should_write_a_blocked_result_when_the_branch_adds_a_second_spec(tmp_pa
     case = _dev(
         tmp_path,
         names=(SPEC, SECOND_SPEC),
-        git=FakeGit(refs={"HEAD": HEAD}, changed=(SPEC, SECOND_SPEC)),
+        git=_read_git(
+            changed=(SPEC, SECOND_SPEC),
+            files=_files((SPEC, SECOND_SPEC)),
+        ),
     )
 
     # Act
@@ -171,10 +190,48 @@ def test_should_write_a_blocked_result_when_the_branch_adds_a_second_spec(tmp_pa
     assert f"{SPEC}, {SECOND_SPEC}" in result.fields["reason"]
 
 
+def test_should_write_a_blocked_result_when_the_commit_holds_a_second_spec_the_worktree_lost(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, git=_read_git(files=_files((SPEC, SECOND_SPEC))))
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert result.fields["status"] == "blocked"
+    assert f"{SPEC}, {SECOND_SPEC}" in result.fields["reason"]
+
+
+def test_should_read_a_spec_the_worktree_deleted_when_the_commit_still_holds_it(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, names=(), git=_read_git(files=_files((SPEC,))))
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["spec_path"]) == ("in-review", SPEC)
+
+
+def test_should_ignore_a_draft_spec_the_worktree_never_committed(tmp_path):
+    # Arrange
+    draft = f"{ARTIFACTS}/spec-4-5-draft.md"
+    case = _dev(tmp_path, names=(SPEC, draft), git=_read_git(files=_files((SPEC,))))
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["spec_path"]) == ("in-review", SPEC)
+
+
 def test_should_write_a_blocked_result_when_the_branch_changes_a_ticket_tree_file(tmp_path):
     # Arrange
     sprint = f"{ARTIFACTS}/sprint-status.yaml"
-    case = _dev(tmp_path, git=FakeGit(refs={"HEAD": HEAD}, changed=(SPEC, sprint)))
+    case = _dev(tmp_path, git=_read_git(changed=(SPEC, sprint)))
 
     # Act
     case.target.execute(SESSION)
@@ -187,7 +244,7 @@ def test_should_write_a_blocked_result_when_the_branch_changes_a_ticket_tree_fil
 
 def test_should_write_a_blocked_result_when_the_branch_holds_no_commit_since_the_claim(tmp_path):
     # Arrange
-    case = _dev(tmp_path, git=FakeGit(refs={"HEAD": BASELINE}, changed=()))
+    case = _dev(tmp_path, git=_read_git(head=BASELINE, changed=()))
 
     # Act
     case.target.execute(SESSION)
@@ -197,6 +254,77 @@ def test_should_write_a_blocked_result_when_the_branch_holds_no_commit_since_the
     assert (result.fields["status"], result.fields["reason"]) == (
         "blocked",
         "no commit since the claim: HEAD never moved",
+    )
+
+
+def test_should_write_an_in_review_result_when_the_flip_is_committed(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, status="in-progress", git=_read_git(files=_files(status="in-review")))
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert result.fields["status"] == "in-review"
+
+
+def test_should_write_a_blocked_result_when_the_flip_is_not_committed(tmp_path):
+    # Arrange
+    case = _dev(
+        tmp_path,
+        git=_read_git(files=_files(status="in-progress"), changes=[(SPEC, False, False)]),
+    )
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["reason"]) == (
+        "blocked",
+        "status stayed in-progress: no flip to in-review",
+    )
+    assert result.fields["dirty"] is True
+
+
+def test_should_write_a_blocked_result_when_the_branch_commits_the_run_evidence(tmp_path):
+    # Arrange
+    evidence = f"{ARTIFACTS}/bmad-build-auto-result-1.md"
+    case = _dev(tmp_path, git=_read_git(changed=(SPEC, evidence)))
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], evidence in result.fields["reason"]) == ("blocked", True)
+
+
+def test_should_wake_the_dm_and_keep_the_dev_agent_when_the_result_is_blocked(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, status="in-progress")
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert result.fields["status"] == "blocked"
+    assert case.bus.commands == [WakeAgentCommand("delivery-manager", "build-result")]
+
+
+def test_should_name_the_reason_in_the_dm_item_when_the_result_is_blocked(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, status="in-progress")
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert item.fields["summary"] == (
+        f"Story {STORY} build result: blocked; status stayed in-progress: no flip to in-review"
     )
 
 
@@ -261,7 +389,7 @@ def test_should_read_git_status_after_the_evidence_leaves_when_the_result_is_rea
     case = _dev(
         tmp_path,
         evidence=("bmad-build-auto-result-1.md",),
-        git=WatchingGit(refs={"HEAD": HEAD}, changed=(SPEC,), changes=[(".x", False, False)]),
+        git=WatchingGit(refs={"HEAD": HEAD}, changed=(SPEC,), changes=[(".x", False, False)], files=_files()),
     )
 
     # Act
@@ -283,6 +411,20 @@ def test_should_write_nothing_on_a_repeat_read_when_the_attempt_already_has_a_re
 
     # Assert
     assert (len(case.records.paths[RUN_LOG]), answer.to_data()) == (written, {})
+
+
+def test_should_write_nothing_on_a_repeat_read_when_the_blocked_result_is_recorded(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, status="in-progress")
+    case.target.execute(SESSION)
+    written = len(case.records.paths[RUN_LOG])
+    rung = list(case.bus.commands)
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    assert (len(case.records.paths[RUN_LOG]), case.bus.commands) == (written, rung)
 
 
 def test_should_write_nothing_when_the_session_is_not_a_dev_agent(tmp_path):
@@ -352,7 +494,9 @@ def test_should_write_nothing_on_the_loop_when_a_building_storys_dev_session_liv
 
 def test_should_write_nothing_on_the_loop_when_the_log_already_holds_a_result(tmp_path):
     # Arrange
-    result = Record.create("runner", RESULT, f"runner:build:{STORY}:{HEAD[:12]}", {"story_id": STORY}, NOW)
+    result = Record.create(
+        "runner", RESULT, f"runner:build:{STORY}:{HEAD[:12]}", {"story_id": STORY, "head": HEAD}, NOW
+    )
     runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building"), result]}
     case = _case(tmp_path, runs)
 
@@ -363,19 +507,54 @@ def test_should_write_nothing_on_the_loop_when_the_log_already_holds_a_result(tm
     assert case.results() == [result]
 
 
-def test_should_write_nothing_when_the_worktree_holds_no_spec(tmp_path):
+def test_should_read_again_on_the_loop_when_the_worktree_head_moved_past_the_result(tmp_path):
     # Arrange
-    runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]}
-    case = _case(tmp_path, runs, names=())
+    older = Record.create(
+        "runner", RESULT, f"runner:build:{STORY}:{BASELINE[:12]}", {"story_id": STORY, "head": BASELINE}, NOW
+    )
+    runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building"), older]}
+    case = _case(tmp_path, runs)
 
     # Act
     case.target.execute_loop()
 
     # Assert
-    assert case.results() == []
+    assert [result.fields["head"] for result in case.results()] == [BASELINE, HEAD]
 
 
-def test_should_write_nothing_when_the_claim_recorded_no_sha(tmp_path):
+def test_should_write_a_blocked_result_when_the_worktree_holds_no_spec(tmp_path):
+    # Arrange
+    runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]}
+    case = _case(tmp_path, runs, names=(), git=_read_git(files={}))
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["spec_path"]) == (
+        "blocked",
+        f"{ARTIFACTS}/spec-{STORY}-*.md",
+    )
+    assert result.fields["reason"] == f"Story {STORY} has no spec at HEAD {HEAD[:12]}: the build wrote none"
+
+
+def test_should_write_a_blocked_result_when_the_worktree_has_no_head(tmp_path):
+    # Arrange
+    runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]}
+    case = _case(tmp_path, runs, git=_read_git(head=None, files={}))
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("blocked", "0" * 40)
+    assert result.fields["reason"] == "the worktree has no HEAD: no commit to read"
+    assert result.fields["dirty"] is True
+
+
+def test_should_write_a_blocked_result_when_the_claim_recorded_no_sha(tmp_path):
     # Arrange
     runs = {RUN_LOG: [_move("claimed"), _move("building")]}
     case = _case(tmp_path, runs)
@@ -384,7 +563,9 @@ def test_should_write_nothing_when_the_claim_recorded_no_sha(tmp_path):
     case.target.execute_loop()
 
     # Assert
-    assert case.results() == []
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["baseline_revision"]) == ("blocked", "0" * 40)
+    assert result.fields["reason"] == "the claim recorded no revision: no commit to compare"
 
 
 def test_should_read_the_next_story_when_one_run_cannot_be_read(tmp_path):
@@ -408,7 +589,7 @@ def test_should_read_the_next_story_when_one_run_cannot_be_read(tmp_path):
     case = _case(
         tmp_path,
         runs,
-        git=HalfBrokenGit(refs={"HEAD": HEAD}, changed=(other_spec,)),
+        git=HalfBrokenGit(refs={"HEAD": HEAD}, changed=(other_spec,), files=_files((other_spec,))),
     )
     _worktree(tmp_path, story_id=OTHER, names=(other_spec,))
 

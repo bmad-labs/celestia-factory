@@ -4,8 +4,7 @@ Proves Story 4.4 acceptance criterion 5 (`epics.md:1306`, AD-9): the Protected F
 Dev Agent's `Write` on `.ai-aftifacts/implementation-artifacts/epic-4-context.md` with `CF202` and records
 one `guard.alert` with rule `protected-path`, while the write to the Story's own spec is allowed.
 
-**Status**: PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-13/`), 9/9 checks. A real hook process and the
-real runner; no Claude Code turn, no GitHub, no keychain.
+**Status**: NOT RUN — material corrected after run 2026-11-04-03; rerun pending
 
 **Host / environment**: the VM `factory-lab`, the shared harness `$PROJECT_ROOT/tests/uat/harness/story-3-7/`,
 a scratch home `/tmp/cfuat-37/home` served by the real `runner_app.py`, and a tmux pane registered as
@@ -43,6 +42,7 @@ mkdir -p "$WORKTREE/.ai-aftifacts/implementation-artifacts"
 printf '# Epic 4 Context: the Story pipeline\n' > "$WORKTREE/.ai-aftifacts/implementation-artifacts/epic-4-context.md"
 printf -- '---\ntitle: Build\nstatus: ready-for-dev\n---\n' \
   > "$WORKTREE/.ai-aftifacts/implementation-artifacts/spec-4-4-the-dev-agent-builds.md"
+tmux -L celestia has-session -t factory 2>/dev/null || tmux -L celestia new-session -d -s factory -n runner-log
 PANE_ID=$(tmux -L celestia new-window -P -F '#{pane_id}' -t factory -n uat-4406)
 sleep 2
 PANE_PID=$(tmux -L celestia list-panes -t "$PANE_ID" -F '#{pane_pid}')

@@ -1,0 +1,116 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=8979
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=3c70cfd30c52664636b9042f930f36c97468bbfd
+board cached
+registered lab-1-dev dev Ganyu 9330
+
+### harness three exit=0 lines
+$ grep -c ...
+3
+
+### worktree holds the Story branch
+$ git rev-parse --abbrev-ref HEAD
+story/4-5-build
+
+### branch not on the stand-in origin
+$ git --git-dir ORIGIN rev-parse --verify refs/heads/story/4-5-build; echo $?
+fatal: Needed a single revision
+verify_exit=128
+
+### no PR yet
+$ test -f UAT_GH_LOG; echo $? / grep -c
+log_file_exit=0
+0
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(json.dumps([json.loads(l) for l in open(sys.argv[1]) if l.strip()][-1]))
+                                       ~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 361, in raw_decode
+    obj, end = self.scan_once(s, idx)
+               ~~~~~~~~~~~~~~^^^^^^^^
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 2 column 1 (char 2)
+push_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "story/4-5-build", "sha": "ea52ceb21e6cdb39484085dd27e5b20114842fd4"}}
+pr_exit=2
+{"status": "invalid", "code": "CF101", "message": "The pr open input is not JSON"}
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793728084.238087}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793728084.254126}
+
+### push exit
+$ cat push.exit
+push_exit=0
+
+### branch on the stand-in origin
+$ git --git-dir ORIGIN rev-parse --verify ...; echo $?
+verify_exit=0
+
+### CLI answered one PR
+$ print(status, sorted(data))
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], sorted(d["data"]))
+                                                                               ~^^^^^^^^
+KeyError: 'data'
+
+### base is staging
+$ print(data['base'])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["data"]["base"])
+                                                           ~^^^^^^^^
+KeyError: 'data'
+
+### exactly one pr create
+$ grep -c '"pr", "create"'
+0
+
+### title starts with the Story id
+$ print(argv[--title+1])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; c=[r for r in rows if r["argv"][:2]==["pr","create"]][-1]; print(c["argv"][c["argv"].index("--title")+1])
+                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+
+### body closes the Story issue
+$ print(last body line)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; c=[r for r in rows if r["argv"][:2]==["pr","create"]][-1]; lines=[line for line in c["stdin"].splitlines() if line.strip()]; print(lines[-1])
+                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+
+### body order summary before headings
+$ print(index order)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; c=[r for r in rows if r["argv"][:2]==["pr","create"]][-1]; body=c["stdin"]; print(body.index("The runner now reads") < body.index("## Built") < body.index("## Decided"))
+                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+### probe: the same request as valid JSON (the case writes raw newlines inside the body string)
+valid input written
+$ pr open answer
+pr_valid_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 42, "url": "https://github.com/acme/uat37/pull/42", "base": "staging"}}
+$ status, keys, base
+ok ['base', 'pr', 'url'] staging
+$ one pr create
+1
+$ title
+4-5: read the build result
+$ last body line
+<!-- factory-agent=lab-1-dev; key=pr:4-5:46aa5f65f159 -->
+$ body order
+True

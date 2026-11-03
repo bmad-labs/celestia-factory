@@ -441,6 +441,51 @@ def test_should_answer_the_branch_point_and_changed_paths_when_a_plan_branch_div
     assert paths == (".ai-aftifacts/implementation-artifacts/factory-plan.yaml",)
 
 
+def test_should_answer_the_file_text_when_a_commit_holds_it_and_none_when_it_does_not(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    head = push_change(
+        origin,
+        "story/4-5-build",
+        ".ai-aftifacts/implementation-artifacts/spec-4-5-build.md",
+        "---\nstatus: 'in-review'\n---\n",
+        tmp_path / "scratch",
+    )
+    target.fetch(gate, TOKEN)
+
+    # Act
+    text = target.file_at(gate, head, ".ai-aftifacts/implementation-artifacts/spec-4-5-build.md")
+    missing = target.file_at(gate, head, ".ai-aftifacts/implementation-artifacts/spec-gone.md")
+
+    # Assert
+    assert text == "---\nstatus: 'in-review'\n---\n"
+    assert missing is None
+
+
+def test_should_answer_every_path_the_commit_holds_when_the_tree_is_read(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    head = push_change(
+        origin,
+        "story/4-5-build",
+        ".ai-aftifacts/implementation-artifacts/spec-4-5-build.md",
+        "---\nstatus: 'in-review'\n---\n",
+        tmp_path / "scratch",
+    )
+    target.fetch(gate, TOKEN)
+
+    # Act
+    paths = target.ls_tree(gate, head)
+
+    # Assert
+    assert ".ai-aftifacts/implementation-artifacts/spec-4-5-build.md" in paths
+    assert all(not path.startswith("./") for path in paths)
+
+
 def test_should_answer_the_added_and_removed_lines_when_the_diff_is_read(tmp_path, origin):
     # Arrange
     gate = tmp_path / "gate"

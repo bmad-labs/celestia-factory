@@ -570,7 +570,9 @@ def build_runner(
             merge_plan,
             health,
         ),
-        ReconcileRunsUseCase(records, sessions.registry, sessions.locks, outside.process, snapshots, bus),
+        ReconcileRunsUseCase(
+            records, sessions.registry, outside.git, sessions.locks, outside.process, snapshots, bus, home
+        ),
         ReadBuildResultUseCase(
             records,
             sessions.registry,

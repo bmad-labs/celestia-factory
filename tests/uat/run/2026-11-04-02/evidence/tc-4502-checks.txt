@@ -1,0 +1,81 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=4463
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=b5fd538651da313a5c2a4c4a4d4250a17e48ee9c
+baseline 83ffbb1e7b7b486965aca7f289c0595e6f854cb3
+3a347d25-402a-51f9-b99d-64ca758823f5
+
+### harness three exit=0 lines
+$ grep -c ...
+3
+
+### hook shim executable
+$ test -x ...; echo $?
+0
+
+### registry binds lab-1-dev to one session id
+$ grep -cE
+1
+
+### run log ends at building
+$ rows[-1]['to']
+building
+stop_exit=0
+
+### hook exit and empty answer
+$ cat stop.exit; test -s stop.json
+stop_exit=0
+answer_present_exit=1
+
+### one run.build-result, blocked
+$ print(len(r), r[-1]['status'])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; r=[x for x in rows if x["kind"]=="run.build-result"]; print(len(r), r[-1]["status"])
+                                                                                                                                          ~^^^^
+IndexError: list index out of range
+
+### record names spec, head and claim sha
+$ print(r['spec_path'], len(r['head']), r['baseline_revision'] == HEAD)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; r=[x for x in rows if x["kind"]=="run.build-result"][-1]; print(r["spec_path"], len(r["head"]), r["baseline_revision"] == sys.argv[2])
+                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+
+### reason names the fact
+$ print(r['reason'])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; r=[x for x in rows if x["kind"]=="run.build-result"][-1]; print(r["reason"])
+                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+
+### one DM inbox build-result item
+$ print(len(i), i[-1]['to'], i[-1]['item'])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; i=[x for x in rows if x["kind"]=="inbox.item"]; print(len(i), i[-1]["to"], i[-1]["item"])
+                                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/agents/delivery-manager/inbox.jsonl'
+
+### run stays at building, two state moves
+$ print(rows[-1]['to'], len(state-changed))
+building 2
+### probe: add story_id=4-5 to the registered session, then run the same Stop hook again
+added story_id=4-5
+$ status and count
+1 blocked
+$ reason
+status stayed in-progress: no flip to in-review
+$ spec / head length / baseline == claim sha (first row)
+.ai-aftifacts/implementation-artifacts/spec-4-5-build.md 40 True False
+$ DM inbox
+1 delivery-manager build-result
+$ state rows and last kind
+2 run.build-result

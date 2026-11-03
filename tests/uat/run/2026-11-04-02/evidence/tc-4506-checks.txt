@@ -1,0 +1,109 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=7096
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=b7443773c3bbf7349f1421b20b30193d5aa217ea
+baseline 0355d9f51eabdc1a2ed1a8f7ae7e7a0d0b92b019
+runner-log|/Users/admin
+
+### harness three exit=0 lines
+$ grep -c ...
+3
+
+### run log ends at building and holds no result
+$ print(rows[-1]['to'], count build-result)
+building 0
+
+### no Dev Agent session is registered
+$ grep -c agent_id
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+
+### the Story has no worktree yet
+$ cat no-worktree
+no-worktree-exit=0
+
+### windows before
+$ cat windows-before
+runner-log|/Users/admin
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+cat: /tmp/cfuat-37/home/gate/state/.factory/runs/4-5/state.jsonl: No such file or directory
+runner-log|/Users/admin
+
+### a Dev Agent window in the Story worktree
+$ grep -c '|work/lab-1/story-4-5$' windows-after
+0
+
+### windows after
+$ cat
+runner-log|/Users/admin
+
+### runner registered lab-1-dev
+$ grep -c agent_id
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+
+### the result read wrote nothing
+$ grep -c build-result in run.jsonl
+0
+
+### run still building
+$ print(rows[-1]['to'])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; print(rows[-1]["to"])
+                                                                            ~~~~^^^^
+IndexError: list index out of range
+### probe: restore the seeded log right after a tick, then watch one loop pass
+seed restored
+$ runner.log lines written during the pass
+2026-11-03 17:43:48,966 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/runs/4-5/state.jsonl (kept as .factory/archive/rejected/20261103T174348965544Z/.factory/runs/4-5/state.jsonl)
+$ windows at the end
+runner-log|/Users/admin
+$ sessions registry at the end
+no sessions.json
+$ run log at the end
+archived at /tmp/cfuat-37/home/gate/state/.factory/archive/rejected/20261103T174348965544Z/.factory/runs/4-5/state.jsonl
+{"id": "0199a6f0-0460-7000-8000-000000000460", "time": "2026-11-03T08:00:00.000Z", "agent": "delivery-manager", "kind": "run.state-changed", "request_id": "delivery-manager:run:4-5:claimed:1", "story_id": "4-5", "from": null, "to": "claimed", "lab_id": "lab-1", "sha": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"}
+{"id": "0199a6f0-0461-7000-8000-000000000461", "time": "2026-11-03T08:05:00.000Z", "agent": "lab-1-dev", "kind": "run.state-changed", "request_id": "lab-1-dev:run:4-5:building", "story_id": "4-5", "from": "claimed", "to": "building", "lab_id": "lab-1"}

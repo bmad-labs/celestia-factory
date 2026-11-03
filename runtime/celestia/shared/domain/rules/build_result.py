@@ -19,6 +19,11 @@ IN_REVIEW = "in-review"
 BLOCKED = "blocked"
 # AD-6 `:228`: a Story PR carries only that Story's own spec, and never one of these four paths.
 TICKET_TREE = ("sprint-status.yaml", "epics.md", "epic-*-context.md", "factory-plan.yaml")
+# AD-6 `:237`: the evidence a Lab run leaves behind, which never enters a Story PR.
+EVIDENCE = ("bmad-build-auto-result-*.md", "*.patch")
+# The schema requires a full commit SHA, and a run can end with none: `git`'s null object id says
+# "no commit", so the record keeps its shape and its `reason` names the missing fact.
+UNKNOWN_COMMIT = "0" * 40
 
 
 @dataclass(frozen=True)
@@ -43,19 +48,28 @@ def baseline_revision(records: Iterable[Record]) -> str | None:
     return sha
 
 
-def has_result(records: Iterable[Record]) -> bool:
-    """True when the run's last claim is followed by a `run.build-result`: this attempt is already read.
+def has_result(records: Iterable[Record], head: str | None) -> bool:
+    """True when the run's last claim is followed by a `run.build-result` that names `head`.
 
     A claim after a result starts a new attempt, so the send-back of a `blocked` build reads the new
-    build and never the record of the one it replaced.
+    build and never the record of the one it replaced. A result that names another commit is stale: the
+    branch moved after that read, so the commit it moved to has not been inspected and the read runs
+    again. `head` is None when the reader has no commit to name, and then any result of the attempt
+    counts: a tree the pass cannot read is no evidence that the recorded result is stale.
     """
-    claimed, result = False, False
+    claimed, read = False, False
     for record in records:
         if record.kind == STATE_CHANGED and record.fields.get("to") == CLAIMED:
-            claimed, result = True, False
+            claimed, read = True, False
         elif record.kind == BUILD_RESULT and claimed:
-            result = True
-    return result
+            read = read or head is None or _head_of(record) == head
+    return read
+
+
+def _head_of(record: Record) -> str | None:
+    """The commit a result names; None for the null id a run with no commit records."""
+    head = record.fields.get("head")
+    return head if isinstance(head, str) and head != UNKNOWN_COMMIT else None
 
 
 def build_outcome(
@@ -66,14 +80,22 @@ def build_outcome(
     spec_paths: tuple[str, ...],
     story_id: str,
 ) -> BuildOutcome:
-    """The result five facts give: one spec of this Story, flipped, committed, with no Ticket Tree path.
+    """The result these facts give: one spec of this Story, flipped in the commit `head` names.
 
-    `spec_status` is None when the branch holds no readable spec; `changed` is the branch's changed
-    paths against `baseline`, and `spec_paths` the specs the worktree holds for this Story, relative to
-    its root. `dirty` is not a fact here: AD-6 makes the missed flip the reason, and a tree with
-    uncommitted work reaches the DM as `in-review, dirty`.
+    `spec_status` is None when that commit holds no spec, or one with no `status:` line; `changed` is the
+    branch's changed paths against `baseline`, and `spec_paths` the specs the commit holds for this Story,
+    relative to its root. `dirty` is not a fact here: AD-6 makes the missed flip the reason, and a tree
+    with uncommitted work reaches the DM as `in-review, dirty`.
     """
-    if head is None or head == baseline:
+    if head is None:
+        return BuildOutcome(BLOCKED, "the worktree has no HEAD: no commit to read")
+    if not spec_paths:
+        return BuildOutcome(
+            BLOCKED, f"Story {story_id} has no spec at HEAD {head[:12]}: the build wrote none"
+        )
+    if baseline is None:
+        return BuildOutcome(BLOCKED, "the claim recorded no revision: no commit to compare")
+    if head == baseline:
         return BuildOutcome(BLOCKED, "no commit since the claim: HEAD never moved")
     if spec_status != IN_REVIEW:
         return BuildOutcome(BLOCKED, f"status stayed {spec_status or 'unreadable'}: no flip to in-review")
@@ -86,6 +108,12 @@ def build_outcome(
             BLOCKED,
             f"the branch changes the Ticket Tree file {ticket}; a Story PR carries only its own spec",
         )
+    evidence = next((path for path in changed if _evidence(path)), None)
+    if evidence is not None:
+        return BuildOutcome(
+            BLOCKED,
+            f"the branch commits the run evidence {evidence}; evidence never enters a Story PR",
+        )
     return BuildOutcome(IN_REVIEW)
 
 
@@ -93,3 +121,9 @@ def _ticket_tree(path: str) -> bool:
     """True for one of AD-6's four Ticket Tree files, whichever folder the branch changes it in."""
     name = Path(path).name
     return any(fnmatch.fnmatch(name, pattern) for pattern in TICKET_TREE)
+
+
+def _evidence(path: str) -> bool:
+    """True for a Lab run's own result file or a saved patch, whichever folder the branch holds it in."""
+    name = Path(path).name
+    return any(fnmatch.fnmatch(name, pattern) for pattern in EVIDENCE)
