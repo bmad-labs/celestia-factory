@@ -1,0 +1,2 @@
+first_exit=1
+second_exit=1

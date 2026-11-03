@@ -15,6 +15,7 @@ from celestia.modules.control.usecases.fakes import (
     FakeClaudeConfig,
     FakeConfig,
     FakeDeployRuntime,
+    FakeLoadAppEnv,
     FakeLocks,
     FakePermissions,
     FakePower,
@@ -96,6 +97,7 @@ def _target(
     stops=None,
     prepare_claude_code=None,
     github=None,
+    load_app_env=None,
 ):
     staged = list(blueprint) if staging_blueprint is None else list(staging_blueprint)
     return StartFactoryUseCase(
@@ -115,6 +117,7 @@ def _target(
         claude_config or FakeClaudeConfig(),
         deploy or FakeDeployRuntime(),
         prepare_claude_code or FakePrepareClaudeCode(error=config_error),
+        load_app_env or FakeLoadAppEnv(),
         power or FakePower(),
         stops or FakeStops(),
     )
@@ -195,6 +198,47 @@ def test_should_start_anyway_and_log_it_when_a_label_cannot_be_created(config, c
     # Assert
     assert result.summary.startswith(f"Started on {BLUEPRINT}. Agents running: po,")
     assert "the label factory:story was not created" in caplog.text
+
+
+def test_should_load_the_app_environment_before_the_shared_agents_when_every_check_passes(config):
+    # Arrange
+    mock_bus = FakeBus()
+
+    class RecordingLoader(FakeLoadAppEnv):
+        def execute(self):
+            mock_bus.commands.append("app-env")
+            super().execute()
+
+    load_app_env = RecordingLoader()
+    target = _target(config, bus=mock_bus, load_app_env=load_app_env)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert (load_app_env.calls, mock_bus.commands.index("app-env")) == (1, 2)
+    assert mock_bus.commands.index("app-env") < mock_bus.commands.index(_launch(ROLES[0]))
+
+
+def test_should_refuse_cf604_and_launch_nothing_when_the_app_secrets_cannot_be_loaded(config):
+    # Arrange
+    mock_bus = FakeBus()
+    load_app_env = FakeLoadAppEnv(
+        error=FactoryError(ErrorCode.CONFIG_MISSING, "keychain item DATABASE_URL is missing")
+    )
+    target = _target(config, bus=mock_bus, load_app_env=load_app_env)
+
+    # Act
+    act = lambda: target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, mock_bus.commands) == (
+        ErrorCode.CONFIG_MISSING,
+        [SyncStagingCommand(), GradeReadinessCommand("start", RELATIVE)],
+    )
+    assert [command for command in mock_bus.commands if isinstance(command, LaunchSessionCommand)] == []
 
 
 def test_should_hold_the_mac_awake_with_the_runner_pid_when_every_check_passes(config):
@@ -408,6 +452,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         FakeClaudeConfig(),
         FakeDeployRuntime(),
         FakePrepareClaudeCode(),
+        FakeLoadAppEnv(),
         FakePower(),
         FakeStops(),
     )

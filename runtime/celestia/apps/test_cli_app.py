@@ -20,6 +20,7 @@ from celestia.apps.runner_app import OutsideCalls, build_runner
 from celestia.modules.control.usecases.fakes import (
     FakeClaude,
     FakeClaudeInstall,
+    FakeKeychain,
     FakePower,
     FakeSmokeTest,
 )
@@ -214,6 +215,7 @@ def running_runner():
             FakeProcess(),
             FakeClaudeInstall(),
             FakeSmokeTest(),
+            FakeKeychain(),
         ),
     )
     loop = asyncio.new_event_loop()

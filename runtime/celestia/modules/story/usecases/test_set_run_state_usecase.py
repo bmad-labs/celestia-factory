@@ -24,9 +24,11 @@ NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 DEV = Caller("lab-1-dev", Role.DEV, "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
 REVIEW_LEAD = Caller("review-lead", Role.REVIEW_LEAD, "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e")
+VALIDATOR = Caller("lab-1-validator", Role.VALIDATOR, "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f")
 STAGING = "c41f7a9d2b6e8f0a3c5d7e9f1b2a4c6d8e0f2a4b"
 APPROVED = "0199a6f0-0310-7000-8000-000000000310"
 SHA = "9f2c1b7e4a6d8c0b3e5f7a9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e"
+VALIDATED_SHA = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
 DOC = ".ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md"
 LAB = "lab-1"
 STORY = "4-2"
@@ -546,6 +548,62 @@ def test_should_refuse_cf611_and_write_nothing_when_the_move_is_to_reviewing(tmp
         ErrorCode.COMMAND_NOT_BUILT,
         2,
     )
+
+
+def test_should_write_one_validating_move_with_the_sha_and_lab_when_the_validator_takes_the_story(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "building", LAB)
+    validating = SetRunStateRequest.from_params(
+        {
+            "request_id": "lab-1-validator:run:4-2:validating",
+            "story_id": STORY,
+            "to": "validating",
+            "lab_id": LAB,
+            "sha": VALIDATED_SHA,
+        },
+        VALIDATOR,
+    )
+
+    # Act
+    presented = world.target.execute(validating)
+
+    # Assert
+    [_, _, record] = _state_records(world)
+    assert presented.to_data() == {"record_id": record.id, "from": "building", "to": "validating"}
+    assert record.fields == {
+        "story_id": STORY,
+        "from": "building",
+        "to": "validating",
+        "lab_id": LAB,
+        "sha": VALIDATED_SHA,
+        "lab_loop": 0,
+        "review_cycle": 0,
+    }
+
+
+def test_should_keep_the_storys_lab_when_the_validating_move_names_none(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "building", LAB)
+    validating = SetRunStateRequest.from_params(
+        {
+            "request_id": "lab-1-validator:run:4-2:validating",
+            "story_id": STORY,
+            "to": "validating",
+            "sha": VALIDATED_SHA,
+        },
+        VALIDATOR,
+    )
+
+    # Act
+    world.target.execute(validating)
+
+    # Assert
+    [_, _, record] = _state_records(world)
+    assert record.fields["lab_id"] == LAB
 
 
 def test_should_refuse_cf101_and_write_nothing_when_a_claim_names_no_lab(tmp_path):

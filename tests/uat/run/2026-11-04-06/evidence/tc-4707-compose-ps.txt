@@ -1,0 +1,1 @@
+/tmp/cfuat-run/2026-11-04-06/blocks/tc-4707-2.sh:48: command not found: docker

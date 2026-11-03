@@ -1,0 +1,1 @@
+docker is not installed on this guest: the compose steps are BLOCKED

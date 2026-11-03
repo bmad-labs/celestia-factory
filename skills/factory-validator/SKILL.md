@@ -39,6 +39,59 @@ Channel, a Wiki, a Diary or a PR.
 The holdouts are plain files, so the git history still shows them. Reading them there on purpose, with
 `git show`, `git log -p`, `git cat-file` or `git grep <rev>`, is forbidden: read the Scenario file you run.
 
+## Validate a Story
+
+An `in-review` `run.build-result` item means the Story is ready to check. Do these steps in this order.
+Every path below is relative to your worktree root, which is the directory your shell starts in.
+
+1. Take the Story: `celestia run set` with the `story_id`, `to: validating`, `lab_id`
+   `$FACTORY_LAB_PROJECT`, and the result's `head` as `sha`. That `head` is the commit the PR carries.
+   Never use the `HEAD` of your own worktree. The move keeps that `lab_id`, so the Delivery Manager can
+   find your Lab.
+2. Read the Story's spec from that commit: `git show <sha>:<spec_path>`. The result names the path, and
+   its acceptance criteria are the ones you check.
+3. Make a clean checkout of the SHA from your worktree root: `git worktree add --detach .app <sha>`.
+   Never start the app from your own worktree: uncommitted work there is not what the PR carries.
+4. Read `app_start_command` from `.app/.factory-runtime/config/factory.toml` into `APP_START`, so the
+   command you run is the one that commit sets.
+5. Free only your Lab's ports:
+   `lsof -ti tcp:$FACTORY_LAB_PORT_BASE-$((FACTORY_LAB_PORT_BASE+99)) | xargs -r kill`. A port outside
+   the Lab's range is never killed: it belongs to another Lab or to the User.
+6. From your worktree root, start the app in one `Bash` call. That call makes `.runs/<sha12>/`, enters
+   `.app`, sources the secrets, starts the app, unsets the names and returns to the worktree root, so
+   the log and `.runs/` sit at the worktree root:
+
+   ```bash
+   mkdir -p .runs/<sha12>
+   cd .app
+   set -a; . "$FACTORY_HOME/secrets/app.env"; set +a
+   sh -c "$APP_START" > "../app-start-<sha12>.log" 2>&1 &
+   unset $(sed -n 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1/p' "$FACTORY_HOME/secrets/app.env")
+   cd ..
+   ```
+
+   Each `Bash` call is a new shell, so a source in one call and a start in the next passes nothing:
+   source, start and `unset` in the same call. Never echo the environment and never leave the app's
+   secrets exported in your own shell: a value that reaches `set`, `env` or a failure message can reach
+   a transcript, a Channel or a PR. Your environment already holds `FACTORY_LAB_PORT_BASE`,
+   `FACTORY_LAB_DB` and `FACTORY_LAB_PROJECT`.
+7. If the app does not start, retry once with the same block. If the second start fails, run
+   `celestia help-request open` at step `lab` and name the start log path in `blocked`. Stop here.
+8. Drive the app the way the product is set: the Playwright CLI for a web app, a `pexpect` script for a
+   CLI, or `curl` for an API.
+9. Check each acceptance criterion. Then run each Holdout Scenario.
+10. Record each Scenario with `celestia holdout result`: `target: story`, its `scenario_id`, the `sha`
+    and `result` `pass` or `fail`. A run on `staging` uses `target: staging` and no `story_id`.
+11. Tell the Dev Agent what failed in plain words with `SendMessage`, and name the criterion or the
+    `scenario_id`. Put no Scenario text in that message, in a Channel, a Wiki, a Diary or a PR.
+12. Whatever happened, stop the app. The start block's `cd ..` leaves you at the worktree root; there,
+    run `docker compose -p "$FACTORY_LAB_PROJECT" down`, then stop the app process.
+13. Remove the run output from your worktree root: `git worktree remove --force .app`,
+    `rm -rf .runs/<sha12>`, and `git worktree prune`.
+
+A run that recorded `fail` cleans up the same way as a run that passed. Leave no app process, no
+container and no trace behind.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

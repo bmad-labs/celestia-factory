@@ -1,0 +1,1 @@
+CF604|keychain item UAT_APP_SECRET is missing; add it with the service celestia.acme-uat37.app-env and the account UAT_APP_SECRET, or remove it from `app_env_keys`, then start again
