@@ -149,6 +149,25 @@
                 "sha"
               ]
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "merge"
+                }
+              },
+              "not": {
+                "required": [
+                  "story_id"
+                ]
+              }
+            },
+            "then": {
+              "required": [
+                "work_unit"
+              ]
+            }
           }
         ]
       }

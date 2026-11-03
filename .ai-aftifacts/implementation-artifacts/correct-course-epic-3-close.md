@@ -3,7 +3,7 @@
 - Date: 2026-11-03
 - Trigger: Epic 3 retrospective (`epic-3-retro-2026-11-03.md`). Confirmed design-vs-code divergences.
 - Mode: Batch
-- Status: **Proposed, not applied.** `AGENTS.md` §6 keeps planning-document edits with the User.
+- Status: **Applied 2026-11-03** with the User's approval. `AGENTS.md` §6 keeps planning-document edits with the User.
 - Scope: design package and `epics.md` text only. No new AD. No code change. No schema field added or
   removed; only constraints and wording the code already enforces differently.
 

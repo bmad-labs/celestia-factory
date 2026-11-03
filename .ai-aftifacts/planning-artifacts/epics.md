@@ -1124,7 +1124,7 @@ So that no code is written on a plan I have not approved (FR-5).
 
 **Given** the PO Agent finished a split
 **When** it runs `celestia pr open` for its `plan/<slug>` branch
-**Then** the Plan PR targets `staging`, carries only Ticket Tree files, and its body starts with a plain read-back: what it understood, one list of gaps, and the "always review" areas the Blueprint names (or a note that none are named and the User can add some)
+**Then** the Plan PR targets `staging`, carries only Ticket Tree files, and after the Agent header its body opens with a plain read-back: what it understood, one list of gaps, and the "always review" areas the Blueprint names (or a note that none are named and the User can add some)
 
 **Given** a Plan PR waits for approval
 **When** the User comments on it

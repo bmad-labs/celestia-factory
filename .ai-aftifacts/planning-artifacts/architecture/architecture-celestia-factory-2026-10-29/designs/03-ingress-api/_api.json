@@ -3148,6 +3148,25 @@
               "sha"
             ]
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "merge"
+              }
+            },
+            "not": {
+              "required": [
+                "story_id"
+              ]
+            }
+          },
+          "then": {
+            "required": [
+              "work_unit"
+            ]
+          }
         }
       ]
     },
@@ -3421,7 +3440,7 @@
         },
         "story_id": {
           "$ref": "common:storyId",
-          "description": "Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` → `staging` sync"
+          "description": "Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` \u2192 `staging` sync"
         }
       },
       "required": [

@@ -1039,7 +1039,10 @@ COMMANDS: tuple[dict[str, object], ...] = (
                        {'if': {'properties': {'action': {'const': 'grade'}}},
                         'then': {'required': ['story_id', 'pr', 'sha']}},
                        {'if': {'properties': {'action': {'const': 'merge'}}},
-                        'then': {'required': ['pr', 'sha']}}]}
+                        'then': {'required': ['pr', 'sha']}},
+                       {'if': {'properties': {'action': {'const': 'merge'}},
+                               'not': {'required': ['story_id']}},
+                        'then': {'required': ['work_unit']}}]}
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
