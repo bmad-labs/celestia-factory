@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from celestia.shared.domain.enums.role import SHARED_ROLES
+from celestia.shared.domain.enums.role import SHARED_ROLES, Role
 from celestia.shared.domain.rules.render_settings import broken_pins, permission_mode, render_settings
 
 HOME = Path('/Users/u/.celestia/a"b')
@@ -131,6 +131,19 @@ def test_should_name_every_missing_hook_when_a_rendered_file_has_no_working_hook
     assert result == expected
 
 
+def test_should_refuse_a_template_that_holds_a_placeholder_the_renderer_does_not_fill():
+    # Arrange
+    template = '{"permissions": {"deny": ["Read({{holdouts}}/**)"]}}'
+
+    # Act
+    act = lambda: render_settings(template, HOME, "n-1", "po", "po")
+
+    # Assert
+    with pytest.raises(ValueError) as raised:
+        act()
+    assert "placeholder" in str(raised.value)
+
+
 def test_should_read_the_default_mode_when_permissions_hold_one():
     # Arrange
     settings = GOOD
@@ -142,10 +155,12 @@ def test_should_read_the_default_mode_when_permissions_hold_one():
     assert result == "acceptEdits"
 
 
-@pytest.mark.parametrize("role", SHARED_ROLES)
+@pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
 def test_should_render_the_agent_identity_and_keep_every_pin_when_a_shipped_template_is_rendered(role):
     # Arrange
     template = (TEMPLATES / f"{role}.json").read_text()
+    base = ["Bash", "Edit", "Write", "Read", "Grep", "Glob"]
+    lab_read = f"Read(/{HOME}/work/lab-*/**)"
 
     # Act
     result = render_settings(template, HOME, "n-1", str(role), str(role))
@@ -153,9 +168,11 @@ def test_should_render_the_agent_identity_and_keep_every_pin_when_a_shipped_temp
     # Assert
     assert (result["env"]["FACTORY_AGENT_ID"], result["env"]["FACTORY_ROLE"]) == (str(role), str(role))
     assert broken_pins(result, "n-1") == []
+    assert permission_mode(result) == "acceptEdits"
+    assert result["permissions"]["allow"] == (base if role is Role.VALIDATOR else [*base, lab_read])
 
 
-@pytest.mark.parametrize("role", SHARED_ROLES)
+@pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
 def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_shipped_template_is_rendered(
     role,
 ):
@@ -250,7 +267,7 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
     }
 
 
-@pytest.mark.parametrize("role", SHARED_ROLES)
+@pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
 def test_should_name_the_status_line_and_its_refresh_when_a_shipped_template_is_rendered(role):
     # Arrange
     template = (TEMPLATES / f"{role}.json").read_text()

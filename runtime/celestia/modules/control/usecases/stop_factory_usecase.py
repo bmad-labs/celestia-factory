@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from celestia.modules.control.models.presenters.factory_status_presenter import FactoryStatusPresenter
@@ -45,16 +46,15 @@ class StopFactoryUseCase:
     def execute(self, request: StopFactoryRequest) -> FactoryStatusPresenter:
         now = self._now()
         sessions = self._registry.sessions()
+        record = self._stop.read()
+        steps = tuple(_joined_step(record, session.agent_id, now) for session in sessions)
         self._stop.save(
             Shutdown(
                 # Nothing waits when no session runs: `control.status` answers `stopped` at once.
-                stopping=bool(sessions),
-                started_at=now,
-                sessions=tuple(
-                    SessionShutdown(agent_id=session.agent_id, phase=ShutdownPhase.NOTICE, noticed_at=now)
-                    for session in sessions
-                ),
-                finished_at=None if sessions else now,
+                stopping=bool(steps),
+                started_at=record.started_at if record is not None else now,
+                sessions=steps,
+                finished_at=None if steps else now,
             )
         )
         for session in sessions:
@@ -69,3 +69,17 @@ class StopFactoryUseCase:
             )
         logger.info("stopping %d session(s)", len(sessions))
         return FactoryStatusPresenter.of("running", HEADLINE, self._health.problems())
+
+
+def _joined_step(record: Shutdown | None, agent_id: str, now: datetime) -> SessionShutdown:
+    """The step this stop keeps for one Agent: a destroy or restart step in flight is not restarted.
+
+    A step already past its notice keeps its timers and its end reason, so its Agent is not told twice
+    and its save still counts; one still at notice keeps the earlier notice time.
+    """
+    existing = record.session(agent_id) if record is not None else None
+    if existing is not None and existing.phase is not ShutdownPhase.NOTICE:
+        return existing
+    if existing is not None:
+        return replace(existing, noticed_at=min(existing.noticed_at, now))
+    return SessionShutdown(agent_id=agent_id, phase=ShutdownPhase.NOTICE, noticed_at=now)

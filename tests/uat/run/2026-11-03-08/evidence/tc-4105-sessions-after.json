@@ -1,0 +1,19 @@
+{
+  "sessions": [
+    {
+      "agent_id": "delivery-manager",
+      "role": "delivery-manager",
+      "session_id": "1b6fc6f5-db4d-5ef9-95df-a6ec0dcc5392",
+      "display_name": "Domain Keeper",
+      "pid": 10096,
+      "window_id": "@1",
+      "marker": "n-uat37",
+      "runtime_sha": "1a99bb6191cb50236274080db975e9494f9db0c0",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0
+    }
+  ],
+  "updated_at": "2026-11-03T07:39:54Z"
+}

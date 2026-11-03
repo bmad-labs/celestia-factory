@@ -5,7 +5,7 @@ from celestia.modules.control.models.requests.get_status_request import GetStatu
 from celestia.modules.control.usecases.control_file import read_control
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.session import Session
-from celestia.shared.domain.entities.shutdown import Shutdown
+from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.agent_state import AgentState
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
@@ -96,6 +96,9 @@ class GetStatusUseCase:
 
 def _state(shutdown: Shutdown | None, paused: bool) -> tuple[str, str]:
     """The design's `state` and the word the summary starts with: a stop outranks a pause."""
+    if shutdown is not None and shutdown.mode is not ShutdownMode.STOP:
+        # One session ends or restarts, for a Lab destroy: the Factory is neither stopping nor stopped.
+        shutdown = None
     if shutdown is not None and shutdown.stopping:
         return "running", "stopping"
     if shutdown is not None:

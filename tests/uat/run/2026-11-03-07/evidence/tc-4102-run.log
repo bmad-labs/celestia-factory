@@ -1,0 +1,64 @@
+===== block at case line 32 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2692
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=eb20c8c4e04e637ca275dfe546dfc010c4aa97d2
+seeded 5 labs
+5
+===== check at case line 71 =====
+cmd: grep -c 'socket_exit=0' "$RUN_DIR/evidence/tc-4102-harness.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 71 =====
+cmd: grep -c 'deployed_exit=0' "$RUN_DIR/evidence/tc-4102-harness.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 72: MANUAL, expected output =====
+5
+===== block at case line 75 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a039-9539-776a-9fdb-f8942d987ba6", "state": "accepted", "code": "CF406"}}
+{"id":"01a1a039-9539-776a-9fdb-f8942d987ba6","time":"2026-11-03T07:04:50.745Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:lab-create:lab-6","action":"lab-create","lab_id":"lab-6","work_unit":"epic-1","names":{"lab":"Snezhnaya","dev":"Tartaglia","validator":"Arlecchino"}}
+{"id":"01a1a039-953e-77a6-8a4b-d97c9d6590b9","time":"2026-11-03T07:04:50.745Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a1a039-9539-776a-9fdb-f8942d987ba6","request_ref":"01a1a039-9539-776a-9fdb-f8942d987ba6","action":"lab-create","code":"CF406","message":"The Factory already runs the maximum number of Labs"}
+0
+lab-6-folder-exit=1
+windows-diff-exit=0
+===== check at case line 98 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])' "$RUN_DIR/evidence/tc-4102-create.json"
+expected: [accepted CF406]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])
+                                                           ~^^^^^^^^^
+KeyError: 'state'] rc=1
+RESULT: FAIL
+===== check at case line 99 =====
+cmd: python3 -c 'import json,sys; rs=[json.loads(l) for l in open(sys.argv[1])]; print([r["kind"] for r in rs], [r.get("code") for r in rs])' "$RUN_DIR/evidence/tc-4102-requests.jsonl"
+expected: [['request.submitted', 'request.refused'] ['CF406']]
+got: [['request.submitted', 'request.refused'] [None, 'CF406']] rc=0
+RESULT: FAIL
+===== check at case line 100 =====
+cmd: cat "$RUN_DIR/evidence/tc-4102-lab-6-lines.txt"
+expected: [0]
+got: [0] rc=0
+RESULT: PASS
+===== check at case line 101 =====
+cmd: cat "$RUN_DIR/evidence/tc-4102-folder.txt"
+expected: [lab-6-folder-exit=1]
+got: [lab-6-folder-exit=1] rc=0
+RESULT: PASS
+===== check at case line 102 =====
+cmd: grep -c 'windows-diff-exit=0' "$RUN_DIR/evidence/tc-4102-windows-diff.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== block at case line 105 =====
+home_removed=0
+===== totals =====
+checks=7 passed=5 failed=2 manual=1

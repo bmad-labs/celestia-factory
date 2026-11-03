@@ -25,12 +25,15 @@ HOOK_PINS = (
 def render_settings(template: str, home: Path, marker: str, agent_id: str, role: str) -> dict[str, Any]:
     """Fill `{{home}}`, `{{marker}}`, `{{agent_id}}` and `{{role}}` of a Role template.
 
-    Raises ValueError when it is not JSON, TypeError when it is JSON but not an object.
+    Raises ValueError when it is not JSON or holds a placeholder the renderer does not fill, TypeError when
+    it is JSON but not an object. An unfilled placeholder would leave the Agent unguarded.
     """
     values = {"home": str(home), "marker": marker, "agent_id": agent_id, "role": role}
     text = template
     for name, value in values.items():
         text = text.replace("{{" + name + "}}", _json_text(value))
+    if "{{" in text:
+        raise ValueError("the template holds a placeholder the renderer does not fill")
     document = json.loads(text)
     if not isinstance(document, dict):
         raise TypeError("the template is not a JSON object")

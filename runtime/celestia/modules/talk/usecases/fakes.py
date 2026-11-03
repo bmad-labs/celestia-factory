@@ -28,6 +28,9 @@ class FakeRecords:
     def records(self, path):
         return list(self.files.get(path, []))
 
+    def log_paths(self, pattern):
+        return ()
+
     def tail(self, path, count):
         return self.files.get(path, [])[-count:]
 

@@ -1,0 +1,75 @@
+cmd: cat "$RUN_DIR/evidence/tc-4101-folder.txt"
+expected: [lab-folder-exit=0]
+got: [lab-folder-exit=0] rc=0
+RESULT: PASS
+===== check at case line 93 =====
+cmd: python3 -c 'import json,sys; rs=[json.loads(l) for l in open(sys.argv[1])]; print([r["kind"] for r in rs], [r.get("outside_key") for r in rs if r["kind"]=="request.done"])' "$RUN_DIR/evidence/tc-4101-requests.jsonl"
+expected: [['request.submitted', 'request.done'] ['lab-create:lab-1']]
+got: [['request.submitted', 'request.done'] ['lab-create:lab-1']] rc=0
+RESULT: PASS
+===== check at case line 94 =====
+cmd: python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["channel"], r["owner"], r["visibility"], r["members"])' "$RUN_DIR/evidence/tc-4101-channel.jsonl"
+expected: [lab-1-general delivery-manager private ['lab-1-dev', 'lab-1-validator', 'delivery-manager']]
+got: [lab-1-general delivery-manager private ['lab-1-dev', 'lab-1-validator', 'delivery-manager']] rc=0
+RESULT: PASS
+===== check at case line 95 =====
+cmd: python3 -c 'import json,sys; s=[x for x in json.load(open(sys.argv[1]))["sessions"] if x["agent_id"]=="lab-1-validator"][0]; print(s["display_name"], s["cwd"])' "$RUN_DIR/evidence/tc-4101-sessions.json"
+expected: [Ganyu /tmp/cfuat-37/home/work/lab-1/validator]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; s=[x for x in json.load(open(sys.argv[1]))["sessions"] if x["agent_id"]=="lab-1-validator"][0]; print(s["display_name"], s["cwd"])
+                                                                                                                                              ~^^^^^^^
+KeyError: 'cwd'] rc=1
+RESULT: FAIL
+===== check at case line 96 =====
+cmd: python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["kind"], r["display_name"], r["cwd"])' "$RUN_DIR/evidence/tc-4101-validator-sessions.jsonl"
+expected: [session.started Ganyu /tmp/cfuat-37/home/work/lab-1/validator]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["kind"], r["display_name"], r["cwd"])
+                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-03-07/evidence/tc-4101-validator-sessions.jsonl'] rc=1
+RESULT: FAIL
+===== check at case line 97 =====
+cmd: grep -c '^Ganyu$' "$RUN_DIR/evidence/tc-4101-windows.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 98 =====
+cmd: grep -c '"item": "request-outcome"' "$RUN_DIR/evidence/tc-4101-dm-inbox.jsonl"
+expected: [1]
+got: [0] rc=1
+RESULT: FAIL
+===== totals =====
+checks=11 passed=7 failed=4 manual=0
+===== extra evidence: the .factory tree after the Lab opened =====
+agents/delivery-manager/inbox.jsonl
+budget.json
+github-watch.json
+labs.jsonl
+labs/lab-1/agents/lab-1-validator/sessions.jsonl
+labs/lab-1/channels/general.jsonl
+requests.jsonl
+===== D25 lab agent folder record =====
+{"id":"01a1a038-79d6-7609-8f47-bed6f3c0df01","time":"2026-11-03T07:03:38.197Z","agent":"runner","kind":"session.started","request_id":"runner:session:05871faf-9e53-4f5c-ae0d-2c8b0b7324e9:start","agent_id":"lab-1-validator","session_id":"05871faf-9e53-4f5c-ae0d-2c8b0b7324e9","resumed":false,"display_name":"Ganyu","cwd":"/tmp/cfuat-37/home/work/lab-1/validator","model":"copilot-sonnet-5.5","effort":"medium","autocompact_window":1000000,"runtime_sha":"e17ec3a8419cd72f06af8b0f0771b7ad17591190","transcript":"/tmp/cfuat-37/home/claude/projects/-tmp-cfuat-37-home-work-lab-1-validator/05871faf-9e53-4f5c-ae0d-2c8b0b7324e9.jsonl"}
+===== lab folder tree =====
+labs/lab-1
+labs/lab-1/agents
+labs/lab-1/agents/lab-1-validator
+labs/lab-1/agents/lab-1-validator/sessions.jsonl
+labs/lab-1/channels
+labs/lab-1/channels/general.jsonl
+===== worktrees =====
+worktree /private/tmp/cfuat-37/home/work
+HEAD 556e66ea4c1cef9663b4d7bd834156807e607d23
+branch refs/heads/staging
+
+worktree /private/tmp/cfuat-37/home/work/lab-1/validator
+HEAD 556e66ea4c1cef9663b4d7bd834156807e607d23
+detached
+
+worktree /private/tmp/cfuat-37/home/work/po
+HEAD 556e66ea4c1cef9663b4d7bd834156807e607d23
+branch refs/heads/plan/epic-3
+
+===== stop-harness part of Cleanup (the destroy of state happens after the capture) =====

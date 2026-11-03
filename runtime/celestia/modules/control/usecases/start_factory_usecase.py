@@ -25,6 +25,7 @@ from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_WORKTREE
 from celestia.shared.domain.constants.labels import FACTORY_LABELS
 from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.entities.shutdown import ShutdownMode
 from celestia.shared.domain.enums.role import SHARED_ROLES, Role
 from celestia.shared.domain.repositories.blueprint_repository import BlueprintRepository
 from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
@@ -90,6 +91,17 @@ class StartFactoryUseCase:
         self._stop = stop
 
     def execute(self, request: StartFactoryRequest) -> FactoryStatusPresenter:
+        # A stop or a restart owns the record and its sessions: the start waits before any side effect. A
+        # `session` record is one Lab session ending, and blocks nothing.
+        record = self._stop.read()
+        if record is not None and record.stopping and record.mode is not ShutdownMode.SESSION:
+            # `control.start` publishes no "stopping" code: `CF602` is its declared conflict for a
+            # shared Agent whose session id a live process still holds, and a stop is exactly that.
+            raise FactoryError(
+                ErrorCode.SESSION_RUNNING,
+                "A stop or restart is still running, and its sessions hold their ids; run "
+                "`celestia start` again when it has finished",
+            )
         warning = self._check_blueprint(request.blueprint_path)
         # The pinned install is proved before anything launches: a failed test refuses `CF606` (AD-22).
         pin = self._prepare_claude_code.execute(PrepareClaudeCodeRequest())
@@ -102,8 +114,10 @@ class StartFactoryUseCase:
         self._prepare_work_clone()
         # The Agents read `staging`, so the Blueprint must be there, not only in the User's checkout.
         self._check_pushed_blueprint(request)
-        # A new run of the Factory is not the one an earlier `celestia stop` reported as stopped.
-        self._stop.clear()
+        # A new run of the Factory is not the one an earlier `celestia stop` reported as stopped; a
+        # `session` record still in flight is the tick's to finish and delete.
+        if record is not None and not record.stopping:
+            self._stop.clear()
         # Every shared Agent joins `general` before the first session starts (Story 2.8).
         self._bus.execute(EnsureGeneralChannelCommand())
         # The three labels exist before an Agent opens its first issue; a refusal is not a start refusal.
@@ -217,7 +231,7 @@ class StartFactoryUseCase:
             session = registered.get(role)
             # A held lock means a live `claude` that `claude agents` may not list yet.
             if session is not None and (
-                session.session_id in live or self._locks.is_held(session.session_id)
+                session.session_id in live or self._lock_held(session.agent_id, session.session_id)
             ):
                 running.append(session.display_name)
                 continue
@@ -230,6 +244,16 @@ class StartFactoryUseCase:
                     error.error_code, f"{error.message}. Agents running: {', '.join(running)}"
                 ) from None
         return running
+
+    def _lock_held(self, agent_id: str, session_id: str) -> bool:
+        """True when the lock is held; a lock this probe cannot read refuses the start."""
+        try:
+            return self._locks.is_held(session_id)
+        except OSError as error:
+            raise FactoryError(
+                ErrorCode.SESSION_RUNNING,
+                f"{agent_id}: {self._home.session_lock(session_id)} cannot be read as a lock ({error})",
+            ) from None
 
     def _launch_command(self, role: Role, session: Session | None) -> LaunchSessionCommand:
         cwd = self._home.work / role

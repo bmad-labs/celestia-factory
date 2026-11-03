@@ -1,15 +1,22 @@
 import logging
+import shutil
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.modules.delivery.models.presenters.request_presenter import ACCEPTED, RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
+from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.modules.talk.commands.ensure_lab_channel_command import EnsureLabChannelCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
+from celestia.shared.domain.apis.process_api import ProcessApi
+from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
     IMPLEMENTATION_ARTIFACTS,
     PLAN_BRANCH_PREFIX,
@@ -20,10 +27,14 @@ from celestia.shared.domain.constants.branches import (
 from celestia.shared.domain.constants.requests import DONE, MERGE, REFUSED, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.entities.shutdown import ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
+from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.approved_by import done_diff_only, with_approved_by
 from celestia.shared.domain.rules.decision import (
     DECISION,
@@ -31,10 +42,22 @@ from celestia.shared.domain.rules.decision import (
     PLAN_SUBJECTS,
     approves_plan,
 )
+from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.inbox import ITEM, RUNNER, inbox_log, summary
+from celestia.shared.domain.rules.lab_slot import (
+    lab_name_free,
+    lab_name_key,
+    lab_story_held,
+    live_labs,
+    next_lab_id,
+    port_base,
+    used_names,
+)
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX, plan_pr_only
 from celestia.shared.domain.rules.staging_move import staging_move_harmless
+from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequestState
+from celestia.shared.domain.types.session_verdict import EndReason
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -42,8 +65,30 @@ OUTCOME = "request-outcome"
 CONTROL = "control.json"
 CHECK_RUN = "factory/graded"
 COMMIT_MESSAGE = "plan: {unit} approved by {decision}"
+LAB_CREATE = "lab-create"
+LAB_DESTROY = "lab-destroy"
+LAB_CREATED = "lab.created"
+LAB_DESTROYED = "lab.destroyed"
+LAB_DESTROYED_REASON: EndReason = "lab-destroyed"
+LABS_LOG = "labs.jsonl"
+RUN_STATES = "runs/*/state.jsonl"
+LAB_FOLDER = "labs"
+VALIDATOR_WORKTREE = "validator"
+LAB_NAME_KEYS = ("lab", "dev", "validator")
+VALIDATOR_AGENT = "validator"
+REFUSED_LAUNCH_SUFFIX = ":launch-refused"
+BUILT_ACTIONS = (MERGE, LAB_CREATE, LAB_DESTROY)
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class LabCreate:
+    """The slot, unit and three names a `lab-create` carries, checked before the request is recorded."""
+
+    lab_id: str
+    work_unit: str
+    names: dict[str, str]
 
 
 class ExecuteRequestUseCase:
@@ -51,8 +96,10 @@ class ExecuteRequestUseCase:
 
     A Plan PR takes AD-16's Plan branch: its head branch picks the branch, a Decision Record at the head
     SHA replaces the grade, `plan_pr_only` proves every path is a Ticket Tree file, one commit stamps
-    `approved_by` on the work unit, and the check run follows before the squash merge. The answer is
-    `accepted` in every case the runner took the request; the outcome is a record and an inbox item.
+    `approved_by` on the work unit, and the check run follows before the squash merge. A Lab action takes
+    AD-16's Lab branch: the slot, the three names the DM generated, the folder, the App Validator's
+    worktree, the Lab `general` Channel and its session. The answer is `accepted` in every case the
+    runner took the request; the outcome is a record and an inbox item.
     """
 
     def __init__(
@@ -63,9 +110,14 @@ class ExecuteRequestUseCase:
         config: ConfigRepository,
         records: RecordRepository,
         snapshots: SnapshotRepository,
+        registry: RegistryRepository,
+        locks: SessionLockApi,
+        stop: StopRepository,
+        process: ProcessApi,
         bus: CommandBus,
         gate: Path,
         approve_worktree: Path,
+        home: FactoryHome,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._github = github
@@ -74,15 +126,22 @@ class ExecuteRequestUseCase:
         self._config = config
         self._records = records
         self._snapshots = snapshots
+        self._registry = registry
+        self._locks = locks
+        self._stop = stop
+        self._process = process
         self._bus = bus
         self._gate = gate
         self._approve_worktree = approve_worktree
+        self._home = home
         self._now = now
 
     def execute(self, request: ExecuteRequestRequest) -> RequestPresenter:
         self._check_caller(request)
         self._check_built(request)
         self._check_running()
+        create = self._lab_create(request) if request.action == LAB_CREATE else None
+        closed = self._lab_id(request) if request.action == LAB_DESTROY else ""
         now = self._now()
         submitted = self._records.append(
             REQUESTS_LOG,
@@ -92,7 +151,7 @@ class ExecuteRequestUseCase:
         if earlier is not None:
             return self._answer_again(submitted.id, earlier)
         try:
-            outcome = self._merge(request, submitted, now)
+            outcome = self._outcome(request, submitted, now, create, closed)
         except FactoryError as error:
             refused = self._refuse(request, submitted, error, now)
             self._ring(request.agent_id, refused, error.message, now)
@@ -100,6 +159,19 @@ class ExecuteRequestUseCase:
             return RequestPresenter(submitted.id, ACCEPTED, code=error.error_code.code)
         self._ring(request.agent_id, outcome, str(outcome.fields["outcome"]), now)
         return RequestPresenter(submitted.id, ACCEPTED, outcome=str(outcome.fields["outcome"]))
+
+    def _outcome(
+        self, request: ExecuteRequestRequest, submitted: Record, now: datetime, create, closed: str
+    ) -> Record:
+        """The action's record; a folder this Mac will not write is a refusal, not an answer lost."""
+        try:
+            if request.action == LAB_CREATE:
+                return self._create_lab(request, submitted, now, create)
+            if request.action == LAB_DESTROY:
+                return self._destroy_lab(request, submitted, now, closed)
+            return self._merge(request, submitted, now)
+        except OSError as error:
+            raise FactoryError(ErrorCode.UNKNOWN, f"{request.action}: {error}") from error
 
     def _check_caller(self, request: ExecuteRequestRequest) -> None:
         """Only the Delivery Manager asks; every other Role is refused before any record (D19)."""
@@ -111,21 +183,33 @@ class ExecuteRequestUseCase:
 
     def _check_built(self, request: ExecuteRequestRequest) -> None:
         """The actions a later Story owns answer `CF611`, so no record claims work nobody did."""
-        if request.action != MERGE:
+        if request.action not in BUILT_ACTIONS:
             raise FactoryError(
                 ErrorCode.COMMAND_NOT_BUILT,
                 f"`request {request.action}` is not built yet; a later Story adds it",
             )
-        if request.story_id is not None:
+        if request.action == MERGE and request.story_id is not None:
             raise FactoryError(
                 ErrorCode.COMMAND_NOT_BUILT,
                 f"a `merge` of Story {request.story_id} is not built yet; a later Story adds it",
             )
 
     def _check_running(self) -> None:
-        """A paused Factory takes no new privileged request (`CF410`)."""
+        """A paused Factory, one still stopping, or a restart, takes no new request (`CF410`).
+
+        A `session` record is one Lab session ending: it neither pauses the Factory nor blocks a request.
+        """
         if ControlState.from_document(self._snapshots.read(CONTROL)).paused:
             raise FactoryError(ErrorCode.PAUSED)
+        shutdown = self._stop.read()
+        if shutdown is None or not shutdown.stopping or shutdown.mode is ShutdownMode.SESSION:
+            return
+        if shutdown.mode is ShutdownMode.RESTART:
+            reasons = ", ".join(sorted({step.end_reason for step in shutdown.sessions}))
+            raise FactoryError(
+                ErrorCode.PAUSED, f"Sessions are restarting ({reasons}); ask again when they run"
+            )
+        raise FactoryError(ErrorCode.PAUSED, "The Factory is still stopping; wait for it to report `stopped`")
 
     def _outcome_of(self, request_id: str) -> Record | None:
         """The outcome a retried request already produced, so a lost answer is not acted on twice."""
@@ -151,7 +235,7 @@ class ExecuteRequestUseCase:
         state = self._github.read_pr(pr)
         # AD-16's lookup: a PR that already merged answers done, so a replay never merges twice.
         if state.merged_at is not None:
-            return self._done(request, submitted, now, f"PR {pr} was already merged")
+            return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_pr(state, sha)
         decision = self._approval(pr, sha, unit)
         base = self._branch_point(sha)
@@ -168,7 +252,246 @@ class ExecuteRequestUseCase:
             submitted,
             now,
             f"PR {pr} squash-merged to {STAGING_BRANCH} with {unit} approved by {decision.id}",
+            f"merge:{pr}:{sha}",
         )
+
+    def _create_lab(
+        self, request: ExecuteRequestRequest, submitted: Record, now: datetime, create: LabCreate
+    ) -> Record:
+        """AD-16's Lab branch, in the order the matrix checks it: limit, slot, names, then the five writes.
+
+        A `lab.created` record for this slot is the finished work: a retry answers it and creates nothing,
+        because the folder, worktree and Channel below can run again but a second launch cannot. The
+        record goes before the launch, so a crash there leaves a slot the retry finds instead of a `CF101`.
+        """
+        lab_id, unit, names = create.lab_id, create.work_unit, create.names
+        config = self._config.load()
+        records = self._records.records(LABS_LOG)
+        opened = next(
+            (
+                record
+                for record in records
+                if record.kind == LAB_CREATED and record.fields.get("lab_id") == lab_id
+            ),
+            None,
+        )
+        if opened is not None:
+            if any(
+                record.kind == LAB_DESTROYED and record.fields.get("lab_id") == lab_id for record in records
+            ):
+                raise FactoryError(
+                    ErrorCode.INPUT_INVALID, f"lab_id: Lab {lab_id} is closed; open the next free slot"
+                )
+            self._check_same_lab(opened, create)
+            unit = str(opened.fields.get("work_unit", ""))
+            self._ensure_validator(lab_id, str(opened.fields.get("validator_name", "")))
+            return self._done(
+                request, submitted, now, f"Lab {lab_id} opened for {unit}", f"lab-create:{lab_id}"
+            )
+        if len(live_labs(records)) >= config.factory.max_labs:
+            raise FactoryError(ErrorCode.LAB_LIMIT)
+        expected = next_lab_id(records)
+        if lab_id != expected:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"lab_id: {lab_id} is not the next free slot; the next free slot is {expected}",
+            )
+        used = used_names(records)
+        reserved = self._reserved_names(config, records, lab_id)
+        if any(not lab_name_free(name, used, reserved) for name in names.values()):
+            raise FactoryError(ErrorCode.LAB_NAME_USED)
+        self._bus.execute(EnsureLabChannelCommand(lab_id))
+        (self._home.factory_root / LAB_FOLDER / lab_id).mkdir(parents=True, exist_ok=True)
+        worktree = self._validator_worktree(lab_id)
+        fields = {
+            "lab_id": lab_id,
+            "work_unit": unit,
+            "term_set": config.term_set.name,
+            "lab_name": names["lab"],
+            "dev_name": names["dev"],
+            "validator_name": names["validator"],
+            "port_base": port_base(lab_id),
+        }
+        record = Record.create(RUNNER, LAB_CREATED, f"runner:lab-create:{lab_id}", fields, now)
+        self._records.append(LABS_LOG, record)
+        try:
+            self._launch_validator(lab_id, names["validator"], worktree)
+        except FactoryError, OSError:
+            # A Lab with no App Validator is closed again, so the DM can open a fresh slot.
+            self._close_lab(lab_id, unit, now, REFUSED_LAUNCH_SUFFIX)
+            raise
+        return self._done(request, submitted, now, f"Lab {lab_id} opened for {unit}", f"lab-create:{lab_id}")
+
+    def _check_same_lab(self, opened: Record, create: LabCreate) -> None:
+        """A retry names the same unit and the three names as the record it replays (`CF101`)."""
+        recorded = (
+            opened.fields.get("work_unit"),
+            opened.fields.get("lab_name"),
+            opened.fields.get("dev_name"),
+            opened.fields.get("validator_name"),
+        )
+        asked = (create.work_unit, create.names["lab"], create.names["dev"], create.names["validator"])
+        if recorded != asked:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"lab_id: Lab {create.lab_id} is recorded for {recorded[0]} as "
+                f"{recorded[1]}/{recorded[2]}/{recorded[3]}, and this retry names {asked[0]} as "
+                f"{asked[1]}/{asked[2]}/{asked[3]}",
+            )
+
+    def _reserved_names(self, config, records: list[Record], lab_id: str) -> list[str]:
+        """Names a Lab may not take: the Term Set's names, the fixed Agent ids and every slot's ids."""
+        names = [*config.term_set.names.values(), *(role.value for role in Role)]
+        slots = [lab_id]
+        slots += [str(record.fields["lab_id"]) for record in records if record.kind == LAB_CREATED]
+        for slot in slots:
+            names += [slot, f"{slot}-dev", f"{slot}-validator"]
+        return names
+
+    def _ensure_validator(self, lab_id: str, display_name: str) -> None:
+        """A replay starts the App Validator a crash left behind, unless its process still runs (AD-1).
+
+        Its registry entry can outlive the process, so the `factory-exec` lock of its session id and its
+        pid are read; a missing lock file alone would start a second `claude` on the same worktree.
+        """
+        agent_id = f"{lab_id}-{VALIDATOR_AGENT}"
+        if any(
+            session.agent_id == agent_id and self._validator_runs(session)
+            for session in self._registry.sessions()
+        ):
+            return
+        self._launch_validator(lab_id, display_name, self._validator_worktree(lab_id))
+
+    def _validator_runs(self, session: Session) -> bool:
+        """True when this registry entry's session still runs (AD-1).
+
+        Its `factory-exec` lock answers that, and a lock the probe cannot read counts as held so that no
+        unknown answer starts a second `claude`. A missing lock is read through the pid, and only a pid
+        whose command line names this session id is that session: a Mac may reuse a pid.
+        """
+        try:
+            if self._locks.is_held(session.session_id):
+                return True
+        except OSError:
+            return True
+        command = self._process.command_of(session.pid)
+        return command is not None and f"--session-id {session.session_id}" in command
+
+    def _launch_validator(self, lab_id: str, display_name: str, worktree: Path) -> None:
+        self._bus.execute(
+            LaunchSessionCommand(
+                agent_id=f"{lab_id}-{VALIDATOR_AGENT}",
+                role=Role.VALIDATOR,
+                cwd=worktree,
+                first_prompt=first_prompt(Role.VALIDATOR),
+                display_name=display_name or None,
+            )
+        )
+
+    def _close_lab(self, lab_id: str, unit: str, now: datetime, suffix: str) -> None:
+        record = Record.create(
+            RUNNER,
+            LAB_DESTROYED,
+            f"runner:lab-destroy:{lab_id}{suffix}",
+            {"lab_id": lab_id, "work_unit": unit},
+            now,
+        )
+        self._records.append(LABS_LOG, record)
+
+    def _destroy_lab(
+        self, request: ExecuteRequestRequest, submitted: Record, now: datetime, lab_id: str
+    ) -> Record:
+        """`lab-destroy`: refuse while a Story holds the Lab, else stop its App Validator, then record it.
+
+        The record goes after the stop order, so it can never claim a destroy that left the session
+        running. The Lab folder stays: D24 keeps its Channels, Wiki and Agent records.
+        """
+        records = self._records.records(LABS_LOG)
+        created = next(
+            (
+                record
+                for record in records
+                if record.kind == LAB_CREATED and record.fields.get("lab_id") == lab_id
+            ),
+            None,
+        )
+        if created is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID, f"lab_id: no Lab {lab_id} was created in this project"
+            )
+        if any(record.kind == LAB_DESTROYED and record.fields.get("lab_id") == lab_id for record in records):
+            raise FactoryError(ErrorCode.INPUT_INVALID, f"lab_id: Lab {lab_id} is already closed")
+        unit = str(created.fields.get("work_unit", ""))
+        if lab_story_held(self._run_states(), lab_id):
+            raise FactoryError(ErrorCode.LAB_BUSY)
+        self._bus.execute(
+            StopSessionCommand(agent_id=f"{lab_id}-{VALIDATOR_AGENT}", end_reason=LAB_DESTROYED_REASON)
+        )
+        self._close_lab(lab_id, unit, now, "")
+        return self._done(request, submitted, now, f"Lab {lab_id} closed", f"lab-destroy:{lab_id}")
+
+    def _lab_create(self, request: ExecuteRequestRequest) -> LabCreate:
+        """The three fields a create cannot run without; a bad one refuses before any record (`CF101`)."""
+        if request.lab_id is None:
+            raise FactoryError(ErrorCode.INPUT_INVALID, "lab_id: a lab-create names its next free slot")
+        if request.work_unit is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID, "work_unit: a lab-create names the work unit the Lab builds"
+            )
+        return LabCreate(request.lab_id, request.work_unit, self._lab_names(request))
+
+    def _lab_id(self, request: ExecuteRequestRequest) -> str:
+        if request.lab_id is None:
+            raise FactoryError(ErrorCode.INPUT_INVALID, "lab_id: a lab-destroy names the Lab it closes")
+        return request.lab_id
+
+    def _lab_names(self, request: ExecuteRequestRequest) -> dict[str, str]:
+        names = request.names
+        if not isinstance(names, dict):
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                "names: a lab-create carries an object with lab, dev and validator",
+            )
+        blank = [
+            key
+            for key in LAB_NAME_KEYS
+            if not isinstance(names.get(key), str) or not lab_name_key(names[key])
+        ]
+        if blank:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"names: a lab-create names {', '.join(blank)}; the DM generates them",
+            )
+        chosen = {key: str(names[key]).strip() for key in LAB_NAME_KEYS}
+        if len({lab_name_key(name) for name in chosen.values()}) < len(LAB_NAME_KEYS):
+            raise FactoryError(
+                ErrorCode.LAB_NAME_USED, "names: the three generated names must differ; generate new names"
+            )
+        return chosen
+
+    def _validator_worktree(self, lab_id: str) -> Path:
+        """`work/<lab>/validator/`, detached at `origin/staging`: AD-7 names no validator branch.
+
+        An existing worktree stays as it is, so a retried create keeps the Validator's work; a folder with
+        no `.git` is a crash's leftover, and git refuses to add a worktree over it. The work clone is
+        fetched first: only `control.start` fetches it, so its `origin/staging` is stale by the time a Lab
+        opens, and AD-8 means the commit the gate holds.
+        """
+        worktree = self._home.work / lab_id / VALIDATOR_WORKTREE
+        if (worktree / ".git").exists():
+            return worktree
+        self._git.fetch(self._home.work, self._app_token.current())
+        self._git.worktree_prune(self._home.work)
+        if worktree.is_file() or worktree.is_symlink():
+            worktree.unlink()
+        elif worktree.exists():
+            shutil.rmtree(worktree)
+        self._git.worktree_add_detached(self._home.work, worktree, REMOTE_STAGING_BRANCH)
+        return worktree
+
+    def _run_states(self) -> list[list[Record]]:
+        """Every Story's live run state, which `CF405` reads to see what a Lab still holds."""
+        return [self._records.records(path) for path in self._records.log_paths(RUN_STATES)]
 
     def _check_pr(self, state: PullRequestState, sha: str) -> None:
         """Step 1: the PR is open, targets `staging`, comes from a `plan/*` branch, at the asked SHA."""
@@ -290,13 +613,15 @@ class ExecuteRequestUseCase:
                 f"GitHub did not merge PR {pr}: {error.message}; the Delivery Manager decides",
             ) from error
 
-    def _done(self, request: ExecuteRequestRequest, submitted: Record, now: datetime, outcome: str) -> Record:
+    def _done(
+        self, request: ExecuteRequestRequest, submitted: Record, now: datetime, outcome: str, outside_key: str
+    ) -> Record:
         """Step 8: what happened, keyed by the outside action so a replay finds it."""
         fields = {
             "request_ref": submitted.id,
             "action": request.action,
             "outcome": outcome,
-            "outside_key": f"merge:{request.pr}:{request.sha}",
+            "outside_key": outside_key,
         }
         return self._records.append(
             REQUESTS_LOG,

@@ -1,0 +1,71 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=10156
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=f0bfd4064c03034268324b74913206df6fa56959
+stand-in written: /tmp/cfuat-37/tools/claude/2.1.308/claude
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a056-b8d0-755e-b986-44372c85a092", "state": "accepted", "outcome": "Lab lab-1 opened for epic-1"}}
+10461
+runner-log
+Ganyu
+=== CHECK 1 create answer
+accepted Lab lab-1 opened for epic-1
+=== CHECK 2 Ganyu tab
+1
+=== CHECK 3 validator pid alive
+0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a056-ba1d-7252-9a5b-93b56e971af1", "state": "accepted", "outcome": "Lab lab-1 closed"}}
+{"id":"01a1a056-b95d-745b-9a95-a14f0d4bfeec","time":"2026-11-03T07:36:40.400Z","agent":"runner","kind":"lab.created","request_id":"runner:lab-create:lab-1","lab_id":"lab-1","work_unit":"epic-1","term_set":"teyvat","lab_name":"Liyue","dev_name":"Keqing","validator_name":"Ganyu","port_base":4100}
+{"id":"01a1a056-ba31-762e-9bee-8bde42bad7ef","time":"2026-11-03T07:36:40.733Z","agent":"runner","kind":"lab.destroyed","request_id":"runner:lab-destroy:lab-1","lab_id":"lab-1","work_unit":"epic-1"}
+lab-folder-exit=0
+{
+  "stopping": true,
+  "mode": "session",
+  "started_at": "2026-11-03T07:36:40Z",
+  "sessions": [
+    {
+      "agent_id": "lab-1-validator",
+      "phase": "notice",
+      "noticed_at": "2026-11-03T07:36:40Z",
+      "end_reason": "lab-destroyed"
+    }
+  ]
+}
+{"id":"01a1a056-b98d-7339-b0d3-e8f9111443cf","time":"2026-11-03T07:36:40.587Z","agent":"runner","kind":"session.started","request_id":"runner:session:f3f9691e-8503-42fe-bf72-c7dc8d5a31d3:start","agent_id":"lab-1-validator","session_id":"f3f9691e-8503-42fe-bf72-c7dc8d5a31d3","resumed":false,"display_name":"Ganyu","cwd":"/tmp/cfuat-37/home/work/lab-1/validator","model":"copilot-sonnet-5.5","effort":"medium","autocompact_window":1000000,"runtime_sha":"1a99bb6191cb50236274080db975e9494f9db0c0","transcript":"/tmp/cfuat-37/home/claude/projects/-tmp-cfuat-37-home-work-lab-1-validator/f3f9691e-8503-42fe-bf72-c7dc8d5a31d3.jsonl"}
+{"id":"01a1a059-ad87-720f-98f2-4db5243b9724","time":"2026-11-03T07:39:54.088Z","agent":"runner","kind":"session.ended","request_id":"runner:session:f3f9691e-8503-42fe-bf72-c7dc8d5a31d3:end:n-8359f2e9b9d30fad","agent_id":"lab-1-validator","session_id":"f3f9691e-8503-42fe-bf72-c7dc8d5a31d3","end_reason":"lab-destroyed","compactions":0,"final_save":false}
+runner-log
+stop-file-after-exit=1
+=== CHECK 4 destroy answer
+accepted | Lab lab-1 closed
+=== CHECK 5 labs kinds and work_unit
+['lab.created', 'lab.destroyed'] ['epic-1']
+=== CHECK 6 lab folder kept
+lab-folder-exit=0
+=== CHECK 7 stop notice mode and end reasons
+session ['lab-destroyed']
+=== CHECK 8 session.ended
+lab-1-validator lab-destroyed False
+=== CHECK 9 registry entry gone
+0
+=== CHECK 10 Ganyu tab gone
+0
+=== CHECK 11 stop record deleted
+stop-file-after-exit=1
+=== CHECK 12 request.done outside key
+1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a059-b886-73d5-88e3-bc91bef49008", "state": "accepted", "code": "CF101"}}
+1
+0
+=== CHECK 13 replay answer
+accepted CF101
+=== CHECK 14 no second lab.created
+1
+=== CHECK 15 no Sara tab
+0
+=== CLEANUP
+tmux_stopped=0
+home_removed=0

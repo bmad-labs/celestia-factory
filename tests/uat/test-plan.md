@@ -306,6 +306,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-3.8-03 | `celestia status` shows the pause reason | High | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-03-status-shows-the-pause-reason.md` |
 | TC-3.8-04 | An unserved `agent.*` command answers `CF611`, never `CF999` | High | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-04-unserved-command-answers-cf611.md` |
 | TC-3.8-05 | `records show --path` stops at the records bound and names the cut | High | PASS 2026-11-02 (VM, run 2026-11-02-08) | `TC-3.8-05-records-show-stops-at-the-bound.md` |
+| TC-4.1-01 | A Lab opens with its generated names, folder, Channel and Validator tab | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-08`) | `TC-4.1-01-a-lab-opens-with-its-names-folder-channel-and-tab.md` |
+| TC-4.1-02 | `lab-create` at `max_labs` answers CF406 and writes no Lab | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-08`) | `TC-4.1-02-lab-create-at-max-labs-is-cf406.md` |
+| TC-4.1-03 | `lab-create` with an already used name answers CF407 and writes no Lab | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-08`) | `TC-4.1-03-a-used-name-is-cf407.md` |
+| TC-4.1-04 | `lab-destroy` while a Story holds the Lab answers CF405 and keeps the Validator | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-08`) | `TC-4.1-04-destroy-is-cf405-while-a-story-holds-the-lab.md` |
+| TC-4.1-05 | `lab-destroy` stops the Validator as `lab-destroyed` and keeps the Lab folder | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-08`) | `TC-4.1-05-destroy-stops-the-validator-and-keeps-the-folder.md` |
+| TC-4.1-06 | The Lab `general` Channel holds the three members, and the Validator folder is a worktree | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-08`) | `TC-4.1-06-the-lab-channel-and-validator-worktree.md` |
 
 ## 6. Test Data
 
@@ -464,3 +470,13 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 - `celestia stop` boots the launchd job out and ends the five Agent windows, but it leaves the private tmux
   server `celestia` up with its base `runner-log` window; the next start reuses it. A run that must leave no
   server ends with `tmux -L celestia kill-server`.
+- The 4.1 cases reuse the Story 3.7 harness on `/tmp/cfuat-37/home` and replace its `claude` stand-in with
+  one that answers `--version` and `agents --json` and then sleeps, because a stand-in that exits at once
+  makes `lab-create` refuse `CF999`. That pane is what a `lab-destroy` ends, so no real Claude Code turn is
+  spent and no keychain is touched. The `NOTICE` step waits for a final save or the real 180 s timeout, so
+  TC-4.1-05 takes about four minutes. `labs.jsonl` and `runs/<story>/state.jsonl` are seeded lines for the
+  refusal cases, because `celestia request lab-create` and `celestia run set` are the only writers.
+- `tests/uat/harness/story-3-7/stop-harness.sh` now kills the private tmux server as well as the runner and
+  the scratch home, and `start-harness.sh fresh` kills it again before laying a home out: run `2026-11-03-07`
+  left a `Ganyu` window and its sleeping pane behind, so a later case counted two. Each case therefore
+  starts from a clean `tmux -L celestia`, and a case that dies before its own cleanup cannot poison the next.

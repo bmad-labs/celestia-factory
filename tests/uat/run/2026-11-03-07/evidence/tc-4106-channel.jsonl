@@ -1,0 +1,1 @@
+{"id":"01a1a042-f866-730e-9230-63dd599efeba","time":"2026-11-03T07:15:05.958Z","agent":"runner","kind":"channel.created","request_id":"runner:channel:lab-1-general","channel":"lab-1-general","owner":"delivery-manager","visibility":"private","members":["lab-1-dev","lab-1-validator","delivery-manager"]}

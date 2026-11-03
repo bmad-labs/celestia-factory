@@ -76,7 +76,8 @@ class RestartOnSignalUseCase:
         if deployed is None:
             return TickResponse()
         record = self._stop.read()
-        if record is not None and record.mode is ShutdownMode.STOP:
+        if record is not None and record.mode is not ShutdownMode.RESTART:
+            # A factory stop, or one Lab session ending, owns the record: no restart joins it.
             return TickResponse()
         saved = record
         record = self._relaunch_done(record)
@@ -133,7 +134,11 @@ class RestartOnSignalUseCase:
         if record is None or record.mode is not ShutdownMode.RESTART:
             return record
         for step in record.sessions:
-            if step.phase is not ShutdownPhase.DONE or step.relaunch is None:
+            if step.phase is not ShutdownPhase.DONE:
+                continue
+            if step.relaunch is None:
+                # A step that joined from a Lab destroy: it is done, and there is nothing to relaunch.
+                record = record.without_session(step.agent_id)
                 continue
             try:
                 self._relaunch.execute(step.agent_id, step.relaunch)

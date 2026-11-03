@@ -60,6 +60,21 @@ class PosixProcessApi:
             return None
         return int(kilobytes) // KILOBYTES_PER_MEGABYTE
 
+    def command_of(self, pid: int) -> str | None:
+        """`ps -o command=` answers the argv line; a gone pid or a failed `ps` answers nothing."""
+        try:
+            completed = self._run(
+                ["ps", "-o", "command=", "-p", str(pid)],
+                capture_output=True,
+                encoding="utf-8",
+                timeout=PS_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.SubprocessError, OSError:
+            return None
+        command = completed.stdout.strip()
+        return command if completed.returncode == 0 and command else None
+
     def _signal(self, pid: int, signal_number: int) -> None:
         """A process that already exited needs no signal; any other failure is a real error."""
         try:
