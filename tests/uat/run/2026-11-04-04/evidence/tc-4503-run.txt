@@ -1,0 +1,31 @@
+=== GIVEN ===
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=23349
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=6c7b23852f6dc3bce2284cc1887395075f0cdb95
+baseline 84faa14e274da4ff891ab807abd50a15592b5df4
+3a347d25-402a-51f9-b99d-64ca758823f5
+=== CHECKS: GIVEN ===
+CHECK G1                     PASS  expected=[3]
+CHECK G2                     PASS  expected=[0]
+CHECK G3                     PASS  expected=[1]
+CHECK G4                     PASS  expected=[building]
+=== WHEN ===
+stop_exit=0
+=== CHECKS: WHEN ===
+CHECK W1a                    PASS  expected=[stop_exit=0]
+CHECK W1b                    PASS  expected=[1]
+CHECK W2                     PASS  expected=[1 blocked]
+CHECK W3                     PASS  expected=[.ai-aftifacts/implementation-artifacts/spec-4-5-build.md True True True]
+CHECK W4                     PASS  expected=[the branch changes the Ticket Tree file .ai-aftifacts/implementation-artifacts/sprint-status.yaml; a Story PR carries only its own spec]
+CHECK W5                     PASS  expected=[1 delivery-manager build-result]
+CHECK W6                     PASS  expected=[building 2]
+=== CLEANUP ===
+tmux_stopped=0
+home_removed=0
+RESULT case=TC-4.5-03 checks=11 passed=11 failed=0

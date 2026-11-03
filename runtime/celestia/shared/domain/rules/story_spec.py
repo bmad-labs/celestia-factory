@@ -7,7 +7,9 @@ files and hands the text in. The same rule reads the plan's `staging/` tree and 
 that has not caught up with a Lab run holds no spec for that Story, and its worktree does.
 """
 
+import fnmatch
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 QUICK_SPECS = ".ai-aftifacts/specs"
@@ -34,6 +36,46 @@ def spec_pattern(flow: str, story_id: str) -> str:
     """The file-name pattern BMAD gives a Story's spec."""
     prefix = story_id.split(".", 1)[1] if flow == QUICK_FLOW else story_id
     return f"{prefix}-*.md" if flow == QUICK_FLOW else f"spec-{prefix}-*.md"
+
+
+def quick_unit(story_id: str) -> str:
+    """The work unit of a quick-flow Story: `spec-<spec-slug>` (AD-6, `designs/README.md:62`)."""
+    return f"spec-{story_id.split('.', 1)[0]}"
+
+
+def spec_hint(story_id: str) -> str:
+    """The file pattern a Story's spec should match, relative to the tree's root.
+
+    A caller with no plan cannot name the Story's flow, but the id does: a quick-flow id holds a dot.
+    """
+    if "." in story_id:
+        folder = spec_folder(QUICK_FLOW, quick_unit(story_id)).as_posix()
+        return f"{folder}/{spec_pattern(QUICK_FLOW, story_id)}"
+    return f"{PROJECT_SPECS}/{spec_pattern(PROJECT_FLOW, story_id)}"
+
+
+def spec_paths(found: Iterable[str], story_id: str) -> tuple[str, ...]:
+    """This Story's spec paths among `found`, the file paths one commit holds, relative to its root.
+
+    The commit is what the branch pushes, so a spec the worktree deleted or renamed away still counts,
+    and a draft the Dev Agent never committed is not one the PR carries.
+    """
+    folders = _spec_name_patterns(story_id)
+    matches = []
+    for path in found:
+        folder, _, name = path.rpartition("/")
+        if any(folder == wanted and fnmatch.fnmatch(name, pattern) for wanted, pattern in folders):
+            matches.append(path)
+    return tuple(sorted(matches))
+
+
+def _spec_name_patterns(story_id: str) -> tuple[tuple[str, str], ...]:
+    """The folder and the file-name pattern of a spec for this Story, in the flow its id names."""
+    wanted = [(PROJECT_SPECS, spec_pattern(PROJECT_FLOW, story_id))]
+    if "." in story_id:
+        folder = spec_folder(QUICK_FLOW, quick_unit(story_id)).as_posix()
+        wanted.append((folder, spec_pattern(QUICK_FLOW, story_id)))
+    return tuple(wanted)
 
 
 def spec_slug(spec: Path, flow: str, story_id: str) -> str:

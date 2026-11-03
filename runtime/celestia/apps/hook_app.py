@@ -36,6 +36,7 @@ PRE_TOOL_USE = "pre-tool-use"
 POST_TOOL_USE = "post-tool-use"
 CWD_CHANGED = "cwd-changed"
 FILE_CHANGED = "file-changed"
+STOP = "stop"
 STOP_FAILURE = "stop-failure"
 PRE_COMPACT = "pre-compact"
 GUARD_SESSION_START = "guard-session-start"
@@ -45,6 +46,7 @@ EVENTS = (
     POST_TOOL_USE,
     CWD_CHANGED,
     FILE_CHANGED,
+    STOP,
     STOP_FAILURE,
     PRE_COMPACT,
     GUARD_SESSION_START,
@@ -92,6 +94,8 @@ def _decide(
         return controller.cwd_changed(hook_input)
     if event == FILE_CHANGED:
         return controller.file_changed(hook_input)
+    if event == STOP:
+        return controller.stop(hook_input, environment)
     if event == STOP_FAILURE:
         return controller.stop_failure(hook_input)
     if event == PRE_COMPACT:

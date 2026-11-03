@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from celestia.modules.control.usecases.fakes import FakeSnapshots
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
 from celestia.modules.github_writes.usecases.fakes import FakeConfig, FakeGitHub, FakeSessions
 from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
@@ -21,7 +22,7 @@ def _controller(tmp_path):
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
     return GithubWritesController(
         PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path)),
-        OpenPrUseCase(github, sessions, git, Path(tmp_path), FakeConfig()),
+        OpenPrUseCase(github, sessions, git, Path(tmp_path), FakeConfig(), FakeSnapshots()),
         PostCommentUseCase(github, sessions),
         OpenIssueUseCase(github, sessions, FakeConfig()),
     )

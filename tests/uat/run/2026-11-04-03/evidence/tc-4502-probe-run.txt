@@ -1,0 +1,31 @@
+=== Given ===
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=14305
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=3eae4646d8ed2c4585ccab2b69e6ca2f288c9e32
+baseline b2d78b999cc087f07afb005d8e73235cc19b873a
+3a347d25-402a-51f9-b99d-64ca758823f5
+=== Then (Given) ===
+CHECK harness exit lines                 PASS  expected=[3] actual=[3]
+CHECK hook shim executable               PASS  expected=[0] actual=[0]
+CHECK session id is one uuid             PASS  expected=[1] actual=[1]
+CHECK run log ends at                    PASS  expected=[building] actual=[building]
+=== When ===
+stop_exit=0
+=== Then (When) ===
+CHECK stop exit line                     PASS  expected=[stop_exit=0] actual=[stop_exit=0]
+CHECK stop answers nothing               PASS  expected=[1] actual=[1]
+CHECK one build-result + status          PASS  expected=[1 blocked] actual=[1 blocked]
+CHECK spec_path + revisions              PASS  expected=[.ai-aftifacts/implementation-artifacts/spec-4-5-build.md True True True] actual=[.ai-aftifacts/implementation-artifacts/spec-4-5-build.md True True True]
+CHECK reason names the fact              PASS  expected=[status stayed in-progress: no flip to in-review] actual=[status stayed in-progress: no flip to in-review]
+CHECK DM inbox item                      PASS  expected=[1 delivery-manager build-result] actual=[1 delivery-manager build-result]
+CHECK no state move                      PASS  expected=[building 2] actual=[building 2]
+=== Cleanup ===
+tmux_stopped=0
+home_removed=0
+=== end ===

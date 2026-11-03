@@ -18,6 +18,7 @@ HOOK_PINS = (
     ("PostToolUse", "celestia-hook post-tool-use"),
     ("FileChanged", "celestia-hook file-changed"),
     ("StopFailure", "celestia-hook stop-failure"),
+    ("Stop", "celestia-hook stop"),
     ("PreCompact", "celestia-hook pre-compact"),
 )
 

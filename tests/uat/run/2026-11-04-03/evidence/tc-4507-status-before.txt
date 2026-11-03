@@ -1,0 +1,2 @@
+?? .ai-aftifacts/implementation-artifacts/bmad-build-auto-result-1.md
+?? .ai-aftifacts/implementation-artifacts/intent-gap.patch

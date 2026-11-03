@@ -1,0 +1,2 @@
+{"id": "0199a6f0-0450-7000-8000-000000000450", "time": "2026-11-03T08:00:00.000Z", "agent": "delivery-manager", "kind": "run.state-changed", "request_id": "delivery-manager:run:4-5:claimed:1", "story_id": "4-5", "from": null, "to": "claimed", "lab_id": "lab-1", "sha": "83ffbb1e7b7b486965aca7f289c0595e6f854cb3"}
+{"id": "0199a6f0-0451-7000-8000-000000000451", "time": "2026-11-03T08:05:00.000Z", "agent": "lab-1-dev", "kind": "run.state-changed", "request_id": "lab-1-dev:run:4-5:building", "story_id": "4-5", "from": "claimed", "to": "building", "lab_id": "lab-1"}

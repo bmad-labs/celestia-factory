@@ -1,15 +1,18 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks, FakeSnapshots
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.models.presenters.dispatch_presenter import DispatchPresenter
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
+from celestia.modules.publishing.usecases.fakes import FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -18,6 +21,9 @@ OTHER = "4-4"
 LAB = "lab-1"
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 NOW_TEXT = "2026-11-03T08:00:00Z"
+HEAD = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+LATER = "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
+RESULT = "run.build-result"
 
 
 class DispatchBus(FakeBus):
@@ -52,6 +58,17 @@ def _run(story_id, state, lab_id=LAB):
     )
 
 
+def _result(story_id=STORY, head=HEAD):
+    """A `run.build-result` naming the commit it was read from."""
+    return Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{story_id}:{head[:12]}",
+        {"story_id": story_id, "status": "in-review", "head": head},
+        datetime(2026, 11, 3, 8, 0, tzinfo=UTC),
+    )
+
+
 @dataclass
 class Case:
     records: WindowRecords
@@ -66,7 +83,17 @@ class Case:
         return self.target.execute()
 
 
-def _case(runs, sessions=(), locks=None, process=None, registry_error=None, bus=None, snapshots=None):
+def _case(
+    runs,
+    sessions=(),
+    locks=None,
+    process=None,
+    registry_error=None,
+    bus=None,
+    snapshots=None,
+    git=None,
+    home=None,
+):
     records = WindowRecords(runs)
     if registry_error is not None:
         registry = FakeRegistry(sessions)
@@ -77,6 +104,8 @@ def _case(runs, sessions=(), locks=None, process=None, registry_error=None, bus=
     process = process or FakeProcess()
     snapshots = snapshots or FakeSnapshots()
     bus = bus or DispatchBus()
+    git = git or FakeGit()
+    home = home or FactoryHome(Path("/factory"))
     return Case(
         records,
         registry,
@@ -84,7 +113,7 @@ def _case(runs, sessions=(), locks=None, process=None, registry_error=None, bus=
         process,
         snapshots,
         bus,
-        ReconcileRunsUseCase(records, registry, locks, process, snapshots, bus),
+        ReconcileRunsUseCase(records, registry, git, locks, process, snapshots, bus, home),
     )
 
 
@@ -186,6 +215,64 @@ def test_should_dispatch_a_building_story_when_no_dev_session_lives():
 
     # Assert
     assert case.bus.commands == [DispatchStoryCommand(STORY, LAB)]
+    assert answer.to_data() == {"dispatched": [STORY]}
+
+
+def test_should_dispatch_nothing_when_a_building_story_has_a_build_result():
+    # Arrange
+    runs = {
+        f"runs/{STORY}/state.jsonl": [
+            _run(STORY, "claimed"),
+            _run(STORY, "building"),
+            _result(),
+        ]
+    }
+    case = _case(runs, git=FakeGit(refs={"HEAD": HEAD}))
+
+    # Act
+    answer = case.run()
+
+    # Assert
+    assert (case.bus.commands, answer.to_data()) == ([], {"dispatched": []})
+
+
+def test_should_dispatch_the_story_when_the_worktree_head_moved_past_the_build_result():
+    # Arrange
+    runs = {
+        f"runs/{STORY}/state.jsonl": [
+            _run(STORY, "claimed"),
+            _run(STORY, "building"),
+            _result(head=LATER),
+        ]
+    }
+    case = _case(runs, git=FakeGit(refs={"HEAD": HEAD}))
+
+    # Act
+    answer = case.run()
+
+    # Assert
+    assert case.bus.commands == [DispatchStoryCommand(STORY, LAB)]
+    assert answer.to_data() == {"dispatched": [STORY]}
+
+
+def test_should_dispatch_a_building_story_when_a_new_claim_follows_its_build_result():
+    # Arrange
+    runs = {
+        f"runs/{STORY}/state.jsonl": [
+            _run(STORY, "claimed"),
+            _run(STORY, "building"),
+            _result(),
+            _run(STORY, "claimed", lab_id="lab-2"),
+            _run(STORY, "building", lab_id="lab-2"),
+        ]
+    }
+    case = _case(runs)
+
+    # Act
+    answer = case.run()
+
+    # Assert
+    assert case.bus.commands == [DispatchStoryCommand(STORY, "lab-2")]
     assert answer.to_data() == {"dispatched": [STORY]}
 
 

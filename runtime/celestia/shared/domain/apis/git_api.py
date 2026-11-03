@@ -123,3 +123,11 @@ class GitApi(Protocol):
     def diff(self, path: Path, base: str, head: str) -> str:
         """`git diff -U0 <base> <head>`: the added and removed lines, which step 3 reads."""
         ...
+
+    def file_at(self, path: Path, ref: str, file: str) -> str | None:
+        """`git show <ref>:<file>`: the text the commit holds, or None when it holds no such file."""
+        ...
+
+    def ls_tree(self, path: Path, ref: str) -> tuple[str, ...]:
+        """`git ls-tree -r --name-only <ref>`: every file path the commit holds, from its root."""
+        ...
