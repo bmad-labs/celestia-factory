@@ -76,3 +76,18 @@ def test_should_place_session_paths_inside_home_when_paths_are_read():
         Path("/h/gh"),
         Path("/h/registry/locks/s1.lock"),
     )
+
+
+def test_should_place_the_app_secrets_under_one_secrets_folder_when_paths_are_read():
+    # Arrange
+    target = FactoryHome(Path("/h"))
+
+    # Act
+    result = (target.secrets, target.app_token_file, target.app_env_file)
+
+    # Assert
+    assert result == (
+        Path("/h/secrets"),
+        Path("/h/secrets/app-token"),
+        Path("/h/secrets/app.env"),
+    )

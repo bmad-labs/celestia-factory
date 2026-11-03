@@ -32,6 +32,9 @@ from celestia.modules.control.commands.handlers.resume_factory_handler import Re
 from celestia.modules.control.control_controller import ControlController
 from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
+from celestia.modules.control.usecases.load_app_environment_usecase import (
+    LoadAppEnvironmentUseCase,
+)
 from celestia.modules.control.usecases.pause_factory_usecase import PauseFactoryUseCase
 from celestia.modules.control.usecases.prepare_claude_code_usecase import (
     PrepareClaudeCodeUseCase,
@@ -123,6 +126,7 @@ from celestia.modules.sessions.usecases.restart_on_signal_usecase import Restart
 from celestia.modules.sessions.usecases.stop_session_usecase import StopSessionUseCase
 from celestia.modules.story import story_module
 from celestia.modules.story.story_controller import StoryController
+from celestia.modules.story.usecases.record_holdout_result_usecase import RecordHoldoutResultUseCase
 from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
 from celestia.modules.talk import talk_module
 from celestia.modules.talk.commands import COMMAND_HANDLERS as TALK_COMMAND_HANDLERS
@@ -169,6 +173,7 @@ from celestia.shared.domain.apis.claude_install_api import ClaudeInstallApi
 from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
+from celestia.shared.domain.apis.keychain_api import KeychainApi
 from celestia.shared.domain.apis.login_env_api import LoginEnvApi
 from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.process_api import ProcessApi
@@ -190,6 +195,7 @@ from celestia.shared.domain.rules.bind_caller import bind_caller
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.files.repositories.file_app_env_repository import FileAppEnvRepository
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
 from celestia.shared.files.repositories.file_doorbell import FileDoorbell
@@ -244,6 +250,7 @@ class OutsideCalls:
     process: ProcessApi
     install: ClaudeInstallApi
     smoke: SmokeTestApi
+    keychain: KeychainApi
 
 
 @dataclass(frozen=True)
@@ -276,9 +283,11 @@ class _SessionStores:
 
 
 def real_outside_calls(home: FactoryHome, repo: GitHubRepo, run: Run = subprocess.run) -> OutsideCalls:
+    keychain = MacosKeychainApi()
+
     def app_token(config: Config) -> AppTokenApi:
         return GitHubAppTokenApi(
-            MacosKeychainApi(),
+            keychain,
             repo,
             config.factory.github_app_id,
             config.factory.github_installation_id,
@@ -307,6 +316,7 @@ def real_outside_calls(home: FactoryHome, repo: GitHubRepo, run: Run = subproces
             UserClaudeSettingsRepository(Path.home() / ".claude" / "settings.json").provider(),
             Path.home() / ".claude" / "settings.json",
         ),
+        keychain,
     )
 
 
@@ -593,7 +603,8 @@ def build_runner(
             records,
             snapshots,
             bus,
-        )
+        ),
+        RecordHoldoutResultUseCase(records),
     )
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)
     knowledge = KnowledgeController(
@@ -816,6 +827,9 @@ def _control_controller(
         sessions.claude_config,
         deploy,
         prepare_claude_code,
+        LoadAppEnvironmentUseCase(
+            config, outside.keychain, FileAppEnvRepository(home.app_env_file), repo.slug
+        ),
         outside.power,
         stop,
     )

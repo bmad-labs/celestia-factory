@@ -1,0 +1,2 @@
+13:app_env_keys = ["UAT_APP_SECRET"]
+1

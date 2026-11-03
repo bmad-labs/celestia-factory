@@ -17,7 +17,7 @@ from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.render_settings import holdout_deny_rules
+from celestia.shared.domain.rules.render_settings import holdout_deny_rules, secrets_deny_rule
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
@@ -277,6 +277,28 @@ def test_should_name_the_tmux_window_and_the_session_with_the_generated_name_whe
     assert launcher.registry.sessions()[0].display_name == "Ganyu"
 
 
+def test_should_add_the_lab_values_when_a_lab_two_validator_session_launches(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    command = LaunchSessionCommand(
+        "lab-2-validator",
+        Role.VALIDATOR,
+        launcher.home.work / "lab-2" / "validator",
+        "Load the factory-validator skill and follow its boot read order.",
+    )
+
+    # Act
+    launcher.target.execute(command)
+
+    # Assert
+    environment = json.loads(launcher.home.session_env(SESSION).read_text())
+    assert (
+        environment["FACTORY_LAB_PORT_BASE"],
+        environment["FACTORY_LAB_DB"],
+        environment["FACTORY_LAB_PROJECT"],
+    ) == ("4200", "lab-2", "lab-2")
+
+
 def test_should_render_the_role_settings_pre_trust_the_folder_and_link_user_skills_when_a_session_launches(
     tmp_path, config
 ):
@@ -331,7 +353,9 @@ def test_should_resume_with_the_same_flags_keep_compaction_counts_and_record_a_r
     assert record.fields["resumed"] is True
 
 
-def test_should_render_both_holdout_deny_rules_when_a_non_validator_session_launches(tmp_path, config):
+def test_should_render_the_holdout_and_secrets_deny_rules_when_a_non_validator_session_launches(
+    tmp_path, config
+):
     # Arrange
     launcher = Launcher(tmp_path, config)
 
@@ -340,7 +364,10 @@ def test_should_render_both_holdout_deny_rules_when_a_non_validator_session_laun
 
     # Assert
     settings = json.loads((launcher.home.settings / "po.json").read_text())
-    assert settings["permissions"]["deny"] == list(holdout_deny_rules(launcher.home.root))
+    assert settings["permissions"]["deny"] == [
+        *holdout_deny_rules(launcher.home.root),
+        secrets_deny_rule(launcher.home.root),
+    ]
 
 
 def test_should_render_no_holdout_deny_rule_when_the_validator_session_launches(tmp_path, config):

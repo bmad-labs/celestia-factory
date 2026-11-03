@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from celestia.shared.domain.constants.branches import STATE_WORKTREE
+from celestia.shared.domain.rules.app_environment import APP_ENV_NAME
 
 # macOS `sockaddr_un.sun_path` holds 104 bytes, the last one the closing NUL.
 MAX_SOCKET_PATH_BYTES = 103
@@ -82,8 +83,19 @@ class FactoryHome:
         return self.registry / "app-identity.json"
 
     @property
+    def secrets(self) -> Path:
+        """`secrets/`: the runner's secrets for the app under test, deny-read to every Role but the App
+        Validator, which sources `app.env` (AD-22)."""
+        return self.root / "secrets"
+
+    @property
     def app_token_file(self) -> Path:
-        return self.root / "secrets" / "app-token"
+        return self.secrets / "app-token"
+
+    @property
+    def app_env_file(self) -> Path:
+        """`secrets/app.env`: the `app_env_keys` values, which the App Validator sources (D6)."""
+        return self.secrets / APP_ENV_NAME
 
     @property
     def logs(self) -> Path:

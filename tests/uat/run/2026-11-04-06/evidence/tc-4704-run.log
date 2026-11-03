@@ -1,0 +1,148 @@
+
+===== PHASE tc-4704-1 =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+mkdir -p "$RUN_DIR/evidence"
+"$HARNESS/start-harness.sh" fresh > "$RUN_DIR/evidence/tc-4704-harness.txt" 2>&1
+cat "$RUN_DIR/evidence/tc-4704-harness.txt"
+. "$HARNESS/env.sh"
+SEED="$RUN_DIR/tc-4704-seed"
+rm -rf "$SEED"
+git clone --quiet "$UAT_ORIGIN" "$SEED"
+git -C "$SEED" switch --quiet -c story/4-7-app
+mkdir -p "$SEED/.factory-runtime/config"
+printf 'app_start_command = "sh start.sh"\n' > "$SEED/.factory-runtime/config/factory.toml"
+cat > "$SEED/start.sh" <<'SH'
+#!/bin/sh
+{
+  echo "PORT_BASE=$FACTORY_LAB_PORT_BASE"
+  echo "DB=$FACTORY_LAB_DB"
+  echo "PROJECT=$FACTORY_LAB_PROJECT"
+  echo "SECRET=$UAT_APP_SECRET"
+} > app-env.txt
+exec sleep 600
+SH
+chmod +x "$SEED/start.sh"
+git -C "$SEED" -c user.name=uat -c user.email=uat@example.com add --all
+git -C "$SEED" -c user.name=uat -c user.email=uat@example.com commit --quiet -m "the app under test"
+git -C "$SEED" push --quiet origin story/4-7-app
+SHA=$(git -C "$SEED" rev-parse HEAD)
+echo "sha=$SHA" > "$RUN_DIR/evidence/tc-4704-sha.txt"
+VALIDATOR="$FACTORY_HOME/work/lab-1/validator"
+git -C "$FACTORY_HOME/work" worktree add --quiet --detach "$VALIDATOR" "$SHA"
+printf 'uncommitted work of the Validator\n' > "$VALIDATOR/dirty.txt"
+mkdir -p "$FACTORY_HOME/secrets"
+printf "UAT_APP_SECRET='s3cr3t value'\n" > "$FACTORY_HOME/secrets/app.env"
+chmod 600 "$FACTORY_HOME/secrets/app.env"
+cat "$RUN_DIR/evidence/tc-4704-sha.txt"
+
+----- output -----
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=10669
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=3ad27f0983bdd4bcaf0701f9439c8b18bfdb0a96
+sha=c6cf139ef9d6b8c5eadb597aa4b88d92d8e3bdc6
+
+[stderr]
+fatal: invalid reference: c6cf139ef9d6b8c5eadb597aa4b88d92d8e3bdc6
+/tmp/cfuat-run/2026-11-04-06/blocks/tc-4704-1.sh:31: no such file or directory: /tmp/cfuat-37/home/work/lab-1/validator/dirty.txt
+
+[exit 0]
+CHECK harness three exit=0 lines: PASS
+  cmd: grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4704-harness.txt"
+  expect: 3
+  observed: 3
+CHECK worktree holds one uncommitted file: FAIL
+  cmd: git -C "$FACTORY_HOME/work/lab-1/validator" status --porcelain
+  expect: ?? dirty.txt
+  observed: 
+  stderr: fatal: cannot change to '/tmp/cfuat-37/home/work/lab-1/validator': No such file or directory
+
+===== PHASE tc-4704-2 =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+. "$HARNESS/env.sh"
+SHA=$(sed -n 's/^sha=//p' "$RUN_DIR/evidence/tc-4704-sha.txt")
+SHA12=$(printf '%s' "$SHA" | cut -c1-12)
+VALIDATOR="$FACTORY_HOME/work/lab-1/validator"
+export FACTORY_LAB_PORT_BASE=4100 FACTORY_LAB_DB=lab-1 FACTORY_LAB_PROJECT=lab-1
+cd "$VALIDATOR"
+git worktree add --quiet --detach .app "$SHA"
+cd .app
+set -a; . "$FACTORY_HOME/secrets/app.env"; set +a
+lsof -ti tcp:$FACTORY_LAB_PORT_BASE-$((FACTORY_LAB_PORT_BASE+99)) | xargs -r kill
+mkdir -p "../.runs/$SHA12"
+sh start.sh > "../app-start-$SHA12.log" 2>&1 &
+echo $! > "../.runs/$SHA12/app.pid"
+for _ in $(seq 1 20); do
+  test -s "$VALIDATOR/.app/app-env.txt" && break
+  sleep 1
+done
+cp "$VALIDATOR/.app/app-env.txt" "$RUN_DIR/evidence/tc-4704-app-env.txt"
+git -C "$VALIDATOR/.app" rev-parse HEAD > "$RUN_DIR/evidence/tc-4704-app-head.txt"
+test -e "$VALIDATOR/.app/dirty.txt"; echo "dirty_in_app=$?" > "$RUN_DIR/evidence/tc-4704-dirty.exit"
+cat "$RUN_DIR/evidence/tc-4704-app-env.txt" "$RUN_DIR/evidence/tc-4704-app-head.txt" \
+    "$RUN_DIR/evidence/tc-4704-dirty.exit"
+
+----- output -----
+dirty_in_app=1
+
+[stderr]
+/tmp/cfuat-run/2026-11-04-06/blocks/tc-4704-2.sh:cd:8: no such file or directory: /tmp/cfuat-37/home/work/lab-1/validator
+fatal: not a git repository (or any of the parent directories): .git
+/tmp/cfuat-run/2026-11-04-06/blocks/tc-4704-2.sh:cd:10: no such file or directory: .app
+mkdir: ../.runs: Permission denied
+/tmp/cfuat-run/2026-11-04-06/blocks/tc-4704-2.sh:15: no such file or directory: ../.runs/c6cf139ef9d6/app.pid
+/tmp/cfuat-run/2026-11-04-06/blocks/tc-4704-2.sh:14: permission denied: ../app-start-c6cf139ef9d6.log
+cp: /tmp/cfuat-37/home/work/lab-1/validator/.app/app-env.txt: No such file or directory
+fatal: cannot change to '/tmp/cfuat-37/home/work/lab-1/validator/.app': No such file or directory
+cat: /tmp/cfuat-run/2026-11-04-06/evidence/tc-4704-app-env.txt: No such file or directory
+
+[exit 1]
+CHECK app ran from the committed SHA: FAIL
+  cmd: cat "$RUN_DIR/evidence/tc-4704-app-head.txt"
+  expect: the value in tc-4704-sha.txt (c6cf139ef9d6b8c5eadb597aa4b88d92d8e3bdc6)
+  observed: 
+CHECK uncommitted file absent from the app tree: PASS
+  cmd: cat "$RUN_DIR/evidence/tc-4704-dirty.exit"
+  expect: dirty_in_app=1
+  observed: dirty_in_app=1
+CHECK app saw the three Lab values and the secret: FAIL
+  cmd: cat "$RUN_DIR/evidence/tc-4704-app-env.txt"
+  expect: ['PORT_BASE=4100', 'DB=lab-1', 'PROJECT=lab-1', 'SECRET=s3cr3t value']
+  observed: 
+  stderr: cat: /tmp/cfuat-run/2026-11-04-06/evidence/tc-4704-app-env.txt: No such file or directory
+CHECK start command came from the SHA's own tree: FAIL
+  cmd: SHA=$(sed -n 's/^sha=//p' "$RUN_DIR/evidence/tc-4704-sha.txt"); git -C "$FACTORY_HOME/work/lab-1/validator/.app" show "$SHA:.factory-runtime/config/factory.toml"
+  expect: app_start_command = "sh start.sh"
+  observed: 
+  stderr: fatal: cannot change to '/tmp/cfuat-37/home/work/lab-1/validator/.app': No such file or directory
+
+===== PHASE tc-4704-3 =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+. "$HARNESS/env.sh"
+SHA=$(sed -n 's/^sha=//p' "$RUN_DIR/evidence/tc-4704-sha.txt")
+SHA12=$(printf '%s' "$SHA" | cut -c1-12)
+VALIDATOR="$FACTORY_HOME/work/lab-1/validator"
+kill "$(cat "$VALIDATOR/.runs/$SHA12/app.pid")" 2>/dev/null || true
+git -C "$VALIDATOR" worktree remove --force .app 2>/dev/null || true
+rm -rf "$VALIDATOR/.runs/$SHA12"
+git -C "$VALIDATOR" worktree prune
+rm -rf "$RUN_DIR/tc-4704-seed"
+"$PROJECT_ROOT/tests/uat/harness/story-3-7/stop-harness.sh"
+
+----- output -----
+tmux_stopped=0
+home_removed=0
+
+[stderr]
+cat: /tmp/cfuat-37/home/work/lab-1/validator/.runs/c6cf139ef9d6/app.pid: No such file or directory
+fatal: cannot change to '/tmp/cfuat-37/home/work/lab-1/validator': No such file or directory
+
+[exit 0]

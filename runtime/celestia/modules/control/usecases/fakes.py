@@ -293,3 +293,45 @@ class FakeRecords:
 
     def records(self, path):
         return list(self.files.get(path, []))
+
+
+class FakeLoadAppEnv:
+    """Counts the start's secrets load; raises `error` when a key the keychain lacks refused it."""
+
+    def __init__(self, error: FactoryError | None = None):
+        self.error = error
+        self.calls = 0
+
+    def execute(self):
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+
+
+class FakeKeychain:
+    """The keychain items the test gives, by `(service, account)`; `reads` records each pair asked for."""
+
+    def __init__(self, items=None, error: FactoryError | None = None):
+        self.items = dict(items or {})
+        self.error = error
+        self.reads: list[tuple[str, str]] = []
+
+    def read(self, service, account):
+        self.reads.append((service, account))
+        if self.error is not None:
+            raise self.error
+        return self.items.get((service, account))
+
+
+class FakeAppEnv:
+    """`secrets/app.env` in memory: the last values written, and how many times it was cleared."""
+
+    def __init__(self):
+        self.written: list[dict[str, str]] = []
+        self.clears = 0
+
+    def write(self, values):
+        self.written.append(dict(values))
+
+    def clear(self):
+        self.clears += 1

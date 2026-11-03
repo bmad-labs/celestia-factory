@@ -1,0 +1,173 @@
+
+===== PHASE tc-4707-1d =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+mkdir -p "$RUN_DIR/evidence"
+"$HARNESS/start-harness.sh" fresh > "$RUN_DIR/evidence/tc-4707-harness.txt" 2>&1
+cat "$RUN_DIR/evidence/tc-4707-harness.txt"
+. "$HARNESS/env.sh"
+SEED="$RUN_DIR/tc-4707-seed"
+rm -rf "$SEED"
+git clone --quiet "$UAT_ORIGIN" "$SEED"
+git -C "$SEED" switch --quiet -c story/4-7-app
+cat > "$SEED/start.sh" <<'SH'
+#!/bin/sh
+echo "the app is up" > app-up.txt
+exec sleep 600
+SH
+chmod +x "$SEED/start.sh"
+git -C "$SEED" -c user.name=uat -c user.email=uat@example.com add --all
+git -C "$SEED" -c user.name=uat -c user.email=uat@example.com commit --quiet -m "the app under test"
+git -C "$SEED" push --quiet origin story/4-7-app
+git -C "$FACTORY_HOME/work" fetch --quiet origin
+SHA=$(git -C "$SEED" rev-parse HEAD)
+echo "sha=$SHA" > "$RUN_DIR/evidence/tc-4707-sha.txt"
+VALIDATOR="$FACTORY_HOME/work/lab-1/validator"
+git -C "$FACTORY_HOME/work" worktree add --quiet --detach "$VALIDATOR" "$SHA"
+tmux -L celestia has-session -t factory 2>/dev/null || tmux -L celestia new-session -d -s factory -n runner-log
+PANE_ID=$(tmux -L celestia new-window -P -F '#{pane_id}' -t factory -n uat-4707)
+sleep 2
+PANE_PID=$(tmux -L celestia list-panes -t "$PANE_ID" -F '#{pane_pid}')
+echo "pane=$PANE_ID pid=$PANE_PID" > "$RUN_DIR/evidence/tc-4707-pane.txt"
+SESSION_PID="$PANE_PID" python3 "$HARNESS/write-session.py" lab-1-validator validator "Ganyu" 4-7 \
+  > "$RUN_DIR/evidence/tc-4707-session.txt" 2>&1
+cat "$RUN_DIR/evidence/tc-4707-session.txt"
+FACTORY="$FACTORY_HOME/gate/state/.factory"
+mkdir -p "$FACTORY/runs/4-7"
+python3 - "$FACTORY/runs/4-7/state.jsonl" <<'PY'
+import json, sys
+row = {"id": "0199a6f0-0480-7000-8000-000000000481", "time": "2026-11-04T08:00:00.000Z",
+       "agent": "lab-1-validator", "kind": "run.state-changed",
+       "request_id": "lab-1-validator:run:4-7:validating:1", "story_id": "4-7",
+       "from": "building", "to": "validating", "lab_id": "lab-1", "lab_loop": 0,
+       "review_cycle": 0, "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"}
+open(sys.argv[1], "w", encoding="utf-8").write(json.dumps(row) + "\n")
+PY
+printf 'runs/4-7/state.jsonl\n' >> "$FACTORY_HOME/registry/write-journal.txt"
+python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["to"], r["lab_id"])' \
+  "$FACTORY/runs/4-7/state.jsonl"
+
+----- output -----
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=8872
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=c124d9e024af4f765b8ff89b221fd047273739e5
+registered lab-1-validator validator Ganyu 9177
+validating lab-1
+
+[exit 0]
+CHECK validator pane is registered: PASS
+  cmd: python3 -c 'import json,sys; rows=json.load(open(sys.argv[1]))["sessions"]; print([s["agent_id"] for s in rows])' "$FACTORY_HOME/registry/sessions.json"
+  expect: ['lab-1-validator']
+  observed: ['lab-1-validator']
+
+===== PHASE tc-4707-2 =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+. "$HARNESS/env.sh"
+SHA=$(sed -n 's/^sha=//p' "$RUN_DIR/evidence/tc-4707-sha.txt")
+SHA12=$(printf '%s' "$SHA" | cut -c1-12)
+VALIDATOR="$FACTORY_HOME/work/lab-1/validator"
+PANE_ID=$(sed -n 's/^pane=\([^ ]*\) pid=.*/\1/p' "$RUN_DIR/evidence/tc-4707-pane.txt")
+CLI="$(dirname "$FACTORY_HOME")/bin/celestia"
+export FACTORY_LAB_PORT_BASE=4100 FACTORY_LAB_DB=lab-1 FACTORY_LAB_PROJECT=lab-1
+cd "$VALIDATOR"
+git worktree add --quiet --detach .app "$SHA"
+cd .app
+mkdir -p "../.runs/$SHA12/trace"
+echo "trace of one failed Scenario" > "../.runs/$SHA12/trace/run.zip"
+sh start.sh > "../app-start-$SHA12.log" 2>&1 &
+echo $! > "../.runs/$SHA12/app.pid"
+for _ in $(seq 1 20); do
+  test -s "$VALIDATOR/.app/app-up.txt" && break
+  sleep 1
+done
+cat > "$RUN_DIR/tc-4707-fail.json" <<'JSON'
+{"request_id": "lab-1-validator:holdout:4-7:HS-07:3f9a1c2b7d4e", "target": "story", "story_id": "4-7",
+ "scenario_id": "HS-07", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "result": "fail"}
+JSON
+cat > "$RUN_DIR/tc-4707.sh" <<SH
+FACTORY_HOME="$FACTORY_HOME" FACTORY_ROLE=validator FACTORY_AGENT_ID=lab-1-validator "$CLI" holdout result < "$RUN_DIR/tc-4707-fail.json" > "$RUN_DIR/evidence/tc-4707-fail.json" 2>&1
+echo "fail_exit=\$?" > "$RUN_DIR/evidence/tc-4707-fail.exit"
+SH
+tmux -L celestia send-keys -t "$PANE_ID" "sh $RUN_DIR/tc-4707.sh" Enter
+for _ in $(seq 1 30); do
+  test -f "$RUN_DIR/evidence/tc-4707-fail.exit" && break
+  sleep 1
+done
+APP_PID=$(cat "../.runs/$SHA12/app.pid")
+cd ..
+docker compose -p "$FACTORY_LAB_PROJECT" down > "$RUN_DIR/evidence/tc-4707-compose.txt" 2>&1
+kill "$APP_PID" 2>/dev/null || true
+for _ in $(seq 1 10); do
+  kill -0 "$APP_PID" 2>/dev/null || break
+  sleep 1
+done
+git worktree remove --force .app
+rm -rf ".runs/$SHA12"
+git worktree prune
+kill -0 "$APP_PID" 2>/dev/null; echo "app_alive=$?" > "$RUN_DIR/evidence/tc-4707-app.exit"
+test -e ".runs/$SHA12"; echo "runs_left=$?" > "$RUN_DIR/evidence/tc-4707-runs.exit"
+test -f "app-start-$SHA12.log"; echo "log_kept=$?" > "$RUN_DIR/evidence/tc-4707-log.exit"
+docker compose -p "$FACTORY_LAB_PROJECT" ps > "$RUN_DIR/evidence/tc-4707-compose-ps.txt" 2>&1
+cat "$RUN_DIR/evidence/tc-4707-fail.exit" "$RUN_DIR/evidence/tc-4707-fail.json" \
+    "$RUN_DIR/evidence/tc-4707-app.exit" "$RUN_DIR/evidence/tc-4707-runs.exit" \
+    "$RUN_DIR/evidence/tc-4707-log.exit" "$RUN_DIR/evidence/tc-4707-compose-ps.txt"
+
+----- output -----
+fail_exit=0
+app_alive=1
+runs_left=1
+log_kept=0
+/tmp/cfuat-run/2026-11-04-06/blocks/tc-4707-2.sh:48: command not found: docker
+
+[exit 0]
+CHECK Scenario recorded fail: PASS
+  cmd: cat "$RUN_DIR/evidence/tc-4707-fail.exit"
+  expect: fail_exit=0
+  observed: fail_exit=0
+CHECK fail call answered ok: PASS
+  cmd: python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["status"])' "$RUN_DIR/evidence/tc-4707-fail.json"
+  expect: ok
+  observed: ok
+CHECK run folder gone: PASS
+  cmd: cat "$RUN_DIR/evidence/tc-4707-runs.exit"
+  expect: runs_left=1
+  observed: runs_left=1
+CHECK app process gone: PASS
+  cmd: cat "$RUN_DIR/evidence/tc-4707-app.exit"
+  expect: app_alive=1
+  observed: app_alive=1
+CHECK start log still on disk: PASS
+  cmd: cat "$RUN_DIR/evidence/tc-4707-log.exit"
+  expect: log_kept=0
+  observed: log_kept=0
+CHECK checkout registration gone: PASS
+  cmd: git -C "$FACTORY_HOME/work/lab-1/validator" worktree list | grep -c "\.app"
+  expect: 0
+  observed: 0
+
+===== PHASE tc-4707-3 =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+. "$HARNESS/env.sh"
+SHA=$(sed -n 's/^sha=//p' "$RUN_DIR/evidence/tc-4707-sha.txt")
+SHA12=$(printf '%s' "$SHA" | cut -c1-12)
+VALIDATOR="$FACTORY_HOME/work/lab-1/validator"
+tmux -L celestia kill-window -t uat-4707 2>/dev/null || true
+git -C "$VALIDATOR" worktree remove --force .app 2>/dev/null || true
+rm -rf "$VALIDATOR/.runs" "$VALIDATOR/app-start-$SHA12.log"
+git -C "$VALIDATOR" worktree prune
+rm -rf "$RUN_DIR/tc-4707-seed" "$RUN_DIR/tc-4707.sh" "$RUN_DIR/tc-4707-fail.json"
+"$PROJECT_ROOT/tests/uat/harness/story-3-7/stop-harness.sh"
+
+----- output -----
+tmux_stopped=0
+home_removed=0
+
+[exit 0]
