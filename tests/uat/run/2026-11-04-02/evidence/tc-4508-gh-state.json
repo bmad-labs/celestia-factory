@@ -1,0 +1,23 @@
+{
+  "next_pr": 43,
+  "next_issue": 60,
+  "next_comment": 3001,
+  "main_sha": "3c70cfd30c52664636b9042f930f36c97468bbfd",
+  "prs": [
+    {
+      "number": 42,
+      "url": "https://github.com/acme/uat37/pull/42",
+      "head": "story/4-5-build",
+      "base": "staging",
+      "title": "4-5: read the build result",
+      "body": "**[Ganyu \u00b7 Dev Agent]**\n\nThe runner now reads the build from the worktree and never from the model's words.\n\n## Built\nOne result read behind hook.stop and the loop.\n\n## Decided\nA blocked result is the send-back.\n\nCloses #40\n\n<!-- factory-agent=lab-1-dev; key=pr:4-5:46aa5f65f159 -->"
+    }
+  ],
+  "issues": [],
+  "comments": {},
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [],
+  "check_runs": []
+}

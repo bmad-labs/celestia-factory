@@ -1,0 +1,40 @@
+=== Given ===
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=18628
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=97c18e66fcc5f3c72ffad5b699df9e67b73eff21
+board cached
+registered lab-1-dev dev Ganyu 18973
+=== Then (Given) ===
+CHECK harness exit lines                 PASS  expected=[3] actual=[3]
+CHECK worktree branch                    PASS  expected=[story/4-5-build] actual=[story/4-5-build]
+CHECK origin lacks branch                FAIL  expected=[1] actual=[128]
+CHECK no pr create yet                   PASS  expected=[0] actual=[0]
+=== When ===
+request written
+push_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "story/4-5-build", "sha": "f57e5c9a697f43ff2c8dacdbe09694cf1af1b980"}}
+pr_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 42, "url": "https://github.com/acme/uat37/pull/42", "base": "staging"}}
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793730888.428162}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793730888.443946}
+{"argv": ["pr", "list", "--head", "story/4-5-build", "--state", "open", "--json", "number,url", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793730891.399325}
+{"argv": ["pr", "create", "--head", "story/4-5-build", "--base", "staging", "--title", "4-5: read the build result", "--body-file", "-", "--repo", "acme/uat37"], "stdin": "**[Ganyu \u00b7 Dev Agent]**\n\nThe runner now reads the build from the worktree and never from the model's words.\n\n## Built\nOne result read behind hook.stop and the loop.\n\n## Decided\nA blocked result is the send-back.\n\nCloses #40\n\n<!-- factory-agent=lab-1-dev; key=pr:4-5:46aa5f65f159 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793730891.416588}
+=== Then (When) ===
+CHECK push exit line                     PASS  expected=[push_exit=0] actual=[push_exit=0]
+CHECK origin has branch                  PASS  expected=[0] actual=[0]
+CHECK pr answer status + keys            PASS  expected=[ok ['base', 'pr', 'url']] actual=[ok ['base', 'pr', 'url']]
+CHECK pr answer base                     PASS  expected=[staging] actual=[staging]
+CHECK one pr create                      PASS  expected=[1] actual=[1]
+CHECK pr title                           PASS  expected=[4-5: read the build result] actual=[4-5: read the build result]
+CHECK body closes issue 40               PASS  expected=[True] actual=[True]
+CHECK body order                         PASS  expected=[True True] actual=[True True]
+=== Cleanup ===
+tmux_stopped=0
+home_removed=0
+=== end ===

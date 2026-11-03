@@ -344,15 +344,15 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.4-03 | A fresh worktree whose planning files are newer than the context still trusts it and reaches review | Critical | BLOCKED — same real run | `TC-4.4-03-a-stale-looking-context-is-trusted.md` |
 | TC-4.4-04 | The installed `bmad-build-auto` renders only `Edge Case Hunter` and `Verification Gap Reviewer` | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-14/`, 13/13) | `TC-4.4-04-only-two-review-lenses-render.md` |
 | TC-4.4-05 | The spec holds the understanding and the plan under `## Implementation Notes` before the first code commit, and that commit has both trailers | Critical | BLOCKED — same real run | `TC-4.4-05-the-story-holds-the-plan-before-code.md` |
-| TC-4.4-06 | A Lab `Write` on `epic-4-context.md` is `CF202` with one `guard.alert`, its own spec allowed | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-13/`, 9/9) | `TC-4.4-06-a-lab-write-to-epic-context-is-cf202.md` |
-| TC-4.5-01 | A real `Stop` writes one `in-review` result, one DM item, and `session.ended` `story-end` | Critical | NOT RUN — written by Story 4.5's build; the verifier runs it on the VM | `TC-4.5-01-a-stop-writes-one-in-review-result.md` |
-| TC-4.5-02 | A spec that stayed `in-progress` is `blocked`, and the reason says so | High | NOT RUN — same run | `TC-4.5-02-a-missing-flip-is-blocked.md` |
-| TC-4.5-03 | A branch that changes `sprint-status.yaml` is `blocked`, naming that path | High | NOT RUN — same run | `TC-4.5-03-a-ticket-tree-file-is-blocked.md` |
-| TC-4.5-04 | A branch that adds a second spec is `blocked`, naming both files | High | NOT RUN — same run | `TC-4.5-04-a-second-spec-is-blocked.md` |
-| TC-4.5-05 | A `building` Story that already has a result is left to the DM by the loop | Critical | NOT RUN — same run | `TC-4.5-05-the-loop-leaves-a-result-to-the-dm.md` |
-| TC-4.5-06 | A `building` Story with no result and no Dev Agent session is dispatched again | Critical | NOT RUN — same run | `TC-4.5-06-a-building-story-with-no-result-is-dispatched-again.md` |
-| TC-4.5-07 | Run evidence leaves the worktree for `runs/4-5/`, and the record names it | Critical | NOT RUN — same run | `TC-4.5-07-run-evidence-leaves-the-worktree.md` |
-| TC-4.5-08 | `celestia pr open` sends one `gh pr create` titled `4-5: …` and ending with `Closes #40` | Critical | NOT RUN — same run | `TC-4.5-08-the-story-pr-names-the-story-and-links-its-issue.md` |
+| TC-4.4-06 | A Lab `Write` on `epic-4-context.md` is `CF202` with one `guard.alert`, its own spec allowed | Critical | NOT RUN — material corrected after run 2026-11-04-03; rerun pending | `TC-4.4-06-a-lab-write-to-epic-context-is-cf202.md` |
+| TC-4.5-01 | A real `Stop` writes one `in-review` result, one DM item, and `session.ended` `story-end` | Critical | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 12/12) | `TC-4.5-01-a-stop-writes-one-in-review-result.md` |
+| TC-4.5-02 | A spec that stayed `in-progress` is `blocked`, and the reason says so | High | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 11/11) | `TC-4.5-02-a-missing-flip-is-blocked.md` |
+| TC-4.5-03 | A branch that changes `sprint-status.yaml` is `blocked`, naming that path | High | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 11/11) | `TC-4.5-03-a-ticket-tree-file-is-blocked.md` |
+| TC-4.5-04 | A branch that adds a second spec is `blocked`, naming both files | High | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 11/11) | `TC-4.5-04-a-second-spec-is-blocked.md` |
+| TC-4.5-05 | A `building` Story that already has a result is left to the DM by the loop | Critical | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 9/9) | `TC-4.5-05-the-loop-leaves-a-result-to-the-dm.md` |
+| TC-4.5-06 | A `claimed` Story with no result and no Dev Agent session is dispatched again | Critical | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 9/9) | `TC-4.5-06-a-claimed-story-with-no-dev-session-is-dispatched-again.md` |
+| TC-4.5-07 | Run evidence leaves the worktree for `runs/4-5/`, and the record names it | Critical | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 9/9) | `TC-4.5-07-run-evidence-leaves-the-worktree.md` |
+| TC-4.5-08 | `celestia pr open` sends one `gh pr create` titled `4-5: …` and linking `Closes #40` | Critical | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 12/12) | `TC-4.5-08-the-story-pr-names-the-story-and-links-its-issue.md` |
 
 ## 6. Test Data
 
@@ -540,12 +540,23 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   and git history, never from the pane alone.
 - The 4.5 cases reuse the 4.4 harness and its pane: each lays the Story's worktree out by hand as a clone of
   the scratch origin on `story/4-5-build`, because the build's own work is the state under test, and each
-  seeds `runs/4-5/state.jsonl` with the claim (its `sha`) and the Dev boot's `building` move. The hook cases
-  write the `celestia-hook` shim the harness does not ship, then run the real `celestia-hook stop` from that
-  pane, so no Claude Code turn is spent; each waits for the record, because the hook answers within its 2 s
-  runner window and the runner may write after it. TC-4.5-01 waits for the real 180 s final-save window, so
-  its last check takes about four minutes. TC-4.5-05 and TC-4.5-06 need one loop pass (60 s) and no pane;
-  TC-4.5-06 seeds the log alone, with no claim and no worktree, because a claim dispatches at once and the
-  reconcile is what this case proves. TC-4.5-08 pushes and opens the PR from the pane, so the push is bound
-  to `lab-1-dev`, and reads the `gh` stand-in's own log: the body arrives on stdin because `pr open` passes
-  `--body-file -`, so the link line is checked there and not in `argv`.
+  seeds `runs/4-5/state.jsonl` with the claim (its `sha`), with the Dev boot's `building` move in every case
+  except TC-4.5-06. A hook case also registers `lab-1-dev` with its Story
+  (`write-session.py <agent_id> <role> <name> <story_id>`): the read hook answers nothing for a Dev session
+  without one. The hook cases write the `celestia-hook` shim the harness does not ship, then run the real
+  `celestia-hook stop` from that pane, so no Claude Code turn is spent; each waits for the record, because
+  the hook answers within its 2 s runner window and the runner may write after it. TC-4.5-01 waits for the
+  real 180 s final-save window, so its last check takes about four minutes. TC-4.5-05 and TC-4.5-06 need
+  one loop pass and no pane: `publishing.loop` runs `commit_state` before `delivery` on every tick and moves
+  aside every `.factory/` path the write journal does not name, and the journal is read once per runner
+  process, so both cases stop the runner, seed, add `runs/4-5/state.jsonl` to
+  `registry/write-journal.txt` and start it again. TC-4.5-06 seeds a `claimed` run, because the read entry
+  answers a `building` run with a `blocked` record and that record stops the reconcile dispatching it.
+  TC-4.5-08 pushes and opens the PR from the pane, so the push is bound to `lab-1-dev`, and reads the `gh`
+  stand-in's own log: the body arrives on stdin because `pr open` passes `--body-file -`, so the link line
+  is checked there and not in `argv`.
+- Each 4.5 pane case creates the `factory` session before its first `new-window`, because
+  `start-harness.sh fresh` kills the private tmux server: without that line `tmux -L celestia new-window -t
+  factory` answers `no server running`, `PANE_ID` is empty and every later step fails. Run `2026-11-04-04`
+  passed all eight cases with the line in place. TC-4.5-05's window diff proves nothing while no tmux server
+  runs, so its session count is the check that carries it.

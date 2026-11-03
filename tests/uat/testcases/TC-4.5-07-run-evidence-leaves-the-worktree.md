@@ -4,13 +4,13 @@ Proves Story 4.5 acceptance criterion 5 (`epics.md:1320`): the runner moves the 
 saved `intent gap` patch out of the Story worktree into `.factory/runs/<story-id>/`, the record's `evidence`
 names them, and `git status` no longer shows them (AD-6 `:237`).
 
-**Status**: NOT RUN — written by Story 4.5's build; the verifier runs it on the VM.
+**Status**: PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`), 9/9 checks. Both files leave the
+worktree for `runs/4-5/`, `git status` reads clean, the record's `evidence` names both, and `dirty` is
+`false`.
 
 **Host / environment**: as TC-4.5-01: the VM `factory-lab`, the shared harness, a scratch home served by the
 real `runner_app.py`, and a pane registered as `lab-1-dev`. No real GitHub, keychain or User tmux server is
 touched.
-
-## Preconditions
 
 ## Preconditions
 
@@ -38,6 +38,12 @@ mkdir -p "$RUN_DIR/evidence"
 "$HARNESS/start-harness.sh" fresh > "$RUN_DIR/evidence/tc-4507-harness.txt" 2>&1
 cat "$RUN_DIR/evidence/tc-4507-harness.txt"
 . "$HARNESS/env.sh"
+HOOK="$FACTORY_HOME/bin/celestia-hook"
+if [ ! -x "$HOOK" ]; then
+  printf '#!/bin/sh\nexec uv run --no-project "%s/runtime/celestia/apps/hook_app.py" "$@"\n' \
+    "$(dirname "$FACTORY_HOME")" > "$HOOK"
+  chmod +x "$HOOK"
+fi
 WORKTREE="$FACTORY_HOME/work/lab-1/story-4-5"
 git clone --quiet "$UAT_ORIGIN" "$WORKTREE"
 git -C "$WORKTREE" switch --quiet -c story/4-5-build
@@ -69,17 +75,19 @@ rows = [
 open(path, "w", encoding="utf-8").write("".join(json.dumps(row) + "\n" for row in rows))
 print("baseline", base)
 PY
+tmux -L celestia has-session -t factory 2>/dev/null || tmux -L celestia new-session -d -s factory -n runner-log
 PANE_ID=$(tmux -L celestia new-window -P -F '#{pane_id}' -t factory -n uat-4507)
 sleep 2
 PANE_PID=$(tmux -L celestia list-panes -t "$PANE_ID" -F '#{pane_pid}')
 echo "pane=$PANE_ID pid=$PANE_PID" > "$RUN_DIR/evidence/tc-4507-pane.txt"
-SESSION_PID="$PANE_PID" python3 "$HARNESS/write-session.py" lab-1-dev dev "Ganyu" \
+SESSION_PID="$PANE_PID" python3 "$HARNESS/write-session.py" lab-1-dev dev "Ganyu" 4-5 \
   > "$RUN_DIR/evidence/tc-4507-session.txt" 2>&1
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print([s["session_id"] for s in d["sessions"] if s["agent_id"]=="lab-1-dev"][0])' \
   "$FACTORY_HOME/registry/sessions.json" > "$RUN_DIR/evidence/tc-4507-session-id.txt"
 cat "$RUN_DIR/evidence/tc-4507-status-before.txt"
 ```
 **Then** the harness printed the three `exit=0` lines (verify: `grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4507-harness.txt"` prints `3`)  
+**And** the hook shim runs, with the scratch runtime behind it (verify: `test -x "$FACTORY_HOME/bin/celestia-hook"; echo $?` prints `0`)  
 **And** `git status` shows both evidence files before the read (verify: `grep -c 'bmad-build-auto-result-1.md\|intent-gap.patch' "$RUN_DIR/evidence/tc-4507-status-before.txt"` prints `2`)  
 
 **When** the pane runs the real `Stop` hook  
@@ -87,17 +95,22 @@ cat "$RUN_DIR/evidence/tc-4507-status-before.txt"
 export RUN_DIR
 HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
 . "$HARNESS/env.sh"
+HOOK="$FACTORY_HOME/bin/celestia-hook"
 PANE_ID=$(sed -n 's/^pane=\([^ ]*\) pid=.*/\1/p' "$RUN_DIR/evidence/tc-4507-pane.txt")
 SID=$(cat "$RUN_DIR/evidence/tc-4507-session-id.txt")
 python3 -c 'import json,sys; json.dump({"session_id": sys.argv[1], "hook_event_name": "Stop"}, open(sys.argv[2], "w"))' \
   "$SID" "$RUN_DIR/evidence/tc-4507-stop-input.json"
 cat > "$RUN_DIR/tc-4507.sh" <<SH
-FACTORY_HOME="$FACTORY_HOME" FACTORY_ROLE=dev FACTORY_AGENT_ID=lab-1-dev "$FACTORY_HOME/bin/celestia-hook" stop < "$RUN_DIR/evidence/tc-4507-stop-input.json" > "$RUN_DIR/evidence/tc-4507-stop.json" 2> "$RUN_DIR/evidence/tc-4507-stop.err"
+FACTORY_HOME="$FACTORY_HOME" FACTORY_ROLE=dev FACTORY_AGENT_ID=lab-1-dev "$HOOK" stop < "$RUN_DIR/evidence/tc-4507-stop-input.json" > "$RUN_DIR/evidence/tc-4507-stop.json" 2> "$RUN_DIR/evidence/tc-4507-stop.err"
 echo "stop_exit=\$?" > "$RUN_DIR/evidence/tc-4507-stop.exit"
 SH
 tmux -L celestia send-keys -t "$PANE_ID" "sh $RUN_DIR/tc-4507.sh" Enter
 for _ in $(seq 1 30); do
   test -f "$RUN_DIR/evidence/tc-4507-stop.exit" && break
+  sleep 1
+done
+for _ in $(seq 1 10); do
+  grep -q '"kind":"run.build-result"' "$FACTORY_HOME/gate/state/.factory/runs/4-5/state.jsonl" 2>/dev/null && break
   sleep 1
 done
 git -C "$FACTORY_HOME/work/lab-1/story-4-5" status --porcelain \

@@ -1,0 +1,75 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=8333
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=8367b26b21b2952272781041fc5b9e40fc565125
+baseline 77361c9e82fc64d9646bd9ba15806e3943cfc683
+?? .ai-aftifacts/implementation-artifacts/bmad-build-auto-result-1.md
+?? .ai-aftifacts/implementation-artifacts/intent-gap.patch
+
+### harness three exit=0 lines
+$ grep -c ...
+3
+
+### hook shim executable
+$ test -x ...; echo $?
+0
+
+### git status shows both evidence files before the read
+$ grep -c 'bmad-build-auto-result-1.md|intent-gap.patch'
+2
+
+### status before
+$ cat
+?? .ai-aftifacts/implementation-artifacts/bmad-build-auto-result-1.md
+?? .ai-aftifacts/implementation-artifacts/intent-gap.patch
+?? .ai-aftifacts/implementation-artifacts/bmad-build-auto-result-1.md
+?? .ai-aftifacts/implementation-artifacts/intent-gap.patch
+state.jsonl
+
+### hook exit and empty answer
+$ cat stop.exit; test -s stop.json
+stop_exit=0
+answer_present_exit=1
+
+### both files left the worktree
+$ grep -c evidence names in status-after; echo $?
+2
+no_match_exit=0
+
+### both files sit in runs/4-5
+$ grep -c names in runs-folder
+0
+
+### runs folder
+$ cat
+state.jsonl
+
+### record evidence names both
+$ print(r['evidence'])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; r=[x for x in rows if x["kind"]=="run.build-result"][-1]; print(r["evidence"])
+                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+
+### record dirty is False
+$ print(status)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; print([x for x in rows if x["kind"]=="run.build-result"][-1]["dirty"])
+                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+### probe: add story_id=4-5 to the registered session, then run the same Stop hook again
+added story_id=4-5
+$ status after (probe)
+$ runs folder (probe)
+bmad-build-auto-result-1.md
+intent-gap.patch
+state.jsonl
+$ record evidence and dirty
+in-review ['runs/4-5/bmad-build-auto-result-1.md', 'runs/4-5/intent-gap.patch'] False

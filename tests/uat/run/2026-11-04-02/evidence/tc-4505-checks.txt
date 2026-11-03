@@ -1,0 +1,65 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=6433
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=01393b1c21a1d15792ba98d75c267c5217a64517
+seeded
+runner-log|/Users/admin
+
+### harness three exit=0 lines
+$ grep -c ...
+3
+
+### no Dev Agent session is registered
+$ grep -c '"agent_id": "lab-1-dev"' sessions.json
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+
+### windows before
+$ cat tc-4505-windows-before.txt
+runner-log|/Users/admin
+
+### seed still on disk before the pass
+$ test -f runs/4-5/state.jsonl; echo $?
+seed_present_exit=0
+cp: /tmp/cfuat-37/home/gate/state/.factory/runs/4-5/state.jsonl: No such file or directory
+runner-log|/Users/admin
+
+### no new window
+$ diff before after; echo $?
+diff_exit=0
+
+### windows after
+$ cat tc-4505-windows-after.txt
+runner-log|/Users/admin
+
+### no Dev Agent session
+$ grep -c agent_id lab-1-dev
+grep: /tmp/cfuat-37/home/registry/sessions.json: No such file or directory
+
+### result read wrote no second record
+$ grep -c run.build-result in copied run.jsonl
+grep: /tmp/cfuat-run/2026-11-04-02/evidence/tc-4505-run.jsonl: No such file or directory
+
+### Story keeps building, two state moves
+$ print(rows[-1]['kind'], len(state-changed))
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; print(rows[-1]["kind"], len([x for x in rows if x["kind"]=="run.state-changed"]))
+                                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-04-02/evidence/tc-4505-run.jsonl'
+### probe: read the archived seed, because commit_state rejected it during the 70 s pass
+/tmp/cfuat-37/home/gate/state/.factory/archive/rejected/20261103T173800913738Z/
+archived=/tmp/cfuat-37/home/gate/state/.factory/archive/rejected/20261103T173800913738Z/.factory/runs/4-5/state.jsonl
+$ runner log lines that name the rejection
+1
+$ result read wrote no second record (archived copy)
+0
+$ Story keeps building, two state moves (archived copy)
+run.build-result 2
+$ no new window, no session
+diff_exit=0
+sessions_file_present_exit=1

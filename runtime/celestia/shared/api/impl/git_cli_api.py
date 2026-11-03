@@ -196,6 +196,13 @@ class GitCliApi:
     def diff(self, path: Path, base: str, head: str) -> str:
         return self._local(path, ["diff", "-U0", base, head], strip=False)
 
+    def file_at(self, path: Path, ref: str, file: str) -> str | None:
+        completed = self._call(path, ["show", f"{ref}:{file}"])
+        return completed.stdout if completed.returncode == 0 else None
+
+    def ls_tree(self, path: Path, ref: str) -> tuple[str, ...]:
+        return tuple(self._local(path, ["ls-tree", "-r", "--name-only", ref]).splitlines())
+
     def _local(
         self,
         path: Path | None,

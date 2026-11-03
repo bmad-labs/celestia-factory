@@ -1,0 +1,40 @@
+=== GIVEN ===
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=26834
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a40b0da9ade0f5c8fe6fa19b4f6aac7f5585c60f
+board cached
+registered lab-1-dev dev Ganyu 27121
+=== CHECKS: GIVEN ===
+CHECK G1                     PASS  expected=[3]
+CHECK G2                     PASS  expected=[story/4-5-build]
+CHECK G3                     PASS  expected=[128]
+CHECK G4                     PASS  or-group [exp=1 act=0] [exp=0 act=0]
+=== WHEN ===
+request written
+push_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "story/4-5-build", "sha": "5b8121d8d40fe89f3b2e4e5198915272901a441a"}}
+pr_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 42, "url": "https://github.com/acme/uat37/pull/42", "base": "staging"}}
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793732555.512811}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793732555.5288699}
+{"argv": ["pr", "list", "--head", "story/4-5-build", "--state", "open", "--json", "number,url", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793732558.4949381}
+{"argv": ["pr", "create", "--head", "story/4-5-build", "--base", "staging", "--title", "4-5: read the build result", "--body-file", "-", "--repo", "acme/uat37"], "stdin": "**[Ganyu \u00b7 Dev Agent]**\n\nThe runner now reads the build from the worktree and never from the model's words.\n\n## Built\nOne result read behind hook.stop and the loop.\n\n## Decided\nA blocked result is the send-back.\n\nCloses #40\n\n<!-- factory-agent=lab-1-dev; key=pr:4-5:46aa5f65f159 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793732558.511849}
+=== CHECKS: WHEN ===
+CHECK W1a                    PASS  expected=[push_exit=0]
+CHECK W1b                    PASS  expected=[0]
+CHECK W2                     PASS  expected=[ok ['base', 'pr', 'url']]
+CHECK W3                     PASS  expected=[1]
+CHECK W2b                    PASS  expected=[staging]
+CHECK W4                     PASS  expected=[4-5: read the build result]
+CHECK W5                     PASS  expected=[True]
+CHECK W6                     PASS  expected=[True True]
+=== CLEANUP ===
+tmux_stopped=0
+home_removed=0
+RESULT case=TC-4.5-08 checks=12 passed=12 failed=0

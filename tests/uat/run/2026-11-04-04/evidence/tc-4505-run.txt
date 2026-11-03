@@ -1,0 +1,35 @@
+=== GIVEN ===
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=24642
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=e0185797537cbc0104097d8269e6899bad739452
+seeded
+runner_pid=24939
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=e0185797537cbc0104097d8269e6899bad739452
+no server running on /private/tmp/tmux-501/celestia
+=== CHECKS: GIVEN ===
+CHECK G1                     PASS  expected=[3]
+CHECK G2                     PASS  expected=[3]
+CHECK G3                     PASS  expected=[0]
+=== WHEN ===
+no server running on /private/tmp/tmux-501/celestia
+57c7194 state: 2026-11-03T18:57:57.605726+00:00
+=== CHECKS: WHEN ===
+CHECK W1a                    PASS  expected=[0]
+CHECK W1b                    PASS  expected=[1]
+CHECK W2a                    PASS  expected=[0]
+CHECK W2b                    PASS  expected=[0]
+CHECK W3                     PASS  expected=[1]
+CHECK W4                     PASS  expected=[run.build-result 2]
+=== CLEANUP ===
+tmux_stopped=0
+home_removed=0
+RESULT case=TC-4.5-05 checks=9 passed=9 failed=0

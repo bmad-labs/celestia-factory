@@ -21,6 +21,9 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.build_result import (
     BUILD_RESULT,
+    EVIDENCE,
+    IN_REVIEW,
+    UNKNOWN_COMMIT,
     BuildOutcome,
     baseline_revision,
     build_outcome,
@@ -29,9 +32,9 @@ from celestia.shared.domain.rules.build_result import (
 from celestia.shared.domain.rules.inbox import ITEM, inbox_log, summary
 from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.story_spec import spec_hint, spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
-from celestia.shared.files.repositories.story_spec_files import read_spec_status, spec_any_flow
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -42,8 +45,6 @@ RUN_STATE = "run-state"
 RUNNER = "runner"
 HEAD = "HEAD"
 RUNS = "runs"
-# AD-6 `:237`: the evidence a Lab run leaves behind, which never enters a Story PR.
-EVIDENCE = ("bmad-build-auto-result-*.md", "*.patch")
 DEV_AGENT = Role.DEV.value
 DM = Role.DELIVERY_MANAGER.value
 BUILD_RESULT_ITEM = "build-result"
@@ -54,9 +55,11 @@ class ReadBuildResultUseCase:
     """`hook.stop` and `loop`: read one Story's build result from its worktree (AD-6, `modules.md:154`).
 
     Only files answer: the spec's `status:` line, `HEAD` against the claim's `sha`, `git status`, and the
-    branch's changed paths. The model's text is never read, `FACTORY_RESULT` included (AD-6 `:236`). A
-    result is written once per attempt: the Dev Agent's `Stop` writes it first, and a repeat read of the
-    same attempt writes nothing, so the loop that follows cannot turn one build into two records.
+    branch's changed paths. The spec is the text of the commit `HEAD` names, so the result describes what
+    the branch pushes and an uncommitted flip stays `blocked`. The model's text is never read,
+    `FACTORY_RESULT` included (AD-6 `:236`). A result is written once per attempt and per HEAD: a repeat
+    read of the same HEAD writes nothing, so the loop that follows cannot turn one build into two records,
+    and a commit made after the read is read again.
 
     Run evidence moves to `runs/<story-id>/` before `git status` is read, so `dirty` means "work the Story
     PR would miss" and not "the files the runner is about to take away" (AD-6 `:237`, D3). Nothing here
@@ -88,19 +91,22 @@ class ReadBuildResultUseCase:
         """`hook.stop`: a turn ended, so read the build of the Dev Agent session that ended.
 
         A session of any other Role answers nothing: `hooks.md:35` gives the `Stop` event to the Dev
-        Agent, and the six other Roles share the same registered hook. After a result the session ends
-        with `story-end`, which is the only reason this Story's `session.ended` carries (FR-36).
+        Agent, and the six other Roles share the same registered hook. Only an `in-review` result ends the
+        session with `story-end`, which is the only reason this Story's `session.ended` carries (FR-36). A
+        `blocked` result still writes its record and rings the DM, and the Dev Agent stays alive for the
+        send-back Story 4.8 owns (`epics.md:1380-1400`).
         """
         session = self._session(session_id)
         if session.role is not Role.DEV or session.story_id is None:
             return BuildResultResponse()
         records = self._records.records(record_source(RUN_STATE, story_id=session.story_id))
-        if self._read(session.story_id, records) is not None:
+        outcome = self._read(session.story_id, records)
+        if outcome is not None and outcome.status == IN_REVIEW:
             self._bus.execute(StopSessionCommand(session.agent_id, STORY_END))
         return BuildResultResponse()
 
     def execute_loop(self) -> BuildResultResponse:
-        """`loop`: read every `building` run whose Dev Agent session is gone and which has no result.
+        """`loop`: read every `building` run whose Dev Agent session is gone and whose HEAD has no result.
 
         This runs before the reconcile pass, so the record a killed Dev Agent never wrote is in the log
         the reconcile reads in the same loop. A run whose session still lives is left alone: its `Stop`
@@ -128,36 +134,53 @@ class ReadBuildResultUseCase:
         self._read(run.story_id, records)
 
     def _read(self, story_id: str, records: list[Record]) -> BuildOutcome | None:
-        """One run's result, written and reported; None when this attempt is already read or unreadable."""
+        """One run's result, written and reported; None when this attempt is already read or not building."""
         run = Run.from_records(records)
-        if run.state is not RunState.BUILDING or run.lab_id is None or has_result(records):
+        if run.state is not RunState.BUILDING or run.lab_id is None:
             return None
         baseline = baseline_revision(records)
         worktree = story_worktree(self._home.work, run.lab_id, story_id)
         head = self._git.ref_sha(worktree, HEAD)
-        if baseline is None or head is None:
-            # The record's `head` and `baseline_revision` are required SHAs, so a run with neither is
-            # named in the log and left for the reconcile rather than written with a hole.
-            logger.warning("%s: no claim SHA or no worktree HEAD, so the build result is not read", story_id)
-            return None
-        specs = spec_any_flow(worktree, story_id)
-        if not specs:
-            logger.warning("%s: the worktree holds no spec, so the build result is not read", story_id)
+        if has_result(records, head):
             return None
         evidence = self._keep_evidence(worktree, story_id)
-        dirty = bool(self._git.status(worktree))
-        spec_path = specs[0].relative_to(worktree).as_posix()
+        specs = self._committed_specs(worktree, head, story_id)
+        paths = tuple(path for path, _ in specs)
+        spec_path = paths[0] if paths else spec_hint(story_id)
         outcome = build_outcome(
-            read_spec_status(specs[0]),
+            spec_status(specs[0][1]) if specs else None,
             head,
             baseline,
-            self._git.changed_paths(worktree, baseline, head),
-            tuple(spec.relative_to(worktree).as_posix() for spec in specs),
+            self._git.changed_paths(worktree, baseline, head)
+            if head is not None and baseline is not None
+            else (),
+            paths,
             story_id,
         )
+        # A worktree this read cannot inspect counts as uncommitted work: no HEAD means no commit to read.
+        dirty = True if head is None else bool(self._git.status(worktree))
         record = self._write(story_id, outcome, spec_path, head, baseline, dirty, evidence)
         self._ring(story_id, record, outcome)
         return outcome
+
+    def _committed_specs(
+        self, worktree: Path, head: str | None, story_id: str
+    ) -> tuple[tuple[str, str], ...]:
+        """This Story's specs in the commit `head` names, each relative to the worktree with its text.
+
+        The status, the two-spec check and the reason describe the commit the branch pushes, so the list
+        comes from that commit and not from the worktree: a spec the Dev Agent deleted or renamed away is
+        still one the PR carries, and a draft it never committed is not. The worktree only locates the
+        tree `git` reads.
+        """
+        if head is None:
+            return ()
+        found = []
+        for path in spec_paths(self._git.ls_tree(worktree, head), story_id):
+            text = self._git.file_at(worktree, head, path)
+            if text is not None:
+                found.append((path, text))
+        return tuple(found)
 
     def _keep_evidence(self, worktree: Path, story_id: str) -> list[str]:
         """Move the run's own result file and saved patches out of the worktree, before the PR exists."""
@@ -178,18 +201,23 @@ class ReadBuildResultUseCase:
         story_id: str,
         outcome: BuildOutcome,
         spec_path: str,
-        head: str,
-        baseline: str,
+        head: str | None,
+        baseline: str | None,
         dirty: bool,
         evidence: list[str],
     ) -> Record:
-        """One `run.build-result`, keyed by the attempt's HEAD, so a repeat read returns the first one."""
+        """One `run.build-result`, keyed by the attempt's HEAD, so a repeat read returns the first one.
+
+        A run that ends with no commit still writes a record, so the reconcile stops re-dispatching it:
+        the schema needs a full SHA, so the missing one is git's null id and the `reason` names it.
+        """
+        head_sha = head or UNKNOWN_COMMIT
         fields: dict[str, object] = {
             "story_id": story_id,
             "status": outcome.status,
             "spec_path": spec_path,
-            "head": head,
-            "baseline_revision": baseline,
+            "head": head_sha,
+            "baseline_revision": baseline or UNKNOWN_COMMIT,
             "dirty": dirty,
         }
         if outcome.reason is not None:
@@ -199,7 +227,7 @@ class ReadBuildResultUseCase:
         return self._records.append(
             record_source(RUN_STATE, story_id=story_id),
             Record.create(
-                RUNNER, BUILD_RESULT, f"{RUNNER}:build:{story_id}:{head[:12]}", fields, self._now()
+                RUNNER, BUILD_RESULT, f"{RUNNER}:build:{story_id}:{head_sha[:12]}", fields, self._now()
             ),
         )
 

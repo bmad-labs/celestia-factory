@@ -49,7 +49,8 @@ When the build ends `in-review`, your work reaches the User as one Story PR on `
    plain `summary` the User reads in 30 seconds, and a `body` with two sections: `## Built` says what the
    Story changed, `## Decided` says what you chose and why.
 3. Commit no run evidence. The runner moves `bmad-build-auto-result-*.md` and the saved patches to
-   `.factory/runs/<story-id>/` before the PR exists, and they never enter it (AD-6).
+   `.factory/runs/<story-id>/` before the PR exists, and they never enter it (AD-6). A commit that
+   carries one makes the result `blocked`.
 
 A `blocked` build opens no PR: the Delivery Manager reads the result and sends the Story back to you.
 

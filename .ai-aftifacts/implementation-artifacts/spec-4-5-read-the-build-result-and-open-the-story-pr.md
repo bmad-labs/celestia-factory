@@ -2,7 +2,7 @@
 title: 'Story 4.5: Read the build result and open the Story PR'
 type: 'feature'
 created: '2026-11-03'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: '01de0302d950462575e9bc6761d0f369dbbf0506'
@@ -10,14 +10,23 @@ context:
   - '.ai-aftifacts/implementation-artifacts/epic-4-context.md'
 deferred:
   - summary: >-
-      A Dev Agent `Stop` that lands mid-build writes a `blocked` result and ends the session, and that
-      `building` run is then left for the Delivery Manager, so only a DM re-dispatch recovers it.
+      A Dev Agent `Stop` that lands mid-build writes a `blocked` result, and the Dev session stays alive
+      with no second turn to give it, so only a DM re-dispatch recovers the Story.
     evidence: >-
       AD-6 reads the result at every `Stop` and counts a missing flip as `blocked`
-      (`ARCHITECTURE-SPINE.md:236-238`), so a turn that ends before the build does ends the run. The
-      reconcile keeps `building` but skips a run whose log holds a `run.build-result`, and the `Stop` hook
-      writes that record first, so the next loop leaves this run alone. The re-dispatch after a `blocked`
-      result is Story 4.8's (Lab loops, replan and rescue). Severity: medium.
+      (`ARCHITECTURE-SPINE.md:236-238`), so a turn that ends before the build does writes that record and
+      rings the DM. One record per HEAD means the next turn end of that session writes nothing and sends
+      no stop, and the reconcile skips the run because a result exists for its HEAD. Blocker: Story 4.8's
+      replan and rescue path (`epics.md:1380-1400`), which owns the DM's send-back after a `blocked`
+      result. Until it lands, the Story waits for the DM and the loop spends no second Dev session.
+  - summary: >-
+      A second spec file or a Ticket Tree path a Story branch already pushed to an open PR is recorded
+      `blocked`, but the PR stays open: nothing closes it.
+    evidence: >-
+      The result read sees the commit `HEAD` names and refuses both cases, so the DM gets a reason it can
+      act on (`build_result.py`), yet the remote branch and its pull request carry the offending path
+      until the merge gate. Blocker: `shared/domain/apis/github_api.py` has no close-PR path, so the
+      Factory cannot withdraw one; the DM's rejection of that PR is Epic 5's review.
   - summary: >-
       The saved `intent gap` patch is named by the model, so only `.patch` files move to
       `runs/<story-id>/`; a patch saved under another suffix stays in the worktree and would enter the
@@ -44,11 +53,19 @@ deferred:
       the registration rule to the event table. Severity: low.
   - summary: >-
       `epics.md:1285-1286` says a `claimed` Story with no live Dev Agent session is re-dispatched, and the
-      code also re-dispatches a `building` one that has no result.
+      code also re-dispatches a `building` one that has no result for its HEAD.
     evidence: >-
       The criterion was written before Story 4.3's boot move existed, and the state's next move is the
       DM's. Blocker: the planning artifacts are read-only during build; a `bmad-correct-course` pass must
       add `building` and its result gate to the criterion. Severity: low.
+  - summary: >-
+      A run that ends with no commit writes a `run.build-result` whose `head` is git's null id, so the
+      record names no commit.
+    evidence: >-
+      `P_BUILD_RESULT` needs a full SHA and a run can end with no commit, so the record keeps its shape and
+      its `reason` names the missing fact. Schema-legal, one per Story, and idempotent on retry, so no
+      reader trips on it today. Blocker: Epic 5's merge gate, the first reader that must handle a null
+      `head`, because it grades and merges by commit.
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -116,11 +133,11 @@ call the runner; do not add a new error code or record kind; do not read or edit
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `runtime/celestia/shared/domain/rules/build_result.py` -- `BuildOutcome(status, reason)`, `baseline_revision(records)` (the last move to `claimed`), `has_result(records)` (a `run.build-result` after that move), and `build_outcome(spec_status, head, baseline, changed, spec_paths, story_id)` answering `blocked` with a reason in five cases: no commit since the claim; the status did not flip; more than one spec file; a Ticket Tree path (`sprint-status.yaml`, `epics.md`, `epic-*-context.md`, `factory-plan.yaml`); else `in-review` -- AD-6 `:236-239`, AD-23 Story row -- table test `test_build_result.py`, one row per case.
+- [x] `runtime/celestia/shared/domain/rules/build_result.py` -- `BuildOutcome(status, reason)`, `baseline_revision(records)` (the last move to `claimed`), `has_result(records)` (a `run.build-result` after that move), and `build_outcome(spec_status, head, baseline, changed, spec_paths, story_id)` answering `blocked` with a reason in eight cases: no HEAD; no spec at HEAD; no claim revision; no commit since the claim; the status did not flip; more than one spec file; a Ticket Tree path (`sprint-status.yaml`, `epics.md`, `epic-*-context.md`, `factory-plan.yaml`); a run evidence path (`bmad-build-auto-result-*.md`, `*.patch`); else `in-review` -- AD-6 `:236-239`, AD-23 Story row -- table test `test_build_result.py`, one row per case.
 - [x] `runtime/celestia/shared/files/repositories/story_spec_files.py` -- `spec_any_flow(root, story_id)` via both `spec_pattern` calls, so the read needs no plan -- the result read holds no plan and a quick-flow Story must be found too -- `test_story_spec_files.py`.
-- [x] `runtime/celestia/modules/delivery/models/responses/build_result_response.py` + `usecases/read_build_result_usecase.py` -- `execute(session_id)` for `hook.stop`: the session must be a Dev Agent's with a `building` run, else nothing and `CF207` for an unknown id; then move `bmad-build-auto-result-*.md` and `*.patch` from the worktree's implementation artifacts to `<factory_root>/runs/<story-id>/`, read the four facts, write one `run.build-result` keyed `runner:build:<story>:<head12>`, append one `inbox.item` `build-result` to the DM and `WakeAgentCommand`, and send `StopSessionCommand(<agent>, "story-end")`. `execute_loop()` does the same for every `building` run with no live Dev Agent session and no result yet, which is what puts the record before the reconcile pass reads the same log -- AD-6, `hooks.md:35`, `modules.md:154` -- `test_read_build_result_usecase.py` (hook path, loop path, evidence, repeat read, non-Dev session, unknown session).
+- [x] `runtime/celestia/modules/delivery/models/responses/build_result_response.py` + `usecases/read_build_result_usecase.py` -- `execute(session_id)` for `hook.stop`: the session must be a Dev Agent's with a `building` run, else nothing and `CF207` for an unknown id; then move `bmad-build-auto-result-*.md` and `*.patch` from the worktree's implementation artifacts to `<factory_root>/runs/<story-id>/`, read the facts from the commit `HEAD` names (`GitApi.ls_tree` for the spec list and `GitApi.file_at` for each text, so an uncommitted flip stays `blocked` and a draft spec is not one the PR carries), write one `run.build-result` keyed `runner:build:<story>:<head12>` -- a run with no HEAD or no spec still writes `blocked`, with git's null SHA, `dirty: true` for the unreadable tree and the spec pattern its `reason` names -- append one `inbox.item` `build-result` to the DM and `WakeAgentCommand`, and send `StopSessionCommand(<agent>, "story-end")` for an `in-review` result only, because a `blocked` build keeps its Dev session alive for Story 4.8's send-back. `execute_loop()` does the same for every `building` run with no live Dev Agent session and no result for its HEAD, which is what puts the record before the reconcile pass reads the same log -- AD-6, `hooks.md:35`, `modules.md:154` -- `test_read_build_result_usecase.py` (hook path, loop path, evidence, repeat read, non-Dev session, unknown session, committed versus uncommitted flip, a spec deleted from the worktree, a draft spec, no HEAD, no spec).
 - [x] `runtime/celestia/modules/delivery/delivery_controller.py` + `delivery_module.py` -- `hook_stop` on `hook.stop`, `loop` runs the build-result pass then the reconcile, timer entry `delivery.build-result` -- the canon method and timer (`_api.json`, `modules.md:154`) -- `test_delivery_controller.py`, `test_delivery_module.py`.
-- [x] `runtime/celestia/modules/delivery/usecases/reconcile_runs_usecase.py` -- `DISPATCHED_STATES` keeps `(CLAIMED, BUILDING)`, and a run whose log holds a `run.build-result` is skipped, because the next move is the DM's -- Story 4.3 added `building` because the Dev boot moves the run there and a killed Dev has no Stop hook, so narrowing would reopen that loss; `designs/README.md:165-167` gives every post-result move to the DM -- `test_reconcile_runs_usecase.py` (a `claimed` run with no session dispatches; a `building` run with no result and no session dispatches; a `building` run with a result and no session dispatches nothing; a `building` run with no result and a live session dispatches nothing).
+- [x] `runtime/celestia/modules/delivery/usecases/reconcile_runs_usecase.py` -- `DISPATCHED_STATES` keeps `(CLAIMED, BUILDING)`, and a run whose log holds a `run.build-result` for its worktree HEAD is skipped, because the next move is the DM's; a result that names an older commit is stale, so that run is dispatched again -- Story 4.3 added `building` because the Dev boot moves the run there and a killed Dev has no Stop hook, so narrowing would reopen that loss; `designs/README.md:165-167` gives every post-result move to the DM -- `test_reconcile_runs_usecase.py` (a `claimed` run with no session dispatches; a `building` run with no result and no session dispatches; a `building` run with a result for its HEAD and no session dispatches nothing; a `building` run whose result names an older HEAD dispatches again; a `building` run with no result and a live session dispatches nothing).
 - [x] `runtime/celestia/modules/guarding/models/requests/report_stop_request.py` + `usecases/report_stop_usecase.py` -- a `Stop` input naming `session_id`; the report goes only when `FACTORY_ROLE` is `dev`, and a runner that is down answers allow -- `hooks.md:35` "Dev Agent sessions only" -- `test_report_stop_usecase.py`.
 - [x] `runtime/celestia/modules/guarding/guarding_controller.py` + `guarding_module.py` -- `stop(...)` and the builder; `stop` joins `REPORT_EVENTS` -- a report-only hook must never block a turn (AD-9) -- `test_guarding_module.py` (a `stop` refusal answers nothing), `test_hook_app.py`.
 - [x] `runtime/celestia/apps/hook_app.py` -- `STOP = "stop"` in `EVENTS` and the route in `_decide` -- `hooks.md` events table -- `test_hook_app.py` (the report on a Dev pane; silence when the runner is down).
@@ -182,12 +199,52 @@ The verifier writes one case file per line.
 - `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` -- 0 failed (baseline 3440 passed)
 - `node --test "installer/**/test_*.mjs"` -- 0 fail (baseline 36)
 
-**Result, 2026-11-03:** 888 files already formatted; all checks passed; `3529 passed` in 118 s; node
-`36 pass, 0 fail`. The 89 new Python tests are this Story's: the five-case table, `spec_any_flow`, the read
-use case (hook path, loop path, evidence, repeat read, non-Dev session, unknown session), the controller,
-the module, the `Stop` report, the settings pin, `story_issue`, the Story PR title and link, and the skill
-section.
+**Result, 2026-11-03 (fix round 1):** 888 files already formatted; all checks passed; `3547 passed` in
+111 s; node `36 pass, 0 fail`. The 18 tests this round adds cover each blocker: `spec_any_flow` scoped to
+the Story's own unit (own unit found, another unit's Story 1 skipped, two units with Story 1 read as one
+spec); the commit `HEAD` names as the status source (an uncommitted flip over a committed `in-progress`
+is `blocked` and `dirty`, a committed flip is `in-review`); a run with no HEAD or no spec writing
+`blocked` with its reason and git's null SHA; an evidence path in `changed` (`blocked`, two suffixes);
+and the `blocked` result's `WakeAgentCommand` plus `StopSessionCommand(dev, "story-end")` and its DM item
+naming the reason. `GitApi.file_at` has its own `test_git_cli_api.py` case.
 
-**UAT:** not run in this Story's build. `TC-4.5-01` … `TC-4.5-08` are written in `tests/uat/testcases/` and
-listed as NOT RUN in `tests/uat/test-plan.md`; they need the VM `factory-lab` (`tart-box start`), and the
-verifier records each result here.
+**Result, 2026-11-03 (fix round 2):** 888 files already formatted; all checks passed; `3559 passed` in
+122 s (12 more than round 1); node `36 pass, 0 fail`. The 12 tests this round adds or re-pins cover each
+item: only an `in-review` result sends `StopSessionCommand` (a `blocked` result rings the DM alone, keeps
+its Dev session, and a repeat read at the same HEAD writes nothing and sends nothing); the spec list comes
+from `git ls-tree -r --name-only <head>` (a spec deleted from the worktree is still read, a second
+committed spec the worktree lost still trips the two-spec guard, a draft spec in the worktree stays out);
+`has_result(records, head)` (rows for the same HEAD, an older HEAD, and the no-HEAD read; the loop reads
+again when the worktree HEAD moved past the result, and the reconcile dispatches that run again); the
+no-HEAD record's `dirty: true`; and `GitApi.ls_tree` with its own `test_git_cli_api.py` case. The four
+`spec_any_flow` tests move to `spec_paths` in `test_story_spec.py`.
+
+### UAT
+
+Run `tests/uat/run/2026-11-04-04/` on the VM `factory-lab`: 8 PASS, 0 FAIL, 0 BLOCKED; 84 checks ran,
+84 passed. No product defect and no case defect stopped an assertion.
+
+| Case | Result | Run | The one observation that decided it |
+| --- | --- | --- | --- |
+| TC-4.5-01 | PASS | `tests/uat/run/2026-11-04-04/` | One `run.build-result` `in-review` with the claim's `sha` as `baseline_revision`, one `build-result` item for `delivery-manager`, the run still `building`, `session.ended story-end` = 1, notice = 1 (12/12) |
+| TC-4.5-02 | PASS | `tests/uat/run/2026-11-04-04/` | One `blocked` result, reason `status stayed in-progress: no flip to in-review`, one DM item, no state move (11/11) |
+| TC-4.5-03 | PASS | `tests/uat/run/2026-11-04-04/` | One `blocked` result, reason names `.ai-aftifacts/implementation-artifacts/sprint-status.yaml`, one DM item, no state move (11/11) |
+| TC-4.5-04 | PASS | `tests/uat/run/2026-11-04-04/` | One `blocked` result, reason names both `spec-4-5-build.md` and `spec-4-5-second.md`, one DM item, no state move (11/11) |
+| TC-4.5-05 | PASS | `tests/uat/run/2026-11-04-04/` | One pass committed the seeded log (`57c7194 state: …`), kept one `run.build-result`, moved no state, started no session (9/9) |
+| TC-4.5-06 | PASS | `tests/uat/run/2026-11-04-04/` | One pass re-dispatched the `claimed` Story: window `Domain 1 Dev Agent` at `/private/tmp/cfuat-37/home/work/lab-1/story-4-5`, one `lab-1-dev` session, no result, still `claimed` (9/9) |
+| TC-4.5-07 | PASS | `tests/uat/run/2026-11-04-04/` | `git status` clean after the read, both files in `runs/4-5/`, `evidence` names both, `dirty: false` (9/9) |
+| TC-4.5-08 | PASS | `tests/uat/run/2026-11-04-04/` | `push_exit=0`, one `gh pr create` on `staging`, title `4-5: read the build result`, body holds `Closes #40` after the plain summary (12/12) |
+
+Run `tests/uat/run/2026-11-04-02/` and `tests/uat/run/2026-11-04-03/` failed on case and harness material
+only, never on the product: run `-02` on a harness session with no `story_id`, a `baseline_revision` compared
+with `HEAD` instead of the claim's `sha`, a state-row selector that read the result row, untracked files that
+`git commit -am` never staged, a seed the publishing `commit_state` removed, and a `pr open` body with raw
+line breaks; run `-03` on a pane line that ran after `start-harness.sh fresh` killed the tmux server, and a
+`git rev-parse --verify` exit code expected as `1` where git exits `128`.
+
+Two case weaknesses stay recorded in the run summary and change no verdict: TC-4.5-05's window diff compares
+two "no server running" lines, and TC-4.5-08's G4 or-group is satisfied by the empty `gh` log file. The
+session count and the `pr create` count carry those two checks.
+
+Every acceptance criterion has a case or a unit test that proves it. No criterion stays open here: the
+`blocked` send-back is Story 4.8's replan, and the PR's review and the move to `reviewing` are Epic 5's.

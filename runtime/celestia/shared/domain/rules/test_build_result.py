@@ -1,4 +1,4 @@
-"""Story 4.5: five facts decide `in-review` or `blocked` (AD-6 `:236-239`, `epics.md:1316-1319`).
+"""Story 4.5: the files decide `in-review` or `blocked` (AD-6 `:236-239`, `epics.md:1316-1319`).
 
 One row per case, so a new case cannot pass by borrowing another row's answer.
 """
@@ -33,8 +33,11 @@ def _move(to, sha=None):
     return Record.create("delivery-manager", "run.state-changed", f"seed:{to}:{sha}", fields, NOW)
 
 
-def _result(status="in-review", request_id="runner:build:4-5:3f9a1c2b7d4e"):
-    return Record.create("runner", "run.build-result", request_id, {"status": status}, NOW)
+def _result(status="in-review", request_id="runner:build:4-5:3f9a1c2b7d4e", head=HEAD):
+    fields = {"status": status}
+    if head is not None:
+        fields["head"] = head
+    return Record.create("runner", "run.build-result", request_id, fields, NOW)
 
 
 @pytest.mark.parametrize(
@@ -43,6 +46,24 @@ def _result(status="in-review", request_id="runner:build:4-5:3f9a1c2b7d4e"):
         (
             {"spec_status": "in-review", "head": HEAD, "baseline": BASELINE, "changed": CHANGED},
             BuildOutcome(IN_REVIEW),
+        ),
+        (
+            {"spec_status": "in-review", "head": None, "baseline": BASELINE, "changed": CHANGED},
+            BuildOutcome(BLOCKED, "the worktree has no HEAD: no commit to read"),
+        ),
+        (
+            {
+                "spec_status": None,
+                "head": HEAD,
+                "baseline": BASELINE,
+                "changed": CHANGED,
+                "spec_paths": (),
+            },
+            BuildOutcome(BLOCKED, "Story 4-5 has no spec at HEAD 3f9a1c2b7d4e: the build wrote none"),
+        ),
+        (
+            {"spec_status": "in-review", "head": HEAD, "baseline": None, "changed": CHANGED},
+            BuildOutcome(BLOCKED, "the claim recorded no revision: no commit to compare"),
         ),
         (
             {"spec_status": "in-review", "head": BASELINE, "baseline": BASELINE, "changed": CHANGED},
@@ -130,9 +151,37 @@ def _result(status="in-review", request_id="runner:build:4-5:3f9a1c2b7d4e"):
                 "a Story PR carries only its own spec",
             ),
         ),
+        (
+            {
+                "spec_status": "in-review",
+                "head": HEAD,
+                "baseline": BASELINE,
+                "changed": (".ai-aftifacts/implementation-artifacts/bmad-build-auto-result-1.md",),
+            },
+            BuildOutcome(
+                BLOCKED,
+                "the branch commits the run evidence "
+                ".ai-aftifacts/implementation-artifacts/bmad-build-auto-result-1.md; "
+                "evidence never enters a Story PR",
+            ),
+        ),
+        (
+            {
+                "spec_status": "in-review",
+                "head": HEAD,
+                "baseline": BASELINE,
+                "changed": (".ai-aftifacts/implementation-artifacts/intent-gap.patch",),
+            },
+            BuildOutcome(
+                BLOCKED,
+                "the branch commits the run evidence "
+                ".ai-aftifacts/implementation-artifacts/intent-gap.patch; "
+                "evidence never enters a Story PR",
+            ),
+        ),
     ],
 )
-def test_should_answer_the_row_outcome_when_the_five_facts_are_read(facts, expected):
+def test_should_answer_the_row_outcome_when_the_facts_are_read(facts, expected):
     # Arrange
     given = {"spec_paths": SPECS} | facts
 
@@ -177,21 +226,26 @@ def test_should_answer_the_next_claim_when_a_story_is_claimed_twice():
 
 
 @pytest.mark.parametrize(
-    ("records", "expected"),
+    ("records", "head", "expected"),
     [
-        ([_move("claimed", BASELINE), _result()], True),
-        ([_move("claimed", BASELINE), _move("building"), _result()], True),
-        ([_move("claimed", BASELINE), _move("building")], False),
-        ([_move("claimed", BASELINE), _result(), _move("building"), _move("claimed", LATER)], False),
-        ([_result()], False),
+        ([_move("claimed", BASELINE), _result()], HEAD, True),
+        ([_move("claimed", BASELINE), _move("building"), _result()], HEAD, True),
+        ([_move("claimed", BASELINE), _move("building")], HEAD, False),
+        ([_move("claimed", BASELINE), _result(), _move("building"), _move("claimed", LATER)], HEAD, False),
+        ([_result()], HEAD, False),
+        # A commit after the read moves HEAD past the result, so that commit is not inspected yet.
+        ([_move("claimed", BASELINE), _move("building"), _result()], LATER, False),
+        # A tree the pass cannot read keeps the result it finds: no HEAD names no commit to call stale.
+        ([_move("claimed", BASELINE), _move("building"), _result()], None, True),
+        ([_move("claimed", BASELINE), _move("building"), _result(head=None)], None, True),
     ],
 )
-def test_should_answer_whether_this_attempt_has_a_result_when_the_log_is_read(records, expected):
+def test_should_answer_whether_this_attempt_has_a_result_when_the_log_is_read(records, head, expected):
     # Arrange
     given = records
 
     # Act
-    answer = has_result(given)
+    answer = has_result(given, head)
 
     # Assert
     assert answer is expected
