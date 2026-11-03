@@ -92,7 +92,7 @@ class ErrorCode(Enum):
     STALE_BASE = (
         "CF402",
         Status.REFUSED,
-        "`staging` moved since the grade; rebase, then validate, review and grade again",
+        "`staging` moved since the grade, or since a Plan PR's branch point; rebase, then validate, review and grade again, or record the User's answer again at the new head",
     )
     SHA_NOT_GRADED = ("CF403", Status.REFUSED, "This SHA has no grade; request `grade` first")
     DONE_DIFF_INVALID = (

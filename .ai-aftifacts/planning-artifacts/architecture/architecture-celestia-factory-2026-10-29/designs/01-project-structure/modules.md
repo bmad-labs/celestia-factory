@@ -162,7 +162,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | --- | --- | --- | --- |
 | `DispatchStoryCommand` | `story` (a `claimed` move) | Delegates to `DispatchStoryUseCase` | `{story_id, lab_id}` |
 | `GradeReadinessCommand` | `control` at start, after `SyncStagingCommand`; this module after a merge | Delegates to `GradeReadinessUseCase`; the handler names the SHA it graded from the merge tree's `HEAD` | `{trigger, blueprint?, previous?, merge_pr?}` |
-| `SyncStagingCommand` | `control`, `observing`, this module | Logic in handler: merges `main` into `staging`; for a merged Setup PR, writes that Story's status-only `done` commit (`done_diff_only`, AD-6); lists Stories hit by Blueprint drift (`blueprint_drift`, AD-19); after a clean merge sends `WakeAgentCommand` with a `notice` item to `po`, whose `summary` names the old and the new `main` SHA; on `CF609` opens the health problem `sync:main-staging` with the conflicting paths, and the next clean sync removes it | `{}` |
+| `SyncStagingCommand` | `control`, `observing`, this module | Logic in handler: merges `main` into `staging`; after a clean merge sends `WakeAgentCommand` with a `notice` item to `po`, whose `summary` names the old and the new `main` SHA; on `CF609` opens the health problem `sync:main-staging` with the conflicting paths, and the next clean sync removes it. It writes no `done` commit and builds no drift list: a merged Setup Story's status-only `done` commit belongs to the Story merge path (Epic 5), and the Blueprint drift list is Story 6.6's (`epics.md`) | `{}` |
 
 ### Commands sent (owned elsewhere)
 

@@ -87,7 +87,8 @@
             "items": {
               "type": "string",
               "minLength": 1
-            }
+            },
+            "minItems": 1
           },
           "blueprint_refs": {
             "type": "array",

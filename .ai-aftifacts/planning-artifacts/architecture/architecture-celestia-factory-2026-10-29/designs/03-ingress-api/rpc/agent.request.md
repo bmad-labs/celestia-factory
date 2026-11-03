@@ -34,6 +34,7 @@ Conditional rules:
 - When `action` is `lab-destroy`: `lab_id` required.
 - When `action` is `grade`: `story_id`, `pr`, `sha` required.
 - When `action` is `merge`: `pr`, `sha` required.
+- When `action` is `merge`: `work_unit` required.
 
 ## Result
 

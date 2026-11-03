@@ -47,7 +47,7 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `risk_flags` | diff, `always_review` globs, Blueprint-planned dependencies, Quality Contract diff → list of flags | FR-33, AD-18 |
 | `readiness_grade` | repo file checks, CI on `staging`, holdout results on the `staging` SHA → `bronze`, `silver` or `gold` | FR-32 |
 | `can_claim` | Story, plan, running Stories, budget, plan limits, `paused` → `yes` or the refusing code | FR-7, AD-13, AD-20 |
-| `touches_overlap` | two `touches` glob lists → bool | AD-20 |
+| `touches_overlap` | two `touches` glob lists → bool | AD-20. `touches` holds at least one glob: a docs-only Story names the document it writes, never an empty list |
 | `protected_path` | Role, PR kind, path → `allow` or `deny` (AD-9, AD-23 write matrix; `factory_wiki_path` denied to every Agent) | NFR-2, D17 |
 | `holdout_path` | path or `Bash` command text → bool | AD-10 |
 | `gh_write_command` | `Bash` command text → bool (`gh` write subcommands, `gh api` with a write method) | D12 |

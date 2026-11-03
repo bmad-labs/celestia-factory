@@ -49,7 +49,7 @@ stories:
     title: Reset by email
     kind: setup
     depends_on: ["1-2"]
-    touches: []
+    touches: ["docs/**"]
     blueprint_refs:
       - doc: {PRD}
         anchor: fr-14-reset
@@ -83,7 +83,7 @@ def _story(story_id, unit, depends_on="[]", refs=True):
     title: A Story
     kind: feature
     depends_on: {depends_on}
-    touches: []
+    touches: ["src/**"]
 {references}"""
 
 
