@@ -1,0 +1,3 @@
+worktree-exit=0
+story/4-2-claim-the-next-ready-story
+8ee264776c138954ca2875c465d1adf8958d68cb

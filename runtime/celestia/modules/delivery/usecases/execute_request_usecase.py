@@ -28,7 +28,6 @@ from celestia.shared.domain.constants.branches import (
 from celestia.shared.domain.constants.requests import DONE, MERGE, REFUSED, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
@@ -57,6 +56,7 @@ from celestia.shared.domain.rules.lab_slot import (
     port_base,
     used_names,
 )
+from celestia.shared.domain.rules.live_session import is_live
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX, plan_pr_only
 from celestia.shared.domain.rules.staging_move import staging_move_harmless
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -394,26 +394,11 @@ class ExecuteRequestUseCase:
         """
         agent_id = f"{lab_id}-{VALIDATOR_AGENT}"
         if any(
-            session.agent_id == agent_id and self._validator_runs(session)
+            session.agent_id == agent_id and is_live(session, self._locks, self._process)
             for session in self._registry.sessions()
         ):
             return
         self._launch_validator(lab_id, display_name, self._validator_worktree(lab_id))
-
-    def _validator_runs(self, session: Session) -> bool:
-        """True when this registry entry's session still runs (AD-1).
-
-        Its `factory-exec` lock answers that, and a lock the probe cannot read counts as held so that no
-        unknown answer starts a second `claude`. A missing lock is read through the pid, and only a pid
-        whose command line names this session id is that session: a Mac may reuse a pid.
-        """
-        try:
-            if self._locks.is_held(session.session_id):
-                return True
-        except OSError:
-            return True
-        command = self._process.command_of(session.pid)
-        return command is not None and f"--session-id {session.session_id}" in command
 
     def _launch_validator(self, lab_id: str, display_name: str, worktree: Path) -> None:
         self._bus.execute(

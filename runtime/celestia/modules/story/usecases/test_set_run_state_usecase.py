@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 
 import pytest
 
+from celestia.modules.control.usecases.fakes import FakeBus
+from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.publishing.usecases.fakes import FakeGit
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
@@ -98,6 +100,7 @@ class World:
     records: JsonlRecordRepository
     snapshots: FakeSnapshots
     git: FakeGit
+    bus: FakeBus
     target: SetRunStateUseCase
 
 
@@ -110,6 +113,7 @@ def _world(
     documents=None,
     broken=None,
     staging=STAGING,
+    bus=None,
 ) -> World:
     staging_tree = tmp_path / "merge"
     path = staging_tree / PLAN_PATH
@@ -128,15 +132,17 @@ def _world(
     )
     snapshots = FakeSnapshots(dict(documents or {}), dict(broken or {}))
     git = FakeGit(refs={"origin/staging": staging} if staging is not None else {})
+    bus = bus or FakeBus()
     target = SetRunStateUseCase(
         git,
         tmp_path / "gate",
         YamlPlanRepository(staging_tree, PyYamlParser(), JsonschemaValidator()),
         records,
         snapshots,
+        bus,
         lambda: NOW,
     )
-    return World(records, snapshots, git, target)
+    return World(records, snapshots, git, bus, target)
 
 
 def _request(**changes) -> SetRunStateRequest:
@@ -196,8 +202,66 @@ def test_should_stamp_the_move_with_the_caller_when_the_dm_claims(tmp_path):
     assert (record.agent, record.request_id) == ("delivery-manager", "delivery-manager:run:4-2:claimed:1")
 
 
-def test_should_refuse_cf411_and_write_nothing_when_the_plan_lacks_the_story(tmp_path):
+def test_should_send_the_dispatch_when_the_claim_is_written(tmp_path):
     # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    world.target.execute(_request())
+
+    # Assert
+    assert world.bus.commands == [DispatchStoryCommand(STORY, LAB)]
+
+
+def test_should_complete_the_dispatch_before_the_claim_answers(tmp_path):
+    # Arrange
+    finished = []
+
+    class FinishingBus(FakeBus):
+        def execute(self, command):
+            answer = super().execute(command)
+            finished.append(command)
+            return answer
+
+    world = _world(tmp_path, bus=FinishingBus())
+
+    # Act
+    presented = world.target.execute(_request())
+
+    # Assert
+    assert presented.to_data()["to"] == "claimed"
+    assert finished == [DispatchStoryCommand(STORY, LAB)]
+
+
+def test_should_keep_the_claim_and_not_raise_when_the_dispatch_is_refused(tmp_path, caplog):
+    # Arrange
+    world = _world(tmp_path)
+    world.bus.failures = [FactoryError(ErrorCode.CONFIG_INVALID, "settings/dev.json is missing")]
+
+    # Act
+    presented = world.target.execute(_request())
+
+    # Assert
+    assert (presented.to_data()["to"], len(_state_records(world))) == ("claimed", 1)
+    assert "settings/dev.json is missing" in caplog.text
+
+
+def test_should_send_no_dispatch_when_a_later_move_follows_the_claim(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(_request())
+    building = SetRunStateRequest.from_params(
+        {"request_id": "lab-1-dev:run:4-2:building", "story_id": STORY, "to": "building"}, DEV
+    )
+
+    # Act
+    world.target.execute(building)
+
+    # Assert
+    assert [type(command) for command in world.bus.commands] == [DispatchStoryCommand]
+
+
+def test_should_refuse_cf411_and_write_nothing_when_the_plan_lacks_the_story(tmp_path):  # Arrange
     world = _world(tmp_path)
 
     # Act

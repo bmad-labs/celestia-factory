@@ -43,11 +43,14 @@ from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUs
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.delivery import delivery_module
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
+from celestia.modules.delivery.commands.handlers.dispatch_story_handler import DispatchStoryHandler
 from celestia.modules.delivery.commands.handlers.grade_readiness_handler import GradeReadinessHandler
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.delivery_controller import DeliveryController
+from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
+from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.github_writes import github_writes_module
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
 from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
@@ -565,8 +568,11 @@ def build_runner(
             home,
             merge_plan,
             health,
-        )
+        ),
+        ReconcileRunsUseCase(records, sessions.registry, sessions.locks, outside.process, snapshots, bus),
     )
+    for timer, named in delivery_module.timer_entries(delivery).items():
+        entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     story = StoryController(
         SetRunStateUseCase(
             outside.git,
@@ -574,6 +580,7 @@ def build_runner(
             merge_plan,
             records,
             snapshots,
+            bus,
         )
     )
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)
@@ -650,6 +657,7 @@ def _command_handlers(
     bus: CommandBus,
 ) -> list[
     SyncStagingHandler
+    | DispatchStoryHandler
     | GradeReadinessHandler
     | SyncBoardHandler
     | LaunchSessionHandler
@@ -671,6 +679,20 @@ def _command_handlers(
             snapshots,
             health,
             bus,
+        ),
+        DispatchStoryHandler: DispatchStoryHandler(
+            DispatchStoryUseCase(
+                YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator()),
+                outside.git,
+                app_token,
+                records,
+                snapshots,
+                sessions.registry,
+                sessions.locks,
+                outside.process,
+                bus,
+                home,
+            )
         ),
         GradeReadinessHandler: GradeReadinessHandler(
             GradeReadinessUseCase(records, FileBlueprintRepository(), outside.git, home.gate / MERGE_WORKTREE)

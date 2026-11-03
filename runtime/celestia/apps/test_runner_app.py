@@ -10,11 +10,17 @@ import pytest
 
 from celestia.apps import runner_app
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
+from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
 from celestia.modules.control.usecases.fakes import FakeClaudeInstall, FakePower, FakeSmokeTest
+from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
+from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
+from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.usecases.fakes import FakeProcess
+from celestia.modules.talk.commands import COMMAND_HANDLERS as TALK_COMMAND_HANDLERS
 from celestia.modules.talk.commands.ensure_lab_channel_command import EnsureLabChannelCommand
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
@@ -230,6 +236,35 @@ def test_should_answer_the_lab_commands_on_the_bus_it_builds_when_the_runner_is_
     assert header.fields["channel"] == "lab-1-general"
 
 
+def test_should_register_a_handler_for_every_module_handler_when_the_runner_is_built(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    registered: list[type] = []
+
+    class RecordingBus(CommandBus):
+        def register(self, command_type, handler):
+            registered.append(command_type)
+            super().register(command_type, handler)
+
+    monkeypatch.setattr(runner_app, "CommandBus", RecordingBus)
+    home = FactoryHome(Path("h"))
+    modules = [
+        *DELIVERY_COMMAND_HANDLERS,
+        *PUBLISHING_COMMAND_HANDLERS,
+        *TALK_COMMAND_HANDLERS,
+        *SESSIONS_COMMAND_HANDLERS,
+        *CONTROL_COMMAND_HANDLERS,
+    ]
+
+    # Act
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    target.executor.shutdown()
+
+    # Assert
+    assert set(registered) == {handler.command_type for handler in modules}
+    assert DispatchStoryCommand in registered
+
+
 def test_should_serve_status_naming_config_problem_and_publish_nothing_when_config_is_missing(
     tmp_path, monkeypatch
 ):
@@ -248,7 +283,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [7, 5, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [7, 6, 0]
     assert git.calls == []
 
 
@@ -293,6 +328,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
                 "control.watch-power",
                 "control.deploy-runtime",
                 "observing.watch-github",
+                "delivery.reconcile",
             ],
         ),
         ("token", ["publishing.token"]),
@@ -391,6 +427,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "control.watch-power",
         "control.deploy-runtime",
         "observing.watch-github",
+        "delivery.reconcile",
         "publishing.loop",
         "publishing.token",
     ]

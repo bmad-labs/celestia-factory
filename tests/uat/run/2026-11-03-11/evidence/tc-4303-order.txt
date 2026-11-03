@@ -1,0 +1,2 @@
+note-command False
+note-before-build False

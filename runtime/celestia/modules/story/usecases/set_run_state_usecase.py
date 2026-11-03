@@ -1,10 +1,13 @@
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.story.models.presenters.run_state_presenter import RunStatePresenter
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
+from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.budget import Budget
@@ -21,6 +24,8 @@ from celestia.shared.domain.rules.can_claim import can_claim
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
+
+logger = logging.getLogger(__name__)
 
 RUN_STATE = "run-state"
 RUN_STATES = "runs/*/state.jsonl"
@@ -47,9 +52,9 @@ class SetRunStateUseCase:
     """`agent.run.set`: one canon move of one Story's run (AD-11, `modules.md`).
 
     A `claimed` move runs every `can_claim` check before anything is written, and records the
-    `origin/staging` commit the Story worktree will start from. The plan and that commit come from the
-    gate clone, which the board sync and the merge path move, so a Story merged less than one loop ago
-    can answer `CF411` until the next sync runs.
+    `origin/staging` commit the Story worktree will start from; after the record it sends the Story's
+    dispatch. The plan and that commit come from the gate clone, which the board sync and the merge path
+    move, so a Story merged less than one loop ago can answer `CF411` until the next sync runs.
     """
 
     def __init__(
@@ -59,6 +64,7 @@ class SetRunStateUseCase:
         plan: PlanRepository,
         records: RecordRepository,
         snapshots: SnapshotRepository,
+        bus: CommandBus,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._git = git
@@ -66,6 +72,7 @@ class SetRunStateUseCase:
         self._plan = plan
         self._records = records
         self._snapshots = snapshots
+        self._bus = bus
         self._now = now
 
     def execute(self, request: SetRunStateRequest) -> RunStatePresenter:
@@ -86,7 +93,20 @@ class SetRunStateUseCase:
                 self._now(),
             ),
         )
+        if request.to is CLAIM:
+            self._dispatch(request)
         return RunStatePresenter(record.id, record.fields.get("from"), str(record.fields["to"]))
+
+    def _dispatch(self, request: SetRunStateRequest) -> None:
+        """Send the Story's dispatch after its claim record; a refusal is the loop's to retry (D2).
+
+        The record is written first, so the claim is a fact the Delivery Manager can see; answering an
+        error for a move that happened would be a lie, and `ReconcileRunsUseCase` retries the dispatch.
+        """
+        try:
+            self._bus.execute(DispatchStoryCommand(request.story_id, str(request.lab_id)))
+        except (FactoryError, OSError, LookupError) as error:
+            logger.warning("%s: the dispatch after the claim was refused: %s", request.story_id, error)
 
     def _check_inputs(self, request: SetRunStateRequest) -> None:
         """A claim names the Lab that holds the Story; every other move may leave it out."""

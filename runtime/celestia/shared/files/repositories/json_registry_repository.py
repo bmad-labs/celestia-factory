@@ -77,6 +77,7 @@ def _session(entry: dict) -> Session:
         messaging_socket=_socket(entry.get("messaging_socket")),
         messaging_token=_socket(entry.get("messaging_token")),
         profile=Profile.from_document(entry.get("profile")),
+        story_id=_text_or_none(entry.get("story_id")),
     )
 
 
@@ -101,11 +102,17 @@ def _entry(session: Session) -> dict[str, Any]:
         entry["messaging_token"] = session.messaging_token
     if session.profile is not None:
         entry["profile"] = session.profile.to_document()
+    if session.story_id is not None:
+        entry["story_id"] = session.story_id
     return entry
 
 
 def _socket(value: Any) -> str | None:
     """The saved messaging socket; absent until the first `SessionStart` report, and after a resume."""
+    return value if isinstance(value, str) and value else None
+
+
+def _text_or_none(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
 
 

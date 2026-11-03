@@ -29,3 +29,5 @@ class Session:
     messaging_token: str | None = None
     # The Profile this session launched with: a change in `config/` applies at the next launch (AD-1).
     profile: Profile | None = None
+    # The Story a Dev Agent session builds; None for every shared Role and App Validator (AD-1, AD-8).
+    story_id: str | None = None

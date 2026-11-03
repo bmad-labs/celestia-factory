@@ -1,0 +1,39 @@
+CHECK PASS [PRE] test -f "$PROJECT_ROOT/tests/uat/harness/story-3-7/start-harness.sh"; echo $?
+PRE SKIP (no command pair): - [ ] `uv`, `git` and `tmux` are on `PATH` (verify: `uv --version`, `git --version` and `tmux -V` each print a version line)
+PRE MANUAL (host-side): tart-box status
+CHECK PASS [PRE] test ! -e /tmp/cfuat-37; echo $?
+CHECK PASS [PRE] test -f "$PROJECT_ROOT/runtime/settings/dev.json"; echo $?
+PRE SKIP (no command pair): - [ ] `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"` prints no error)
+===== WHEN1 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1046
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=06dace90009c9015002aab0700c77f5676234807
+stand-in written: /tmp/cfuat-37/tools/claude/2.1.308/claude
+registered delivery-manager delivery-manager Domain Keeper 986
+CHECK PASS [WHEN1] grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4301-harness.txt"
+CHECK PASS [WHEN1] git --git-dir "$UAT_ORIGIN" ls-tree --name-only staging .ai-aftifacts/implementation-artifacts/ | grep -c epic-4-context.md
+CHECK PASS [WHEN1] grep -c 'registered delivery-manager delivery-manager Domain Keeper' "$RUN_DIR/evidence/tc-4301-session.txt"
+===== WHEN2 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a18b-d1b1-7514-a55e-05be07c40475", "from": null, "to": "claimed"}}
+worktree-exit=0
+story/4-2-claim-the-next-ready-story
+621b7e13a2b2a478376851b69e184ae64208609c
+runner-log|/Users/admin/celestia-factory
+Domain 1 Dev Agent|/private/tmp/cfuat-37/home/work/lab-1/story-4-2
+CHECK PASS [WHEN2] python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"]["to"])' "$RUN_DIR/evidence/tc-4301-claim.json"
+CHECK PASS [WHEN2] head -3 "$RUN_DIR/evidence/tc-4301-facts.txt" | paste -sd' ' - | grep -c '^worktree-exit=0 story/4-2-claim-the-next-ready-story '"$(cat "$RUN_DIR/evidence/tc-4301-staging-sha.txt")"'$'
+CHECK FAIL [WHEN2] grep -c '|'"$FACTORY_HOME"'/work/lab-1/story-4-2$' "$RUN_DIR/evidence/tc-4301-windows.txt"
+  expected: 1
+  observed: 0
+CHECK PASS [WHEN2] grep -c '"agent_id": "lab-1-dev"' "$RUN_DIR/evidence/tc-4301-sessions.json"
+CHECK PASS [WHEN2] python3 -c 'import json,sys; e=[w for w in json.load(open(sys.argv[1]))["worktrees"] if w["kind"]=="story"][0]; print(e["story_id"], e["lab_id"], e["owner"], e["branch"])' "$RUN_DIR/evidence/tc-4301-worktrees.json"
+===== CLEANUP =====
+tmux_stopped=0
+home_removed=0
+case-summary checks=11 pass=10 fail=1

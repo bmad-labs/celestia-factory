@@ -11,11 +11,6 @@ context:
   - '.ai-aftifacts/planning-artifacts/epics.md'
 deferred:
   - summary: >-
-      A claim writes no `DispatchStoryCommand`: no worktree or Dev Agent session follows `claimed`.
-    evidence: >-
-      Story 4.3 owns it (`epics.md:1273-1275`, `modules.md:156`). Blocker: Story 4.3, which builds the
-      dispatch; nothing in this Story may start a session. Severity: medium.
-  - summary: >-
       A run-state move records no cost: `RecordRunCostCommand` (`modules.md:283`) has no class, handler or
       record kind.
     evidence: >-

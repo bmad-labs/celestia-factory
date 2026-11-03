@@ -475,3 +475,75 @@ def test_should_answer_no_branch_point_when_the_histories_are_unrelated(tmp_path
 
     # Assert
     assert branch_point is None
+
+
+def test_should_name_the_branch_when_the_worktree_is_on_one(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.worktree_add(gate, gate / "story", "story/4-3-dispatch", "origin/main")
+
+    # Act
+    branch = target.current_branch(gate / "story")
+
+    # Assert
+    assert branch == "story/4-3-dispatch"
+
+
+def test_should_answer_no_branch_when_the_worktree_is_detached(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "validator", "origin/main")
+
+    # Act
+    branch = target.current_branch(gate / "validator")
+
+    # Assert
+    assert branch is None
+
+
+def test_should_answer_no_branch_when_the_folder_is_not_a_git_worktree(tmp_path):
+    # Arrange
+    target = GitCliApi()
+    folder = tmp_path / "plain"
+    folder.mkdir()
+
+    # Act
+    branch = target.current_branch(folder)
+
+    # Assert
+    assert branch is None
+
+
+def test_should_keep_the_history_and_uncommitted_files_when_a_detached_worktree_moves(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    left = gate / "story"
+    target.worktree_add_detached(gate, left, "origin/main")
+    (left / "built.txt").write_text("done\n")
+    run_git("add", "built.txt", cwd=left)
+    run_git("commit", "--quiet", "-m", "detached work", cwd=left)
+    (left / "uncommitted.txt").write_text("still work\n")
+    trash = tmp_path / "trash" / "story-4-3"
+    trash.parent.mkdir(parents=True)
+    target.branch_create(gate, "trash/story-4-3", target.ref_sha(left, "HEAD"))
+
+    # Act
+    target.worktree_move(gate, left, trash)
+    target.worktree_detach(trash)
+    status_after_move = run_git("status", "--porcelain", cwd=trash).strip()
+    (trash / ".git").unlink()
+    target.worktree_prune(gate)
+
+    # Assert
+    assert (trash / "uncommitted.txt").read_text() == "still work\n"
+    assert status_after_move == "?? uncommitted.txt"
+    assert run_git("log", "--format=%s", "-1", "trash/story-4-3", cwd=gate).strip() == "detached work"
+    assert str(trash) not in run_git("worktree", "list", "--porcelain", cwd=gate)
+    target.worktree_add_detached(gate, gate / "again", "origin/main")
+    assert (gate / "again" / "README.md").read_text() == "product\n"
