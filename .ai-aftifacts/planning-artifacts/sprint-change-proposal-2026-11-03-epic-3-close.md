@@ -7,6 +7,8 @@
 - Scope: design package and `epics.md` text only. No new AD. No code change. No schema field added or
   removed; only constraints and wording the code already enforces differently.
 
+- User review pack: `sprint-change-proposal-2026-11-03-epic-3-close.html` (same clauses, readable in minutes)
+
 ## 1. Issue Summary
 
 Epic 3's retro checked all 16 boxes of `epic-3-context.md:469-486` against the code. Five
