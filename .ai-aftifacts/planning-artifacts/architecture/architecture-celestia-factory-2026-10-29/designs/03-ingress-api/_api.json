@@ -2427,6 +2427,10 @@
       [
         "CF611",
         "This command is not built yet"
+      ],
+      [
+        "CF413",
+        "Not ready to start: the message names the failed check"
       ]
     ],
     "examples": [

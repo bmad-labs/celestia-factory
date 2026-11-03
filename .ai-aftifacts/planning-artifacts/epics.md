@@ -1253,7 +1253,7 @@ So that Labs never collide and never start unapproved, over-budget or blocked wo
 
 **Given** the `factory-delivery-manager` skill looks for work
 **When** it runs `celestia run set claimed` for a Story and Lab
-**Then** the runner applies `can_claim`: the Story is in `factory-plan.yaml` (`CF411`), its work unit has `approved_by`, every `depends_on` Story is `done`, no running Story has overlapping `touches`, budget and plan limits are under 90 % (`CF408`, `CF409`), the Factory is not paused (`CF410`), and no other Lab holds it
+**Then** the runner applies `can_claim`, in this order: the Story is in `factory-plan.yaml` (`CF411`), its work unit has `approved_by` (`CF413`), every `depends_on` Story is `done` (`CF413`), no running Story has overlapping `touches` (`CF413`), no other Lab holds it (`CF413`), the Factory is not paused (`CF410`), and budget and plan limits are under 90 % (`CF408`, `CF409`)
 **And** on success it writes `run.state-changed` (`claimed`) in `.factory/runs/<story-id>/state.jsonl`
 
 **Given** any `celestia run set`

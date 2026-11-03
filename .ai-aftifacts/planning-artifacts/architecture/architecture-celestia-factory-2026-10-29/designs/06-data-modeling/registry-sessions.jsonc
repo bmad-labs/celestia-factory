@@ -14,7 +14,8 @@
       "started_at": "2026-11-02T09:00:00Z",
       "status": "busy",                             // from claude agents --json (+ blocked, down by the runner)
       "compactions": 0, "compactions_unplanned": 0, // restart limit and daily review (D23)
-      "story_id": "1-2"                             // Dev Agent sessions only
+      "story_id": "1-2",                            // Dev Agent sessions only
+      "holdout_read": false                         // set from a `guard.alert` rule `holdout-read`; never resumed by a non-Validator (AD-10)
     }
   ],
   "updated_at": "2026-11-02T09:12:00Z"

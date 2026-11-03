@@ -153,7 +153,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | — `board-status` | inside `ExecuteRequestUseCase` | Writes one Story's status on the Progress Board (D15) | |
 | `ReadBuildResultUseCase` | `hook.stop` (Dev Agent), timer `loop` | Reads spec status, `git status` and `HEAD` vs `baseline_revision`; writes `run.build-result`; moves evidence to `runs/<story-id>/`; `WakeAgentCommand` to the DM. If lost: the next loop reads it again | `BuildResultResponse` |
 | `ReconcileRunsUseCase` | timer `loop` | Re-dispatches a `claimed` Story with no live Dev Agent session; replays `request.submitted` records with no outcome | `ReconcileResponse` |
-| `DispatchStoryUseCase` | `DispatchStoryHandler` | Creates or reuses the Story worktree, touches epic context, sends `LaunchSessionCommand` for `lab-<n>-dev` with the dispatch prompt (AD-6) | `DispatchPresenter` |
+| `DispatchStoryUseCase` | `DispatchStoryHandler` | Creates or reuses the Story worktree, touches epic context, sends `LaunchSessionCommand` for `lab-<n>-dev` with a first prompt of two lines: `Load the factory-dev skill and follow its boot read order.` (`first_prompt`), then AD-6's dispatch line — the flow form on a first run, the story spec path on a later run | `DispatchPresenter` |
 | `GradeReadinessUseCase` | `GradeReadinessHandler` | Grades `staging` (`readiness_grade`); writes `grade.readiness`; on a drop `WakeAgentCommand` to the DM | `GradePresenter` |
 
 ### Commands owned (handled here)

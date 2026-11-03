@@ -56,6 +56,7 @@ In the order the handler checks them.
 | refused | CF409 | `PLAN_LIMIT` | Plan limit at 90 % |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |
 | failed | CF611 | `COMMAND_NOT_BUILT` | This command is not built yet |
+| refused | CF413 | `STORY_NOT_READY` | Not ready to start: the message names the failed check |
 
 ## Examples
 

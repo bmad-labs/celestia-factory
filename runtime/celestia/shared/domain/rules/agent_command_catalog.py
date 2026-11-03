@@ -810,6 +810,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
             ("CF409", "Plan limit at 90 %"),
             ("CF301", "The record file stayed locked"),
             ("CF611", "This command is not built yet"),
+            ("CF413", "Not ready to start: the message names the failed check"),
         ),
     },
     {
