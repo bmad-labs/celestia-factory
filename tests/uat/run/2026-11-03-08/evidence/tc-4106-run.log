@@ -1,0 +1,49 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=11274
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=cbeb795c4f00561ca545c0026ca4d51c8046b2d7
+stand-in written: /tmp/cfuat-37/tools/claude/2.1.308/claude
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a05a-c97b-7415-9442-71d597053877", "state": "accepted", "outcome": "Lab lab-1 opened for epic-1"}}
+{"id":"01a1a05a-c980-70ae-82bb-696fd6614d16","time":"2026-11-03T07:41:06.816Z","agent":"runner","kind":"channel.created","request_id":"runner:channel:lab-1-general","channel":"lab-1-general","owner":"delivery-manager","visibility":"private","members":["lab-1-dev","lab-1-validator","delivery-manager"]}
+shared-folder-exit=1
+worktree /private/tmp/cfuat-37/home/work
+HEAD a5e9516826870459f8f7fc7e3a0d8d94fa1f751b
+branch refs/heads/staging
+
+worktree /private/tmp/cfuat-37/home/work/lab-1/validator
+HEAD cbeb795c4f00561ca545c0026ca4d51c8046b2d7
+detached
+
+worktree /private/tmp/cfuat-37/home/work/po
+HEAD a5e9516826870459f8f7fc7e3a0d8d94fa1f751b
+branch refs/heads/plan/epic-3
+
+dot-git-file-exit=0
+HEAD
+cbeb795c4f00561ca545c0026ca4d51c8046b2d7
+cbeb795c4f00561ca545c0026ca4d51c8046b2d7
+cbeb795c4f00561ca545c0026ca4d51c8046b2d7
+=== CHECK 1 create answer state
+accepted
+=== CHECK 2 channel header
+channel.created lab-1-general delivery-manager private
+=== CHECK 3 channel members
+['lab-1-dev', 'lab-1-validator', 'delivery-manager']
+=== CHECK 4 no shared channel file
+shared-folder-exit=1
+=== CHECK 5 worktree registered
+1
+=== CHECK 6 is a worktree
+dot-git-file-exit=0
+=== CHECK 7 detached HEAD
+HEAD
+=== CHECK 8 head equals origin staging
+0
+=== CLEANUP
+tmux_stopped=0
+home_removed=0

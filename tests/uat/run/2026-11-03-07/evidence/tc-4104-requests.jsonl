@@ -1,0 +1,2 @@
+{"id":"01a1a03b-bb3c-7169-b3f8-1fee4df674bb","time":"2026-11-03T07:07:11.548Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:lab-destroy:lab-1","action":"lab-destroy","lab_id":"lab-1"}
+{"id":"01a1a03b-bb41-7792-86d6-db907fe46dce","time":"2026-11-03T07:07:11.548Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a1a03b-bb3c-7169-b3f8-1fee4df674bb","request_ref":"01a1a03b-bb3c-7169-b3f8-1fee4df674bb","action":"lab-destroy","code":"CF405","message":"The Lab still holds an active or parked Story"}

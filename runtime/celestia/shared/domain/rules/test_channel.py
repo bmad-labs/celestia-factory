@@ -6,6 +6,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.channel import (
     REF_MAX_LENGTH,
     common_lab,
+    dm_channel,
     header_of,
     members_of,
     name_problem,
@@ -71,12 +72,30 @@ def test_should_merge_header_members_and_joins_once_each_when_a_member_joins_twi
     ("members", "expected"),
     [
         (("lab-1-dev", "lab-1-validator"), "lab-1"),
+        (("lab-1-dev", "lab-1-validator", "delivery-manager"), "lab-1"),
+        (("lab-1-dev", "delivery-manager"), None),
+        (("lab-1-dev", "lab-1-validator", "delivery-manager", "delivery-manager"), "lab-1"),
+        (("lab-1-dev", "lab-1-dev", "delivery-manager"), None),
+        (("lab-1-dev", "lab-1-validator", "po"), None),
         (("lab-1-dev", "lab-2-dev"), None),
         (("lab-1-dev", "po"), None),
         (("po", "architect"), None),
+        (("delivery-manager",), None),
         ((), None),
     ],
-    ids=["one-lab", "two-labs", "lab-and-shared", "shared-only", "no-member"],
+    ids=[
+        "one-lab",
+        "lab-with-the-dm",
+        "dm-and-one-lab-agent",
+        "lab-twice-the-dm",
+        "one-lab-agent-twice",
+        "lab-members-and-another-shared-agent",
+        "two-labs",
+        "lab-and-shared",
+        "shared-only",
+        "dm-only",
+        "no-member",
+    ],
 )
 def test_should_answer_the_shared_lab_only_when_every_member_belongs_to_it(members, expected):
     # Act
@@ -90,19 +109,25 @@ def test_should_answer_the_shared_lab_only_when_every_member_belongs_to_it(membe
     ("name", "members", "expected"),
     [
         ("lab-1-general", LAB, None),
+        ("lab-1-general", (*LAB, "delivery-manager"), None),
+        (dm_channel("delivery-manager", "lab-1-dev"), ("delivery-manager", "lab-1-dev"), None),
         ("general", SHARED, None),
         ("standup", LAB, "lab-1-"),
         ("lab-2-general", LAB, "lab-1-"),
         ("lab-1-general", SHARED, "not every member is in lab-1"),
         ("lab-1-general", ("lab-1-dev", "po"), "not every member is in lab-1"),
+        ("lab-1-general", (*LAB, "po"), "drop the prefix"),
     ],
     ids=[
         "lab-channel",
+        "lab-channel-with-the-dm",
+        "dm-channel-with-one-lab-agent",
         "shared-channel",
         "lab-name-without-prefix",
         "other-lab-prefix",
         "prefix-with-shared-member",
         "prefix-with-mixed-members",
+        "prefix-with-another-shared-agent",
     ],
 )
 def test_should_answer_why_the_name_and_members_disagree_when_they_do(name, members, expected):

@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 
+import pytest
+
 from celestia.modules.control.models.requests.get_status_request import GetStatusRequest
 from celestia.modules.control.usecases.fakes import (
     FakeHealth,
@@ -11,7 +13,7 @@ from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCas
 from celestia.modules.sessions.usecases.fakes import FakeStops
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.entities.shutdown import Shutdown
+from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
@@ -183,6 +185,19 @@ def test_should_answer_running_stopping_when_a_stop_is_in_progress():
     # Assert
     assert result.state == "running"
     assert result.summary.splitlines()[0] == "Stopping. Each Agent saves its work first."
+
+
+@pytest.mark.parametrize("mode", [ShutdownMode.SESSION, ShutdownMode.RESTART])
+def test_should_answer_running_when_the_record_is_not_a_factory_stop(mode):
+    # Arrange
+    stop = Shutdown(stopping=True, started_at=NOW, mode=mode)
+    target = _target(shutdown=stop)
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert (result.state, result.summary.splitlines()[0]) == ("running", "Running. No Agent runs yet.")
 
 
 def test_should_answer_stopped_when_the_stop_ended():

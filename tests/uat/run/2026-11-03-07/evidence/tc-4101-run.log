@@ -1,0 +1,86 @@
+===== block at case line 39 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1033
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=88cf07e02ea6955233a7ef3b7eebd154c75b0aaf
+stand-in written: /tmp/cfuat-37/tools/claude/2.1.308/claude
+registered delivery-manager delivery-manager Domain Keeper 971
+===== check at case line 64 =====
+cmd: grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4101-harness.txt"
+expected: [3]
+got: [3] rc=0
+RESULT: PASS
+===== check at case line 65 =====
+cmd: grep -c 'registered delivery-manager delivery-manager Domain Keeper' "$RUN_DIR/evidence/tc-4101-session.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== block at case line 68 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a035-6e25-7449-aaee-69df8067b4c1", "state": "accepted", "outcome": "Lab lab-1 opened for epic-1"}}
+cp: /tmp/cfuat-37/home/gate/state/.factory/agents/lab-1-validator/sessions.jsonl: No such file or directory
+===== check at case line 90 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], "|", d["outcome"])' "$RUN_DIR/evidence/tc-4101-create.json"
+expected: [accepted | Lab lab-1 opened for epic-1]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], "|", d["outcome"])
+                                                           ~^^^^^^^^^
+KeyError: 'state'] rc=1
+RESULT: FAIL
+===== check at case line 91 =====
+cmd: python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["lab_id"], r["term_set"], r["lab_name"], r["dev_name"], r["validator_name"], r["port_base"])' "$RUN_DIR/evidence/tc-4101-lab-created.jsonl"
+expected: [lab-1 teyvat Liyue Keqing Ganyu 4100]
+got: [lab-1 teyvat Liyue Keqing Ganyu 4100] rc=0
+RESULT: PASS
+===== check at case line 92 =====
+cmd: cat "$RUN_DIR/evidence/tc-4101-folder.txt"
+expected: [lab-folder-exit=0]
+got: [lab-folder-exit=0] rc=0
+RESULT: PASS
+===== check at case line 93 =====
+cmd: python3 -c 'import json,sys; rs=[json.loads(l) for l in open(sys.argv[1])]; print([r["kind"] for r in rs], [r.get("outside_key") for r in rs if r["kind"]=="request.done"])' "$RUN_DIR/evidence/tc-4101-requests.jsonl"
+expected: [['request.submitted', 'request.done'] ['lab-create:lab-1']]
+got: [['request.submitted', 'request.done'] ['lab-create:lab-1']] rc=0
+RESULT: PASS
+===== check at case line 94 =====
+cmd: python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["channel"], r["owner"], r["visibility"], r["members"])' "$RUN_DIR/evidence/tc-4101-channel.jsonl"
+expected: [lab-1-general delivery-manager private ['lab-1-dev', 'lab-1-validator', 'delivery-manager']]
+got: [lab-1-general delivery-manager private ['lab-1-dev', 'lab-1-validator', 'delivery-manager']] rc=0
+RESULT: PASS
+===== check at case line 95 =====
+cmd: python3 -c 'import json,sys; s=[x for x in json.load(open(sys.argv[1]))["sessions"] if x["agent_id"]=="lab-1-validator"][0]; print(s["display_name"], s["cwd"])' "$RUN_DIR/evidence/tc-4101-sessions.json"
+expected: [Ganyu /tmp/cfuat-37/home/work/lab-1/validator]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; s=[x for x in json.load(open(sys.argv[1]))["sessions"] if x["agent_id"]=="lab-1-validator"][0]; print(s["display_name"], s["cwd"])
+                                                                                                                                              ~^^^^^^^
+KeyError: 'cwd'] rc=1
+RESULT: FAIL
+===== check at case line 96 =====
+cmd: python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["kind"], r["display_name"], r["cwd"])' "$RUN_DIR/evidence/tc-4101-validator-sessions.jsonl"
+expected: [session.started Ganyu /tmp/cfuat-37/home/work/lab-1/validator]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["kind"], r["display_name"], r["cwd"])
+                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-03-07/evidence/tc-4101-validator-sessions.jsonl'] rc=1
+RESULT: FAIL
+===== check at case line 97 =====
+cmd: grep -c '^Ganyu$' "$RUN_DIR/evidence/tc-4101-windows.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 98 =====
+cmd: grep -c '"item": "request-outcome"' "$RUN_DIR/evidence/tc-4101-dm-inbox.jsonl"
+expected: [1]
+got: [0] rc=1
+RESULT: FAIL
+===== block at case line 101 =====
+home_removed=0
+===== totals =====
+checks=11 passed=7 failed=4 manual=0

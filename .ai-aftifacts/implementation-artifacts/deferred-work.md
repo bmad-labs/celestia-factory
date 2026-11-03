@@ -2,7 +2,9 @@
 
 Each story spec also lists what it accepted in its `deferred:` frontmatter when the build could not
 resolve it without a design change; those entries are part of this register and are read the same way.
-A Story that fixes an item removes it here and from the spec it came from.
+A Story that fixes an item removes it here and from the spec it came from. The Epic 3 specs carry no
+`deferred:` frontmatter: `spec-3-1`, `spec-3-2`, `spec-3-3` and `spec-3-4` name their items in their
+`## Implementation Notes`.
 
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-6-runner-control-socket-and-celestia-cli.md`
   summary: A process whose parent exits is reparented to launchd (pid 1), so an Agent that runs `celestia` in a detached grandchild (`sh -c 'celestia stop &'`) binds as the User and may call `control.*`.
@@ -77,21 +79,9 @@ A Story that fixes an item removes it here and from the spec it came from.
   evidence: answered 2026-11-02 on `factory-lab` (`tests/uat/run/2026-11-02-07/evidence/c7-agents.txt`). The list is scoped to one `CLAUDE_CONFIG_DIR`: a real 2.1.308 session started on the Factory folder appeared with that folder and not with the User's, while it ran (`[]`); `ClaudeCliProcessApi.agents` (`claude_cli_process_api.py:57-63`) sets that folder itself. The 2026-11-03 line was measured by hand outside the Factory with the User's `~/.claude`, and the Factory `claude/projects/` holds the five Role folders, so the sessions did run on the Factory config. No code change. What stays: the tick writes statuses from the tmux windows when the list is empty, and the list holds only sessions that wrote `sessions/<pid>.json`, so a status source that reads it is worth its own Story.
 
 
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
-  summary: The design names the Blueprint section hash but not how to compute it, so Story 6.6 would re-implement it and disagree with Story 3.1.
-  evidence: medium. AD-19 says only "with whitespace normalized" (`ARCHITECTURE-SPINE.md:489`). The implemented rule (GitHub slug anchor, heading line included, next same-or-higher heading, trailing spaces dropped, blank runs collapsed, LF, fenced blocks skipped) lives only in the Story 3.1 spec. A `bmad-correct-course` pass should move it into `designs/README.md` or `01-project-structure/shared-domain.md` before Story 6.6 starts.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
-  summary: `blueprint_refs[].doc` accepts any non-empty string, so a plan can point outside the Blueprint or at `..` paths.
-  evidence: medium. `factory-plan.schema.json:118-121` gives `doc` only `{"type":"string","minLength":1}`; Story 6.6 will resolve those paths to read Blueprint sections. The fix is a design change: a pattern limited to `.ai-aftifacts/planning-artifacts/{intent,prds,architecture,design,holdouts}/**`.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-1-one-factory-plan-index-over-both-bmad-flows.md`
-  summary: Setext headings (`Title` over `=====`) are not Blueprint sections in the implemented hash rule.
-  evidence: low. `blueprint_section.py` recognises ATX headings only, which is what the Story 3.1 spec fixed. A design statement on which heading forms count would settle it; today no Blueprint here uses setext.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-2-po-plans-a-small-requirement-in-the-quick-flow.md`
   summary: The Protected Files hook does not enforce the PO's Ticket Tree write rule, because AD-9 keeps those files out of `PROTECTED`.
   evidence: medium. `protected_path.py:15-46` lists only the Blueprint, `.factory-runtime/`, `.claude/`, `.mcp.json`, `_bmad/custom/` and `.github/workflows/`, and `may_write` returns True for any path outside `PROTECTED` before it reads the Role row (`:77-79`), so `.ai-aftifacts/specs/**` and `factory-plan.yaml` reach every Role. The `factory-po` skill therefore states the write rule as the PO's own duty, and the only plan-side check is the runner's merge-time Plan-PR-glob check, which has no named rule yet (Epic 3 context Gap G6). A `bmad-correct-course` pass must decide whether Ticket Tree files become Protected for the non-PO Roles, as AD-9 already does for Labs, or whether the merge check carries the rule alone.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-3-po-plans-a-large-requirement-in-the-project-flow.md`
-  summary: The project-flow formats the PO must write live only in BMAD's installed files, so `designs/` cannot say what `epics.md`, `sprint-status.yaml` or `epic-<N>-context.md` must look like.
-  evidence: medium. `designs/06-data-modeling/README.md:34` lists only `factory-plan.yaml`, and the PO skill now cites `.claude/skills/bmad-create-epics-and-stories/templates/epics-template.md` and `.claude/skills/bmad-build/compile-epic-context.md`. This extends Epic 3 context Gap G7, which covers `stories.yaml` the same way: a BMAD file format the PO must write has no design package entry. A `bmad-correct-course` pass should cite those BMAD paths in `06-data-modeling/README.md` and say the PO writes the files, the Factory only reads them.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-4-setup-stories-first-when-the-repo-is-not-ready.md`
   summary: The two Gold readiness checks answer no, so no repo grades `gold` yet.
   evidence: medium. `GradeReadinessUseCase` answers the six Bronze and Silver checks from the `staging` tree and the config; `ci-green` needs the CI results of a SHA and `holdouts-on-staging` needs the App Validator's `holdout.result` records on that SHA, and neither writer exists (Epic 4's App Validator and the AD-16 grading path own them). A repo that is truly Gold is recorded as `silver` with `failed_checks: [ci-green, holdouts-on-staging]`, which is what the record can prove today.
@@ -125,3 +115,7 @@ A Story that fixes an item removes it here and from the spec it came from.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-3-7-blueprint-change-prs.md`
   summary: `designs/01-project-structure/modules.md:165` says the `main` → `staging` sync lists the Stories hit by Blueprint drift, while `epics.md:1779` gives that listing to Story 6.6 and Story 3.7 must not invent it.
   evidence: medium. The sync handler now wakes the PO with the old and new SHA and builds no drift list. One `bmad-correct-course` clause closes it: state that the drift list belongs to Story 6.6 and this sync only names the two SHAs.
+
+- source_spec: `.ai-aftifacts/implementation-artifacts/epic-4-context.md`
+  summary: Closed, Gap G15 — `touches` may be empty. The design now requires at least one glob, so this register holds no open item for it; the `touches_overlap` rule and its claim caller are Story 4.2's.
+  evidence: closed before Epic 4: `factory-plan.schema.json:85-91` has `"minItems": 1`, and `shared-domain.md:50` says a docs-only Story names the document it writes, never an empty list.

@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import stat
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,7 @@ from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermiss
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.constants.branches import MERGE_WORKTREE
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -623,3 +625,63 @@ def test_should_refuse_with_cf604_when_the_blueprint_is_outside_the_product_repo
         act()
     assert raised.value.error_code is ErrorCode.CONFIG_MISSING
     assert "outside the product repo" in raised.value.message
+
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("mode", [ShutdownMode.STOP, ShutdownMode.RESTART])
+def test_should_refuse_cf602_before_any_side_effect_when_a_stop_or_restart_runs(config, mode):
+    # Arrange
+    stops = FakeStops(Shutdown(stopping=True, started_at=NOW, mode=mode))
+    bus, git, prepare = FakeBus(), FakeGit(), FakePrepareClaudeCode()
+    target = _target(config, stops=stops, bus=bus, git=git, prepare_claude_code=prepare)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert (error.error_code, stops.cleared, bus.commands, git.calls, prepare.calls) == (
+        ErrorCode.SESSION_RUNNING,
+        0,
+        [],
+        [],
+        0,
+    )
+
+
+def test_should_refuse_cf602_naming_the_lock_when_it_cannot_be_read(config):
+    # Arrange
+    locks = FakeLocks(error=PermissionError("the lock file refuses to open"))
+    po = make_session("po", Role.PO, "s-po", 48211, display_name="Nahida")
+    target = _target(config, registry=FakeRegistry([po]), locks=locks)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert (error.error_code, "s-po.lock" in error.message) == (ErrorCode.SESSION_RUNNING, True)
+
+
+def test_should_start_when_one_session_is_being_destroyed(config):
+    # Arrange
+    stops = FakeStops(Shutdown(stopping=True, started_at=NOW, mode=ShutdownMode.SESSION))
+    target = _target(config, stops=stops)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert stops.cleared == 0
+
+
+def test_should_clear_a_finished_stop_when_the_start_runs(config):
+    # Arrange
+    stops = FakeStops(Shutdown(stopping=False, started_at=NOW, finished_at=NOW))
+    target = _target(config, stops=stops)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert (stops.cleared, stops.shutdown) == (1, None)

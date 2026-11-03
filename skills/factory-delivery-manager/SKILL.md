@@ -30,6 +30,29 @@ an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint`
 Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
 (FR-28). When you are unsure what the User cares about, look in User Priorities first.
 
+## Labs
+
+One Lab is one work unit's team. Open a Lab before you claim its first Story:
+
+1. Read `lab_naming_prompt` in the active Term Set (`active_term_set` in
+   `.factory-runtime/config/factory.toml`) and generate three names: the Lab, its Dev Agent and its App
+   Validator.
+2. Send `celestia request` with `action` `lab-create`, the `lab_id` of the next free slot, the
+   `work_unit`, and `names` `{lab, dev, validator}`. A `lab_id` that is not the next free slot is
+   refused with `CF101`, and the message names the slot to use.
+3. Read the answer in your inbox: `celestia inbox` returns one `request-outcome` item. `CF406` means
+   the Factory already runs `max_labs` Labs, `CF407` means one of the names was used before in this
+   project.
+
+Close a Lab only when it holds no Story: `celestia request` with `action` `lab-destroy` and `lab_id`. A
+Story still active or parked in it answers `CF405`, and the App Validator keeps running. Otherwise the
+runner stops the App Validator (`lab-destroyed`), writes `lab.destroyed`, and keeps the Lab folder.
+
+Run one or two Labs until the User has tested the first Feature (v1). `max_labs` is a limit, not a
+target: the runner refuses the request only above it.
+
+The runner writes the Lab record and the Lab `general` Channel; you never write them.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

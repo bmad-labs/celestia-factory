@@ -1,0 +1,46 @@
+{
+  "sessions": [
+    {
+      "agent_id": "delivery-manager",
+      "role": "delivery-manager",
+      "session_id": "1b6fc6f5-db4d-5ef9-95df-a6ec0dcc5392",
+      "display_name": "Domain Keeper",
+      "pid": 2046,
+      "window_id": "@1",
+      "marker": "n-uat37",
+      "runtime_sha": "e17ec3a8419cd72f06af8b0f0771b7ad17591190",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0
+    },
+    {
+      "agent_id": "lab-1-validator",
+      "role": "validator",
+      "session_id": "05871faf-9e53-4f5c-ae0d-2c8b0b7324e9",
+      "display_name": "Ganyu",
+      "pid": 2497,
+      "window_id": "@1",
+      "marker": "n-861121f458664b43",
+      "runtime_sha": "e17ec3a8419cd72f06af8b0f0771b7ad17591190",
+      "started_at": "2026-11-03T07:03:38Z",
+      "status": "starting",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "profile": {
+        "model": "copilot-sonnet-5.5",
+        "effort": "medium",
+        "autocompact_window": 1000000,
+        "active_compact_at": 0.75,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 2,
+        "max_rss_mb": 6144,
+        "max_age_hours": 72
+      }
+    }
+  ],
+  "updated_at": "2026-11-03T07:03:38Z"
+}

@@ -1,0 +1,1 @@
+{"id": "34f63178-6f9c-4256-bb20-f39d9c41292b", "time": "2026-11-03T09:05:00.000Z", "agent": "delivery-manager", "kind": "run.state-changed", "request_id": "delivery-manager:run:1-2:claimed", "story_id": "1-2", "from": null, "to": "claimed", "lab_id": "lab-1", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f90a1b2c"}

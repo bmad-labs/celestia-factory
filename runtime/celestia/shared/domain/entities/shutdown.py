@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -6,6 +7,8 @@ from typing import Any, cast
 
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.session_verdict import END_REASONS, EndReason
+
+logger = logging.getLogger(__name__)
 
 
 class ShutdownPhase(StrEnum):
@@ -17,10 +20,12 @@ class ShutdownPhase(StrEnum):
 
 
 class ShutdownMode(StrEnum):
-    """`stop` is the factory stop the User asked for; `restart` is per-session restarts at safe points."""
+    """`stop` is the factory stop the User asked for; `restart` is per-session restarts at safe points;
+    `session` ends one session, for a Lab destroy, and stops nothing else."""
 
     STOP = "stop"
     RESTART = "restart"
+    SESSION = "session"
 
 
 @dataclass(frozen=True)
@@ -58,7 +63,8 @@ class Shutdown:
     AD-1 gives no vessel for this progress and `control.json` has a closed design schema, so it lives
     beside `registry/sessions.json`. A missing file means no stop was ever asked for. The same one
     shutdown order runs a per-session restart: `mode` says which, and a `restart` record is deleted once
-    its last step relaunched, so `control.status` never reports the Factory as stopped for one.
+    its last step relaunched, so `control.status` never reports the Factory as stopped for one. A
+    `session` record ends one session and is deleted the same way once its step is done.
     """
 
     stopping: bool
@@ -69,11 +75,18 @@ class Shutdown:
 
     @classmethod
     def from_document(cls, document: Any) -> Shutdown | None:
-        """The recorded stop; None when the document or its `started_at` does not read."""
+        """The recorded stop; None when the document, its `started_at` or its `mode` does not read.
+
+        A record whose mode is missing or unknown is ignored: guessing `stop` would let one Lab destroy
+        end every Agent's session.
+        """
         if not isinstance(document, Mapping) or not isinstance(document.get("started_at"), str):
             return None
         started_at = _moment(document["started_at"])
         if started_at is None:
+            return None
+        mode = _mode(document)
+        if mode is None:
             return None
         sessions = document.get("sessions")
         return cls(
@@ -85,7 +98,7 @@ class Shutdown:
             if isinstance(sessions, list)
             else (),
             finished_at=_moment(document.get("finished_at")),
-            mode=_mode(document.get("mode")),
+            mode=mode,
         )
 
     def to_document(self) -> dict[str, Any]:
@@ -177,11 +190,19 @@ def _relaunch(value: Any) -> Relaunch | None:
         return None
 
 
-def _mode(value: Any) -> ShutdownMode:
+def _mode(document: Mapping) -> ShutdownMode | None:
+    """The record's mode; a record written before modes existed is the factory stop it always was.
+
+    An explicit value that does not read leaves the record ignored: guessing `stop` would let one Lab
+    destroy end every Agent's session.
+    """
+    if "mode" not in document:
+        return ShutdownMode.STOP if "sessions" in document else None
     try:
-        return ShutdownMode(value)
+        return ShutdownMode(document["mode"])
     except ValueError:
-        return ShutdownMode.STOP
+        logger.warning("registry/stop.json: mode %r does not read; the record is ignored", document["mode"])
+        return None
 
 
 def _moment(value: Any) -> datetime | None:

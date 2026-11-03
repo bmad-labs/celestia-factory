@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -5,22 +6,40 @@ from types import SimpleNamespace
 
 import pytest
 
+from celestia.modules.control.usecases.fakes import FakeLocks
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.publishing.commands.sync_board_command import SyncBoardCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken
+from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeStops
+from celestia.modules.talk.commands.ensure_lab_channel_command import EnsureLabChannelCommand
+from celestia.modules.talk.commands.handlers.ensure_lab_channel_handler import (
+    EnsureLabChannelHandler,
+)
+from celestia.modules.talk.usecases.ensure_lab_channel_usecase import EnsureLabChannelUseCase
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS, PLANNING_ARTIFACTS
+from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.shutdown import (
+    SessionShutdown,
+    Shutdown,
+    ShutdownMode,
+    ShutdownPhase,
+)
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequestState
+from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -76,9 +95,15 @@ class FakeGitHub:
 @dataclass
 class FakeConfig:
     wiki: str = "docs/wiki/"
+    max_labs: int = 5
+    term_set: str = "teyvat"
+    names: dict = field(default_factory=lambda: {"po": "Nahida", "delivery-manager": "Domain Keeper"})
 
     def load(self):
-        return SimpleNamespace(factory=SimpleNamespace(factory_wiki_path=self.wiki))
+        return SimpleNamespace(
+            factory=SimpleNamespace(factory_wiki_path=self.wiki, max_labs=self.max_labs),
+            term_set=SimpleNamespace(name=self.term_set, names=self.names),
+        )
 
 
 @dataclass
@@ -105,9 +130,45 @@ class World:
     target: ExecuteRequestUseCase
     woken: list = field(default_factory=list)
     synced: list = field(default_factory=list)
+    home: FactoryHome | None = None
+    commands: list = field(default_factory=list)
+    registry: JsonRegistryRepository | None = None
+    locks: FakeLocks | None = None
+    stop: FakeStops | None = None
+    process: FakeProcess | None = None
+    git: GitSpy | None = None
 
 
-def _world(tmp_path, *, plan_text=PLAN_TEXT, seed_staging=None, make_github=None, paused=False) -> World:
+class GitSpy:
+    """The real git API with the calls that decide a worktree's HEAD recorded in order."""
+
+    def __init__(self, git: GitCliApi) -> None:
+        self._git = git
+        self.calls: list[tuple] = []
+
+    def fetch(self, path: Path, token: str) -> None:
+        self.calls.append(("fetch", path))
+        self._git.fetch(path, token)
+
+    def worktree_add_detached(self, path: Path, worktree: Path, ref: str) -> None:
+        self.calls.append(("worktree_add_detached", path, ref))
+        self._git.worktree_add_detached(path, worktree, ref)
+
+    def __getattr__(self, name):
+        return getattr(self._git, name)
+
+
+def _world(
+    tmp_path,
+    *,
+    plan_text=PLAN_TEXT,
+    seed_staging=None,
+    make_github=None,
+    paused=False,
+    fail_stop=False,
+    fail_launch=False,
+    fail_launch_with: Exception | None = None,
+) -> World:
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
     run_git("branch", "staging", "main", cwd=origin)
@@ -115,7 +176,7 @@ def _world(tmp_path, *, plan_text=PLAN_TEXT, seed_staging=None, make_github=None
         push_change(origin, "staging", seed_staging[0], seed_staging[1], tmp_path / "seeded")
     head = push_change(origin, "plan/epic-3", PLAN_INDEX, plan_text, tmp_path / "po", start="staging")
     gate = tmp_path / "gate"
-    git = GitCliApi()
+    git = GitSpy(GitCliApi())
     git.clone(str(origin), gate, TOKEN)
     git.fetch(gate, TOKEN)
     records = JsonlRecordRepository(tmp_path / "factory", _Journal(), JsonschemaValidator(), lambda: NOW)
@@ -126,9 +187,39 @@ def _world(tmp_path, *, plan_text=PLAN_TEXT, seed_staging=None, make_github=None
     github = (make_github or FakeGitHub)(state)
     woken = []
     synced = []
+    commands = []
     bus = CommandBus()
     bus.register(WakeAgentCommand, lambda command: woken.append(command))
     bus.register(SyncBoardCommand, lambda command: synced.append(command))
+    bus.register(EnsureLabChannelCommand, EnsureLabChannelHandler(EnsureLabChannelUseCase(records)).execute)
+
+    launch_failures = [1 if fail_launch else 0]
+
+    def launch_session(command):
+        commands.append(command)
+        if launch_failures[0] > 0:
+            launch_failures[0] -= 1
+            raise fail_launch_with or FactoryError(
+                ErrorCode.NAME_TAKEN, "Another live session is named Ganyu"
+            )
+
+    bus.register(LaunchSessionCommand, launch_session)
+
+    def stop_session(command):
+        commands.append(command)
+        if fail_stop:
+            raise FactoryError(ErrorCode.UNKNOWN, "the tmux server did not answer")
+
+    bus.register(StopSessionCommand, stop_session)
+    home = FactoryHome(tmp_path / "home")
+    registry = JsonRegistryRepository(home.sessions_file)
+    locks = FakeLocks()
+    stop = FakeStops()
+    process = FakeProcess()
+    # AD-8: every Agent worktree lives under the work clone, never inside the gate. Its remote is the
+    # local origin, so the Lab's fetch reaches no network.
+    git.clone_local(origin, home.work, "https://github.com/acme/shop")
+    run_git("remote", "set-url", "origin", str(origin), cwd=home.work)
     target = ExecuteRequestUseCase(
         github,
         git,
@@ -136,12 +227,34 @@ def _world(tmp_path, *, plan_text=PLAN_TEXT, seed_staging=None, make_github=None
         FakeConfig(),
         records,
         snapshots,
+        registry,
+        locks,
+        stop,
+        process,
         bus,
         gate,
         gate / "approve",
+        home,
         lambda: NOW,
     )
-    return World(origin, gate, head, github, records, snapshots, target, woken, synced)
+    return World(
+        origin,
+        gate,
+        head,
+        github,
+        records,
+        snapshots,
+        target,
+        woken,
+        synced,
+        home,
+        commands,
+        registry,
+        locks,
+        stop,
+        process,
+        git,
+    )
 
 
 def _seed_decision(records, *, pr=PR, sha=None, unit=UNIT, subject="split") -> Record:
@@ -583,3 +696,869 @@ def test_should_send_no_board_sync_when_the_merge_is_refused(tmp_path):
 
     # Assert
     assert world.synced == []
+
+
+LAB_NAMES = {"lab": "Liyue", "dev": "Keqing", "validator": "Ganyu"}
+LABS_LOG = "labs.jsonl"
+
+
+def _lab_request(action="lab-create", request_id="delivery-manager:request:lab-create:epic-3", **changes):
+    params = {
+        "request_id": request_id,
+        "action": action,
+        "lab_id": "lab-1",
+        "work_unit": UNIT,
+        "names": LAB_NAMES,
+    }
+    params.update(changes)
+    return ExecuteRequestRequest.from_params(params, DM)
+
+
+def _seed_lab(records, lab_id="lab-1", names=None):
+    names = names or LAB_NAMES
+    fields = {
+        "lab_id": lab_id,
+        "work_unit": UNIT,
+        "term_set": "teyvat",
+        "lab_name": names["lab"],
+        "dev_name": names["dev"],
+        "validator_name": names["validator"],
+        "port_base": 4100,
+    }
+    return records.append(
+        LABS_LOG, Record.create("runner", "lab.created", f"runner:lab-create:{lab_id}", fields, NOW)
+    )
+
+
+def _seed_run(records, lab_id="lab-1", to="claimed", story_id="1-2", after=None):
+    fields = {"story_id": story_id, "from": None, "to": to}
+    if to == "claimed":
+        fields.update(lab_id=lab_id, sha="3" * 40)
+    records.append(
+        f"runs/{story_id}/state.jsonl",
+        Record.create(
+            "delivery-manager", "run.state-changed", f"delivery-manager:run:{story_id}:{to}", fields, NOW
+        ),
+    )
+    if after is not None:
+        records.append(
+            f"runs/{story_id}/state.jsonl",
+            Record.create(
+                "delivery-manager",
+                "run.state-changed",
+                f"delivery-manager:run:{story_id}:{after}",
+                {"story_id": story_id, "from": to, "to": after},
+                NOW,
+            ),
+        )
+
+
+def _lab_records(world, kind):
+    return [record for record in world.records.records(LABS_LOG) if record.kind == kind]
+
+
+def _sent_launches(world):
+    return [command for command in world.commands if isinstance(command, LaunchSessionCommand)]
+
+
+def _sent_stops(world):
+    return [command for command in world.commands if isinstance(command, StopSessionCommand)]
+
+
+def _assert_nothing_created(world, lab_id):
+    """A refused create leaves no folder, no Channel and no worktree behind."""
+    assert not (world.home.factory_root / "labs" / lab_id).exists()
+    assert not (world.home.factory_root / "labs" / lab_id / "channels").exists()
+    assert not (world.home.work / lab_id).exists()
+
+
+def test_should_open_the_lab_with_its_record_folder_worktree_channel_and_session_when_the_slot_is_free(
+    tmp_path,
+):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    [created] = _lab_records(world, "lab.created")
+    [done] = _records_of(world.records, "request.done")
+    assert result.to_data()["state"] == "accepted"
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+    assert created.fields == {
+        "lab_id": "lab-1",
+        "work_unit": UNIT,
+        "term_set": "teyvat",
+        "lab_name": "Liyue",
+        "dev_name": "Keqing",
+        "validator_name": "Ganyu",
+        "port_base": 4100,
+    }
+    assert done.fields["outside_key"] == "lab-create:lab-1"
+    assert (world.home.factory_root / "labs" / "lab-1").is_dir()
+    worktree = world.home.work / "lab-1" / "validator"
+    assert (worktree / ".git").is_file()
+    assert not (world.gate / "lab-1").exists(), "AD-8: a Lab worktree is never inside the gate clone"
+    assert run_git("rev-parse", "--abbrev-ref", "HEAD", cwd=worktree).strip() == "HEAD"
+    assert run_git("rev-parse", "HEAD", cwd=worktree) == run_git("rev-parse", "staging", cwd=world.origin)
+    [header] = world.records.records("labs/lab-1/channels/general.jsonl")
+    assert header.fields["members"] == ["lab-1-dev", "lab-1-validator", "delivery-manager"]
+    [launch] = _sent_launches(world)
+    assert (launch.agent_id, launch.role, launch.cwd, launch.display_name) == (
+        "lab-1-validator",
+        Role.VALIDATOR,
+        worktree,
+        "Ganyu",
+    )
+
+
+def test_should_refuse_cf406_and_create_nothing_when_the_live_labs_reach_max_labs(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    for number in range(1, 6):
+        _seed_lab(world.records, f"lab-{number}")
+
+    # Act
+    result = world.target.execute(_lab_request(lab_id="lab-6"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], refused.fields["code"]) == ("CF406", "CF406")
+    assert (len(_lab_records(world, "lab.created")), len(_sent_launches(world))) == (5, 0)
+    _assert_nothing_created(world, "lab-6")
+
+
+def test_should_refuse_cf407_and_create_nothing_when_a_generated_name_was_used_before(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records, "lab-1", {"lab": "Inazuma", "dev": "Ayaka", "validator": "Sara"})
+
+    # Act
+    result = world.target.execute(
+        _lab_request(
+            request_id="delivery-manager:request:lab-create:lab-2",
+            lab_id="lab-2",
+            names={"lab": "inazuma", "dev": "Kokomi", "validator": "Gorou"},
+        )
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF407"
+    assert [record.fields["lab_id"] for record in _lab_records(world, "lab.created")] == ["lab-1"]
+    assert world.commands == []
+    _assert_nothing_created(world, "lab-2")
+
+
+def test_should_refuse_cf101_naming_the_free_slot_when_the_lab_id_is_not_the_next_one(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    result = world.target.execute(_lab_request(lab_id="lab-3"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF101"
+    assert "lab-3" in refused.fields["message"]
+    assert "lab-1" in refused.fields["message"]
+    assert (world.commands, _lab_records(world, "lab.created")) == ([], [])
+    _assert_nothing_created(world, "lab-3")
+
+
+def test_should_refuse_cf405_and_keep_the_validator_running_when_a_story_holds_the_lab(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    _seed_run(world.records)
+
+    # Act
+    result = world.target.execute(
+        _lab_request("lab-destroy", request_id="delivery-manager:request:lab-destroy:lab-1")
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF405"
+    assert (_lab_records(world, "lab.destroyed"), _sent_stops(world)) == ([], [])
+
+
+def test_should_refuse_cf405_when_a_claimed_story_is_parked_in_the_lab(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    _seed_run(world.records, to="claimed", after="parked")
+
+    # Act
+    result = world.target.execute(
+        _lab_request("lab-destroy", request_id="delivery-manager:request:lab-destroy:lab-1")
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF405"
+    assert (_lab_records(world, "lab.destroyed"), _sent_stops(world)) == ([], [])
+
+
+def test_should_close_the_lab_when_its_story_claimed_and_merged(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    _seed_run(world.records, to="claimed", after="merged")
+
+    # Act
+    result = world.target.execute(
+        _lab_request("lab-destroy", request_id="delivery-manager:request:lab-destroy:lab-1")
+    )
+
+    # Assert
+    assert result.to_data()["outcome"] == "Lab lab-1 closed"
+    assert len(_lab_records(world, "lab.destroyed")) == 1
+
+
+def test_should_stop_the_validator_and_write_lab_destroyed_when_no_story_holds_the_lab(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(_lab_request())
+
+    # Act
+    result = world.target.execute(
+        _lab_request("lab-destroy", request_id="delivery-manager:request:lab-destroy:lab-1")
+    )
+
+    # Assert
+    [destroyed] = _lab_records(world, "lab.destroyed")
+    [stop] = _sent_stops(world)
+    assert result.to_data()["outcome"] == "Lab lab-1 closed"
+    assert destroyed.fields == {"lab_id": "lab-1", "work_unit": UNIT}
+    assert (stop.agent_id, stop.end_reason) == ("lab-1-validator", "lab-destroyed")
+    assert (world.home.factory_root / "labs" / "lab-1").is_dir()
+    assert len(world.records.records("labs/lab-1/channels/general.jsonl")) == 1
+
+
+def test_should_refuse_cf101_when_the_lab_was_already_closed(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(_lab_request())
+    world.target.execute(_lab_request("lab-destroy", request_id="delivery-manager:request:lab-destroy:lab-1"))
+
+    # Act
+    result = world.target.execute(
+        _lab_request("lab-destroy", request_id="delivery-manager:request:lab-destroy:lab-1:again")
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    assert len(_lab_records(world, "lab.destroyed")) == 1
+
+
+def test_should_write_no_lab_destroyed_when_the_stop_order_is_refused(tmp_path):
+    # Arrange
+    world = _world(tmp_path, fail_stop=True)
+    _seed_lab(world.records)
+
+    # Act
+    result = world.target.execute(
+        _lab_request("lab-destroy", request_id="delivery-manager:request:lab-destroy:lab-1")
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF999"
+    assert (_lab_records(world, "lab.destroyed"), len(_sent_stops(world))) == ([], 1)
+
+
+def test_should_answer_the_first_outcome_and_create_nothing_when_the_same_lab_create_comes_again(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    first = world.target.execute(_lab_request())
+
+    # Act
+    second = world.target.execute(_lab_request())
+
+    # Assert
+    assert second.to_data() == first.to_data()
+    assert (len(_lab_records(world, "lab.created")), len(_sent_launches(world))) == (1, 1)
+    assert len(world.records.records("labs/lab-1/channels/general.jsonl")) == 1
+
+
+def test_should_refuse_cf410_and_create_nothing_when_a_lab_create_arrives_while_paused(tmp_path):
+    # Arrange
+    world = _world(tmp_path, paused=True)
+
+    # Act
+    act = lambda: world.target.execute(_lab_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PAUSED
+    assert (world.records.records("requests.jsonl"), world.commands) == ([], [])
+
+
+def test_should_refuse_cf101_when_names_is_not_an_object(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    act = lambda: world.target.execute(_lab_request(names="Liyue, Keqing, Ganyu"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert (world.commands, _lab_records(world, "lab.created")) == ([], [])
+    _assert_nothing_created(world, "lab-1")
+
+
+@pytest.mark.parametrize("names", [{"lab": "Liyue"}, {"lab": "Liyue", "dev": "Keqing"}])
+def test_should_refuse_cf101_when_one_generated_name_is_missing(tmp_path, names):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    act = lambda: world.target.execute(_lab_request(names=names))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert (world.records.records("requests.jsonl"), world.commands) == ([], [])
+    _assert_nothing_created(world, "lab-1")
+
+
+def test_should_refuse_cf407_when_two_generated_names_are_the_same(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    with pytest.raises(FactoryError) as raised:
+        world.target.execute(_lab_request(names={"lab": "Liyue", "dev": "Ganyu", "validator": "ganyu "}))
+
+    # Assert
+    assert raised.value.error_code is ErrorCode.LAB_NAME_USED
+    assert (world.records.records("requests.jsonl"), world.commands) == ([], [])
+    _assert_nothing_created(world, "lab-1")
+
+
+def test_should_refuse_cf101_and_write_nothing_when_the_create_names_no_work_unit(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    with pytest.raises(FactoryError) as raised:
+        world.target.execute(_lab_request(work_unit=None))
+
+    # Assert
+    assert (raised.value.error_code, raised.value.message.startswith("work_unit")) == (
+        ErrorCode.INPUT_INVALID,
+        True,
+    )
+    assert (world.records.records("requests.jsonl"), _sent_launches(world)) == ([], [])
+
+
+@pytest.mark.parametrize("action", ["lab-create", "lab-destroy"])
+def test_should_refuse_cf101_and_write_nothing_when_the_action_names_no_lab(tmp_path, action):
+    # Arrange
+    world = _world(tmp_path)
+    request = _lab_request(action, request_id=f"delivery-manager:request:{action}:none", lab_id=None)
+
+    # Act
+    with pytest.raises(FactoryError) as raised:
+        world.target.execute(request)
+
+    # Assert
+    assert (raised.value.error_code, raised.value.message.startswith("lab_id")) == (
+        ErrorCode.INPUT_INVALID,
+        True,
+    )
+    assert (world.records.records("requests.jsonl"), _lab_records(world, "lab.created")) == ([], [])
+
+
+def test_should_refuse_cf101_when_the_destroy_names_a_lab_that_was_never_created(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    result = world.target.execute(
+        _lab_request("lab-destroy", request_id="delivery-manager:request:lab-destroy:lab-9", lab_id="lab-9")
+    )
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF101"
+    assert "lab-9" in refused.fields["message"]
+    assert (_lab_records(world, "lab.destroyed"), _sent_stops(world)) == ([], [])
+
+
+def test_should_answer_done_without_creating_again_when_lab_created_already_holds_the_slot(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    world.registry.save(make_session("lab-1-validator", Role.VALIDATOR, "s-val", 48211))
+    world.locks.held.add("s-val")
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+    assert (len(_lab_records(world, "lab.created")), world.commands) == (1, [])
+    assert not (world.home.factory_root / "labs" / "lab-1").exists()
+
+
+def test_should_start_the_missing_validator_when_the_replay_finds_no_session(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    [launch] = _sent_launches(world)
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+    assert (launch.agent_id, launch.cwd, launch.display_name) == (
+        "lab-1-validator",
+        world.home.work / "lab-1" / "validator",
+        "Ganyu",
+    )
+    assert (world.home.work / "lab-1" / "validator" / ".git").is_file()
+
+
+def test_should_close_the_slot_when_the_validator_launch_is_refused(tmp_path):
+    # Arrange
+    world = _world(tmp_path, fail_launch=True)
+
+    # Act
+    result = world.target.execute(_lab_request(request_id="delivery-manager:request:lab-create:one"))
+
+    # Assert
+    [destroyed] = _lab_records(world, "lab.destroyed")
+    assert (result.to_data()["code"], destroyed.fields["lab_id"]) == ("CF603", "lab-1")
+
+
+def test_should_open_the_next_slot_when_the_dm_retries_after_a_refused_launch(tmp_path):
+    # Arrange
+    world = _world(tmp_path, fail_launch=True)
+    world.target.execute(_lab_request(request_id="delivery-manager:request:lab-create:one"))
+
+    # Act
+    result = world.target.execute(
+        _lab_request(
+            request_id="delivery-manager:request:lab-create:two",
+            lab_id="lab-2",
+            names={"lab": "Inazuma", "dev": "Ayaka", "validator": "Sara"},
+        )
+    )
+
+    # Assert
+    assert result.to_data()["outcome"] == f"Lab lab-2 opened for {UNIT}"
+    assert [record.fields["lab_id"] for record in _lab_records(world, "lab.created")] == ["lab-1", "lab-2"]
+
+
+def test_should_refuse_cf101_when_a_replay_reuses_a_closed_lab(tmp_path):
+    # Arrange
+    world = _world(tmp_path, fail_launch=True)
+    world.target.execute(_lab_request(request_id="delivery-manager:request:lab-create:one"))
+
+    # Act
+    result = world.target.execute(_lab_request(request_id="delivery-manager:request:lab-create:three"))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    assert len(_lab_records(world, "lab.created")) == 1
+
+
+def test_should_replace_a_stale_validator_folder_when_it_is_not_a_worktree(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    stale = world.home.work / "lab-1" / "validator"
+    stale.mkdir(parents=True)
+    (stale / "left-behind.txt").write_text("a crash left this\n")
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+    assert (stale / ".git").is_file()
+    assert not (stale / "left-behind.txt").exists()
+
+
+def test_should_store_the_names_without_their_surrounding_space(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    names = {"lab": "  Liyue ", "dev": "Keqing\t", "validator": " Ganyu  "}
+
+    # Act
+    world.target.execute(_lab_request(names=names))
+
+    # Assert
+    [created] = _lab_records(world, "lab.created")
+    [launch] = _sent_launches(world)
+    assert (created.fields["lab_name"], created.fields["dev_name"], created.fields["validator_name"]) == (
+        "Liyue",
+        "Keqing",
+        "Ganyu",
+    )
+    assert launch.display_name == "Ganyu"
+
+
+@pytest.mark.parametrize(
+    ("names", "reserved"),
+    [
+        ({"lab": "Nahida", "dev": "Keqing", "validator": "Ganyu"}, "a shared Agent's display name"),
+        ({"lab": "Domain Keeper", "dev": "Keqing", "validator": "Ganyu"}, "the DM's display name"),
+        ({"lab": "lab-1", "dev": "Ayaka", "validator": "Sara"}, "the first Lab id"),
+    ],
+)
+def test_should_refuse_cf407_when_a_name_would_shadow_a_reserved_name(tmp_path, names, reserved):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+
+    # Act
+    result = world.target.execute(_lab_request(lab_id="lab-2", names=names))
+
+    # Assert
+    assert (result.to_data()["code"], reserved) == ("CF407", reserved)
+    assert [record.fields["lab_id"] for record in _lab_records(world, "lab.created")] == ["lab-1"]
+
+
+def test_should_refuse_cf101_when_the_replay_names_another_work_unit(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+
+    # Act
+    result = world.target.execute(_lab_request(work_unit="epic-9"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF101"
+    assert "epic-9" in refused.fields["message"]
+    assert len(_lab_records(world, "lab.created")) == 1
+
+
+def test_should_refuse_cf101_when_the_replay_names_other_names(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+
+    # Act
+    result = world.target.execute(
+        _lab_request(names={"lab": "Inazuma", "dev": "Keqing", "validator": "Ganyu"})
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    assert len(_lab_records(world, "lab.created")) == 1
+
+
+def test_should_refuse_cf405_when_the_claimed_state_log_was_rolled_to_the_archive(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    archived = tmp_path / "factory" / "archive" / "runs" / "1-2" / "state" / "20261101T090000000000Z.jsonl"
+    archived.parent.mkdir(parents=True)
+    fields = {"story_id": "1-2", "from": None, "to": "claimed", "lab_id": "lab-1", "sha": "3" * 40}
+    record = Record.create(
+        "delivery-manager", "run.state-changed", "delivery-manager:run:1-2:claimed", fields, NOW
+    )
+    archived.write_text(json.dumps(record.to_dict()) + "\n", encoding="utf-8")
+
+    # Act
+    result = world.target.execute(
+        _lab_request("lab-destroy", request_id="delivery-manager:request:lab-destroy:lab-1")
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF405"
+    assert (_lab_records(world, "lab.destroyed"), _sent_stops(world)) == ([], [])
+
+
+def test_should_accept_a_lab_create_that_carries_a_story_id(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    result = world.target.execute(_lab_request(story_id="1-2"))
+
+    # Assert
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+    assert len(_lab_records(world, "lab.created")) == 1
+
+
+def test_should_replace_a_validator_path_that_is_a_file_when_the_create_retries(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    (world.home.work / "lab-1").mkdir(parents=True)
+    (world.home.work / "lab-1" / "validator").write_text("a crash left a file here\n")
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+    assert (world.home.work / "lab-1" / "validator" / ".git").is_file()
+
+
+def test_should_answer_cf999_when_the_lab_folder_cannot_be_made(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.home.factory_root.mkdir(parents=True)
+    (world.home.factory_root / "labs").write_text("not a folder\n")
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["code"] == "CF999"
+    assert _lab_records(world, "lab.created") == []
+
+
+def test_should_start_the_validator_when_the_replay_finds_a_dead_registry_entry(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    world.registry.save(make_session("lab-1-validator", Role.VALIDATOR, "s-dead", 48211))
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    [launch] = _sent_launches(world)
+    assert (result.to_data()["outcome"], launch.agent_id) == (
+        f"Lab lab-1 opened for {UNIT}",
+        "lab-1-validator",
+    )
+
+
+def test_should_refuse_cf410_when_a_factory_stop_is_still_running(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.stop.shutdown = Shutdown(stopping=True, started_at=NOW, mode=ShutdownMode.STOP)
+
+    # Act
+    act = lambda: world.target.execute(_lab_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PAUSED
+    assert (world.records.records("requests.jsonl"), world.commands, _lab_records(world, "lab.created")) == (
+        [],
+        [],
+        [],
+    )
+
+
+def test_should_refuse_cf410_naming_the_restart_when_sessions_are_restarting(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    step = SessionShutdown("po", ShutdownPhase.TERM, NOW, end_reason="runtime-update")
+    world.stop.shutdown = Shutdown(True, NOW, (step,), mode=ShutdownMode.RESTART)
+
+    # Act
+    with pytest.raises(FactoryError) as raised:
+        world.target.execute(_lab_request())
+
+    # Assert
+    assert (raised.value.error_code, "runtime-update" in raised.value.message) == (ErrorCode.PAUSED, True)
+
+
+def test_should_open_a_lab_when_one_session_is_being_destroyed(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    step = SessionShutdown("lab-2-validator", ShutdownPhase.NOTICE, NOW, end_reason="lab-destroyed")
+    world.stop.shutdown = Shutdown(True, NOW, (step,), mode=ShutdownMode.SESSION)
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+
+
+def test_should_close_the_slot_when_the_launch_raises_an_os_error(tmp_path):
+    # Arrange
+    world = _world(tmp_path, fail_launch=1, fail_launch_with=OSError("the tmux socket is gone"))
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    [destroyed] = _lab_records(world, "lab.destroyed")
+    assert (result.to_data()["code"], destroyed.fields["lab_id"]) == ("CF999", "lab-1")
+
+
+@pytest.mark.parametrize("field", ["dev", "validator"])
+def test_should_refuse_cf101_when_the_replay_names_another_member(tmp_path, field):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    names = {**LAB_NAMES, field: "Inazuma"}
+
+    # Act
+    result = world.target.execute(_lab_request(names=names))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    assert len(_lab_records(world, "lab.created")) == 1
+
+
+def test_should_refuse_cf407_when_the_lab_name_shadows_this_slots_member_ids(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    result = world.target.execute(
+        _lab_request(names={"lab": "lab-1-validator", "dev": "Keqing", "validator": "Ganyu"})
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF407"
+    assert _lab_records(world, "lab.created") == []
+
+
+def test_should_refuse_cf407_when_a_name_is_a_fixed_role_id(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    result = world.target.execute(_lab_request(names={"lab": "Keqing", "dev": "po", "validator": "Ganyu"}))
+
+    # Assert
+    assert result.to_data()["code"] == "CF407"
+    assert _lab_records(world, "lab.created") == []
+
+
+def test_should_finish_a_create_whose_crash_left_only_the_lab_folder(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    (world.home.factory_root / "labs" / "lab-1").mkdir(parents=True)
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+    assert len(world.records.records("labs/lab-1/channels/general.jsonl")) == 1
+    assert len(_sent_launches(world)) == 1
+
+
+def test_should_leave_no_worktree_when_the_channel_refuses_the_create(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    path = "labs/lab-1/channels/general.jsonl"
+    message = Record.create(
+        "runner",
+        "channel.message",
+        "runner:channel-post:lab-1-dev",
+        {
+            "channel": "lab-1-general",
+            "from": "lab-1-dev",
+            "to": ["lab-1-validator"],
+            "topic": "hello",
+            "status": "open",
+            "text": "hello",
+            "via": "channel-post",
+        },
+        NOW,
+    )
+    world.records.append(path, message)
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    assert (_lab_records(world, "lab.created"), _sent_launches(world)) == ([], [])
+    assert not (world.home.work / "lab-1").exists()
+
+
+def test_should_not_launch_again_when_the_validators_lock_is_held(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    world.registry.save(make_session("lab-1-validator", Role.VALIDATOR, "s-live", 48211))
+    world.locks.held.add("s-live")
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert (result.to_data()["outcome"], _sent_launches(world)) == (f"Lab lab-1 opened for {UNIT}", [])
+
+
+def test_should_not_launch_again_when_the_validators_lock_is_missing_but_its_pid_names_it(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    world.registry.save(make_session("lab-1-validator", Role.VALIDATOR, "s-gone", 48211))
+    world.process.commands[48211] = "claude --session-id s-gone --name Ganyu"
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert (result.to_data()["outcome"], _sent_launches(world)) == (f"Lab lab-1 opened for {UNIT}", [])
+
+
+def test_should_refuse_cf101_when_a_generated_name_is_only_format_characters(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    with pytest.raises(FactoryError) as raised:
+        world.target.execute(_lab_request(names={"lab": "\u200b", "dev": "Keqing", "validator": "Ganyu"}))
+
+    # Assert
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert _lab_records(world, "lab.created") == []
+
+
+def test_should_not_launch_again_when_the_validators_lock_cannot_be_read(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    world.registry.save(make_session("lab-1-validator", Role.VALIDATOR, "s-locked", 48211))
+    world.locks.error = PermissionError("the lock file refuses to open")
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert (result.to_data()["outcome"], _sent_launches(world)) == (f"Lab lab-1 opened for {UNIT}", [])
+
+
+def test_should_start_the_validator_when_its_live_pid_belongs_to_another_process(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_lab(world.records)
+    world.registry.save(make_session("lab-1-validator", Role.VALIDATOR, "s-gone", 48211))
+    world.process.commands[48211] = "claude --session-id s-other --name Someone"
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert (result.to_data()["outcome"], len(_sent_launches(world))) == (f"Lab lab-1 opened for {UNIT}", 1)
+
+
+def test_should_start_the_validator_worktree_at_the_staging_head_it_fetched(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    moved = push_change(world.origin, "staging", "docs/after-the-start.md", "text\n", tmp_path / "moved")
+    stale = run_git("rev-parse", "origin/staging", cwd=world.home.work).strip()
+    # Only `control.start` fetches the work clone, so its `origin/staging` is behind the gate's.
+    assert stale != moved
+
+    # Act
+    world.target.execute(_lab_request())
+
+    # Assert
+    worktree = world.home.work / "lab-1" / "validator"
+    assert run_git("rev-parse", "HEAD", cwd=worktree).strip() == moved
+    adds = [index for index, call in enumerate(world.git.calls) if call[0] == "worktree_add_detached"]
+    fetches = [index for index, call in enumerate(world.git.calls) if call == ("fetch", world.home.work)]
+    assert (len(adds), len(fetches)) == (1, 1)
+    assert fetches[0] < adds[0]

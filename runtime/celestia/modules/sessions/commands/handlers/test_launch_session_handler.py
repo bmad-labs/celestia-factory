@@ -52,7 +52,15 @@ class Launcher:
     """
 
     def __init__(
-        self, tmp_path, config, agents="[]", held=(), template_folder=TEMPLATES, records=None, dead_panes=()
+        self,
+        tmp_path,
+        config,
+        agents="[]",
+        held=(),
+        template_folder=TEMPLATES,
+        records=None,
+        dead_panes=(),
+        lock_error=None,
     ):
         self.home = FactoryHome(tmp_path / "home")
         self.run = FakeRun(self._answer)
@@ -74,7 +82,7 @@ class Launcher:
             ClaudeCliProcessApi(tmp_path / "tools", self.home.claude_config, self.run, own_environment={}),
             TmuxCliApi(lambda: "", self.run),
             FakeLoginEnv(),
-            FakeLocks(held),
+            FakeLocks(held, lock_error),
             FileSessionEnvRepository(self.home.session_env),
             FileClaudeConfigRepository(self.home.claude_config, self.user_skills),
             self.registry,
@@ -203,6 +211,32 @@ def test_should_open_the_window_register_the_pane_pid_and_record_the_start_when_
     }
 
 
+def test_should_name_the_tmux_window_and_the_session_with_the_generated_name_when_one_is_given(
+    tmp_path, config
+):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    command = LaunchSessionCommand(
+        "lab-1-validator",
+        Role.VALIDATOR,
+        home.work / "lab-1" / "validator",
+        "Load the factory-validator skill and follow its boot read order.",
+        display_name="Ganyu",
+    )
+
+    # Act
+    result = launcher.target.execute(command)
+
+    # Assert
+    window = next(argv for argv in launcher.run.argvs if "new-window" in argv)
+    launched = next(argv for argv in launcher.run.argvs if "--session-id" in argv)
+    assert result == "Ganyu"
+    assert window[window.index("-n") + 1] == "Ganyu"
+    assert launched[launched.index("--name") + 1] == "Ganyu"
+    assert launcher.registry.sessions()[0].display_name == "Ganyu"
+
+
 def test_should_render_the_role_settings_pre_trust_the_folder_and_link_user_skills_when_a_session_launches(
     tmp_path, config
 ):
@@ -280,6 +314,21 @@ def test_should_refuse_and_launch_nothing_when_the_session_or_its_name_is_in_use
         act()
     assert raised.value.error_code == code
     assert launcher.run.argvs == [[launcher.claude, "agents", "--json"]]
+    assert launcher.registry.sessions() == []
+
+
+def test_should_refuse_cf602_naming_the_lock_when_it_cannot_be_read(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config, lock_error=PermissionError("the lock file refuses to open"))
+
+    # Act
+    act = lambda: launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.SESSION_RUNNING
+    assert str(launcher.home.session_lock(SESSION)) in raised.value.message
     assert launcher.registry.sessions() == []
 
 

@@ -1,0 +1,33 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=9368
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=655b2680c94023efbc80cfcbf4cc305d2425384d
+seeded Lab 1
+=== CHECK 1 socket
+1
+=== CHECK 2 seeded names
+Liyue Keqing Ganyu
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a054-ab01-72f6-b0c4-a5747c12637b", "state": "accepted", "code": "CF407"}}
+{"id":"01a1a054-ab01-72f6-b0c4-a5747c12637b","time":"2026-11-03T07:34:25.793Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:lab-create:lab-2","action":"lab-create","lab_id":"lab-2","work_unit":"epic-1","names":{"lab":"liyue","dev":"Kokomi","validator":"Gorou"}}
+{"id":"01a1a054-ab05-704f-bc93-878663027d87","time":"2026-11-03T07:34:25.793Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a1a054-ab01-72f6-b0c4-a5747c12637b","request_ref":"01a1a054-ab01-72f6-b0c4-a5747c12637b","action":"lab-create","code":"CF407","message":"A generated name was used before in this project; generate new names"}
+0
+lab-2-folder-exit=1
+0
+=== CHECK 3 answer state code
+accepted CF407
+=== CHECK 4 request kinds and refusal codes
+['request.submitted', 'request.refused'] ['CF407']
+=== CHECK 5 no lab-2 line
+0
+=== CHECK 6 no lab-2 folder
+lab-2-folder-exit=1
+=== CHECK 7 no Kokomi tab
+0
+=== CLEANUP
+tmux_stopped=0
+home_removed=0

@@ -16,6 +16,7 @@ from celestia.shared.domain.constants.timings import (
 )
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import SHARED_ROLES
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
@@ -83,7 +84,8 @@ class RefreshSessionStatusUseCase:
         self._lab_skipped: set[str] = set()
 
     def execute(self, request: RefreshSessionsRequest) -> TickResponse:
-        if self._stopping():
+        shutdown = self._stop.read()
+        if _holds_the_tick(shutdown):
             # A killed pane in a stop is not a crash: the stop's own tick records its end and removes
             # its registry entry, and nothing may resume it.
             return TickResponse(statuses_kept=True)
@@ -146,10 +148,6 @@ class RefreshSessionStatusUseCase:
                 logger.warning("%s: the tick left this session alone: %s", entry.agent_id, error)
         self._record_health(stopped, tails, now)
         return TickResponse(len(entries), tuple(blocked), tuple(ended), tuple(resumed))
-
-    def _stopping(self) -> bool:
-        shutdown = self._stop.read()
-        return shutdown is not None and shutdown.stopping
 
     def _pin(self) -> str | None:
         """The pinned Claude Code version; a bad config has its own `config` problem and keeps the statuses."""
@@ -329,3 +327,8 @@ class RefreshSessionStatusUseCase:
             write()
         except OSError as error:
             logger.warning("could not update the health problem list: %r", error)
+
+
+def _holds_the_tick(shutdown: Shutdown | None) -> bool:
+    """True when every session is in the record's hands: a factory stop or a restart (AD-1, Story 1.17)."""
+    return shutdown is not None and shutdown.stopping and shutdown.mode is not ShutdownMode.SESSION
