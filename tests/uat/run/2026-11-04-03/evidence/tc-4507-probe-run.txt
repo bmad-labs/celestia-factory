@@ -1,0 +1,32 @@
+=== Given ===
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=17549
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=c86b54c99fc95c0396e7d3eda425ade0a3f29113
+baseline b37ea22984b5b8c9f394f77b6a5d6707312bcf86
+?? .ai-aftifacts/implementation-artifacts/bmad-build-auto-result-1.md
+?? .ai-aftifacts/implementation-artifacts/intent-gap.patch
+=== Then (Given) ===
+CHECK harness exit lines                 PASS  expected=[3] actual=[3]
+CHECK hook shim executable               PASS  expected=[0] actual=[0]
+CHECK status shows both files            PASS  expected=[2] actual=[2]
+=== When ===
+bmad-build-auto-result-1.md
+intent-gap.patch
+state.jsonl
+=== Then (When) ===
+CHECK stop exit line                     PASS  expected=[stop_exit=0] actual=[stop_exit=0]
+CHECK stop answers nothing               PASS  expected=[1] actual=[1]
+CHECK status shows neither               PASS  expected=[1] actual=[1]
+CHECK runs folder holds both             PASS  expected=[2] actual=[2]
+CHECK evidence names both                PASS  expected=[['runs/4-5/bmad-build-auto-result-1.md', 'runs/4-5/intent-gap.patch']] actual=[['runs/4-5/bmad-build-auto-result-1.md', 'runs/4-5/intent-gap.patch']]
+CHECK dirty false                        PASS  expected=[False] actual=[False]
+=== Cleanup ===
+tmux_stopped=0
+home_removed=0
+=== end ===

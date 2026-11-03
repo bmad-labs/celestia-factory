@@ -1,0 +1,35 @@
+=== GIVEN ===
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=25383
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=8519553496dc456c5a0ed870bc8d8c327e99db31
+baseline 22191dc080a0b4a03e5f4e361430f52e9b4b8445
+runner_pid=25710
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=8519553496dc456c5a0ed870bc8d8c327e99db31
+no server running on /private/tmp/tmux-501/celestia
+=== CHECKS: GIVEN ===
+CHECK G1                     PASS  expected=[3]
+CHECK G2                     PASS  expected=[3]
+CHECK G3                     PASS  expected=[claimed 0]
+CHECK G4                     PASS  expected=[0]
+CHECK G5                     PASS  expected=[no-worktree-exit=0]
+=== WHEN ===
+runner-log|/Users/admin/celestia-factory
+Domain 1 Dev Agent|/private/tmp/cfuat-37/home/work/lab-1/story-4-5
+=== CHECKS: WHEN ===
+CHECK W1                     PASS  expected=[1]
+CHECK W2                     PASS  expected=[1]
+CHECK W3                     PASS  expected=[0]
+CHECK W4                     PASS  expected=[claimed 1]
+=== CLEANUP ===
+tmux_stopped=0
+home_removed=0
+RESULT case=TC-4.5-06 checks=9 passed=9 failed=0

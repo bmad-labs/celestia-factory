@@ -2,17 +2,26 @@ from typing import Any
 
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases.execute_request_usecase import BOARD_STATUS, ExecuteRequestUseCase
+from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.shared.domain.types.caller import Caller
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 from celestia.utils.response import Response
 
 
 class DeliveryController:
-    """JSON-RPC `agent.request` and `agent.board.status` (AD-16, D15); timer `loop` (`modules.md`)."""
+    """JSON-RPC `agent.request`, `agent.board.status` and `hook.stop` (AD-16, D15); timer `loop`."""
 
-    def __init__(self, execute_request: ExecuteRequestUseCase, reconcile_runs: ReconcileRunsUseCase) -> None:
+    def __init__(
+        self,
+        execute_request: ExecuteRequestUseCase,
+        reconcile_runs: ReconcileRunsUseCase,
+        read_build_result: ReadBuildResultUseCase,
+    ) -> None:
         self._execute_request = execute_request
         self._reconcile_runs = reconcile_runs
+        self._read_build_result = read_build_result
 
     def agent_request(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._execute_request.execute(ExecuteRequestRequest.from_params(params, caller))
@@ -23,6 +32,18 @@ class DeliveryController:
         request = ExecuteRequestRequest.from_params({**params, "action": BOARD_STATUS}, caller)
         presenter = self._execute_request.execute(request)
         return Response.ok(presenter.message, presenter.to_data())
+
+    def hook_stop(self, caller: Caller, params: dict[str, Any]) -> Response:
+        """A Dev Agent's turn ended; the answer is empty, because its records carry the result."""
+        session_id = params.get("session_id")
+        if not isinstance(session_id, str) or not session_id:
+            raise FactoryError(ErrorCode.INPUT_INVALID, "hook.stop: the input names no session_id")
+        presenter = self._read_build_result.execute(session_id)
+        return Response.ok("Done", presenter.to_data())
+
+    def build_result(self) -> None:
+        """Read the build result of every `building` Story whose Dev Agent session is gone."""
+        self._read_build_result.execute_loop()
 
     def loop(self) -> None:
         """Re-dispatch a `claimed` or `building` Story whose Dev Agent session is gone."""

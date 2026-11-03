@@ -1,0 +1,65 @@
+=== Given ===
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=18115
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a41ee24304ea4aa10bc714eda4c8783f1f4f5ff3
+board cached
+no server running on /private/tmp/tmux-501/celestia
+no server running on /private/tmp/tmux-501/celestia
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/harness/story-3-7/write-session.py", line 13, in <module>
+    int(os.environ["SESSION_PID"]),
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 10: ''
+=== Then (Given) ===
+CHECK harness exit lines                 PASS  expected=[3] actual=[3]
+CHECK worktree branch                    PASS  expected=[story/4-5-build] actual=[story/4-5-build]
+CHECK origin lacks branch                FAIL  expected=[1] actual=[128]
+CHECK no pr create yet                   PASS  expected=[0] actual=[0]
+=== When ===
+request written
+no server running on /private/tmp/tmux-501/celestia
+cat: /tmp/cfuat-run/2026-11-04-03/evidence/tc-4508-push.exit: No such file or directory
+cat: /tmp/cfuat-run/2026-11-04-03/evidence/tc-4508-push.json: No such file or directory
+cat: /tmp/cfuat-run/2026-11-04-03/evidence/tc-4508-pr.exit: No such file or directory
+cat: /tmp/cfuat-run/2026-11-04-03/evidence/tc-4508-pr.json: No such file or directory
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793730781.026803}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793730781.043516}
+=== Then (When) ===
+CHECK push exit line                     FAIL  expected=[push_exit=0] actual=[cat: /tmp/cfuat-run/2026-11-04-03/evidence/tc-4508-push.exit: No such file or directory]
+CHECK origin has branch                  FAIL  expected=[0] actual=[128]
+CHECK pr answer status + keys            FAIL  expected=[ok ['base', 'pr', 'url']] actual=[Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], sorted(d["data"]))
+                                 ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-04-03/evidence/tc-4508-pr.json']
+CHECK pr answer base                     FAIL  expected=[staging] actual=[Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["data"]["base"])
+                                 ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-04-03/evidence/tc-4508-pr.json']
+CHECK one pr create                      FAIL  expected=[1] actual=[0]
+CHECK pr title                           FAIL  expected=[4-5: read the build result] actual=[Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; c=[r for r in rows if r["argv"][:2]==["pr","create"]][-1]; print(c["argv"][c["argv"].index("--title")+1])
+                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range]
+CHECK body closes issue 40               FAIL  expected=[True] actual=[Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; c=[r for r in rows if r["argv"][:2]==["pr","create"]][-1]; print("Closes #40" in c["stdin"])
+                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range]
+CHECK body order                         FAIL  expected=[True True] actual=[Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; c=[r for r in rows if r["argv"][:2]==["pr","create"]][-1]; body=c["stdin"]; print("The runner now reads the build" in body, body.index("The runner now reads") < body.index("## Built") < body.index("## Decided"))
+                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range]
+=== Cleanup ===
+tmux_stopped=0
+home_removed=0
+=== end ===

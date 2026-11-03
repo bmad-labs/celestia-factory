@@ -13,6 +13,7 @@ from celestia.shared.domain.rules.board import (
     last_plan_merge,
     project_story_text,
     quick_story_text,
+    story_issue,
     story_key,
     unit_title,
 )
@@ -359,3 +360,47 @@ def test_should_name_whether_the_cache_is_this_board_when_its_owner_and_project_
 
     # Assert
     assert answer is belongs
+
+
+BOARD_ITEMS = {
+    "owner": "tannt",
+    "project_number": 3,
+    "items": [
+        {"story_id": "1-2", "issue": 40, "item_id": "PVTI_lAHOAB12cd4F"},
+        {"story_id": "1-3", "issue": 41, "item_id": "PVTI_lAHOAB12cd4G"},
+    ],
+}
+
+
+def test_should_answer_the_issue_of_a_story_when_the_cache_names_it():
+    # Arrange
+    document = BOARD_ITEMS
+
+    # Act
+    answer = story_issue(document, "tannt", 3, "1-3")
+
+    # Assert
+    assert answer == 41
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        None,
+        {},
+        {"owner": "tannt", "project_number": 4, "items": [{"story_id": "1-2", "issue": 40}]},
+        {"owner": "someone-else", "project_number": 3, "items": [{"story_id": "1-2", "issue": 40}]},
+        {"owner": "tannt", "project_number": 3},
+        {"owner": "tannt", "project_number": 3, "items": []},
+        {"owner": "tannt", "project_number": 3, "items": [{"story_id": "1-2", "issue": "40"}]},
+    ],
+)
+def test_should_answer_no_issue_when_the_cache_names_none_for_the_story(document):
+    # Arrange
+    given = document
+
+    # Act
+    answer = story_issue(given, "tannt", 3, "1-2")
+
+    # Assert
+    assert answer is None

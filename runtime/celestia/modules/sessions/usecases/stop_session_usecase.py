@@ -12,7 +12,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.inbox import inbox_log, notice
 from celestia.shared.domain.rules.record_files import lab_of
-from celestia.shared.domain.rules.shutdown_notice import SAVE
+from celestia.shared.domain.rules.shutdown_notice import SAVE, notice_for
 from celestia.shared.domain.types.session_verdict import EndReason
 from celestia.utils.factory_error import FactoryError
 
@@ -88,6 +88,7 @@ class StopSessionUseCase:
     def _notify(self, entry: Session, end_reason: EndReason, now: datetime) -> None:
         """One item says why the session ends and rings it, so it saves before the signal (AD-1, D10)."""
         lab = lab_of(entry.agent_id) or entry.agent_id
+        line = notice_for(end_reason) or f"{lab} is closing; this session ends ({end_reason})."
         try:
             self._records.append(
                 inbox_log(entry.agent_id),
@@ -95,7 +96,7 @@ class StopSessionUseCase:
                     entry.agent_id,
                     f"runner:notice:{end_reason}:{entry.session_id}",
                     f"lab:{lab}",
-                    f"{lab} is closing; this session ends ({end_reason}). {SAVE}",
+                    f"{line} {SAVE}",
                     now,
                 ),
             )

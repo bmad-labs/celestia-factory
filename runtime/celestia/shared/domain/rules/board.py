@@ -72,6 +72,29 @@ def belongs_to_board(document: Mapping[str, Any] | None, owner: str, project_num
     )
 
 
+def story_issue(
+    document: Mapping[str, Any] | None, owner: str, project_number: int, story_id: str
+) -> int | None:
+    """The issue the cache names for one Story, or None: another board's cache names no issue here.
+
+    `board.json` is the only Story → issue map (`06-data-modeling/board.jsonc`), so a Story PR's link
+    comes from it. A cache with no item for the Story answers None, and the PR opens without the line:
+    the link is a convenience, never a gate on opening a PR (D6).
+    """
+    if not belongs_to_board(document, owner, project_number):
+        return None
+    items = document.get("items")
+    if not isinstance(items, list):
+        return None
+    for item in items:
+        if not isinstance(item, Mapping) or item.get("story_id") != story_id:
+            continue
+        issue = item.get("issue")
+        if isinstance(issue, int) and not isinstance(issue, bool):
+            return issue
+    return None
+
+
 def _text(value: object) -> str:
     return "" if value is None else str(value)
 

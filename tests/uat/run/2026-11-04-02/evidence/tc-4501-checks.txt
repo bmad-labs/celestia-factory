@@ -1,0 +1,97 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2349
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=92a7fe037eff9db09bd698c0e3a97dfb4d6e7a86
+baseline 0594d9208f6e3cbe8ae16ebca2dd8ca1a0ce2f8c
+3a347d25-402a-51f9-b99d-64ca758823f5
+
+### harness three exit=0 lines
+$ grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4501-harness.txt"
+3
+
+### hook shim executable
+$ test -x "$FACTORY_HOME/bin/celestia-hook"; echo $?
+0
+
+### registry binds lab-1-dev to one session id
+$ grep -cE '^[0-9a-f-]{36}$' "$RUN_DIR/evidence/tc-4501-session-id.txt"
+1
+
+### run log ends at building
+$ python3 ... rows[-1]['to']
+building
+stop_exit=127
+/tmp/cfuat-run/2026-11-04-02/tc-4501.sh: line 1: : command not found
+
+### hook exit and empty answer
+$ cat .../tc-4501-stop.exit; test -s .../tc-4501-stop.json; echo $?
+stop_exit=0
+answer_present_exit=1
+
+### one run.build-result, in-review
+$ python3 ... print(len(r), r[-1]['status'])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; r=[x for x in rows if x["kind"]=="run.build-result"]; print(len(r), r[-1]["status"])
+                                                                                                                                          ~^^^^
+IndexError: list index out of range
+
+### record names spec, head and claim sha
+$ python3 ... print(r['spec_path'], len(r['head']), r['baseline_revision'] == HEAD)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; r=[x for x in rows if x["kind"]=="run.build-result"][-1]; print(r["spec_path"], len(r["head"]), r["baseline_revision"] == sys.argv[2])
+                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+
+### one DM inbox build-result item
+$ python3 ... print(len(i), i[-1]['to'], i[-1]['item'])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; i=[x for x in rows if x["kind"]=="inbox.item"]; print(len(i), i[-1]["to"], i[-1]["item"])
+                                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/agents/delivery-manager/inbox.jsonl'
+
+### run stays at building, two state moves
+$ python3 ... print(rows[-1]['to'], len(state-changed))
+building 2
+
+### session ended story-end (wait up to 240 s)
+$ for ... grep end_reason story-end ... python3 count
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; print(len([x for x in rows if x["kind"]=="session.ended" and x["end_reason"]=="story-end"]))
+                                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/sessions.jsonl'
+
+### notice carries the design line
+$ grep -c 'The Story run is ending.'
+grep: /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/inbox.jsonl: No such file or directory
+### probe: seed the same two rows again, then add story_id to the registry entry
+seeded again on 0594d9208f6e3cbe8ae16ebca2dd8ca1a0ce2f8c
+$ python3 -c "print registry entry keys before"
+{'agent_id': 'lab-1-dev', 'role': 'dev', 'session_id': '3a347d25-402a-51f9-b99d-64ca758823f5', 'display_name': 'Ganyu', 'pid': 2698, 'window_id': '@1', 'marker': 'n-uat37', 'runtime_sha': '55e865c8c1854023d7d1541f7e3dcad59aa96469', 'started_at': '2026-11-02T09:00:00Z', 'status': 'idle', 'compactions': 0, 'compactions_unplanned': 0}
+added story_id=4-5 to lab-1-dev
+$ stop.exit
+stop_exit=0
+$ build-result count and status
+1 in-review
+$ record spec/head/baseline
+.ai-aftifacts/implementation-artifacts/spec-4-5-build.md 40 False
+$ DM inbox
+1 delivery-manager build-result
+$ run stays at building, two state moves
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; print(rows[-1]["to"], len([x for x in rows if x["kind"]=="run.state-changed"]))
+                                                                            ~~~~~~~~^^^^^^
+KeyError: 'to'
+$ session.ended story-end count (wait up to 240 s)
+1
+$ notice carries the design line
+1

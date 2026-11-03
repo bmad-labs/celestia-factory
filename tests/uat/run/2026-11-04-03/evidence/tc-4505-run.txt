@@ -1,0 +1,35 @@
+=== Given ===
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=19199
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=2fef27e22d46e1376c0c9d1a9b993f7dc46891a2
+seeded
+runner_pid=19502
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=2fef27e22d46e1376c0c9d1a9b993f7dc46891a2
+no server running on /private/tmp/tmux-501/celestia
+=== Then (Given) ===
+CHECK harness exit lines                 PASS  expected=[3] actual=[3]
+CHECK restarted harness lines            PASS  expected=[3] actual=[3]
+CHECK no dev session                     PASS  expected=[0] actual=[0]
+=== When ===
+no server running on /private/tmp/tmux-501/celestia
+895a486 state: 2026-11-03T18:37:08.148012+00:00
+=== Then (When) ===
+CHECK head moved                         PASS  expected=[0] actual=[0]
+CHECK commit names state                 PASS  expected=[1] actual=[1]
+CHECK windows unchanged                  PASS  expected=[0] actual=[0]
+CHECK no dev session after               PASS  expected=[0] actual=[0]
+CHECK one build-result row               PASS  expected=[1] actual=[1]
+CHECK last row + state moves             PASS  expected=[run.build-result 2] actual=[run.build-result 2]
+=== Cleanup ===
+tmux_stopped=0
+home_removed=0
+=== end ===

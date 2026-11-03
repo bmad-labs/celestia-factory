@@ -7,6 +7,8 @@ its step and wait; a crash, a closed window or a destroyed Lab leaves no time fo
 
 from typing import Literal
 
+from celestia.shared.domain.types.session_verdict import EndReason
+
 type ShutdownCause = Literal[
     "stop",
     "epic-restart",
@@ -34,3 +36,8 @@ def shutdown_notice(cause: ShutdownCause) -> str:
     crash, a closed window or a destroyed Lab is not a key here.
     """
     return f"{CAUSES[cause]} {SAVE}"
+
+
+def notice_for(reason: EndReason) -> str | None:
+    """The line one end reason has, or None for one that leaves no line (a Lab destroy sends its own)."""
+    return CAUSES.get(reason)

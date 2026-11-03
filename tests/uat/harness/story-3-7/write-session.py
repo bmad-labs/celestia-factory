@@ -13,6 +13,10 @@ agent_id, role, display_name, pid = (
     int(os.environ["SESSION_PID"]),
 )
 path = Path(os.environ["FACTORY_HOME"]) / "registry/sessions.json"
+# A Dev Agent session carries the Story it builds, as its `SessionStart` report gives it; the read
+# hook answers nothing for a Dev session without one, so a case that runs `Stop` must pass its Story.
+# Every shared Role answers none, which is the field's default.
+story_id = sys.argv[4] if len(sys.argv) > 4 else None
 document = json.loads(path.read_text()) if path.exists() else {"sessions": []}
 # A session on another runtime SHA than the deployed one is restarted on the next tick (Story 1.17),
 # and the restart sends SIGTERM to the pid below — so the harness registers the deployed SHA.
@@ -36,6 +40,8 @@ entry = {
     "compactions": 0,
     "compactions_unplanned": 0,
 }
+if story_id is not None:
+    entry["story_id"] = story_id
 kept = [entry for entry in document["sessions"] if entry["agent_id"] != agent_id]
 document["sessions"] = [*kept, entry]
 document["updated_at"] = "2026-11-02T09:00:00Z"

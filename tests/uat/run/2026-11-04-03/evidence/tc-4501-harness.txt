@@ -1,0 +1,9 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=12520
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=8bd7b8a81a62e5368606685c15903a2e0c9892fe

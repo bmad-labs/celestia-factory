@@ -5,7 +5,10 @@ import pytest
 from celestia.shared.domain.rules.story_spec import (
     PROJECT_SPECS,
     QUICK_SPECS,
+    quick_unit,
     spec_folder,
+    spec_hint,
+    spec_paths,
     spec_pattern,
     spec_problem,
     spec_slug,
@@ -87,6 +90,39 @@ def test_should_answer_no_status_when_there_is_no_text():
     assert answer is None
 
 
+@pytest.mark.parametrize(
+    ("story_id", "unit"),
+    [("add-login.1", QUICK_UNIT), ("add-login.12", QUICK_UNIT)],
+)
+def test_should_name_the_quick_unit_when_the_story_id_holds_a_dot(story_id, unit):
+    # Arrange
+    given = story_id
+
+    # Act
+    answer = quick_unit(given)
+
+    # Assert
+    assert answer == unit
+
+
+@pytest.mark.parametrize(
+    ("story_id", "hint"),
+    [
+        ("4-5", f"{PROJECT_SPECS}/spec-4-5-*.md"),
+        ("add-login.1", f"{QUICK_SPECS}/{QUICK_UNIT}/stories/1-*.md"),
+    ],
+)
+def test_should_name_the_spec_pattern_when_a_missing_spec_is_named(story_id, hint):
+    # Arrange
+    given = story_id
+
+    # Act
+    answer = spec_hint(given)
+
+    # Assert
+    assert answer == hint
+
+
 def test_should_name_both_files_when_two_specs_carry_the_story_prefix():
     # Arrange
     matches = (ROOT / "spec-4-3-draft.md", ROOT / "spec-4-3-real.md")
@@ -108,3 +144,75 @@ def test_should_answer_no_problem_when_one_or_no_spec_carries_the_prefix(matches
 
     # Assert
     assert answer is None
+
+
+def test_should_find_the_project_spec_when_the_commit_holds_it():
+    # Arrange
+    found = ("README.md", f"{PROJECT_SPECS}/spec-4-5-build.md")
+
+    # Act
+    answer = spec_paths(found, "4-5")
+
+    # Assert
+    assert answer == (f"{PROJECT_SPECS}/spec-4-5-build.md",)
+
+
+def test_should_find_the_quick_spec_when_the_story_names_its_unit():
+    # Arrange
+    folder = f"{QUICK_SPECS}/{QUICK_UNIT}/stories"
+    found = (f"{folder}/1-add-login.md",)
+
+    # Act
+    answer = spec_paths(found, "add-login.1")
+
+    # Assert
+    assert answer == (f"{folder}/1-add-login.md",)
+
+
+def test_should_skip_another_units_spec_when_it_carries_the_same_story_number():
+    # Arrange
+    found = (f"{QUICK_SPECS}/spec-refunds/stories/1-refund-fee.md",)
+
+    # Act
+    answer = spec_paths(found, "add-login.1")
+
+    # Assert
+    assert answer == ()
+
+
+def test_should_find_one_spec_when_two_units_hold_a_story_one():
+    # Arrange
+    own = f"{QUICK_SPECS}/{QUICK_UNIT}/stories/1-add-login.md"
+    found = (own, f"{QUICK_SPECS}/spec-refunds/stories/1-refund-fee.md")
+
+    # Act
+    answer = spec_paths(found, "add-login.1")
+
+    # Assert
+    assert answer == (own,)
+
+
+def test_should_answer_both_specs_in_path_order_when_the_commit_holds_two():
+    # Arrange
+    found = (f"{PROJECT_SPECS}/spec-4-5-second.md", f"{PROJECT_SPECS}/spec-4-5-build.md")
+
+    # Act
+    answer = spec_paths(found, "4-5")
+
+    # Assert
+    assert answer == (
+        f"{PROJECT_SPECS}/spec-4-5-build.md",
+        f"{PROJECT_SPECS}/spec-4-5-second.md",
+    )
+
+
+@pytest.mark.parametrize("found", [(), ("README.md", f"{PROJECT_SPECS}/draft-4-5.md")])
+def test_should_answer_no_spec_when_the_commit_holds_none(found):
+    # Arrange
+    given = found
+
+    # Act
+    answer = spec_paths(given, "4-5")
+
+    # Assert
+    assert answer == ()

@@ -40,6 +40,20 @@ Before you change any code, write your understanding and your build plan in the 
 `## Implementation Notes`. Commit that text on its own first, so the Review Lead reads the plan next to the
 result (NFR-6). Then run `bmad-build-auto` for the build.
 
+## Open the Story PR
+
+When the build ends `in-review`, your work reaches the User as one Story PR on `staging`:
+
+1. Push your branch: `celestia push` with `branch` set to `story/<id>-<slug>`.
+2. Open the PR: `celestia pr open` with `kind: story`, the Story id, a `title` that starts with that id, a
+   plain `summary` the User reads in 30 seconds, and a `body` with two sections: `## Built` says what the
+   Story changed, `## Decided` says what you chose and why.
+3. Commit no run evidence. The runner moves `bmad-build-auto-result-*.md` and the saved patches to
+   `.factory/runs/<story-id>/` before the PR exists, and they never enter it (AD-6). A commit that
+   carries one makes the result `blocked`.
+
+A `blocked` build opens no PR: the Delivery Manager reads the result and sends the Story back to you.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

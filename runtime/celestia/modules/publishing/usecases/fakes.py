@@ -32,12 +32,16 @@ class FakeAppToken:
 class FakeGit:
     """git over an in-memory worktree. `failures[name]` lists errors the next calls of `name` raise."""
 
-    def __init__(self, repositories=(), refs=None, changes=(), trees=None, branches=None):
+    def __init__(
+        self, repositories=(), refs=None, changes=(), trees=None, branches=None, changed=(), files=None
+    ):
         self.repositories = set(repositories)
         self.refs = dict(refs or {})
         self.trees = dict(trees or {})
         self.changes = list(changes)
+        self.changed = list(changed)
         self.branches = dict(branches or {})
+        self.files = dict(files or {})
         self.conflicts = []
         self.failures = {}
         self.calls = []
@@ -116,6 +120,19 @@ class FakeGit:
 
     def status(self, worktree):
         return list(self.changes)
+
+    def changed_paths(self, path, base, head):
+        return tuple(self.changed)
+
+    def file_at(self, path, ref, file):
+        self._call("file_at", ref, file)
+        return self.files.get(f"{ref}:{file}")
+
+    def ls_tree(self, path, ref):
+        """Every path `files` gives this commit, so a tree read and a file read stay one fixture."""
+        self._call("ls_tree", ref)
+        prefix = f"{ref}:"
+        return tuple(key.removeprefix(prefix) for key in self.files if key.startswith(prefix))
 
     def restore(self, worktree, path):
         self._call("restore", path)

@@ -1,0 +1,3 @@
+bmad-build-auto-result-1.md
+intent-gap.patch
+state.jsonl

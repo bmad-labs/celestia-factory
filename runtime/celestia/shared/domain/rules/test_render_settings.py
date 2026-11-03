@@ -26,6 +26,7 @@ GOOD = {
         "PostToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook post-tool-use"}]}],
         "FileChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook file-changed"}]}],
         "StopFailure": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop-failure"}]}],
+        "Stop": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop"}]}],
         "PreCompact": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-compact"}]}],
     },
 }
@@ -36,6 +37,7 @@ EVERY_HOOK = [
     "hooks.PostToolUse must run a command that names celestia-hook post-tool-use",
     "hooks.FileChanged must run a command that names celestia-hook file-changed",
     "hooks.StopFailure must run a command that names celestia-hook stop-failure",
+    "hooks.Stop must run a command that names celestia-hook stop",
     "hooks.PreCompact must run a command that names celestia-hook pre-compact",
 ]
 
@@ -248,6 +250,17 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
                     {
                         "type": "command",
                         "command": f"{HOME}/bin/celestia-hook stop-failure",
+                        "timeout": 5,
+                    }
+                ]
+            }
+        ],
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{HOME}/bin/celestia-hook stop",
                         "timeout": 5,
                     }
                 ]

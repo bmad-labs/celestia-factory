@@ -1,6 +1,6 @@
 import pytest
 
-from celestia.shared.domain.rules.shutdown_notice import CAUSES, shutdown_notice
+from celestia.shared.domain.rules.shutdown_notice import CAUSES, notice_for, shutdown_notice
 
 CAUSE_NAMES = tuple(CAUSES)
 SAVE = "Write your Diary, Agent Memory and a Wiki Proposal, then run `celestia final-save`."
@@ -65,3 +65,27 @@ def test_should_leave_pause_out_when_the_shutdown_causes_are_listed():
 
     # Assert
     assert result == set()
+
+
+@pytest.mark.parametrize("cause", CAUSE_NAMES)
+def test_should_answer_the_line_of_a_cause_when_a_sender_asks_for_it(cause):
+    # Arrange
+    expected = CAUSES[cause]
+
+    # Act
+    result = notice_for(cause)
+
+    # Assert
+    assert result == expected
+
+
+@pytest.mark.parametrize("reason", ["lab-destroyed", "crash", "window-closed"])
+def test_should_answer_no_line_when_the_end_leaves_time_for_no_notice(reason):
+    # Arrange
+    given = reason
+
+    # Act
+    result = notice_for(given)
+
+    # Assert
+    assert result is None
