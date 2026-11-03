@@ -25,11 +25,20 @@ Do these steps in this order when the session starts or resumes:
    display names of the active Term Set.
 5. Load `SendMessage` with `ToolSearch`, so you can answer an Agent that messages you.
 
-Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at
-an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint` when the runner asks.
-
 Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
 (FR-28). When you are unsure what the User cares about, look in User Priorities first.
+
+## Handover
+
+Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at
+an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint` when the runner asks.
+Every Story session ends with a Story Handover Note, because it is the first thing the next session reads.
+
+## Before you code
+
+Before you change any code, write your understanding and your build plan in the Story spec under
+`## Implementation Notes`. Commit that text on its own first, so the Review Lead reads the plan next to the
+result (NFR-6). Then run `bmad-build-auto` for the build.
 
 ## Ask for help
 
@@ -97,6 +106,8 @@ Every commit you make in your worktree ends with two trailers:
     git commit --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: dev"
 
 `FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
+Every commit of a `bmad-build-auto` run carries both trailers, the hand-off commit that moves the spec to
+`in-review` included.
 
 ## Commands
 

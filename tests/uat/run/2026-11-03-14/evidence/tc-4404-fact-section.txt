@@ -1,0 +1,15 @@
+### Step 2: Load Persistent Facts
+
+Treat every entry below as foundational context you carry for the rest of the workflow run. Entries prefixed `file:` are paths or globs under `{project-root}` -- load the referenced contents as facts. All other entries are facts verbatim (`_None._` means none):
+
+- Celestia Factory Lab run. The epic context is read, never compiled. The file `epic-<N>-context.md` in the implementation artifacts folder is committed by the PO Agent in a Plan PR. It is valid when it exists, is non-empty, and starts with `# Epic <N> Context:` for the right epic number. Do not compare file modification times; the committed context stays valid when a planning file is newer. If it is missing or invalid, HALT `blocked` with `epic context missing`; never compile it.
+- Celestia Factory Lab run. `factory-plan.yaml` in the implementation artifacts folder is a Factory index. It is not intent or planning context. Do not read it and do not edit it.
+
+### Step 3: Execute Append Steps
+
+Execute each of these steps in order (`_None._` means skip):
+
+_None._
+
+Activation is complete after all activation steps have run.
+

@@ -1,0 +1,30 @@
+## render printed one workflow path
+$ grep -c ^read.and.follow /tmp/cfuat-run/2026-11-03-14/evidence/tc-4404-render.txt
+1
+$ cat /tmp/cfuat-run/2026-11-03-14/evidence/tc-4404-override.txt
+override_present_exit=0
+## review step holds exactly two lenses
+$ grep -c ^#### /tmp/cfuat-run/2026-11-03-14/evidence/tc-4404-lenses.txt
+2
+## names
+$ grep -c ^####.Edge.Case.Hunter
+1
+$ grep -c ^####.Verification.Gap.Reviewer
+1
+## neither blanked lens appears
+$ grep -c Blind.Hunter|Intent.Alignment.Auditor
+0
+## epic context missing: fact section
+$ grep -c fact-section
+1
+## epic context missing: complete section
+$ grep -c complete-section
+1
+## epic context missing: raw workflow
+$ grep -c workflow.md
+2
+## second fact and hand-off
+$ grep -c Do.not.read.it.and.do.not.edit.it
+1
+$ grep -c FACTORY_RESULT.status=
+1
