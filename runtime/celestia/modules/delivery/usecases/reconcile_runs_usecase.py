@@ -12,6 +12,7 @@ from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.build_result import has_result
 from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.utils.factory_error import FactoryError
 
@@ -34,6 +35,10 @@ class ReconcileRunsUseCase:
     again. A Story with a live Dev Agent session is left alone: one session per Story (AD-1). A paused
     Factory dispatches nothing: the claim path already refuses `CF410`, and a retry would otherwise start
     work the User paused.
+
+    A `building` run whose log holds a `run.build-result` is left to the Delivery Manager: every move
+    after a result is the DM's (`designs/README.md:165-167`), and `ReadBuildResultUseCase` writes that
+    result at the `Stop` hook, before this pass reads the same log.
 
     The runner has one worker thread, so no tick and no claim can interleave with this pass: a claim whose
     dispatch is still running cannot be seen here as a Story that never dispatched.
@@ -63,8 +68,11 @@ class ReconcileRunsUseCase:
             return ReconcileResponse()
         dispatched: list[str] = []
         for path in self._records.log_paths(RUN_STATES):
-            run = Run.from_records(self._records.records(path))
+            records = self._records.records(path)
+            run = Run.from_records(records)
             if run.state not in DISPATCHED_STATES or run.lab_id is None:
+                continue
+            if has_result(records):
                 continue
             if (
                 live_dev_session(

@@ -470,6 +470,43 @@ def test_should_answer_the_session_refusal_when_the_input_has_no_session_id(home
     }
 
 
+def test_should_ask_the_runner_to_read_the_build_result_when_the_dev_agent_pane_stops(home):
+    # Arrange
+    hook_input = {"session_id": SESSION, "hook_event_name": "Stop"}
+    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev"}
+
+    # Act
+    exit_code, stdout, calls = _main("stop", hook_input, home, environment)
+
+    # Assert
+    [(method, params)] = [(call["method"], call["params"]) for call in calls]
+    assert (exit_code, stdout) == (0, "")
+    assert (method, params) == ("hook.stop", {"session_id": SESSION})
+
+
+def test_should_stay_silent_and_report_nothing_when_a_shared_agents_pane_stops(home):
+    # Arrange
+    hook_input = {"session_id": SESSION, "hook_event_name": "Stop"}
+
+    # Act
+    exit_code, stdout, calls = _main("stop", hook_input, home, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout, calls) == (0, "", [])
+
+
+def test_should_stay_silent_when_the_runner_is_down_for_a_stop(home):
+    # Arrange
+    hook_input = {"session_id": SESSION, "hook_event_name": "Stop"}
+    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev"}
+
+    # Act
+    exit_code, stdout, _ = _main("stop", hook_input, home, environment, with_runner=False)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")
+
+
 def test_should_report_the_compaction_and_stay_silent_when_the_pre_compact_fires(home):
     # Arrange
     hook_input = {"session_id": SESSION, "hook_event_name": "PreCompact", "trigger": "manual"}

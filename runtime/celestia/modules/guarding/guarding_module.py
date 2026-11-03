@@ -9,6 +9,7 @@ from celestia.modules.guarding.usecases.note_checkpoint_due_usecase import NoteC
 from celestia.modules.guarding.usecases.report_message_sent_usecase import ReportMessageSentUseCase
 from celestia.modules.guarding.usecases.report_pre_compact_usecase import ReportPreCompactUseCase
 from celestia.modules.guarding.usecases.report_stop_failure_usecase import ReportStopFailureUseCase
+from celestia.modules.guarding.usecases.report_stop_usecase import ReportStopUseCase
 from celestia.modules.guarding.usecases.ring_doorbell_usecase import RingDoorbellUseCase
 from celestia.modules.guarding.usecases.watch_doorbell_usecase import WatchDoorbellUseCase
 from celestia.shared.domain.apis.doorbell_api import DoorbellApi
@@ -25,7 +26,9 @@ from celestia.utils.error_codes import ErrorCode
 # The events whose answer refuses a tool call; SessionStart ends a session.
 TOOL_EVENTS = frozenset({"pre-tool-use"})
 # The events that only report or answer: a failure of one never blocks a tool call or a session.
-REPORT_EVENTS = frozenset({"cwd-changed", "file-changed", "stop-failure", "pre-compact", "post-tool-use"})
+REPORT_EVENTS = frozenset(
+    {"cwd-changed", "file-changed", "stop", "stop-failure", "pre-compact", "post-tool-use"}
+)
 
 
 def controller(
@@ -47,6 +50,7 @@ def controller(
         ReportPreCompactUseCase(runner),
         ReportMessageSentUseCase(runner),
         NoteCheckpointDueUseCase(JsonCompactionStateRepository(home.meter)),
+        ReportStopUseCase(runner),
     )
 
 

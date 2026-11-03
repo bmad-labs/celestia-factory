@@ -189,6 +189,57 @@ def test_should_dispatch_a_building_story_when_no_dev_session_lives():
     assert answer.to_data() == {"dispatched": [STORY]}
 
 
+def test_should_dispatch_nothing_when_a_building_story_has_a_build_result():
+    # Arrange
+    runs = {
+        f"runs/{STORY}/state.jsonl": [
+            _run(STORY, "claimed"),
+            _run(STORY, "building"),
+            Record.create(
+                "runner",
+                "run.build-result",
+                "runner:build:4-3:3f9a1c2b7d4e",
+                {"story_id": STORY, "status": "in-review"},
+                datetime(2026, 11, 3, 8, 0, tzinfo=UTC),
+            ),
+        ]
+    }
+    case = _case(runs)
+
+    # Act
+    answer = case.run()
+
+    # Assert
+    assert (case.bus.commands, answer.to_data()) == ([], {"dispatched": []})
+
+
+def test_should_dispatch_a_building_story_when_a_new_claim_follows_its_build_result():
+    # Arrange
+    runs = {
+        f"runs/{STORY}/state.jsonl": [
+            _run(STORY, "claimed"),
+            _run(STORY, "building"),
+            Record.create(
+                "runner",
+                "run.build-result",
+                "runner:build:4-3:3f9a1c2b7d4e",
+                {"story_id": STORY, "status": "blocked"},
+                datetime(2026, 11, 3, 8, 0, tzinfo=UTC),
+            ),
+            _run(STORY, "claimed", lab_id="lab-2"),
+            _run(STORY, "building", lab_id="lab-2"),
+        ]
+    }
+    case = _case(runs)
+
+    # Act
+    answer = case.run()
+
+    # Assert
+    assert case.bus.commands == [DispatchStoryCommand(STORY, "lab-2")]
+    assert answer.to_data() == {"dispatched": [STORY]}
+
+
 def test_should_dispatch_nothing_when_a_building_storys_dev_session_lives():
     # Arrange
     session = make_session("lab-1-dev", Role.DEV, SESSION, 48211, story_id=STORY)

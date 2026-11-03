@@ -90,6 +90,21 @@ are not repeated on the host, and a new case is not accepted from a host run.
 | 3.7 harness (`tests/uat/harness/story-3-7/`) | YES: `start-harness.sh fresh` lays out the scratch home, the bare `origin` with `staging` and `main`, the gate clone, the stand-in `gh` and `claude`, starts the runner and warms it until the deploy and the cursor exist | YES: `socket_exit=0`, `deployed_exit=0`, `cursor_exit=0` and `main=<sha>`, then the runner log, `github-watch.json`, the PO inbox and bell, and `origin`'s `staging` | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-06/`); host dry run of TC-3.7-02 passed all three parts |
 | 1.13 (battery warning, sleep recovery) | NO: the VM cannot sleep (`sudo pmset sleepnow` answers `Unable to sleep system: error 0xe00002e2`, with `caffeinate` stopped first) and `tart suspend` cold-boots the guest; it has no battery (`pmset -g batt` reads `AC Power`, `hw.model` is `VirtualMac2,1`) | YES | BLOCKED 2026-11-03, the User runs them on a Mac that can suspend and run on battery |
 
+### Desktop observation
+
+Most cases are settled by tmux text, a `.factory/` record, a file or the CLI's printed answer, and a
+run that only reads those is a complete run. Use the guest desktop through `cua-vm` when the case
+observes something those cannot show: an iTerm2 window, tab or pane as the User sees it, a macOS
+dialog, or a drawn surface such as the status line. `AGENTS.md` §15 "When to drive the desktop" holds
+the split.
+
+- A visible screen needs `tart-box gui`. `tart-box start` is headless, and `cua-vm` then finds no
+  window; the run summary says which boot the run used.
+- A desktop step saves its screenshot into the run's `evidence/` folder and records one line of what
+  was seen and which recorded fact it matches.
+- A case that adds a desktop step says in its `**Host / environment**` line what it expects to see
+  there, so a later runner does not have to guess.
+
 ### Prerequisites
 
 - Python 3.14 with `uv`, `tmux`, and Claude Code 2.1.308 on `PATH` for the BLOCKED cases.
@@ -330,6 +345,14 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.4-04 | The installed `bmad-build-auto` renders only `Edge Case Hunter` and `Verification Gap Reviewer` | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-14/`, 13/13) | `TC-4.4-04-only-two-review-lenses-render.md` |
 | TC-4.4-05 | The spec holds the understanding and the plan under `## Implementation Notes` before the first code commit, and that commit has both trailers | Critical | BLOCKED — same real run | `TC-4.4-05-the-story-holds-the-plan-before-code.md` |
 | TC-4.4-06 | A Lab `Write` on `epic-4-context.md` is `CF202` with one `guard.alert`, its own spec allowed | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-13/`, 9/9) | `TC-4.4-06-a-lab-write-to-epic-context-is-cf202.md` |
+| TC-4.5-01 | A real `Stop` writes one `in-review` result, one DM item, and `session.ended` `story-end` | Critical | NOT RUN — written by Story 4.5's build; the verifier runs it on the VM | `TC-4.5-01-a-stop-writes-one-in-review-result.md` |
+| TC-4.5-02 | A spec that stayed `in-progress` is `blocked`, and the reason says so | High | NOT RUN — same run | `TC-4.5-02-a-missing-flip-is-blocked.md` |
+| TC-4.5-03 | A branch that changes `sprint-status.yaml` is `blocked`, naming that path | High | NOT RUN — same run | `TC-4.5-03-a-ticket-tree-file-is-blocked.md` |
+| TC-4.5-04 | A branch that adds a second spec is `blocked`, naming both files | High | NOT RUN — same run | `TC-4.5-04-a-second-spec-is-blocked.md` |
+| TC-4.5-05 | A `building` Story that already has a result is left to the DM by the loop | Critical | NOT RUN — same run | `TC-4.5-05-the-loop-leaves-a-result-to-the-dm.md` |
+| TC-4.5-06 | A `building` Story with no result and no Dev Agent session is dispatched again | Critical | NOT RUN — same run | `TC-4.5-06-a-building-story-with-no-result-is-dispatched-again.md` |
+| TC-4.5-07 | Run evidence leaves the worktree for `runs/4-5/`, and the record names it | Critical | NOT RUN — same run | `TC-4.5-07-run-evidence-leaves-the-worktree.md` |
+| TC-4.5-08 | `celestia pr open` sends one `gh pr create` titled `4-5: …` and ending with `Closes #40` | Critical | NOT RUN — same run | `TC-4.5-08-the-story-pr-names-the-story-and-links-its-issue.md` |
 
 ## 6. Test Data
 
@@ -515,3 +538,14 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   `lab-1-dev`. TC-4.4-01, -02, -03 and -05 need one real `bmad-build-auto` run on the pinned Claude Code, so
   they are BLOCKED for the User at the provider's cost; each reads the outcome from the worktree's own spec
   and git history, never from the pane alone.
+- The 4.5 cases reuse the 4.4 harness and its pane: each lays the Story's worktree out by hand as a clone of
+  the scratch origin on `story/4-5-build`, because the build's own work is the state under test, and each
+  seeds `runs/4-5/state.jsonl` with the claim (its `sha`) and the Dev boot's `building` move. The hook cases
+  write the `celestia-hook` shim the harness does not ship, then run the real `celestia-hook stop` from that
+  pane, so no Claude Code turn is spent; each waits for the record, because the hook answers within its 2 s
+  runner window and the runner may write after it. TC-4.5-01 waits for the real 180 s final-save window, so
+  its last check takes about four minutes. TC-4.5-05 and TC-4.5-06 need one loop pass (60 s) and no pane;
+  TC-4.5-06 seeds the log alone, with no claim and no worktree, because a claim dispatches at once and the
+  reconcile is what this case proves. TC-4.5-08 pushes and opens the PR from the pane, so the push is bound
+  to `lab-1-dev`, and reads the `gh` stand-in's own log: the body arrives on stdin because `pr open` passes
+  `--body-file -`, so the link line is checked there and not in `argv`.

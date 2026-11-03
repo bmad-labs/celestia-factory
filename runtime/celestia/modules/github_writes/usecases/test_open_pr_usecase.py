@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from celestia.modules.control.usecases.fakes import FakeSnapshots
 from celestia.modules.github_writes.models.requests.open_pull_request_request import (
     OpenPullRequestRequest,
 )
@@ -32,12 +33,19 @@ def _request(caller, branch="plan/epic-2", **changes):
     return OpenPullRequestRequest.from_params({**PARAMS, "branch": branch, **changes}, caller)
 
 
-def _target(tmp_path, github=None, role="po", config=None):
+def _target(tmp_path, github=None, role="po", config=None, snapshots=None):
     worktree = tmp_path / role
     refs = {"HEAD": "c9", "refs/heads/plan/epic-2": "c9", "refs/heads/blueprint/design": "c9"}
     git = FakeGit(repositories={worktree}, refs=refs)
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
-    return OpenPrUseCase(github or FakeGitHub(), sessions, git, Path(tmp_path), config or FakeConfig())
+    return OpenPrUseCase(
+        github or FakeGitHub(),
+        sessions,
+        git,
+        Path(tmp_path),
+        config or FakeConfig(),
+        snapshots or FakeSnapshots(),
+    )
 
 
 def test_should_open_a_plan_pr_on_staging_with_the_summary_first_when_the_po_asks(tmp_path):
@@ -78,7 +86,7 @@ def test_should_open_a_blueprint_pr_on_main_with_the_summary_first_when_the_po_a
     worktree = tmp_path / "po"
     git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/blueprint/scope": "c9"})
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
-    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig())
+    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), FakeSnapshots())
     summary = "The PRD is missing the refund rule."
 
     # Act
@@ -169,7 +177,7 @@ def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
     worktree = tmp_path / "lab-1" / "story-3-4"
     worktree.mkdir(parents=True)
     git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/3-4-setup": "c9"})
-    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path, FakeConfig())
+    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path, FakeConfig(), FakeSnapshots())
     params = {
         **PARAMS,
         "kind": "setup",
@@ -227,3 +235,98 @@ def test_should_say_that_no_area_is_named_when_the_config_sets_none(tmp_path):
         "**Always review**\n\nThe Blueprint names no always-review areas. You can add some in "
         "`factory.toml` (`always_review`)." in github.pulled[0].body
     )
+
+
+STORY_PARAMS = {
+    "request_id": "lab-1-dev:pr:4-5",
+    "kind": "story",
+    "branch": "story/4-5-build",
+    "title": "read the build result",
+    "summary": "The runner now reads the build from the worktree.",
+    "body": "## Built\nThe result read.",
+    "story_id": "4-5",
+}
+BOARD = {
+    "owner": "phanes",
+    "project_number": 3,
+    "items": [{"story_id": "4-5", "issue": 40, "item_id": "PVTI_lAHOAB12cd4F"}],
+}
+
+
+def _story_target(tmp_path, github=None, snapshots=None):
+    worktree = tmp_path / "lab-1" / "story-4-5"
+    worktree.mkdir(parents=True)
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/4-5-build": "c9"})
+    sessions = FakeSessions((make_session("lab-1-dev", Role.DEV, "sid", 4321, display_name="Ganyu"),))
+    return OpenPrUseCase(
+        github or FakeGitHub(),
+        sessions,
+        git,
+        tmp_path,
+        FakeConfig(login="phanes", project_number=3),
+        snapshots or FakeSnapshots({"board.json": BOARD}),
+    )
+
+
+def test_should_put_the_story_id_in_front_of_the_title_when_the_dev_agent_leaves_it_out(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _story_target(tmp_path, github)
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params(STORY_PARAMS, DEV))
+
+    # Assert
+    assert github.pulled[0].title == "4-5: read the build result"
+
+
+def test_should_keep_a_title_that_starts_with_the_story_id_when_the_dev_agent_names_it(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _story_target(tmp_path, github)
+    params = {**STORY_PARAMS, "title": "4-5: read the build result"}
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params(params, DEV))
+
+    # Assert
+    assert github.pulled[0].title == "4-5: read the build result"
+
+
+def test_should_close_the_story_issue_when_the_board_cache_names_it(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _story_target(tmp_path, github)
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params(STORY_PARAMS, DEV))
+
+    # Assert
+    body = github.pulled[0].body
+    assert body.splitlines()[-3] == "Closes #40"
+    assert body.endswith("-->")
+
+
+def test_should_open_the_pr_without_the_link_when_the_factory_has_no_board_cache(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _story_target(tmp_path, github, FakeSnapshots())
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params(STORY_PARAMS, DEV))
+
+    # Assert
+    assert "Closes #" not in github.pulled[0].body
+
+
+def test_should_open_the_pr_without_the_link_when_the_cache_names_another_board(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    other = {**BOARD, "owner": "someone-else"}
+    target = _story_target(tmp_path, github, FakeSnapshots({"board.json": other}))
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params(STORY_PARAMS, DEV))
+
+    # Assert
+    assert "Closes #" not in github.pulled[0].body

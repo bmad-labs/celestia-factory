@@ -45,3 +45,14 @@ def test_should_answer_nothing_when_a_report_hook_cannot_decide():
         (0, None, None),
         (0, None, None),
     ]
+
+
+def test_should_answer_nothing_when_the_stop_report_cannot_decide():
+    # Arrange
+    target = refused
+
+    # Act
+    decision = target("stop")
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, decision.stderr) == (0, None, None)

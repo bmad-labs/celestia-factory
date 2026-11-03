@@ -506,6 +506,24 @@ shows `tart-box: factory-lab is off` while `tart list` says `running`. Read both
 - Start narrow: `list_windows({app:"Name"})` for `pid` and `window_id`, then `get_window_state` with a
   `query`. Act with `run_steps`; confirm at a checkpoint with `verify_state`.
 
+### When to drive the desktop
+
+`cua-vm` is a tool to reach for, not a step to perform. Use it when the case observes something a
+pane capture, a record or a file cannot show:
+
+| Observe with `cua-vm` | Observe without it |
+| --- | --- |
+| An iTerm2 window, tab or pane as the User sees it: title, split layout, colour, focus | tmux window and pane lists, pane text, argv, env |
+| A macOS dialog: TCC prompt, keychain prompt, Finder, System Settings | Files, modes, keychain items read through the CLI |
+| A rendered surface: status line, a window's drawn content, a click or a keystroke path | Records, JSON, exit codes, the CLI's printed answer |
+
+- A visible screen needs `tart-box gui`; `tart-box start` boots headless and `cua-vm` then sees no
+  window. Switch with `tart-box stop` then `tart-box gui`, and say which one the run used.
+- Capture the screenshot into the run's `evidence/` folder and write one line saying what you saw and
+  which recorded fact it matches. A screenshot nobody read is not evidence.
+- When a case can be settled by tmux text, a record or a file, settle it there. Do not add a desktop
+  step that proves nothing new.
+
 ### Inside the guest
 
 | Thing | Value |

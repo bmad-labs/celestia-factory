@@ -9,9 +9,18 @@ from celestia.utils.response import Response
 def rpc_methods(
     controller: DeliveryController,
 ) -> dict[str, Callable[[Caller, dict[str, Any]], Response]]:
-    return {"agent.request": controller.agent_request, "agent.board.status": controller.agent_board_status}
+    return {
+        "agent.request": controller.agent_request,
+        "agent.board.status": controller.agent_board_status,
+        "hook.stop": controller.hook_stop,
+    }
 
 
 def timer_entries(controller: DeliveryController) -> dict[str, dict[str, Callable[[], None]]]:
-    """Entries per runner timer, each named `<module>.<timer>`."""
-    return {"loop": {"delivery.reconcile": controller.loop}}
+    """Entries per runner timer, each named `<module>.<timer>`; the result read runs before the reconcile."""
+    return {
+        "loop": {
+            "delivery.build-result": controller.build_result,
+            "delivery.reconcile": controller.loop,
+        }
+    }

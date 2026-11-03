@@ -1,7 +1,11 @@
 import pytest
 
 from celestia.shared.domain.rules.story_spec import PROJECT_SPECS, QUICK_SPECS
-from celestia.shared.files.repositories.story_spec_files import read_spec_status, spec_matches
+from celestia.shared.files.repositories.story_spec_files import (
+    read_spec_status,
+    spec_any_flow,
+    spec_matches,
+)
 
 UNIT = "epic-4"
 QUICK_UNIT = "spec-add-login"
@@ -62,6 +66,46 @@ def test_should_answer_every_spec_when_two_carry_the_prefix(tmp_path):
 
     # Assert
     assert [path.name for path in found] == ["spec-4-3-a.md", "spec-4-3-b.md"]
+
+
+def test_should_find_the_project_spec_with_no_plan_when_the_story_is_a_project_one(tmp_path):
+    # Arrange
+    folder = tmp_path / PROJECT_SPECS
+    folder.mkdir(parents=True)
+    spec = folder / "spec-4-5-build.md"
+    spec.write_text("x\n")
+
+    # Act
+    found = spec_any_flow(tmp_path, "4-5")
+
+    # Assert
+    assert found == (spec,)
+
+
+def test_should_find_the_quick_spec_with_no_plan_when_the_story_names_its_unit(tmp_path):
+    # Arrange
+    folder = tmp_path / QUICK_SPECS / QUICK_UNIT / "stories"
+    folder.mkdir(parents=True)
+    spec = folder / "1-add-login.md"
+    spec.write_text("x\n")
+
+    # Act
+    found = spec_any_flow(tmp_path, "add-login.1")
+
+    # Assert
+    assert found == (spec,)
+
+
+def test_should_answer_no_spec_when_neither_flow_holds_one(tmp_path):
+    # Arrange
+    folder = tmp_path / PROJECT_SPECS
+    folder.mkdir(parents=True)
+
+    # Act
+    found = spec_any_flow(tmp_path, "4-5")
+
+    # Assert
+    assert found == ()
 
 
 def test_should_read_the_status_when_the_spec_holds_a_frontmatter(tmp_path):

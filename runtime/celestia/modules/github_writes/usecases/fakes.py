@@ -87,13 +87,20 @@ class FakeSessions:
 
 
 class FakeConfig:
-    """The two settings a GitHub write reads: the User's login, and the `always_review` globs."""
+    """The settings a GitHub write reads: the User's login, the `always_review` globs and the board."""
 
-    def __init__(self, login: str = "phanes", always_review: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self, login: str = "phanes", always_review: tuple[str, ...] = (), project_number: int = 3
+    ) -> None:
         self.login = login
         self.always_review = always_review
+        self.project_number = project_number
 
     def load(self):
         return SimpleNamespace(
-            factory=SimpleNamespace(user_github_login=self.login, always_review=self.always_review)
+            factory=SimpleNamespace(
+                user_github_login=self.login,
+                always_review=self.always_review,
+                board_project_number=self.project_number,
+            )
         )

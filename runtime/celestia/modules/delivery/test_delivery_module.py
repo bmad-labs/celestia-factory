@@ -2,6 +2,7 @@ from celestia.modules.delivery import delivery_module
 from celestia.modules.delivery.delivery_controller import DeliveryController
 from celestia.modules.delivery.models.presenters.request_presenter import RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
+from celestia.modules.delivery.models.responses.build_result_response import BuildResultResponse
 from celestia.modules.delivery.models.responses.reconcile_response import ReconcileResponse
 
 
@@ -15,24 +16,41 @@ class StubReconcile:
         return ReconcileResponse()
 
 
-def test_should_hold_the_request_and_board_commands_when_the_module_is_read():
+class StubBuildResult:
+    def execute(self, session_id: str) -> BuildResultResponse:
+        return BuildResultResponse()
+
+    def execute_loop(self) -> BuildResultResponse:
+        return BuildResultResponse()
+
+
+def _controller() -> DeliveryController:
+    return DeliveryController(StubRequest(), StubReconcile(), StubBuildResult())
+
+
+def test_should_hold_the_request_board_and_stop_commands_when_the_module_is_read():
     # Arrange
     target = delivery_module
 
     # Act
-    methods = target.rpc_methods(DeliveryController(StubRequest(), StubReconcile()))
+    methods = target.rpc_methods(_controller())
 
     # Assert
-    assert sorted(methods) == ["agent.board.status", "agent.request"]
+    assert sorted(methods) == ["agent.board.status", "agent.request", "hook.stop"]
 
 
-def test_should_hold_the_reconcile_on_the_loop_when_the_module_is_read():
+def test_should_hold_the_result_read_before_the_reconcile_on_the_loop_when_the_module_is_read():
     # Arrange
     target = delivery_module
-    controller = DeliveryController(StubRequest(), StubReconcile())
+    controller = _controller()
 
     # Act
     entries = target.timer_entries(controller)
 
     # Assert
-    assert entries == {"loop": {"delivery.reconcile": controller.loop}}
+    assert entries == {
+        "loop": {
+            "delivery.build-result": controller.build_result,
+            "delivery.reconcile": controller.loop,
+        }
+    }
