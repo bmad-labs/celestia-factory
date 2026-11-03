@@ -219,6 +219,22 @@ def test_should_keep_the_notice_time_and_the_save_when_the_join_finds_a_notice_s
     assert stops.shutdown.session("lab-1-validator") == waiting
 
 
+def test_should_name_the_story_end_in_the_notice_when_the_story_run_ends():
+    # Arrange
+    records = FakeRecords()
+    target = _target(records=records)
+
+    # Act
+    target.execute("lab-1-validator", "story-end")
+
+    # Assert
+    [(_, item)] = records.appended
+    assert item.fields["summary"] == (
+        "The Story run is ending. Write your Diary, Agent Memory and a Wiki Proposal, then run "
+        "`celestia final-save`."
+    )
+
+
 def test_should_save_the_step_when_the_wake_raises_an_os_error(caplog):
     # Arrange
     stops, bus = FakeStops(), FakeBus()

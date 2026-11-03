@@ -50,6 +50,7 @@ from celestia.modules.delivery.delivery_controller import DeliveryController
 from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
+from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.github_writes import github_writes_module
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
@@ -536,7 +537,7 @@ def build_runner(
     )
     github_writes = GithubWritesController(
         PushOwnBranchUseCase(outside.git, app_token, home.work),
-        OpenPrUseCase(github, sessions.registry, outside.git, home.work, config_repository),
+        OpenPrUseCase(github, sessions.registry, outside.git, home.work, config_repository, snapshots),
         PostCommentUseCase(github, sessions.registry),
         OpenIssueUseCase(github, sessions.registry, config_repository),
     )
@@ -570,6 +571,15 @@ def build_runner(
             health,
         ),
         ReconcileRunsUseCase(records, sessions.registry, sessions.locks, outside.process, snapshots, bus),
+        ReadBuildResultUseCase(
+            records,
+            sessions.registry,
+            outside.git,
+            sessions.locks,
+            outside.process,
+            bus,
+            home,
+        ),
     )
     for timer, named in delivery_module.timer_entries(delivery).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]

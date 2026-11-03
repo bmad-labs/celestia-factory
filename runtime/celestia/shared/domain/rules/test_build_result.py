@@ -1,0 +1,197 @@
+"""Story 4.5: five facts decide `in-review` or `blocked` (AD-6 `:236-239`, `epics.md:1316-1319`).
+
+One row per case, so a new case cannot pass by borrowing another row's answer.
+"""
+
+from datetime import UTC, datetime
+
+import pytest
+
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.rules.build_result import (
+    BLOCKED,
+    IN_REVIEW,
+    BuildOutcome,
+    baseline_revision,
+    build_outcome,
+    has_result,
+)
+
+STORY = "4-5"
+BASELINE = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
+HEAD = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+LATER = "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
+NOW = datetime(2026, 11, 3, 8, 0, tzinfo=UTC)
+SPECS = (".ai-aftifacts/implementation-artifacts/spec-4-5-build.md",)
+CHANGED = (".ai-aftifacts/implementation-artifacts/spec-4-5-build.md", "runtime/celestia/app.py")
+
+
+def _move(to, sha=None):
+    fields = {"story_id": STORY, "from": None, "to": to}
+    if sha is not None:
+        fields["sha"] = sha
+    return Record.create("delivery-manager", "run.state-changed", f"seed:{to}:{sha}", fields, NOW)
+
+
+def _result(status="in-review", request_id="runner:build:4-5:3f9a1c2b7d4e"):
+    return Record.create("runner", "run.build-result", request_id, {"status": status}, NOW)
+
+
+@pytest.mark.parametrize(
+    ("facts", "expected"),
+    [
+        (
+            {"spec_status": "in-review", "head": HEAD, "baseline": BASELINE, "changed": CHANGED},
+            BuildOutcome(IN_REVIEW),
+        ),
+        (
+            {"spec_status": "in-review", "head": BASELINE, "baseline": BASELINE, "changed": CHANGED},
+            BuildOutcome(BLOCKED, "no commit since the claim: HEAD never moved"),
+        ),
+        (
+            {"spec_status": "in-progress", "head": HEAD, "baseline": BASELINE, "changed": CHANGED},
+            BuildOutcome(BLOCKED, "status stayed in-progress: no flip to in-review"),
+        ),
+        (
+            {"spec_status": None, "head": HEAD, "baseline": BASELINE, "changed": CHANGED},
+            BuildOutcome(BLOCKED, "status stayed unreadable: no flip to in-review"),
+        ),
+        (
+            {
+                "spec_status": "in-review",
+                "head": HEAD,
+                "baseline": BASELINE,
+                "changed": CHANGED,
+                "spec_paths": (
+                    ".ai-aftifacts/implementation-artifacts/spec-4-5-build.md",
+                    ".ai-aftifacts/implementation-artifacts/spec-4-5-second.md",
+                ),
+            },
+            BuildOutcome(
+                BLOCKED,
+                "Story 4-5 has more than one spec file, "
+                ".ai-aftifacts/implementation-artifacts/spec-4-5-build.md, "
+                ".ai-aftifacts/implementation-artifacts/spec-4-5-second.md; keep one",
+            ),
+        ),
+        (
+            {
+                "spec_status": "in-review",
+                "head": HEAD,
+                "baseline": BASELINE,
+                "changed": (".ai-aftifacts/implementation-artifacts/sprint-status.yaml",),
+            },
+            BuildOutcome(
+                BLOCKED,
+                "the branch changes the Ticket Tree file "
+                ".ai-aftifacts/implementation-artifacts/sprint-status.yaml; "
+                "a Story PR carries only its own spec",
+            ),
+        ),
+        (
+            {
+                "spec_status": "in-review",
+                "head": HEAD,
+                "baseline": BASELINE,
+                "changed": (".ai-aftifacts/implementation-artifacts/epic-4-context.md",),
+            },
+            BuildOutcome(
+                BLOCKED,
+                "the branch changes the Ticket Tree file "
+                ".ai-aftifacts/implementation-artifacts/epic-4-context.md; "
+                "a Story PR carries only its own spec",
+            ),
+        ),
+        (
+            {
+                "spec_status": "in-review",
+                "head": HEAD,
+                "baseline": BASELINE,
+                "changed": (".ai-aftifacts/implementation-artifacts/factory-plan.yaml",),
+            },
+            BuildOutcome(
+                BLOCKED,
+                "the branch changes the Ticket Tree file "
+                ".ai-aftifacts/implementation-artifacts/factory-plan.yaml; "
+                "a Story PR carries only its own spec",
+            ),
+        ),
+        (
+            {
+                "spec_status": "in-review",
+                "head": HEAD,
+                "baseline": BASELINE,
+                "changed": (".ai-aftifacts/planning-artifacts/epics.md",),
+            },
+            BuildOutcome(
+                BLOCKED,
+                "the branch changes the Ticket Tree file "
+                ".ai-aftifacts/planning-artifacts/epics.md; "
+                "a Story PR carries only its own spec",
+            ),
+        ),
+    ],
+)
+def test_should_answer_the_row_outcome_when_the_five_facts_are_read(facts, expected):
+    # Arrange
+    given = {"spec_paths": SPECS} | facts
+
+    # Act
+    outcome = build_outcome(story_id=STORY, **given)
+
+    # Assert
+    assert outcome == expected
+
+
+def test_should_read_the_claim_sha_when_a_later_move_names_its_own():
+    # Arrange
+    records = [_move("claimed", BASELINE), _move("building"), _move("validating", LATER)]
+
+    # Act
+    answer = baseline_revision(records)
+
+    # Assert
+    assert answer == BASELINE
+
+
+def test_should_answer_no_baseline_when_no_move_claimed_the_story():
+    # Arrange
+    records = [_move("building")]
+
+    # Act
+    answer = baseline_revision(records)
+
+    # Assert
+    assert answer is None
+
+
+def test_should_answer_the_next_claim_when_a_story_is_claimed_twice():
+    # Arrange
+    records = [_move("claimed", BASELINE), _move("building"), _move("claimed", LATER)]
+
+    # Act
+    answer = baseline_revision(records)
+
+    # Assert
+    assert answer == LATER
+
+
+@pytest.mark.parametrize(
+    ("records", "expected"),
+    [
+        ([_move("claimed", BASELINE), _result()], True),
+        ([_move("claimed", BASELINE), _move("building"), _result()], True),
+        ([_move("claimed", BASELINE), _move("building")], False),
+        ([_move("claimed", BASELINE), _result(), _move("building"), _move("claimed", LATER)], False),
+        ([_result()], False),
+    ],
+)
+def test_should_answer_whether_this_attempt_has_a_result_when_the_log_is_read(records, expected):
+    # Arrange
+    given = records
+
+    # Act
+    answer = has_result(given)
+
+    # Assert
+    assert answer is expected

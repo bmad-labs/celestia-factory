@@ -1,10 +1,17 @@
+import pytest
+
 from celestia.modules.delivery.delivery_controller import DeliveryController
 from celestia.modules.delivery.models.presenters.request_presenter import RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
+from celestia.modules.delivery.models.responses.build_result_response import BuildResultResponse
+from celestia.modules.delivery.models.responses.reconcile_response import ReconcileResponse
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+HARNESS = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 PARAMS = {
     "request_id": "delivery-manager:request:merge:51:3f9a",
     "action": "merge",
@@ -13,6 +20,7 @@ PARAMS = {
     "work_unit": "epic-3",
 }
 RECORD = "0199a6f0-0400-7000-8000-000000000400"
+STOP = {"session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"}
 
 
 class StubReconcile:
@@ -23,6 +31,23 @@ class StubReconcile:
 
     def execute(self):
         self.calls += 1
+        return ReconcileResponse()
+
+
+class StubBuildResult:
+    """The result read as the controller sees it: the hook's session ids, and the loop's calls."""
+
+    def __init__(self) -> None:
+        self.sessions: list[str] = []
+        self.loops = 0
+
+    def execute(self, session_id: str) -> BuildResultResponse:
+        self.sessions.append(session_id)
+        return BuildResultResponse()
+
+    def execute_loop(self) -> BuildResultResponse:
+        self.loops += 1
+        return BuildResultResponse()
 
 
 class StubRequest:
@@ -37,10 +62,18 @@ class StubRequest:
         return self.presenter
 
 
+def _target(request=None, reconcile=None, build_result=None) -> DeliveryController:
+    return DeliveryController(
+        request or StubRequest(),
+        reconcile or StubReconcile(),
+        build_result or StubBuildResult(),
+    )
+
+
 def test_should_answer_the_request_record_and_the_outcome_when_the_method_runs():
     # Arrange
     use_case = StubRequest()
-    target = DeliveryController(use_case, StubReconcile())
+    target = _target(use_case)
 
     # Act
     response = target.agent_request(DM, PARAMS)
@@ -58,7 +91,7 @@ def test_should_answer_the_request_record_and_the_outcome_when_the_method_runs()
 def test_should_answer_the_refusal_code_when_the_runner_refused_the_action():
     # Arrange
     use_case = StubRequest(RequestPresenter(RECORD, "accepted", code="CF401"))
-    target = DeliveryController(use_case, StubReconcile())
+    target = _target(use_case)
 
     # Act
     response = target.agent_request(DM, PARAMS)
@@ -85,7 +118,7 @@ def test_should_answer_the_request_record_when_the_dm_sets_a_story_column():
     use_case = StubRequest(
         RequestPresenter(RECORD, "accepted", outcome="Story 1-2 is In review on the board")
     )
-    target = DeliveryController(use_case, StubReconcile())
+    target = _target(use_case)
 
     # Act
     response = target.agent_board_status(DM, BOARD_PARAMS)
@@ -110,10 +143,50 @@ def test_should_answer_the_request_record_when_the_dm_sets_a_story_column():
 def test_should_run_the_reconcile_when_the_loop_entry_fires():
     # Arrange
     reconcile = StubReconcile()
-    target = DeliveryController(StubRequest(), reconcile)
+    target = _target(reconcile=reconcile)
 
     # Act
     target.loop()
 
     # Assert
     assert reconcile.calls == 1
+
+
+def test_should_answer_an_empty_object_when_the_stop_hook_names_the_session():
+    # Arrange
+    build_result = StubBuildResult()
+    target = _target(build_result=build_result)
+
+    # Act
+    response = target.hook_stop(HARNESS, STOP)
+
+    # Assert
+    assert response.to_dict() == {"status": "ok", "code": "CF000", "message": "Done", "data": {}}
+    assert build_result.sessions == [STOP["session_id"]]
+
+
+def test_should_refuse_cf101_before_the_read_when_the_stop_names_no_session():
+    # Arrange
+    build_result = StubBuildResult()
+    target = _target(build_result=build_result)
+
+    # Act
+    act = lambda: target.hook_stop(HARNESS, {})
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert build_result.sessions == []
+
+
+def test_should_run_the_build_result_pass_when_its_loop_entry_fires():
+    # Arrange
+    build_result = StubBuildResult()
+    target = _target(build_result=build_result)
+
+    # Act
+    target.build_result()
+
+    # Assert
+    assert build_result.loops == 1
