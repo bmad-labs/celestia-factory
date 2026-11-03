@@ -1,0 +1,25 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=7168
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=7b26c3273e4504b3122656aa9224fb68416d2a59
+registered delivery-manager delivery-manager Domain Keeper 7109
+7b26c3273e4504b3122656aa9224fb68416d2a59
+CHECK 1 PASS: #1 grep -c 'socket_exit=0' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4201-harness.txt"
+CHECK 2 PASS: #2 grep -c 'deployed_exit=0' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4201-harness.txt"
+CHECK 3 PASS: #3 grep -c 'registered delivery-manager delivery-manager Domain Keeper' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4201-session.txt"
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a10a-4e9d-72f3-af62-dde2ac29faa8", "from": null, "to": "claimed"}}
+records 1
+run.state-changed delivery-manager None claimed lab-1 True 0 0
+CHECK 4 PASS: #4 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["code"], d["data"]["from"], d["data"]["to"])' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4201-claim.json"
+CHECK 5 PASS: #5 grep -c '^records 1$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4201-fields.txt"
+CHECK 6 PASS: #6 grep -c '^run.state-changed delivery-manager' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4201-fields.txt"
+CHECK 7 PASS: #7 grep -c '^run.state-changed delivery-manager None claimed lab-1 True 0 0$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4201-fields.txt"
+CHECK 8 PASS: #8 python3 -c 'import json,sys; a=json.load(open(sys.argv[1]))["data"]["record_id"]; r=json.loads(open(sys.argv[2]).readline()); print(a==r["id"], r["request_id"])' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4201-claim.json" "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4201-state.jsonl"
+tmux_stopped=0
+home_removed=0
+SUMMARY checks=8 fails=0

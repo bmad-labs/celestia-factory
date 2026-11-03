@@ -30,11 +30,22 @@ class JsonSnapshotRepository:
         self._now = now
 
     def read(self, name: str) -> dict[str, Any] | None:
+        """The current document, or None when it was never written; a body that is not an object raises.
+
+        A file that exists with `null`, `[]` or a number in it is a fault, not an absent snapshot: `None`
+        stays the one answer for "never written", so a reader can tell the two apart.
+        """
         try:
             text = (self._factory_root / relative_path(name, SNAPSHOT_SUFFIX)).read_text(encoding="utf-8")
         except FileNotFoundError:
             return None
-        return json.loads(text)
+        document = json.loads(text)
+        if not isinstance(document, dict):
+            # The body comes from a file, not from a caller, so a bad body is a bad value (TRY004).
+            raise ValueError(  # noqa: TRY004
+                f"{name} holds no JSON object ({type(document).__name__})"
+            )
+        return document
 
     def replace(self, name: str, document: Mapping[str, Any]) -> None:
         relative = relative_path(name, SNAPSHOT_SUFFIX)

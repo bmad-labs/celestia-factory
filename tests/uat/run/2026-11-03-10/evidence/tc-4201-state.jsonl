@@ -1,0 +1,1 @@
+{"id":"01a1a10a-4e9d-72f3-af62-dde2ac29faa8","time":"2026-11-03T10:52:49.693Z","agent":"delivery-manager","kind":"run.state-changed","request_id":"delivery-manager:run:4-2:claimed:1","story_id":"4-2","from":null,"to":"claimed","lab_loop":0,"review_cycle":0,"lab_id":"lab-1","sha":"7b26c3273e4504b3122656aa9224fb68416d2a59","reason":"Next ready Story in the global order"}

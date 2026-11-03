@@ -1,0 +1,32 @@
+{
+  "project": {
+    "id": "PVT_board3",
+    "number": 3,
+    "title": "the product board"
+  },
+  "fields": [
+    {
+      "id": "PVTF_status",
+      "name": "Status",
+      "type": "SINGLE_SELECT",
+      "options": [
+        {
+          "id": "PVTSS_todo",
+          "name": "Todo"
+        },
+        {
+          "id": "PVTSS_done",
+          "name": "Done"
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "ITEM_1",
+      "url": "https://github.com/acme/uat37/issues/60",
+      "fields": {}
+    }
+  ],
+  "app_can_write": true
+}

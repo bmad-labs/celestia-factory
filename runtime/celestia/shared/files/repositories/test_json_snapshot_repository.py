@@ -105,6 +105,33 @@ def test_should_return_none_when_the_snapshot_was_never_written(tmp_path):
     assert document is None
 
 
+@pytest.mark.parametrize(("body", "shape"), [("null", "NoneType"), ("[]", "list"), ("5", "int")])
+def test_should_refuse_a_snapshot_that_exists_without_a_json_object(tmp_path, body, shape):
+    # Arrange
+    (tmp_path / "control.json").write_text(body, encoding="utf-8")
+    target = _repository(tmp_path)
+
+    # Act
+    act = lambda: target.read("control.json")
+
+    # Assert
+    with pytest.raises(ValueError) as refused:
+        act()
+    assert (shape in str(refused.value), "control.json" in str(refused.value)) == (True, True)
+
+
+def test_should_answer_the_document_when_it_exists_and_holds_an_object(tmp_path):
+    # Arrange
+    (tmp_path / "control.json").write_text(json.dumps(OLD_CONTROL), encoding="utf-8")
+    target = _repository(tmp_path)
+
+    # Act
+    document = target.read("control.json")
+
+    # Assert
+    assert document == OLD_CONTROL
+
+
 @pytest.mark.parametrize("name", ["../control.json", "control.jsonl", "archive/control/x.json"])
 def test_should_refuse_with_cf101_when_the_name_leaves_the_snapshot_files(tmp_path, name):
     # Arrange

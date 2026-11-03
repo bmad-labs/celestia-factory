@@ -1,0 +1,10 @@
+from collections.abc import Callable
+from typing import Any
+
+from celestia.modules.story.story_controller import StoryController
+from celestia.shared.domain.types.caller import Caller
+from celestia.utils.response import Response
+
+
+def rpc_methods(controller: StoryController) -> dict[str, Callable[[Caller, dict[str, Any]], Response]]:
+    return {"agent.run.set": controller.run_set}

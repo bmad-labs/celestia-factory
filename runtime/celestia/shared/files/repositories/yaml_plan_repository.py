@@ -1,3 +1,4 @@
+import re
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -16,6 +17,11 @@ PLAN_PATH = ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"
 PLAN_SCHEMA = "06-data-modeling/factory-plan.schema.json"
 QUICK_SPECS = ".ai-aftifacts/specs"
 PROJECT_SPECS = ".ai-aftifacts/implementation-artifacts"
+FRONTMATTER = "---"
+# BMAD 6.12.4 writes one `status:` line in a story spec's frontmatter, with the value in single quotes
+# (`status: 'done'`); an unquoted or double-quoted value is the same YAML string, and a trailing `#`
+# comment is not part of it.
+STATUS_LINE = re.compile(r"""^status:\s*(['"]?)([A-Za-z0-9._-]+)\1\s*(?:#.*)?$""")
 
 
 class YamlPlanRepository:
@@ -49,7 +55,12 @@ class YamlPlanRepository:
     def _stories(self) -> list[Story]:
         work_units, stories = self._read()
         flows = {unit.id: unit.flow for unit in work_units}
-        return [replace(story, spec_file=self._spec_file(story, flows[story.unit])) for story in stories]
+        return [self._with_spec(story, flows[story.unit]) for story in stories]
+
+    def _with_spec(self, story: Story, flow: str) -> Story:
+        """The Story with the spec BMAD wrote for it, and the status that spec's frontmatter names."""
+        spec = self._spec_file(story, flow)
+        return replace(story, spec_file=spec, status=_status(spec))
 
     def _read(self) -> tuple[list[WorkUnit], list[Story]]:
         path = self._staging / PLAN_PATH
@@ -123,6 +134,32 @@ def _text(path: Path) -> str:
         raise FactoryError(
             ErrorCode.PLAN_INVALID, f"{PLAN_PATH}: the plan could not be read ({error})"
         ) from None
+
+
+def _status(spec: Path | None) -> str | None:
+    """The `status:` line of the spec's frontmatter; None before BMAD writes the spec or the line."""
+    if spec is None:
+        return None
+    try:
+        text = spec.read_text(encoding="utf-8")
+    except OSError, UnicodeDecodeError:
+        return None
+    for line in _frontmatter(text):
+        found = STATUS_LINE.match(line)
+        if found is not None:
+            return found.group(2)
+    return None
+
+
+def _frontmatter(text: str) -> list[str]:
+    """The lines between the leading `---` pair; none when the file opens with anything else."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != FRONTMATTER:
+        return []
+    for index, line in enumerate(lines[1:], start=1):
+        if line.strip() == FRONTMATTER:
+            return lines[1:index]
+    return []
 
 
 def _work_unit(entry: Mapping[str, Any]) -> WorkUnit:

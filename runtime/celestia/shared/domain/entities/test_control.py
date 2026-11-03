@@ -22,12 +22,9 @@ def test_should_read_a_running_factory_with_no_hold_when_there_is_no_document():
         ({"paused": False, "holds": [], "updated_at": "2026-11-02T09:00:00Z"}, False, False),
         ({"paused": True, "holds": [], "updated_at": "2026-11-02T09:00:00Z"}, True, False),
         ({"paused": True, "holds": ["review-lead"], "updated_at": "2026-11-02T09:00:00Z"}, True, True),
-        ({"paused": "true", "holds": ["review-lead", 7]}, False, True),
-        ([], False, False),
-        ("paused", False, False),
-        (5, False, False),
+        ({"paused": False, "holds": ["review-lead", 7]}, False, True),
     ],
-    ids=["running", "paused", "held", "wrong-types", "list", "text", "number"],
+    ids=["running", "paused", "held", "hold-entries"],
 )
 def test_should_read_the_switches_when_the_document_is_loaded(document, paused, held):
     # Arrange
@@ -38,6 +35,24 @@ def test_should_read_the_switches_when_the_document_is_loaded(document, paused, 
 
     # Assert
     assert (result.paused, result.is_held("review-lead")) == (paused, held)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [[], "paused", 5, {"paused": "true", "holds": ["review-lead"]}, {"holds": []}],
+    ids=["list", "text", "number", "text-paused", "no-paused"],
+)
+def test_should_refuse_the_document_when_it_is_not_a_control_document(document):
+    # Arrange
+    target = ControlState
+
+    # Act
+    act = lambda: target.from_document(document)
+
+    # Assert
+    with pytest.raises(ValueError) as refused:
+        act()
+    assert "control.json" in str(refused.value)
 
 
 def test_should_write_the_pause_time_and_reason_when_the_factory_is_paused():

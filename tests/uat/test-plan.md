@@ -312,6 +312,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.1-04 | `lab-destroy` while a Story holds the Lab answers CF405 and keeps the Validator | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-08`) | `TC-4.1-04-destroy-is-cf405-while-a-story-holds-the-lab.md` |
 | TC-4.1-05 | `lab-destroy` stops the Validator as `lab-destroyed` and keeps the Lab folder | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-08`) | `TC-4.1-05-destroy-stops-the-validator-and-keeps-the-folder.md` |
 | TC-4.1-06 | The Lab `general` Channel holds the three members, and the Validator folder is a worktree | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-08`) | `TC-4.1-06-the-lab-channel-and-validator-worktree.md` |
+| TC-4.2-01 | A claim answers `claimed` and writes one `run.state-changed` with the Lab and the staging SHA | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-10`) | `TC-4.2-01-a-claim-writes-one-claimed-record.md` |
+| TC-4.2-02 | A Story the plan lacks answers CF411 and writes nothing | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-10`) | `TC-4.2-02-a-story-outside-the-plan-is-cf411.md` |
+| TC-4.2-03 | Each readiness check answers CF413 and names the check | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-10`) | `TC-4.2-03-each-readiness-check-is-cf413.md` |
+| TC-4.2-04 | A paused Factory answers CF410, and resume lets the claim through | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-10`) | `TC-4.2-04-pause-refuses-a-claim-and-resume-allows-it.md` |
+| TC-4.2-05 | A day at 90 % answers CF408, and a plan window at 90 % answers CF409 | High | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-10`) | `TC-4.2-05-budget-and-plan-window-at-90-percent.md` |
+| TC-4.2-06 | A Dev Agent is CF303, `merged` → `claimed` is CF302, and the board column moves | Critical | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-10`) | `TC-4.2-06-cf303-cf302-and-the-board-column.md` |
 
 ## 6. Test Data
 

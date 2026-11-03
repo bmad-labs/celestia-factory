@@ -9,7 +9,7 @@ class StubRequest:
         return RequestPresenter("id-1", "accepted", outcome="merged")
 
 
-def test_should_hold_the_one_request_command_when_the_module_is_read():
+def test_should_hold_the_request_and_board_commands_when_the_module_is_read():
     # Arrange
     target = delivery_module
 
@@ -17,4 +17,4 @@ def test_should_hold_the_one_request_command_when_the_module_is_read():
     methods = target.rpc_methods(DeliveryController(StubRequest()))
 
     # Assert
-    assert sorted(methods) == ["agent.request"]
+    assert sorted(methods) == ["agent.board.status", "agent.request"]
