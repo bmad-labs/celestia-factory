@@ -1,0 +1,34 @@
+deployed runtime sha: 8eda3c9c8e02b400a87e7a0304b2f5942f682408
+deployed tree control usecases:
+  __init__.py
+  __pycache__
+  control_file.py
+  deploy_runtime_usecase.py
+  fakes.py
+  get_status_usecase.py
+  notices.py
+  pause_factory_usecase.py
+  prepare_claude_code_usecase.py
+  resume_factory_usecase.py
+  set_hold_usecase.py
+  start_factory_usecase.py
+  stop_factory_usecase.py
+  watch_power_usecase.py
+grep load_app_environment in the deployed tree:
+  (none)
+origin/main runtime control usecases:
+  __init__.py
+  control_file.py
+  deploy_runtime_usecase.py
+  fakes.py
+  get_status_usecase.py
+  notices.py
+  pause_factory_usecase.py
+  prepare_claude_code_usecase.py
+  resume_factory_usecase.py
+  set_hold_usecase.py
+  start_factory_usecase.py
+  stop_factory_usecase.py
+  watch_power_usecase.py
+start_factory_usecase mentions app env:
+0

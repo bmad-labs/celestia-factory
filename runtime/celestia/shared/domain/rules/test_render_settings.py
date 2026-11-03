@@ -9,6 +9,7 @@ from celestia.shared.domain.rules.render_settings import (
     holdout_deny_rules,
     permission_mode,
     render_settings,
+    secrets_deny_rule,
 )
 
 HOME = Path('/Users/u/.celestia/a"b')
@@ -194,19 +195,20 @@ def test_should_name_the_two_worktree_depths_when_the_holdout_rules_are_rendered
 
 
 @pytest.mark.parametrize("role", (*SHARED_ROLES, Role.DEV))
-def test_should_carry_both_holdout_deny_rules_when_a_non_validator_template_is_rendered(role):
+def test_should_carry_the_holdout_and_secrets_deny_rules_when_a_non_validator_template_is_rendered(role):
     # Arrange
     template = (TEMPLATES / f"{role}.json").read_text()
+    required = (*holdout_deny_rules(HOME), secrets_deny_rule(HOME))
 
     # Act
     result = render_settings(template, HOME, "n-1", str(role), str(role))
 
     # Assert
-    assert result["permissions"]["deny"] == list(holdout_deny_rules(HOME))
-    assert broken_pins(result, "n-1", holdout_deny_rules(HOME)) == []
+    assert result["permissions"]["deny"] == list(required)
+    assert broken_pins(result, "n-1", required) == []
 
 
-def test_should_carry_no_holdout_deny_rule_when_the_validator_template_is_rendered():
+def test_should_carry_no_holdout_or_secrets_deny_rule_when_the_validator_template_is_rendered():
     # Arrange
     template = (TEMPLATES / "validator.json").read_text()
 
@@ -215,6 +217,17 @@ def test_should_carry_no_holdout_deny_rule_when_the_validator_template_is_render
 
     # Assert
     assert "deny" not in result["permissions"]
+
+
+def test_should_name_the_secrets_folder_when_the_secrets_deny_rule_is_rendered():
+    # Arrange
+    home = HOME
+
+    # Act
+    rule = secrets_deny_rule(home)
+
+    # Assert
+    assert rule == f"Read(/{HOME}/secrets/**)"
 
 
 @pytest.mark.parametrize(

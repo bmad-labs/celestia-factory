@@ -1,0 +1,4 @@
+PORT_BASE=4100
+DB=lab-1
+PROJECT=lab-1
+SECRET=s3cr3t value

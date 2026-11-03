@@ -8,6 +8,9 @@ from celestia.modules.control.models.requests.prepare_claude_code_request import
 )
 from celestia.modules.control.models.requests.start_factory_request import StartFactoryRequest
 from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
+from celestia.modules.control.usecases.load_app_environment_usecase import (
+    LoadAppEnvironmentUseCase,
+)
 from celestia.modules.control.usecases.prepare_claude_code_usecase import PrepareClaudeCodeUseCase
 from celestia.modules.delivery.commands.grade_readiness_command import GradeReadinessCommand
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
@@ -68,6 +71,7 @@ class StartFactoryUseCase:
         claude_config: ClaudeConfigRepository,
         deploy_runtime: DeployRuntimeUseCase,
         prepare_claude_code: PrepareClaudeCodeUseCase,
+        load_app_env: LoadAppEnvironmentUseCase,
         power: PowerApi,
         stop: StopRepository,
     ) -> None:
@@ -87,6 +91,7 @@ class StartFactoryUseCase:
         self._claude_config = claude_config
         self._deploy_runtime = deploy_runtime
         self._prepare_claude_code = prepare_claude_code
+        self._load_app_env = load_app_env
         self._power = power
         self._stop = stop
 
@@ -114,6 +119,9 @@ class StartFactoryUseCase:
         self._prepare_work_clone()
         # The Agents read `staging`, so the Blueprint must be there, not only in the User's checkout.
         self._check_pushed_blueprint(request)
+        # The app's secrets are written before any session exists: a missing key refuses the start once,
+        # instead of failing every validation of every Story (AD-22, D5).
+        self._load_app_env.execute()
         # A new run of the Factory is not the one an earlier `celestia stop` reported as stopped; a
         # `session` record still in flight is the tick's to finish and delete.
         if record is not None and not record.stopping:

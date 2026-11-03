@@ -83,3 +83,51 @@ def test_should_put_only_bin_on_path_when_the_login_env_has_no_path():
 
     # Assert
     assert result["PATH"] == f"{HOME}/bin"
+
+
+def test_should_add_the_lab_values_when_the_session_is_an_app_validator():
+    # Arrange
+    login = {}
+
+    # Act
+    result = session_environment(login, HOME, "lab-2-validator", Role.VALIDATOR)
+
+    # Assert
+    assert (
+        result["FACTORY_LAB_PORT_BASE"],
+        result["FACTORY_LAB_DB"],
+        result["FACTORY_LAB_PROJECT"],
+    ) == ("4200", "lab-2", "lab-2")
+
+
+def test_should_add_no_lab_value_when_the_session_is_a_dev_agent():
+    # Arrange
+    login = {}
+
+    # Act
+    result = session_environment(login, HOME, "lab-2-dev", Role.DEV)
+
+    # Assert
+    assert [name for name in result if name.startswith("FACTORY_LAB_")] == []
+
+
+def test_should_add_no_lab_value_when_the_session_is_a_shared_agent():
+    # Arrange
+    login = {}
+
+    # Act
+    result = session_environment(login, HOME, "delivery-manager", Role.DELIVERY_MANAGER)
+
+    # Assert
+    assert [name for name in result if name.startswith("FACTORY_LAB_")] == []
+
+
+def test_should_add_no_lab_value_when_a_validator_id_names_no_lab():
+    # Arrange
+    login = {}
+
+    # Act
+    result = session_environment(login, HOME, "validator", Role.VALIDATOR)
+
+    # Assert
+    assert [name for name in result if name.startswith("FACTORY_LAB_")] == []

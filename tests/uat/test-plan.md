@@ -356,6 +356,15 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.6-01 | A Dev `Read` of a holdout path is `CF203` with one `guard.alert`, a flagged session and a DM bell | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-05/`) | `TC-4.6-01-a-dev-read-of-a-holdout-is-cf203.md` |
 | TC-4.6-02 | A Dev `Bash` that names a holdout is `CF203` with target `cat`; a `description` alone is allowed | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-05/`) | `TC-4.6-02-a-dev-bash-that-names-a-holdout-is-cf203.md` |
 | TC-4.6-03 | The Validator's own holdout calls are allowed, and only its settings carry no deny rule | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-05/`) | `TC-4.6-03-the-validator-reads-holdouts-and-its-settings-allow-it.md` |
+| TC-4.7-01 | A Validator records one Holdout result in `runs/4-7/holdouts.jsonl`, and the same request id adds nothing | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`, 8/8) | `TC-4.7-01-a-validator-records-one-holdout-result.md` |
+| TC-4.7-02 | A `staging` result goes to `grades/staging-holdouts.jsonl`; `CF101` twice and `CF201` refuse the other shapes | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`, 9/9) | `TC-4.7-02-a-staging-result-and-three-refusals.md` |
+| TC-4.7-03 | A Dev Agent's `building → validating` move is `CF303`; the Validator's `run set` then writes one `building → validating` record with the SHA | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-08/`, 7/7) | `TC-4.7-03-the-validator-moves-the-run-to-validating.md` |
+| TC-4.7-04 | The app starts from a clean checkout of the SHA, with its three Lab values and the `app.env` secret | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`, 6/6) | `TC-4.7-04-the-app-starts-from-a-clean-checkout.md` |
+| TC-4.7-05 | The Lab's port range is freed and another Lab's listener survives | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`, 5/5) | `TC-4.7-05-only-the-lab-port-range-is-freed.md` |
+| TC-4.7-06 | A start that fails twice gets one retry, then one Help Request at step `lab` naming the log | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`, 6/6) | `TC-4.7-06-a-start-that-fails-twice-opens-a-help-request.md` |
+| TC-4.7-07 | A run that recorded `fail` still removes `.runs/<sha12>/`, the app process and its containers, and keeps the log | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`, 10/11; the compose check is BLOCKED on a guest without Docker) | `TC-4.7-07-a-failed-run-still-cleans-up.md` |
+| TC-4.7-08 | The start's app-env step refuses `CF604` on a missing app key and writes `app.env` mode `0600` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`, 9/9) | `TC-4.7-08-a-missing-app-secret-refuses-the-start.md` |
+| TC-4.7-09 | With two Labs, the Delivery Manager relays an `in-review` result to the Validator of the Lab that holds the Story, and sends none for `blocked` | Critical | BLOCKED 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`) — needs a real Delivery Manager turn; the skill text is unit-proved by `test_delivery_manager_skill_validation.py` | `TC-4.7-09-the-dm-relays-an-in-review-result.md` |
 
 ## 6. Test Data
 
@@ -574,3 +583,18 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   the rendered form of those rules is unit-proved by
   `test_launch_session_handler.py::test_should_render_both_holdout_deny_rules_when_a_non_validator_session_launches`,
   because the harness writes no `--settings` file.
+- The 4.7 cases write a scratch app on a branch of the stand-in origin and lay out the Validator's own
+  worktree, because the app lifecycle is skill text and no Factory command starts an app (`app-under-test.md:5`).
+  Cases 01 to 07 run the skill's steps in a plain shell or from a registered pane, so no Claude Code turn is
+  spent and no window is read (`AGENTS.md` §15). Each Given fetches the pushed branch into the harness work
+  clone before it adds a worktree, because the clone is not fetched again after the push. TC-4.7-05 starts
+  its two listeners under `nohup` in their own session, so they outlive the Given's shell. TC-4.7-04 and
+  TC-4.7-05 set the three Lab values by hand: the runner's own setting of them is unit-proved by
+  `test_session_environment.py`, and those cases prove the app receives them. TC-4.7-07's compose check is
+  BLOCKED when the guest has no Docker.
+  TC-4.7-08 runs the start's app-env step (`LoadAppEnvironmentUseCase`, wired as `runner_app.py:830` wires it)
+  in the scratch home, with the real keychain under the scratch service `celestia.acme-uat37.app-env` and no
+  `celestia start`: the guest's deployed runtime has no such step, and a start would launch five sessions.
+  The start's call to that step, and its refusal launching nothing, is unit-proved by
+  `test_start_factory_usecase.py`. TC-4.7-09 opens two Labs and puts the Story in `lab-2`, so a relay to the
+  newest Lab fails it; it needs one real Delivery Manager turn, so it is BLOCKED for the User.

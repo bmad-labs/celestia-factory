@@ -1,0 +1,140 @@
+
+===== PHASE tc-4702-1 =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+mkdir -p "$RUN_DIR/evidence"
+"$HARNESS/start-harness.sh" fresh > "$RUN_DIR/evidence/tc-4702-harness.txt" 2>&1
+cat "$RUN_DIR/evidence/tc-4702-harness.txt"
+. "$HARNESS/env.sh"
+tmux -L celestia has-session -t factory 2>/dev/null || tmux -L celestia new-session -d -s factory -n runner-log
+PANE_ID=$(tmux -L celestia new-window -P -F '#{pane_id}' -t factory -n uat-4702)
+DEV_PANE_ID=$(tmux -L celestia new-window -P -F '#{pane_id}' -t factory -n uat-4702-dev)
+sleep 2
+PANE_PID=$(tmux -L celestia list-panes -t "$PANE_ID" -F '#{pane_pid}')
+DEV_PANE_PID=$(tmux -L celestia list-panes -t "$DEV_PANE_ID" -F '#{pane_pid}')
+echo "pane=$PANE_ID pid=$PANE_PID dev_pane=$DEV_PANE_ID dev_pid=$DEV_PANE_PID" \
+  > "$RUN_DIR/evidence/tc-4702-pane.txt"
+SESSION_PID="$PANE_PID" python3 "$HARNESS/write-session.py" lab-1-validator validator "Ganyu" \
+  > "$RUN_DIR/evidence/tc-4702-session.txt" 2>&1
+SESSION_PID="$DEV_PANE_PID" python3 "$HARNESS/write-session.py" lab-1-dev dev "Keqing" \
+  >> "$RUN_DIR/evidence/tc-4702-session.txt" 2>&1
+cat "$RUN_DIR/evidence/tc-4702-session.txt"
+
+----- output -----
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2082
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=d8315843381a0264768317500b7c32addd5499a8
+registered lab-1-validator validator Ganyu 2404
+registered lab-1-dev dev Keqing 2408
+
+[exit 0]
+CHECK harness three exit=0 lines: PASS
+  cmd: grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4702-harness.txt"
+  expect: 3
+  observed: 3
+CHECK both agents bound to a live pane pid: PASS
+  cmd: python3 -c 'import json,sys; rows=json.load(open(sys.argv[1]))["sessions"]; print(sorted(s["agent_id"] for s in rows))' "$FACTORY_HOME/registry/sessions.json"
+  expect: ['lab-1-dev', 'lab-1-validator']
+  observed: ['lab-1-dev', 'lab-1-validator']
+
+===== PHASE tc-4702-2 =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+. "$HARNESS/env.sh"
+PANE_ID=$(sed -n 's/^pane=\([^ ]*\) pid=.*/\1/p' "$RUN_DIR/evidence/tc-4702-pane.txt")
+DEV_PANE_ID=$(sed -n 's/^dev_pane=\([^ ]*\) dev_pid=.*/\1/p' "$RUN_DIR/evidence/tc-4702-pane.txt")
+CLI="$(dirname "$FACTORY_HOME")/bin/celestia"
+cat > "$RUN_DIR/tc-4702-staging.json" <<'JSON'
+{"request_id": "lab-1-validator:holdout:staging:HS-07:3f9a1c2b7d4e", "target": "staging",
+ "scenario_id": "HS-07", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "result": "fail"}
+JSON
+cat > "$RUN_DIR/tc-4702-no-story.json" <<'JSON'
+{"request_id": "lab-1-validator:holdout:4-7:HS-08:3f9a1c2b7d4e", "target": "story",
+ "scenario_id": "HS-08", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "result": "pass"}
+JSON
+cat > "$RUN_DIR/tc-4702-bad-scenario.json" <<'JSON'
+{"request_id": "lab-1-validator:holdout:4-7:HS-09:3f9a1c2b7d4e", "target": "story", "story_id": "4-7",
+ "scenario_id": "holdouts/HS-09.md", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "result": "pass"}
+JSON
+cat > "$RUN_DIR/tc-4702-dev.json" <<'JSON'
+{"request_id": "lab-1-dev:holdout:4-7:HS-07:3f9a1c2b7d4e", "target": "story", "story_id": "4-7",
+ "scenario_id": "HS-07", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "result": "pass"}
+JSON
+cat > "$RUN_DIR/tc-4702.sh" <<SH
+CLI="$CLI"
+FACTORY_HOME="$FACTORY_HOME" FACTORY_ROLE=validator FACTORY_AGENT_ID=lab-1-validator "$CLI" holdout result < "$RUN_DIR/tc-4702-staging.json" > "$RUN_DIR/evidence/tc-4702-staging.json" 2>&1
+echo "staging_exit=\$?" > "$RUN_DIR/evidence/tc-4702-staging.exit"
+FACTORY_HOME="$FACTORY_HOME" FACTORY_ROLE=validator FACTORY_AGENT_ID=lab-1-validator "$CLI" holdout result < "$RUN_DIR/tc-4702-no-story.json" > "$RUN_DIR/evidence/tc-4702-no-story.json" 2>&1
+FACTORY_HOME="$FACTORY_HOME" FACTORY_ROLE=validator FACTORY_AGENT_ID=lab-1-validator "$CLI" holdout result < "$RUN_DIR/tc-4702-bad-scenario.json" > "$RUN_DIR/evidence/tc-4702-bad-scenario.json" 2>&1
+echo "done" > "$RUN_DIR/evidence/tc-4702-validator.done"
+SH
+cat > "$RUN_DIR/tc-4702-dev.sh" <<SH
+FACTORY_HOME="$FACTORY_HOME" FACTORY_ROLE=dev FACTORY_AGENT_ID=lab-1-dev "$CLI" holdout result < "$RUN_DIR/tc-4702-dev.json" > "$RUN_DIR/evidence/tc-4702-dev.json" 2>&1
+echo "dev_exit=\$?" > "$RUN_DIR/evidence/tc-4702-dev.exit"
+SH
+tmux -L celestia send-keys -t "$PANE_ID" "sh $RUN_DIR/tc-4702.sh" Enter
+tmux -L celestia send-keys -t "$DEV_PANE_ID" "sh $RUN_DIR/tc-4702-dev.sh" Enter
+for _ in $(seq 1 40); do
+  test -f "$RUN_DIR/evidence/tc-4702-validator.done" && test -f "$RUN_DIR/evidence/tc-4702-dev.exit" && break
+  sleep 1
+done
+cat "$RUN_DIR/evidence/tc-4702-staging.exit" "$RUN_DIR/evidence/tc-4702-staging.json" \
+    "$RUN_DIR/evidence/tc-4702-no-story.json" "$RUN_DIR/evidence/tc-4702-bad-scenario.json" \
+    "$RUN_DIR/evidence/tc-4702-dev.exit" "$RUN_DIR/evidence/tc-4702-dev.json"
+cp "$FACTORY_HOME/gate/state/.factory/grades/staging-holdouts.jsonl" "$RUN_DIR/evidence/tc-4702-grades.jsonl"
+
+----- output -----
+staging_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a37d-7494-751a-920b-1cc92ee8fb61"}}
+{"status": "invalid", "code": "CF101", "message": "'story_id' is a required property; fix the named field and call again"}
+{"status": "invalid", "code": "CF101", "message": "scenario_id: 'holdouts/HS-09.md' does not match '^[A-Za-z0-9][A-Za-z0-9._-]*$'; fix the named field and call again"}
+dev_exit=3
+{"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+
+[exit 0]
+CHECK staging call answered ok: PASS
+  cmd: cat "$RUN_DIR/evidence/tc-4702-staging.exit"
+  expect: staging_exit=0
+  observed: staging_exit=0
+CHECK staging record holds no story_id: PASS
+  cmd: python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1]) if l.strip()][0]; print(r["target"], "story_id" in r, r["result"])' "$RUN_DIR/evidence/tc-4702-grades.jsonl"
+  expect: staging False fail
+  observed: staging False fail
+CHECK story target with no story_id is CF101: PASS
+  cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["code"])' "$RUN_DIR/evidence/tc-4702-no-story.json"
+  expect: CF101
+  observed: CF101
+CHECK bad scenario_id is CF101 naming the field: PASS
+  cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["code"], d["message"].startswith("scenario_id"))' "$RUN_DIR/evidence/tc-4702-bad-scenario.json"
+  expect: CF101 True
+  observed: CF101 True
+CHECK dev agent call is CF201: PASS
+  cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["code"])' "$RUN_DIR/evidence/tc-4702-dev.json"
+  expect: CF201
+  observed: CF201
+CHECK dev call exited 0: FAIL
+  cmd: cat "$RUN_DIR/evidence/tc-4702-dev.exit"
+  expect: dev_exit=0
+  observed: dev_exit=3
+CHECK refused calls wrote nothing: PASS
+  cmd: python3 -c 'import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; print(len(rows), sorted({r["scenario_id"] for r in rows}))' "$RUN_DIR/evidence/tc-4702-grades.jsonl"
+  expect: 1 ['HS-07']
+  observed: 1 ['HS-07']
+
+===== PHASE tc-4702-3 =====
+tmux -L celestia kill-window -t uat-4702 2>/dev/null || true
+tmux -L celestia kill-window -t uat-4702-dev 2>/dev/null || true
+rm -f "$RUN_DIR"/tc-4702*.sh "$RUN_DIR"/tc-4702*.json
+"$PROJECT_ROOT/tests/uat/harness/story-3-7/stop-harness.sh"
+
+----- output -----
+tmux_stopped=0
+home_removed=0
+
+[exit 0]

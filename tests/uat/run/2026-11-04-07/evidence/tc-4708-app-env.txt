@@ -1,0 +1,1 @@
+UAT_APP_SECRET='a value with a space'

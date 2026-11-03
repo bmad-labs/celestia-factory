@@ -1,0 +1,2 @@
+registered lab-1-validator validator Ganyu 21390
+registered lab-1-dev dev Keqing 21396
