@@ -216,7 +216,7 @@ The leader keeps the current-situation note fresh after every Story. A stale sta
 
 **Retrospective subagent:** loads `bmad-retrospective` at epic close. Returns sourced findings and action items.
 
-**Correct-course subagent:** loads `bmad-correct-course` and drafts the proposal with evidence. The leader decides; the user approves any planning-document change.
+**Correct-course subagent:** loads `bmad-correct-course` and drafts the proposal with evidence. The leader decides detail changes and asks the user for the four approval tiers (Decision ladder).
 
 **`bmad-build-auto`:** one Story per run, unattended. It does not choose the next Story and does not own the backlog. Dispatch one per Story, or use it only after the patterns are stable.
 
@@ -352,17 +352,90 @@ Run in order. Stop at the first answer.
 
 1. **Evidence:** intent, PRD, spine, technical design, code. Cite `file:line`.
 2. **Research:** a subagent using `bmad-deep-recon`. Sanitized question; never send secrets, config files or customer data.
-3. **User:** batch the questions, give options, recommend one.
+3. **User:** last resort, and only for a reason in the list below. Batch every open question into one message, give options, recommend one.
 
-Only what the evidence cannot settle becomes a user question. Never decide silently when documents conflict. Log each decision with its source.
+### Bias to decide
+
+Decide by default. A decision the leader can defend from evidence is cheaper than a question, and it keeps the build moving.
+
+- Take the smallest reversible step, write the assumption where the next reader will see it, and continue. If the assumption proves false, correct it at the next checkpoint.
+- When two options are equally defensible, pick the one that is easier to undo and say so in the record.
+- When the evidence is thin, research first (step 2). A question is not a substitute for reading.
+- When a document already answers the question, use the answer; do not ask again to confirm.
+
+Ask only for one of these:
+
+| Reason | Example |
+| --- | --- |
+| An approval tier changes (below) | A requirement's behaviour changes |
+| Evidence genuinely conflicts, and research did not settle it | Two documents state different owners for one record |
+| An action is irreversible or destructive outside the repo | Deleting a branch, rotating a key, merging to `main` |
+| A credential, budget or access right is missing | No GitHub token, budget spent |
+| A `NOT RUN` UAT case needs a human | A TCC prompt, a real Claude turn |
+
+Everything else: decide, record, continue. One message per batch of open questions; never one question per item.
+
+### Approval tiers
+
+Ask the User before changing one of these. Everything else is the leader's call.
+
+| Tier | Ask when the change alters | Example |
+| --- | --- | --- |
+| Intent | Goal, users, scope, non-goals, success measures | Dropping a User journey, adding a second User |
+| PRD direction | A requirement's behaviour, a promise, a requirement added or removed | "Gold PRs no longer merge automatically" |
+| Architecture | An AD, a component boundary, a data flow, a technology choice | Moving a merge from the runner to an Agent |
+| Technical design contract | ERD, API or interface shape, a stored record contract, a security boundary | Renaming `request_id`, changing a method's fields, a new table |
+
+Detail changes need no approval. The leader decides, records the evidence, and moves on:
+
+- wording, examples, cross-references, diagrams;
+- a value the parent document leaves open inside a stated boundary, such as a timeout, a name, a default, a page size;
+- an additive item that changes no existing contract: **a new error code**, a new log line, a metric, an internal helper, a test;
+- a validation the documented rule already implies.
+
+### Boundary test
+
+A change is detail when all three answers are yes, with a citation for the first:
+
+1. **Is there a line in an approval-tier document that states the boundary?** Quote it with `file:line`. No line means no boundary, so ask.
+2. **Does the change stay inside that boundary?** It removes nothing another part or the User relies on, and renames nothing.
+3. **Would a reader of the PRD or the architecture change what they expect?** If yes, it is a direction change.
+
+Record every detail change in the correct-course proposal with `tier: detail`, its boundary citation, and what was chosen. The proposal still gets written; only the approval step is skipped.
+
+Never decide silently when two documents conflict. A conflict is an evidence failure, not a detail choice: ask.
 
 ## Change control
 
 Planning documents are the contract. "The design does not match the code" means the code is incomplete until proven otherwise.
 
-Use `bmad-correct-course` for a design or planning-document correction. Use `bmad-create-epics-and-stories` when the Epic or Story breakdown itself must be re-sliced. The correct-course subagent drafts the proposal with evidence; the leader decides, and the user approves any planning-document change. Change the smallest clause and check it against the intent.
+Use `bmad-correct-course` for a design or planning-document correction. Use `bmad-create-epics-and-stories` when the Epic or Story breakdown itself must be re-sliced. The correct-course subagent drafts the proposal with evidence; the leader decides detail changes and asks the user for the four approval tiers above. Change the smallest clause and check it against the intent.
 
-Never hand-edit the PRD, spine or designs. Never delete a requirement to unblock a diff.
+Never hand-edit an approval-tier clause: it waits for the user's approval. A detail edit goes through the proposal file with its boundary citation. Never delete a requirement to unblock a diff.
+
+**Every correct-course writes its proposal where `bmad-correct-course` writes it, plus one review copy:**
+
+| File | Reader | Holds |
+| --- | --- | --- |
+| `.ai-aftifacts/planning-artifacts/sprint-change-proposal-<date>[-<slug>].md` | The leader, and the record | The proposal: each clause with `file:line`, exact OLD → NEW text, evidence, owner Story, and whether it blocks |
+| `.ai-aftifacts/planning-artifacts/sprint-change-proposal-<date>[-<slug>].html` | The User, for review | The review pack: same clauses, readable in minutes, with before/after diagrams, impact, and the decisions marked |
+
+The `.md` is the skill's default output name; never rename it to `correct-course-*.md`. The `.html` sits beside it with the same basename. Example: `sprint-change-proposal-2026-11-03-epic-4-open.md` and `.html`. Build the `.html` from `assets/review-pack.template.html`; the rules are in `references/review-pack.md`.
+
+## Review pack
+
+A change batch the User must read gets one HTML review pack. Build it from the template, not from scratch.
+
+- **Structure:** Overview, Purpose, Behaviour changes, Document-only changes, Impact, Process before and after, What it enables, Decisions, collapsed Appendix.
+- **Highlight is an inline mark**, never a summary: colour, bold, badge, or label on the existing sentence.
+- **Before and after are two complete diagrams** with the same steps and layout. Never one diagram annotated with only the delta.
+- **Diagram medium follows the model.** On **Opus 5.5**, draw diagrams as inline SVG. On every other model, draw them as ASCII inside `<pre>`. The SVG rules are in `references/review-pack.md`; the template carries a commented SVG skeleton.
+- **Every `Where` carries `path:line` plus a plain description.**
+- **Every item that needs the User carries a `your decision` badge** and a review row (checkbox plus accept / reject / discuss, saved in the browser).
+- **Every specialist term gets a tooltip on first use.** The tooltip is the only definition; do not add a glossary section.
+- **Neutral tone.** No pitch, no "the value is", no "smooth".
+
+Template: `assets/review-pack.template.html`. Worked example: `assets/review-pack.example.html`. Rules, mark vocabulary and pre-link checks: `references/review-pack.md`.
 
 ## Route a failure
 
@@ -407,7 +480,7 @@ Per Story:
 3. Verify the Stories together, not only one by one.
 4. Sweep `deferred_work.md`: dispatch fixers for every item now actionable; keep only the truly blocked ones.
 5. The retrospective subagent runs `bmad-retrospective` from the plans and evidence; the leader reviews its findings.
-6. The correct-course subagent drafts the proposal for the accepted actions; the leader approves it, and the user approves any planning-document change.
+6. The correct-course subagent drafts the proposal for the accepted actions; the leader approves detail changes and asks the user for approval-tier changes.
 7. Report the epic table.
 
 If the user explicitly waives the retrospective, write a close evidence note and state the skipped risk.
@@ -422,8 +495,9 @@ These survive every deadline and every "no process theater":
 4. Independent review, or an explicit `review unavailable`.
 5. Retrospective, or a recorded waiver.
 6. Falsifiable gates with counts. Exit 0 alone proves nothing.
-7. No planning-document edit without a correct-course proposal and approval.
+7. No approval-tier edit without a correct-course proposal and the user's approval; a detail edit needs the proposal and its boundary citation, not approval.
 8. Fix before defer: resolve what the current Story and harness can prove; defer only with a named blocker and unblock condition.
+9. Decide by default. Ask the user only for the five reasons in the Decision ladder, batched into one message.
 
 | Excuse | Reality |
 | --- | --- |
@@ -432,6 +506,7 @@ These survive every deadline and every "no process theater":
 | "The client deadline is close" | Deadline shortens nothing in the gate. Commit and continue; do not skip review. |
 | "Don't message me for progress" | That grants autonomy, not permission to skip gates. Report once at the end. |
 | "I should ask before committing" | Ask once at Activate. Per-Story approval prompts break the loop. |
+| "Better to ask than assume" | Ask only for the five reasons above. A defensible assumption, recorded, is the faster path. |
 | "No subagent tool, so I built it myself" | Tell the user once. Silent role change removes the independent check. |
 | "Self-review is enough" | The builder reviews its own assumptions. Use the lenses or say unavailable. |
 | "Defer it; a later Story can fix it" | Deferred work compounds. Fix what this Story can prove now; name a real blocker before deferring. |
@@ -441,11 +516,13 @@ These survive every deadline and every "no process theater":
 
 Every report is a table plus three lines: what is verified, what is unverified, what needs the user.
 
-Stop and ask when an action is irreversible, changes scope, needs a credential, exceeds budget, or a `NOT RUN` UAT case needs a human.
+Stop and ask only for the five reasons in the Decision ladder: an approval tier, an evidence conflict research cannot settle, an irreversible external action, a missing credential or budget, or a `NOT RUN` UAT case that needs a human.
 
 ## Red flags
 
-- Editing the PRD, spine or design directly.
+- Editing an approval-tier document without a proposal and the user's approval.
+- Asking the user to approve a detail that a cited boundary already decides.
+- Asking a question a document in the evidence already answers.
 - Committing or merging before gates, AC check and review pass.
 - Pushing or rewriting history without separate approval.
 - Asking to start the next Story after activation.
@@ -466,3 +543,4 @@ Stop and ask when an action is irreversible, changes scope, needs a credential, 
 - Close: `bmad-retrospective`, `bmad-correct-course`
 
 Brief, report and decision-log templates: `references/briefs.md`.
+Review pack template: `assets/review-pack.template.html`; worked example: `assets/review-pack.example.html`; rules: `references/review-pack.md`.

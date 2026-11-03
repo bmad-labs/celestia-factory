@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Correct-course change record — Epic 3 close-out</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num { width: 30px; color: #888; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .review select { font: inherit; font-size: 13px; padding: 3px 7px; border: 1px solid #cfcfcb;
+                   border-radius: 6px; background: #fff; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  ol li .badge { margin-right: 6px; }
+
+
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Correct-course change record — Epic 3 close-out</h1>
+  <p class="meta">Celestia Factory · 2026-11-03 · 5 clauses · applied in <code>6fc8008</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#changes">Clauses</a>
+    <a href="#impact">Impact</a>
+    <a href="#enables">What it enabled</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>5 clauses</b>, all in the design package and the build plan. <b>5 applied</b>, <b>0 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td><td>Epic 3 closed. Five statements described work the code does not do, or left out a fact the builder needs.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td><td><b class="v-ok">No change.</b> Text, one schema constraint and one command rule only.</td></tr>
+    <tr><td><b>Status</b></td><td><span class="badge done">applied</span> in <code>6fc8008</code></td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+<p>These documents are read as instructions by the builder Agents, the Delivery Manager and the tests. A sentence that promises work nobody does sends the reader looking for an output that never appears. A sentence that omits a fact leaves the reader to infer one.</p>
+
+<h2 id="changes">3. Clauses</h2>
+
+<p>No runtime flow changes. Two clauses tighten an input: a plan merge must name its work unit (clause 3), and a plan with no file area is now invalid (clause 5). <b>No decision is needed from you.</b></p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>designs/01-project-structure/modules.md:165</code><br>the sync note</td>
+        <td><span class="del">It said the copy also marks finished setup work as done, and also lists Stories affected by a Blueprint change</span></td>
+        <td><span class="add">It only copies main into staging. The mark belongs to Epic 5, the list to Story 6.6</span></td>
+        <td>A reader checks for two outputs that do not exist, or a builder assumes both are present</td></tr>
+    <tr><td>2</td><td><code>designs/01-project-structure/error-codes.md:30</code><br>the CF402 message</td>
+        <td><span class="del">Told the reader to grade the PR again</span></td>
+        <td><span class="add">Grade again, or record the approval again at the new head</span></td>
+        <td>The reader attempts a step that cannot exist</td></tr>
+    <tr><td>3</td><td><code>designs/03-ingress-api/_api.json:3152</code><br>the plan merge request</td>
+        <td><span class="del">Required only the PR number and the commit</span></td>
+        <td><span class="add">Must also name its work unit</span></td>
+        <td>The request omits the value, and the refusal arrives later with less useful text</td></tr>
+    <tr><td>4</td><td><code>epics.md:1127</code><br>Story 3.5 body rule</td>
+        <td><span class="del">The PR body starts with the read-back</span></td>
+        <td><span class="add">The name tag line comes first, then the read-back</span></td>
+        <td>An acceptance criterion that compliant code cannot meet</td></tr>
+    <tr><td>5</td><td><code>designs/06-data-modeling/factory-plan.schema.json:85-91</code><br>the file-area rule</td>
+        <td><span class="del">No file areas required</span></td>
+        <td><span class="add">At least one required</span></td>
+        <td>Two Stories that edit the same file can be claimed at the same time</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">4. Impact</h2>
+<div class="scroll">
+<table>
+  <tbody>
+    <tr><td style="width:200px">User's work</td><td><b class="v-ok">No change.</b></td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b></td></tr>
+    <tr><td>Architecture</td><td><b class="v-ok">No clause.</b> The spine was not edited.</td></tr>
+    <tr><td>Agent behaviour</td><td><span class="v-watch">One input rule.</span> A plan merge must send its work unit.</td></tr>
+    <tr><td>Stored data</td><td><b class="v-ok">No field added or removed.</b> One schema constraint: <code>touches</code> holds at least one glob.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Documents only.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Readers misled.</span> The sync row promises two outputs; the CF402 message names a grade a plan PR never gets; the plan PR body rule cannot be met.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="enables">5. What it enabled</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>3.5</b> Read-back, Plan PR and approval</td><td>Clauses 2, 3, 4</td><td>The body rule and the refusal message contradicted the code</td></tr>
+    <tr><td><b>3.6</b> The plan on the board</td><td>Clause 1</td><td>The sync row claimed two outputs that do not exist</td></tr>
+    <tr><td><b>4.2</b> Claim the next ready Story</td><td>Clause 5</td><td>An empty <code>touches</code> list let two Stories collide</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="appendix">Appendix — the five clauses</h2>
+<details>
+<summary>Path, line, before, after and effect</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>designs/01-project-structure/modules.md:165</code> — the sync note</td>
+        <td><span class="del">It said the copy also marks finished setup work as done, and also lists Stories affected by a Blueprint change</span></td><td><span class="add">It only copies main into staging. The mark belongs to Epic 5, the list to Story 6.6</span></td>
+        <td>A reader checks for two outputs that do not exist, or a builder assumes both are present</td></tr>
+    <tr><td>2</td><td><code>designs/01-project-structure/error-codes.md:30</code> — the CF402 message</td>
+        <td><span class="del">Told the reader to grade the PR again</span></td><td><span class="add">Grade again, or record the approval again at the new head</span></td>
+        <td>The reader attempts a step that cannot exist</td></tr>
+    <tr><td>3</td><td><code>designs/03-ingress-api/_api.json:3152</code> — the plan merge request</td>
+        <td><span class="del">Required only the PR number and the commit</span></td><td><span class="add">Must also name its work unit</span></td>
+        <td>The request omits the value, and the refusal arrives later with less useful text</td></tr>
+    <tr><td>4</td><td><code>epics.md:1127</code> — Story 3.5 body rule</td>
+        <td><span class="del">The PR body starts with the read-back</span></td><td><span class="add">The name tag line comes first, then the read-back</span></td>
+        <td>An acceptance criterion that compliant code cannot meet</td></tr>
+    <tr><td>5</td><td><code>designs/06-data-modeling/factory-plan.schema.json:85-91</code> — the file-area rule</td>
+        <td><span class="del">No file areas required</span></td><td><span class="add">At least one required</span></td>
+        <td>Two Stories that edit the same file can be claimed at the same time</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Source: <code>sprint-change-proposal-2026-11-03-epic-3-close.md</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'celestia-correct-course-review-2026-11-03';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.review select'));
+  var counter = document.getElementById('reviewed');
+
+  function refresh() {
+    if (!counter) return;
+    counter.textContent = boxes.filter(function (b) { return b.checked; }).length;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    refresh();
+  }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  selects.forEach(function (s) {
+    if (state[s.dataset.key]) s.value = state[s.dataset.key];
+    s.addEventListener('change', function () { state[s.dataset.key] = s.value; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
