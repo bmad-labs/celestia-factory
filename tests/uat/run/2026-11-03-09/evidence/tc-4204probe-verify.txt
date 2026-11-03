@@ -1,0 +1,8 @@
+CHECK 1 PASS expected=[1] actual=[1]
+CHECK 2 PASS expected=[1] actual=[1]
+CHECK 3 PASS expected=[refused CF410] actual=[refused CF410]
+CHECK 4 PASS expected=[state-exit=1] actual=[state-exit=1]
+CHECK 5 PASS expected=[1] actual=[1]
+CHECK 6 PASS expected=[1] actual=[1]
+CHECK 7 PASS expected=[ok None claimed] actual=[ok None claimed]
+CHECK 8 PASS expected=[1 delivery-manager lab-1 claimed] actual=[1 delivery-manager lab-1 claimed]

@@ -61,3 +61,37 @@ def test_should_answer_the_refusal_code_when_the_runner_refused_the_action():
         "data": {"request_record_id": RECORD, "state": "accepted", "code": "CF401"},
     }
     assert len(use_case.requests) == 1
+
+
+BOARD_PARAMS = {
+    "request_id": "delivery-manager:board:1-2:in-review",
+    "story_id": "1-2",
+    "board_status": "In review",
+}
+
+
+def test_should_answer_the_request_record_when_the_dm_sets_a_story_column():
+    # Arrange
+    use_case = StubRequest(
+        RequestPresenter(RECORD, "accepted", outcome="Story 1-2 is In review on the board")
+    )
+    target = DeliveryController(use_case)
+
+    # Act
+    response = target.agent_board_status(DM, BOARD_PARAMS)
+
+    # Assert
+    assert response.to_dict() == {
+        "status": "ok",
+        "code": "CF000",
+        "message": "Done",
+        "data": {
+            "request_record_id": RECORD,
+            "state": "accepted",
+            "outcome": "Story 1-2 is In review on the board",
+        },
+    }
+    assert (use_case.requests[0].action, use_case.requests[0].board_status) == (
+        "board-status",
+        "In review",
+    )

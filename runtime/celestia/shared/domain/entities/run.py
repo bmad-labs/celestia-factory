@@ -1,0 +1,126 @@
+"""`runs/<story-id>/state.jsonl` as one Story's run: its last state, its Lab and its loop counters.
+
+The canon Status transitions table (`designs/README.md`) decides every move and names the writer that
+owns the target state (AD-11). A move outside the table is `CF302`; a move by a writer that owns another
+state is `CF303`. The codes travel as strings because `shared/domain/` owns no error-code type.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.run_state import RUNNING_STATES, RunState
+
+STATE_CHANGED = "run.state-changed"
+RUNNER = "runner"
+STATE_MOVE_INVALID = "CF302"
+NOT_OWNER = "CF303"
+
+# AD-11: the writer of each target state, a Role value or the runner. A key is `(from, to)`, and `None`
+# is a Story with no run yet.
+RUN_STATE_MOVES: dict[tuple[RunState | None, RunState], str] = {
+    (None, RunState.CLAIMED): "delivery-manager",
+    (RunState.CLAIMED, RunState.BUILDING): "dev",
+    (RunState.CLAIMED, RunState.PARKED): "delivery-manager",
+    (RunState.BUILDING, RunState.VALIDATING): "validator",
+    (RunState.BUILDING, RunState.PARKED): "delivery-manager",
+    (RunState.BUILDING, RunState.CLAIMED): "delivery-manager",
+    (RunState.VALIDATING, RunState.REVIEWING): "review-lead",
+    (RunState.VALIDATING, RunState.PARKED): "delivery-manager",
+    (RunState.VALIDATING, RunState.CLAIMED): "delivery-manager",
+    (RunState.REVIEWING, RunState.GRADING): RUNNER,
+    (RunState.REVIEWING, RunState.PARKED): "delivery-manager",
+    (RunState.REVIEWING, RunState.CLAIMED): "delivery-manager",
+    (RunState.GRADING, RunState.MERGING): RUNNER,
+    (RunState.GRADING, RunState.PARKED): "delivery-manager",
+    (RunState.GRADING, RunState.CLAIMED): "delivery-manager",
+    (RunState.PARKED, RunState.CLAIMED): "delivery-manager",
+    (RunState.PARKED, RunState.MERGING): RUNNER,
+    (RunState.MERGING, RunState.MERGED): RUNNER,
+    (RunState.MERGING, RunState.CLAIMED): "delivery-manager",
+}
+
+# FR-8: a re-dispatch after a failed build or validation is one Lab loop; a send-back or a Bronze grade
+# is one Review Cycle.
+LAB_LOOP_MOVES = frozenset({(RunState.BUILDING, RunState.CLAIMED), (RunState.VALIDATING, RunState.CLAIMED)})
+REVIEW_CYCLE_MOVES = frozenset({(RunState.REVIEWING, RunState.CLAIMED), (RunState.GRADING, RunState.CLAIMED)})
+
+
+class RunMoveRefused(Exception):
+    """A move the canon table refuses: `CF302` outside the table, `CF303` by the wrong writer."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+@dataclass(frozen=True)
+class Run:
+    """One Story's run: the state its log ends on, the Lab that holds it and the loop counters."""
+
+    story_id: str
+    state: RunState | None
+    lab_id: str | None = None
+    lab_loop: int = 0
+    review_cycle: int = 0
+
+    @classmethod
+    def from_records(cls, records: Iterable[Record]) -> Run:
+        """The run a Story's state log describes; a log with no move is a Story no Lab has claimed.
+
+        A move that names no `lab_id` keeps the Lab the earlier move named, and a move that names no
+        counter keeps the count it reached.
+        """
+        run = cls(story_id="", state=None)
+        for record in records:
+            if record.kind != STATE_CHANGED:
+                continue
+            fields = record.fields
+            named = fields.get("lab_id")
+            run = cls(
+                story_id=str(fields.get("story_id") or run.story_id),
+                state=_state(fields.get("to")),
+                lab_id=named if isinstance(named, str) and named else run.lab_id,
+                lab_loop=_count(fields.get("lab_loop"), run.lab_loop),
+                review_cycle=_count(fields.get("review_cycle"), run.review_cycle),
+            )
+        return run
+
+    def move(self, to: RunState, role: str, lab_id: str | None = None) -> Run:
+        """This run after the move; the canon table decides the move and the writer that owns it."""
+        writer = RUN_STATE_MOVES.get((self.state, to))
+        if writer is None:
+            raise RunMoveRefused(STATE_MOVE_INVALID)
+        if writer != str(role):
+            raise RunMoveRefused(NOT_OWNER)
+        lab_loop, review_cycle = self.cycles()
+        return replace(
+            self,
+            state=to,
+            lab_id=lab_id or self.lab_id,
+            lab_loop=lab_loop + 1 if (self.state, to) in LAB_LOOP_MOVES else lab_loop,
+            review_cycle=review_cycle + 1 if (self.state, to) in REVIEW_CYCLE_MOVES else review_cycle,
+        )
+
+    def cycles(self) -> tuple[int, int]:
+        """The Lab loops and the Review Cycles this run has counted (FR-8)."""
+        return self.lab_loop, self.review_cycle
+
+    def running(self) -> bool:
+        """True while the Story's last state occupies a Lab, so its `touches` must not clash (AD-20)."""
+        return self.state in RUNNING_STATES
+
+    def held_elsewhere(self, lab_id: str | None) -> bool:
+        """True when another Lab still holds this Story, so this Lab cannot claim it (`CF413`)."""
+        return self.state not in (None, RunState.MERGED) and self.lab_id not in (None, lab_id)
+
+
+def _state(value: object) -> RunState | None:
+    try:
+        return RunState(value)
+    except ValueError:
+        return None
+
+
+def _count(value: object, earlier: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else earlier

@@ -9,4 +9,4 @@ from celestia.utils.response import Response
 def rpc_methods(
     controller: DeliveryController,
 ) -> dict[str, Callable[[Caller, dict[str, Any]], Response]]:
-    return {"agent.request": controller.agent_request}
+    return {"agent.request": controller.agent_request, "agent.board.status": controller.agent_board_status}

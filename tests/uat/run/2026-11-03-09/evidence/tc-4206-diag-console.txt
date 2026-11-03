@@ -1,0 +1,51 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=5276
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=fda0bac6be017e4074a0f31c12e784fc1bb16884
+board items 1
+registered lab-1-dev dev Amber 5217
+CHECK 1 PASS expected=[1] actual=[1]
+CHECK 2 PASS expected=[1] actual=[1]
+CHECK 3 PASS expected=[1] actual=[1]
+{"status": "refused", "code": "CF303", "message": "Another Agent owns this record or state"}
+sessions []
+registered delivery-manager delivery-manager Domain Keeper 5217
+{"status": "refused", "code": "CF302", "message": "This state change is not allowed from the current state"}
+       1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a101-539e-703c-ba8c-5a3f6f31d18a", "state": "accepted", "code": "CF502"}}
+{"argv": ["project", "item-edit", "--id", "ITEM_1", "--project-id", "PVT_board3", "--field-id", "PVTF_status", "--single-select-option-id", "PVTSS_done"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793702581.168673}
+CHECK 1 PASS expected=[refused CF303] actual=[refused CF303]
+CHECK 2 PASS expected=[refused CF302] actual=[refused CF302]
+CHECK 3 FAIL expected=[1] actual=[       1]
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1]))["data"]; print(d["state"], "|", d["outcome"])
+                                                                                    ~^^^^^^^^^^^
+KeyError: 'outcome'
+CHECK 4 FAIL expected=[accepted | Story 4-2 is Done on the board] actual=[]
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["action"], r["outside_key"])
+                       ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+CHECK 5 FAIL expected=[board-status board-status:4-2:Done] actual=[]
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; i=json.load(open(sys.argv[1]))["items"][0]; print(i["id"], i["fields"]["PVTF_status"])
+                                                                                ~~~~~~~~~~~^^^^^^^^^^^^^^^
+KeyError: 'PVTF_status'
+CHECK 6 FAIL expected=[ITEM_1 PVTSS_done] actual=[]
+CHECK 7 PASS expected=[['project', 'item-edit', '--id', 'ITEM_1', '--project-id'] True] actual=[['project', 'item-edit', '--id', 'ITEM_1', '--project-id'] True]

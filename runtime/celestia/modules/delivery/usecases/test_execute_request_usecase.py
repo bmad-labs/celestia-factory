@@ -10,6 +10,7 @@ from celestia.modules.control.usecases.fakes import FakeLocks
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
+from celestia.modules.observing.usecases.fakes import FakeHealth
 from celestia.modules.publishing.commands.sync_board_command import SyncBoardCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
@@ -34,6 +35,7 @@ from celestia.shared.domain.entities.shutdown import (
     ShutdownMode,
     ShutdownPhase,
 )
+from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG
 from celestia.shared.domain.types.caller import Caller
@@ -84,6 +86,12 @@ class FakeGitHub:
     def post_check_run(self, name, sha, external_id, title, summary) -> None:
         self.events.append(("check", name, sha, external_id, title, summary))
 
+    def board_set(self, item: str, project_id: str, field_id: str, value: str | int) -> None:
+        self.events.append(("board_set", item, project_id, field_id, value))
+
+    def board_set_single_select(self, item: str, project_id: str, field_id: str, option_id: str) -> None:
+        self.events.append(("board_set_single_select", item, project_id, field_id, option_id))
+
     def merge_pr(self, number: int, sha: str) -> None:
         # The gate's push already moved the PR head; a refusal leaves it there, a merge records it.
         self.state = replace(self.state, head_sha=sha)
@@ -97,11 +105,18 @@ class FakeConfig:
     wiki: str = "docs/wiki/"
     max_labs: int = 5
     term_set: str = "teyvat"
+    owner: str = "octocat"
+    board_project: int = 4
     names: dict = field(default_factory=lambda: {"po": "Nahida", "delivery-manager": "Domain Keeper"})
 
     def load(self):
         return SimpleNamespace(
-            factory=SimpleNamespace(factory_wiki_path=self.wiki, max_labs=self.max_labs),
+            factory=SimpleNamespace(
+                factory_wiki_path=self.wiki,
+                max_labs=self.max_labs,
+                user_github_login=self.owner,
+                board_project_number=self.board_project,
+            ),
             term_set=SimpleNamespace(name=self.term_set, names=self.names),
         )
 
@@ -112,7 +127,7 @@ class FakeSnapshots:
     writes: int = 0
 
     def read(self, name):
-        return None if self.document is None else dict(self.document)
+        return dict(self.document) if isinstance(self.document, dict) else self.document
 
     def replace(self, name, document):
         self.document = dict(document)
@@ -137,6 +152,20 @@ class World:
     stop: FakeStops | None = None
     process: FakeProcess | None = None
     git: GitSpy | None = None
+    health: FakeHealth | None = None
+
+
+@dataclass
+class FakePlan:
+    """The plan a board status write reads: one Story of the unit, or none when the test names another."""
+
+    stories: tuple = ()
+
+    def story(self, story_id):
+        found = next((story for story in self.stories if story.id == story_id), None)
+        if found is None:
+            raise FactoryError(ErrorCode.UNKNOWN_STORY, f"{story_id} is not a Story in {PLAN_INDEX}")
+        return found
 
 
 class GitSpy:
@@ -168,6 +197,7 @@ def _world(
     fail_stop=False,
     fail_launch=False,
     fail_launch_with: Exception | None = None,
+    plan=None,
 ) -> World:
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
@@ -220,6 +250,7 @@ def _world(
     # local origin, so the Lab's fetch reaches no network.
     git.clone_local(origin, home.work, "https://github.com/acme/shop")
     run_git("remote", "set-url", "origin", str(origin), cwd=home.work)
+    health = FakeHealth()
     target = ExecuteRequestUseCase(
         github,
         git,
@@ -235,6 +266,8 @@ def _world(
         gate,
         gate / "approve",
         home,
+        plan or FakePlan(),
+        health,
         lambda: NOW,
     )
     return World(
@@ -254,6 +287,7 @@ def _world(
         stop,
         process,
         git,
+        health,
     )
 
 
@@ -1351,6 +1385,25 @@ def test_should_refuse_cf410_when_a_factory_stop_is_still_running(tmp_path):
     )
 
 
+@pytest.mark.parametrize("document", [[], {"paused": "true"}], ids=["not-an-object", "text-paused"])
+@pytest.mark.parametrize("request_factory", [_request, _lab_request], ids=["merge", "lab-create"])
+def test_should_refuse_cf410_when_a_control_document_it_cannot_read_would_let_work_start(
+    tmp_path, request_factory, document
+):
+    # Arrange
+    world = _world(tmp_path)
+    world.snapshots.document = document
+
+    # Act
+    act = lambda: world.target.execute(request_factory())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert (raised.value.error_code, "control.json" in raised.value.message) == (ErrorCode.PAUSED, True)
+    assert world.records.records("requests.jsonl") == []
+
+
 def test_should_refuse_cf410_naming_the_restart_when_sessions_are_restarting(tmp_path):
     # Arrange
     world = _world(tmp_path)
@@ -1562,3 +1615,155 @@ def test_should_start_the_validator_worktree_at_the_staging_head_it_fetched(tmp_
     fetches = [index for index, call in enumerate(world.git.calls) if call == ("fetch", world.home.work)]
     assert (len(adds), len(fetches)) == (1, 1)
     assert fetches[0] < adds[0]
+
+
+BOARD_DOCUMENT = {
+    "owner": "octocat",
+    "project_number": 4,
+    "project_id": "PVT_board",
+    "status_field_id": "PVTSSF_status",
+    "status_options": {"Backlog": "opt-backlog", "In review": "opt-review", "Done": "opt-done"},
+    "items": [{"story_id": "1-2", "issue": 60, "item_id": "PVTI_item"}],
+    "synced_at": "2026-11-02T08:00:00Z",
+}
+BOARD_STORY = Story(
+    id="1-2",
+    unit=UNIT,
+    title="Lock the account",
+    kind="fix",
+    depends_on=(),
+    touches=("src/auth/**",),
+    blueprint_refs=(),
+    order=1,
+    spec_file=None,
+    status="ready-for-dev",
+)
+
+
+def _board_world(tmp_path, *, document=None, stories=(BOARD_STORY,)):
+    world = _world(tmp_path, plan=FakePlan(stories))
+    world.snapshots.document = dict(BOARD_DOCUMENT if document is None else document)
+    return world
+
+
+def _board_request(**changes):
+    params = {
+        "request_id": "delivery-manager:board:1-2:in-review",
+        "story_id": "1-2",
+        "board_status": "In review",
+    }
+    params.update(changes)
+    return ExecuteRequestRequest.from_params({**params, "action": "board-status"}, DM)
+
+
+def test_should_set_the_status_column_and_answer_done_when_the_board_has_the_story(tmp_path):
+    # Arrange
+    world = _board_world(tmp_path)
+
+    # Act
+    result = world.target.execute(_board_request())
+
+    # Assert
+    [done] = _records_of(world.records, "request.done")
+    assert result.to_data()["outcome"] == "Story 1-2 is In review on the board"
+    assert done.fields["action"] == "board-status"
+    assert done.fields["outside_key"] == "board-status:1-2:In review"
+    assert _events(world.github, "board_set_single_select") == [
+        ("board_set_single_select", "PVTI_item", "PVT_board", "PVTSSF_status", "opt-review")
+    ]
+
+
+def test_should_refuse_cf101_naming_the_columns_when_the_board_has_no_such_column(tmp_path):
+    # Arrange
+    world = _board_world(tmp_path)
+
+    # Act
+    result = world.target.execute(_board_request(board_status="In testing"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF101"
+    assert "In testing" in refused.fields["message"]
+    assert all(name in refused.fields["message"] for name in ("Backlog", "Done", "In review"))
+    assert _events(world.github, "board_set_single_select") == []
+
+
+def test_should_refuse_cf411_and_open_the_sync_problem_when_the_cache_names_another_board(tmp_path):
+    # Arrange
+    world = _board_world(tmp_path, document={**BOARD_DOCUMENT, "owner": "someone-else"})
+
+    # Act
+    result = world.target.execute(_board_request())
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], "1-2" in refused.fields["message"]) == ("CF411", True)
+    assert list(world.health.open) == ["board:sync"]
+    assert _events(world.github, "board_set_single_select") == []
+
+
+def test_should_refuse_cf101_naming_the_columns_when_the_plan_lacks_the_story(tmp_path):
+    # Arrange
+    world = _board_world(tmp_path, stories=())
+
+    # Act
+    result = world.target.execute(_board_request(board_status="In testing"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], "In review" in refused.fields["message"]) == ("CF101", True)
+
+
+def test_should_refuse_cf411_and_open_the_sync_problem_when_the_cache_has_no_item(tmp_path):
+    # Arrange
+    world = _board_world(tmp_path, document={**BOARD_DOCUMENT, "items": []})
+
+    # Act
+    result = world.target.execute(_board_request())
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], "1-2" in refused.fields["message"]) == ("CF411", True)
+    assert list(world.health.open) == ["board:sync"]
+    assert _events(world.github, "board_set_single_select") == []
+
+
+def test_should_refuse_cf411_and_write_nothing_when_the_plan_lacks_the_story(tmp_path):
+    # Arrange
+    world = _board_world(tmp_path, stories=())
+
+    # Act
+    result = world.target.execute(_board_request())
+
+    # Assert
+    assert (result.to_data()["code"], _events(world.github, "board_set_single_select")) == ("CF411", [])
+
+
+def test_should_set_the_column_when_the_factory_is_paused(tmp_path):
+    # Arrange
+    world = _board_world(tmp_path)
+    world.snapshots.document = {**BOARD_DOCUMENT, "paused": True}
+
+    # Act
+    result = world.target.execute(_board_request())
+
+    # Assert
+    assert result.to_data()["outcome"] == "Story 1-2 is In review on the board"
+    assert len(_events(world.github, "board_set_single_select")) == 1
+
+
+def test_should_refuse_cf410_and_write_nothing_when_the_factory_is_stopping(tmp_path):
+    # Arrange
+    world = _board_world(tmp_path)
+    world.stop.shutdown = Shutdown(stopping=True, started_at=NOW, mode=ShutdownMode.STOP)
+
+    # Act
+    act = lambda: world.target.execute(_board_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert (raised.value.error_code, _events(world.github, "board_set_single_select")) == (
+        ErrorCode.PAUSED,
+        [],
+    )
