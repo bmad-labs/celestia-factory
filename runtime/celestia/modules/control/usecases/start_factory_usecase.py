@@ -258,7 +258,10 @@ class StartFactoryUseCase:
     def _launch_command(self, role: Role, session: Session | None) -> LaunchSessionCommand:
         cwd = self._home.work / role
         resume_session_id = None
-        if session is not None:
+        if session is not None and session.holdout_read and role is not Role.VALIDATOR:
+            # The transcript holds holdout text: a fresh session is the only resume AD-10 allows.
+            logger.warning("%s: session %s read a holdout; a new session starts", role, session.session_id)
+        elif session is not None:
             if self._claude_config.has_transcript(cwd, session.session_id):
                 resume_session_id = session.session_id
             else:

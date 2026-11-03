@@ -4,7 +4,12 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.domain.enums.role import SHARED_ROLES, Role
-from celestia.shared.domain.rules.render_settings import broken_pins, permission_mode, render_settings
+from celestia.shared.domain.rules.render_settings import (
+    broken_pins,
+    holdout_deny_rules,
+    permission_mode,
+    render_settings,
+)
 
 HOME = Path('/Users/u/.celestia/a"b')
 TEMPLATES = Path(__file__).resolve().parents[4] / "settings"
@@ -172,6 +177,68 @@ def test_should_render_the_agent_identity_and_keep_every_pin_when_a_shipped_temp
     assert broken_pins(result, "n-1") == []
     assert permission_mode(result) == "acceptEdits"
     assert result["permissions"]["allow"] == (base if role is Role.VALIDATOR else [*base, lab_read])
+
+
+def test_should_name_the_two_worktree_depths_when_the_holdout_rules_are_rendered():
+    # Arrange
+    home = HOME
+
+    # Act
+    rules = holdout_deny_rules(home)
+
+    # Assert
+    assert rules == (
+        f"Read(/{HOME}/work/*/.ai-aftifacts/planning-artifacts/holdouts/**)",
+        f"Read(/{HOME}/work/*/*/.ai-aftifacts/planning-artifacts/holdouts/**)",
+    )
+
+
+@pytest.mark.parametrize("role", (*SHARED_ROLES, Role.DEV))
+def test_should_carry_both_holdout_deny_rules_when_a_non_validator_template_is_rendered(role):
+    # Arrange
+    template = (TEMPLATES / f"{role}.json").read_text()
+
+    # Act
+    result = render_settings(template, HOME, "n-1", str(role), str(role))
+
+    # Assert
+    assert result["permissions"]["deny"] == list(holdout_deny_rules(HOME))
+    assert broken_pins(result, "n-1", holdout_deny_rules(HOME)) == []
+
+
+def test_should_carry_no_holdout_deny_rule_when_the_validator_template_is_rendered():
+    # Arrange
+    template = (TEMPLATES / "validator.json").read_text()
+
+    # Act
+    result = render_settings(template, HOME, "n-1", "validator", "validator")
+
+    # Assert
+    assert "deny" not in result["permissions"]
+
+
+@pytest.mark.parametrize(
+    ("deny", "expected"),
+    [
+        ([], ["permissions.deny must hold Read(//h/work/*/.ai-aftifacts/planning-artifacts/holdouts/**)"]),
+        (
+            ["Read(/h/work/*/.ai-aftifacts/planning-artifacts/holdouts/**)"],
+            ["permissions.deny must hold Read(//h/work/*/.ai-aftifacts/planning-artifacts/holdouts/**)"],
+        ),
+        (["Read(//h/work/*/.ai-aftifacts/planning-artifacts/holdouts/**)"], []),
+    ],
+    ids=["no-deny", "single-slash", "double-slash"],
+)
+def test_should_refuse_a_single_slash_rule_when_the_holdout_deny_is_checked(deny, expected):
+    # Arrange
+    rule = "Read(//h/work/*/.ai-aftifacts/planning-artifacts/holdouts/**)"
+    settings = json.loads(json.dumps({**GOOD, "permissions": {"defaultMode": "acceptEdits", "deny": deny}}))
+
+    # Act
+    result = broken_pins(settings, "n-1", (rule,))
+
+    # Assert
+    assert result == expected
 
 
 @pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))

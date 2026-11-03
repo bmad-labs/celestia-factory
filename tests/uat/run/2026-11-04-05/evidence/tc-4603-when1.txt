@@ -1,0 +1,2 @@
+read_exit=0
+cat_exit=0

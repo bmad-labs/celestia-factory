@@ -17,6 +17,7 @@ from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.render_settings import holdout_deny_rules
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
@@ -47,6 +48,20 @@ class FakeLoginEnv:
         return dict(LOGIN)
 
 
+class UnreadableRegistry:
+    """A registry whose read raises, as an unreadable `sessions.json` does; a save still lands."""
+
+    def __init__(self, error):
+        self.error = error
+        self.saved = []
+
+    def sessions(self):
+        raise self.error
+
+    def save(self, session):
+        self.saved.append(session)
+
+
 class Launcher:
     """The handler with real file stores under `tmp_path`; tmux and `claude` answer through one fake run.
 
@@ -63,13 +78,14 @@ class Launcher:
         records=None,
         dead_panes=(),
         lock_error=None,
+        registry=None,
     ):
         self.home = FactoryHome(tmp_path / "home")
         self.run = FakeRun(self._answer)
         self.agents = agents
         self.dead_panes = list(dead_panes)
         self.opened: list[tuple[str, int]] = []
-        self.registry = JsonRegistryRepository(self.home.sessions_file, lambda: NOW)
+        self.registry = registry or JsonRegistryRepository(self.home.sessions_file, lambda: NOW)
         self.records = records or JsonlRecordRepository(
             self.home.factory_root, FileWriteJournal(self.home.write_journal), JsonschemaValidator()
         )
@@ -313,6 +329,129 @@ def test_should_resume_with_the_same_flags_keep_compaction_counts_and_record_a_r
     [record] = launcher.records.tail("agents/po/sessions.jsonl", 5)
     assert record.request_id == f"runner:session:{SESSION}:resume:n-1"
     assert record.fields["resumed"] is True
+
+
+def test_should_render_both_holdout_deny_rules_when_a_non_validator_session_launches(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+
+    # Act
+    launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    settings = json.loads((launcher.home.settings / "po.json").read_text())
+    assert settings["permissions"]["deny"] == list(holdout_deny_rules(launcher.home.root))
+
+
+def test_should_render_no_holdout_deny_rule_when_the_validator_session_launches(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    command = LaunchSessionCommand(
+        "lab-1-validator", Role.VALIDATOR, launcher.home.work / "lab-1" / "validator", PROMPT
+    )
+
+    # Act
+    launcher.target.execute(command)
+
+    # Assert
+    settings = json.loads((launcher.home.settings / "lab-1-validator.json").read_text())
+    assert "deny" not in settings["permissions"]
+
+
+def test_should_refuse_with_cf608_when_the_template_carries_no_holdout_deny_rule(tmp_path, config):
+    # Arrange
+    templates = tmp_path / "templates" / "settings"
+    templates.mkdir(parents=True)
+    template = json.loads((TEMPLATES / "po.json").read_text())
+    del template["permissions"]["deny"]
+    (templates / "po.json").write_text(json.dumps(template))
+    launcher = Launcher(tmp_path, config, template_folder=templates)
+
+    # Act
+    act = lambda: launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.CONFIG_INVALID
+    assert raised.value.message.count("permissions.deny must hold Read(//") == 2
+
+
+def test_should_start_fresh_when_a_flagged_session_is_resumed(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    launcher.registry.save(
+        make_session("po", Role.PO, SESSION, 100, status=SessionStatus.DOWN, holdout_read=True)
+    )
+
+    # Act
+    launcher.target.execute(_command(launcher.home, resume_session_id=SESSION))
+
+    # Assert
+    window = next(argv for argv in reversed(launcher.run.argvs) if "new-window" in argv)
+    assert window[window.index("--", window.index(FACTORY_EXEC[1])) + 2 : window.index("--name")] == [
+        "--session-id",
+        SESSION,
+    ]
+    [session] = launcher.registry.sessions()
+    assert session.holdout_read is False
+    [record] = launcher.records.tail("agents/po/sessions.jsonl", 5)
+    assert record.request_id == f"runner:session:{SESSION}:start"
+    assert record.fields["resumed"] is False
+
+
+def test_should_start_fresh_when_the_registry_does_not_read_at_a_flagged_resume(tmp_path, config):
+    # Arrange
+    registry = UnreadableRegistry(OSError("sessions.json cannot be read"))
+    launcher = Launcher(tmp_path, config, registry=registry)
+
+    # Act
+    launcher.target.execute(_command(launcher.home, resume_session_id=SESSION))
+
+    # Assert
+    window = next(argv for argv in reversed(launcher.run.argvs) if "new-window" in argv)
+    assert window[window.index("--", window.index(FACTORY_EXEC[1])) + 2 : window.index("--name")] == [
+        "--session-id",
+        SESSION,
+    ]
+    [saved] = registry.saved
+    assert (saved.session_id, saved.holdout_read) == (SESSION, False)
+    [record] = launcher.records.tail("agents/po/sessions.jsonl", 5)
+    assert record.fields["resumed"] is False
+
+
+def test_should_resume_a_flagged_session_when_the_role_is_the_app_validator(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    launcher.registry.save(
+        make_session(
+            "lab-1-validator",
+            Role.VALIDATOR,
+            SESSION,
+            100,
+            status=SessionStatus.DOWN,
+            holdout_read=True,
+        )
+    )
+    command = LaunchSessionCommand(
+        "lab-1-validator",
+        Role.VALIDATOR,
+        launcher.home.work / LAB / "validator",
+        "Load the factory-validator skill and follow its boot read order.",
+        resume_session_id=SESSION,
+    )
+
+    # Act
+    launcher.target.execute(command)
+
+    # Assert
+    window = next(argv for argv in reversed(launcher.run.argvs) if "new-window" in argv)
+    assert window[window.index("--", window.index(FACTORY_EXEC[1])) + 2 : window.index("--name")] == [
+        "--resume",
+        SESSION,
+    ]
+    [session] = launcher.registry.sessions()
+    assert session.holdout_read is True
 
 
 @pytest.mark.parametrize(

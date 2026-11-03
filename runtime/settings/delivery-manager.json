@@ -18,6 +18,10 @@
       "Grep",
       "Glob",
       "Read(/{{home}}/work/lab-*/**)"
+    ],
+    "deny": [
+      "Read(/{{home}}/work/*/.ai-aftifacts/planning-artifacts/holdouts/**)",
+      "Read(/{{home}}/work/*/*/.ai-aftifacts/planning-artifacts/holdouts/**)"
     ]
   },
   "env": {

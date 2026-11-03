@@ -1,0 +1,13 @@
+# checks for TC-4.6-02 phase given
+
+[PASS] G1 last
+  cmd: grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4602-harness.txt"
+  expected: '3'
+  observed: '3'
+
+[PASS] G2 last
+  cmd: python3 -c 'import json,re,sys; rows=json.load(open(sys.argv[1]))["sessions"]; pid=int(re.search(r"pid=(\d+)", open(sys.argv[2]).read()).group(1)); s=[x for x in rows if x["agent_id"]=="lab-1-dev"][0]; print(s["role"], s["pid"] == pid)' "$FACTORY_HOME/registry/sessions.json" "$RUN_DIR/evidence/tc-4602-pane.txt"
+  expected: 'dev True'
+  observed: 'dev True'
+
+# 2/2 PASS

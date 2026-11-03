@@ -1,0 +1,13 @@
+# checks for TC-4.6-03 phase when2
+
+[PASS] W4 last
+  cmd: grep -c ' True$' "$RUN_DIR/evidence/tc-4603-settings.txt"
+  expected: '7'
+  observed: '7'
+
+[PASS] W5 last
+  cmd: grep -c '^validator True$' "$RUN_DIR/evidence/tc-4603-settings.txt"
+  expected: '1'
+  observed: '1'
+
+# 2/2 PASS

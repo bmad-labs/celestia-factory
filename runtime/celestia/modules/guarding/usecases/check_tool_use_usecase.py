@@ -10,8 +10,10 @@ from celestia.shared.domain.apis.spool_api import SpoolApi
 from celestia.shared.domain.constants.alerts import (
     ALERT_TARGET_LIMIT,
     RULE_GH_WRITE,
+    RULE_HOLDOUT_READ,
     RULE_PROTECTED_PATH,
 )
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.gh_write_command import is_gh_write
 from celestia.shared.domain.rules.protected_path import may_write
 from celestia.shared.domain.types.guard_paths import GuardPaths
@@ -24,10 +26,11 @@ logger = logging.getLogger(__name__)
 
 
 class CheckToolUseUseCase:
-    """`PreToolUse`: deny a Protected write (CF202) and a `gh` write (CF204), and report every deny.
+    """`PreToolUse`: deny a Protected write (CF202), a holdout read (CF203) and a `gh` write (CF204), and
+    report every deny.
 
     The decision comes from local data only, so a runner that is down changes no answer; its alert goes
-    to `spool/hooks.jsonl` for the next start (AD-9, D12, D13).
+    to `spool/hooks.jsonl` for the next start (AD-9, AD-10, D12, D13).
     """
 
     def __init__(
@@ -47,6 +50,11 @@ class CheckToolUseUseCase:
     def execute(self, request: CheckToolUseRequest) -> HookDecisionResponse:
         if request.is_write:
             return self._check_write(request)
+        if request.role is not Role.VALIDATOR:
+            target = request.holdout_target()
+            if target is not None:
+                self._report(request, RULE_HOLDOUT_READ, target)
+                return HookDecisionResponse.denied(ErrorCode.HOLDOUT_READ_DENIED)
         if request.tool_name == "Bash" and is_gh_write(request.command):
             self._report(request, RULE_GH_WRITE, "gh")
             return HookDecisionResponse.denied(ErrorCode.GH_WRITE_DENIED)

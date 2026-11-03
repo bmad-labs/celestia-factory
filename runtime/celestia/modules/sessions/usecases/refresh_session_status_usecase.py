@@ -259,7 +259,12 @@ class RefreshSessionStatusUseCase:
         A session with no transcript starts fresh (04-egress-api/claude-cli.md): `--resume` of it would fail.
         """
         command = relaunch_command(
-            entry.agent_id, entry.role, entry.session_id, self._home, self._claude_config
+            entry.agent_id,
+            entry.role,
+            entry.session_id,
+            self._home,
+            self._claude_config,
+            entry.holdout_read,
         )
         if command is None:
             return False

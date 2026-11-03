@@ -1,0 +1,3 @@
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "CF203 Holdout Scenarios are hidden from your Role"}}
+cat_exit=0
+description_exit=0

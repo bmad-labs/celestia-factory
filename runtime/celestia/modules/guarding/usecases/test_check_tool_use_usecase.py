@@ -1,3 +1,6 @@
+import errno
+from pathlib import Path
+
 import pytest
 
 from celestia.modules.guarding.models.requests.check_tool_use_request import CheckToolUseRequest
@@ -8,8 +11,13 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 WORKTREE = "/Users/u/.celestia/acme-shop/work/review-lead"
+HOME = "/Users/u/.celestia/acme-shop"
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
-ENVIRONMENT = {"FACTORY_AGENT_ID": "review-lead", "FACTORY_ROLE": "review-lead"}
+ENVIRONMENT = {
+    "FACTORY_AGENT_ID": "review-lead",
+    "FACTORY_ROLE": "review-lead",
+    "FACTORY_HOME": HOME,
+}
 PATHS = GuardPaths("docs/priorities.md", "docs/wiki/")
 WIKI = WORKTREE + "/docs/wiki/index.md"
 
@@ -43,7 +51,6 @@ def _use_case(runner=None, spool=None, paths=PATHS, branch=""):
         ("Bash", {"command": "gh pr view 42"}),
         ("Bash", {"command": "git status"}),
         ("Bash", {"command": ""}),
-        ("Grep", {"pattern": "holdout"}),
     ],
 )
 def test_should_allow_the_call_when_it_writes_no_protected_path_and_no_github(tool_name, tool_input):
@@ -148,6 +155,256 @@ def test_should_allow_a_protected_path_inside_the_role_row_when_it_is_written(ro
     assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
 
 
+HOLDOUT = "/Users/u/.celestia/acme-shop/work/review-lead/.ai-aftifacts/planning-artifacts/holdouts/HS-07.md"
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input", "target"),
+    [
+        ("Read", {"file_path": HOLDOUT}, HOLDOUT),
+        ("Grep", {"pattern": "login lockout", "path": HOLDOUT}, HOLDOUT),
+        ("Glob", {"pattern": "holdouts/*.md"}, "holdouts/*.md"),
+        ("Bash", {"command": f"cat {HOLDOUT}"}, "cat"),
+        ("Bash", {"command": "grep -rn lockout holdouts/"}, "grep"),
+    ],
+)
+def test_should_deny_the_call_and_report_the_target_when_a_holdout_is_named(tool_name, tool_input, target):
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input(tool_name, tool_input), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.exit_code == 0
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF203 {ErrorCode.HOLDOUT_READ_DENIED.message}",
+        }
+    }
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["tool"], params["target"]) == (
+        "hook.alert",
+        "holdout-read",
+        tool_name,
+        target,
+    )
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input", "target"),
+    [
+        ("Grep", {"pattern": "login"}, "."),
+        ("Grep", {"pattern": "login", "path": "."}, "."),
+        ("Grep", {"pattern": "login", "path": WORKTREE}, WORKTREE),
+        ("Glob", {"pattern": "holdouts/*.md", "path": f"{WORKTREE}/src"}, "holdouts/*.md"),
+    ],
+)
+def test_should_deny_a_scan_that_can_reach_the_holdouts(tool_name, tool_input, target):
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input(tool_name, tool_input), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.exit_code == 0
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF203 {ErrorCode.HOLDOUT_READ_DENIED.message}",
+        }
+    }
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["tool"], params["target"]) == (
+        "hook.alert",
+        "holdout-read",
+        tool_name,
+        target,
+    )
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input"),
+    [
+        ("Grep", {"pattern": "login", "path": f"{WORKTREE}/src"}),
+        ("Glob", {"pattern": "**/holdouts/*", "path": f"{WORKTREE}/src"}),
+    ],
+)
+def test_should_allow_a_scan_below_the_worktree_root_when_it_names_no_real_holdout(tool_name, tool_input):
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input(tool_name, tool_input), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input"),
+    [
+        ("Grep", {"pattern": "login", "path": "."}),
+        ("Grep", {"pattern": "login"}),
+        ("Glob", {"pattern": "*.py", "path": f"{WORKTREE}/src"}),
+    ],
+)
+def test_should_allow_a_scan_of_the_subdirectory_when_the_hook_cwd_is_that_subdirectory(
+    tool_name, tool_input
+):
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input(tool_name, tool_input, f"{WORKTREE}/src"), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input", "target"),
+    [
+        ("Grep", {"pattern": "login", "path": ".."}, ".."),
+        ("Glob", {"pattern": "*.md", "path": WORKTREE}, WORKTREE),
+        ("Grep", {"pattern": "login", "path": f"{WORKTREE}/.ai-aftifacts"}, f"{WORKTREE}/.ai-aftifacts"),
+        ("Grep", {"pattern": "login", "path": f"{WORKTREE}/src/.."}, f"{WORKTREE}/src/.."),
+    ],
+)
+def test_should_deny_a_scan_from_a_subdirectory_when_it_reaches_the_worktree_root(
+    tool_name, tool_input, target
+):
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input(tool_name, tool_input, f"{WORKTREE}/src"), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF203 {ErrorCode.HOLDOUT_READ_DENIED.message}",
+        }
+    }
+    [(_, params)] = runner.calls
+    assert (params["rule"], params["target"]) == ("holdout-read", target)
+
+
+def test_should_deny_a_scan_when_its_path_resolve_hits_a_symlink_loop(tmp_path, monkeypatch):
+    # Arrange
+    home = tmp_path / "home"
+    worktree = home / "work" / "review-lead"
+    worktree.mkdir(parents=True)
+    loop = worktree / "loop"
+    loop.symlink_to(loop)
+    original = Path.resolve
+
+    def resolve(path, strict=False):
+        if path == loop:
+            raise OSError(errno.ELOOP, "Too many levels of symbolic links", str(path))
+        return original(path, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+    environment = {**ENVIRONMENT, "FACTORY_HOME": str(home)}
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(
+            _input("Grep", {"pattern": "login", "path": str(loop)}, str(worktree)), environment
+        )
+    )
+
+    # Assert
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF203 {ErrorCode.HOLDOUT_READ_DENIED.message}",
+        }
+    }
+    [(_, params)] = runner.calls
+    assert (params["rule"], params["target"]) == ("holdout-read", str(loop))
+
+
+def test_should_allow_the_call_when_only_the_description_names_a_holdout():
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(
+            _input("Bash", {"command": "ls", "description": f"read {HOLDOUT}"}), ENVIRONMENT
+        )
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input"),
+    [
+        ("Read", {"file_path": HOLDOUT}),
+        ("Grep", {"pattern": "holdouts/"}),
+        ("Bash", {"command": f"cat {HOLDOUT}"}),
+    ],
+)
+def test_should_allow_the_same_calls_when_the_app_validator_makes_them(tool_name, tool_input):
+    # Arrange
+    environment = {"FACTORY_AGENT_ID": "lab-1-validator", "FACTORY_ROLE": "validator", "FACTORY_HOME": HOME}
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input(tool_name, tool_input), environment)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+def test_should_answer_cf202_not_cf203_when_a_write_tool_names_a_holdout():
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": HOLDOUT}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"] == (
+        f"CF202 {ErrorCode.PROTECTED_PATH.message}"
+    )
+    assert [params["rule"] for _, params in runner.calls] == ["protected-path"]
+
+
 @pytest.mark.parametrize("command", ["gh pr merge 42 --squash", "gh api -X POST repos/o/r/issues"])
 def test_should_deny_the_bash_call_and_report_it_when_it_writes_to_github(command):
     # Arrange
@@ -174,6 +431,21 @@ def test_should_deny_the_bash_call_and_report_it_when_it_writes_to_github(comman
         "Bash",
         "gh",
     )
+
+
+def test_should_keep_the_deny_and_spool_the_alert_when_a_holdout_read_meets_a_down_runner():
+    # Arrange
+    spool = FakeSpool()
+    target_use_case = _use_case(FakeRunner(error=RUNNER_DOWN), spool)
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input("Read", {"file_path": HOLDOUT}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert [report["params"]["rule"] for report in spool.reports] == ["holdout-read"]
 
 
 def test_should_spool_the_alert_when_the_runner_does_not_answer():
@@ -281,7 +553,7 @@ def test_should_refuse_the_call_when_the_launch_environment_lacks_an_identity(en
 def test_should_keep_the_worktree_of_a_lab_agent_when_its_role_is_dev():
     # Arrange
     worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-1-2"
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev"}
+    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
     runner = FakeRunner()
     target = _use_case(runner)
 
@@ -317,7 +589,7 @@ def test_should_keep_the_worktree_of_a_lab_agent_when_its_role_is_dev():
 )
 def test_should_allow_the_write_when_a_lab_dev_writes_its_own_storys_spec(worktree, path):
     # Arrange
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev"}
+    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
     runner = FakeRunner()
     target = _use_case(runner)
 
@@ -364,7 +636,7 @@ def test_should_allow_the_write_when_a_lab_dev_writes_its_own_storys_spec(worktr
 )
 def test_should_deny_the_write_and_report_it_when_a_lab_role_writes_another_storys_file(worktree, role, path):
     # Arrange
-    environment = {"FACTORY_AGENT_ID": f"lab-1-{role}", "FACTORY_ROLE": role}
+    environment = {"FACTORY_AGENT_ID": f"lab-1-{role}", "FACTORY_ROLE": role, "FACTORY_HOME": HOME}
     runner = FakeRunner()
     target = _use_case(runner)
     written = f"{worktree}/{path}"
@@ -397,7 +669,7 @@ def test_should_deny_the_write_and_report_it_when_a_lab_role_writes_another_stor
 def test_should_read_the_ad23_row_of_the_branch_when_a_setup_path_is_written(branch, expected):
     # Arrange
     worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-3-4"
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev"}
+    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
     target = _use_case(branch=branch)
 
     # Act

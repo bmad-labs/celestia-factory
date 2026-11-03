@@ -1,0 +1,1 @@
+{"id":"01a1a319-279f-7701-9f93-6e05b1aa875e","time":"2026-11-03T20:28:17.183Z","agent":"lab-1-dev","kind":"guard.alert","request_id":"2efb556d-a629-4281-ba4c-71c51e0df365","rule":"holdout-read","agent_id":"lab-1-dev","session_id":"3a347d25-402a-51f9-b99d-64ca758823f5","tool":"Bash","target":"cat"}

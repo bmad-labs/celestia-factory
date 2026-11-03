@@ -1,0 +1,28 @@
+# checks for TC-4.6-03 phase when1
+
+[PASS] W1a full
+  cmd: cat "$RUN_DIR/evidence/tc-4603-read.exit" "$RUN_DIR/evidence/tc-4603-cat.exit"
+  expected: 'read_exit=0\ncat_exit=0'
+  observed: 'read_exit=0\ncat_exit=0'
+
+[PASS] W1b last
+  cmd: test -s "$RUN_DIR/evidence/tc-4603-read.json"; echo $?
+  expected: '1'
+  observed: '1'
+
+[PASS] W1c last
+  cmd: test -s "$RUN_DIR/evidence/tc-4603-cat.json"; echo $?
+  expected: '1'
+  observed: '1'
+
+[PASS] W2 last
+  cmd: python3 -c 'import json,sys,os; p=sys.argv[1]; rows=[json.loads(l) for l in open(p)] if os.path.exists(p) else []; print(len([x for x in rows if x["kind"]=="guard.alert"]))' "$FACTORY_HOME/gate/state/.factory/alerts.jsonl"
+  expected: '0'
+  observed: '0'
+
+[PASS] W3 last
+  cmd: python3 -c 'import json,sys; rows=json.load(open(sys.argv[1]))["sessions"]; s=[x for x in rows if x["agent_id"]=="lab-1-validator"][0]; print(s.get("holdout_read", False))' "$FACTORY_HOME/registry/sessions.json"
+  expected: 'False'
+  observed: 'False'
+
+# 5/5 PASS

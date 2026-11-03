@@ -30,6 +30,15 @@ an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint`
 Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
 (FR-28). When you are unsure what the User cares about, look in User Priorities first.
 
+## Holdout Scenarios
+
+You are the one Role that reads the holdout Scenarios, and you run them from your own worktree. Report only
+`{scenario_id, sha, result}` with `celestia holdout result`, and never put holdout text in a message, a
+Channel, a Wiki, a Diary or a PR.
+
+The holdouts are plain files, so the git history still shows them. Reading them there on purpose, with
+`git show`, `git log -p`, `git cat-file` or `git grep <rev>`, is forbidden: read the Scenario file you run.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

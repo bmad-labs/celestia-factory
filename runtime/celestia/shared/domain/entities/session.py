@@ -31,3 +31,6 @@ class Session:
     profile: Profile | None = None
     # The Story a Dev Agent session builds; None for every shared Role and App Validator (AD-1, AD-8).
     story_id: str | None = None
+    # Set from a `holdout-read` guard alert: this transcript holds holdout text, so no Role but the App
+    # Validator resumes it (AD-10).
+    holdout_read: bool = False
