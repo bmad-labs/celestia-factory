@@ -34,6 +34,7 @@ CONTROL = "control.json"
 BUDGET = "budget.json"
 CLAIM = RunState.CLAIMED
 REVIEWING = RunState.REVIEWING
+VALIDATING = RunState.VALIDATING
 # The moves that clear a Story out of a Lab without starting work: they never need the plan.
 CLEARING_MOVES = (RunState.PARKED, RunState.MERGED)
 # The codes the pure rules answer, mapped to the ErrorCode the runner refuses with.
@@ -232,6 +233,10 @@ class SetRunStateUseCase:
         }
         if request.lab_id is not None:
             fields["lab_id"] = request.lab_id
+        elif request.to is VALIDATING and before.lab_id is not None:
+            # The Delivery Manager reads this record to find the Lab whose Validator owns the run, so
+            # the take keeps the Lab even when the Validator names none (Story 4.7).
+            fields["lab_id"] = before.lab_id
         if request.to is CLAIM:
             fields["sha"] = self._staging_sha()
         elif request.sha is not None:

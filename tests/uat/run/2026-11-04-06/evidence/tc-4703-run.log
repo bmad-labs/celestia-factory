@@ -1,0 +1,155 @@
+
+===== PHASE tc-4703-1 =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+mkdir -p "$RUN_DIR/evidence"
+"$HARNESS/start-harness.sh" fresh > "$RUN_DIR/evidence/tc-4703-harness.txt" 2>&1
+cat "$RUN_DIR/evidence/tc-4703-harness.txt"
+. "$HARNESS/env.sh"
+STATE="$FACTORY_HOME/gate/state/.factory/runs/4-7/state.jsonl"
+mkdir -p "$(dirname "$STATE")"
+python3 - "$STATE" <<'PY'
+import json, sys
+rows = [
+    {"id": "0199a6f0-0470-7000-8000-000000000470", "time": "2026-11-04T08:00:00.000Z",
+     "agent": "delivery-manager", "kind": "run.state-changed", "request_id": "uat:4703:claimed",
+     "story_id": "4-7", "from": None, "to": "claimed", "lab_id": "lab-1",
+     "sha": "c41f7a9d2b6e8f0a3c5d7e9f1b2a4c6d8e0f2a4b", "lab_loop": 0, "review_cycle": 0},
+    {"id": "0199a6f0-0471-7000-8000-000000000471", "time": "2026-11-04T08:05:00.000Z",
+     "agent": "lab-1-dev", "kind": "run.state-changed", "request_id": "uat:4703:building",
+     "story_id": "4-7", "from": "claimed", "to": "building", "lab_loop": 0, "review_cycle": 0},
+]
+open(sys.argv[1], "w", encoding="utf-8").write("".join(json.dumps(row) + "\n" for row in rows))
+PY
+grep -qx 'runs/4-7/state.jsonl' "$FACTORY_HOME/registry/write-journal.txt" 2>/dev/null ||
+  echo 'runs/4-7/state.jsonl' >> "$FACTORY_HOME/registry/write-journal.txt"
+tmux -L celestia has-session -t factory 2>/dev/null || tmux -L celestia new-session -d -s factory -n runner-log
+PANE_ID=$(tmux -L celestia new-window -P -F '#{pane_id}' -t factory -n uat-4703)
+DEV_PANE_ID=$(tmux -L celestia new-window -P -F '#{pane_id}' -t factory -n uat-4703-dev)
+sleep 2
+PANE_PID=$(tmux -L celestia list-panes -t "$PANE_ID" -F '#{pane_pid}')
+DEV_PANE_PID=$(tmux -L celestia list-panes -t "$DEV_PANE_ID" -F '#{pane_pid}')
+echo "pane=$PANE_ID pid=$PANE_PID dev_pane=$DEV_PANE_ID dev_pid=$DEV_PANE_PID" \
+  > "$RUN_DIR/evidence/tc-4703-pane.txt"
+SESSION_PID="$PANE_PID" python3 "$HARNESS/write-session.py" lab-1-validator validator "Ganyu" 4-7 \
+  > "$RUN_DIR/evidence/tc-4703-session.txt" 2>&1
+SESSION_PID="$DEV_PANE_PID" python3 "$HARNESS/write-session.py" lab-1-dev dev "Keqing" 4-7 \
+  >> "$RUN_DIR/evidence/tc-4703-session.txt" 2>&1
+cat "$RUN_DIR/evidence/tc-4703-session.txt"
+
+----- output -----
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2822
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=e76f0d60b13e5bcb6d0c0711135f03d0bce590da
+registered lab-1-validator validator Ganyu 3137
+registered lab-1-dev dev Keqing 3141
+
+[exit 0]
+CHECK harness three exit=0 lines: PASS
+  cmd: grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4703-harness.txt"
+  expect: 3
+  observed: 3
+CHECK seeded log ends on building: PASS
+  cmd: python3 -c 'import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; print(rows[-1]["to"])' "$FACTORY_HOME/gate/state/.factory/runs/4-7/state.jsonl"
+  expect: building
+  observed: building
+CHECK both panes registered: PASS
+  cmd: python3 -c 'import json,sys; rows=json.load(open(sys.argv[1]))["sessions"]; print(sorted(s["agent_id"] for s in rows))' "$FACTORY_HOME/registry/sessions.json"
+  expect: ['lab-1-dev', 'lab-1-validator']
+  observed: ['lab-1-dev', 'lab-1-validator']
+
+===== PHASE tc-4703-2 =====
+export RUN_DIR
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
+. "$HARNESS/env.sh"
+PANE_ID=$(sed -n 's/^pane=\([^ ]*\) pid=.*/\1/p' "$RUN_DIR/evidence/tc-4703-pane.txt")
+DEV_PANE_ID=$(sed -n 's/^dev_pane=\([^ ]*\) dev_pid=.*/\1/p' "$RUN_DIR/evidence/tc-4703-pane.txt")
+CLI="$(dirname "$FACTORY_HOME")/bin/celestia"
+cat > "$RUN_DIR/tc-4703-validating.json" <<'JSON'
+{"request_id": "lab-1-validator:run:4-7:validating:3f9a1c2b7d4e", "story_id": "4-7",
+ "to": "validating", "lab_id": "lab-1", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"}
+JSON
+cat > "$RUN_DIR/tc-4703-dev.json" <<'JSON'
+{"request_id": "lab-1-dev:run:4-7:validating:3f9a1c2b7d4e", "story_id": "4-7",
+ "to": "validating", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"}
+JSON
+cat > "$RUN_DIR/tc-4703.sh" <<SH
+FACTORY_HOME="$FACTORY_HOME" FACTORY_ROLE=validator FACTORY_AGENT_ID=lab-1-validator "$CLI" run set < "$RUN_DIR/tc-4703-validating.json" > "$RUN_DIR/evidence/tc-4703-validating.json" 2>&1
+echo "validating_exit=\$?" > "$RUN_DIR/evidence/tc-4703-validating.exit"
+SH
+cat > "$RUN_DIR/tc-4703-dev.sh" <<SH
+FACTORY_HOME="$FACTORY_HOME" FACTORY_ROLE=dev FACTORY_AGENT_ID=lab-1-dev "$CLI" run set < "$RUN_DIR/tc-4703-dev.json" > "$RUN_DIR/evidence/tc-4703-dev.json" 2>&1
+echo "dev_exit=\$?" > "$RUN_DIR/evidence/tc-4703-dev.exit"
+SH
+tmux -L celestia send-keys -t "$PANE_ID" "sh $RUN_DIR/tc-4703.sh" Enter
+for _ in $(seq 1 30); do
+  test -f "$RUN_DIR/evidence/tc-4703-validating.exit" && break
+  sleep 1
+done
+tmux -L celestia send-keys -t "$DEV_PANE_ID" "sh $RUN_DIR/tc-4703-dev.sh" Enter
+for _ in $(seq 1 30); do
+  test -f "$RUN_DIR/evidence/tc-4703-dev.exit" && break
+  sleep 1
+done
+cat "$RUN_DIR/evidence/tc-4703-validating.exit" "$RUN_DIR/evidence/tc-4703-validating.json" \
+    "$RUN_DIR/evidence/tc-4703-dev.exit" "$RUN_DIR/evidence/tc-4703-dev.json"
+cp "$STATE" "$RUN_DIR/evidence/tc-4703-state.jsonl"
+
+----- output -----
+validating_exit=3
+{"status": "refused", "code": "CF411", "message": "4-7 is not a Story in .ai-aftifacts/implementation-artifacts/factory-plan.yaml; add it to the plan, or use an id the plan has"}
+dev_exit=3
+{"status": "refused", "code": "CF411", "message": "4-7 is not a Story in .ai-aftifacts/implementation-artifacts/factory-plan.yaml; add it to the plan, or use an id the plan has"}
+
+[stderr]
+cp: : No such file or directory
+
+[exit 1]
+CHECK validator move answered ok: FAIL
+  cmd: cat "$RUN_DIR/evidence/tc-4703-validating.exit"
+  expect: validating_exit=0
+  observed: validating_exit=3
+CHECK one building -> validating record with the SHA and lab-1: FAIL
+  cmd: python3 -c 'import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; r=rows[-1]; print(len(rows), r["agent"], r["from"], r["to"], r["lab_id"], r["sha"])' "$RUN_DIR/evidence/tc-4703-state.jsonl"
+  expect: 3 lab-1-validator building validating lab-1 3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345
+  observed: 
+  stderr: Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; r=rows[-1]; print(len(rows), r["agent"], r["from"], r["to"], r["lab_id"], r["sha"])
+                                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-04-06/evidence/tc-4703-state.jsonl'
+CHECK dev move is CF303: FAIL
+  cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["code"])' "$RUN_DIR/evidence/tc-4703-dev.json"
+  expect: CF303
+  observed: CF411
+CHECK dev call exited 0: FAIL
+  cmd: cat "$RUN_DIR/evidence/tc-4703-dev.exit"
+  expect: dev_exit=0
+  observed: dev_exit=3
+CHECK dev move wrote nothing: FAIL
+  cmd: python3 -c 'import json,sys; print(len([1 for l in open(sys.argv[1]) if l.strip()]))' "$RUN_DIR/evidence/tc-4703-state.jsonl"
+  expect: 3
+  observed: 
+  stderr: Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(len([1 for l in open(sys.argv[1]) if l.strip()]))
+                                           ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-04-06/evidence/tc-4703-state.jsonl'
+
+===== PHASE tc-4703-3 =====
+tmux -L celestia kill-window -t uat-4703 2>/dev/null || true
+tmux -L celestia kill-window -t uat-4703-dev 2>/dev/null || true
+rm -f "$RUN_DIR"/tc-4703*.sh "$RUN_DIR"/tc-4703*.json
+"$PROJECT_ROOT/tests/uat/harness/story-3-7/stop-harness.sh"
+
+----- output -----
+tmux_stopped=0
+home_removed=0
+
+[exit 0]

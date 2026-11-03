@@ -11,6 +11,8 @@ STATUS_LINE_COMMAND = "bin/celestia-statusline"
 STATUS_LINE_REFRESH_SECONDS = 30
 # The holdout folder as a worktree holds it (AD-10).
 HOLDOUT_FOLDER = ".ai-aftifacts/planning-artifacts/holdouts"
+# The runner's secrets for the app under test, which only the App Validator sources (AD-22).
+SECRETS_FOLDER = "secrets"
 # The worktree depths the code makes: `work/<role>`, and `work/<lab>/<story-…>` or `work/<lab>/validator`
 # (AD-8). A settings file is written once, at launch, and a Lab or Story worktree appears after it, so
 # each rule names a pattern and not one absolute path.
@@ -54,6 +56,15 @@ def holdout_deny_rules(home: Path) -> tuple[str, ...]:
     appears after it. The path needs the double slash: Claude Code silently ignores a single one.
     """
     return tuple(f"Read(/{home}/work/{depth}/{HOLDOUT_FOLDER}/**)" for depth in HOLDOUT_WORKTREE_DEPTHS)
+
+
+def secrets_deny_rule(home: Path) -> str:
+    """The `Read` deny rule that hides `secrets/` from every Role but the App Validator (AD-22).
+
+    The App Validator sources `secrets/app.env`; every other Role must not read the app's secrets. The
+    path needs the double slash, as the holdout rules do.
+    """
+    return f"Read(/{home}/{SECRETS_FOLDER}/**)"
 
 
 def broken_pins(settings: Mapping[str, Any], marker: str, required_deny: Iterable[str] = ()) -> list[str]:

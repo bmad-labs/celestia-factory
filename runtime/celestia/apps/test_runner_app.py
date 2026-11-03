@@ -11,7 +11,12 @@ import pytest
 from celestia.apps import runner_app
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
 from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
-from celestia.modules.control.usecases.fakes import FakeClaudeInstall, FakePower, FakeSmokeTest
+from celestia.modules.control.usecases.fakes import (
+    FakeClaudeInstall,
+    FakeKeychain,
+    FakePower,
+    FakeSmokeTest,
+)
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
@@ -29,7 +34,7 @@ from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.bus.command_bus import CommandBus
-from celestia.shared.config.fakes import install_config
+from celestia.shared.config.fakes import install_config, set_key
 from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
@@ -171,7 +176,7 @@ def _blueprint(root: Path) -> Path:
 
 
 def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, process=None, github=None):
-    """Fake git, power and clocks; `claude` and tmux are the real APIs on a fake `run`."""
+    """Fake git, power, clocks and keychain; `claude` and tmux are the real APIs on a fake `run`."""
     run = run or FakeRun(ToolsAnswer())
     return OutsideCalls(
         git or FakeGit(),
@@ -186,6 +191,7 @@ def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, p
         process or FakeProcess(),
         FakeClaudeInstall(),
         FakeSmokeTest(),
+        FakeKeychain(),
     )
 
 
@@ -513,6 +519,42 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
     ]
     assert len(list(home.factory_root.glob("agents/*/sessions.jsonl"))) == 5
     assert (home.bin / "celestia").read_text().startswith("#!/bin/sh\nexec ")
+
+
+def test_should_write_the_app_env_mode_0600_when_control_start_passes_with_one_app_key(
+    tmp_path, monkeypatch, tools_run
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    blueprint = _blueprint(tmp_path / "blueprint")
+    config_directory = install_config(tmp_path / "config", "node")
+    set_key(config_directory, "app_env_keys", '["DATABASE_URL"]')
+    outside = replace(
+        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}), tools_run),
+        keychain=FakeKeychain({("celestia.acme-shop.app-env", "DATABASE_URL"): "postgres://shop two"}),
+    )
+    _deploy(FactoryHome(tmp_path / "h"))
+    _stage_blueprint(FactoryHome(Path("h")))
+    target = build_runner(home, REPO, config_directory, outside)
+
+    # Act
+    result, _ = asyncio.run(
+        _call_while_serving(
+            target,
+            home,
+            "control.start",
+            {"blueprint_path": str(blueprint), "blueprint_relative_path": BLUEPRINT_RELATIVE},
+        )
+    )
+
+    # Assert
+    assert result["status"] == "ok"
+    app_env = home.app_env_file
+    assert (app_env.read_text(), stat.S_IMODE(app_env.stat().st_mode)) == (
+        "DATABASE_URL='postgres://shop two'\n",
+        0o600,
+    )
 
 
 def test_should_refuse_with_cf604_and_open_no_window_when_main_holds_no_runtime(
@@ -1432,6 +1474,77 @@ def test_should_refuse_cf611_when_a_bound_dm_asks_for_an_action_no_story_built(t
     # Assert
     assert (result["status"], result["code"]) == ("failed", "CF611")
     assert "`request grade`" in result["message"]
+
+
+def test_should_serve_agent_holdout_result_and_write_one_record_when_a_validator_records_it(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("lab-1-validator", Role.VALIDATOR, GUARD_SESSION, os.getpid(), display_name="Ganyu")
+    )
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    ).append(
+        "runs/4-7/state.jsonl",
+        Record.create(
+            "lab-1-validator",
+            "run.state-changed",
+            "lab-1-validator:run:4-7:validating:1",
+            {"story_id": "4-7", "from": "building", "to": "validating", "lab_id": "lab-1"},
+            datetime.now(UTC),
+        ),
+    )
+    params = {
+        "request_id": "lab-1-validator:holdout:4-7:HS-07:3f9a1c2b7d4e",
+        "target": "story",
+        "story_id": "4-7",
+        "scenario_id": "HS-07",
+        "sha": SHA,
+        "result": "pass",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.holdout.result", params))
+
+    # Assert
+    assert (result["status"], result["code"]) == ("ok", "CF000")
+    assert result["data"]["record_id"]
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    [record] = records.records("runs/4-7/holdouts.jsonl")
+    assert (record.agent, record.fields["scenario_id"], record.fields["result"]) == (
+        "lab-1-validator",
+        "HS-07",
+        "pass",
+    )
+
+
+def test_should_refuse_cf201_when_a_dev_session_records_a_holdout_result(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("lab-1-dev", Role.DEV, GUARD_SESSION, os.getpid(), display_name="Ganyu")
+    )
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    params = {
+        "request_id": "lab-1-dev:holdout:4-7:HS-07:3f9a1c2b7d4e",
+        "target": "story",
+        "story_id": "4-7",
+        "scenario_id": "HS-07",
+        "sha": SHA,
+        "result": "pass",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.holdout.result", params))
+
+    # Assert
+    assert (result["status"], result["code"]) == ("refused", "CF201")
+    assert not (home.factory_root / "runs" / "4-7" / "holdouts.jsonl").exists()
 
 
 def test_should_refuse_cf201_when_a_po_session_asks_for_a_privileged_request(tmp_path, monkeypatch):

@@ -7,4 +7,7 @@ from celestia.utils.response import Response
 
 
 def rpc_methods(controller: StoryController) -> dict[str, Callable[[Caller, dict[str, Any]], Response]]:
-    return {"agent.run.set": controller.run_set}
+    return {
+        "agent.run.set": controller.run_set,
+        "agent.holdout.result": controller.holdout_result,
+    }

@@ -1,0 +1,45 @@
+
+===== PHASE tc-4708-1 =====
+export RUN_DIR
+PROJECT_ROOT="${PROJECT_ROOT:-$HOME/celestia-factory}"
+mkdir -p "$RUN_DIR/evidence"
+REPO="$HOME/uat/celestia-factory-test"
+HOME_DIR="$HOME/.celestia/bmad-labs-celestia-factory-test"
+CONFIG="$REPO/.factory-runtime/config/factory.toml"
+cp "$CONFIG" "$RUN_DIR/evidence/tc-4708-factory.toml.orig"
+python3 - "$CONFIG" <<'PY'
+import re, sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+text = re.sub(r"^app_env_keys = .*$", 'app_env_keys = ["UAT_APP_SECRET"]', text, flags=re.MULTILINE)
+open(path, "w", encoding="utf-8").write(text)
+PY
+security delete-generic-password -s celestia.bmad-labs-celestia-factory-test.app-env -a UAT_APP_SECRET > /dev/null 2>&1 || true
+rm -f "$HOME_DIR/secrets/app.env"
+grep -n '^app_env_keys' "$CONFIG" > "$RUN_DIR/evidence/tc-4708-config.txt"
+cat "$RUN_DIR/evidence/tc-4708-config.txt"
+
+----- output -----
+13:app_env_keys = ["UAT_APP_SECRET"]
+
+[exit 0]
+CHECK config names the one key: PASS
+  cmd: cat "$RUN_DIR/evidence/tc-4708-config.txt"
+  expect: a line holding 'app_env_keys = ["UAT_APP_SECRET"]'
+  observed: 13:app_env_keys = ["UAT_APP_SECRET"]
+CHECK no secret file exists: PASS
+  cmd: test ! -e "$HOME/.celestia/bmad-labs-celestia-factory-test/secrets/app.env"; echo $?
+  expect: 0
+  observed: 0
+
+===== PHASE tc-4708-4 =====
+export RUN_DIR
+REPO="$HOME/uat/celestia-factory-test"
+HOME_DIR="$HOME/.celestia/bmad-labs-celestia-factory-test"
+security delete-generic-password -s celestia.bmad-labs-celestia-factory-test.app-env -a UAT_APP_SECRET > /dev/null 2>&1 || true
+cp "$RUN_DIR/evidence/tc-4708-factory.toml.orig" "$REPO/.factory-runtime/config/factory.toml"
+rm -f "$HOME_DIR/secrets/app.env"
+
+----- output -----
+
+[exit 0]

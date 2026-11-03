@@ -64,6 +64,32 @@ target: the runner refuses the request only above it.
 
 The runner writes the Lab record and the Lab `general` Channel; you never write them.
 
+## Validate a Story
+
+An `in-review` `build-result` item means the Story is ready for the App Validator. When that item is in
+your inbox, send the Lab's App Validator one `SendMessage`: name the Story and the result's `head`, and
+ask it to validate that SHA.
+
+The item is a pointer, not the result. Its `ref` is the build-result record's id: read that record with
+`celestia records show` `--record run-state` `--id <ref>`, and take the `head` and the `status` from it.
+The summary is short, so the full SHA and the spec path are in the record alone.
+
+First find the Lab that holds the Story: read its run record with
+`celestia records tail --record run-state --story-id <story_id> --n 1` and take its `lab_id`. The
+Validator's `run set` `to: validating` keeps that `lab_id` on the newest record. With two Labs open, the
+newest Lab is not always the one that holds the Story.
+
+Then read the Lab record for that id: `celestia records tail --record labs --n 20` returns the newest
+`lab.created` and `lab.destroyed` rows, and the `lab.created` row whose `lab_id` matches holds the App
+Validator's display name in `validator_name`.
+
+Before the first relay to a Lab, add its App Validator to your contacts: `celestia contacts set` with a
+new `request_id` and the whole map. It replaces `contacts.json`, so include every pair the file holds and
+add `lab-<n>-validator` to your own list; you message only the Agents your `may_message` list names.
+
+A `blocked` result sends no message: the Story is not ready for validation, and you replan or park it
+instead.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

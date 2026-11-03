@@ -1,0 +1,11 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=20110
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=b5a0fdb697f9015793aea5dc83d5cfd350d20896
+registered lab-1-validator validator Ganyu 20395
+registered lab-1-dev dev Keqing 20401

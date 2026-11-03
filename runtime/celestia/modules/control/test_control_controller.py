@@ -12,6 +12,7 @@ from celestia.modules.control.usecases.fakes import (
     FakeConfig,
     FakeDeployRuntime,
     FakeHealth,
+    FakeLoadAppEnv,
     FakeLocks,
     FakePermissions,
     FakePower,
@@ -69,6 +70,7 @@ def controller(config):
             FakeClaudeConfig(),
             FakeDeployRuntime(),
             FakePrepareClaudeCode(),
+            FakeLoadAppEnv(),
             power,
             stops,
         )

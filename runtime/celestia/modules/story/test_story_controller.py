@@ -1,6 +1,8 @@
 import pytest
 
+from celestia.modules.story.models.presenters.holdout_result_presenter import HoldoutResultPresenter
 from celestia.modules.story.models.presenters.run_state_presenter import RunStatePresenter
+from celestia.modules.story.models.requests.holdout_result_request import HoldoutResultRequest
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.modules.story.story_controller import StoryController
 from celestia.shared.domain.enums.role import Role
@@ -10,6 +12,7 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+VALIDATOR = Caller("lab-1-validator", Role.VALIDATOR, "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
 PARAMS = {
     "request_id": "delivery-manager:run:4-2:claimed:1",
     "story_id": "4-2",
@@ -17,6 +20,15 @@ PARAMS = {
     "lab_id": "lab-1",
 }
 RECORD = "0199a6f0-0400-7000-8000-000000000400"
+HOLDOUT = "0199a6f0-0470-7000-8000-000000000470"
+HOLDOUT_PARAMS = {
+    "request_id": "lab-1-validator:holdout:4-7:HS-07:3f9a1c2b7d4e",
+    "target": "story",
+    "story_id": "4-7",
+    "scenario_id": "HS-07",
+    "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+    "result": "pass",
+}
 
 
 class StubSetRunState:
@@ -31,10 +43,25 @@ class StubSetRunState:
         return self.presenter
 
 
+class StubRecordHoldoutResult:
+    """The holdout use case as the controller sees it: one call in, one `record_id` out."""
+
+    def __init__(self) -> None:
+        self.requests: list[HoldoutResultRequest] = []
+
+    def execute(self, request: HoldoutResultRequest) -> HoldoutResultPresenter:
+        self.requests.append(request)
+        return HoldoutResultPresenter(HOLDOUT)
+
+
+def _target(set_run_state=None, holdout=None) -> StoryController:
+    return StoryController(set_run_state or StubSetRunState(), holdout or StubRecordHoldoutResult())
+
+
 def test_should_answer_the_record_and_both_states_when_the_move_runs():
     # Arrange
     use_case = StubSetRunState()
-    target = StoryController(use_case)
+    target = _target(use_case)
 
     # Act
     response = target.run_set(DM, PARAMS)
@@ -57,7 +84,7 @@ def test_should_answer_the_record_and_both_states_when_the_move_runs():
 
 def test_should_refuse_cf101_when_the_move_names_no_run_state():
     # Arrange
-    target = StoryController(StubSetRunState())
+    target = _target()
 
     # Act
     act = lambda: target.run_set(DM, {**PARAMS, "to": "shipped"})
@@ -70,10 +97,79 @@ def test_should_refuse_cf101_when_the_move_names_no_run_state():
 
 def test_should_refuse_cf207_when_the_caller_is_not_inside_a_factory_session():
     # Arrange
-    target = StoryController(StubSetRunState())
+    target = _target()
 
     # Act
     act = lambda: target.run_set(Caller(), PARAMS)
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SESSION_NOT_FACTORY
+
+
+def test_should_answer_the_holdout_record_when_the_validator_records_a_scenario():
+    # Arrange
+    use_case = StubRecordHoldoutResult()
+    target = _target(holdout=use_case)
+
+    # Act
+    response = target.holdout_result(VALIDATOR, HOLDOUT_PARAMS)
+
+    # Assert
+    assert response.to_dict() == {
+        "status": "ok",
+        "code": "CF000",
+        "message": "Done",
+        "data": {"record_id": HOLDOUT},
+    }
+    [request] = use_case.requests
+    assert (request.agent_id, request.role, request.target, request.story_id) == (
+        "lab-1-validator",
+        Role.VALIDATOR,
+        "story",
+        "4-7",
+    )
+
+
+def test_should_refuse_cf101_when_a_story_result_names_no_story():
+    # Arrange
+    target = _target()
+
+    # Act
+    act = lambda: target.holdout_result(VALIDATOR, {**HOLDOUT_PARAMS, "story_id": None})
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "story_id" in refused.value.message) == (
+        ErrorCode.INPUT_INVALID,
+        True,
+    )
+
+
+def test_should_refuse_cf101_when_the_target_is_neither_story_nor_staging():
+    # Arrange
+    target = _target()
+
+    # Act
+    act = lambda: target.holdout_result(VALIDATOR, {**HOLDOUT_PARAMS, "target": "lab"})
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "target" in refused.value.message) == (
+        ErrorCode.INPUT_INVALID,
+        True,
+    )
+
+
+def test_should_refuse_cf207_when_a_holdout_result_comes_from_no_session():
+    # Arrange
+    target = _target()
+
+    # Act
+    act = lambda: target.holdout_result(Caller(), HOLDOUT_PARAMS)
 
     # Assert
     with pytest.raises(FactoryError) as refused:
