@@ -4,6 +4,7 @@ from celestia.shared.domain.entities.shutdown import Relaunch
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
 from celestia.shared.domain.rules.first_prompt import first_prompt
+from celestia.shared.domain.rules.session_worktree import session_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
 
 
@@ -13,9 +14,15 @@ def relaunch_command(
     session_id: str,
     home: FactoryHome,
     claude_config: ClaudeConfigRepository,
-) -> LaunchSessionCommand:
-    """The launch command of a session that ended: resume its transcript, or start fresh without one."""
-    cwd = home.work / role
+) -> LaunchSessionCommand | None:
+    """The launch command of a session that ended: resume its transcript, or start fresh without one.
+
+    None for a Dev Agent: its worktree is one Story's and the registry holds no `cwd`, so only the
+    reconcile can bring it back, with a new session (AD-1, D5).
+    """
+    cwd = session_worktree(home.work, agent_id, role)
+    if cwd is None:
+        return None
     resume_session_id = session_id if claude_config.has_transcript(cwd, session_id) else None
     return LaunchSessionCommand(
         agent_id=agent_id,
@@ -39,6 +46,8 @@ class RelaunchSession:
         self._claude_config = claude_config
 
     def execute(self, agent_id: str, relaunch: Relaunch) -> None:
-        self._bus.execute(
-            relaunch_command(agent_id, relaunch.role, relaunch.session_id, self._home, self._claude_config)
+        command = relaunch_command(
+            agent_id, relaunch.role, relaunch.session_id, self._home, self._claude_config
         )
+        if command is not None:
+            self._bus.execute(command)

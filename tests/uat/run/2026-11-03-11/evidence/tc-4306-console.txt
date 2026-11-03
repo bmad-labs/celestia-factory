@@ -1,0 +1,32 @@
+CHECK PASS [PRE] test -f "$PROJECT_ROOT/tests/uat/harness/story-3-7/start-harness.sh"; echo $?
+PRE MANUAL (host-side): tart-box status
+CHECK PASS [PRE] test ! -e /tmp/cfuat-37; echo $?
+PRE SKIP (no command pair): - [ ] `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"` prints no error)
+===== WHEN1 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=5140
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=366e56d9d5a3adc008b1d91d252587673044ecd3
+status: 'done'
+CHECK PASS [WHEN1] grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4306-harness.txt"
+CHECK PASS [WHEN1] grep -c "done" "$RUN_DIR/evidence/tc-4306-spec-status.txt"
+===== WHEN2 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a199-e5fb-759b-a5d6-194d6e78b603", "from": null, "to": "claimed"}}
+worktree-exit=1
+no server running on /private/tmp/tmux-501/celestia
+story-entries 0
+['delivery-manager']
+CHECK PASS [WHEN2] python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"]["to"])' "$RUN_DIR/evidence/tc-4306-claim.json"
+CHECK PASS [WHEN2] grep -c '^worktree-exit=1$' "$RUN_DIR/evidence/tc-4306-facts.txt"
+CHECK PASS [WHEN2] grep -c '|'"$FACTORY_HOME"'/work/lab-1/story-4-2$' "$RUN_DIR/evidence/tc-4306-facts.txt"
+CHECK PASS [WHEN2] grep -c 'lab-1-dev' "$RUN_DIR/evidence/tc-4306-agents.txt"
+CHECK PASS [WHEN2] grep -c '^story-entries 0$' "$RUN_DIR/evidence/tc-4306-facts.txt"
+===== CLEANUP =====
+tmux_stopped=0
+home_removed=0
+case-summary checks=9 pass=9 fail=0

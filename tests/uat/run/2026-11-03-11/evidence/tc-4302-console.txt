@@ -1,0 +1,52 @@
+CHECK PASS [PRE] test -f "$PROJECT_ROOT/tests/uat/harness/story-3-7/start-harness.sh"; echo $?
+PRE MANUAL (host-side): tart-box status
+CHECK PASS [PRE] test ! -e /tmp/cfuat-37; echo $?
+PRE SKIP (no command pair): - [ ] `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"` prints no error)
+===== WHEN1 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1646
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=b1702d79a2d6f1054735181d78258198b0e57f64
+CHECK PASS [WHEN1] grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-4302-harness.txt"
+CHECK PASS [WHEN1] git --git-dir "$UAT_ORIGIN" show staging:.ai-aftifacts/planning-artifacts/epics.md | grep -c '^### Story 4.2'
+===== WHEN2 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a18d-05b2-7543-af6c-673ce1544f95", "from": null, "to": "claimed"}}
+sleep 3600
+CHECK PASS [WHEN2] python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"]["to"])' "$RUN_DIR/evidence/tc-4302-claim.json"
+CHECK FAIL [WHEN2] grep -c 'bmad-build-auto' "$RUN_DIR/evidence/tc-4302-first-prompt.txt"
+  expected: 1
+  observed: 0
+CHECK FAIL [WHEN2] grep -c '### Story 4.2' "$RUN_DIR/evidence/tc-4302-first-prompt.txt"
+  expected: 1
+  observed: 0
+CHECK FAIL [WHEN2] grep -c 'Load the factory-dev skill and follow its boot read order' "$RUN_DIR/evidence/tc-4302-first-prompt.txt"
+  expected: 1
+  observed: 0
+===== WHEN3 =====
+seeded building
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a18d-0710-77f9-b2a1-e6bbe25c3afa", "from": "building", "to": "claimed"}}
+sleep 3600
+CHECK PASS [WHEN3] python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; print(d["from"], d["to"])' "$RUN_DIR/evidence/tc-4302-reclaim.json"
+CHECK FAIL [WHEN3] grep -c '.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md' "$RUN_DIR/evidence/tc-4302-later-prompt.txt"
+  expected: 1
+  observed: 0
+CHECK PASS [WHEN3] grep -c '### Story' "$RUN_DIR/evidence/tc-4302-later-prompt.txt"
+CHECK FAIL [WHEN3] test "$(cat "$RUN_DIR/evidence/tc-4302-context-mtime.txt")" -gt 0; echo $?
+  expected: 0
+  observed: 1
+===== WHEN4 =====
+seeded building
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a18d-0f79-7357-a5ab-bb3baf133fba", "from": "building", "to": "claimed"}}
+cf610 True True True
+CHECK PASS [WHEN4] python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"]["to"])' "$RUN_DIR/evidence/tc-4302-ambiguous.json"
+CHECK PASS [WHEN4] grep -c '^cf610 True True True$' "$RUN_DIR/evidence/tc-4302-cf610.txt"
+CHECK PASS [WHEN4] grep -c '|'"$FACTORY_HOME"'/work/lab-1/story-4-2$' "$RUN_DIR/evidence/tc-4302-windows.txt"
+===== CLEANUP =====
+tmux_stopped=0
+home_removed=0
+case-summary checks=15 pass=10 fail=5

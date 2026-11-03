@@ -31,7 +31,7 @@ Files:
 | `setup.py` | the scratch home, the bare `origin`, the gate clone, the work clone, the board, and `gh-state.json` with `main_sha` seeded from `origin`'s `main` |
 | `fake-gh.py` | the stateful `gh` stand-in for `acme/uat37`; it logs every call and answers `api repos/acme/uat37/commits/main` from `main_sha` |
 | `write-session.py` | registers one shell as a session on the deployed SHA: `write-session.py <agent_id> <role> <display_name>` with `SESSION_PID` in the environment |
-| `claude-stand-in.py` | answers `--version` and `agents --json` from the scratch registry, so the tick keeps the sessions |
+| `claude-stand-in.py` | answers `--version` and `agents --json` from the scratch registry; a launch records its `argv` in `registry/claude-argv.jsonl` and sleeps, so the pane stays alive and a case can read the prompt |
 | `start-harness.sh`, `stop-harness.sh` | the lifecycle above |
 
 No real GitHub, keychain, product repo or tmux server is touched. The App token is a stand-in in the scratch

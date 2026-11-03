@@ -12,9 +12,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-11-keep-sessions-alive-through-crashes-and-closed-tabs.md`
   summary: The crash retry budget lives in runner memory, so a restart gives every Agent a fresh retry.
   evidence: accepted (AD-1). A restart adopts or resumes cleanly; a budget on disk would need a new record kind. Sprint change proposal §4.3 records the rule.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-11-keep-sessions-alive-through-crashes-and-closed-tabs.md`
-  summary: A Lab Role's session is skipped, not resumed: its worktree is not `work/<role>`.
-  evidence: medium. `refresh_session_status_usecase.py` leaves an entry whose Role is not in `SHARED_ROLES` alone and logs it once; Epic 4 owns Lab worktrees and their recovery.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-12-wake-an-agent-when-work-waits.md`
   summary: Wake step 4 (stop and resume with the doorbell as its first prompt) is not built; the ladder ends after the gated `send-keys`.
   evidence: accepted (spec decision 2026-10-31). A live `idle` session holds its own lock, so `LaunchSessionHandler._check_free` refuses its session id, and stopping it needs `StopSessionCommand` (Story 1.14). `wake_agent_handler.py` logs a wake that reached no rung, or one that stayed unproven after its last rung, and the next tick starts again. Sprint change proposal §4.1 records the rule.
@@ -114,9 +111,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
   summary: Closed, Gap G15 — `touches` may be empty. The design now requires at least one glob, so this register holds no open item for it; the `touches_overlap` rule and its claim caller are Story 4.2's.
   evidence: closed before Epic 4: `factory-plan.schema.json:85-91` has `"minItems": 1`, and `shared-domain.md:50` says a docs-only Story names the document it writes, never an empty list.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
-  summary: A claim writes no `DispatchStoryCommand`: no worktree and no Dev Agent session follow `claimed`.
-  evidence: medium. Story 4.3 owns the dispatch (`epics.md:1273-1275`, `modules.md:156`); `SetRunStateUseCase` appends the one `run.state-changed` and sends nothing. Closes at Story 4.3.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
   summary: A run-state move records no cost: `RecordRunCostCommand` (`modules.md:283`) has no class, handler or record kind.
   evidence: low. `metering` holds use cases only, and Epic 7 reads cost per Story (`epics.md:1795`). The move writes its record and nothing else; the closing Story adds the cost record.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
@@ -149,3 +143,21 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-2-claim-the-next-ready-story.md`
   summary: A `control.json` that exists but cannot be read has no code of its own, so the claim and `agent.request` both refuse it as `CF410` (paused).
   evidence: low, and a design finding. `01-project-structure/error-codes.md` gives `CF410` the meaning "the Factory is paused", and a corrupt control file is a different fault that must not let work start. `ControlState.from_document` fails closed for both paths; the report-only paths log and count the Factory as running. Blocker: the design package; a `bmad-correct-course` clause must name the code a corrupt control file answers.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-3-dispatch-a-fresh-dev-agent-per-story.md`
+  summary: `ReconcileRunsUseCase` re-dispatches a `claimed` Story but does not replay `request.submitted` records that have no outcome.
+  evidence: low. `modules.md:155` gives the replay to the same use case; the lost requests are the merge and Plan PR paths (`ExecuteRequestUseCase`), which are Epic 5's `merge` work. Blocker: Epic 5 Story 5.7/5.8, which own the merge path's outside-action keys.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-3-dispatch-a-fresh-dev-agent-per-story.md`
+  summary: A session whose `cwd` is a subdirectory is still refused `CF202` on paths it may write.
+  evidence: medium. `check_tool_use_request.py:45` passes the hook's `cwd` to `may_write`; closing it needs the launched worktree in the session's own data (a `cwd` on `registry/sessions.json` or a `FACTORY_WORKTREE` env var), because bounding the root at the nearest `.git` would let an Agent create a nested `.git` and pick its own branch (`deferred-work.md:104`). Blocker: a design change to `06-data-modeling/registry-sessions.schema.json` or `05-claude-code-integration/README.md`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-3-dispatch-a-fresh-dev-agent-per-story.md`
+  summary: `worktrees.json` is written when a Story worktree is created; its `head`, `dirty`, park and remove updates are not.
+  evidence: low. AD-8 asks the runner to update it on every create, park, remove and loop (`ARCHITECTURE-SPINE.md:284`). Park is Story 4.9 and the reader that needs `dirty` is `agent.worktree.list` for shared Agents (Story 4.10). Blocker: Story 4.9 and Story 4.10.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-3-dispatch-a-fresh-dev-agent-per-story.md`
+  summary: A Story worktree is never removed: `lab-<n>/story-<id>/` stays after the Story merges.
+  evidence: low. Removal belongs to the merge and park paths (`worktree_remove` has no caller yet, `shared-domain.md:118`). Blocker: Epic 5's merge path and Story 4.9's park.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-3-dispatch-a-fresh-dev-agent-per-story.md`
+  summary: A dispatch that keeps failing leaves a `claimed` Story with no Dev Agent session and no health problem: the refusal is only a runner-log line.
+  evidence: medium. The claim record stands and `ReconcileRunsUseCase` retries every loop, but nothing counts the retries, so a `settings/dev.json` or work-clone fault stays invisible. Blocker: Story 4.11, whose `health.digest` owns the stuck-Lab and stale-claim signals (`epics.md:1454`).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-3-dispatch-a-fresh-dev-agent-per-story.md`
+  summary: The trash move keeps a leftover's commits on a local `trash/<time>-story-<id>` branch, but AD-7's branch list does not name `trash/*`.
+  evidence: low, and a design finding. `epics.md:1276` says "a leftover worktree from a crash with another branch moves to `work/.trash/<time>/`, never deleted", and `04-egress-api/git.md:43` repeats it; AD-7 (`ARCHITECTURE-SPINE.md:252`) names every branch: "Branches: `main`, `staging`, `factory/state`, `story/<id>-<slug>`, `setup/<slug>`, `plan/<slug>`, `retro/<slug>`, `blueprint/<slug>`, `proposal/<slug>`, `wiki/<date>`." A `trash/*` branch is not in that list. It stays local and is never pushed, so no ruleset sees it. Blocker: a design change to AD-7's branch list and `04-egress-api/git.md:43`.

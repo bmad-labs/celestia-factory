@@ -31,6 +31,10 @@ class GitApi(Protocol):
         """The commit a ref points to, or None when the ref does not exist."""
         ...
 
+    def current_branch(self, worktree: Path) -> str | None:
+        """The branch the worktree's HEAD is on; None on a detached HEAD or outside a git worktree."""
+        ...
+
     def tree_sha(self, path: Path, spec: str) -> str | None:
         """The SHA of the tree `spec` names, such as `origin/main:.factory-runtime`; None when absent."""
         ...
@@ -45,6 +49,18 @@ class GitApi(Protocol):
 
     def worktree_prune(self, path: Path) -> None:
         """Forget worktrees whose folder is gone, so their branch can be checked out again."""
+        ...
+
+    def worktree_move(self, path: Path, worktree: Path, target: Path) -> None:
+        """Move a registered worktree with its admin entry, so its HEAD and commits still resolve."""
+        ...
+
+    def branch_create(self, path: Path, branch: str, start: str) -> None:
+        """Create `branch` at `start` without checking it out, so the commit stays reachable."""
+        ...
+
+    def worktree_detach(self, worktree: Path) -> None:
+        """Detach the worktree's HEAD, so the branch it held is free for another worktree."""
         ...
 
     def exclude(self, path: Path, pattern: str) -> None:

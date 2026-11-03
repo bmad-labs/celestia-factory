@@ -1,0 +1,2 @@
+runner-log|/Users/admin/celestia-factory
+Domain 1 Dev Agent|/private/tmp/cfuat-37/home/work/lab-1/story-4-2

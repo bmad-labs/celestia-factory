@@ -1,4 +1,3 @@
-import logging
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -387,19 +386,34 @@ def test_should_skip_a_failing_entry_and_follow_the_next_when_the_tick_runs(conf
     assert [command.agent_id for command in case.bus.commands] == ["architect"]
 
 
-def test_should_leave_a_lab_session_alone_and_log_it_once_when_the_tick_runs_twice(config, caplog):
+def test_should_end_a_dead_dev_agent_and_leave_it_to_the_reconcile_when_the_tick_runs(config):
     # Arrange
     case = Case(config, [_entry(agent_id="lab-1-dev", role=Role.DEV)])
 
     # Act
-    with caplog.at_level(logging.WARNING):
-        first = case.tick()
-        second = case.tick()
+    result = case.tick()
 
     # Assert
-    assert (first.ended, second.ended) == ((), ())
-    assert (case.records.appended, case.bus.commands, case.tmux.killed) == ([], [], [])
-    assert sum("no shared worktree" in message for message in caplog.messages) == 1
+    assert result.ended == ("lab-1-dev",)
+    assert (case.bus.commands, case.tmux.killed) == ([], [])
+    assert [record.fields["end_reason"] for _, record in case.records.appended] == ["window-closed"]
+
+
+def test_should_resume_a_dead_lab_validator_on_its_own_worktree_when_the_tick_runs(config):
+    # Arrange
+    case = Case(config, [_entry(agent_id="lab-1-validator", role=Role.VALIDATOR)], transcripts={SESSION})
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert (result.ended, result.resumed) == (("lab-1-validator",), ("lab-1-validator",))
+    [command] = case.bus.commands
+    assert (command.agent_id, command.cwd, command.resume_session_id) == (
+        "lab-1-validator",
+        FactoryHome(Path("/home/registry-root")).work / "lab-1" / "validator",
+        SESSION,
+    )
 
 
 def test_should_keep_the_last_status_when_the_agent_list_fails_once(config):

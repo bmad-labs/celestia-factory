@@ -1,0 +1,2 @@
+Load the factory-dev skill and follow its boot read order.
+Run `bmad-build-auto` for Story `4-2`: read the `### Story 4.2` section of `.ai-aftifacts/planning-artifacts/epics.md`.

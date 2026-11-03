@@ -17,7 +17,7 @@ from celestia.shared.domain.constants.timings import (
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
-from celestia.shared.domain.enums.role import SHARED_ROLES
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
@@ -80,8 +80,6 @@ class RefreshSessionStatusUseCase:
         self._agents_failures = 0
         # Early-crash retries of this runner process, per Agent: the state dies with the runner (AD-1).
         self._crashes: dict[str, int] = {}
-        # Lab Roles this runner already warned about: their worktrees belong to Epic 4.
-        self._lab_skipped: set[str] = set()
 
     def execute(self, request: RefreshSessionsRequest) -> TickResponse:
         shutdown = self._stop.read()
@@ -114,9 +112,6 @@ class RefreshSessionStatusUseCase:
         stopped: list[str] = []
         tails: dict[str, str] = {}
         for entry in entries:
-            if entry.role not in SHARED_ROLES:
-                self._skip_lab(entry)
-                continue
             try:
                 verdict = verdict_for(entry, agents, windows, self._crashes.get(entry.agent_id, 0))
                 if verdict.kind == "live":
@@ -141,6 +136,10 @@ class RefreshSessionStatusUseCase:
                         tails[entry.agent_id] = self._report_crash(entry, record, now)
                         # A dead pane leaves its window behind: the runner would collect one per crash.
                         self._tmux.kill_window(entry.window_id)
+                    if entry.role is Role.DEV:
+                        # Its worktree is one Story's and the registry holds no `cwd`: only a new
+                        # session brings it back, and the reconcile dispatches that one (AD-1, D5).
+                        continue
                     if self._resume(entry, now):
                         resumed.append(entry.agent_id)
             except (FactoryError, OSError) as error:
@@ -180,17 +179,6 @@ class RefreshSessionStatusUseCase:
             return False
         self._registry.save(replace(entry, status=status))
         return status == SessionStatus.BLOCKED
-
-    def _skip_lab(self, entry: Session) -> None:
-        """A Lab Role's worktree is not `work/<role>`, so Epic 4 owns its recovery; log each Agent once."""
-        if entry.agent_id in self._lab_skipped:
-            return
-        self._lab_skipped.add(entry.agent_id)
-        logger.warning(
-            "%s: a %s session has no shared worktree; the tick leaves it alone",
-            entry.agent_id,
-            entry.role,
-        )
 
     def _end(self, entry: Session, end_reason: EndReason, now: datetime) -> tuple[Record, bool]:
         """Append `session.ended` once per launch; the flag is False when an earlier tick wrote it.
@@ -273,6 +261,8 @@ class RefreshSessionStatusUseCase:
         command = relaunch_command(
             entry.agent_id, entry.role, entry.session_id, self._home, self._claude_config
         )
+        if command is None:
+            return False
         early = is_early_crash(entry.started_at, now, LAUNCH_CRASH_WINDOW)
         try:
             self._bus.execute(command)
