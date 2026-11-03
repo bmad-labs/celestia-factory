@@ -19,3 +19,7 @@ class ProcessApi(Protocol):
     def rss_mb(self, pid: int) -> int | None:
         """The resident memory of `pid` in whole megabytes, or None when the process is gone."""
         ...
+
+    def command_of(self, pid: int) -> str | None:
+        """The command line of `pid`, or None when it is gone or `ps` cannot read it."""
+        ...

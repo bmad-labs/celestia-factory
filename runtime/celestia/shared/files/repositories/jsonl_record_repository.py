@@ -12,6 +12,7 @@ from celestia.shared.domain.constants.timings import RECORD_LOCK_WAIT
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.write_journal import WriteJournal
 from celestia.shared.files.repositories.factory_files import (
+    ARCHIVE,
     archive_folder,
     free_archive_path,
     fsync_directory,
@@ -108,6 +109,21 @@ class JsonlRecordRepository:
     def records(self, path: str) -> list[Record]:
         return self._read_all(relative_path(path, LOG_SUFFIX))
 
+    def log_paths(self, pattern: str) -> tuple[str, ...]:
+        """Every live log and every archived copy a glob names, relative to `.factory/`, oldest first.
+
+        A log whose live file is gone still reads through `records()` from its archive, so its path is
+        named here too: the archive mirrors it as `archive/<path without suffix>/*<suffix>`.
+        """
+        named = {
+            path.relative_to(self._factory_root).as_posix()
+            for path in self._factory_root.glob(pattern)
+            if path.is_file()
+        }
+        for archived in self._factory_root.glob(_archive_pattern(pattern)):
+            named.add(_live_path(archived.relative_to(self._factory_root)))
+        return tuple(sorted(named))
+
     def _validate(self, record: Record) -> None:
         if record.kind not in RECORD_KINDS:
             raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} is not a known record kind")
@@ -148,6 +164,17 @@ class JsonlRecordRepository:
         archived = sorted(folder.glob(f"*{LOG_SUFFIX}")) if folder.is_dir() else []
         current = self._factory_root / relative
         return [*archived, current] if current.exists() else archived
+
+
+def _archive_pattern(pattern: str) -> str:
+    """The glob that names the archives of the logs a glob names."""
+    named = PurePosixPath(pattern)
+    return str(PurePosixPath(ARCHIVE) / named.with_suffix("") / f"*{named.suffix}")
+
+
+def _live_path(archived: PurePosixPath) -> str:
+    """The log an archive file mirrors: `archive/runs/1-2/state/<stamp>.jsonl` names `runs/1-2/state.jsonl`."""
+    return PurePosixPath(*archived.parts[1:-2], f"{archived.parts[-2]}{archived.suffix}").as_posix()
 
 
 def _line(record: Record) -> bytes:

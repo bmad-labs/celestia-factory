@@ -23,7 +23,12 @@ from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
 )
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
+from celestia.shared.domain.entities.shutdown import (
+    SessionShutdown,
+    Shutdown,
+    ShutdownMode,
+    ShutdownPhase,
+)
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.types.agent_status import AgentStatus
@@ -507,6 +512,40 @@ def test_should_resume_nothing_and_keep_every_status_when_a_stop_is_recorded(con
     assert result.statuses_kept is True
     assert case.bus.commands == []
     assert case.records.appended == []
+
+
+def test_should_keep_every_status_when_a_restart_record_is_running(config):
+    # Arrange
+    stop = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(SessionShutdown("po", ShutdownPhase.TERM, NOW, end_reason="runtime-update"),),
+    )
+    case = Case(config, sessions=[_entry()], windows=[], stops=FakeStops(stop))
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert (result.statuses_kept, case.bus.commands, case.records.appended) == (True, [], [])
+
+
+def test_should_follow_every_session_when_a_lab_destroy_record_is_running(config):
+    # Arrange
+    stop = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.SESSION,
+        sessions=(SessionShutdown("lab-1-validator", ShutdownPhase.NOTICE, NOW, end_reason="lab-destroyed"),),
+    )
+    case = Case(config, sessions=[_entry()], windows=[], stops=FakeStops(stop))
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert (result.statuses_kept, result.checked) == (False, 1)
 
 
 def test_should_keep_the_pane_tail_in_the_dm_notice_and_wake_the_dm_when_a_session_crashes(config):

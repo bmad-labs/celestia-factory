@@ -1,0 +1,125 @@
+===== block at case line 33 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3514
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=ead694ed65a37463b6eaee78c748df973d392fa4
+seeded Lab 1 and Story 1-2 claimed in it
+registered lab-1-validator validator Ganyu 3830
+===== check at case line 82 =====
+cmd: grep -c 'socket_exit=0' "$RUN_DIR/evidence/tc-4104-harness.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 82 =====
+cmd: grep -c 'deployed_exit=0' "$RUN_DIR/evidence/tc-4104-harness.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 83 =====
+cmd: python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readlines()[-1]); print(r["to"], r["lab_id"])' "$RUN_DIR/evidence/tc-4104-run-state.jsonl"
+expected: [claimed lab-1]
+got: [claimed lab-1] rc=0
+RESULT: PASS
+===== check at case line 84 =====
+cmd: kill -0 "$(cat "$RUN_DIR/evidence/tc-4104-validator-pid.txt")"; echo $?
+expected: [0]
+got: [0] rc=0
+RESULT: PASS
+===== check at case line 84 =====
+cmd: grep -c 'registered lab-1-validator validator Ganyu' "$RUN_DIR/evidence/tc-4104-validator-session.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== block at case line 87 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a03b-bb3c-7169-b3f8-1fee4df674bb", "state": "accepted", "code": "CF405"}}
+{"id":"01a1a03b-bb3c-7169-b3f8-1fee4df674bb","time":"2026-11-03T07:07:11.548Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:lab-destroy:lab-1","action":"lab-destroy","lab_id":"lab-1"}
+{"id":"01a1a03b-bb41-7792-86d6-db907fe46dce","time":"2026-11-03T07:07:11.548Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a1a03b-bb3c-7169-b3f8-1fee4df674bb","request_ref":"01a1a03b-bb3c-7169-b3f8-1fee4df674bb","action":"lab-destroy","code":"CF405","message":"The Lab still holds an active or parked Story"}
+0
+stop-file-exit=1
+validator-alive-exit=0
+['lab-1-validator']
+===== check at case line 113 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])' "$RUN_DIR/evidence/tc-4104-destroy.json"
+expected: [accepted CF405]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])
+                                                           ~^^^^^^^^^
+KeyError: 'state'] rc=1
+RESULT: FAIL
+===== check at case line 114 =====
+cmd: python3 -c 'import json,sys; rs=[json.loads(l) for l in open(sys.argv[1])]; print([r["kind"] for r in rs], [r.get("code") for r in rs])' "$RUN_DIR/evidence/tc-4104-requests.jsonl"
+expected: [['request.submitted', 'request.refused'] ['CF405']]
+got: [['request.submitted', 'request.refused'] [None, 'CF405']] rc=0
+RESULT: FAIL
+===== check at case line 115 =====
+cmd: cat "$RUN_DIR/evidence/tc-4104-destroyed-lines.txt"
+expected: [0]
+got: [0] rc=0
+RESULT: PASS
+===== check at case line 116 =====
+cmd: cat "$RUN_DIR/evidence/tc-4104-stop-file.txt"
+expected: [stop-file-exit=1]
+got: [stop-file-exit=1] rc=0
+RESULT: PASS
+===== check at case line 117 =====
+cmd: cat "$RUN_DIR/evidence/tc-4104-validator-alive.txt"
+expected: [validator-alive-exit=0]
+got: [validator-alive-exit=0] rc=0
+RESULT: PASS
+===== check at case line 118 =====
+cmd: cat "$RUN_DIR/evidence/tc-4104-registry.txt"
+expected: [['lab-1-validator']]
+got: [['lab-1-validator']] rc=0
+RESULT: PASS
+===== block at case line 125 =====
+live-state-exit=1
+/tmp/cfuat-37/home/gate/state/.factory/archive/runs/1-2/state/20261101T090000000000Z.jsonl
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a03b-bbed-720a-b069-3d874b5b7246", "state": "accepted", "code": "CF405"}}
+0
+stop-file-exit=1
+validator-alive-exit=0
+===== check at case line 149 =====
+cmd: cat "$RUN_DIR/evidence/tc-4104-live-state.txt"
+expected: [live-state-exit=1]
+got: [live-state-exit=1] rc=0
+RESULT: PASS
+===== check at case line 149 =====
+cmd: grep -c 'archive/runs/1-2/state/' "$RUN_DIR/evidence/tc-4104-archive.txt"
+expected: [1]
+got: [1] rc=0
+RESULT: PASS
+===== check at case line 150 =====
+cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])' "$RUN_DIR/evidence/tc-4104-destroy-archived.json"
+expected: [accepted CF405]
+got: [Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["state"], d["code"])
+                                                           ~^^^^^^^^^
+KeyError: 'state'] rc=1
+RESULT: FAIL
+===== check at case line 151 =====
+cmd: cat "$RUN_DIR/evidence/tc-4104-destroyed-after.txt"
+expected: [0]
+got: [0] rc=0
+RESULT: PASS
+===== check at case line 151 =====
+cmd: cat "$RUN_DIR/evidence/tc-4104-stop-after.txt"
+expected: [stop-file-exit=1]
+got: [stop-file-exit=1] rc=0
+RESULT: PASS
+===== check at case line 152 =====
+cmd: cat "$RUN_DIR/evidence/tc-4104-alive-after.txt"
+expected: [validator-alive-exit=0]
+got: [validator-alive-exit=0] rc=0
+RESULT: PASS
+===== block at case line 155 =====
+home_removed=0
+/tmp/drv-TC-4.1-04-de.sh: line 314:  3830 Terminated: 15          sleep 900 > /dev/null 2>&1
+===== totals =====
+checks=17 passed=14 failed=3 manual=0

@@ -31,6 +31,9 @@ class FakeRecords:
     def records(self, path: str):
         return list(self.paths.get(path, []))
 
+    def log_paths(self, pattern: str):
+        return []
+
     def find_by_request_id(self, path: str, request_id: str):
         return None
 

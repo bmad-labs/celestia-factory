@@ -107,10 +107,13 @@ class FakePermissions:
 
 
 class FakeLocks:
-    def __init__(self, held=()):
+    def __init__(self, held=(), error: Exception | None = None):
         self.held = set(held)
+        self.error = error
 
     def is_held(self, session_id):
+        if self.error is not None:
+            raise self.error
         return session_id in self.held
 
 

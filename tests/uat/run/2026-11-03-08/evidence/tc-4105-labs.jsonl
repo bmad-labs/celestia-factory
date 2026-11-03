@@ -1,0 +1,2 @@
+{"id":"01a1a056-b95d-745b-9a95-a14f0d4bfeec","time":"2026-11-03T07:36:40.400Z","agent":"runner","kind":"lab.created","request_id":"runner:lab-create:lab-1","lab_id":"lab-1","work_unit":"epic-1","term_set":"teyvat","lab_name":"Liyue","dev_name":"Keqing","validator_name":"Ganyu","port_base":4100}
+{"id":"01a1a056-ba31-762e-9bee-8bde42bad7ef","time":"2026-11-03T07:36:40.733Z","agent":"runner","kind":"lab.destroyed","request_id":"runner:lab-destroy:lab-1","lab_id":"lab-1","work_unit":"epic-1"}

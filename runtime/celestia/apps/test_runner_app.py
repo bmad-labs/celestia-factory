@@ -13,13 +13,16 @@ from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_ca
 from celestia.modules.control.usecases.fakes import FakeClaudeInstall, FakePower, FakeSmokeTest
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.usecases.fakes import FakeProcess
+from celestia.modules.talk.commands.ensure_lab_channel_command import EnsureLabChannelCommand
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
+from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.fakes import install_config
 from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.entities.record import Record
@@ -192,6 +195,39 @@ async def _call_while_serving(runner, home, method="control.status", params=None
     stop.set()
     await serving
     return result, mode
+
+
+def test_should_answer_the_lab_commands_on_the_bus_it_builds_when_the_runner_is_built(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    buses: list[CommandBus] = []
+
+    class RecordingBus(CommandBus):
+        def __init__(self):
+            super().__init__()
+            buses.append(self)
+
+    monkeypatch.setattr(runner_app, "CommandBus", RecordingBus)
+    home = FactoryHome(Path("h"))
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("lab-1-validator", Role.VALIDATOR, "s-val", 48211)
+    )
+
+    # Act
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+    target.executor.shutdown()
+    [bus] = buses
+    bus.execute(StopSessionCommand("lab-1-validator", "lab-destroyed"))
+    bus.execute(EnsureLabChannelCommand("lab-1"))
+
+    # Assert
+    assert len(buses) == 1
+    [step] = JsonStopRepository(home.stop_file).read().sessions
+    assert (step.agent_id, step.end_reason) == ("lab-1-validator", "lab-destroyed")
+    [header] = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    ).records("labs/lab-1/channels/general.jsonl")
+    assert header.fields["channel"] == "lab-1-general"
 
 
 def test_should_serve_status_naming_config_problem_and_publish_nothing_when_config_is_missing(

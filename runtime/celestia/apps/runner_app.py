@@ -100,6 +100,7 @@ from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUs
 from celestia.modules.sessions import sessions_module
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
 from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
+from celestia.modules.sessions.commands.handlers.stop_session_handler import StopSessionHandler
 from celestia.modules.sessions.commands.handlers.wake_agent_handler import WakeAgentHandler
 from celestia.modules.sessions.sessions_controller import SessionsController
 from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
@@ -115,15 +116,20 @@ from celestia.modules.sessions.usecases.register_session_start_usecase import (
 )
 from celestia.modules.sessions.usecases.relaunch import RelaunchSession
 from celestia.modules.sessions.usecases.restart_on_signal_usecase import RestartOnSignalUseCase
+from celestia.modules.sessions.usecases.stop_session_usecase import StopSessionUseCase
 from celestia.modules.talk import talk_module
 from celestia.modules.talk.commands import COMMAND_HANDLERS as TALK_COMMAND_HANDLERS
 from celestia.modules.talk.commands.handlers.ensure_general_channel_handler import (
     EnsureGeneralChannelHandler,
 )
+from celestia.modules.talk.commands.handlers.ensure_lab_channel_handler import (
+    EnsureLabChannelHandler,
+)
 from celestia.modules.talk.talk_controller import TalkController
 from celestia.modules.talk.usecases.add_channel_member_usecase import AddChannelMemberUseCase
 from celestia.modules.talk.usecases.create_channel_usecase import CreateChannelUseCase
 from celestia.modules.talk.usecases.ensure_general_channel_usecase import EnsureGeneralChannelUseCase
+from celestia.modules.talk.usecases.ensure_lab_channel_usecase import EnsureLabChannelUseCase
 from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
 from celestia.modules.talk.usecases.set_contacts_usecase import SetContactsUseCase
@@ -410,6 +416,7 @@ def build_runner(
         sessions,
         records,
         snapshots,
+        stop,
         github,
         health,
         pause,
@@ -542,9 +549,14 @@ def build_runner(
             config_repository,
             records,
             snapshots,
+            sessions.registry,
+            sessions.locks,
+            stop,
+            outside.process,
             bus,
             home.gate,
             home.gate / APPROVE_WORKTREE,
+            home,
         )
     )
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)
@@ -611,6 +623,7 @@ def _command_handlers(
     sessions: _SessionStores,
     records: RecordRepository,
     snapshots: JsonSnapshotRepository,
+    stop: JsonStopRepository,
     github: GitHubApi,
     health: JsonHealthProblemRepository,
     pause: PauseFactoryUseCase,
@@ -626,6 +639,8 @@ def _command_handlers(
     | PauseFactoryHandler
     | ResumeFactoryHandler
     | EnsureGeneralChannelHandler
+    | EnsureLabChannelHandler
+    | StopSessionHandler
 ]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     built = {
@@ -667,6 +682,8 @@ def _command_handlers(
         PauseFactoryHandler: PauseFactoryHandler(pause),
         ResumeFactoryHandler: ResumeFactoryHandler(resume),
         EnsureGeneralChannelHandler: EnsureGeneralChannelHandler(EnsureGeneralChannelUseCase(records)),
+        EnsureLabChannelHandler: EnsureLabChannelHandler(EnsureLabChannelUseCase(records)),
+        StopSessionHandler: StopSessionHandler(StopSessionUseCase(stop, sessions.registry, records, bus)),
     }
     return [
         built[handler]
