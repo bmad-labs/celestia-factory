@@ -35,7 +35,7 @@
     },
     "sha": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
-      "description": "The SHA the state is about (validating onward)"
+      "description": "The SHA the state is about: the `origin/staging` commit the Story worktree starts from on `claimed`; the validated, reviewed or graded SHA from `validating` on"
     },
     "reason": {
       "type": "string",
@@ -66,7 +66,8 @@
       },
       "then": {
         "required": [
-          "lab_id"
+          "lab_id",
+          "sha"
         ]
       }
     }

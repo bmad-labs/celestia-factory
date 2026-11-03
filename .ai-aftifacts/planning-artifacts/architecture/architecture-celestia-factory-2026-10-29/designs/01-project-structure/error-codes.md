@@ -38,6 +38,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF410 | `PAUSED` | The Factory is paused; finish your current step and wait | `celestia run set`, `celestia request` |
 | refused | CF411 | `UNKNOWN_STORY` | No Story with this Factory Story id is in `factory-plan.yaml` | `celestia board status`, `celestia request`, the plan read |
 | refused | CF412 | `PLAN_PATH_REFUSED` | A Plan PR changes a path that is not a Ticket Tree file; move that change to a Story PR | `merge` (Plan PR), `plan_pr_only` |
+| refused | CF413 | `STORY_NOT_READY` | This Story is not ready to start; the message names the failed check: `approved_by`, a dependency that is not `done`, an overlapping `touches` list, or another Lab that holds it | `celestia run set claimed`, `can_claim` |
 | failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer; call again with the same request id | `GitHubGhApi` |
 | failed | CF502 | `GITHUB_REJECTED` | GitHub refused the call; the message carries GitHub's reason | `GitHubGhApi` |
 | failed | CF503 | `PUSH_REJECTED` | The push was rejected; fetch, rebase and push again | `celestia push`, runner |

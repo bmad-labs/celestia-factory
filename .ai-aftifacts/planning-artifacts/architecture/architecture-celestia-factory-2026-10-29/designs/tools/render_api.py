@@ -139,6 +139,8 @@ def conditions(schema):
         for field, test in rule["if"]["properties"].items():
             values = test["enum"] if "enum" in test else [test["const"]]
             tests.append(f"`{field}` is " + " or ".join(f"`{v}`" for v in values))
+        if absent := rule["if"].get("not", {}).get("required"):
+            tests.append(" and ".join(f"`{field}` is absent" for field in absent))
         out.append(f"- When {' and '.join(tests)}: " + ", ".join(f"`{f}`" for f in rule["then"]["required"]) + " required.")
     for variant in schema.get("oneOf", []):
         if "properties" not in variant:

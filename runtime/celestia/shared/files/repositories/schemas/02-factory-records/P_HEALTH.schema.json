@@ -29,7 +29,8 @@
               "dependency-changed",
               "staging-failing",
               "blocked-session",
-              "hung-session"
+              "hung-session",
+              "health-problem"
             ]
           },
           "subject": {

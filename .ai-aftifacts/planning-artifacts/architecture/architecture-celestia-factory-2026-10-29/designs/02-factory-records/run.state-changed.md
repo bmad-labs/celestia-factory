@@ -28,14 +28,14 @@
 | `to` | string | Yes | Story run state; moves only as the canon table says. Values: `claimed`, `building`, `validating`, `reviewing`, `grading`, `parked`, `merging`, `merged` |
 | `lab_id` | string (labId) | No | Required for claimed |
 | `pr` | integer (prNumber) | No | GitHub pull request number |
-| `sha` | string (sha) | No | The SHA the state is about (validating onward) |
+| `sha` | string (sha) | No | The SHA the state is about: the `origin/staging` commit the Story worktree starts from on `claimed`; the validated, reviewed or graded SHA from `validating` on |
 | `reason` | string | No | Why, in one line |
 | `lab_loop` | integer | No | Lab loops so far, after this move |
 | `review_cycle` | integer | No | Review Cycles so far, after this move |
 
 Conditional rules:
 
-- When `to` is `claimed`: `lab_id` required.
+- When `to` is `claimed`: `lab_id`, `sha` required.
 
 ## Errors
 
@@ -64,7 +64,8 @@ Conditional rules:
   "lab_id": "lab-1",
   "reason": "Next ready Story in the global order",
   "lab_loop": 0,
-  "review_cycle": 0
+  "review_cycle": 0,
+  "sha": "c41f7a9d2b6e8f0a3c5d7e9f1b2a4c6d8e0f2a4b"
 }
 ```
 

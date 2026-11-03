@@ -11,7 +11,7 @@ catalog. An entity holds its own state rules as methods; it never loads or saves
 | Entity | Stored in | Rules it holds (who may change what) |
 | --- | --- | --- |
 | `Record` | every `.factory/` log | Envelope (D6) + kind fields. Immutable once appended |
-| `Story` | `factory-plan.yaml` entry + story spec | Plan fields by the PO Agent only; BMAD status by the Dev Agent up to `in-review` / `blocked`; `done` by the runner (AD-11) |
+| `Story` | `factory-plan.yaml` entry + story spec | Plan fields by the PO Agent only; `status` is BMAD's, read from the story spec frontmatter and never from `factory-plan.yaml` (`sprint-status.yaml` is its mirror in the project flow), written by the Dev Agent up to `in-review` / `blocked` and by the runner for `done` (AD-11) |
 | `Run` | `runs/<story-id>/` | State = last `run.state-changed`. `move(to, actor_role)` is the only way to change it: refuses a move not in the canon table (`CF302`) or a writer that does not own the target state (`CF303`). `cycles()` → Lab loops and Review Cycles |
 | `Session` | `<agent-dir>/sessions.jsonl` + registry | One live process per session id (AD-1); `needs_restart(profile, rss, compactions, age)` |
 | `Lab` | `labs.jsonl` | Opened and closed by the runner on the DM's request; at most 2 parked Stories (AD-20) |

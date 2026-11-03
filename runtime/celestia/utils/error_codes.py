@@ -136,6 +136,11 @@ class ErrorCode(Enum):
         Status.REFUSED,
         "A Plan PR changes a path that is not a Ticket Tree file; move that change to a Story PR",
     )
+    STORY_NOT_READY = (
+        "CF413",
+        Status.REFUSED,
+        "This Story is not ready to start; the message names the failed check: `approved_by`, a dependency that is not `done`, an overlapping `touches` list, or another Lab that holds it",
+    )
     GITHUB_UNAVAILABLE = (
         "CF501",
         Status.FAILED,

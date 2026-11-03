@@ -75,7 +75,7 @@ their path; the Factory reads them (`PlanRepository`, `SyncBoardCommand`) and ne
 ├── wiki/  index.md  log.md  <topic pages>        # Factory Wiki working copy (published to staging, D17)
 ├── labs/<lab-id>/                    # one folder per Lab (D24), kept after the Lab closes
 │   ├── agents/<fixed id>/            # Lab Agents (D25): same files as a shared Agent folder
-│   ├── channels/  general.jsonl  dm-<dev>-<validator>.jsonl   # channels whose members are all in this Lab
+│   ├── channels/  general.jsonl  dm-<dev>-<validator>.jsonl   # channels whose Lab members are all in this Lab (the DM may join)
 │   └── wiki/  index.md  log.md  <pages>           # the Lab Wiki
 ├── wiki-proposals/  index.jsonl  <id>.md
 ├── runner/sleeps.jsonl
