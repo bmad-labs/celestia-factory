@@ -1,0 +1,253 @@
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from celestia.modules.story.models.presenters.run_state_presenter import RunStatePresenter
+from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
+from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
+from celestia.shared.domain.entities.budget import Budget
+from celestia.shared.domain.entities.control import ControlState
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.run import Run, RunMoveRefused
+from celestia.shared.domain.entities.story import Story
+from celestia.shared.domain.entities.work_unit import WorkUnit
+from celestia.shared.domain.enums.run_state import RunState
+from celestia.shared.domain.repositories.plan_repository import PlanRepository
+from celestia.shared.domain.repositories.record_repository import RecordRepository
+from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.can_claim import can_claim
+from celestia.shared.domain.rules.record_files import record_source
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+RUN_STATE = "run-state"
+RUN_STATES = "runs/*/state.jsonl"
+STATE_CHANGED = "run.state-changed"
+CONTROL = "control.json"
+BUDGET = "budget.json"
+CLAIM = RunState.CLAIMED
+REVIEWING = RunState.REVIEWING
+# The moves that clear a Story out of a Lab without starting work: they never need the plan.
+CLEARING_MOVES = (RunState.PARKED, RunState.MERGED)
+# The codes the pure rules answer, mapped to the ErrorCode the runner refuses with.
+CODES = {
+    "CF302": ErrorCode.STATE_MOVE_INVALID,
+    "CF303": ErrorCode.NOT_OWNER,
+    "CF408": ErrorCode.BUDGET_LIMIT,
+    "CF409": ErrorCode.PLAN_LIMIT,
+    "CF410": ErrorCode.PAUSED,
+    "CF411": ErrorCode.UNKNOWN_STORY,
+    "CF413": ErrorCode.STORY_NOT_READY,
+}
+
+
+class SetRunStateUseCase:
+    """`agent.run.set`: one canon move of one Story's run (AD-11, `modules.md`).
+
+    A `claimed` move runs every `can_claim` check before anything is written, and records the
+    `origin/staging` commit the Story worktree will start from. The plan and that commit come from the
+    gate clone, which the board sync and the merge path move, so a Story merged less than one loop ago
+    can answer `CF411` until the next sync runs.
+    """
+
+    def __init__(
+        self,
+        git: GitApi,
+        gate: Path,
+        plan: PlanRepository,
+        records: RecordRepository,
+        snapshots: SnapshotRepository,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._git = git
+        self._gate = gate
+        self._plan = plan
+        self._records = records
+        self._snapshots = snapshots
+        self._now = now
+
+    def execute(self, request: SetRunStateRequest) -> RunStatePresenter:
+        path = record_source(RUN_STATE, story_id=request.story_id)
+        self._check_inputs(request)
+        earlier = self._records.find_by_request_id(path, request.request_id)
+        if earlier is not None:
+            return self._answer_again(earlier, request)
+        before = Run.from_records(self._records.records(path))
+        after = self._moved(before, request)
+        record = self._records.append(
+            path,
+            Record.create(
+                request.agent_id,
+                STATE_CHANGED,
+                request.request_id,
+                self._fields(before, after, request),
+                self._now(),
+            ),
+        )
+        return RunStatePresenter(record.id, record.fields.get("from"), str(record.fields["to"]))
+
+    def _check_inputs(self, request: SetRunStateRequest) -> None:
+        """A claim names the Lab that holds the Story; every other move may leave it out."""
+        if request.to is CLAIM and request.lab_id is None:
+            raise FactoryError(ErrorCode.INPUT_INVALID, "lab_id: a claim names the Lab that holds the Story")
+
+    def _moved(self, before: Run, request: SetRunStateRequest) -> Run:
+        """This Story's run after the move, or the code the canon table or a claim check refuses."""
+        self._check_lab(before, request)
+        story = self._plan_check(request)
+        try:
+            after = before.move(request.to, request.role, request.lab_id)
+        except RunMoveRefused as refused:
+            raise FactoryError(CODES[refused.code]) from None
+        if story is not None:
+            self._check_claim(story, request)
+        elif request.to is REVIEWING:
+            raise FactoryError(
+                ErrorCode.COMMAND_NOT_BUILT,
+                "`to: reviewing` is not built yet; its `CF304` guard needs CI and the App Validator "
+                "at that SHA, which Epic 5 adds",
+            )
+        return after
+
+    def _plan_check(self, request: SetRunStateRequest) -> Story | None:
+        """The plan read one move needs: the Story for a claim, and none for a clearing move.
+
+        A claim's first check is plan membership (`epics.md:1256`), and its Story goes on to `can_claim`.
+        `parked` and `merged` read the run log and the canon table only: a Story the plan no longer holds
+        must stay clearable, or one stale run log would block every claim and could never be cleared.
+        Every other move needs plan membership too (`CF411`), so no Session drives a Story the plan lacks.
+        """
+        if request.to in CLEARING_MOVES:
+            return None
+        story = self._plan.story(request.story_id)
+        return story if request.to is CLAIM else None
+
+    def _check_lab(self, before: Run, request: SetRunStateRequest) -> None:
+        """Only a claim names the Lab; no other move re-homes a Story another Lab holds."""
+        if request.to is CLAIM or request.lab_id is None or request.lab_id == before.lab_id:
+            return
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID,
+            f"lab_id: only a claim names the Lab; Story {request.story_id} is held by "
+            f"{before.lab_id or 'no Lab'}",
+        )
+
+    def _check_claim(self, story: Story, request: SetRunStateRequest) -> None:
+        """Every readiness check, then the pause and the two guards, in the criterion's order.
+
+        `self._budget` is passed as a callable: `can_claim` reads the file only after the pause, so a
+        corrupt `budget.json` cannot answer before a readiness check or before `CF410`.
+        """
+        refusal = can_claim(
+            story,
+            self._unit(story.unit),
+            self._plan.stories(),
+            self._runs(),
+            self._budget,
+            self._paused,
+            str(request.lab_id),
+        )
+        if refusal is not None:
+            raise FactoryError(CODES[refusal.code], refusal.detail)
+
+    def _unit(self, unit_id: str) -> WorkUnit:
+        return next(unit for unit in self._plan.work_units() if unit.id == unit_id)
+
+    def _runs(self) -> list[Run]:
+        """Every Story's live run, which `can_claim` reads for `touches` and for the Lab that holds it."""
+        return [Run.from_records(self._records.records(path)) for path in self._records.log_paths(RUN_STATES)]
+
+    def _budget(self) -> Budget | None:
+        """Today's `budget.json`, read when the claim order reaches the guards, not before.
+
+        Three cases: no file means nothing is spent yet (`None`); a file that cannot be read, or holds no
+        budget, refuses the claim as `CF408` naming the file, so a broken meter or a cut write cannot
+        spend past the line; any other file answers the values the guard reads.
+        """
+        try:
+            document = self._snapshots.read(BUDGET)
+        except (OSError, ValueError) as error:
+            raise FactoryError(
+                ErrorCode.BUDGET_LIMIT,
+                f"{BUDGET} cannot be read ({error}); delete it or let the meter write it again, then claim",
+            ) from None
+        if document is None:
+            return None
+        budget = Budget.from_document(document)
+        if budget is None:
+            raise FactoryError(
+                ErrorCode.BUDGET_LIMIT,
+                f"{BUDGET} holds no budget the guard can read; let the meter write it again, then claim",
+            )
+        return budget
+
+    def _paused(self) -> bool:
+        """Whether the Factory is paused, read when the claim order reaches the pause.
+
+        `ControlState.from_document` fails closed, so a `control.json` that cannot be read, is not a JSON
+        object, or whose `paused` is not a boolean refuses as paused (`CF410`) naming the file. An absent
+        file is a running Factory with no Agent held.
+
+        A `null` body is the one shape this read cannot see: `SnapshotRepository.read` answers None for it
+        and for an absent file alike, so refusing it would refuse every claim on a fresh repo.
+        """
+        try:
+            return ControlState.from_document(self._snapshots.read(CONTROL)).paused
+        except (OSError, ValueError) as error:
+            raise FactoryError(
+                ErrorCode.PAUSED,
+                f"{CONTROL} cannot be read ({error}); fix it or let `celestia resume` write it, then claim",
+            ) from None
+
+    def _fields(self, before: Run, after: Run, request: SetRunStateRequest) -> dict[str, Any]:
+        """The record's kind fields: the move, the Lab and SHA it is about, and both counters."""
+        fields: dict[str, Any] = {
+            "story_id": request.story_id,
+            "from": None if before.state is None else str(before.state),
+            "to": str(after.state),
+            "lab_loop": after.lab_loop,
+            "review_cycle": after.review_cycle,
+        }
+        if request.lab_id is not None:
+            fields["lab_id"] = request.lab_id
+        if request.to is CLAIM:
+            fields["sha"] = self._staging_sha()
+        elif request.sha is not None:
+            fields["sha"] = request.sha
+        if request.pr is not None:
+            fields["pr"] = request.pr
+        if request.reason is not None:
+            fields["reason"] = request.reason
+        return fields
+
+    def _staging_sha(self) -> str:
+        """The `origin/staging` commit a claim records: the one the Story worktree will start from."""
+        sha = self._git.ref_sha(self._gate, REMOTE_STAGING_BRANCH)
+        if sha is None:
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING,
+                f"the gate clone has no `{REMOTE_STAGING_BRANCH}`; start the Factory again, then claim",
+            )
+        return sha
+
+    def _answer_again(self, earlier: Record, request: SetRunStateRequest) -> RunStatePresenter:
+        """The first record of this request id; the same id from another caller or input is `CF104`."""
+        asked: dict[str, Any] = {
+            "agent_id": request.agent_id,
+            "story_id": request.story_id,
+            "to": str(request.to),
+        }
+        for name in ("lab_id", "pr", "sha", "reason"):
+            value = getattr(request, name)
+            if value is not None:
+                asked[name] = value
+        recorded = {name: earlier.fields.get(name) for name in asked}
+        recorded["agent_id"] = earlier.agent
+        if recorded != asked:
+            raise FactoryError(
+                ErrorCode.REQUEST_ID_REUSED,
+                f"request_id: {request.request_id} was used with other input; use a new request id",
+            )
+        return RunStatePresenter(earlier.id, earlier.fields.get("from"), str(earlier.fields["to"]))

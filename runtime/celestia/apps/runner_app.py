@@ -117,6 +117,9 @@ from celestia.modules.sessions.usecases.register_session_start_usecase import (
 from celestia.modules.sessions.usecases.relaunch import RelaunchSession
 from celestia.modules.sessions.usecases.restart_on_signal_usecase import RestartOnSignalUseCase
 from celestia.modules.sessions.usecases.stop_session_usecase import StopSessionUseCase
+from celestia.modules.story import story_module
+from celestia.modules.story.story_controller import StoryController
+from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
 from celestia.modules.talk import talk_module
 from celestia.modules.talk.commands import COMMAND_HANDLERS as TALK_COMMAND_HANDLERS
 from celestia.modules.talk.commands.handlers.ensure_general_channel_handler import (
@@ -541,6 +544,9 @@ def build_runner(
         RetireMemoryUseCase(records, home.factory_root),
         WriteHandoverUseCase(records),
     )
+    # The plan and `origin/staging` come from the gate's merge tree, the tree the board sync resets, so a
+    # Story merged less than one loop ago can answer `CF411` until that sync runs.
+    merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
     delivery = DeliveryController(
         ExecuteRequestUseCase(
             github,
@@ -557,6 +563,17 @@ def build_runner(
             home.gate,
             home.gate / APPROVE_WORKTREE,
             home,
+            merge_plan,
+            health,
+        )
+    )
+    story = StoryController(
+        SetRunStateUseCase(
+            outside.git,
+            home.gate,
+            merge_plan,
+            records,
+            snapshots,
         )
     )
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)
@@ -586,6 +603,7 @@ def build_runner(
             **help_module.rpc_methods(help),
             **github_writes_module.rpc_methods(github_writes),
             **delivery_module.rpc_methods(delivery),
+            **story_module.rpc_methods(story),
             **sessions_module.rpc_methods(sessions_controller),
             **metering_module.rpc_methods(metering),
         },

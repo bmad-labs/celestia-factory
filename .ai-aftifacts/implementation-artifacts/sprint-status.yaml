@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-03-2026 14:10
+last_updated: 11-03-2026 17:20
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -85,7 +85,7 @@ development_status:
 
   epic-4: in-progress
   4-1-create-and-close-named-labs: done
-  4-2-claim-the-next-ready-story: backlog
+  4-2-claim-the-next-ready-story: done
   4-3-dispatch-a-fresh-dev-agent-per-story: backlog
   4-4-the-dev-agent-builds-with-bmad-build-auto-and-stops-at-in-re: backlog
   4-5-read-the-build-result-and-open-the-story-pr: backlog

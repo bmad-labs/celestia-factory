@@ -564,6 +564,23 @@ def test_should_read_a_cache_of_another_project_as_empty_when_the_board_number_m
     assert world.snapshots.read(BOARD)["items"][0]["issue"] == 101
 
 
+def test_should_reuse_the_item_ids_when_the_cache_writes_the_project_number_as_text(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(SyncBoardCommand())
+    cache = dict(world.snapshots.read(BOARD))
+    cache["project_number"] = str(cache["project_number"])
+    world.snapshots.replace(BOARD, cache)
+    cached_items = [item["item_id"] for item in cache["items"]]
+
+    # Act
+    world.target.execute(SyncBoardCommand())
+
+    # Assert
+    assert len(world.github.items) == 3
+    assert [item["item_id"] for item in world.snapshots.read(BOARD)["items"]] == cached_items
+
+
 def test_should_read_a_cache_of_another_owner_as_empty_when_the_board_owner_moved(tmp_path):
     # Arrange
     world = _world(tmp_path)

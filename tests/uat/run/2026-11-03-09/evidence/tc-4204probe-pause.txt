@@ -1,0 +1,2 @@
+Paused. Every Agent finishes its current step, then waits. No health problem.
+pause-exit=0

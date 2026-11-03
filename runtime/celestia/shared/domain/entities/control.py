@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 DEFAULT_PAUSE_REASON = "User asked"
+CONTROL = "control.json"
 
 
 @dataclass(frozen=True)
@@ -22,13 +23,27 @@ class ControlState:
 
     @classmethod
     def from_document(cls, document: Any) -> ControlState:
-        """The state of one `control.json`; a document that is not an object counts as running."""
-        if not isinstance(document, Mapping):
+        """The state of one `control.json`; an absent file is a running Factory with no Agent held.
+
+        A document that is not a JSON object, or whose `paused` is not a boolean, raises `ValueError`: two
+        readers of one file must agree, and a control file this build cannot read must not read as running
+        where a pause decides whether work starts. A caller that only reports or wakes catches it and counts
+        the Factory as running, which `read_control` does; the claim and the request path refuse `CF410`.
+        """
+        if document is None:
             return cls()
+        if not isinstance(document, Mapping):
+            # The value comes from a file, not from a caller, so a bad body is a bad value (TRY004).
+            raise ValueError(  # noqa: TRY004
+                f"{CONTROL} is not a JSON object ({type(document).__name__})"
+            )
+        paused = document.get("paused")
+        if not isinstance(paused, bool):
+            raise ValueError(f"{CONTROL} names no boolean `paused` ({paused!r})")  # noqa: TRY004
         holds = document.get("holds")
         reason = document.get("pause_reason")
         return cls(
-            paused=document.get("paused") is True,
+            paused=paused,
             holds=frozenset(hold for hold in holds if isinstance(hold, str))
             if isinstance(holds, list)
             else frozenset(),

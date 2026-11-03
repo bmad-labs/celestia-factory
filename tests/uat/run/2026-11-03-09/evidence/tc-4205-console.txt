@@ -1,0 +1,24 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=4424
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=8b4dc5ac0e7183e74d7d008d99430002bf1d218b
+registered delivery-manager delivery-manager Domain Keeper 4364
+CHECK 1 PASS expected=[1] actual=[1]
+CHECK 2 PASS expected=[1] actual=[1]
+{"status": "refused", "code": "CF408", "message": "The daily budget is at 90 % or more; no new Story starts today"}
+state-exit=1
+{"status": "refused", "code": "CF409", "message": "The plan rate limit is at 90 % or more; wait for the reset"}
+state-exit=1
+CHECK 1 PASS expected=[23.0 25.0] actual=[23.0 25.0]
+CHECK 2 PASS expected=[refused CF408 True] actual=[refused CF408 True]
+CHECK 3 PASS expected=[state-exit=1] actual=[state-exit=1]
+CHECK 4 PASS expected=[95.0] actual=[95.0]
+CHECK 5 PASS expected=[refused CF409 True] actual=[refused CF409 True]
+CHECK 6 PASS expected=[state-exit=1] actual=[state-exit=1]
+tmux_stopped=0
+home_removed=0

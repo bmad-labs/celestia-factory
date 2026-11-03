@@ -1,0 +1,4 @@
+Paused. Every Agent finishes its current step, then waits. No health problem.
+pause-exit=0
+Running again. Agents carry on from their last recorded state. No health problem.
+resume-exit=0

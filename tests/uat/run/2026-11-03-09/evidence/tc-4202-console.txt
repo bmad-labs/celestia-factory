@@ -1,0 +1,20 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3208
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=9d9b4945fbb212d21bab8090f973a0192916a4f7
+registered delivery-manager delivery-manager Domain Keeper 3148
+CHECK 1 PASS expected=[1] actual=[1]
+CHECK 2 PASS expected=[1] actual=[1]
+{"status": "refused", "code": "CF411", "message": "4-9 is not a Story in .ai-aftifacts/implementation-artifacts/factory-plan.yaml; add it to the plan, or use an id the plan has"}
+ls: /tmp/cfuat-37/home/gate/state/.factory/runs: No such file or directory
+runs-ls-exit=1
+CHECK 1 PASS expected=[refused CF411 True] actual=[refused CF411 True]
+CHECK 2 PASS expected=[0] actual=[0]
+CHECK 3 PASS expected=[0] actual=[0]
+tmux_stopped=0
+home_removed=0

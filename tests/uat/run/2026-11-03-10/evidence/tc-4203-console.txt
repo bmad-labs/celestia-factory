@@ -1,0 +1,25 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=7934
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=8423fbf1db36aebe1f483ada0abcfe8c810b4b38
+registered delivery-manager delivery-manager Domain Keeper 7875
+CHECK 1 PASS: #1 grep -c 'socket_exit=0' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4203-harness.txt"
+CHECK 2 PASS: #2 grep -c 'deployed_exit=0' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4203-harness.txt"
+approved_by refused CF413 True
+depends_on refused CF413 True
+touches refused CF413 True
+holder refused CF413 True
+records-after-refusals 1 parked
+CHECK 3 PASS: #3 grep -c '^approved_by refused CF413 True$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4203-checks.txt"
+CHECK 4 PASS: #4 grep -c '^depends_on refused CF413 True$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4203-checks.txt"
+CHECK 5 PASS: #5 grep -c '^touches refused CF413 True$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4203-checks.txt"
+CHECK 6 PASS: #6 grep -c '^holder refused CF413 True$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4203-checks.txt"
+CHECK 7 PASS: #7 grep -c '^records-after-refusals 1 parked$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4203-checks.txt"
+tmux_stopped=0
+home_removed=0
+SUMMARY checks=7 fails=0

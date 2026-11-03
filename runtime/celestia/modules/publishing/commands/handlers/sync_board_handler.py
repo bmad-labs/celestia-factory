@@ -26,6 +26,7 @@ from celestia.shared.domain.rules.board import (
     ORDER_FIELD,
     STATUS_FIELD,
     STORIES,
+    belongs_to_board,
     issue_body,
     project_story_text,
     quick_story_text,
@@ -216,9 +217,7 @@ class SyncBoardHandler:
     def _cached_items(self, owner: str, number: int) -> dict[str, dict[str, Any]]:
         """The item ids of an earlier sync of this board; another owner's or project's cache names nothing."""
         document = self._snapshots.read(BOARD)
-        if not isinstance(document, Mapping):
-            return {}
-        if (document.get("owner"), document.get("project_number")) != (owner, number):
+        if not belongs_to_board(document, owner, number):
             return {}
         entries = document.get("items")
         if not isinstance(entries, list):

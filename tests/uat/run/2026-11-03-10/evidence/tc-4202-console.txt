@@ -1,0 +1,21 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=7553
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=773b36af1394b3c1cdd1f5a33f4a9df2b984f0c7
+registered delivery-manager delivery-manager Domain Keeper 7494
+CHECK 1 PASS: #1 grep -c 'socket_exit=0' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4202-harness.txt"
+CHECK 2 PASS: #2 grep -c 'deployed_exit=0' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4202-harness.txt"
+{"status": "refused", "code": "CF411", "message": "4-9 is not a Story in .ai-aftifacts/implementation-artifacts/factory-plan.yaml; add it to the plan, or use an id the plan has"}
+ls: /tmp/cfuat-37/home/gate/state/.factory/runs: No such file or directory
+runs-ls-exit=1
+CHECK 3 PASS: #3 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["code"], "factory-plan.yaml" in d["message"])' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4202-claim.json"
+CHECK 4 PASS: #4 grep -c '^4-9$' "/tmp/cfuat-run/2026-11-03-10/evidence/tc-4202-runs.txt"
+CHECK 5 PASS: #5 grep -rl '"story_id": "4-9"' "/tmp/cfuat-37/home/gate/state/.factory/runs" 2>/dev/null | wc -l | tr -d ' '
+tmux_stopped=0
+home_removed=0
+SUMMARY checks=5 fails=0

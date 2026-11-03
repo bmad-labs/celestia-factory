@@ -98,5 +98,9 @@ class GitHubApi(Protocol):
         ...
 
     def board_set(self, item: str, project_id: str, field_id: str, value: str | int) -> None:
-        """`gh project item-edit`: one field of one non-draft item; the same value twice changes nothing."""
+        """`gh project item-edit`: one `TEXT` or `NUMBER` field of one non-draft item."""
+        ...
+
+    def board_set_single_select(self, item: str, project_id: str, field_id: str, option_id: str) -> None:
+        """`gh project item-edit --single-select-option-id`: the one flag a `SINGLE_SELECT` field takes."""
         ...

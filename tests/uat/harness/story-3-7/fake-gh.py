@@ -6,7 +6,8 @@ comments; `$UAT_BOARD_STATE` holds the project, its fields and its items, so a s
 field, the issue and the item the first one made. GitHub is never called, no real token is used.
 
 Adapted from tests/uat/run/2026-11-02-09/fake-gh.py (Story 3.5) with the five `project` calls Story 3.6
-adds. When `$UAT_BOARD_STATE` names `"app_can_write": false`, every `project` call is refused while
+adds, and `item-edit`'s `--single-select-option-id`, the flag a `SINGLE_SELECT` field takes (Story 4.2).
+When `$UAT_BOARD_STATE` names `"app_can_write": false`, every `project` call is refused while
 `GH_TOKEN` is not `uat-board-pat`, with GitHub's own 403 message, as TC-3.6-02 asks.
 """
 
@@ -148,6 +149,10 @@ def _board_answer(board: dict, arguments: list[str], body: str) -> str | None:
         field_id = flag(rest, "--field-id")
         if "--number" in rest:
             item["fields"][field_id] = int(flag(rest, "--number"))
+        elif "--single-select-option-id" in rest:
+            # A board stores a single-select field as the chosen option's id, the value `gh project
+            # item-edit --single-select-option-id` sends (04-egress-api/github.md:42).
+            item["fields"][field_id] = flag(rest, "--single-select-option-id")
         else:
             item["fields"][field_id] = flag(rest, "--text")
         return None

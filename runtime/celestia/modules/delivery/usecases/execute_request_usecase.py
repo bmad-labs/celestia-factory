@@ -1,9 +1,10 @@
 import logging
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from celestia.modules.delivery.models.presenters.request_presenter import ACCEPTED, RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
@@ -31,11 +32,14 @@ from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
+from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.approved_by import done_diff_only, with_approved_by
+from celestia.shared.domain.rules.board import BOARD, BOARD_PROBLEM, belongs_to_board
 from celestia.shared.domain.rules.decision import (
     DECISION,
     DECISIONS_LOG,
@@ -77,7 +81,8 @@ VALIDATOR_WORKTREE = "validator"
 LAB_NAME_KEYS = ("lab", "dev", "validator")
 VALIDATOR_AGENT = "validator"
 REFUSED_LAUNCH_SUFFIX = ":launch-refused"
-BUILT_ACTIONS = (MERGE, LAB_CREATE, LAB_DESTROY)
+BOARD_STATUS = "board-status"
+BUILT_ACTIONS = (MERGE, LAB_CREATE, LAB_DESTROY, BOARD_STATUS)
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +96,16 @@ class LabCreate:
     names: dict[str, str]
 
 
+@dataclass(frozen=True)
+class CachedBoard:
+    """The ids one column write needs, read from the `board.json` the sync writes (D15)."""
+
+    project_id: str
+    status_field_id: str
+    options: dict[str, str]
+    item_id: str | None
+
+
 class ExecuteRequestUseCase:
     """`agent.request`: the DM's privileged ask, checked by the runner and carried out or refused (AD-16).
 
@@ -98,8 +113,9 @@ class ExecuteRequestUseCase:
     SHA replaces the grade, `plan_pr_only` proves every path is a Ticket Tree file, one commit stamps
     `approved_by` on the work unit, and the check run follows before the squash merge. A Lab action takes
     AD-16's Lab branch: the slot, the three names the DM generated, the folder, the App Validator's
-    worktree, the Lab `general` Channel and its session. The answer is `accepted` in every case the
-    runner took the request; the outcome is a record and an inbox item.
+    worktree, the Lab `general` Channel and its session. A board status write takes D15's one column on
+    the Story's own board item. The answer is `accepted` in every case the runner took the request; the
+    outcome is a record and an inbox item.
     """
 
     def __init__(
@@ -118,6 +134,8 @@ class ExecuteRequestUseCase:
         gate: Path,
         approve_worktree: Path,
         home: FactoryHome,
+        plan: PlanRepository,
+        health: HealthProblemRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._github = github
@@ -134,12 +152,14 @@ class ExecuteRequestUseCase:
         self._gate = gate
         self._approve_worktree = approve_worktree
         self._home = home
+        self._plan = plan
+        self._health = health
         self._now = now
 
     def execute(self, request: ExecuteRequestRequest) -> RequestPresenter:
         self._check_caller(request)
         self._check_built(request)
-        self._check_running()
+        self._check_running(request.action)
         create = self._lab_create(request) if request.action == LAB_CREATE else None
         closed = self._lab_id(request) if request.action == LAB_DESTROY else ""
         now = self._now()
@@ -169,6 +189,8 @@ class ExecuteRequestUseCase:
                 return self._create_lab(request, submitted, now, create)
             if request.action == LAB_DESTROY:
                 return self._destroy_lab(request, submitted, now, closed)
+            if request.action == BOARD_STATUS:
+                return self._board_status(request, submitted, now)
             return self._merge(request, submitted, now)
         except OSError as error:
             raise FactoryError(ErrorCode.UNKNOWN, f"{request.action}: {error}") from error
@@ -194,12 +216,14 @@ class ExecuteRequestUseCase:
                 f"a `merge` of Story {request.story_id} is not built yet; a later Story adds it",
             )
 
-    def _check_running(self) -> None:
+    def _check_running(self, action: str) -> None:
         """A paused Factory, one still stopping, or a restart, takes no new request (`CF410`).
 
         A `session` record is one Lab session ending: it neither pauses the Factory nor blocks a request.
+        A board status write is the DM catching the board up with a Story that already moved, so a pause
+        still lets it run; a stop or a restart does not, because the runner is leaving.
         """
-        if ControlState.from_document(self._snapshots.read(CONTROL)).paused:
+        if action != BOARD_STATUS and self._paused():
             raise FactoryError(ErrorCode.PAUSED)
         shutdown = self._stop.read()
         if shutdown is None or not shutdown.stopping or shutdown.mode is ShutdownMode.SESSION:
@@ -210,6 +234,20 @@ class ExecuteRequestUseCase:
                 ErrorCode.PAUSED, f"Sessions are restarting ({reasons}); ask again when they run"
             )
         raise FactoryError(ErrorCode.PAUSED, "The Factory is still stopping; wait for it to report `stopped`")
+
+    def _paused(self) -> bool:
+        """Whether the Factory is paused; a control file that cannot be read refuses as paused (`CF410`).
+
+        `ControlState.from_document` fails closed, so this read answers what the claim path answers for the
+        same file: two readers of one `control.json` never disagree about whether work may start.
+        """
+        try:
+            return ControlState.from_document(self._snapshots.read(CONTROL)).paused
+        except (OSError, ValueError) as error:
+            raise FactoryError(
+                ErrorCode.PAUSED,
+                f"{CONTROL} cannot be read ({error}); fix it or let `celestia resume` write it, then ask again",
+            ) from None
 
     def _outcome_of(self, request_id: str) -> Record | None:
         """The outcome a retried request already produced, so a lost answer is not acted on twice."""
@@ -429,6 +467,57 @@ class ExecuteRequestUseCase:
         )
         self._close_lab(lab_id, unit, now, "")
         return self._done(request, submitted, now, f"Lab {lab_id} closed", f"lab-destroy:{lab_id}")
+
+    def _board_status(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
+        """D15: one column write on the Story's own board item, from the sync's `board.json` cache.
+
+        The column is checked before the Story, so a name the board lacks answers `CF101` naming the
+        columns it has. A cache for another board, a cache the sync has not caught up with, and a cache
+        with no item for the Story each answer `CF411` and open the `board:sync` problem, so
+        `celestia status` says why nothing moved.
+        """
+        column = request.board_status
+        if column is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID, "board_status: a board status names the column to set"
+            )
+        settings = self._config.load().factory
+        board = _cached_board(
+            self._snapshots.read(BOARD),
+            request.story_id,
+            settings.user_github_login,
+            settings.board_project_number,
+        )
+        if board is None:
+            message = (
+                "the board cache names no board this Factory writes, or holds no Story item for "
+                f"{request.story_id}; wait for the next board sync, then set the column again"
+            )
+            self._health.add(BOARD_PROBLEM, message, now)
+            raise FactoryError(ErrorCode.UNKNOWN_STORY, message)
+        option = board.options.get(column)
+        if option is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"board_status: {column!r} is not a column of the board; it has "
+                f"{', '.join(sorted(board.options))}",
+            )
+        story = self._plan.story(request.story_id)
+        if board.item_id is None:
+            message = (
+                f"the board cache has no item for Story {story.id}; wait for the next board sync, "
+                "then set the column again"
+            )
+            self._health.add(BOARD_PROBLEM, message, now)
+            raise FactoryError(ErrorCode.UNKNOWN_STORY, message)
+        self._github.board_set_single_select(board.item_id, board.project_id, board.status_field_id, option)
+        return self._done(
+            request,
+            submitted,
+            now,
+            f"Story {story.id} is {column} on the board",
+            f"board-status:{story.id}:{column}",
+        )
 
     def _lab_create(self, request: ExecuteRequestRequest) -> LabCreate:
         """The three fields a create cannot run without; a bad one refuses before any record (`CF101`)."""
@@ -656,3 +745,38 @@ class ExecuteRequestUseCase:
             self._bus.execute(WakeAgentCommand(agent_id, OUTCOME))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
             logger.warning("%s: the request-outcome wake failed: %r", agent_id, error)
+
+
+def _cached_board(document: Any, story_id: str, owner: str, project_number: int) -> CachedBoard | None:
+    """One Story's board ids from the `board.json` cache; None when the cache names no board.
+
+    A cache whose owner or project number is not the configured one holds another project's item ids,
+    so it answers None like an absent cache (`board.py` `belongs_to_board`). `item_id` stays None when
+    the cache holds no item for the Story, so the caller can name the columns the board has first.
+    """
+    if not belongs_to_board(document, owner, project_number):
+        return None
+    project_id = document.get("project_id")
+    field_id = document.get("status_field_id")
+    options = document.get("status_options")
+    if not isinstance(project_id, str) or not isinstance(field_id, str):
+        return None
+    if not isinstance(options, Mapping):
+        return None
+    return CachedBoard(
+        project_id=project_id,
+        status_field_id=field_id,
+        options={str(name): str(value) for name, value in options.items()},
+        item_id=_item_id(document.get("items"), story_id),
+    )
+
+
+def _item_id(entries: Any, story_id: str) -> str | None:
+    """The board item id one Story's cache entry holds."""
+    if not isinstance(entries, list):
+        return None
+    for entry in entries:
+        if isinstance(entry, Mapping) and entry.get("story_id") == story_id:
+            item = entry.get("item_id")
+            return item if isinstance(item, str) and item else None
+    return None

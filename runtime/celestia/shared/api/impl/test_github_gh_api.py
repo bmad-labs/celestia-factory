@@ -862,6 +862,30 @@ def test_should_set_a_text_field_and_a_number_field_when_the_board_item_is_edite
     assert mock_run.argvs[1][-2:] == ["--number", "14"]
 
 
+def test_should_set_a_single_select_field_when_the_status_option_is_chosen():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.board_set_single_select("PVTI_lAHOAB12cd4F", "PVT_kwHOAB12cd", "PVTSSF_lAHOAB12", "98236657")
+
+    # Assert
+    assert mock_run.argvs[0] == [
+        "gh",
+        "project",
+        "item-edit",
+        "--id",
+        "PVTI_lAHOAB12cd4F",
+        "--project-id",
+        "PVT_kwHOAB12cd",
+        "--field-id",
+        "PVTSSF_lAHOAB12",
+        "--single-select-option-id",
+        "98236657",
+    ]
+
+
 def test_should_retry_a_board_call_with_the_board_pat_when_the_app_is_refused_with_403():
     # Arrange
     mock_run = FakeRun(FORBIDDEN, (0, "", ""))

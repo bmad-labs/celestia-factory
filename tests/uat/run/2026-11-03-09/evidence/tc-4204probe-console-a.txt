@@ -1,0 +1,14 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=5725
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=81a28ab4192f26828152822b915d4fc54c39a6b8
+registered delivery-manager delivery-manager Domain Keeper 5666
+{"status": "refused", "code": "CF410", "message": "The Factory is paused; finish your current step and wait"}
+state-exit=1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a102-b1e3-771e-bb27-0ae46c3187d7", "from": null, "to": "claimed"}}
+{"id":"01a1a102-b1e3-771e-bb27-0ae46c3187d7","time":"2026-11-03T10:44:30.819Z","agent":"delivery-manager","kind":"run.state-changed","request_id":"delivery-manager:run:4-2:claimed:2","story_id":"4-2","from":null,"to":"claimed","lab_loop":0,"review_cycle":0,"lab_id":"lab-1","sha":"81a28ab4192f26828152822b915d4fc54c39a6b8"}

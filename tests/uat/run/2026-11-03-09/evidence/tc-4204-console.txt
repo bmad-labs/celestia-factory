@@ -1,0 +1,38 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3985
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=3d1a63dc3165ca0006f4072eb73a420d451bb271
+registered delivery-manager delivery-manager Domain Keeper 3925
+Your Role cannot use this command
+cp: /tmp/cfuat-37/home/gate/state/.factory/control.json: No such file or directory
+cat: /tmp/cfuat-run/2026-11-03-09/evidence/tc-4204-control-paused.json: No such file or directory
+CHECK 1 PASS expected=[1] actual=[1]
+CHECK 2 PASS expected=[1] actual=[1]
+grep: /tmp/cfuat-run/2026-11-03-09/evidence/tc-4204-control-paused.json: No such file or directory
+CHECK 3 FAIL expected=[1] actual=[]
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a0fd-1ebe-7277-aecd-440779fe70c9", "from": null, "to": "claimed"}}
+state-exit=0
+Your Role cannot use this command
+resume-exit=3
+cp: /tmp/cfuat-37/home/gate/state/.factory/control.json: No such file or directory
+{"status": "refused", "code": "CF302", "message": "This state change is not allowed from the current state"}
+{"id":"01a1a0fd-1ebe-7277-aecd-440779fe70c9","time":"2026-11-03T10:38:25.470Z","agent":"delivery-manager","kind":"run.state-changed","request_id":"delivery-manager:run:4-2:claimed:1","story_id":"4-2","from":null,"to":"claimed","lab_loop":0,"review_cycle":0,"lab_id":"lab-1","sha":"3d1a63dc3165ca0006f4072eb73a420d451bb271"}
+CHECK 1 FAIL expected=[refused CF410] actual=[ok CF000]
+CHECK 2 FAIL expected=[state-exit=1] actual=[state-exit=0]
+CHECK 3 FAIL expected=[1] actual=[0]
+grep: /tmp/cfuat-run/2026-11-03-09/evidence/tc-4204-control-resumed.json: No such file or directory
+CHECK 4 FAIL expected=[1] actual=[]
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"]["from"], d["data"]["to"])
+                                                                        ~^^^^^^^^
+KeyError: 'data'
+CHECK 5 FAIL expected=[ok None claimed] actual=[]
+CHECK 6 PASS expected=[1 delivery-manager lab-1 claimed] actual=[1 delivery-manager lab-1 claimed]
+tmux_stopped=0
+home_removed=0
