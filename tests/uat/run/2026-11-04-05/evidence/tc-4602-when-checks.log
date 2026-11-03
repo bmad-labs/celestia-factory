@@ -1,0 +1,33 @@
+# checks for TC-4.6-02 phase when
+
+[PASS] W1 last
+  cmd: python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["hookSpecificOutput"]; print(d["permissionDecision"], d["permissionDecisionReason"].startswith("CF203"))' "$RUN_DIR/evidence/tc-4602-cat.json"
+  expected: 'deny True'
+  observed: 'deny True'
+
+[PASS] W2 last
+  cmd: cat "$RUN_DIR/evidence/tc-4602-cat.exit"
+  expected: 'cat_exit=0'
+  observed: 'cat_exit=0'
+
+[PASS] W3 last
+  cmd: python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; a=[x for x in r if x["kind"]=="guard.alert"]; print(len(a), a[-1]["rule"], a[-1]["tool"], a[-1]["target"])' "$FACTORY_HOME/gate/state/.factory/alerts.jsonl"
+  expected: '1 holdout-read Bash cat'
+  observed: '1 holdout-read Bash cat'
+
+[PASS] W4a last
+  cmd: cat "$RUN_DIR/evidence/tc-4602-description.exit"
+  expected: 'description_exit=0'
+  observed: 'description_exit=0'
+
+[PASS] W4b last
+  cmd: test -s "$RUN_DIR/evidence/tc-4602-description.json"; echo $?
+  expected: '1'
+  observed: '1'
+
+[PASS] W5 last
+  cmd: python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; print(len([x for x in r if x["kind"]=="guard.alert"]))' "$FACTORY_HOME/gate/state/.factory/alerts.jsonl"
+  expected: '1'
+  observed: '1'
+
+# 6/6 PASS

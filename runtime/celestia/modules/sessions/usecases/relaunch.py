@@ -14,16 +14,22 @@ def relaunch_command(
     session_id: str,
     home: FactoryHome,
     claude_config: ClaudeConfigRepository,
+    holdout_read: bool = False,
 ) -> LaunchSessionCommand | None:
     """The launch command of a session that ended: resume its transcript, or start fresh without one.
 
     None for a Dev Agent: its worktree is one Story's and the registry holds no `cwd`, so only the
     reconcile can bring it back, with a new session (AD-1, D5).
+
+    A transcript that holds holdout text is never resumed by a Role but the App Validator (AD-10): that
+    session starts fresh, so the holdout text it read is gone.
     """
     cwd = session_worktree(home.work, agent_id, role)
     if cwd is None:
         return None
     resume_session_id = session_id if claude_config.has_transcript(cwd, session_id) else None
+    if resume_session_id is not None and holdout_read and role is not Role.VALIDATOR:
+        resume_session_id = None
     return LaunchSessionCommand(
         agent_id=agent_id,
         role=role,
@@ -47,7 +53,12 @@ class RelaunchSession:
 
     def execute(self, agent_id: str, relaunch: Relaunch) -> None:
         command = relaunch_command(
-            agent_id, relaunch.role, relaunch.session_id, self._home, self._claude_config
+            agent_id,
+            relaunch.role,
+            relaunch.session_id,
+            self._home,
+            self._claude_config,
+            relaunch.holdout_read,
         )
         if command is not None:
             self._bus.execute(command)

@@ -1,0 +1,14 @@
+po True
+architect True
+delivery-manager True
+review-lead True
+operations-director True
+dev True
+validator True
+po True
+architect True
+delivery-manager True
+review-lead True
+operations-director True
+dev True
+validator True

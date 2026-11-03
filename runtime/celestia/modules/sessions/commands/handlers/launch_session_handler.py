@@ -1,3 +1,4 @@
+import logging
 import secrets
 import uuid
 from collections.abc import Callable
@@ -14,6 +15,7 @@ from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
@@ -23,7 +25,12 @@ from celestia.shared.domain.repositories.session_env_repository import SessionEn
 from celestia.shared.domain.repositories.settings_repository import SettingsRepository
 from celestia.shared.domain.rules.claude_provider import ClaudeProvider, key_helper_script
 from celestia.shared.domain.rules.record_files import agent_dir
-from celestia.shared.domain.rules.render_settings import broken_pins, permission_mode, render_settings
+from celestia.shared.domain.rules.render_settings import (
+    broken_pins,
+    holdout_deny_rules,
+    permission_mode,
+    render_settings,
+)
 from celestia.shared.domain.rules.runtime_root import factory_exec
 from celestia.shared.domain.rules.session_environment import session_environment
 from celestia.shared.domain.rules.transcript_path import transcript_path
@@ -44,6 +51,8 @@ RUNNER = "runner"
 KEY_HELPER = "claude-key"
 # A `claude` that ended at once leaves a dead pane; one more launch is a retry, two is a failure.
 LAUNCH_ATTEMPTS = 2
+
+logger = logging.getLogger(__name__)
 
 
 def _new_marker() -> str:
@@ -99,7 +108,11 @@ class LaunchSessionHandler:
         )
         display_name = command.display_name or config.term_set.display_name(command.agent_id)
         resumed = bool(command.resume_session_id)
-        session_id = command.resume_session_id or self._new_session_id()
+        if self._flagged_resume(command):
+            resumed = False
+            session_id = self._new_session_id()
+        else:
+            session_id = command.resume_session_id or self._new_session_id()
         self._check_free(session_id, display_name, self._claude.agents(pin))
         # The locked deploy of `main`: its settings, its `factory-exec` and its SHA, never the local tree.
         deployed = self._runtime()
@@ -149,6 +162,28 @@ class LaunchSessionHandler:
             self._tmux.kill_window(window.window_id)
             raise
         return display_name
+
+    def _flagged_resume(self, command: LaunchSessionCommand) -> bool:
+        """AD-10: a flagged non-Validator resume starts a new session, so its transcript is never read.
+
+        A registry that does not read is uncertain, so the resume starts fresh: a false positive costs one
+        session, a false negative leaks the hidden checks.
+        """
+        if command.resume_session_id is None or command.role is Role.VALIDATOR:
+            return False
+        try:
+            sessions = self._registry.sessions()
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the registry did not read; session %s starts fresh: %s",
+                command.agent_id,
+                command.resume_session_id,
+                error,
+            )
+            return True
+        return any(
+            session.session_id == command.resume_session_id and session.holdout_read for session in sessions
+        )
 
     def _launch_window(self, display_name: str, cwd: Path, argv: list[str]) -> TmuxWindow:
         """Open the window, then prove its pane lives: one retry, then refuse `CF999` (AD-1).
@@ -238,7 +273,7 @@ class LaunchSessionHandler:
             settings = render_settings(template, self._home.root, marker, command.agent_id, str(command.role))
         except (ValueError, TypeError) as error:
             raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {error}") from None
-        broken = broken_pins(settings, marker)
+        broken = broken_pins(settings, marker, self._holdout_deny(command.role))
         if broken:
             raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {'; '.join(broken)}")
         inherited = provider.environment()
@@ -254,6 +289,10 @@ class LaunchSessionHandler:
             # The User's own helper stays where it is: it already knows how to reach the key.
             settings["apiKeyHelper"] = provider.key_helper
         return settings
+
+    def _holdout_deny(self, role: Role) -> tuple[str, ...]:
+        """AD-10: every Role but the App Validator hides the holdout folder from the `Read` tool."""
+        return () if role is Role.VALIDATOR else holdout_deny_rules(self._home.root)
 
     def _key_helper(self, key_name: str) -> Path:
         """Write the script Claude Code calls for the inherited key; it holds no secret itself."""
@@ -290,12 +329,14 @@ class LaunchSessionHandler:
         )
         if not launch.resumed:
             return session
-        # A resume continues the same session, so its compaction counts carry on (D23).
+        # A resume continues the same session, so its compaction counts and its holdout flag carry on
+        # (D23, AD-10).
         for registered in self._registry.sessions():
             if registered.session_id == launch.session_id:
                 return replace(
                     session,
                     compactions=registered.compactions,
                     compactions_unplanned=registered.compactions_unplanned,
+                    holdout_read=registered.holdout_read,
                 )
         return session

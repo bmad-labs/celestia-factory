@@ -4,16 +4,35 @@ The runner runs outside the sandbox, so it is the one part of the Factory that c
 in a command (AD-10). The guard on disk is a tripwire; this rule is the refusal.
 """
 
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
 # The Blueprint's own folder, without the leading `.ai-aftifacts/` so an absolute path matches too.
 HOLDOUT_FOLDER = "planning-artifacts/holdouts"
+# A relative path names the folder without the Blueprint prefix. Only a path that starts with the
+# folder, or names it after a shell boundary, matches: a wildcard segment such as `**/holdouts/` is a
+# pattern, not a path into the real folder, and the boundary keeps a name such as `staging-holdouts/` out.
+BARE_FOLDER = re.compile(r"(?:^|(?<=[\s\"'=:]))(?:\./)?holdouts/")
+# A `Bash` alert records the command's first word, never its text (AD-10), so only the tool can say the
+# command named the folder: the rule fires for `Bash` on no other call.
+COMMAND_TOOL = "Bash"
 
 
 def is_holdout(text: str) -> bool:
     """True when `text` names a path under the Blueprint's holdout folder; the comparison folds case."""
-    return HOLDOUT_FOLDER in text.replace("\\", "/").casefold()
+    normalized = text.replace("\\", "/").casefold()
+    return HOLDOUT_FOLDER in normalized or BARE_FOLDER.search(normalized) is not None
+
+
+def alert_names_holdout(tool: str, target: str) -> bool:
+    """True when a `holdout-read` alert's call named the folder, and False for a scan that only reached it.
+
+    A `Read`, `Grep` or `Glob` alert carries the path or pattern that matched, so the target says it; a
+    `Bash` alert carries the command's first word, so its rule alone says it. A scan refused for reaching
+    the folder carries its own path, which names no holdout.
+    """
+    return tool == COMMAND_TOOL or is_holdout(target)
 
 
 def first_holdout(value: Any) -> str | None:

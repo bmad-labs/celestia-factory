@@ -12,6 +12,9 @@ from celestia.shared.domain.rules.holdout_path import first_holdout, is_holdout
         "planning-artifacts/holdouts/",
         ".ai-aftifacts\\planning-artifacts\\holdouts\\HS-07.md",
         "see .ai-aftifacts/planning-artifacts/holdouts/HS-07.md and run it",
+        "holdouts/HS-07.md",
+        "cat ./holdouts/HS-07.md",
+        "grep -r login holdouts/",
     ],
 )
 def test_should_name_the_holdout_folder_when_a_path_or_a_ref_points_into_it(text):
@@ -30,8 +33,10 @@ def test_should_name_the_holdout_folder_when_a_path_or_a_ref_points_into_it(text
     [
         "holdouts",
         "staging-holdouts",
+        "grades/staging-holdouts.jsonl",
         ".ai-aftifacts/planning-artifacts/prds/holdouts.md",
         "src/holdouts_test.py",
+        "**/holdouts/*",
         "free form text about the holdout Scenarios that name no folder",
     ],
 )

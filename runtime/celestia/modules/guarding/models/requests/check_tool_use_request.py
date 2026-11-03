@@ -3,12 +3,21 @@ from pathlib import Path
 from typing import Any
 
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.holdout_path import is_holdout
+from celestia.shared.domain.rules.record_files import lab_of
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 # The tools that write a file; `Bash` is checked for `gh` writes instead (05 hooks.md).
 WRITE_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
+# The tools that name a path or a pattern to read; `Bash` is matched on its `command` instead (AD-10).
+READ_TOOLS = frozenset({"Read", "Grep", "Glob"})
+# A scan with no path, or a path above the folder, reads the holdouts too: fail closed (AD-10).
+SCAN_TOOLS = frozenset({"Grep", "Glob"})
 PATH_FIELDS = ("file_path", "path", "notebook_path")
+READ_FIELDS = (*PATH_FIELDS, "pattern")
+# The folder as a worktree holds it; a scan path that is an ancestor of it reads the holdouts.
+HOLDOUT_FOLDER = Path(".ai-aftifacts/planning-artifacts/holdouts")
 
 
 @dataclass(frozen=True)
@@ -21,6 +30,7 @@ class CheckToolUseRequest:
     agent_id: str
     role: Role
     worktree: Path
+    project_root: Path
 
     @classmethod
     def from_hook_input(cls, hook_input: dict[str, Any], environment: dict[str, str]) -> CheckToolUseRequest:
@@ -43,6 +53,7 @@ class CheckToolUseRequest:
             _environment_value(environment, "FACTORY_AGENT_ID"),
             _role(environment),
             Path(cwd),
+            Path(_environment_value(environment, "FACTORY_HOME")),
         )
 
     @property
@@ -62,6 +73,59 @@ class CheckToolUseRequest:
                 ErrorCode.INPUT_INVALID, f"PreToolUse {self.tool_name} input names no file path"
             )
         return found
+
+    def holdout_target(self) -> str | None:
+        """What an alert reports when this call names a holdout, and None when it names none.
+
+        A file tool is matched on its paths and its `pattern`. `Bash` is matched on its `command` only,
+        never its `description`, and the target is that command's first word, so the alert carries no
+        holdout text (AD-10). A `Grep` or `Glob` whose scan path reaches the holdout folder or the
+        worktree root reads them too, so it is refused; its target is `.` when it named no folder.
+        """
+        if self.tool_name == "Bash":
+            return self.command.split()[0] if is_holdout(self.command) else None
+        if self.tool_name not in READ_TOOLS:
+            return None
+        named = [self.tool_input[name] for name in READ_FIELDS if isinstance(self.tool_input.get(name), str)]
+        found = next((text for text in named if is_holdout(text)), None)
+        if found is not None or self.tool_name not in SCAN_TOOLS:
+            return found
+        return self._scan_target()
+
+    def _scan_target(self) -> str | None:
+        """The scan path when it can reach the holdouts, and None when it names a folder outside them.
+
+        A scan that names no path scans the hook's `cwd`, so its target is `.` and it is judged from there.
+        """
+        named = self.tool_input.get("path")
+        target = named if isinstance(named, str) and named.strip() else "."
+        path = Path(target)
+        try:
+            root = self._worktree_root().resolve()
+            scanned = (path if path.is_absolute() else self.worktree / path).resolve()
+            holdouts = (root / HOLDOUT_FOLDER).resolve()
+            above = holdouts.is_relative_to(scanned) or root.is_relative_to(scanned)
+        except OSError, RuntimeError:
+            return target
+        return target if above else None
+
+    def _worktree_root(self) -> Path:
+        """The worktree that holds the hook's `cwd`, from the Factory home's `work/` folder (AD-8).
+
+        The hook's `cwd` may be a subdirectory, and the holdout folder sits at the worktree root, so the
+        root comes from the layout: `work/<role>`, or `work/<lab>/<story-…>` and `work/<lab>/validator`.
+        A `cwd` outside that layout answers itself, and the scan stays fail-closed.
+        """
+        work = self.project_root / "work"
+        try:
+            relative = self.worktree.relative_to(work)
+        except ValueError:
+            return self.worktree
+        parts = relative.parts
+        if not parts:
+            return self.worktree
+        depth = 2 if lab_of(self.agent_id) is not None else 1
+        return work.joinpath(*parts[:depth])
 
 
 def _environment_value(environment: dict[str, str], name: str) -> str:

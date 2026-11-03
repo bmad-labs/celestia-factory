@@ -261,6 +261,43 @@ def test_should_drop_the_lab_destroy_step_when_it_is_done_and_relaunch_nothing()
     assert bus.commands == []
 
 
+def test_should_carry_the_holdout_flag_into_the_restart_step_when_the_session_read_holdouts():
+    # Arrange
+    target, _, _ = _target([_session(runtime_sha="a" * 40, holdout_read=True)])
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    [step] = target._stop.read().sessions
+    assert step.relaunch == Relaunch(Role.PO, SESSION, True)
+
+
+def test_should_start_fresh_when_a_flagged_session_restarts_and_leaves_a_transcript():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(
+            SessionShutdown(
+                "po",
+                ShutdownPhase.DONE,
+                NOW,
+                end_reason="signal-restart",
+                relaunch=Relaunch(Role.PO, SESSION, True),
+            ),
+        ),
+    )
+    target, bus, _ = _target([], shutdown=shutdown, transcripts={SESSION})
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert bus.commands[0].resume_session_id is None
+
+
 def test_should_launch_the_session_again_and_drop_its_step_when_the_step_is_done():
     # Arrange
     shutdown = Shutdown(

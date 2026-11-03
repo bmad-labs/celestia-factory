@@ -353,6 +353,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.5-06 | A `claimed` Story with no result and no Dev Agent session is dispatched again | Critical | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 9/9) | `TC-4.5-06-a-claimed-story-with-no-dev-session-is-dispatched-again.md` |
 | TC-4.5-07 | Run evidence leaves the worktree for `runs/4-5/`, and the record names it | Critical | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 9/9) | `TC-4.5-07-run-evidence-leaves-the-worktree.md` |
 | TC-4.5-08 | `celestia pr open` sends one `gh pr create` titled `4-5: …` and linking `Closes #40` | Critical | PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`, 12/12) | `TC-4.5-08-the-story-pr-names-the-story-and-links-its-issue.md` |
+| TC-4.6-01 | A Dev `Read` of a holdout path is `CF203` with one `guard.alert`, a flagged session and a DM bell | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-05/`) | `TC-4.6-01-a-dev-read-of-a-holdout-is-cf203.md` |
+| TC-4.6-02 | A Dev `Bash` that names a holdout is `CF203` with target `cat`; a `description` alone is allowed | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-05/`) | `TC-4.6-02-a-dev-bash-that-names-a-holdout-is-cf203.md` |
+| TC-4.6-03 | The Validator's own holdout calls are allowed, and only its settings carry no deny rule | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-05/`) | `TC-4.6-03-the-validator-reads-holdouts-and-its-settings-allow-it.md` |
 
 ## 6. Test Data
 
@@ -560,3 +563,14 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   factory` answers `no server running`, `PANE_ID` is empty and every later step fails. Run `2026-11-04-04`
   passed all eight cases with the line in place. TC-4.5-05's window diff proves nothing while no tmux server
   runs, so its session count is the check that carries it.
+- The 4.6 cases reuse the same harness and the same `claude` stand-in, and none needs `cua-vm`: a hook
+  answer settles each one and the settings file is read on disk (`AGENTS.md` §15). Each writes the
+  `celestia-hook` shim the harness does not ship and runs the real `celestia-hook pre-tool-use` from a
+  registered pane, so no Claude Code turn is spent. The holdout path is created under the worktree the case
+  uses, because the guard matches the path text and never reads the file. TC-4.6-01 also seeds one unacked
+  `inbox.item` for the Delivery Manager and registers it in its own pane: the wake ladder rings a bell only
+  when an item waits (AD-12), and `registry/doorbell/delivery-manager.bell` is the observable proof.
+  TC-4.6-03 reads the six non-Validator templates and `validator.json` from `$PROJECT_ROOT/runtime/settings`:
+  the rendered form of those rules is unit-proved by
+  `test_launch_session_handler.py::test_should_render_both_holdout_deny_rules_when_a_non_validator_session_launches`,
+  because the harness writes no `--settings` file.
