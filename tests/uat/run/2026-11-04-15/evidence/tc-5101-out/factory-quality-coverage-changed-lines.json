@@ -1,0 +1,10 @@
+{
+  "name": "factory-quality/coverage-changed-lines",
+  "head_sha": "0f72c5e8ae91d90df26a73a3301fd88780ce39f3",
+  "status": "completed",
+  "conclusion": "success",
+  "output": {
+    "title": "85 >= 80",
+    "summary": "85 >= 80"
+  }
+}

@@ -1,0 +1,11 @@
+factory-quality/tests: success
+  exit 0
+factory-quality/lint: success
+  exit 0
+factory-quality/types: failure
+  not set
+factory-quality: failure
+  failed: factory-quality/types
+quality-weakened: success
+  no weakening
+exit=1

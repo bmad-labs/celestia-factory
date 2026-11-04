@@ -1,0 +1,11 @@
+factory-quality/tests: success
+  exit 0
+factory-quality/lint: success
+  exit 0
+factory-quality/coverage-changed-lines: success
+  85 >= 60
+factory-quality: success
+  every check passed
+quality-weakened: neutral
+  loosened-quality: coverage-changed-lines 80 -> 60
+exit=0

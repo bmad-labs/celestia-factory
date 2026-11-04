@@ -381,6 +381,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.11-02 | A clean digest writes `ok: true`, no `health` item and no wake | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-14/`), 7/7 checks | `TC-4.11-02-a-clean-digest-wakes-nobody.md` |
 | TC-4.11-03 | An open `sync:main-staging` problem becomes one `health-problem`, one item and one wake, and stays open | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-14/`), 7/7 checks | `TC-4.11-03-a-health-problem-reaches-the-digest.md` |
 | TC-4.11-04 | A 30-minute sleep leaves the digest not due until 15 awake minutes pass | High | BLOCKED — the guest cannot sleep (`pmset sleepnow` refused, `tart suspend` cold-boots); unit proof only | `TC-4.11-04-sleep-does-not-age-the-digest.md` |
+| TC-5.1-01 | A five-check contract that passes writes eight bodies on the head SHA and a `success` gate | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-15/`), 6/6 checks | `TC-5.1-01-a-passing-contract-posts-the-gate.md` |
+| TC-5.1-02 | A `min` threshold lowered from 80 to 60 posts `quality-weakened` `neutral` with one `loosened-quality` line, and the gate stays `success` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-15/`), 5/5 checks | `TC-5.1-02-a-loosened-threshold-is-a-risk-flag.md` |
+| TC-5.1-03 | `command = ""` fails `factory-quality/types` "not set" and fails the gate | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-15/`), 5/5 checks | `TC-5.1-03-a-not-set-check-fails-the-gate.md` |
+| TC-5.1-04 | A test file the head commit deletes posts `quality-weakened` `neutral` with one `weakened-test` line, and the gate stays `success` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-15/`), 5/5 checks | `TC-5.1-04-a-removed-test-is-a-risk-flag.md` |
+| TC-5.1-05 | A real PR run posts eight check runs on the PR head SHA | High | BLOCKED — GitHub Actions cannot be enabled on the scratch repo inside the guest; static proof in `tests/workflows/test_factory_quality_workflow.py` | `TC-5.1-05-the-workflow-posts-on-the-pr-head.md` |
 
 ## 6. Test Data
 
@@ -623,3 +628,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   20 minutes old, so the first `loop` after the restart is due; a second digest needs 15 more awake
   minutes, which no case waits for. TC-4.11-04 is BLOCKED: the guest cannot sleep (`pmset sleepnow` is
   refused and `tart suspend` cold-boots), so the awake-time skip has unit proof only.
+- The 5.1 cases need no runner, no Factory home and no `cua-vm`: each builds a scratch git tree under
+  `$RUN_DIR` with a base commit and a head commit, runs the real `quality_app.py` over both, and reads the
+  eight JSON bodies it wrote. The contract commands are `sh` built-ins (`true`, `echo 85`, `echo 3`) and the
+  test command is `npm test` over a `package.json` whose test script is `true`, so no stack toolchain is
+  installed. The shipped preset commands (`diff-cover`, `jscpd`, `golangci-lint`, `go-arch-lint`) are not
+  installed in the guest, so their output shape has fixture proof only (`test_quality_contract.py`).
+  TC-5.1-05 is BLOCKED: GitHub Actions cannot be enabled on the guest's scratch repo, so the workflow's
+  transport has static proof only (`tests/workflows/test_factory_quality_workflow.py`).

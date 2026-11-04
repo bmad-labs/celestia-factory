@@ -296,3 +296,24 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-11-the-delivery-manager-health-check-every-15-minutes.md`
   summary: The frozen Boundaries line "A check that cannot read its input reports nothing and never raises out of the digest" conflicts with the `health-problem` fault report review round 1 required.
   evidence: low. The check still answers nothing and nothing raises, but the digest now adds one `health-problem` whose subject is the unreadable input, because the timer's own problem only opens after three failed runs and a digest never fails. Recorded in the spec's Spec Change Log. Blocker: the User's sign-off on the frozen intent.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
+  summary: `CheckRun` carries `name`, `status` and `conclusion` only, so the PR Grade can read the `quality-weakened` carrier by name and conclusion but not the `weakened-test` against `loosened-quality` kind.
+  evidence: high. `github_objects.py:50-55` and `04-egress-api/github.md:36` name no output field. Story 5.6 must reuse `quality_contract.weakenings()` on the diff or the design must widen the read. Blocker: Story 5.6 and the design package.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
+  summary: A product repo whose test entry point is not the stack default cannot name its own test command.
+  evidence: medium. `quality.toml` holds five checks (AD-18) and D28's stack settings are `app_start_command` and the check commands only (`configuration.md:29-32`), so `quality_app.py` sniffs `npm test`, `uv run pytest` or `go test ./...` by manifest. Blocker: the design package must add a `test_command` stack setting, or an AC that makes `tests` a check.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
+  summary: The check-run names (`factory-quality`, `factory-quality/<check>`, `factory-quality/contract`, `quality-weakened`) are this Story's interface with Story 5.6, and no design row names them.
+  evidence: medium. The sequence diagram shows `factory-quality` only (`07-sequences/02-validate-and-review.puml:68`). Blocker: `bmad-correct-course` on `04-egress-api/github.md` and `designs/README.md` (a D-number for the CI check-run contract).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
+  summary: `configuration.md:69-74` lists `checks.<name>.command` and `threshold` and omits `rule`, which the schema requires, and names no read contract for a command's output.
+  evidence: low. `quality.schema.json` requires `rule`, and `quality_contract.py` reads the last number on a command's output as the measured value. Blocker: the design package.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
+  summary: `01-project-structure/README.md:76-82` lists four apps; `quality_app.py` is a fifth.
+  evidence: low. The app is the only I/O of the Quality Contract and the workflow runs it. Blocker: the design package.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
+  summary: The workflow posts a check run per result, so a re-run on one SHA leaves two runs of one name; `CheckRun` carries no id or start time, so a reader cannot pick the newer one.
+  evidence: medium. The workflow sets a `concurrency` group per head SHA, which cancels an older run but cannot be proved here. Blocker: the same `CheckRun` widening as the first entry.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
+  summary: `npx jscpd` writes `report/` into the checkout, so the CI workspace gains an untracked folder per run.
+  evidence: low. The preset appends `jq -r '.statistics.total.percentage' report/jscpd-report.json` because the tool prints nothing with `--reporters json`. Blocker: a `--output` path that is not a CI variable; no design row names one.

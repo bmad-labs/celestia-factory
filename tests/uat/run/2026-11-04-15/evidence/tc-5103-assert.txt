@@ -1,0 +1,4 @@
+then_exit_grep=0
+types failure reason not set
+gate failure failed: factory-quality/types
+py_rc=0
