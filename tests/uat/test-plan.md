@@ -391,6 +391,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.2-03 | Green CI with one `holdout.result` `fail` answers `refused CF304` naming `HS-07` and writes no record | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 6/6 checks | `TC-5.2-03-a-failed-holdout-refuses-the-review.md` |
 | TC-5.2-04 | A Review Lead Profile on the Dev Agent's model leaves one `CF608` health problem naming `profiles/review-lead.toml: model`, and no session starts | High | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 7/7 checks | `TC-5.2-04-a-shared-model-stops-the-config.md` |
 | TC-5.2-05 | The skill starts one fresh reviewer subagent per PR SHA with only the packet | High | BLOCKED — a subagent's prompt is visible only inside a real Claude Code session; static proof in `test_review_lead_skill_review.py` | `TC-5.2-05-the-skill-starts-one-fresh-reviewer.md` |
+| TC-5.3-01 | A `send-back` with two lined findings posts one `COMMENT` review with two inline comments and writes the verdict file | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 15/15 checks | `TC-5.3-01-a-send-back-posts-one-review-with-two-inline-comments.md` |
+| TC-5.3-02 | A blank `cites` answers `invalid CF101` naming finding 1, and posts nothing | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-04/`), 7/7 checks | `TC-5.3-02-a-finding-with-no-citation-is-refused.md` |
+| TC-5.3-03 | A finding with no line becomes one PR comment while the review carries the lined finding | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 10/10 checks | `TC-5.3-03-a-finding-with-no-line-becomes-a-pr-comment.md` |
+| TC-5.3-04 | An `HTTP 422` to the review is retried once without inline comments, then one PR comment per lined finding | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 18/18 checks | `TC-5.3-04-a-refused-inline-comment-moves-to-a-pr-comment.md` |
+| TC-5.3-05 | The same `request_id` posts one review in total and both calls answer `ok` with the same `review_url` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 11/11 checks | `TC-5.3-05-the-same-request-id-posts-one-review.md` |
 
 ## 6. Test Data
 
@@ -649,3 +654,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   needed and `stop-harness.sh` removes the file. TC-5.2-04 restarts the runner over the same home after it
   edits the scratch Profile, because config is read once per process. TC-5.2-05 is BLOCKED: a subagent's
   own prompt is visible only inside a real Claude Code session, so the skill text has static proof only.
+- The 5.3 cases reuse the same harness and need no model turn and no `cua-vm`: each seeds one `validating`
+  move, one passing `holdout.result` at the PR SHA and the SHA's check runs in the stand-in's `checks` map,
+  then drives the real `celestia review verdict`. The harness's `fake-gh.py` now answers
+  `pulls/42/reviews` on `POST` and on `--paginate`, and reads `commits/<sha>/check-runs` from that map.
+  TC-5.3-04 scripts one `failures` entry so the first review `POST` answers `HTTP 422`. TC-5.3-02 sends
+  `cites` as one space, because `""` fails the request schema before the runner's citation rule runs.

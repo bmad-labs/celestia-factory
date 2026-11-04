@@ -47,7 +47,7 @@ from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.file_change import FileChange
-from celestia.shared.domain.types.github_objects import PullRequestState
+from celestia.shared.domain.types.github_objects import CheckRun, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.file_runtime_repository import tree_digest
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
@@ -1551,6 +1551,74 @@ def test_should_refuse_cf201_when_a_dev_session_records_a_holdout_result(tmp_pat
     # Assert
     assert (result["status"], result["code"]) == ("refused", "CF201")
     assert not (home.factory_root / "runs" / "4-7" / "holdouts.jsonl").exists()
+
+
+def test_should_post_one_comment_review_and_write_the_verdict_when_a_review_lead_sends_back(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("review-lead", Role.REVIEW_LEAD, GUARD_SESSION, os.getpid(), display_name="Aether")
+    )
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    records.append(
+        "runs/4-2/state.jsonl",
+        Record.create(
+            "lab-1-validator",
+            "run.state-changed",
+            "seed:4-2:validating",
+            {"story_id": "4-2", "from": "building", "to": "validating", "lab_id": "lab-1", "sha": SHA},
+            datetime.now(UTC),
+        ),
+    )
+    records.append(
+        "runs/4-2/holdouts.jsonl",
+        Record.create(
+            "lab-1-validator",
+            "holdout.result",
+            "seed:4-2:HS-07",
+            {"target": "story", "scenario_id": "HS-07", "sha": SHA, "result": "pass", "story_id": "4-2"},
+            datetime.now(UTC),
+        ),
+    )
+    github = FakeGitHub(checks=(CheckRun("factory-quality", "completed", "success"),))
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside(github=github))
+    params = {
+        "request_id": "review-lead:verdict:42:3f9a1c2b7d4e",
+        "story_id": "4-2",
+        "pr": 42,
+        "sha": SHA,
+        "verdict": "send-back",
+        "summary": "Send back: 1 finding.",
+        "findings": [
+            {
+                "path": "src/auth/lock.py",
+                "line": 18,
+                "severity": "blocking",
+                "cites": "PRD FR-12 AC2",
+                "text": "The lock never ends.",
+            }
+        ],
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.review.verdict", params))
+
+    # Assert
+    assert (result["status"], result["code"]) == ("ok", "CF000")
+    assert result["data"] == {
+        "verdict_path": f"reviews/42/{SHA}.json",
+        "review_url": "https://github.com/acme/shop/pull/42#pullrequestreview-1000",
+    }
+    [(number, review)] = github.reviewed
+    assert number == 42
+    assert review.body == "Send back: 1 finding."
+    assert [(comment.path, comment.line) for comment in review.comments] == [("src/auth/lock.py", 18)]
+    written = json.loads((home.factory_root / "reviews" / "42" / f"{SHA}.json").read_text(encoding="utf-8"))
+    assert (written["verdict"], written["findings"][0]["n"]) == ("send-back", 1)
 
 
 def test_should_answer_the_worktree_list_when_a_bound_po_session_calls_it(tmp_path, monkeypatch):
