@@ -1,0 +1,2 @@
+4-7 newest_to=parked claimed_lab=lab-1 lab_loop=1
+4-8 newest_to=claimed claimed_lab=lab-1 lab_loop=2

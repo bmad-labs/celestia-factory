@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-04-2026 17:35
+last_updated: 11-04-2026 19:12
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -92,7 +92,7 @@ development_status:
   4-6-hide-holdout-scenarios-from-everyone-but-the-app-validator: done
   4-7-the-app-validator-checks-the-app-like-a-user: done
   4-8-lab-loops-replan-and-rescue: done
-  4-9-park-a-waiting-story-and-pull-the-next: backlog
+  4-9-park-a-waiting-story-and-pull-the-next: done
   4-10-shared-agents-can-see-lab-work-in-progress: backlog
   4-11-delivery-manager-health-check-every-15-minutes: backlog
   epic-4-retrospective: optional

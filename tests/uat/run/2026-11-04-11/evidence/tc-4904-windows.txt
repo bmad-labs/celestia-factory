@@ -1,0 +1,2 @@
+runner-log|/private/tmp/cfuat-run/2026-11-04-11
+Domain 1 Dev Agent|/private/tmp/cfuat-37/home/work/lab-1/story-4-9
