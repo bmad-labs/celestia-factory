@@ -1,0 +1,4 @@
+2026-11-04 00:46:13,776 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-04 00:47:14,056 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 48e18d2c262deb82429538201515dc4d182f7d6b at /tmp/cfuat-37/home/runtime/48e18d2c262deb82429538201515dc4d182f7d6b
+2026-11-04 00:47:14,635 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-04 00:47:17,164 WARNING celestia.modules.delivery.commands.handlers.dispatch_story_handler: 4-8: the dispatch was refused and the next loop retries it: a live Dev Agent session a183e37c-0c5b-4022-81ee-5e90f21d423d holds Story 4-8

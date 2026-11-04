@@ -87,15 +87,46 @@ Before the first relay to a Lab, add its App Validator to your contacts: `celest
 new `request_id` and the whole map. It replaces `contacts.json`, so include every pair the file holds and
 add `lab-<n>-validator` to your own list; you message only the Agents your `may_message` list names.
 
-A `blocked` result sends no message: the Story is not ready for validation, and you replan or park it
-instead.
+A `blocked` result sends no message: the Story is not ready for validation. Read the Story's `lab_loop`
+and follow `## Loop a failed Story`.
+
+## Loop a failed Story
+
+A `blocked` build or a failed validation means the Lab goes round again. Read the Story's `lab_loop` from
+its newest run record: `celestia records tail --record run-state --story-id <story_id> --n 1`. That number
+is the Lab loops the Story has spent.
+
+- `lab_loop` under 3: write the fix list to the Story's Handover Note with `celestia handover write`
+  `--scope story` `--story-id <story_id>`, saying what failed and what to change, then re-dispatch the
+  Story with `celestia run set` `to: claimed` `--lab-id <lab_id>`. That claim records one more loop. The
+  old Dev Agent session has ended, so a message to it is lost: the fresh Dev Agent session reads the note
+  at boot.
+- `lab_loop` at 3: replan once. Write the new fix plan to the Story's Handover Note the same way, saying
+  what failed and what to change and why, then re-dispatch. That claim is the fourth loop, and it is the
+  one replan.
+- `lab_loop` at 4: the claim answers `CF413`. Raise one `rescue` Escalation that says in plain words what
+  was tried, the options and your recommendation.
+
+An intent gap is not a fix. Open one Help Request at your step; the Delivery Manager is its only helper
+there, so move it up with `celestia help-request move-up`. Do not skip `moved-up`: the PO Agent answers
+scope and the Architect Agent answers design at the `higher` step. If neither answers in 5 awake minutes,
+take the gap to the User as one Escalation.
+
+Deferred work leaves the build with a reason. Write one `celestia diary add` entry that names the item and
+why it waits, or ask the PO Agent for Stories.
+
+A small Story or a fix may take a lighter loop: fewer turns, and no subagent of its own. It still runs the
+App Validator, and it never skips a review step.
+
+Never reset a counter yourself. `celestia run set` writes both counters from the moves you make, and a move
+that is not a re-dispatch spends neither.
 
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run
-`celestia help-request open` when: your build ends `blocked`; 3 tries failed; the goal is unclear; two
-documents disagree; a tool, an access right or a secret is missing; the budget is used up; or a
-discussion is stuck.
+`celestia help-request open` when: the goal is unclear; two documents disagree; a tool, an access right
+or a secret is missing; the budget is used up; or a discussion is stuck. A failed build or validation is
+not a reason to open one here: `## Loop a failed Story` owns that rule.
 
 Give all five: `blocked`, `tried`, `looked`, `options` and `recommendation`. The request opens at your
 step of the help ladder and moves up after 5 awake minutes without a reply.
