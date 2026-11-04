@@ -16,6 +16,11 @@ class StubReconcile:
         return ReconcileResponse()
 
 
+class StubWorktrees:
+    def execute(self) -> None:
+        pass
+
+
 class StubBuildResult:
     def execute(self, session_id: str) -> BuildResultResponse:
         return BuildResultResponse()
@@ -25,7 +30,7 @@ class StubBuildResult:
 
 
 def _controller() -> DeliveryController:
-    return DeliveryController(StubRequest(), StubReconcile(), StubBuildResult())
+    return DeliveryController(StubRequest(), StubReconcile(), StubBuildResult(), StubWorktrees())
 
 
 def test_should_hold_the_request_board_and_stop_commands_when_the_module_is_read():
@@ -39,7 +44,7 @@ def test_should_hold_the_request_board_and_stop_commands_when_the_module_is_read
     assert sorted(methods) == ["agent.board.status", "agent.request", "hook.stop"]
 
 
-def test_should_hold_the_result_read_before_the_reconcile_on_the_loop_when_the_module_is_read():
+def test_should_hold_the_refresh_first_on_the_loop_when_the_module_is_read():
     # Arrange
     target = delivery_module
     controller = _controller()
@@ -50,6 +55,7 @@ def test_should_hold_the_result_read_before_the_reconcile_on_the_loop_when_the_m
     # Assert
     assert entries == {
         "loop": {
+            "delivery.worktrees": controller.worktrees,
             "delivery.build-result": controller.build_result,
             "delivery.reconcile": controller.loop,
         }

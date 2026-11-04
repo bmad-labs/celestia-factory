@@ -291,7 +291,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [7, 7, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [7, 8, 0]
     assert git.calls == []
 
 
@@ -336,6 +336,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
                 "control.watch-power",
                 "control.deploy-runtime",
                 "observing.watch-github",
+                "delivery.worktrees",
                 "delivery.build-result",
                 "delivery.reconcile",
             ],
@@ -436,6 +437,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "control.watch-power",
         "control.deploy-runtime",
         "observing.watch-github",
+        "delivery.worktrees",
         "delivery.build-result",
         "delivery.reconcile",
         "publishing.loop",
@@ -1547,6 +1549,49 @@ def test_should_refuse_cf201_when_a_dev_session_records_a_holdout_result(tmp_pat
     # Assert
     assert (result["status"], result["code"]) == ("refused", "CF201")
     assert not (home.factory_root / "runs" / "4-7" / "holdouts.jsonl").exists()
+
+
+def test_should_answer_the_worktree_list_when_a_bound_po_session_calls_it(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("po", Role.PO, GUARD_SESSION, os.getpid(), display_name="Nahida")
+    )
+    entry = {
+        "path": "/home/.celestia/shop/work/lab-1/story-1-2",
+        "kind": "story",
+        "owner": "lab-1-dev",
+        "lab_id": "lab-1",
+        "story_id": "1-2",
+        "branch": "story/1-2-login-lockout",
+        "head": SHA,
+        "dirty": True,
+    }
+    home.factory_root.mkdir(parents=True, exist_ok=True)
+    (home.factory_root / "worktrees.json").write_text(
+        json.dumps({"updated_at": "2026-11-02T09:12:00Z", "worktrees": [entry]}), encoding="utf-8"
+    )
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.worktree.list", {}))
+    target.executor.shutdown()
+
+    # Assert
+    assert (result["status"], result["code"]) == ("ok", "CF000")
+    assert result["data"] == {
+        "worktrees": [
+            {
+                "path": "/home/.celestia/shop/work/lab-1/story-1-2",
+                "owner": "lab-1-dev",
+                "lab_id": "lab-1",
+                "story_id": "1-2",
+                "branch": "story/1-2-login-lockout",
+                "head": SHA,
+                "dirty": True,
+            }
+        ]
+    }
 
 
 def test_should_refuse_cf201_when_a_po_session_asks_for_a_privileged_request(tmp_path, monkeypatch):

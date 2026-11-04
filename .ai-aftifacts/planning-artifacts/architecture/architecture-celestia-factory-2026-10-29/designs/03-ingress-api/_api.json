@@ -2843,6 +2843,10 @@
               },
               "dirty": {
                 "type": "boolean"
+              },
+              "parked": {
+                "type": "boolean",
+                "description": "A parked Story keeps its worktree (AD-20)"
               }
             },
             "required": [
@@ -2865,6 +2869,10 @@
       [
         "CF207",
         "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
       ],
       [
         "CF201",
@@ -2895,6 +2903,31 @@
                 "branch": "story/1-2-login-lockout",
                 "head": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
                 "dirty": false
+              }
+            ]
+          }
+        }
+      },
+      {
+        "title": "Lab 2 with a parked Story",
+        "request": {
+          "lab_id": "lab-2"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "worktrees": [
+              {
+                "path": "/Users/tannt/.celestia/tannt-shop/work/lab-2/story-2-1",
+                "owner": "lab-2-dev",
+                "lab_id": "lab-2",
+                "story_id": "2-1",
+                "branch": "story/2-1-cart-totals",
+                "head": "7c1d3e5f9a0b1c2d3e4f5061728394a5b6c7d8e9",
+                "dirty": true,
+                "parked": true
               }
             ]
           }

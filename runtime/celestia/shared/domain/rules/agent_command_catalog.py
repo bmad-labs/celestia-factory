@@ -945,6 +945,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
+            ("CF101", "Input does not match the schema"),
             ("CF201", "Lab Agents cannot list other Labs"),
             ("CF611", "This command is not built yet"),
         ),

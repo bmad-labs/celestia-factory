@@ -17,9 +17,11 @@ def rpc_methods(
 
 
 def timer_entries(controller: DeliveryController) -> dict[str, dict[str, Callable[[], None]]]:
-    """Entries per runner timer, each named `<module>.<timer>`; the result read runs before the reconcile."""
+    """Entries per runner timer, each named `<module>.<timer>`; the refresh runs first, then the result
+    read, then the reconcile."""
     return {
         "loop": {
+            "delivery.worktrees": controller.worktrees,
             "delivery.build-result": controller.build_result,
             "delivery.reconcile": controller.loop,
         }

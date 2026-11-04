@@ -50,6 +50,16 @@ class StubBuildResult:
         return BuildResultResponse()
 
 
+class StubWorktrees:
+    """The refresh as the controller sees it: one call per loop."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def execute(self) -> None:
+        self.calls += 1
+
+
 class StubRequest:
     """The use case as the controller sees it: one call in, the presenter it was built with out."""
 
@@ -62,11 +72,12 @@ class StubRequest:
         return self.presenter
 
 
-def _target(request=None, reconcile=None, build_result=None) -> DeliveryController:
+def _target(request=None, reconcile=None, build_result=None, worktrees=None) -> DeliveryController:
     return DeliveryController(
         request or StubRequest(),
         reconcile or StubReconcile(),
         build_result or StubBuildResult(),
+        worktrees or StubWorktrees(),
     )
 
 
@@ -178,6 +189,18 @@ def test_should_refuse_cf101_before_the_read_when_the_stop_names_no_session():
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert build_result.sessions == []
+
+
+def test_should_run_the_worktree_refresh_when_its_loop_entry_fires():
+    # Arrange
+    worktrees = StubWorktrees()
+    target = _target(worktrees=worktrees)
+
+    # Act
+    target.worktrees()
+
+    # Assert
+    assert worktrees.calls == 1
 
 
 def test_should_run_the_build_result_pass_when_its_loop_entry_fires():

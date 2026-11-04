@@ -39,6 +39,13 @@ The holdouts are plain files, so the git history still shows them. Reading them 
 `git show`, `git log -p`, `git cat-file` or `git grep <rev>`, is forbidden. Build to the Story's acceptance
 criteria, never to a hidden check.
 
+## Your Lab only
+
+Your worktree is the one the runner gave you, under `~/.celestia/<repo>/work/lab-<n>/`. Read your own Lab's
+worktree and nothing else. Another `work/lab-*/` folder belongs to another Lab: its work is not yours to
+read, copy or change (AD-8). `celestia worktree list` is a shared-Agent command, so the runner refuses it
+with `CF201`.
+
 ## Handover
 
 Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at

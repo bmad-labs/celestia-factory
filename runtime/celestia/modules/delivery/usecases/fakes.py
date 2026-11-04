@@ -57,11 +57,41 @@ class FakeRecords:
         self._first[(path, record.request_id)] = record
         return record
 
+    def records(self, path: str):
+        return list(self.paths.get(path, []))
+
     def tail(self, path: str, count: int):
         return self.paths.get(path, [])[-count:]
 
     def find_by_request_id(self, path: str, request_id: str):
         return self._first.get((path, request_id))
+
+
+class FakeWorktreeGit:
+    """The git reads of one `worktrees.json` refresh: `HEAD` per path and the changes it counts.
+
+    `failures[name]` lists the errors the next calls of `name` raise, so a test can make one read refuse.
+    """
+
+    def __init__(self, heads=None, changes=None, failures=None):
+        self.heads = dict(heads or {})
+        self.changes = dict(changes or {})
+        self.failures = dict(failures or {})
+        self.calls = []
+
+    def _call(self, name, path):
+        self.calls.append((name, path))
+        pending = self.failures.get(name)
+        if pending:
+            raise pending.pop(0)
+
+    def ref_sha(self, path, ref):
+        self._call("ref_sha", path)
+        return self.heads.get(path)
+
+    def status(self, path):
+        self._call("status", path)
+        return list(self.changes.get(path, ()))
 
 
 def make_grade_readiness(tree: Path) -> tuple[GradeReadinessUseCase, FakeRecords]:

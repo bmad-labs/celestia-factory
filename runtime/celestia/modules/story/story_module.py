@@ -10,4 +10,5 @@ def rpc_methods(controller: StoryController) -> dict[str, Callable[[Caller, dict
     return {
         "agent.run.set": controller.run_set,
         "agent.holdout.result": controller.holdout_result,
+        "agent.worktree.list": controller.worktree_list,
     }
