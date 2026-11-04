@@ -406,8 +406,18 @@ def test_should_read_every_check_run_of_the_sha_when_the_evidence_needs_the_chec
         {
             "total_count": 2,
             "check_runs": [
-                {"name": "factory-quality", "status": "completed", "conclusion": "success"},
-                {"name": "lint", "status": "in_progress", "conclusion": None},
+                {
+                    "name": "factory-quality",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "app": {"slug": "celestia-factory"},
+                },
+                {
+                    "name": "lint",
+                    "status": "in_progress",
+                    "conclusion": None,
+                    "app": {"slug": "celestia-factory"},
+                },
             ],
         }
     )
@@ -428,6 +438,66 @@ def test_should_read_every_check_run_of_the_sha_when_the_evidence_needs_the_chec
         "repos/acme/shop/commits/abc123/check-runs",
         "--paginate",
     ]
+
+
+def test_should_keep_only_the_factory_app_runs_when_another_app_posted_its_own():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 2,
+            "check_runs": [
+                {
+                    "name": "factory-quality",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "app": {"slug": "other-app"},
+                },
+                {
+                    "name": "factory-quality",
+                    "status": "completed",
+                    "conclusion": "failure",
+                    "app": {"slug": "celestia-factory"},
+                },
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    runs = target.check_runs("abc123")
+
+    # Assert
+    assert [(run.name, run.conclusion) for run in runs] == [("factory-quality", "failure")]
+
+
+def test_should_drop_a_foreign_in_progress_run_when_the_factory_runs_settled():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 2,
+            "check_runs": [
+                {
+                    "name": "factory-quality",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "app": {"slug": "celestia-factory"},
+                },
+                {
+                    "name": "lint",
+                    "status": "in_progress",
+                    "conclusion": None,
+                    "app": {"slug": "other-app"},
+                },
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    runs = target.check_runs("abc123")
+
+    # Assert
+    assert [(run.name, run.status) for run in runs] == [("factory-quality", "completed")]
 
 
 def test_should_read_the_author_login_when_an_issue_is_checked():

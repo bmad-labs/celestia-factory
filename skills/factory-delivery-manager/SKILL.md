@@ -142,7 +142,7 @@ A `verdict` inbox item means a Review Lead finished a PR SHA. Read the verdict f
 with `celestia records show` `--path <ref>`. The file holds the verdict and every finding: its number,
 its `path` and `line`, and its `comment_id`. Never edit a verdict: it is a written fact.
 
-- `approve`: no fix list and no reply. The PR waits for its grade.
+- `approve`: no fix list and no reply. The PR waits for its grade; follow `## Grade the PR`.
 - `send-back` you agree with: write one fix list with `celestia handover write` `--scope story`
   `--story-id <story_id>`. Name every finding that stands, with its number, `path`, `line` and
   `comment_id`, and say what to change. Then claim the Story with `celestia run set` `to: claimed`
@@ -168,6 +168,26 @@ its `path` and `line`, and its `comment_id`. Never edit a verdict: it is a writt
 - 10 exchanges in one thread without agreement, or both sides agreeing that more talk will not help:
   raise one `decision` Escalation. Its `context` quotes the code inline in a fenced block and gives both
   views, with your recommendation.
+
+## Grade the PR
+
+A PR grades only after the Review Lead approved at its SHA and every thread is agreed. Ask the runner:
+`celestia request` with `action: grade`, the `story_id`, the `pr`, the `sha` the verdict names, and
+`request_id` `delivery-manager:request:grade:<pr>:<sha12>`. The runner reads CI, the App Validator
+results and the verdict at that SHA, then writes one `grade.pr` and the run state `grading`.
+
+Read the grade with `celestia records tail --record grades --story-id <story_id> --n 1`. It holds
+`grade`, `failed_checks` and `risk_flags`, and every flag names its `path`.
+
+- `gold`: the PR is safe to merge alone. No fix list and no reply.
+- `silver`: the PR waits for the User. The runner opens one `silver-review` Escalation that names every
+  `risk_flags` entry and its path. Name every risk_flags entry and its path in the PR thread.
+- `bronze`: the PR goes back to the Lab. Write one fix list with `celestia handover write` `--scope story`
+  `--story-id <story_id>` that names `failed_checks` and every flag, then claim the Story with
+  `celestia run set` `to: claimed` `--lab-id <lab_id>` `--pr <pr>`. That claim spends one Review Cycle.
+
+A grade is a fact at a SHA and is never rewritten. A second `grade` at the same SHA answers the stored
+`grade.pr` and writes nothing.
 
 ## Rescue a reviewed PR
 

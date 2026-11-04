@@ -5,7 +5,7 @@ Scenario at the PR SHA, the Review Lead's `celestia review verdict` with `send-b
 one GitHub review with event `COMMENT`, two inline comments in the AC's format and a body of the verdict and
 the count, and writes `reviews/42/<sha>.json` with both findings numbered from 1.
 
-**Status**: PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 15/15 checks
+**Status**: NOT RUN — material corrected after run 2026-11-05-09; rerun pending
 
 **Host / environment**: the VM `factory-lab`, the shared harness
 `$PROJECT_ROOT/tests/uat/harness/story-3-7/`, a scratch home `/tmp/cfuat-37/home` served by the real
@@ -46,8 +46,10 @@ import json, sys
 path, sha = sys.argv[1], sys.argv[2]
 state = json.load(open(path, encoding="utf-8"))
 state["checks"] = {sha: [
-    {"name": "factory-quality", "status": "completed", "conclusion": "success"},
-    {"name": "factory-quality/tests", "status": "completed", "conclusion": "success"},
+    {"name": "factory-quality", "status": "completed", "conclusion": "success",
+     "app": {"slug": "celestia-factory"}},
+    {"name": "factory-quality/tests", "status": "completed", "conclusion": "success",
+     "app": {"slug": "celestia-factory"}},
 ]}
 json.dump(state, open(path, "w", encoding="utf-8"), indent=2)
 PY

@@ -243,11 +243,14 @@ class GitHubGhApi:
         self._call(["pr", "merge", str(number), "--squash", "--match-head-commit", sha], None, write=True)
 
     def check_runs(self, sha: str) -> tuple[CheckRun, ...]:
+        """Only the runs this Factory App posted: another App's green run cannot stand in for ours."""
         pages = self._documents(["api", f"repos/{self._repo}/commits/{sha}/check-runs", "--paginate"])
+        slug = self._token.identity().slug
         return tuple(
             CheckRun(_text(run, "name"), _text(run, "status"), _conclusion(run))
             for page in pages
             for run in (page.get("check_runs", []) if isinstance(page, dict) else [])
+            if _app_slug(run) == slug
         )
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
@@ -589,6 +592,13 @@ def _anchor_line(entry: Any) -> int | None:
         if isinstance(value, int) and not isinstance(value, bool):
             return value
     return None
+
+
+def _app_slug(entry: Any) -> str:
+    """`check_runs[].app.slug`: the App that posted a run, or `""` when GitHub names none."""
+    app = entry.get("app") if isinstance(entry, dict) else None
+    slug = app.get("slug") if isinstance(app, dict) else None
+    return slug if isinstance(slug, str) else ""
 
 
 def _user_login(entry: Any) -> str:
