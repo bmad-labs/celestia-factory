@@ -272,3 +272,27 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-10-shared-agents-can-see-lab-work-in-progress.md`
   summary: `agent.worktree.list`'s published error table keeps `CF611` after the method is built, so the contract still offers an answer the code can no longer give.
   evidence: low. `03-ingress-api/rpc/agent.worktree.list.md:46` keeps the `CF611` row while `story_module.py` registers the method and answers `CF201`, `CF101` or `ok`. Blocker: the design package; drop the row from `_api.json` and re-render, outside this Story's approved change.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-11-the-delivery-manager-health-check-every-15-minutes.md`
+  summary: `dependency-changed` answers empty, so the digest names no Story whose Blueprint dependency a Blueprint Change PR changed.
+  evidence: medium. AD-19 lists the affected Stories after each `main` → `staging` sync, and `epics.md:1454` names the check, but the drift list itself is Story 6.6's (`epic-4-context.md:570`, G25). `health_digest.dependency_changed` answers `()` so the check exists without guessing. Blocker: Story 6.6.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-11-the-delivery-manager-health-check-every-15-minutes.md`
+  summary: `HEALTH_STALL_WINDOW` (30 min) has no row in `configuration.md` and no clause in the `clocks` row of `modules.md`.
+  evidence: low. The design package gives the digest period 15 minutes (`configuration.md:85`) and nothing for the stall window, so the value lives in `shared/domain/constants/timings.py` with the measurement that justifies it. Blocker: the design package; one row in `configuration.md` and one clause in `modules.md:99`, for `bmad-correct-course`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-11-the-delivery-manager-health-check-every-15-minutes.md`
+  summary: `GitHubApi.check_runs` is in code and in the egress contract, but not in the `GitHubApi` row of `shared-domain.md`.
+  evidence: low. `github_api.py:80` and `04-egress-api/github.md:36` carry the method; `shared-domain.md:123` lists the interface's methods without it, so a reader of that table cannot see the read the digest makes. Blocker: the design package.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-11-the-delivery-manager-health-check-every-15-minutes.md`
+  summary: A destroyed Lab whose App Validator session never ends stays unreported, because no check names a hung or blocked session.
+  evidence: medium. `health.digest.md:28` allows `blocked-session` and `hung-session`, but `epics.md:1454` names five checks and neither of them, so the digest answers what the AC names. A session that answers nothing is adopted by the restart path (AD-1) instead. Blocker: an AC that names those two checks.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-11-the-delivery-manager-health-check-every-15-minutes.md`
+  summary: The design names no document for `registry/health.json`: `06-data-modeling/registry-health.jsonc` does not exist and `shared-domain.md:109` names the file only.
+  evidence: low. `HealthProblemRepository` is implemented and read by the digest and `celestia status`, so the shape (`problems[]` of `key`, `message`, `since`, plus `updated_at`) is code-only. Blocker: the design package, for `bmad-correct-course`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-11-the-delivery-manager-health-check-every-15-minutes.md`
+  summary: The `health.digest.md` example shows `request_id: runner:health:2026-11-02T09:15`; the code writes microseconds, so two passes in one minute do not share an idempotency key.
+  evidence: low. A minute-granular key with a differing problem set is refused as `CF104` and that digest is lost, so `digest_record` writes `runner:health:<iso seconds.microseconds>`. The record kind and its fields are unchanged. Blocker: the design package, for `bmad-correct-course`; the example is illustrative, not a field rule.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-11-the-delivery-manager-health-check-every-15-minutes.md`
+  summary: A read fault is reported once per digest and `registry/health.json` gets no entry for it, so `celestia status` does not show it.
+  evidence: medium. The digest adds one `health-problem` naming the unreadable input, so the Delivery Manager hears of it, and a fault that clears drops out of the next digest. `HealthProblemRepository` is not written by a check (AD-11 keeps the digest a reader), so the fault never reaches `celestia status`. Blocker: an AC that names the read fault as a `registry/health.json` problem.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-4-11-the-delivery-manager-health-check-every-15-minutes.md`
+  summary: The frozen Boundaries line "A check that cannot read its input reports nothing and never raises out of the digest" conflicts with the `health-problem` fault report review round 1 required.
+  evidence: low. The check still answers nothing and nothing raises, but the digest now adds one `health-problem` whose subject is the unreadable input, because the timer's own problem only opens after three failed runs and a digest never fails. Recorded in the spec's Spec Change Log. Blocker: the User's sign-off on the frozen intent.

@@ -154,6 +154,30 @@ Lab. Park it and keep the Lab working:
 Never destroy the Lab to park a Story: `lab-destroy` answers `CF405` while the Lab holds a parked Story,
 and the Lab stays open.
 
+## Health digest
+
+The runner writes one `health.digest` every 15 awake minutes. It wakes you only when the digest finds a
+problem that the previous digest did not name. A `health` item means one new problem waits for you: read
+the digest it names with `celestia records show` `--record health` `--id <ref>`, or the newest digest with
+`celestia records tail --record health --n 1`.
+
+Each problem names its `check`, its `subject` and a `detail` in plain words. The checks are `stuck-lab`,
+`stale-claim`, `staging-failing` and `health-problem`; `dependency-changed` answers empty until Story 6.6.
+
+Give each problem one of three answers:
+
+1. Fix it yourself, when the work is yours: re-dispatch a claim whose Dev Agent session is gone, park a
+   Story that waits for the User, or ask the right Agent to look at a failing `staging`.
+2. Ask the PO Agent for Stories, when the fix is work nobody planned.
+3. Open one Escalation, only when you cannot fix it yourself.
+
+A problem that persists stays in every digest and keeps its unacked item. The tick rings that item again,
+so expect no new item on each digest, and do not open a second Escalation for the same problem. Ack that
+item only when the problem is gone: an item acked while the problem still stands comes back as a new item
+on the next digest. A clean digest writes `ok: true` and wakes nobody.
+
+Never reply to a runner doorbell: the item is the work.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

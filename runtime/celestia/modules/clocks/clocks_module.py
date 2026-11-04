@@ -7,17 +7,20 @@ from celestia.modules.clocks.models.requests.apply_escalation_deadlines_request 
     ApplyEscalationDeadlinesRequest,
 )
 from celestia.modules.clocks.models.requests.rewake_inboxes_request import RewakeInboxesRequest
+from celestia.modules.clocks.models.requests.run_health_digest_request import RunHealthDigestRequest
 from celestia.modules.clocks.usecases.advance_help_clocks_usecase import AdvanceHelpClocksUseCase
 from celestia.modules.clocks.usecases.apply_escalation_deadlines_usecase import (
     ApplyEscalationDeadlinesUseCase,
 )
 from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxesUseCase
+from celestia.modules.clocks.usecases.run_health_digest_usecase import RunHealthDigestUseCase
 
 
 def timer_entries(
     rewake_inboxes: RewakeInboxesUseCase,
     advance_help: AdvanceHelpClocksUseCase,
     apply_deadlines: ApplyEscalationDeadlinesUseCase,
+    run_health_digest: RunHealthDigestUseCase,
 ) -> dict[str, dict[str, Callable[[], object]]]:
     """Entries per runner timer, each named `<module>.<timer>`."""
     return {
@@ -27,5 +30,6 @@ def timer_entries(
             "clocks.apply-escalation-deadlines": lambda: apply_deadlines.execute(
                 ApplyEscalationDeadlinesRequest()
             ),
+            "clocks.health-digest": lambda: run_health_digest.execute(RunHealthDigestRequest()),
         },
     }

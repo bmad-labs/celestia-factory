@@ -1,0 +1,4 @@
+tmux_stopped=0
+home_removed=0
+no_runner
+no server running on /private/tmp/tmux-501/celestia

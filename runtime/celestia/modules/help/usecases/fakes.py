@@ -19,11 +19,16 @@ class FakeJournal:
 
 
 class FakeClock:
-    """A clock the test moves: wall time and awake time are set apart, so a sleep needs no suspend."""
+    """A clock the test moves: wall time and awake time are set apart, so a sleep needs no suspend.
 
-    def __init__(self, now: datetime = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)) -> None:
+    `awake_by_moment` answers the awake time since one named moment and falls back to `awake`, so a pass
+    that asks twice (the health digest for the digest and for each run) sees two different answers.
+    """
+
+    def __init__(self, now: datetime = datetime(2026, 11, 2, 9, 0, tzinfo=UTC), awake_by_moment=None) -> None:
         self.wall = now
         self.awake = timedelta(0)
+        self.awake_by_moment = dict(awake_by_moment or {})
         self.asked: list[datetime] = []
 
     def now(self) -> datetime:
@@ -34,7 +39,7 @@ class FakeClock:
 
     def awake_since(self, moment: datetime) -> AwakeDuration:
         self.asked.append(moment)
-        return AwakeDuration(self.awake.total_seconds())
+        return AwakeDuration(self.awake_by_moment.get(moment, self.awake).total_seconds())
 
 
 @dataclass
