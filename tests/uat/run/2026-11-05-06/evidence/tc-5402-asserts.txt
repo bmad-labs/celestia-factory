@@ -1,0 +1,8 @@
+PASS want=1 got=1 :: grep -c 'socket_exit=0' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5402-harness.txt"
+PASS want=1 got=1 :: grep -c '"status": "ok"' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5402-handover.json"
+PASS want=1 got=1 :: grep -c '^records 1$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5402-facts.txt"
+PASS want=1 got=1 :: grep -c '^story 4-2 handover.written$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5402-facts.txt"
+PASS want=1 got=1 :: grep -c '^scope story$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5402-facts.txt"
+PASS want=1 got=1 :: grep -c '^names 1. src/auth/lock.py:18 True$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5402-facts.txt"
+PASS want=1 got=1 :: grep -c '^names 2. src/auth/lock.py:7 True$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5402-facts.txt"
+checks_pass=7 checks_total=7

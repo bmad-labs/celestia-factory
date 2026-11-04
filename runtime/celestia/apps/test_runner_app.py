@@ -1619,6 +1619,18 @@ def test_should_post_one_comment_review_and_write_the_verdict_when_a_review_lead
     assert [(comment.path, comment.line) for comment in review.comments] == [("src/auth/lock.py", 18)]
     written = json.loads((home.factory_root / "reviews" / "42" / f"{SHA}.json").read_text(encoding="utf-8"))
     assert (written["verdict"], written["findings"][0]["n"]) == ("send-back", 1)
+    assert written["findings"][0]["comment_id"] == 1001
+    [item] = [
+        record
+        for record in records.records("agents/delivery-manager/inbox.jsonl")
+        if record.kind == "inbox.item"
+    ]
+    assert dict(item.fields) == {
+        "to": "delivery-manager",
+        "item": "verdict",
+        "ref": f"reviews/42/{SHA}.json",
+        "summary": "Review verdict: send-back, 1 finding.",
+    }
 
 
 def test_should_answer_the_worktree_list_when_a_bound_po_session_calls_it(tmp_path, monkeypatch):

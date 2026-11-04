@@ -11,6 +11,7 @@ SHA, the Story and the finding: it is stable across retries with any `request_id
 comments the first call posted.
 """
 
+import hashlib
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -22,6 +23,8 @@ APPROVE = "approve"
 SEND_BACK = "send-back"
 APPROVE_LINE = "Approve."
 SEND_BACK_LINE = "Send back: {count} {word}."
+VERDICT_ITEM = "verdict"
+VERDICT_ITEM_LINE = "Review verdict: {verdict}, {count} {word}."
 FINDING = "finding"
 FINDINGS = "findings"
 SHORT_SHA = 12
@@ -38,15 +41,22 @@ class Finding:
     text: str
     path: str | None = None
     line: int | None = None
+    comment_id: int | None = None
 
     def recorded(self, number: int) -> dict[str, object]:
-        """The finding as the verdict file holds it, numbered from 1 in report order."""
+        """The finding as the verdict file holds it, numbered from 1 in report order.
+
+        `comment_id` is the runner's own read of the posted review, so it is present only when the
+        review answered the id of this finding's inline comment.
+        """
         document: dict[str, object] = {"n": number}
         if self.path is not None:
             document["path"] = self.path
         if self.line is not None:
             document["line"] = self.line
         document.update(severity=self.severity, cites=self.cites, text=self.text)
+        if self.comment_id is not None:
+            document["comment_id"] = self.comment_id
         return document
 
 
@@ -64,7 +74,9 @@ def verdict_line(verdict: str, findings: int) -> str:
 
 
 def summary_refusal(summary: str, verdict: str, findings: int) -> str | None:
-    """The detail `CF101` names, or None when the caller's summary is the rendered line."""
+    """The detail `CF101` names for this call's summary, or None when the summary and the count agree."""
+    if verdict == SEND_BACK and findings == 0:
+        return "findings: a send-back needs at least one finding; approve the PR or name the findings"
     line = verdict_line(verdict, findings)
     if summary == line:
         return None
@@ -108,6 +120,23 @@ def comment_text(number: int, finding: Finding) -> str:
 def comment_key(story_id: str, pr: int, sha: str, number: int) -> str:
     """AD-16's `<kind>:<story-or-pr>:<sha-or-seq>`: this verdict, the Story, the PR and the short SHA."""
     return f"review.verdict:{story_id}:{pr}-{sha[:SHORT_SHA]}#{number}"
+
+
+def verdict_item_summary(verdict: str, findings: int) -> str:
+    """The `verdict` inbox item's one line: what was decided and how many findings carry it."""
+    word = FINDING if findings == 1 else FINDINGS
+    return VERDICT_ITEM_LINE.format(verdict=verdict, count=findings, word=word)
+
+
+def verdict_item_request_id(story_id: str, pr: int, sha: str, verdict: str, request_id: str) -> str:
+    """The item's key: a short readable prefix and a digest of the parts that can be long (AD-16).
+
+    The caller's request id may reach 128 characters, so the parts are hashed and cut to 16 hex; the whole
+    key stays far under the schema's 128-character cap and two different calls never share it.
+    """
+    parts = f"{story_id}|{pr}|{sha}|{verdict}|{request_id}"
+    digest = hashlib.sha256(parts.encode("utf-8")).hexdigest()[:16]
+    return f"runner:{VERDICT_ITEM}:{sha[:SHORT_SHA]}:{digest}"
 
 
 def comment_body(text: str, display_name: str, role: Role, agent_id: str, key: str) -> str:

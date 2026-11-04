@@ -1219,11 +1219,12 @@ def test_should_send_one_comment_review_with_a_right_side_comment_when_a_verdict
     }
 
 
-def test_should_read_only_the_named_review_s_inline_comments():
+def test_should_read_the_id_path_line_and_body_when_the_named_review_s_comments_are_read():
     # Arrange
     answer = json.dumps(
         [
             {
+                "id": 1001,
                 "path": "src/auth/lock.py",
                 "line": 18,
                 "body": "1. [blocking] PRD FR-12 AC2: The lock never ends.",
@@ -1237,7 +1238,7 @@ def test_should_read_only_the_named_review_s_inline_comments():
     comments = target.review_comments(42, 1000)
 
     # Assert
-    assert comments == (("src/auth/lock.py", 18, "1. [blocking] PRD FR-12 AC2: The lock never ends."),)
+    assert comments == ((1001, "src/auth/lock.py", 18, "1. [blocking] PRD FR-12 AC2: The lock never ends."),)
     assert mock_run.argvs[0] == [
         "gh",
         "api",
@@ -1249,7 +1250,15 @@ def test_should_read_only_the_named_review_s_inline_comments():
 def test_should_keep_the_original_line_when_an_outdated_comment_reports_a_null_line():
     # Arrange
     answer = json.dumps(
-        [{"path": "src/auth/lock.py", "line": None, "original_line": 18, "body": "Outdated finding."}]
+        [
+            {
+                "id": 1002,
+                "path": "src/auth/lock.py",
+                "line": None,
+                "original_line": 18,
+                "body": "Outdated finding.",
+            }
+        ]
     )
     target = _target(FakeRun((0, answer, "")))
 
@@ -1257,19 +1266,31 @@ def test_should_keep_the_original_line_when_an_outdated_comment_reports_a_null_l
     comments = target.review_comments(42, 1000)
 
     # Assert
-    assert comments == (("src/auth/lock.py", 18, "Outdated finding."),)
+    assert comments == ((1002, "src/auth/lock.py", 18, "Outdated finding."),)
 
 
 def test_should_keep_an_anchorless_comment_when_github_names_no_line():
     # Arrange
-    answer = json.dumps([{"path": "src/auth/lock.py", "line": None, "body": "No line at all."}])
+    answer = json.dumps([{"id": 1003, "path": "src/auth/lock.py", "line": None, "body": "No line at all."}])
     target = _target(FakeRun((0, answer, "")))
 
     # Act
     comments = target.review_comments(42, 1000)
 
     # Assert
-    assert comments == (("src/auth/lock.py", None, "No line at all."),)
+    assert comments == ((1003, "src/auth/lock.py", None, "No line at all."),)
+
+
+def test_should_keep_the_anchor_when_github_names_no_readable_comment_id():
+    # Arrange
+    answer = json.dumps([{"path": "src/auth/lock.py", "line": 18, "body": "No id at all."}])
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    comments = target.review_comments(42, 1000)
+
+    # Assert
+    assert comments == ((None, "src/auth/lock.py", 18, "No id at all."),)
 
 
 def test_should_read_every_pr_comment_body_with_its_author_when_a_repair_needs_them():

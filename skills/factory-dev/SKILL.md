@@ -17,8 +17,10 @@ reply to a runner doorbell.
 Do these steps in this order when the session starts or resumes:
 
 1. Read your Handover Note first, before anything else: run `celestia records tail --record handover --n 1`
-   and read the whole note. It is the state your last session left for this one. Then move the run to
-   `building`: run `celestia run set` with `to: building`.
+   and read the whole note. It is the state your last session left for this one. Then, for a Story that
+   came back from review, read the Delivery Manager's note for it: run `celestia records tail --record
+   handover --agent-id delivery-manager --n 5`, and read the newest note whose `story_id` is yours. It
+   holds your fix list. Then move the run to `building`: run `celestia run set` with `to: building`.
 2. Read your Agent Memory: run `celestia memory list` and read the notes it returns.
 3. Read the User Priorities: the file at `user_priorities_path` in `.factory-runtime/config/factory.toml`.
 4. Read the terms of the Blueprint: its Glossary under `.ai-aftifacts/planning-artifacts/prds/`, and the

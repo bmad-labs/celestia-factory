@@ -1,0 +1,9 @@
+PASS want=1 got=1 :: grep -c '"status": "ok"' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5404-verdict.json"
+PASS want=1 got=1 :: grep -c '^first id 1001$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5404-facts.txt"
+PASS want=1 got=1 :: grep -c '^second id absent$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5404-facts.txt"
+PASS want=1 got=1 :: grep -c '^answer ok CF000$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5404-facts.txt"
+PASS want=1 got=1 :: grep -c '^issue comments 1$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5404-facts.txt"
+PASS want=1 got=1 :: grep -c '^replies 0$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5404-facts.txt"
+PASS want=1 got=1 :: grep -c '^names number True$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5404-facts.txt"
+PASS want=1 got=1 :: grep -c '^names anchor True$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5404-facts.txt"
+checks_pass=8 checks_total=8

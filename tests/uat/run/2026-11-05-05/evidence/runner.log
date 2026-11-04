@@ -1,0 +1,4 @@
+2026-11-04 15:41:59,318 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-04 15:42:59,680 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 8f97324793d1fc4a868970fb1d99956a0bf3c87e at /tmp/cfuat-37/home/runtime/8f97324793d1fc4a868970fb1d99956a0bf3c87e
+2026-11-04 15:43:00,261 WARNING celestia.modules.story.usecases.submit_verdict_usecase: 4-2: the review of reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json is already posted; no second one
+2026-11-04 15:43:00,281 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake

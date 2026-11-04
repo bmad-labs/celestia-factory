@@ -1,0 +1,8 @@
+answer ok CF000
+records 1
+story 4-2 handover.written
+scope story
+names 1. src/auth/lock.py:18 True
+names 2. src/auth/lock.py:7 True
+names the lock never ends True
+names session store True

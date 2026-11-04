@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Story 5.4 — a finding names its own review thread</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  ol li .badge { margin-right: 6px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .review select { font: inherit; font-size: 13px; padding: 3px 7px; border: 1px solid #cfcfcb;
+                   border-radius: 6px; background: #fff; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Story 5.4 — a finding names its own review thread</h1>
+  <p class="meta">Celestia Factory · 2026-11-05 · 1 clause in 1 batch · source tree <code>8048b0e</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Behaviour changes</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge need">your decision</span> — an item that needs your answer</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td>
+        <td><b>1 clause</b>: <b>1</b> in the design package. <b>1 applied</b>, <b>0 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td>
+        <td>Story 5.4 asks the Delivery Manager to answer each <span class="term" data-tip="One point the Review Lead raised against a PR line.">finding</span> in its own thread. <b>No document gives it that thread's id</b>, and no Agent may read GitHub.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td>
+        <td><b class="v-ok">No change.</b> The same tasks remain: approve each new Epic, answer an Escalation, merge a Silver PR.</td></tr>
+    <tr><td><b>Status</b></td>
+        <td>Verdict comment id batch <span class="badge done">applied</span> · 2026-11-05</td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the Factory's own code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b><span class="term" data-tip="The one Agent that runs all Labs, picks the next Story and reports finished Features.">Delivery Manager</span></b>, which plans the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A wrong sentence causes one of two faults.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:280px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A sentence describes work that is not done</b></td>
+        <td>The reader checks for <b>an output that does not exist</b>. A later builder assumes the work is present, so it is <b>omitted or duplicated</b>.</td>
+        <td>Build plan line 1549 says the DM <span class="del">replies in that finding's thread</span> with <code>in_reply_to</code>. <b>The record holds no field to fill.</b></td></tr>
+    <tr><td><b>A sentence omits a fact that is needed</b></td>
+        <td>The reader has <b>no answer</b> and must infer one. Two readers can <b>infer differently</b>.</td>
+        <td>No document said which GitHub object names one <span class="term" data-tip="A comment GitHub attaches to a line of the PR diff. It has its own integer id.">inline comment</span>.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Behaviour changes</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 1</p>
+
+<div class="card" id="item-1">
+  <h3>3.1 A finding names its own review thread <span class="badge need">your decision</span> <span class="badge done">accepted</span> <span class="badge open">clause 1</span></h3>
+  <dl>
+    <dt>Current</dt><dd>A stored verdict holds <span class="chg">only the review URL</span>. The findings list carries <code>n</code>, <code>path</code>, <code>line</code>, <code>severity</code>, <code>cites</code>, <code>text</code>, and <code>additionalProperties: false</code> refuses any other field.</dd>
+    <dt>After</dt><dd>Each finding may carry <span class="add"><code>comment_id</code></span>, <span class="add">the integer id of the inline comment that holds that finding</span>. The field is optional, so every verdict file written before this batch still validates.</dd>
+    <dt>Reason</dt><dd>The DM must reply in the finding's thread, and no Agent can read GitHub: every secret-looking name is dropped from an Agent session and <code>secrets/</code> is denied to all Roles but the App Validator. <strong class="hl">The record is the only place the id can reach the DM.</strong></dd>
+    <dt>Observed by</dt><dd><b>Review Lead</b>, <b>Delivery Manager</b>.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>1  Review Lead posts one review
+   with one inline comment per finding
+   answer: review id, review url
+2  Runner reads the review's comments
+   keeps path, line, body          (id dropped)
+3  Runner writes reviews/42/&lt;sha&gt;.json
+   findings: n, path, line, severity,
+   cites, text
+   <span class="del">no comment id</span>
+4  DM reads the verdict from its inbox
+5  DM answers finding 1
+   <span class="del">no thread to name</span>
+   <span class="del">PR-level comment only  ✗</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>1  Review Lead posts one review
+   with one inline comment per finding
+   answer: review id, review url
+2  Runner reads the review's comments
+   keeps id, path, line, body
+3  Runner writes reviews/42/&lt;sha&gt;.json
+   findings: n, path, line, severity,
+   cites, text, <span class="add">comment_id</span>
+4  DM reads the verdict from its inbox
+5  DM answers finding 1
+   <span class="add">celestia comment --in-reply-to 1001</span>
+   <span class="add">reply lands in that thread  ✓</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="1-done"> Reviewed</label>
+    <label>Decision
+      <select data-key="1-decision">
+        <option value="accept" selected>accept</option>
+        <option value="reject">reject</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>No clause. The batch holds one clause, and it changes a stored record shape, so it is in section 3. <b>No decision is needed from you in this section.</b></p>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> The DM still brings you an Escalation, a Silver PR and a new Epic.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> FR-10 already asks for one reply per finding.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">1 clause.</span> The <code>P_VERDICT</code> record contract gains one optional field.</td></tr>
+    <tr><td>Agent behaviour</td><td><span class="v-watch">1 change:</span> the DM answers a questioned finding in that finding's thread.</td></tr>
+    <tr><td>Stored data</td><td><span class="v-watch">1 addition.</span> An optional integer per finding. Old verdict files stay valid.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Revert the field, then re-render the record folder.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Story 5.4 AC 2 fails.</span> The DM can only post one PR-level comment, and the Review Lead cannot tell which finding it answers.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 One review cycle, from the post to the grade</h3>
+<p>Two complete diagrams. The left one is the flow as it stands. The right one is the flow after the batch. Both show all 6 steps; colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p><pre>1  PR pushed
+      │
+      ▼
+2  Review Lead posts one review with
+   one inline comment per finding
+      │
+      ▼
+3  runner writes the verdict file
+   (findings without a thread id)
+      │
+      ▼
+4  inbox item `verdict` wakes the DM
+      │
+      ▼
+5  DM reads the file
+      ├─ agrees ─────▶ fix list ─▶ claim (1 cycle)
+      └─ questions ──▶ <span class="del">no thread id</span>
+                       <span class="del">PR-level comment</span>
+                       <span class="del">thread stays open</span>
+      │
+      ▼
+6  <span class="del">grade waits, thread never agreed  ✗</span></pre></div>
+  <div><p class="label">After</p><pre>1  PR pushed
+      │
+      ▼
+2  Review Lead posts one review with
+   one inline comment per finding
+      │
+      ▼
+3  runner writes the verdict file
+   (each lined finding names its thread)
+      │
+      ▼
+4  inbox item `verdict` wakes the DM
+      │
+      ▼
+5  DM reads the file
+      ├─ agrees ─────▶ fix list ─▶ claim (1 cycle)
+      └─ questions ──▶ <span class="add">reply --in-reply-to 1001</span>
+                       <span class="add">Review Lead answers there</span>
+                       <span class="add">both agree</span>
+      │
+      ▼
+6  <span class="add">agreed ─▶ DM asks for the grade  ✓</span></pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL          USER APPROVAL     EDIT SOURCES        REGENERATE        VERIFY            COMMIT
+1 clause ───────▶ approved          P_VERDICT           render_records    records checks   1 commit,
+with before/      2026-11-05          .schema.json       .py              pass, unknown    then Story 5.4
+after + reason                        (source only)                       field refused</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>5.4</b> The Delivery Manager settles review comments</td><td>Clause 1</td>
+        <td><b>The DM cannot answer a finding in its thread.</b> The Review Lead reads one PR-level comment and cannot tie it to a finding, so the thread stays open and no grade is requested.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+<ol>
+  <li><span class="badge need">your decision</span> <b>Does one optional integer, <code>findings[].comment_id</code>, carry the thread id?</b> Accepted 2026-11-05. <span class="badge done">accepted</span></li>
+</ol>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>1 clause with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>1</td>
+        <td><code>.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/designs/02-factory-records/P_VERDICT.schema.json:70</code> — the fields one finding may carry<br>
+            <code>.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/designs/02-factory-records/review.verdict.md:38</code> — the same row in the rendered record document</td>
+        <td><span class="del">A finding holds n, path, line, severity, cites, text and nothing else.</span></td>
+        <td><span class="add">An optional integer <code>comment_id</code> names the inline comment of that finding.</span></td>
+        <td>Add one optional field</td>
+        <td><strong class="hl">No Agent can read GitHub, so the record must carry the id.</strong></td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>P_VERDICT.schema.json</code>, <code>review.verdict.md</code>, <code>epics.md:1549</code>, <code>04-egress-api/github.md:31-32</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-11-05-verdict-comment-id';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.review select'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  selects.forEach(function (s) {
+    if (state[s.dataset.key]) s.value = state[s.dataset.key];
+    s.addEventListener('change', function () { state[s.dataset.key] = s.value; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
