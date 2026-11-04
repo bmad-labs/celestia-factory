@@ -1,0 +1,30 @@
+PASS tc5503-01 expected=3 actual=3 rc=0
+CMD tc5503-01: grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-5503-harness.txt"
+PASS tc5503-02 expected=story/5-5-rescue False actual=story/5-5-rescue False rc=0
+CMD tc5503-02: python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["worktrees"][0]; print(e["branch"], "parked" in e)' "$FACTORY/worktrees.json"
+FAIL tc5503-03 expected=1 actual=0 rc=1
+CMD tc5503-03: grep -c '"escalation_kind": "rescue"' "$FACTORY/escalations.jsonl"
+PASS tc5503-04 expected=1 actual=1 rc=0
+CMD tc5503-04: grep -c '"status": "ok"' "$RUN_DIR/evidence/tc-5503-park.json"
+PASS tc5503-05 expected=1 actual=1 rc=0
+CMD tc5503-05: grep -c '^exit=0$' "$RUN_DIR/evidence/tc-5503-park.json"
+PASS tc5503-06 expected=1 actual=1 rc=0
+CMD tc5503-06: grep -c '^move: reviewing parked$' "$RUN_DIR/evidence/tc-5503-park-facts.txt"
+PASS tc5503-07 expected=1 actual=1 rc=0
+CMD tc5503-07: grep -c '^counters: 5 0$' "$RUN_DIR/evidence/tc-5503-park-facts.txt"
+PASS tc5503-08 expected=1 actual=1 rc=0
+CMD tc5503-08: grep -c '^parked: True story/5-5-rescue$' "$RUN_DIR/evidence/tc-5503-park-facts.txt"
+PASS tc5503-09 expected=1 actual=1 rc=0
+CMD tc5503-09: grep -c '^reply: 1 delivery-manager user-reply$' "$RUN_DIR/evidence/tc-5503-answer-facts.txt"
+PASS tc5503-10 expected=1 actual=1 rc=0
+CMD tc5503-10: grep -c '^wakes: 1$' "$RUN_DIR/evidence/tc-5503-answer-facts.txt"
+PASS tc5503-11 expected=1 actual=1 rc=0
+CMD tc5503-11: grep -c '"status": "ok"' "$RUN_DIR/evidence/tc-5503-decision.json"
+PASS tc5503-12 expected=1 actual=1 rc=0
+CMD tc5503-12: grep -c '"status": "ok"' "$RUN_DIR/evidence/tc-5503-resume.json"
+PASS tc5503-13 expected=1 actual=1 rc=0
+CMD tc5503-13: grep -c '^exit=0$' "$RUN_DIR/evidence/tc-5503-resume.json"
+PASS tc5503-14 expected=1 actual=1 rc=0
+CMD tc5503-14: grep -c '^move: parked claimed lab-1$' "$RUN_DIR/evidence/tc-5503-resume-facts.txt"
+PASS tc5503-15 expected=1 actual=1 rc=0
+CMD tc5503-15: grep -c '^counters: 5 0$' "$RUN_DIR/evidence/tc-5503-resume-facts.txt"

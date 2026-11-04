@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -192,6 +193,77 @@ def _seed_run(world, story_id, state, lab_id, **fields):
         content.update(lab_id=lab_id, sha=STAGING)
     record = Record.create("delivery-manager", "run.state-changed", f"seed:{story_id}:{state}", content, NOW)
     return world.records.append(f"runs/{story_id}/state.jsonl", record)
+
+
+def _seed_escalation(world, story_id=STORY, kind="rescue", status="open"):
+    """The Escalation a DM opened on a Story, as the help module writes it after the issue exists."""
+    content = {
+        "issue": 57,
+        "escalation_kind": kind,
+        "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
+        "context": "PR 42 failed review 5 times.",
+        "options": ["Unlock after 15 minutes", "Admin unlocks only"],
+        "recommendation": "Unlock after 15 minutes",
+        "default": f"Story {story_id} waits; other Stories go on",
+        "default_safe": False,
+        "deadline": "2026-11-03T09:00:00Z",
+        "story_id": story_id,
+        "pr": 42,
+    }
+    opened = Record.create(
+        "delivery-manager", "escalation.opened", f"seed:escalation:{story_id}", content, NOW
+    )
+    world.records.append("escalations.jsonl", opened)
+    if status == "answered":
+        world.records.append(
+            "escalations.jsonl",
+            Record.create(
+                "delivery-manager",
+                "escalation.answered",
+                f"seed:escalation:{story_id}:answer",
+                {"escalation_id": opened.id, "decision_id": "0199a6f0-0410-7000-8000-000000000410"},
+                NOW,
+            ),
+        )
+    elif status == "default-used":
+        world.records.append(
+            "escalations.jsonl",
+            Record.create(
+                "runner",
+                "escalation.default-used",
+                f"seed:escalation:{story_id}:default",
+                {"escalation_id": opened.id, "default": "Story 4-2 waits", "awake_hours": 24.0},
+                NOW,
+            ),
+        )
+    elif status == "closed":
+        world.records.append(
+            "escalations.jsonl",
+            Record.create(
+                "delivery-manager",
+                "escalation.closed",
+                f"seed:escalation:{story_id}:close",
+                {"escalation_id": opened.id, "outcome": "the Lab resumed"},
+                NOW,
+            ),
+        )
+    return opened
+
+
+def _seed_damaged_escalation(tmp_path):
+    """One `escalation.opened` line the store would refuse, as a cut or older write leaves it."""
+    log = tmp_path / "factory" / "escalations.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    line = {
+        "id": "0199a6f0-0550-7000-8000-000000000599",
+        "time": "2026-11-04T09:00:00.000Z",
+        "agent": "delivery-manager",
+        "kind": "escalation.opened",
+        "request_id": "seed:escalation:broken",
+        "issue": "not a number",
+    }
+    with log.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(line) + "\n")
 
 
 def _seed_holdout(world, scenario_id, result, sha=VALIDATED_SHA):
@@ -1054,6 +1126,208 @@ def test_should_allow_the_claim_and_keep_four_loops_when_the_story_is_parked(tmp
     # Assert
     [record] = _state_records(world)[-1:]
     assert (presented.to_data()["from"], record.fields["lab_loop"]) == ("parked", 4)
+
+
+def test_should_record_the_fifth_review_cycle_when_the_dm_sends_a_reviewing_story_back(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=4)
+    _seed_run(world, STORY, "building", LAB, review_cycle=4)
+    _seed_run(world, STORY, "validating", LAB, review_cycle=4)
+    _seed_run(world, STORY, "reviewing", LAB, review_cycle=4)
+
+    # Act
+    presented = world.target.execute(_request(request_id="delivery-manager:run:4-2:review:5"))
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert presented.to_data()["from"] == "reviewing"
+    assert (record.fields["review_cycle"], record.fields["lab_loop"]) == (5, 0)
+
+
+def test_should_refuse_cf413_naming_the_five_cycles_and_the_rescue_when_the_sixth_claim_comes(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "building", LAB, review_cycle=5)
+    _seed_run(world, STORY, "validating", LAB, review_cycle=5)
+    _seed_run(world, STORY, "reviewing", LAB, review_cycle=5)
+
+    # Act
+    act = lambda: world.target.execute(_request(request_id="delivery-manager:run:4-2:review:6"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code == ErrorCode.STORY_NOT_READY
+    assert "`review_cycle`" in refused.value.message
+    assert "has spent 5 Review Cycles" in refused.value.message
+    assert "`rescue`" in refused.value.message
+    assert len(_state_records(world)) == 4
+
+
+def test_should_refuse_the_sixth_claim_when_a_bronze_grade_left_five_cycles(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "grading", LAB, review_cycle=5)
+
+    # Act
+    act = lambda: world.target.execute(_request(request_id="delivery-manager:run:4-2:bronze:6"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "Review Cycles" in refused.value.message) == (
+        ErrorCode.STORY_NOT_READY,
+        True,
+    )
+    assert len(_state_records(world)) == 2
+
+
+@pytest.mark.parametrize("status", ["answered", "closed", "default-used"])
+def test_should_keep_the_five_review_cycles_when_the_dm_resumes_the_answered_rescue(tmp_path, status):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "parked", LAB, review_cycle=5)
+    _seed_escalation(world, status=status)
+
+    # Act
+    presented = world.target.execute(_request(request_id="delivery-manager:run:4-2:resume:5"))
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert (presented.to_data()["from"], record.fields["review_cycle"], record.fields["lab_loop"]) == (
+        "parked",
+        5,
+        0,
+    )
+
+
+def test_should_refuse_the_resume_while_the_rescue_is_still_open(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "parked", LAB, review_cycle=5)
+    _seed_escalation(world, status="open")
+
+    # Act
+    act = lambda: world.target.execute(_request(request_id="delivery-manager:run:4-2:resume:early"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code == ErrorCode.STORY_NOT_READY
+    assert "`review_cycle`" in refused.value.message
+    assert len(_state_records(world)) == 2
+
+
+def test_should_keep_the_five_cycles_when_the_dm_parks_a_reviewing_story(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "reviewing", LAB, review_cycle=5, sha=VALIDATED_SHA)
+
+    # Act
+    presented = world.target.execute(
+        _request(request_id="delivery-manager:run:4-2:parked:1", to="parked", lab_id=None)
+    )
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert (presented.to_data()["to"], record.fields["review_cycle"], record.fields["lab_loop"]) == (
+        "parked",
+        5,
+        0,
+    )
+
+
+def test_should_refuse_cf413_naming_the_rescue_when_the_escalation_log_cannot_be_read(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "parked", LAB, review_cycle=5)
+    (tmp_path / "factory" / "escalations.jsonl").mkdir()
+
+    # Act
+    act = lambda: world.target.execute(_request(request_id="delivery-manager:run:4-2:resume:5"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code == ErrorCode.STORY_NOT_READY
+    assert "cannot be read" in refused.value.message
+    assert "`rescue` Escalation" in refused.value.message
+    assert len(_state_records(world)) == 2
+
+
+def test_should_allow_the_resume_when_a_damaged_line_sits_beside_the_rescue(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "parked", LAB, review_cycle=5)
+    _seed_damaged_escalation(tmp_path)
+    _seed_escalation(world, status="answered")
+
+    # Act
+    presented = world.target.execute(_request(request_id="delivery-manager:run:4-2:resume:5"))
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert (presented.to_data()["to"], record.fields["review_cycle"]) == ("claimed", 5)
+
+
+def test_should_refuse_cf413_when_the_log_holds_only_damaged_lines(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "parked", LAB, review_cycle=5)
+    _seed_damaged_escalation(tmp_path)
+
+    # Act
+    act = lambda: world.target.execute(_request(request_id="delivery-manager:run:4-2:resume:5"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code == ErrorCode.STORY_NOT_READY
+    assert "`rescue` Escalation" in refused.value.message
+    assert len(_state_records(world)) == 2
+
+
+def test_should_refuse_cf413_naming_the_rescue_when_a_parked_story_at_the_cap_has_none(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "parked", LAB, review_cycle=5)
+
+    # Act
+    act = lambda: world.target.execute(_request(request_id="delivery-manager:run:4-2:resume:escape"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code == ErrorCode.STORY_NOT_READY
+    assert "`review_cycle`" in refused.value.message
+    assert "`rescue` Escalation" in refused.value.message
+    assert len(_state_records(world)) == 2
+
+
+def test_should_write_the_reviews_move_when_the_story_already_spent_five_cycles(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality", "completed", "success"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, review_cycle=5)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA, review_cycle=5)
+    _seed_holdout(world, "HS-07", "pass")
+
+    # Act
+    presented = world.target.execute(_reviewing())
+
+    # Assert
+    [_, _, record] = _state_records(world)
+    assert (presented.to_data()["to"], record.fields["review_cycle"]) == ("reviewing", 5)
 
 
 def test_should_keep_the_lab_out_of_a_move_that_names_none(tmp_path):

@@ -146,7 +146,11 @@ its `path` and `line`, and its `comment_id`. Never edit a verdict: it is a writt
 - `send-back` you agree with: write one fix list with `celestia handover write` `--scope story`
   `--story-id <story_id>`. Name every finding that stands, with its number, `path`, `line` and
   `comment_id`, and say what to change. Then claim the Story with `celestia run set` `to: claimed`
-  `--lab-id <lab_id>`. That move spends one Review Cycle. Never make it twice for one verdict.
+  `--lab-id <lab_id>`, and name the PR with `--pr <pr>`: the run keeps it, so a rescue Escalation that
+  names no `story_id` still matches this Story. That move spends one Review Cycle. Never make it twice for
+  one verdict.
+- If that claim answers `CF413` and names `review_cycle`, the PR spent its five Review Cycles: follow
+  `## Rescue a reviewed PR`.
 - A finding you question: post one reply on that finding's own thread with one `celestia comment` call:
   `request_id` `delivery-manager:comment:<pr>:<comment_id>:<exchange>`, `target` `pr`, `number` `<pr>`,
   `text` your one point, and `in_reply_to` that finding's `comment_id` from the verdict file. Count the
@@ -164,6 +168,32 @@ its `path` and `line`, and its `comment_id`. Never edit a verdict: it is a writt
 - 10 exchanges in one thread without agreement, or both sides agreeing that more talk will not help:
   raise one `decision` Escalation. Its `context` quotes the code inline in a fenced block and gives both
   views, with your recommendation.
+
+## Rescue a reviewed PR
+
+A claim that answers `CF413` and names `review_cycle` means the PR spent its 5 Review Cycles. The runner
+refuses the sixth claim, so the Lab cannot fix the PR alone. Rescue it in this order.
+
+1. Read the count. `celestia records tail --record run-state --story-id <story_id> --n 1` answers the
+   newest run record, and its `review_cycle` holds the cycles the PR spent.
+2. Read what was tried. Read your own Handover Notes for the Story, and the newest verdict file at the
+   `verdict` item's `ref`. That verdict holds the finding that stands.
+3. Open one Escalation. Run `celestia escalation open` with a new `request_id`, `escalation_kind`
+   `rescue`, the `question` you need answered, the `story_id` and the `pr`, a `context` that says in
+   plain words what was tried and where the Review Lead and the Lab disagree, with the code quoted
+   inline, at least two options, and your recommendation. Set the default "the Story waits; other
+   Stories go on" and `default_safe: false`: the User decides.
+4. Park the Story. Run `celestia run set` with `to: parked`, a `--reason` that names the Escalation, and
+   `--pr <pr>`. Then claim the next ready Story: the Lab does not wait for the User. The claim that follows
+   waits until the User answers: an `open` Escalation never lets the Story resume.
+5. Resume after the answer. When the User answered, record the Decision Record with `celestia decision
+   record`, then claim with `celestia run set` `to: claimed`, the same `--lab-id` and `--pr <pr>`. That
+   claim spends no Review Cycle. It answers `CF413` naming `review_cycle` while the Story holds no
+   answered `rescue` Escalation, so park it only after the Escalation exists. A further send-back asks the
+   User again.
+
+Never raise the cap or reset the counter. `review_cycle` counts every send-back and every Bronze grade,
+and no move clears it.
 
 ## Park a waiting Story
 

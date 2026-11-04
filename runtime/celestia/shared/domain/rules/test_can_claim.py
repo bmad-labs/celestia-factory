@@ -2,9 +2,16 @@ from datetime import UTC, datetime
 
 import pytest
 
-from celestia.shared.domain.constants.timings import LAB_LOOP_CAP, LAB_REPLAN_CAP, PARKED_STORIES_PER_LAB
+from celestia.shared.domain.constants.timings import (
+    LAB_LOOP_CAP,
+    LAB_REPLAN_CAP,
+    PARKED_STORIES_PER_LAB,
+    REVIEW_CYCLE_CAP,
+)
 from celestia.shared.domain.entities.budget import Budget
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.meter import RateWindow
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
@@ -63,12 +70,66 @@ def _claim(**changes):
         "unit": _unit(),
         "stories": (_story("4-1", depends_on=(), status="done"), _story(), _story("4-3"), _story("4-4")),
         "runs": (),
+        "escalations": lambda: (),
         "budget": lambda: _budget(),
         "paused": lambda: False,
         "lab_id": LAB,
     }
     arguments.update(changes)
     return can_claim(**arguments)
+
+
+def _rescues(*escalations):
+    return lambda: escalations
+
+
+def _rescue(story_id="4-2", kind="rescue", pr=42, status="open"):
+    """One Escalation a DM opened on a Story, as `escalations_from` rebuilds it at that status."""
+    fields = {
+        "issue": 57,
+        "escalation_kind": kind,
+        "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
+        "context": "PR 42 failed review 5 times.",
+        "options": ["Unlock after 15 minutes", "Admin unlocks only"],
+        "recommendation": "Unlock after 15 minutes",
+        "default": "Story 1-2 waits; other Stories go on",
+        "default_safe": False,
+        "deadline": "2026-11-03T09:00:00Z",
+        "pr": pr,
+    }
+    if story_id is not None:
+        fields["story_id"] = story_id
+    opened = Record.create(
+        "delivery-manager", "escalation.opened", f"dm:escalation:{story_id}:{pr}", fields, NOW
+    )
+    if status == "answered":
+        answer = Record.create(
+            "delivery-manager",
+            "escalation.answered",
+            f"dm:answer:{story_id}:{pr}",
+            {"escalation_id": opened.id, "decision_id": "0199a6f0-0410-7000-8000-000000000410"},
+            NOW,
+        )
+        return Escalation.of(opened, answer)
+    if status == "default-used":
+        used = Record.create(
+            "runner",
+            "escalation.default-used",
+            f"dm:default:{story_id}:{pr}",
+            {"escalation_id": opened.id, "default": "Story 1-2 waits", "awake_hours": 24.0},
+            NOW,
+        )
+        return Escalation.of(opened, None, used)
+    if status == "closed":
+        closed = Record.create(
+            "delivery-manager",
+            "escalation.closed",
+            f"dm:close:{story_id}:{pr}",
+            {"escalation_id": opened.id, "outcome": "the Lab resumed"},
+            NOW,
+        )
+        return Escalation.of(opened, None, None, closed)
+    return Escalation.of(opened)
 
 
 def test_should_allow_the_claim_when_every_check_passes():
@@ -322,6 +383,190 @@ def test_should_allow_the_claim_when_a_reviewing_story_holds_four_lab_loops():
 
     # Assert
     assert refusal is None
+
+
+def test_should_allow_the_fifth_review_cycle_when_the_story_spent_four():
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", RunState.REVIEWING, LAB, review_cycle=REVIEW_CYCLE_CAP - 1),)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+@pytest.mark.parametrize("state", [RunState.REVIEWING, RunState.GRADING])
+def test_should_refuse_cf413_naming_the_cycles_the_cap_and_the_rescue_when_the_cap_is_spent(state):
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", state, LAB, review_cycle=REVIEW_CYCLE_CAP),)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert "`review_cycle`" in refusal.detail
+    assert f"has spent {REVIEW_CYCLE_CAP} Review Cycles" in refusal.detail
+    assert f"the cap of {REVIEW_CYCLE_CAP}" in refusal.detail
+    assert "`rescue` Escalation" in refusal.detail
+
+
+@pytest.mark.parametrize("state", [RunState.BUILDING, RunState.VALIDATING])
+def test_should_allow_a_loop_claim_when_a_story_holds_five_review_cycles(state):
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", state, LAB, review_cycle=REVIEW_CYCLE_CAP),)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+def _unreadable():
+    raise AssertionError("this claim must not read the Escalation log")
+
+
+@pytest.mark.parametrize("state", [RunState.REVIEWING, RunState.GRADING])
+def test_should_refuse_the_capped_claim_without_reading_the_escalations(state):
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", state, LAB, review_cycle=REVIEW_CYCLE_CAP, pr=42),)
+
+    # Act
+    refusal = target(runs=runs, escalations=_unreadable)
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert "`review_cycle`" in refusal.detail
+
+
+@pytest.mark.parametrize(
+    "escalations",
+    [
+        (),
+        (_rescue("4-1"),),
+        (_rescue(kind="decision"),),
+        (_rescue(story_id=None, pr=43),),
+    ],
+)
+def test_should_refuse_cf413_naming_the_rescue_when_a_parked_story_resumes_at_the_cap(escalations):
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", RunState.PARKED, LAB, review_cycle=REVIEW_CYCLE_CAP, pr=42),)
+
+    # Act
+    refusal = target(runs=runs, escalations=_rescues(*escalations))
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert "`review_cycle`" in refusal.detail
+    assert "`rescue` Escalation" in refusal.detail
+
+
+@pytest.mark.parametrize("status", ["answered", "closed", "default-used"])
+def test_should_allow_the_resume_when_the_rescue_was_answered_or_closed(status):
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", RunState.PARKED, LAB, review_cycle=REVIEW_CYCLE_CAP),)
+
+    # Act
+    refusal = target(runs=runs, escalations=_rescues(_rescue(status=status)))
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_refuse_the_resume_while_the_rescue_is_still_open():
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", RunState.PARKED, LAB, review_cycle=REVIEW_CYCLE_CAP),)
+
+    # Act
+    refusal = target(runs=runs, escalations=_rescues(_rescue(status="open")))
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert "`review_cycle`" in refusal.detail
+
+
+def test_should_allow_the_resume_when_the_rescue_names_the_runs_pull_request_instead():
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", RunState.PARKED, LAB, review_cycle=REVIEW_CYCLE_CAP, pr=42),)
+
+    # Act
+    refusal = target(runs=runs, escalations=_rescues(_rescue(story_id=None, pr=42, status="answered")))
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_allow_the_resume_when_a_parked_story_at_the_cap_has_its_rescue():
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", RunState.PARKED, LAB, review_cycle=REVIEW_CYCLE_CAP),)
+
+    # Act
+    refusal = target(runs=runs, escalations=_rescues(_rescue(status="answered")))
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_allow_the_resume_when_a_parked_story_is_below_the_cap():
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", RunState.PARKED, LAB, review_cycle=REVIEW_CYCLE_CAP - 1),)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_name_the_review_cycles_before_the_parked_cap_when_both_are_spent():
+    # Arrange
+    target = _claim
+    runs = (
+        *_parked_stories(PARKED_STORIES_PER_LAB),
+        Run("4-2", RunState.REVIEWING, LAB, review_cycle=REVIEW_CYCLE_CAP),
+    )
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert "`review_cycle`" in refusal.detail
+    assert "`parked`" not in refusal.detail
+
+
+def test_should_name_the_lab_loops_before_the_review_cycles_when_both_caps_are_spent():
+    # Arrange
+    target = _claim
+    runs = (
+        Run(
+            "4-2",
+            RunState.VALIDATING,
+            LAB,
+            lab_loop=LAB_LOOP_CAP + LAB_REPLAN_CAP,
+            review_cycle=REVIEW_CYCLE_CAP,
+        ),
+    )
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert "`lab_loop`" in refusal.detail
+    assert "`review_cycle`" not in refusal.detail
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,45 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3934
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=9c511b5919318db2440d55b993fb01d45c863f75
+seeded 4 moves at review_cycle 5, head 9c511b5919318db2440d55b993fb01d45c863f75
+registered delivery-manager delivery-manager Nahida 3874
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a1a799-3895-7233-9e52-bd7343bb0104", "issue": 60, "url": "https://github.com/acme/uat37/issues/60", "deadline": "2026-11-05T17:26:38Z"}}
+PASS tc5503-01 expected=3 actual=3 rc=0
+PASS tc5503-02 expected=story/5-5-rescue False actual=story/5-5-rescue False rc=0
+FAIL tc5503-03 expected=1 actual=0 rc=1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a799-38f6-7423-9980-02d2a0471b1f", "from": "reviewing", "to": "parked"}}
+exit=0
+move: reviewing parked
+counters: 5 0
+parked: True story/5-5-rescue
+PASS tc5503-04 expected=1 actual=1 rc=0
+PASS tc5503-05 expected=1 actual=1 rc=0
+PASS tc5503-06 expected=1 actual=1 rc=0
+PASS tc5503-07 expected=1 actual=1 rc=0
+PASS tc5503-08 expected=1 actual=1 rc=0
+registered delivery-manager delivery-manager Nahida 4283
+seeded the User's comment 5501 on issue 60
+reply: 1 delivery-manager user-reply
+wakes: 1
+PASS tc5503-09 expected=1 actual=1 rc=0
+PASS tc5503-10 expected=1 actual=1 rc=0
+registered delivery-manager delivery-manager Nahida 3874
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a1a79a-37f5-7421-b694-9e52d59fb6a7", "copy_url": "https://github.com/acme/uat37/pull/60#issuecomment-3001"}}
+exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a79a-385f-71ad-84ea-829542f7cc14", "from": "parked", "to": "claimed"}}
+exit=0
+move: parked claimed lab-1
+counters: 5 0
+PASS tc5503-11 expected=1 actual=1 rc=0
+PASS tc5503-12 expected=1 actual=1 rc=0
+PASS tc5503-13 expected=1 actual=1 rc=0
+PASS tc5503-14 expected=1 actual=1 rc=0
+PASS tc5503-15 expected=1 actual=1 rc=0
+tmux_stopped=0
+home_removed=0
