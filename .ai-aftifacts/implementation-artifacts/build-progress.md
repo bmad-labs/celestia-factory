@@ -8,7 +8,8 @@ file says where a new session picks up and how the work is run.
 - Epic 1, 2 and 3: done before this build run.
 - Epic 4: all eleven Stories done and merged on `main`; retrospective at
   `epic-4-retro-2026-11-04.md`, actions `RETRO-4-01`, `-02` applied, `-03`, `-04`, `-05` open.
-- Epic 5: Story 5.1 done and merged. Stories 5.2 to 5.10 are `backlog`.
+- Epic 5: Stories 5.1 (Quality Contract in CI) and 5.2 (Review Lead reviews each PR) done and merged.
+  Stories 5.3 to 5.10 are `backlog`.
 
 ## How a Story is built here
 
@@ -19,9 +20,9 @@ holding the gate counts and the UAT table.
 
 ## Next Story
 
-Epic 5 Story 5.2, "The Review Lead reviews each PR with fresh eyes"
+Epic 5 Story 5.3, "One verdict, one inline comment per finding"
 (`.ai-aftifacts/planning-artifacts/epics.md`). Read its acceptance criteria, the Epic 5 design pages
-and `deferred-work.md` entries that name Story 5.2 as their blocker.
+and `deferred-work.md` entries that name Story 5.3 as their blocker.
 
 ## Gates
 
