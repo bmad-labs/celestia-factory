@@ -94,6 +94,10 @@ test("should copy the 4 trees, write config and print the iTerm2 advice when ins
     assert.ok(fs.statSync(inTarget(tree)).isDirectory(), tree);
   }
   assert.equal(
+    read(inTarget(".github", "workflows", "factory-quality.yml")),
+    read(PACKAGE_ROOT, "workflows", "factory-quality.yml"),
+  );
+  assert.equal(
     read(inTarget("_bmad", "custom", "bmad-build-auto.toml")),
     read(PACKAGE_ROOT, "bmad-custom", "bmad-build-auto.toml"),
   );

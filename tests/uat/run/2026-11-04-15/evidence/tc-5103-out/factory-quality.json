@@ -1,0 +1,10 @@
+{
+  "name": "factory-quality",
+  "head_sha": "8fbfc34f4419f92b957525feaf7c95a16321d4fb",
+  "status": "completed",
+  "conclusion": "failure",
+  "output": {
+    "title": "failed: factory-quality/types",
+    "summary": "failed: factory-quality/types"
+  }
+}
