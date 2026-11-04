@@ -66,6 +66,8 @@ from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCas
 from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
 from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
 from celestia.modules.help import help_module
+from celestia.modules.help.commands import COMMAND_HANDLERS as HELP_COMMAND_HANDLERS
+from celestia.modules.help.commands.handlers.open_escalation_handler import OpenEscalationHandler
 from celestia.modules.help.help_controller import HelpController
 from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalationUseCase
 from celestia.modules.help.usecases.move_up_help_usecase import MoveHelpUpUseCase
@@ -718,6 +720,7 @@ def _command_handlers(
     | ResumeFactoryHandler
     | EnsureGeneralChannelHandler
     | EnsureLabChannelHandler
+    | OpenEscalationHandler
     | StopSessionHandler
 ]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
@@ -776,6 +779,9 @@ def _command_handlers(
         ResumeFactoryHandler: ResumeFactoryHandler(resume),
         EnsureGeneralChannelHandler: EnsureGeneralChannelHandler(EnsureGeneralChannelUseCase(records)),
         EnsureLabChannelHandler: EnsureLabChannelHandler(EnsureLabChannelUseCase(records)),
+        OpenEscalationHandler: OpenEscalationHandler(
+            OpenEscalationUseCase(github, records, sessions.registry, config, repo)
+        ),
         StopSessionHandler: StopSessionHandler(StopSessionUseCase(stop, sessions.registry, records, bus)),
     }
     return [
@@ -786,6 +792,7 @@ def _command_handlers(
             *TALK_COMMAND_HANDLERS,
             *SESSIONS_COMMAND_HANDLERS,
             *CONTROL_COMMAND_HANDLERS,
+            *HELP_COMMAND_HANDLERS,
         ]
     ]
 

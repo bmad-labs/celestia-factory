@@ -1,0 +1,383 @@
+"""Story 5.6: `risk_flags` names each reason a PR is Silver, and raises nothing for a harmless change.
+
+One case per flag and one per "raises nothing" row: an added name, a major bump, a compatible bump, a
+removed dependency, a non-manifest change, all three manifests, a blocking migration finding, a blocking
+finding elsewhere, a `should-fix` finding, a blocking finding with no path, a lowered and a tightened
+threshold, a shrunken and a grown test file, two rules at once, a shuffled path list, and the deferred
+dependency judgement the spec names.
+"""
+
+import pytest
+
+from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, CheckSpec
+from celestia.shared.domain.rules.risk_flags import (
+    ALWAYS_REVIEW,
+    BREAKING_API,
+    BREAKING_SCHEMA,
+    LOOSENED_QUALITY,
+    MAJOR_UPGRADE,
+    UNPLANNED_DEPENDENCY,
+    WEAKENED_TEST,
+    RiskFlag,
+    always_review_flags,
+    dependency_flags,
+    finding_flags,
+    quality_flags,
+    risk_flags,
+)
+
+BEFORE = (CheckSpec(name="coverage", command="diff-cover", rule="min", threshold=80.0),)
+AFTER = (CheckSpec(name="coverage", command="diff-cover", rule="min", threshold=60.0),)
+TIGHTENED = (CheckSpec(name="coverage", command="diff-cover", rule="min", threshold=90.0),)
+
+
+def test_should_name_the_path_when_it_matches_an_always_review_glob():
+    # Arrange
+    paths = ("src/payments/refund.py", "src/cart/cart.py")
+    globs = ("src/payments/**",)
+
+    # Act
+    target = always_review_flags(paths, globs)
+
+    # Assert
+    assert target == (RiskFlag(ALWAYS_REVIEW, "src/payments/refund.py"),)
+
+
+def test_should_raise_no_flag_when_no_path_matches_an_always_review_glob():
+    # Arrange
+    paths = ("src/cart/cart.py",)
+    globs = ("src/payments/**",)
+
+    # Act
+    target = always_review_flags(paths, globs)
+
+    # Assert
+    assert target == ()
+
+
+@pytest.mark.parametrize(
+    ("path", "base", "head"),
+    [
+        (
+            "package.json",
+            '{"dependencies": {"left-pad": "^1.2.0"}}',
+            '{"dependencies": {"left-pad": "^1.2.0", "is-even": "^1.0.0"}}',
+        ),
+        (
+            "pyproject.toml",
+            '[project]\ndependencies = ["requests==2.31.0"]\n',
+            '[project]\ndependencies = ["requests==2.31.0", "httpx==0.27.0"]\n',
+        ),
+        (
+            "go.mod",
+            "module example.com/app\n\nrequire example.com/foo v1.2.0\n",
+            "module example.com/app\n\nrequire (\n\texample.com/foo v1.2.0\n\texample.com/bar v1.0.0\n)\n",
+        ),
+    ],
+)
+def test_should_name_the_manifest_when_a_dependency_is_new_at_the_head(path, base, head):
+    # Arrange
+    manifests = {path: (base, head)}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, path),)
+
+
+@pytest.mark.parametrize(
+    ("path", "base", "head"),
+    [
+        (
+            "package.json",
+            '{"dependencies": {"left-pad": "^1.2.0"}}',
+            '{"dependencies": {"left-pad": "^2.0.0"}}',
+        ),
+        (
+            "pyproject.toml",
+            '[project]\ndependencies = ["requests==2.31.0"]\n',
+            '[project]\ndependencies = ["requests==3.0.0"]\n',
+        ),
+        (
+            "go.mod",
+            "module app\n\nrequire example.com/foo v1.2.0\n",
+            "module app\n\nrequire example.com/foo v2.0.0\n",
+        ),
+    ],
+)
+def test_should_name_the_manifest_when_a_dependency_crosses_a_major_version(path, base, head):
+    # Arrange
+    manifests = {path: (base, head)}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(MAJOR_UPGRADE, path),)
+
+
+def test_should_raise_no_flag_when_a_dependency_moves_compatibly():
+    # Arrange
+    manifests = {
+        "package.json": (
+            '{"dependencies": {"left-pad": "^1.2.0"}}',
+            '{"dependencies": {"left-pad": "^1.3.0"}}',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_raise_no_flag_when_a_dependency_is_removed():
+    # Arrange
+    manifests = {"package.json": ('{"dependencies": {"left-pad": "^1.2.0"}}', '{"dependencies": {}}')}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_raise_no_flag_when_the_changed_file_is_not_a_manifest():
+    # Arrange
+    manifests = {"src/app.py": ("A = 1\n", "A = 2\n")}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_raise_unplanned_dependency_when_the_blueprint_plans_the_dependency():
+    # Arrange -- the deferred entry: no record holds the Blueprint's dependency list, so the flag stands
+    # and the Delivery Manager answers it in the PR thread.
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"left-pad": "^1.3.0"}}')}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json"),)
+
+
+def test_should_name_breaking_schema_when_a_blocking_finding_names_a_migration():
+    # Arrange
+    findings = ({"severity": "blocking", "path": "db/migrations/0001_add.sql"},)
+
+    # Act
+    target = finding_flags(findings, ("db/migrations/0001_add.sql",))
+
+    # Assert
+    assert target == (RiskFlag(BREAKING_SCHEMA, "db/migrations/0001_add.sql"),)
+
+
+def test_should_name_breaking_api_when_a_blocking_finding_names_other_code():
+    # Arrange
+    findings = ({"severity": "blocking", "path": "src/auth/login.py"},)
+
+    # Act
+    target = finding_flags(findings, ("src/auth/login.py",))
+
+    # Assert
+    assert target == (RiskFlag(BREAKING_API, "src/auth/login.py"),)
+
+
+def test_should_name_the_first_changed_path_when_a_blocking_finding_names_no_path():
+    # Arrange
+    findings = ({"severity": "blocking"},)
+
+    # Act
+    target = finding_flags(findings, ("src/auth/login.py", "src/auth/token.py"))
+
+    # Assert
+    assert target == (RiskFlag(BREAKING_API, "src/auth/login.py"),)
+
+
+def test_should_name_the_contract_when_a_threshold_is_lowered():
+    # Arrange
+    contract_base = BEFORE
+    contract_head = AFTER
+
+    # Act
+    target = quality_flags(contract_base, contract_head, {}, {})
+
+    # Assert
+    assert target == (RiskFlag(LOOSENED_QUALITY, CONTRACT_PATH),)
+
+
+def test_should_raise_no_flag_when_a_threshold_is_tightened():
+    # Arrange
+    contract_base = AFTER
+    contract_head = TIGHTENED
+
+    # Act
+    target = quality_flags(contract_base, contract_head, {}, {})
+
+    # Assert
+    assert target == ()
+
+
+def test_should_name_the_test_path_when_a_test_file_loses_a_case():
+    # Arrange
+    tests_base = {"test_a.py": "def test_one():\n    pass\n\n\ndef test_two():\n    pass\n"}
+    tests_head = {"test_a.py": "def test_one():\n    pass\n"}
+
+    # Act
+    target = quality_flags(BEFORE, BEFORE, tests_base, tests_head)
+
+    # Assert
+    assert target == (RiskFlag(WEAKENED_TEST, "test_a.py"),)
+
+
+def test_should_raise_no_flag_when_a_test_file_gains_a_case():
+    # Arrange
+    tests_base = {"test_a.py": "def test_one():\n    pass\n"}
+    tests_head = {"test_a.py": "def test_one():\n    pass\n\n\ndef test_two():\n    pass\n"}
+
+    # Act
+    target = quality_flags(BEFORE, BEFORE, tests_base, tests_head)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_name_both_rules_when_two_quality_findings_stand():
+    # Arrange
+    tests_base = {"test_a.py": "def test_one():\n    pass\n\n\ndef test_two():\n    pass\n"}
+    tests_head = {"test_a.py": "def test_one():\n    pass\n"}
+
+    # Act
+    target = quality_flags(BEFORE, AFTER, tests_base, tests_head)
+
+    # Assert
+    assert set(target) == {
+        RiskFlag(LOOSENED_QUALITY, CONTRACT_PATH),
+        RiskFlag(WEAKENED_TEST, "test_a.py"),
+    }
+
+
+def test_should_sort_and_dedupe_every_group_when_the_paths_are_shuffled():
+    # Arrange
+    groups = (
+        (RiskFlag(ALWAYS_REVIEW, "src/b.py"), RiskFlag(ALWAYS_REVIEW, "src/a.py")),
+        (RiskFlag(ALWAYS_REVIEW, "src/a.py"), RiskFlag(BREAKING_API, "src/c.py")),
+    )
+
+    # Act
+    target = risk_flags(*groups)
+
+    # Assert
+    assert [(flag.flag, flag.path) for flag in target] == [
+        (ALWAYS_REVIEW, "src/a.py"),
+        (ALWAYS_REVIEW, "src/b.py"),
+        (BREAKING_API, "src/c.py"),
+    ]
+
+
+def test_should_name_the_path_when_a_bare_always_review_area_covers_it():
+    # Arrange
+    paths = ("src/payments/refund.py",)
+
+    # Act
+    target = always_review_flags(paths, ("src/payments",))
+
+    # Assert
+    assert target == (RiskFlag(ALWAYS_REVIEW, "src/payments/refund.py"),)
+
+
+def test_should_compare_always_review_case_insensitively_when_the_glob_and_path_differ():
+    # Arrange
+    paths = ("SRC/Payments/Refund.py",)
+
+    # Act
+    target = always_review_flags(paths, ("src/payments/**",))
+
+    # Assert
+    assert target == (RiskFlag(ALWAYS_REVIEW, "SRC/Payments/Refund.py"),)
+
+
+def test_should_name_a_should_fix_finding_when_an_approve_verdict_still_holds_it():
+    # Arrange
+    findings = ({"severity": "should-fix", "path": "src/auth/login.py"},)
+
+    # Act
+    target = finding_flags(findings, ("src/auth/login.py",))
+
+    # Assert
+    assert target == (RiskFlag(BREAKING_API, "src/auth/login.py"),)
+
+
+@pytest.mark.parametrize(
+    ("path", "base", "head"),
+    [
+        (
+            "uv.lock",
+            '[[package]]\nname = "left-pad"\nversion = "1.2.0"\n',
+            '[[package]]\nname = "left-pad"\nversion = "1.2.0"\n\n[[package]]\nname = "is-even"\nversion = "1.0.0"\n',
+        ),
+        (
+            "go.sum",
+            "example.com/foo v1.2.0 h1:aaa\nexample.com/foo v1.2.0/go.mod h1:bbb\n",
+            "example.com/foo v1.2.0 h1:aaa\nexample.com/bar v1.0.0 h1:ccc\n",
+        ),
+        (
+            "package-lock.json",
+            '{"packages": {"node_modules/left-pad": {"version": "1.2.0"}}}',
+            '{"packages": {"node_modules/left-pad": {"version": "1.2.0"}, "node_modules/is-even": {"version": "1.0.0"}}}',
+        ),
+    ],
+)
+def test_should_name_the_lockfile_when_a_dependency_is_new_there(path, base, head):
+    # Arrange
+    manifests = {path: (base, head)}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, path),)
+
+
+def test_should_raise_no_flag_when_a_lockfile_moves_a_dependency_compatibly():
+    # Arrange
+    manifests = {
+        "uv.lock": (
+            '[[package]]\nname = "left-pad"\nversion = "1.2.0"\n',
+            '[[package]]\nname = "left-pad"\nversion = "1.2.1"\n',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_match_an_always_review_glob_when_the_glob_is_upper_case():
+    # Arrange
+    paths = ("src/payments/refund.py",)
+
+    # Act
+    target = always_review_flags(paths, ("src/Payments/**",))
+
+    # Assert
+    assert target == (RiskFlag(ALWAYS_REVIEW, "src/payments/refund.py"),)
+
+
+def test_should_match_a_bare_always_review_file_when_the_path_is_that_file():
+    # Arrange
+    paths = ("docs/architecture.md",)
+
+    # Act
+    target = always_review_flags(paths, ("docs/architecture.md",))
+
+    # Assert
+    assert target == (RiskFlag(ALWAYS_REVIEW, "docs/architecture.md"),)

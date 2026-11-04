@@ -11,6 +11,9 @@ from celestia.modules.control.usecases.fakes import FakeLocks
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
+from celestia.modules.help.commands.handlers.open_escalation_handler import OpenEscalationHandler
+from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
+from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.modules.observing.usecases.fakes import FakeHealth
 from celestia.modules.publishing.commands.sync_board_command import SyncBoardCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken
@@ -41,7 +44,8 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
-from celestia.shared.domain.types.github_objects import PullRequestState
+from celestia.shared.domain.types.github_objects import CheckRun, Issue, PullRequestState
+from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
@@ -52,6 +56,7 @@ DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-
 PR = 51
 UNIT = "epic-3"
 TOKEN = "ghs_secret"
+REPO = GitHubRepo("acme", "shop")
 PLAN_INDEX = ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"
 SPRINT = ".ai-aftifacts/implementation-artifacts/sprint-status.yaml"
 EPICS = ".ai-aftifacts/planning-artifacts/epics.md"
@@ -73,16 +78,29 @@ class _Journal:
 
 @dataclass
 class FakeGitHub:
-    """The PR the merge reads, and the writes it makes in the order AD-16 step 7 states them."""
+    """The PR the merge reads, the checks the grade reads, and the writes in the order they are made."""
 
     state: PullRequestState
     error: FactoryError | None = None
     events: list[tuple] = field(default_factory=list)
     reads: int = 0
+    checks: tuple = ()
+    checked_shas: list[str] = field(default_factory=list)
 
     def read_pr(self, number: int) -> PullRequestState:
         self.reads += 1
         return self.state
+
+    def check_runs(self, sha: str) -> tuple:
+        self.checked_shas.append(sha)
+        return self.checks
+
+    def find_issue(self, key: str) -> Issue | None:
+        return None
+
+    def open_issue(self, request) -> Issue:
+        self.events.append(("issue", request.title, request.assignee))
+        return Issue(77, "https://github.com/acme/shop/issues/77")
 
     def post_check_run(self, name, sha, external_id, title, summary) -> None:
         self.events.append(("check", name, sha, external_id, title, summary))
@@ -108,6 +126,8 @@ class FakeConfig:
     term_set: str = "teyvat"
     owner: str = "octocat"
     board_project: int = 4
+    always_review: tuple = ()
+    priorities: str = "docs/priorities.md"
     names: dict = field(default_factory=lambda: {"po": "Nahida", "delivery-manager": "Domain Keeper"})
 
     def load(self):
@@ -117,6 +137,8 @@ class FakeConfig:
                 max_labs=self.max_labs,
                 user_github_login=self.owner,
                 board_project_number=self.board_project,
+                always_review=self.always_review,
+                user_priorities_path=self.priorities,
             ),
             term_set=SimpleNamespace(name=self.term_set, names=self.names),
         )
@@ -124,14 +146,17 @@ class FakeConfig:
 
 @dataclass
 class FakeSnapshots:
-    document: dict | None = None
+    """The snapshot files, one document per name, as the runner reads and writes them."""
+
+    documents: dict = field(default_factory=dict)
     writes: int = 0
 
     def read(self, name):
-        return dict(self.document) if isinstance(self.document, dict) else self.document
+        document = self.documents.get(name)
+        return dict(document) if isinstance(document, dict) else document
 
     def replace(self, name, document):
-        self.document = dict(document)
+        self.documents[name] = dict(document)
         self.writes += 1
 
 
@@ -221,6 +246,7 @@ def _world(
     fail_launch=False,
     fail_launch_with: Exception | None = None,
     plan=None,
+    config=None,
 ) -> World:
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
@@ -233,11 +259,12 @@ def _world(
     git.clone(str(origin), gate, TOKEN)
     git.fetch(gate, TOKEN)
     records = JsonlRecordRepository(tmp_path / "factory", _Journal(), JsonschemaValidator(), lambda: NOW)
-    snapshots = FakeSnapshots({"paused": True} if paused else None)
+    snapshots = FakeSnapshots({"control.json": {"paused": True}} if paused else {})
     state = PullRequestState(
         PR, "https://github.com/acme/shop/pull/51", head, "plan/epic-3", "staging", "OPEN", None
     )
     github = (make_github or FakeGitHub)(state)
+    settings = config or FakeConfig()
     woken = []
     synced = []
     commands = []
@@ -266,6 +293,10 @@ def _world(
     bus.register(StopSessionCommand, stop_session)
     home = FactoryHome(tmp_path / "home")
     registry = JsonRegistryRepository(home.sessions_file)
+    bus.register(
+        OpenEscalationCommand,
+        OpenEscalationHandler(OpenEscalationUseCase(github, records, registry, settings, REPO)).execute,
+    )
     locks = FakeLocks()
     stop = FakeStops()
     process = FakeProcess()
@@ -279,7 +310,7 @@ def _world(
         github,
         git,
         FakeAppToken(),
-        FakeConfig(),
+        settings,
         records,
         snapshots,
         registry,
@@ -607,7 +638,6 @@ def test_should_ring_the_dm_with_one_request_outcome_item_when_the_merge_is_done
 @pytest.mark.parametrize(
     ("params", "code"),
     [
-        ({"action": "grade", "story_id": "1-2"}, "CF611"),
         ({"story_id": "1-2"}, "CF611"),
     ],
 )
@@ -1473,7 +1503,7 @@ def test_should_refuse_cf410_when_a_control_document_it_cannot_read_would_let_wo
 ):
     # Arrange
     world = _world(tmp_path)
-    world.snapshots.document = document
+    world.snapshots.documents["control.json"] = document
 
     # Act
     act = lambda: world.target.execute(request_factory())
@@ -1723,7 +1753,7 @@ BOARD_STORY = Story(
 
 def _board_world(tmp_path, *, document=None, stories=(BOARD_STORY,)):
     world = _world(tmp_path, plan=FakePlan(stories))
-    world.snapshots.document = dict(BOARD_DOCUMENT if document is None else document)
+    world.snapshots.documents["board.json"] = dict(BOARD_DOCUMENT if document is None else document)
     return world
 
 
@@ -1823,7 +1853,7 @@ def test_should_refuse_cf411_and_write_nothing_when_the_plan_lacks_the_story(tmp
 def test_should_set_the_column_when_the_factory_is_paused(tmp_path):
     # Arrange
     world = _board_world(tmp_path)
-    world.snapshots.document = {**BOARD_DOCUMENT, "paused": True}
+    world.snapshots.documents["board.json"] = {**BOARD_DOCUMENT, "paused": True}
 
     # Act
     result = world.target.execute(_board_request())
@@ -1848,3 +1878,728 @@ def test_should_refuse_cf410_and_write_nothing_when_the_factory_is_stopping(tmp_
         ErrorCode.PAUSED,
         [],
     )
+
+
+GRADE_STORY = "5-6"
+HOLDOUTS = f"runs/{GRADE_STORY}/holdouts.jsonl"
+GRADES = f"runs/{GRADE_STORY}/grades.jsonl"
+STATE = f"runs/{GRADE_STORY}/state.jsonl"
+GREEN_CHECKS = (
+    CheckRun("factory-quality", "completed", "success"),
+    CheckRun("factory-quality/tests", "completed", "success"),
+    CheckRun("quality-weakened", "completed", "success"),
+)
+
+
+def _seed_reviewing(records, sha, *, story_id=GRADE_STORY, lab_id="lab-1", review_cycle=0):
+    """A Story parked at `reviewing`, which is the only state a grade starts from."""
+    fields = {
+        "story_id": story_id,
+        "from": "validating",
+        "to": "reviewing",
+        "lab_id": lab_id,
+        "sha": sha,
+        "pr": PR,
+        "lab_loop": 0,
+        "review_cycle": review_cycle,
+    }
+    records.append(
+        f"runs/{story_id}/state.jsonl",
+        Record.create(
+            "review-lead",
+            "run.state-changed",
+            f"review-lead:run:{story_id}:reviewing:{sha[:12]}",
+            fields,
+            NOW,
+        ),
+    )
+
+
+def _seed_holdout(records, sha, *, scenario="HS-01", result="pass", story_id=GRADE_STORY):
+    fields = {
+        "target": "story",
+        "scenario_id": scenario,
+        "sha": sha,
+        "result": result,
+        "story_id": story_id,
+    }
+    records.append(
+        HOLDOUTS if story_id == GRADE_STORY else f"runs/{story_id}/holdouts.jsonl",
+        Record.create(
+            "lab-1-validator",
+            "holdout.result",
+            f"lab-1-validator:holdout:{scenario}:{sha}",
+            fields,
+            NOW,
+        ),
+    )
+
+
+def _seed_verdict(snapshots, sha, *, verdict="approve", findings=(), pr=PR):
+    snapshots.documents[f"reviews/{pr}/{sha}.json"] = {
+        "story_id": GRADE_STORY,
+        "pr": pr,
+        "sha": sha,
+        "verdict": verdict,
+        "review_url": f"https://github.com/acme/shop/pull/{pr}#pullrequestreview-1000",
+        "findings": list(findings),
+        "request_id": "review-lead:verdict:1",
+    }
+
+
+def _grade_request(sha, request_id=None, **changes):
+    params = {
+        "request_id": request_id or f"delivery-manager:request:grade:{PR}:{sha[:12]}",
+        "action": "grade",
+        "story_id": GRADE_STORY,
+        "pr": PR,
+        "sha": sha,
+    }
+    params.update(changes)
+    return ExecuteRequestRequest.from_params(params, DM)
+
+
+def _story_head(
+    world, tmp_path, path="src/app.py", text="APP = True\n", name="story", branch="story/5-6-pr-grade"
+):
+    """A Story branch from `staging`, so the PR changes a product path and not a Ticket Tree file."""
+    head = push_change(world.origin, branch, path, text, tmp_path / name, start="staging")
+    world.github.state = replace(world.github.state, head_sha=head, head_branch=branch)
+    world.head = head
+    return head
+
+
+def _push(world, tmp_path, path, text, name, branch="story/5-6-pr-grade"):
+    """One commit on the PR's branch, and the PR state moved to it."""
+    head = push_change(world.origin, branch, path, text, tmp_path / name)
+    world.github.state = replace(world.github.state, head_sha=head)
+    return head
+
+
+def _branch_scratch(world, tmp_path, name, branch="story/5-6-pr-grade"):
+    """A clone on the Story branch, ready for a git operation the single-file helper cannot make."""
+    scratch = tmp_path / name
+    run_git("clone", "--quiet", str(world.origin), str(scratch))
+    run_git("checkout", "--quiet", branch, cwd=scratch)
+    return scratch
+
+
+def _commit_and_push(world, scratch, message, branch="story/5-6-pr-grade"):
+    run_git("add", "--all", cwd=scratch)
+    run_git("commit", "--quiet", "-m", message, cwd=scratch)
+    run_git("push", "--quiet", "origin", branch, cwd=scratch)
+    head = run_git("rev-parse", "HEAD", cwd=scratch).strip()
+    world.github.state = replace(world.github.state, head_sha=head)
+    world.head = head
+    return head
+
+
+def _push_many(world, tmp_path, files, name):
+    """One commit with many files, so a large diff is one push."""
+    scratch = _branch_scratch(world, tmp_path, name)
+    for path, text in files.items():
+        target = scratch / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    return _commit_and_push(world, scratch, "many files")
+
+
+def _rename(world, tmp_path, source, target, name, text=None):
+    """`git mv` on the Story branch; `text` rewrites the destination in the same commit."""
+    scratch = _branch_scratch(world, tmp_path, name)
+    (scratch / target).parent.mkdir(parents=True, exist_ok=True)
+    run_git("mv", source, target, cwd=scratch)
+    if text is not None:
+        (scratch / target).write_text(text, encoding="utf-8")
+    return _commit_and_push(world, scratch, f"rename {source}")
+
+
+def _gold_world(tmp_path, *, config=None, review_cycle=0):
+    world = _world(tmp_path, config=config)
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head, review_cycle=review_cycle)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+    return world
+
+
+def _grades(world):
+    return [record for record in world.records.records(GRADES) if record.kind == "grade.pr"]
+
+
+def _states(world):
+    return [record for record in world.records.records(STATE) if record.kind == "run.state-changed"]
+
+
+def test_should_write_one_gold_grade_and_move_the_run_to_grading_when_every_result_is_green(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    [grade] = _grades(world)
+    [moved] = _states(world)[1:]
+    assert result.to_data()["state"] == "accepted"
+    assert result.to_data()["outcome"] == f"PR {PR} graded gold at {world.head[:12]}"
+    assert grade.fields == {
+        "story_id": GRADE_STORY,
+        "pr": PR,
+        "sha": world.head,
+        "grade": "gold",
+        "failed_checks": [],
+        "risk_flags": [],
+    }
+    assert (moved.fields["from"], moved.fields["to"]) == ("reviewing", "grading")
+    assert (moved.fields["sha"], moved.fields["pr"], moved.fields["lab_id"]) == (
+        world.head,
+        PR,
+        "lab-1",
+    )
+    assert _records_of(world.records, "request.done")[0].fields["outside_key"] == (f"grade:{PR}:{world.head}")
+
+
+def test_should_write_silver_naming_the_path_when_a_changed_path_is_in_always_review(tmp_path):
+    # Arrange
+    world = _gold_world(
+        tmp_path,
+        config=FakeConfig(always_review=("src/payments/**",)),
+    )
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "silver"
+    assert grade.fields["failed_checks"] == []
+    assert grade.fields["risk_flags"] == [{"flag": "always-review", "path": "src/payments/refund.py"}]
+
+
+def test_should_write_bronze_naming_the_check_when_a_check_failed(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    world.github.checks = (
+        GREEN_CHECKS[0],
+        CheckRun("factory-quality/tests", "completed", "failure"),
+    )
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "bronze"
+    assert grade.fields["failed_checks"] == ["factory-quality/tests"]
+    assert grade.fields["risk_flags"] == []
+
+
+def test_should_write_bronze_naming_the_protected_row_when_the_pr_changes_a_workflow(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    head = _push(world, tmp_path, ".github/workflows/ci.yml", "on: push\n", "workflow")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "bronze"
+    assert grade.fields["failed_checks"] == ["protected-paths"]
+
+
+def test_should_refuse_cf304_and_write_nothing_when_no_verdict_exists(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF304"
+    assert _grades(world) == []
+    assert len(_states(world)) == 1
+
+
+def test_should_refuse_cf304_naming_the_verdict_when_the_review_sent_the_pr_back(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    _seed_verdict(world.snapshots, world.head, verdict="send-back")
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], "send-back" in refused.fields["message"]) == ("CF304", True)
+    assert _grades(world) == []
+
+
+def test_should_refuse_cf302_and_write_nothing_when_the_run_is_not_reviewing(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world.records, to="claimed", story_id=GRADE_STORY)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+    before = len(_states(world))
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF302"
+    assert _grades(world) == []
+    assert len(_states(world)) == before
+
+
+def test_should_answer_the_existing_grade_when_a_second_grade_asks_for_the_same_sha(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    first = world.target.execute(_grade_request(world.head))
+
+    # Act
+    second = world.target.execute(_grade_request(world.head, request_id="delivery-manager:grade:again"))
+
+    # Assert
+    assert second.to_data()["outcome"] == first.to_data()["outcome"]
+    assert len(_grades(world)) == 1
+    assert len(_states(world)) == 2
+
+
+def test_should_refuse_cf101_when_the_pr_head_is_another_sha(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    world.github.state = replace(world.github.state, head_sha="9" * 40)
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], "9" * 7 in refused.fields["message"]) == ("CF101", True)
+    assert _grades(world) == []
+
+
+def test_should_answer_the_first_outcome_and_write_one_grade_when_the_request_is_retried(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    first = world.target.execute(_grade_request(world.head))
+
+    # Act
+    second = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert second.to_data() == first.to_data()
+    assert len(_grades(world)) == 1
+    assert len(_states(world)) == 2
+    assert len(_records_of(world.records, "request.done")) == 1
+
+
+def test_should_grade_gold_when_the_run_already_spent_four_review_cycles(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, review_cycle=4)
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    moved = _states(world)[-1]
+    assert (grade.fields["grade"], moved.fields["review_cycle"]) == ("gold", 4)
+
+
+def test_should_refuse_cf304_when_the_verdict_sits_at_another_sha(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, "9" * 40)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF304"
+    assert _grades(world) == []
+
+
+def test_should_name_the_weakening_from_the_diff_when_the_carrier_reports_success(tmp_path):
+    # Arrange -- the carrier is stale: it says `success` while the head contract lowered its threshold.
+    world = _world(tmp_path)
+    contract = ".factory-runtime/config/quality.toml"
+    base = '[checks.types]\ncommand = "true"\nrule = "min"\nthreshold = 80\n'
+    head = '[checks.types]\ncommand = "true"\nrule = "min"\nthreshold = 60\n'
+    push_change(world.origin, "staging", contract, base, tmp_path / "base-contract")
+    _story_head(world, tmp_path, path=contract, text=head, name="contract", branch="setup/5-6-contract")
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "silver"
+    assert grade.fields["risk_flags"] == [{"flag": "loosened-quality", "path": contract}]
+
+
+def test_should_answer_the_first_grade_when_staging_moved_before_the_second_call(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    first = world.target.execute(_grade_request(world.head))
+    push_change(world.origin, "staging", "src/other.py", "OTHER = True\n", tmp_path / "moved")
+
+    # Act
+    second = world.target.execute(_grade_request(world.head, request_id="delivery-manager:grade:after-move"))
+
+    # Assert
+    assert second.to_data()["outcome"] == first.to_data()["outcome"]
+    assert len(_grades(world)) == 1
+    assert len(_states(world)) == 2
+
+
+def test_should_refuse_cf304_and_write_nothing_when_a_check_has_not_finished(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    world.github.checks = (
+        GREEN_CHECKS[0],
+        CheckRun("factory-quality/tests", "in_progress", None),
+    )
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF304"
+    assert _grades(world) == []
+    assert len(_states(world)) == 1
+
+
+@pytest.mark.parametrize(
+    ("state", "merged_at"),
+    [("CLOSED", None), ("MERGED", "2026-11-05T09:30:00Z")],
+)
+def test_should_refuse_cf101_and_write_nothing_when_the_pr_is_not_open(tmp_path, state, merged_at):
+    # Arrange
+    world = _gold_world(tmp_path)
+    world.github.state = replace(world.github.state, state=state, merged_at=merged_at)
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    assert _grades(world) == []
+
+
+def test_should_write_silver_and_name_the_open_finding_when_the_verdict_approves_with_one(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    _seed_verdict(
+        world.snapshots,
+        world.head,
+        findings=({"severity": "should-fix", "path": "src/app.py"},),
+    )
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "silver"
+    assert grade.fields["risk_flags"] == [{"flag": "breaking-api", "path": "src/app.py"}]
+
+
+def test_should_open_one_silver_review_escalation_when_the_grade_is_silver(tmp_path):
+    # Arrange
+    world = _gold_world(
+        tmp_path,
+        config=FakeConfig(always_review=("src/payments",)),
+    )
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    [escalation] = [
+        record for record in world.records.records("escalations.jsonl") if record.kind == "escalation.opened"
+    ]
+    assert escalation.fields["escalation_kind"] == "silver-review"
+    assert (escalation.fields["pr"], escalation.fields["sha"]) == (PR, head)
+    assert "always-review at src/payments/refund.py" in escalation.fields["context"]
+    assert _events(world.github, "issue")[0][1].startswith(f"Approve merging PR {PR}?")
+
+
+def test_should_write_silver_naming_the_dependency_when_the_pr_adds_one(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    head = _push(
+        world,
+        tmp_path,
+        "package.json",
+        '{"dependencies": {"left-pad": "^1.3.0"}}\n',
+        "dependency",
+    )
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["risk_flags"] == [{"flag": "unplanned-dependency", "path": "package.json"}]
+
+
+def test_should_write_silver_naming_the_blocking_finding_when_the_verdict_holds_one(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    _seed_verdict(
+        world.snapshots,
+        world.head,
+        findings=({"severity": "blocking", "path": "db/migrations/0001_add.sql"},),
+    )
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["risk_flags"] == [{"flag": "breaking-schema", "path": "db/migrations/0001_add.sql"}]
+
+
+def test_should_write_silver_naming_the_test_file_when_the_pr_shrinks_it(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    contract = ".factory-runtime/config/quality.toml"
+    contract_text = '[checks.types]\ncommand = "true"\nrule = "min"\nthreshold = 80\n'
+    tests = "tests/test_app.py"
+    two_cases = "def test_one():\n    pass\n\n\ndef test_two():\n    pass\n"
+    one_case = "def test_one():\n    pass\n"
+    push_change(world.origin, "staging", contract, contract_text, tmp_path / "base-contract")
+    push_change(world.origin, "staging", tests, two_cases, tmp_path / "base-test")
+    _story_head(world, tmp_path, path=tests, text=one_case, name="weakened")
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["risk_flags"] == [{"flag": "weakened-test", "path": tests}]
+
+
+def test_should_write_one_grade_for_each_sha_when_two_shas_are_graded(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    first_head = world.head
+    world.target.execute(_grade_request(first_head))
+    head = _push(world, tmp_path, "src/second.py", "SECOND = True\n", "second")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    assert [record.fields["sha"] for record in _grades(world)] == [first_head, head]
+
+
+def test_should_read_the_checks_of_the_graded_sha(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    head = world.head
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    assert world.github.checked_shas == [head]
+
+
+def test_should_write_the_state_move_when_a_crash_left_only_the_grade(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    fields = {
+        "story_id": GRADE_STORY,
+        "pr": PR,
+        "sha": world.head,
+        "grade": "gold",
+        "failed_checks": [],
+        "risk_flags": [],
+    }
+    world.records.append(
+        GRADES,
+        Record.create(
+            "runner",
+            "grade.pr",
+            f"runner:grade:{PR}:{world.head[:12]}",
+            fields,
+            NOW,
+        ),
+    )
+
+    # Act
+    result = world.target.execute(_grade_request(world.head, request_id="delivery-manager:grade:converge"))
+
+    # Assert
+    assert result.to_data()["outcome"] == f"PR {PR} graded gold at {world.head[:12]}"
+    assert len(_grades(world)) == 1
+    assert (_states(world)[-1].fields["from"], _states(world)[-1].fields["to"]) == (
+        "reviewing",
+        "grading",
+    )
+
+
+def test_should_write_silver_naming_the_lockfile_when_only_uv_lock_changes(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    base = '[[package]]\nname = "left-pad"\nversion = "1.2.0"\n'
+    head = base + '\n[[package]]\nname = "is-even"\nversion = "1.0.0"\n'
+    push_change(world.origin, "staging", "uv.lock", base, tmp_path / "base-uv-lock")
+    _story_head(world, tmp_path)
+    head_sha = _push(world, tmp_path, "uv.lock", head, "uv-lock")
+    _seed_reviewing(world.records, head_sha)
+    _seed_holdout(world.records, head_sha)
+    _seed_verdict(world.snapshots, head_sha)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head_sha))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "silver"
+    assert grade.fields["risk_flags"] == [{"flag": "unplanned-dependency", "path": "uv.lock"}]
+
+
+def test_should_write_silver_naming_the_lockfile_when_only_package_lock_changes(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    base = '{"packages": {"node_modules/left-pad": {"version": "1.2.0"}}}'
+    head = (
+        '{"packages": {"node_modules/left-pad": {"version": "1.2.0"}, '
+        '"node_modules/is-even": {"version": "1.0.0"}}}'
+    )
+    push_change(world.origin, "staging", "package-lock.json", base, tmp_path / "base-package-lock")
+    _story_head(world, tmp_path)
+    head_sha = _push(world, tmp_path, "package-lock.json", head, "package-lock")
+    _seed_reviewing(world.records, head_sha)
+    _seed_holdout(world.records, head_sha)
+    _seed_verdict(world.snapshots, head_sha)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head_sha))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "silver"
+    assert grade.fields["risk_flags"] == [{"flag": "unplanned-dependency", "path": "package-lock.json"}]
+
+
+def test_should_answer_bronze_when_the_pr_renames_a_protected_file_out_of_its_row(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    push_change(world.origin, "staging", ".github/workflows/ci.yml", "on: push\n", tmp_path / "base-workflow")
+    _story_head(world, tmp_path)
+    head = _rename(world, tmp_path, ".github/workflows/ci.yml", "src/ci.yml", "rename-workflow")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "bronze"
+    assert grade.fields["failed_checks"] == ["protected-paths"]
+
+
+def test_should_write_silver_when_the_pr_renames_a_file_out_of_always_review(tmp_path):
+    # Arrange
+    world = _world(tmp_path, config=FakeConfig(always_review=("src/payments",)))
+    push_change(
+        world.origin, "staging", "src/payments/refund.py", "REFUND = True\n", tmp_path / "base-refund"
+    )
+    _story_head(world, tmp_path)
+    head = _rename(world, tmp_path, "src/payments/refund.py", "src/refund.py", "rename-refund")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "silver"
+    assert grade.fields["risk_flags"] == [{"flag": "always-review", "path": "src/payments/refund.py"}]
+
+
+def test_should_write_silver_when_the_pr_renames_a_manifest_and_adds_a_dependency(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    base = '{"dependencies": {"left-pad": "^1.2.0"}}\n'
+    head = '{"dependencies": {"left-pad": "^1.2.0", "is-even": "^1.0.0"}}\n'
+    push_change(world.origin, "staging", "package.json", base, tmp_path / "base-manifest")
+    _story_head(world, tmp_path)
+    head_sha = _rename(world, tmp_path, "package.json", "deps/package.json", "rename-manifest", text=head)
+    _seed_reviewing(world.records, head_sha)
+    _seed_holdout(world.records, head_sha)
+    _seed_verdict(world.snapshots, head_sha)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head_sha))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "silver"
+    assert grade.fields["risk_flags"] == [{"flag": "unplanned-dependency", "path": "deps/package.json"}]
+
+
+def test_should_answer_gold_when_the_diff_is_large_and_everything_else_is_green(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    files = {f"src/feature_{index}.py": f"VALUE = {index}\n" for index in range(40)}
+    head = _push_many(world, tmp_path, files, "large-diff")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert (grade.fields["grade"], grade.fields["risk_flags"]) == ("gold", [])

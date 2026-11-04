@@ -9,7 +9,7 @@ names no comment index. This case has two lined findings, so both move. It then 
 and calls again with another `request_id`, which walks the demoted-adoption path: the review is adopted,
 the two marker comments are found and not posted again, and the file is rebuilt.
 
-**Status**: PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 18/18 checks
+**Status**: NOT RUN — material corrected after run 2026-11-05-09; rerun pending
 
 **Host / environment**: the VM `factory-lab`, the shared harness
 `$PROJECT_ROOT/tests/uat/harness/story-3-7/`, a scratch home `/tmp/cfuat-37/home` served by the real
@@ -50,7 +50,8 @@ import json, sys
 path, sha = sys.argv[1], sys.argv[2]
 state = json.load(open(path, encoding="utf-8"))
 state["checks"] = {sha: [
-    {"name": "factory-quality", "status": "completed", "conclusion": "success"},
+    {"name": "factory-quality", "status": "completed", "conclusion": "success",
+     "app": {"slug": "celestia-factory"}},
 ]}
 state["failures"] = [
     {

@@ -1,0 +1,1 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"records": [{"id": "01a1a824-32e7-764c-87fe-540f4a2d1444", "time": "2026-11-04T19:58:26.939Z", "agent": "runner", "kind": "grade.pr", "request_id": "runner:grade:51:16e379c2a9e6", "story_id": "5-6", "pr": 51, "sha": "16e379c2a9e68fadd1089ea9192185b63b13c334", "grade": "gold", "failed_checks": [], "risk_flags": []}]}}
