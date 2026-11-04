@@ -133,6 +133,7 @@ from celestia.modules.story.story_controller import StoryController
 from celestia.modules.story.usecases.list_worktrees_usecase import ListWorktreesUseCase
 from celestia.modules.story.usecases.record_holdout_result_usecase import RecordHoldoutResultUseCase
 from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
+from celestia.modules.story.usecases.submit_verdict_usecase import SubmitVerdictUseCase
 from celestia.modules.talk import talk_module
 from celestia.modules.talk.commands import COMMAND_HANDLERS as TALK_COMMAND_HANDLERS
 from celestia.modules.talk.commands.handlers.ensure_general_channel_handler import (
@@ -630,6 +631,7 @@ def build_runner(
             github,
         ),
         RecordHoldoutResultUseCase(records),
+        SubmitVerdictUseCase(github, records, snapshots, sessions.registry),
         ListWorktreesUseCase(snapshots),
     )
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)

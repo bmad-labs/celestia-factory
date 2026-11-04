@@ -6,8 +6,14 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.api.impl.github_gh_api import GitHubGhApi
+from celestia.shared.domain.apis.github_api import ReviewLineRefused
 from celestia.shared.domain.types.app_identity import AppIdentity
-from celestia.shared.domain.types.github_objects import NewIssue, NewPullRequest
+from celestia.shared.domain.types.github_objects import (
+    NewIssue,
+    NewPullRequest,
+    NewReview,
+    ReviewComment,
+)
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -972,3 +978,351 @@ def test_should_read_the_head_of_main_when_the_watch_stores_its_cursor():
     # Assert
     assert head == "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
     assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/commits/main"]
+
+
+def test_should_find_the_review_by_its_commit_and_body_when_the_body_holds_no_key():
+    # Arrange
+    first = json.dumps(
+        [
+            {
+                "id": 999,
+                "commit_id": "1111111111111111111111111111111111111111",
+                "body": "Send back: 2 findings.",
+                "user": {"login": "celestia-factory[bot]"},
+                "html_url": PR_URL,
+            }
+        ]
+    )
+    second = json.dumps(
+        [
+            {
+                "id": 1000,
+                "commit_id": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+                "body": "Approve.",
+                "user": {"login": "celestia-factory[bot]"},
+                "html_url": PR_URL,
+            }
+        ]
+    )
+    mock_run = FakeRun((0, first + second, ""))
+    target = _target(mock_run)
+
+    # Act
+    found = target.find_review(42, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "Approve.")
+
+    # Assert
+    assert (found.id, found.url) == (1000, PR_URL)
+    assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/pulls/42/reviews", "--paginate"]
+
+
+def test_should_compare_the_bodies_with_their_surrounding_whitespace_stripped():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "id": 1000,
+                "commit_id": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+                "body": "\n Approve. \n",
+                "user": {"login": "celestia-factory[bot]"},
+                "html_url": PR_URL,
+            }
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    found = target.find_review(42, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "Approve.")
+
+    # Assert
+    assert (found.id, found.url) == (1000, PR_URL)
+
+
+def test_should_answer_cf104_when_the_sha_holds_a_factory_review_with_another_body():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "id": 1000,
+                "commit_id": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+                "body": "Send back: 2 findings.",
+                "user": {"login": "celestia-factory[bot]"},
+                "html_url": PR_URL,
+            }
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    act = lambda: target.find_review(42, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "Approve.")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED
+    assert "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345" in raised.value.message
+
+
+def test_should_ignore_a_review_on_another_sha_when_the_lookup_runs():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "id": 999,
+                "commit_id": "1111111111111111111111111111111111111111",
+                "body": "Approve.",
+                "user": {"login": "celestia-factory[bot]"},
+                "html_url": PR_URL,
+            }
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    found = target.find_review(42, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "Approve.")
+
+    # Assert
+    assert found is None
+
+
+def test_should_ignore_a_human_review_at_the_sha_with_the_same_body():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "id": 999,
+                "commit_id": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+                "body": "Approve.",
+                "user": {"login": "octocat"},
+                "html_url": PR_URL,
+            }
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    found = target.find_review(42, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "Approve.")
+
+    # Assert
+    assert found is None
+
+
+def test_should_ignore_a_human_review_at_the_sha_with_another_body():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "id": 999,
+                "commit_id": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+                "body": "Copilot reviewed this and found nothing.",
+                "user": {"login": "Copilot"},
+                "html_url": PR_URL,
+            }
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    found = target.find_review(42, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "Approve.")
+
+    # Assert
+    assert found is None
+
+
+def test_should_raise_the_line_refusal_when_422_is_a_validation_failure():
+    # Arrange
+    answer = (1, "", "HTTP 422: Validation Failed (pull_request_review_thread.line: invalid)")
+    target = _target(FakeRun(answer))
+    review = NewReview(
+        "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        "Send back: 1 finding.",
+        (ReviewComment("src/auth/lock.py", 18, "1. [blocking] PRD FR-12 AC2: The lock never ends."),),
+    )
+
+    # Act
+    act = lambda: target.create_review(42, review)
+
+    # Assert
+    with pytest.raises(ReviewLineRefused) as raised:
+        act()
+    assert "Validation Failed" in str(raised.value)
+
+
+def test_should_raise_the_line_refusal_when_422_does_not_name_the_thread_field():
+    # Arrange
+    target = _target(FakeRun((1, "", "HTTP 422: Validation Failed")))
+    review = NewReview(
+        "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        "Send back: 1 finding.",
+        (ReviewComment("src/auth/lock.py", 18, "1. [blocking] PRD FR-12 AC2: The lock never ends."),),
+    )
+
+    # Act
+    act = lambda: target.create_review(42, review)
+
+    # Assert
+    with pytest.raises(ReviewLineRefused):
+        act()
+
+
+def test_should_answer_cf502_when_422_answers_a_review_with_no_inline_comment():
+    # Arrange
+    target = _target(FakeRun((1, "", "HTTP 422: Validation Failed (pull_request_review_thread.line)")))
+    review = NewReview("3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "Approve.")
+
+    # Act
+    act = lambda: target.create_review(42, review)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
+
+
+def test_should_send_one_comment_review_with_a_right_side_comment_when_a_verdict_is_posted():
+    # Arrange
+    answer = json.dumps({"id": 1000, "html_url": PR_URL})
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+    review = NewReview(
+        "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        "Send back: 1 finding.\n\n<!-- key=review:42-abc:1 -->",
+        (ReviewComment("src/auth/lock.py", 18, "1. [blocking] PRD FR-12 AC2: The lock never ends."),),
+    )
+
+    # Act
+    posted = target.create_review(42, review)
+
+    # Assert
+    assert (posted.id, posted.url) == (1000, PR_URL)
+    argv, options = mock_run.calls[0]
+    assert argv == [
+        "gh",
+        "api",
+        "repos/acme/shop/pulls/42/reviews",
+        "--method",
+        "POST",
+        "--input",
+        "-",
+    ]
+    assert json.loads(options["input"]) == {
+        "commit_id": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        "body": "Send back: 1 finding.\n\n<!-- key=review:42-abc:1 -->",
+        "event": "COMMENT",
+        "comments": [
+            {
+                "path": "src/auth/lock.py",
+                "line": 18,
+                "side": "RIGHT",
+                "body": "1. [blocking] PRD FR-12 AC2: The lock never ends.",
+            }
+        ],
+    }
+
+
+def test_should_read_only_the_named_review_s_inline_comments():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "path": "src/auth/lock.py",
+                "line": 18,
+                "body": "1. [blocking] PRD FR-12 AC2: The lock never ends.",
+            }
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    comments = target.review_comments(42, 1000)
+
+    # Assert
+    assert comments == (("src/auth/lock.py", 18, "1. [blocking] PRD FR-12 AC2: The lock never ends."),)
+    assert mock_run.argvs[0] == [
+        "gh",
+        "api",
+        "repos/acme/shop/pulls/42/reviews/1000/comments",
+        "--paginate",
+    ]
+
+
+def test_should_keep_the_original_line_when_an_outdated_comment_reports_a_null_line():
+    # Arrange
+    answer = json.dumps(
+        [{"path": "src/auth/lock.py", "line": None, "original_line": 18, "body": "Outdated finding."}]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    comments = target.review_comments(42, 1000)
+
+    # Assert
+    assert comments == (("src/auth/lock.py", 18, "Outdated finding."),)
+
+
+def test_should_keep_an_anchorless_comment_when_github_names_no_line():
+    # Arrange
+    answer = json.dumps([{"path": "src/auth/lock.py", "line": None, "body": "No line at all."}])
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    comments = target.review_comments(42, 1000)
+
+    # Assert
+    assert comments == (("src/auth/lock.py", None, "No line at all."),)
+
+
+def test_should_read_every_pr_comment_body_with_its_author_when_a_repair_needs_them():
+    # Arrange
+    answer = json.dumps(
+        [
+            {"user": {"login": "celestia-factory[bot]"}, "body": "one"},
+            {"user": {"login": "octocat"}, "body": "two"},
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    bodies = target.pull_comment_bodies(42)
+
+    # Assert
+    assert bodies == (("celestia-factory[bot]", "one"), ("octocat", "two"))
+    assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/issues/42/comments", "--paginate"]
+
+
+def test_should_read_a_pr_comment_with_no_user_as_not_the_factory_s():
+    # Arrange
+    answer = json.dumps([{"body": "one"}])
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    bodies = target.pull_comment_bodies(42)
+
+    # Assert
+    assert bodies == (("", "one"),)
+
+
+def test_should_name_the_factory_bot_login_when_the_repair_checks_authorship():
+    # Arrange
+    target = _target(FakeRun())
+
+    # Act
+    login = target.bot_login()
+
+    # Assert
+    assert login == "celestia-factory[bot]"
+
+
+def test_should_answer_cf502_when_github_answers_404_to_a_review():
+    # Arrange
+    target = _target(FakeRun((1, "", "HTTP 404: Not Found")))
+
+    # Act
+    act = lambda: target.create_review(42, NewReview("3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "Approve."))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
+    assert "Not Found" in raised.value.message

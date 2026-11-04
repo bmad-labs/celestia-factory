@@ -1,0 +1,73 @@
+"""Story 5.3: the Review Lead posts one verdict, one inline comment per finding (FR-9, AD-21).
+
+`epics.md:1520-1534` and the Story's spec put the call, the summary line, the three severities, the
+citation rule and the refusal handling in the Role's own text, so these tests read
+`skills/factory-review-lead/SKILL.md` and assert one clause per acceptance point.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from celestia.shared.files.repositories.po_skill_section import section
+
+REVIEW_LEAD_SKILL = Path(__file__).resolve().parents[5] / "skills" / "factory-review-lead" / "SKILL.md"
+SECTION = "## Post the verdict"
+BEFORE = "## Review a Story PR"
+AFTER = "## Ask for help"
+
+
+def _prose(text: str) -> str:
+    """The section on one line, so an assertion names a phrase wherever the text wraps."""
+    return " ".join(text.split())
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "`celestia review verdict` once per PR SHA",
+        "the exact summary line",
+        "`Approve.`",
+        "`Send back: 1 finding.`",
+        "`Send back: 2 findings.`",
+        "The runner renders the summary from the verdict and the finding count",
+        "any other line is `CF101`",
+        "Any `blocking` finding means `send-back`.",
+        "A `send-back` with no finding is not a send-back.",
+        "Never approve on GitHub",
+        "The verdict file is the approval",
+        "`event: COMMENT`",
+        "`blocking`, `should-fix` or `suggestion`",
+        "posts that finding as one inline comment",
+        "Omit both when the line is not in the diff",
+        "that finding becomes its own PR comment",
+        "A finding about the PR as a whole leaves `path` and `line` out",
+        "`cites` names a Blueprint section, a Story criterion or a failed holdout id",
+        "A blank `cites` is refused",
+        "every finding says which rule it answers",
+        "The answer's `review_url` is the review it posted",
+        "A `CF304` means the PR is not ready for a verdict",
+        "tell the Delivery Manager what the message names",
+        "A `CF101` is fixed and called again with the same `request_id`",
+    ],
+)
+def test_should_name_the_clause_when_the_review_lead_reads_the_verdict_section(wording):
+    # Arrange
+    prose = _prose(section(SECTION, REVIEW_LEAD_SKILL))
+
+    # Act
+    missing = wording not in prose
+
+    # Assert
+    assert missing is False
+
+
+def test_should_place_the_verdict_section_between_the_review_and_the_help_sections_when_the_skill_is_read():
+    # Arrange
+    skill = REVIEW_LEAD_SKILL.read_text(encoding="utf-8")
+
+    # Act
+    places = [skill.index(BEFORE), skill.index(SECTION), skill.index(AFTER)]
+
+    # Assert
+    assert places == sorted(places)

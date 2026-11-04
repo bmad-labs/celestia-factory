@@ -8,10 +8,16 @@ from celestia.shared.domain.types.github_objects import (
     IssueComment,
     NewIssue,
     NewPullRequest,
+    NewReview,
     OpenPull,
     PullRequest,
     PullRequestState,
+    Review,
 )
+
+
+class ReviewLineRefused(Exception):
+    """GitHub refused a review with `HTTP 422`: an inline comment names a line outside the diff."""
 
 
 class GitHubApi(Protocol):
@@ -79,6 +85,37 @@ class GitHubApi(Protocol):
 
     def check_runs(self, sha: str) -> tuple[CheckRun, ...]:
         """`gh api repos/<r>/commits/<sha>/check-runs --paginate`: the CI checks of one SHA."""
+        ...
+
+    def find_review(self, number: int, sha: str, body: str) -> Review | None:
+        """The Factory's own review of `sha` whose body is `body`, so a retried verdict posts no second.
+
+        A review of `sha` by the Factory bot whose body differs is `CF104`: one verdict stands per PR and
+        SHA. A review by anyone else at that SHA is ignored.
+        """
+        ...
+
+    def pull_comment_bodies(self, number: int) -> tuple[tuple[str, str], ...]:
+        """`gh api repos/<r>/issues/<n>/comments --paginate`: each PR comment's author and body."""
+        ...
+
+    def review_comments(self, number: int, review_id: int) -> tuple[tuple[str, int | None, str], ...]:
+        """`gh api repos/<r>/pulls/<n>/reviews/<id>/comments --paginate`: one review's inline comments.
+
+        Each entry is `(path, line, body)`; `line` is None only when GitHub names no line at all, because
+        an outdated comment reports `original_line` and the adapter reads that instead.
+        """
+        ...
+
+    def bot_login(self) -> str:
+        """The Factory App's bot login (`<slug>[bot]`), the author of every comment it posts."""
+        ...
+
+    def create_review(self, number: int, review: NewReview) -> Review:
+        """`gh api repos/<r>/pulls/<n>/reviews --method POST --input -`, always event `COMMENT`.
+
+        A refusal of an inline comment raises `ReviewLineRefused`; every other refusal is `CF502`.
+        """
         ...
 
     def issue_author(self, number: int) -> str:

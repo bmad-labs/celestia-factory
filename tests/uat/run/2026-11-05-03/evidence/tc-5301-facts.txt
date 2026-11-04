@@ -1,0 +1,12 @@
+answer ok CF000
+review posts 1
+event COMMENT
+body Send back: 2 findings.
+comments 2
+src/auth/lock.py 18 RIGHT 1. [blocking] PRD FR-12 AC2: The lock never ends; the User decides the unlock rule.
+src/auth/lock.py 7 RIGHT 2. [should-fix] architecture §4.3: Keep the counter in the session store.
+pr comments 0
+file send-back https://github.com/acme/uat37/pull/42#pullrequestreview-1000
+finding 1 src/auth/lock.py 18
+finding 2 src/auth/lock.py 7
+verdict path reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json

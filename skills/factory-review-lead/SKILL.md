@@ -88,6 +88,30 @@ The packet never holds Holdout Scenario text, a Lab Diary or a Lab note, and nei
 write for the reviewer. If the diff or the Blueprint is not enough to judge, ask with
 `celestia help-request open`; never read the holdouts.
 
+## Post the verdict
+
+Call `celestia review verdict` once per PR SHA. Give the Story id, the PR number, the SHA, the `verdict`, the
+exact summary line and every finding. The runner renders the summary from the verdict and the finding count:
+`Approve.` with no findings, and `Send back: <n> findings.` with one or more. The runner writes
+`Send back: 1 finding.` for one and `Send back: 2 findings.` for two. Give that line exactly; any other line
+is `CF101`.
+
+Any `blocking` finding means `send-back`. A `send-back` with no finding is not a send-back.
+
+Never approve on GitHub. The verdict file is the approval, and the runner's review is always a comment
+(`event: COMMENT`).
+
+Give each finding a `severity`: `blocking`, `should-fix` or `suggestion`. Give `path` and `line` when the
+line is in the diff, so the runner posts that finding as one inline comment. Omit both when the line is not
+in the diff, so that finding becomes its own PR comment. A finding about the PR as a whole leaves `path` and
+`line` out.
+
+`cites` names a Blueprint section, a Story criterion or a failed holdout id. A blank `cites` is refused, so
+every finding says which rule it answers.
+
+The answer's `review_url` is the review it posted. A `CF304` means the PR is not ready for a verdict: tell
+the Delivery Manager what the message names. A `CF101` is fixed and called again with the same `request_id`.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

@@ -7,6 +7,9 @@ field, the issue and the item the first one made. GitHub is never called, no rea
 
 Adapted from tests/uat/run/2026-11-02-09/fake-gh.py (Story 3.5) with the five `project` calls Story 3.6
 adds, and `item-edit`'s `--single-select-option-id`, the flag a `SINGLE_SELECT` field takes (Story 4.2).
+Story 5.3 adds the review calls: `pulls/<n>/reviews` on `POST` and on `--paginate`, and a seeded
+`commits/<sha>/check-runs` answer from `$UAT_GH_STATE`'s `checks` map, because the verdict's `CF304` gate
+reads CI at the SHA. A scripted `failures` entry can answer the first review `POST` with `HTTP 422`.
 When `$UAT_BOARD_STATE` names `"app_can_write": false`, every `project` call is refused while
 `GH_TOKEN` is not `uat-board-pat`, with GitHub's own 403 message, as TC-3.6-02 asks.
 """
@@ -57,6 +60,7 @@ def main() -> int:
         ("pulls", []),
         ("merges", []),
         ("check_runs", []),
+        ("checks", {}),
     ):
         state.setdefault(key, value)
     with open(LOG, "a", encoding="utf-8") as handle:
@@ -247,11 +251,54 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         state["check_runs"].append(json.loads(body) if body.strip() else {})
         return json.dumps({"id": len(state["check_runs"])})
     if command == "api" and rest[0].endswith("/check-runs"):
-        return json.dumps({"check_runs": []})
+        sha = rest[0].split("/")[-2]
+        return json.dumps({"check_runs": state["checks"].get(sha, [])})
+    if command == "api" and rest[0].endswith("/reviews") and "--method" in rest:
+        return _review_post(state, rest, body)
+    if command == "api" and rest[0].endswith("/reviews"):
+        return json.dumps(state["reviews"])
+    if command == "api" and "/pulls/" in rest[0] and rest[0].endswith("/comments"):
+        return json.dumps(_review_comments(state, int(rest[0].split("/")[-2])))
+    if command == "api" and rest[0].startswith(f"repos/{REPO}/issues/") and rest[0].endswith("/comments"):
+        number = rest[0].split("/")[-2]
+        return json.dumps(
+            [{**entry, "user": entry.get("author", {})} for entry in state["comments"].get(number, [])]
+        )
     if command == "api" and rest[0].endswith("/comments"):
         return json.dumps(state["reviews"])
     sys.stderr.write(f"fake gh: unsupported command {arguments}\n")
     return None
+
+
+def _review_post(state: dict, rest: list[str], body: str) -> str:
+    """One `pulls/<n>/reviews` POST: the review and its inline comments are kept for the next lookup."""
+    number = int(rest[0].split("/")[-2])
+    document = json.loads(body) if body.strip() else {}
+    review_id = state.get("next_review", 1000)
+    state["next_review"] = review_id + 1
+    url = f"https://github.com/{REPO}/pull/{number}#pullrequestreview-{review_id}"
+    state["reviews"].append(
+        {
+            "id": review_id,
+            "html_url": url,
+            "body": document.get("body", ""),
+            "commit_id": document.get("commit_id"),
+            "event": document.get("event"),
+            "user": {"login": "celestia-factory[bot]"},
+            "comments": document.get("comments", []),
+        }
+    )
+    return json.dumps({"id": review_id, "html_url": url})
+
+
+def _review_comments(state: dict, review_id: int) -> list[dict]:
+    """One review's inline comments, as `pulls/<n>/reviews/<id>/comments` answers them."""
+    return [
+        {"path": comment.get("path"), "line": comment.get("line"), "body": comment.get("body", "")}
+        for review in state["reviews"]
+        if int(review["id"]) == review_id
+        for comment in review.get("comments", [])
+    ]
 
 
 if __name__ == "__main__":

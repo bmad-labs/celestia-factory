@@ -1,0 +1,7 @@
+A1g socket_exit: 1
+A2g deployed_exit: 1
+A3g session registered: 1
+A4 answer invalid CF101: 1
+A5 message: 1
+A6 github writes 0: 1
+A7 file exists False: 1
