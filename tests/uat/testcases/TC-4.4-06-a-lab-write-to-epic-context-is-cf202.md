@@ -4,7 +4,9 @@ Proves Story 4.4 acceptance criterion 5 (`epics.md:1306`, AD-9): the Protected F
 Dev Agent's `Write` on `.ai-aftifacts/implementation-artifacts/epic-4-context.md` with `CF202` and records
 one `guard.alert` with rule `protected-path`, while the write to the Story's own spec is allowed.
 
-**Status**: NOT RUN — material corrected after run 2026-11-04-03; rerun pending
+**Status**: PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-13/`), 9/9 checks. That run added the
+`factory` session line the Given now carries, and nothing else in the case changed after it. No Claude Code
+turn, no GitHub, no keychain.
 
 **Host / environment**: the VM `factory-lab`, the shared harness `$PROJECT_ROOT/tests/uat/harness/story-3-7/`,
 a scratch home `/tmp/cfuat-37/home` served by the real `runner_app.py`, and a tmux pane registered as
