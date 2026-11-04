@@ -1,0 +1,4 @@
+{"check_runs": [
+  {"name": "factory-quality", "status": "completed", "conclusion": "failure"},
+  {"name": "factory-quality/tests", "status": "completed", "conclusion": "success"}
+]}

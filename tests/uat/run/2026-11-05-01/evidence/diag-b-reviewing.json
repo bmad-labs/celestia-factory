@@ -1,0 +1,1 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a5c3-239b-77e3-aa05-756df1f1235c", "from": "validating", "to": "reviewing", "review_packet": "## CI at 3f9a1c2\nfactory-quality: success\nfactory-quality/tests: success\n\n## Holdout Scenarios at 3f9a1c2\nHS-07: pass"}}

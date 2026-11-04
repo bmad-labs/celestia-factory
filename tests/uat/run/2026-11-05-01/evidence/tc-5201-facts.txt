@@ -1,0 +1,10 @@
+answer ok CF000 validating reviewing
+records 4
+last review-lead validating reviewing 3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345 42
+packet:
+## CI at 3f9a1c2
+factory-quality: success
+factory-quality/tests: success
+
+## Holdout Scenarios at 3f9a1c2
+HS-07: pass

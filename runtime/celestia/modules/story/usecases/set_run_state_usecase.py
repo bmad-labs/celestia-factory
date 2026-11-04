@@ -10,6 +10,7 @@ from celestia.modules.story.models.presenters.run_state_presenter import RunStat
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import ControlState
@@ -23,6 +24,8 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.can_claim import can_claim
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.review_packet import review_packet, review_refusal
+from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -31,6 +34,7 @@ logger = logging.getLogger(__name__)
 RUN_STATE = "run-state"
 RUN_STATES = "runs/*/state.jsonl"
 STATE_CHANGED = "run.state-changed"
+HOLDOUTS = "holdouts"
 CONTROL = "control.json"
 BUDGET = "budget.json"
 CLAIM = RunState.CLAIMED
@@ -56,8 +60,11 @@ class SetRunStateUseCase:
 
     A `claimed` move runs every `can_claim` check before anything is written, and records the
     `origin/staging` commit the Story worktree will start from; after the record it sends the Story's
-    dispatch. The plan and that commit come from the gate clone, which the board sync and the merge path
-    move, so a Story merged less than one loop ago can answer `CF411` until the next sync runs.
+    dispatch. A `reviewing` move reads the SHA's check runs and the Story's Holdout Scenarios once, and
+    refuses `CF304` unless CI is green and the App Validator took that same SHA (`review_packet`); its
+    answer carries the packet, because the Review Lead holds no GitHub token (AD-14). The plan and that
+    commit come from the gate clone, which the board sync and the merge path move, so a Story merged less
+    than one loop ago can answer `CF411` until the next sync runs.
     """
 
     def __init__(
@@ -68,6 +75,7 @@ class SetRunStateUseCase:
         records: RecordRepository,
         snapshots: SnapshotRepository,
         bus: CommandBus,
+        github: GitHubApi,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._git = git
@@ -76,6 +84,7 @@ class SetRunStateUseCase:
         self._records = records
         self._snapshots = snapshots
         self._bus = bus
+        self._github = github
         self._now = now
 
     def execute(self, request: SetRunStateRequest) -> RunStatePresenter:
@@ -85,7 +94,7 @@ class SetRunStateUseCase:
         if earlier is not None:
             return self._answer_again(earlier, request)
         before = Run.from_records(self._records.records(path))
-        after = self._moved(before, request)
+        after, packet = self._moved(before, request)
         record = self._records.append(
             path,
             Record.create(
@@ -100,7 +109,7 @@ class SetRunStateUseCase:
             self._dispatch(request)
         elif request.to is PARKED and after.lab_id is not None:
             self._park(request.story_id, after.lab_id)
-        return RunStatePresenter(record.id, record.fields.get("from"), str(record.fields["to"]))
+        return RunStatePresenter(record.id, record.fields.get("from"), str(record.fields["to"]), packet)
 
     def _dispatch(self, request: SetRunStateRequest) -> None:
         """Send the Story's dispatch after its claim record; a refusal is the loop's to retry (D2).
@@ -126,12 +135,14 @@ class SetRunStateUseCase:
             logger.warning("%s: the park after the record was refused: %s", story_id, error)
 
     def _check_inputs(self, request: SetRunStateRequest) -> None:
-        """A claim names the Lab that holds the Story; every other move may leave it out."""
+        """A claim names the Lab that holds the Story; a review names the SHA it is about."""
         if request.to is CLAIM and request.lab_id is None:
             raise FactoryError(ErrorCode.INPUT_INVALID, "lab_id: a claim names the Lab that holds the Story")
+        if request.to is REVIEWING and request.sha is None:
+            raise FactoryError(ErrorCode.INPUT_INVALID, "sha: a `reviewing` move names the SHA under review")
 
-    def _moved(self, before: Run, request: SetRunStateRequest) -> Run:
-        """This Story's run after the move, or the code the canon table or a claim check refuses."""
+    def _moved(self, before: Run, request: SetRunStateRequest) -> tuple[Run, str | None]:
+        """This Story's run after the move and the review packet, or the code a check refuses."""
         self._check_lab(before, request)
         story = self._plan_check(request)
         try:
@@ -140,13 +151,10 @@ class SetRunStateUseCase:
             raise FactoryError(CODES[refused.code]) from None
         if story is not None:
             self._check_claim(story, request)
-        elif request.to is REVIEWING:
-            raise FactoryError(
-                ErrorCode.COMMAND_NOT_BUILT,
-                "`to: reviewing` is not built yet; its `CF304` guard needs CI and the App Validator "
-                "at that SHA, which Epic 5 adds",
-            )
-        return after
+            return after, None
+        if request.to is REVIEWING:
+            return after, self._review(before, request)
+        return after, None
 
     def _plan_check(self, request: SetRunStateRequest) -> Story | None:
         """The plan read one move needs: the Story for a claim, and none for a clearing move.
@@ -188,6 +196,24 @@ class SetRunStateUseCase:
         )
         if refusal is not None:
             raise FactoryError(CODES[refusal.code], refusal.detail)
+
+    def _review(self, before: Run, request: SetRunStateRequest) -> str:
+        """The review packet, after `CF304` proves CI and the App Validator passed at this SHA.
+
+        The checks and the Story's Holdout results are read once, together, because the gate decides on
+        both and the packet reports both. `before.validated_sha` is the SHA the last `validating` move
+        itself recorded: a claim SHA that no Validator named is not a validation, and a move of another
+        commit is not a review of this PR.
+        """
+        checks, holdouts = self._review_inputs(str(request.sha), request.story_id)
+        refusal = review_refusal(checks, holdouts, str(request.sha), before.validated_sha)
+        if refusal is not None:
+            raise FactoryError(ErrorCode.REVIEW_NOT_READY, refusal)
+        return review_packet(str(request.sha), checks, holdouts)
+
+    def _review_inputs(self, sha: str, story_id: str) -> tuple[tuple[CheckRun, ...], list[Record]]:
+        """The two reads the gate and the packet share: the SHA's checks and the Story's results."""
+        return self._github.check_runs(sha), self._records.records(record_source(HOLDOUTS, story_id=story_id))
 
     def _unit(self, unit_id: str) -> WorkUnit:
         return next(unit for unit in self._plan.work_units() if unit.id == unit_id)
@@ -291,4 +317,25 @@ class SetRunStateUseCase:
                 ErrorCode.REQUEST_ID_REUSED,
                 f"request_id: {request.request_id} was used with other input; use a new request id",
             )
-        return RunStatePresenter(earlier.id, earlier.fields.get("from"), str(earlier.fields["to"]))
+        return RunStatePresenter(
+            earlier.id,
+            earlier.fields.get("from"),
+            str(earlier.fields["to"]),
+            self._answer_packet(earlier, request),
+        )
+
+    def _answer_packet(self, earlier: Record, request: SetRunStateRequest) -> str | None:
+        """The packet a repeated `reviewing` call answers with, from a fresh read of the same SHA.
+
+        A cut call retried must still reach the reviewer with the CI and Scenario lines, and the move is
+        already a fact, so a read that fails answers no packet instead of an error for a move that
+        happened.
+        """
+        if earlier.fields.get("to") != str(REVIEWING) or request.sha is None:
+            return None
+        try:
+            checks, holdouts = self._review_inputs(str(request.sha), request.story_id)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the packet of a repeated review was not read: %s", request.story_id, error)
+            return None
+        return review_packet(str(request.sha), checks, holdouts)

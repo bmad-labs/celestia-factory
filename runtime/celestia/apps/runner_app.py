@@ -627,6 +627,7 @@ def build_runner(
             records,
             snapshots,
             bus,
+            github,
         ),
         RecordHoldoutResultUseCase(records),
         ListWorktreesUseCase(snapshots),
