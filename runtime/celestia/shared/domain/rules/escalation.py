@@ -70,7 +70,11 @@ def deadline_after(now: datetime, hours: int | None) -> datetime:
 
 
 def escalations_from(records: Sequence[Record]) -> tuple[Escalation, ...]:
-    """Every Escalation the log holds, oldest first; other kinds are ignored."""
+    """Every Escalation the log holds, oldest first; other kinds and unreadable lines are ignored.
+
+    A line that does not carry the fields an Escalation needs is skipped, not raised: one damaged record
+    must not stop the caller that reads the whole log.
+    """
     answers: dict[str, Record] = {}
     defaults: dict[str, Record] = {}
     closed: dict[str, Record] = {}
@@ -84,11 +88,17 @@ def escalations_from(records: Sequence[Record]) -> tuple[Escalation, ...]:
             defaults[escalation_id] = record
         elif record.kind == CLOSED:
             closed[escalation_id] = record
-    return tuple(
-        Escalation.of(record, answers.get(record.id), defaults.get(record.id), closed.get(record.id))
-        for record in records
-        if record.kind == OPENED
-    )
+    found: list[Escalation] = []
+    for record in records:
+        if record.kind != OPENED:
+            continue
+        try:
+            found.append(
+                Escalation.of(record, answers.get(record.id), defaults.get(record.id), closed.get(record.id))
+            )
+        except KeyError, TypeError, ValueError:
+            continue
+    return tuple(found)
 
 
 def deadline_text(moment: datetime) -> str:

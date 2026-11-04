@@ -1,0 +1,16 @@
+{
+  "updated_at": "2026-11-04T17:26:39Z",
+  "worktrees": [
+    {
+      "path": "/tmp/cfuat-37/home/work/lab-1/story-5-5",
+      "kind": "story",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "5-5",
+      "branch": "story/5-5-rescue",
+      "head": "9c511b5919318db2440d55b993fb01d45c863f75",
+      "dirty": false,
+      "parked": true
+    }
+  ]
+}

@@ -38,6 +38,7 @@ def _prose(text: str) -> str:
         "`--story-id <story_id>`",
         "with its number, `path`, `line` and `comment_id`",
         "`to: claimed` `--lab-id <lab_id>`",
+        "`--pr <pr>`",
         "That move spends one Review Cycle",
         "Never make it twice for one verdict",
         "`request_id` `delivery-manager:comment:<pr>:<comment_id>:<exchange>`",
@@ -92,3 +93,14 @@ def test_should_place_the_settle_section_between_the_loop_and_the_park_sections(
 
     # Assert
     assert order == sorted(order)
+
+
+def test_should_point_the_settle_section_at_the_rescue_when_a_claim_names_review_cycle():
+    # Arrange
+    prose = _prose(section(SECTION, DM_SKILL))
+
+    # Act
+    answer = ("`review_cycle`" in prose, "`## Rescue a reviewed PR`" in prose)
+
+    # Assert
+    assert answer == (True, True)

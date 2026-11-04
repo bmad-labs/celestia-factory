@@ -138,7 +138,7 @@ def test_should_read_the_last_state_the_lab_and_both_counters_when_the_log_is_re
     records = [
         _state_record(
             "r1",
-            {"from": None, "to": "claimed", "lab_id": LAB, "lab_loop": 0, "review_cycle": 0},
+            {"from": None, "to": "claimed", "lab_id": LAB, "lab_loop": 0, "review_cycle": 0, "pr": 42},
         ),
         _state_record("r2", {"from": "claimed", "to": "building"}),
         _state_record("r3", {"from": "building", "to": "claimed", "lab_loop": 1}),
@@ -150,6 +150,7 @@ def test_should_read_the_last_state_the_lab_and_both_counters_when_the_log_is_re
     # Assert
     assert (run.story_id, run.state, run.lab_id) == (STORY, RunState.CLAIMED, LAB)
     assert run.cycles() == (1, 0)
+    assert run.pr == 42
 
 
 def test_should_read_the_claim_sha_when_the_log_records_one():

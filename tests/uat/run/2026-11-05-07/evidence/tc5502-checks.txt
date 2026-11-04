@@ -1,0 +1,24 @@
+PASS tc5502-01 expected=3 actual=3 rc=0
+CMD tc5502-01: grep -c 'socket_exit=0\|deployed_exit=0\|cursor_exit=0' "$RUN_DIR/evidence/tc-5502-harness.txt"
+PASS tc5502-02 expected=reviewing 5 actual=reviewing 5 rc=0
+CMD tc5502-02: python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1])][-1]; print(r["to"], r["review_cycle"])' "$FACTORY/runs/5-5/state.jsonl"
+PASS tc5502-03 expected=1 actual=1 rc=0
+CMD tc5502-03: grep -c '"status": "ok"' "$RUN_DIR/evidence/tc-5502-open.json"
+PASS tc5502-04 expected=1 actual=1 rc=0
+CMD tc5502-04: grep -c '^exit=0$' "$RUN_DIR/evidence/tc-5502-open.json"
+FAIL tc5502-05 expected=1 actual=0 rc=1
+CMD tc5502-05: grep -c '^labels: .factory:escalation.$' "$RUN_DIR/evidence/tc-5502-facts.txt"
+PASS tc5502-06 expected=1 actual=1 rc=0
+CMD tc5502-06: grep -c '^assignee: octocat$' "$RUN_DIR/evidence/tc-5502-facts.txt"
+PASS tc5502-07 expected=1 actual=1 rc=0
+CMD tc5502-07: grep -c '^repo: acme/uat37$' "$RUN_DIR/evidence/tc-5502-facts.txt"
+PASS tc5502-08 expected=1 actual=1 rc=0
+CMD tc5502-08: grep -c '^body-code-quoted: True$' "$RUN_DIR/evidence/tc-5502-facts.txt"
+PASS tc5502-09 expected=1 actual=1 rc=0
+CMD tc5502-09: grep -c '^record: escalation.opened delivery-manager rescue$' "$RUN_DIR/evidence/tc-5502-facts.txt"
+PASS tc5502-10 expected=1 actual=1 rc=0
+CMD tc5502-10: grep -c '^link: 5-5 55$' "$RUN_DIR/evidence/tc-5502-facts.txt"
+PASS tc5502-11 expected=1 actual=1 rc=0
+CMD tc5502-11: grep -c '^options: 2 ' "$RUN_DIR/evidence/tc-5502-facts.txt"
+PASS tc5502-12 expected=1 actual=1 rc=0
+CMD tc5502-12: grep -c '^default: Story 5-5 waits; other Stories go on False$' "$RUN_DIR/evidence/tc-5502-facts.txt"

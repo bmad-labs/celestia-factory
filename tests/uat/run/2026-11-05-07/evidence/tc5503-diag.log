@@ -1,0 +1,15 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3511
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=f2c91b12e15843b4549e53bfb768551e6209a31f
+seeded 4 moves at review_cycle 5, head f2c91b12e15843b4549e53bfb768551e6209a31f
+registered delivery-manager delivery-manager Nahida 3451
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a1a798-07f8-7588-96aa-8ea4e916d637", "issue": 60, "url": "https://github.com/acme/uat37/issues/60", "deadline": "2026-11-05T17:25:20Z"}}
+"escalation_kind":"rescue"
+tmux_stopped=0
+home_removed=0
