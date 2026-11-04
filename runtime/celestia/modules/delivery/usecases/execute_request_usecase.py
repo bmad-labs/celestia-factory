@@ -8,6 +8,7 @@ from typing import Any
 
 from celestia.modules.delivery.models.presenters.request_presenter import ACCEPTED, RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
+from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
@@ -78,6 +79,7 @@ LABS_LOG = "labs.jsonl"
 RUN_STATES = "runs/*/state.jsonl"
 LAB_FOLDER = "labs"
 VALIDATOR_WORKTREE = "validator"
+HEAD = "HEAD"
 LAB_NAME_KEYS = ("lab", "dev", "validator")
 VALIDATOR_AGENT = "validator"
 REFUSED_LAUNCH_SUFFIX = ":launch-refused"
@@ -136,6 +138,7 @@ class ExecuteRequestUseCase:
         home: FactoryHome,
         plan: PlanRepository,
         health: HealthProblemRepository,
+        worktrees: RefreshWorktreesUseCase,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._github = github
@@ -154,6 +157,7 @@ class ExecuteRequestUseCase:
         self._home = home
         self._plan = plan
         self._health = health
+        self._worktrees = worktrees
         self._now = now
 
     def execute(self, request: ExecuteRequestRequest) -> RequestPresenter:
@@ -549,19 +553,45 @@ class ExecuteRequestUseCase:
         An existing worktree stays as it is, so a retried create keeps the Validator's work; a folder with
         no `.git` is a crash's leftover, and git refuses to add a worktree over it. The work clone is
         fetched first: only `control.start` fetches it, so its `origin/staging` is stale by the time a Lab
-        opens, and AD-8 means the commit the gate holds.
+        opens, and AD-8 means the commit the gate holds. Either way the entry is recorded, so a replay
+        records the same one and a shared Agent can read what the Validator tests.
         """
         worktree = self._home.work / lab_id / VALIDATOR_WORKTREE
-        if (worktree / ".git").exists():
-            return worktree
-        self._git.fetch(self._home.work, self._app_token.current())
-        self._git.worktree_prune(self._home.work)
-        if worktree.is_file() or worktree.is_symlink():
-            worktree.unlink()
-        elif worktree.exists():
-            shutil.rmtree(worktree)
-        self._git.worktree_add_detached(self._home.work, worktree, REMOTE_STAGING_BRANCH)
+        if not (worktree / ".git").exists():
+            self._git.fetch(self._home.work, self._app_token.current())
+            self._git.worktree_prune(self._home.work)
+            if worktree.is_file() or worktree.is_symlink():
+                worktree.unlink()
+            elif worktree.exists():
+                shutil.rmtree(worktree)
+            self._git.worktree_add_detached(self._home.work, worktree, REMOTE_STAGING_BRANCH)
+        self._record_validator(lab_id, worktree)
         return worktree
+
+    def _record_validator(self, lab_id: str, worktree: Path) -> None:
+        """The App Validator's worktree in `worktrees.json` (AD-8); its HEAD is detached, so no branch.
+
+        The record is best effort: a git read or a write that fails must not fail the Lab create, because
+        the worktree itself is already in place and a create replay records it again.
+        """
+        try:
+            self._worktrees.record(
+                {
+                    "path": str(worktree),
+                    "kind": VALIDATOR_WORKTREE,
+                    "owner": f"{lab_id}-{VALIDATOR_AGENT}",
+                    "lab_id": lab_id,
+                    "branch": self._git.current_branch(worktree) or REMOTE_STAGING_BRANCH,
+                    "head": self._git.ref_sha(worktree, HEAD),
+                    "dirty": bool(self._git.status(worktree)),
+                }
+            )
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the validator worktree was not recorded (%r); the Lab create continues",
+                worktree,
+                error,
+            )
 
     def _run_states(self) -> list[list[Record]]:
         """Every Story's live run state, which `CF405` reads to see what a Lab still holds."""

@@ -32,6 +32,7 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 |  | `branch` | string | Yes |  |
 |  | `head` | string (sha) | Yes | Full git commit SHA |
 |  | `dirty` | boolean | Yes |  |
+|  | `parked` | boolean | No | A parked Story keeps its worktree (AD-20) |
 
 ## Errors
 
@@ -40,6 +41,7 @@ In the order the handler checks them.
 | Status | Code | Name | When |
 | --- | --- | --- | --- |
 | refused | CF207 | `SESSION_NOT_FACTORY` | The caller is not inside a session the runner started |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Lab Agents cannot list other Labs |
 | failed | CF611 | `COMMAND_NOT_BUILT` | This command is not built yet |
 
@@ -78,6 +80,46 @@ JSON
         "branch": "story/1-2-login-lockout",
         "head": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
         "dirty": false
+      }
+    ]
+  }
+}
+```
+
+### Lab 2 with a parked Story
+
+**Command**
+
+```sh
+celestia worktree list <<'JSON'
+{"lab_id": "lab-2"}
+JSON
+```
+
+**On the socket**
+
+```json
+{"jsonrpc": "2.0", "id": 7, "method": "agent.worktree.list", "params": {"lab_id": "lab-2"}}
+```
+
+**Result** (stdout, and the JSON-RPC `result`)
+
+```json
+{
+  "status": "ok",
+  "code": "CF000",
+  "message": "Done",
+  "data": {
+    "worktrees": [
+      {
+        "path": "/Users/tannt/.celestia/tannt-shop/work/lab-2/story-2-1",
+        "owner": "lab-2-dev",
+        "lab_id": "lab-2",
+        "story_id": "2-1",
+        "branch": "story/2-1-cart-totals",
+        "head": "7c1d3e5f9a0b1c2d3e4f5061728394a5b6c7d8e9",
+        "dirty": true,
+        "parked": true
       }
     ]
   }

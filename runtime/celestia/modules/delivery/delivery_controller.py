@@ -4,6 +4,7 @@ from celestia.modules.delivery.models.requests.execute_request_request import Ex
 from celestia.modules.delivery.usecases.execute_request_usecase import BOARD_STATUS, ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
+from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -11,17 +12,19 @@ from celestia.utils.response import Response
 
 
 class DeliveryController:
-    """JSON-RPC `agent.request`, `agent.board.status` and `hook.stop` (AD-16, D15); timer `loop`."""
+    """JSON-RPC `agent.request`, `agent.board.status` and `hook.stop` (AD-16, D15); timers `loop`."""
 
     def __init__(
         self,
         execute_request: ExecuteRequestUseCase,
         reconcile_runs: ReconcileRunsUseCase,
         read_build_result: ReadBuildResultUseCase,
+        refresh_worktrees: RefreshWorktreesUseCase,
     ) -> None:
         self._execute_request = execute_request
         self._reconcile_runs = reconcile_runs
         self._read_build_result = read_build_result
+        self._refresh_worktrees = refresh_worktrees
 
     def agent_request(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._execute_request.execute(ExecuteRequestRequest.from_params(params, caller))
@@ -44,6 +47,10 @@ class DeliveryController:
     def build_result(self) -> None:
         """Read the build result of every `building` Story whose Dev Agent session is gone."""
         self._read_build_result.execute_loop()
+
+    def worktrees(self) -> None:
+        """Refresh `worktrees.json` from git; it runs first, and also while the Factory is paused."""
+        self._refresh_worktrees.execute()
 
     def loop(self) -> None:
         """Re-dispatch a `claimed` or `building` Story whose Dev Agent session is gone."""

@@ -1,0 +1,12 @@
+T1 count:
+       7
+T2 dev:
+dev own=True nothing-else=True another=True cf201=True shared=False
+T3 validator:
+validator own=True nothing-else=True another=True cf201=True shared=False
+T4 lab-only names:
+factory-dev
+factory-validator
+       2
+T5 shared count:
+5

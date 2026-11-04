@@ -57,6 +57,7 @@ from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeRead
 from celestia.modules.delivery.usecases.park_story_usecase import ParkStoryUseCase
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
+from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.github_writes import github_writes_module
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
 from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
@@ -128,6 +129,7 @@ from celestia.modules.sessions.usecases.restart_on_signal_usecase import Restart
 from celestia.modules.sessions.usecases.stop_session_usecase import StopSessionUseCase
 from celestia.modules.story import story_module
 from celestia.modules.story.story_controller import StoryController
+from celestia.modules.story.usecases.list_worktrees_usecase import ListWorktreesUseCase
 from celestia.modules.story.usecases.record_holdout_result_usecase import RecordHoldoutResultUseCase
 from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
 from celestia.modules.talk import talk_module
@@ -563,6 +565,8 @@ def build_runner(
     # The plan and `origin/staging` come from the gate's merge tree, the tree the board sync resets, so a
     # Story merged less than one loop ago can answer `CF411` until that sync runs.
     merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
+    # The one writer of `worktrees.json` on the loop, and the Lab create's writer for the Validator entry.
+    refresh_worktrees = RefreshWorktreesUseCase(outside.git, snapshots, records)
     delivery = DeliveryController(
         ExecuteRequestUseCase(
             github,
@@ -581,6 +585,7 @@ def build_runner(
             home,
             merge_plan,
             health,
+            refresh_worktrees,
         ),
         ReconcileRunsUseCase(
             records, sessions.registry, outside.git, sessions.locks, outside.process, snapshots, bus, home
@@ -594,6 +599,7 @@ def build_runner(
             bus,
             home,
         ),
+        refresh_worktrees,
     )
     for timer, named in delivery_module.timer_entries(delivery).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -607,6 +613,7 @@ def build_runner(
             bus,
         ),
         RecordHoldoutResultUseCase(records),
+        ListWorktreesUseCase(snapshots),
     )
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)
     knowledge = KnowledgeController(

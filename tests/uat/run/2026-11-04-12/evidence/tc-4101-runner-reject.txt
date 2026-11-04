@@ -1,0 +1,1 @@
+26:2026-11-04 03:51:46,531 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/worktrees.json (kept as .factory/archive/rejected/20261104T035146530936Z/.factory/worktrees.json)
