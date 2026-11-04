@@ -231,7 +231,14 @@ def test_should_write_a_lesson_whose_merged_pull_request_passed_every_check_when
     github = FakeGitHub(
         pulls={
             42: PullRequestState(
-                42, PR_URL, "abc123", "story/1-2-login", "staging", "MERGED", "2026-11-02T08:00:00Z"
+                42,
+                PR_URL,
+                "abc123",
+                "story/1-2-login",
+                "staging",
+                "MERGED",
+                "2026-11-02T08:00:00Z",
+                "1-2: add login (#42)",
             )
         },
         checks={"abc123": (CheckRun("factory-quality", "completed", "success"),)},
@@ -251,7 +258,14 @@ def test_should_refuse_a_lesson_whose_pull_request_failed_a_check_when_it_names_
     github = FakeGitHub(
         pulls={
             42: PullRequestState(
-                42, PR_URL, "abc123", "story/1-2-login", "staging", "MERGED", "2026-11-02T08:00:00Z"
+                42,
+                PR_URL,
+                "abc123",
+                "story/1-2-login",
+                "staging",
+                "MERGED",
+                "2026-11-02T08:00:00Z",
+                "1-2: add login (#42)",
             )
         },
         checks={"abc123": (CheckRun("factory-quality", "completed", "failure"),)},

@@ -1,0 +1,4 @@
+merges 1 checks 1
+argv ['merge', '51', '--squash', '--match-head-commit', '05536091a6df6716bb81baf73fac507e332c6522', '--subject', '5-7: Gold PRs merge to staging (#51)', '--repo', 'acme/uat37']
+check factory/graded 05536091a6df6716bb81baf73fac507e332c6522 merge:51:05536091a6df6716bb81baf73fac507e332c6522 gold
+state [('reviewing', 'grading'), ('grading', 'merging'), ('merging', 'merged')]

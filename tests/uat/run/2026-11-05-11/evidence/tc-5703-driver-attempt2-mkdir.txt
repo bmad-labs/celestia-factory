@@ -1,0 +1,26 @@
+== GIVEN-THEN-1 (grading with one cycle)
+grading 1
+== END GIVEN
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a888-eee7-72f5-80f2-f697d2ad79d8", "state": "accepted", "code": "CF402"}}
+{"id":"01a1a888-eefa-7193-90a4-7c82bf3eef5e","time":"2026-11-04T21:48:28.775Z","agent":"runner","kind":"run.state-changed","request_id":"runner:merge-state:51:cd34fd25e863","story_id":"5-7","from":"grading","to":"merging","lab_loop":0,"review_cycle":1,"sha":"cd34fd25e863033c5d5e339463f17d6739f1ce56","pr":51,"lab_id":"lab-1"}
+== WHEN-THEN-1 (accepted + CF402)
+accepted CF402
+== WHEN-THEN-2 (run stops at merging)
+merging
+== WHEN-THEN-3 (no merge, no check run)
+0 0
+== END WHEN1
+{"status": "refused", "code": "CF411", "message": "5-7 is not a Story in .ai-aftifacts/implementation-artifacts/factory-plan.yaml; add it to the plan, or use an id the plan has"}
+{"id":"01a1a888-eefa-7193-90a4-7c82bf3eef5e","time":"2026-11-04T21:48:28.775Z","agent":"runner","kind":"run.state-changed","request_id":"runner:merge-state:51:cd34fd25e863","story_id":"5-7","from":"grading","to":"merging","lab_loop":0,"review_cycle":1,"sha":"cd34fd25e863033c5d5e339463f17d6739f1ce56","pr":51,"lab_id":"lab-1"}
+== WHEN2-THEN-1 (claim ok merging->claimed)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"]["from"], d["data"]["to"])
+                                                                        ~^^^^^^^^
+KeyError: 'data'
+== WHEN2-THEN-2 (cycle still 1)
+1
+== END WHEN2
+tmux_stopped=0
+home_removed=0
+== CLEANED

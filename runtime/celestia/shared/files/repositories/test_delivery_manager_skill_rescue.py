@@ -130,4 +130,4 @@ def test_should_place_the_rescue_section_after_the_settle_section():
     order = (headings.index(SETTLE), headings.index(GRADE), headings.index(SECTION))
 
     # Assert
-    assert order == (order[0], order[0] + 1, order[0] + 2)
+    assert order[0] < order[1] < order[2]

@@ -102,6 +102,10 @@ class GitCliApi:
     def worktree_prune(self, path: Path) -> None:
         self._local(path, ["worktree", "prune"])
 
+    def worktree_remove(self, path: Path) -> None:
+        """Drop a Story worktree and its admin entry; git refuses when the tree is not clean (AD-8)."""
+        self._local(path, ["worktree", "remove", str(path)])
+
     def worktree_move(self, path: Path, worktree: Path, target: Path) -> None:
         self._local(path, ["worktree", "move", str(worktree), str(target)])
 
@@ -157,12 +161,37 @@ class GitCliApi:
             changes.append(FileChange(path, tracked=tracked, deleted="D" in code))
         return changes
 
+    def worktree_ignored(self, worktree: Path) -> tuple[str, ...]:
+        """Only the ignored entries, so a worktree holding one is never taken for clean."""
+        output = self._local(
+            worktree,
+            [
+                "status",
+                "--porcelain=v1",
+                "-z",
+                "--ignored=matching",
+                "--untracked-files=all",
+                "--no-renames",
+            ],
+            strip=False,
+        )
+        return tuple(entry[3:] for entry in output.split("\0") if entry.startswith("!!"))
+
     def restore(self, worktree: Path, path: str) -> None:
         self._local(worktree, ["checkout", "HEAD", "--", path])
 
-    def commit_all(self, worktree: Path, message: str, author: AppIdentity) -> str:
+    def commit_all(
+        self,
+        worktree: Path,
+        message: str,
+        author: AppIdentity,
+        trailers: tuple[tuple[str, str], ...] | None = None,
+    ) -> str:
         self._local(worktree, ["add", "--all"])
-        self._local(worktree, ["commit", "--quiet", "-m", message], config=_author(author))
+        arguments = ["commit", "--quiet", "-m", message]
+        for key, value in trailers or ():
+            arguments += ["--trailer", f"{key}={value}"]
+        self._local(worktree, arguments, config=_author(author))
         return self._local(worktree, ["rev-parse", "HEAD"])
 
     def push(self, worktree: Path, branch: str, token: str) -> None:
@@ -207,8 +236,11 @@ class GitCliApi:
                 index += 1
         return tuple(dict.fromkeys(changed))
 
-    def diff(self, path: Path, base: str, head: str) -> str:
-        return self._local(path, ["diff", "-U0", base, head], strip=False)
+    def diff(self, path: Path, base: str, head: str, paths: tuple[str, ...] = ()) -> str:
+        arguments = ["diff", "-U0", base, head]
+        if paths:
+            arguments += ["--", *paths]
+        return self._local(path, arguments, strip=False)
 
     def file_at(self, path: Path, ref: str, file: str) -> str | None:
         completed = self._call(path, ["show", f"{ref}:{file}"])

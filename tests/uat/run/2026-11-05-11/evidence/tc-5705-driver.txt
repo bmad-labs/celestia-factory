@@ -1,0 +1,30 @@
+== GIVEN-THEN-1 (worktree clean; empty means clean)
+== GIVEN-THEN-2 (worktrees.json names it; 0 = pass)
+0
+== END GIVEN1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a88f-937c-70ad-a12f-19e34e49debb", "state": "accepted", "outcome": "PR 51 squash-merged to staging at a0e7e12a4e09"}}
+worktree_present=1
+== WHEN-THEN-1 (merge done; 0 = pass)
+0
+== WHEN-THEN-2 (clean worktree gone; 0 = pass)
+0
+== END WHEN1
+== GIVEN2-THEN-1 (worktree dirty; 0 = pass)
+0
+== END GIVEN2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a890-913d-7164-b974-fdfe5d4ba415", "state": "accepted", "outcome": "PR 51 squash-merged to staging at 512415d1471a"}}
+worktree_present=0
+== WHEN2-THEN-1 (merge done; 0 = pass)
+0
+== WHEN2-THEN-2 (dirty worktree stays; 0 = pass)
+0
+== WHEN2-THEN-3 (dirty true)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print([w["dirty"] for w in d["worktrees"] if w["path"].endswith("story-5-7")])
+                                 ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-05-11/evidence/tc-5705-worktrees.json'
+== END WHEN2
+tmux_stopped=0
+home_removed=0
+== CLEANED

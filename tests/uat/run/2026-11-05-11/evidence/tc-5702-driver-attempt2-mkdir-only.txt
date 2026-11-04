@@ -1,0 +1,22 @@
+== GIVEN-THEN-1 (diff PR_SHA..staging names the two non-product paths)
+.ai-aftifacts/implementation-artifacts/spec-5-7-merge-proof.md
+.ai-aftifacts/implementation-artifacts/sprint-status.yaml
+docs/wiki/Home.md
+src/merge_proof.py
+== END GIVEN
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a885-02bc-773e-97c7-8116786fe0ce", "state": "accepted", "code": "CF402"}}
+merges 0
+codes ['CF402']
+messages ['`staging` moved since the grade 159e8c0, with more than `done` status lines; the Lab rebases and the PR is validated, reviewed and graded again']
+== WHEN-THEN-1 (status + outcome)
+ok None
+== WHEN-THEN-2 (no CF402; 0 = pass)
+1
+== WHEN-THEN-3 (one merge; 0 = pass)
+1
+== WHEN-THEN-4 (last two states)
+('grading', 'merging')
+== END WHEN
+tmux_stopped=0
+home_removed=0
+== CLEANED

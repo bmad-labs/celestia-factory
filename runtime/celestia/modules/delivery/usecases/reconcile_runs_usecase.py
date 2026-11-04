@@ -1,14 +1,18 @@
 import logging
 
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.models.responses.reconcile_response import ReconcileResponse
+from celestia.modules.delivery.usecases.execute_request_usecase import BUILT_ACTIONS, ExecuteRequestUseCase
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
+from celestia.shared.domain.constants.requests import DONE, REFUSED, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.control import CONTROL, ControlState
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
@@ -16,6 +20,7 @@ from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepo
 from celestia.shared.domain.rules.build_result import has_result
 from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.shared.domain.rules.story_worktree import story_worktree
+from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.factory_error import FactoryError
 
@@ -26,6 +31,8 @@ DEV_AGENT = "dev"
 HEAD = "HEAD"
 # A claim starts the dispatch; the Dev Agent's boot moves the run to `building`. Both need a live session.
 DISPATCHED_STATES = (RunState.CLAIMED, RunState.BUILDING)
+# The fields `ExecuteRequestRequest` takes back from a `request.submitted` record, in its own order.
+REQUEST_FIELDS = ("action", "story_id", "pr", "sha", "lab_id", "work_unit", "names", "board_status")
 
 
 class ReconcileRunsUseCase:
@@ -61,6 +68,7 @@ class ReconcileRunsUseCase:
         snapshots: SnapshotRepository,
         bus: CommandBus,
         home: FactoryHome,
+        execute_request: ExecuteRequestUseCase,
     ) -> None:
         self._records = records
         self._registry = registry
@@ -70,6 +78,7 @@ class ReconcileRunsUseCase:
         self._snapshots = snapshots
         self._bus = bus
         self._home = home
+        self._execute_request = execute_request
 
     def execute(self) -> ReconcileResponse:
         if not self._may_dispatch():
@@ -102,7 +111,27 @@ class ReconcileRunsUseCase:
                 # The handler logs its refusal and answers None, or a `done` spec answers False.
                 continue
             dispatched.append(run.story_id)
+        self._replay()
         return ReconcileResponse(tuple(dispatched))
+
+    def _replay(self) -> None:
+        """Re-run every `request.submitted` no outcome names, so a crash loses no privileged action.
+
+        The request keeps its own id, so the second `request.submitted` is the first record and the action
+        finds the work it already did: a merge after the push finds its head, a merge after the merge finds
+        `mergedAt`. One refused action never stops the pass.
+        """
+        records = self._records.records(REQUESTS_LOG)
+        answered = {record.fields.get("request_ref") for record in records if record.kind in (DONE, REFUSED)}
+        for record in records:
+            if record.kind != SUBMITTED or record.id in answered:
+                continue
+            if record.fields.get("action") not in BUILT_ACTIONS:
+                continue
+            try:
+                self._execute_request.execute(_request_from(record))
+            except (FactoryError, OSError) as error:
+                logger.warning("request %s was replayed and refused: %s", record.id, error)
 
     def _head(self, run: Run) -> str | None:
         """The worktree HEAD a result must name, or None when this run has no build to read yet.
@@ -134,3 +163,11 @@ class ReconcileRunsUseCase:
         except (FactoryError, OSError) as error:
             logger.warning("the registry did not read, no Story is dispatched again: %s", error)
             return None
+
+
+def _request_from(record) -> ExecuteRequestRequest:
+    """The request one `request.submitted` record holds, as the Delivery Manager asked it."""
+    fields = record.fields
+    params = {"request_id": record.request_id}
+    params.update({name: fields[name] for name in REQUEST_FIELDS if name in fields})
+    return ExecuteRequestRequest.from_params(params, Caller(str(record.agent), Role.DELIVERY_MANAGER))

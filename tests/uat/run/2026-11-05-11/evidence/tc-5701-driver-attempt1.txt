@@ -1,0 +1,31 @@
+seeded 3dcd906db8fae873a9e190e8bd00c6137bfce9a7
+== GIVEN-THEN-1 (run log ends at grading)
+grading
+== GIVEN-THEN-2 (worktree clean; empty output means clean)
+== END GIVEN
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a880-d9a6-71b0-9fee-a945bccf3cfe", "state": "accepted", "outcome": "PR 51 squash-merged to staging at 3dcd906db8fa"}}
+merges 1 checks 1
+argv ['merge', '51', '--squash', '--match-head-commit', 'bab5fdd78af77dafdc99c0f2d818398d93e3af8b', '--subject', '5-7: Gold PRs merge to staging (#51)', '--repo', 'acme/uat37']
+check factory/graded bab5fdd78af77dafdc99c0f2d818398d93e3af8b merge:51:bab5fdd78af77dafdc99c0f2d818398d93e3af8b gold
+state [('reviewing', 'grading'), ('grading', 'merging'), ('merging', 'merged')]
+== WHEN-THEN-1 (status + outcome)
+ok PR 51 squash-merged to staging at 3dcd906db8fa
+== WHEN-THEN-2 (squash, match-head-commit, subject)
+True True 5-7: Gold PRs merge to staging (#51)
+== WHEN-THEN-3 (factory/graded on new head; 0 = pass)
+0
+== WHEN-THEN-4 (status-only diff)
+-status: 'in-review'
++status: 'done'
+-  5-7-merge-proof: in-review
++  5-7-merge-proof: done
+== WHEN-THEN-5 (run state chain; 0 = pass)
+0
+== WHEN-THEN-6 (worktree gone; 0 = pass)
+0
+== WHEN-THEN-7 (inbox request-outcome)
+{"status": "invalid", "code": "CF101", "message": "unrecognized arguments: --n 5"}
+== END WHEN
+tmux_stopped=0
+home_removed=0
+== CLEANED

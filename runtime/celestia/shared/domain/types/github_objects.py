@@ -26,7 +26,8 @@ class PullRequest:
 class PullRequestState:
     """One PR as `gh pr view` reads it: its head SHA and branch, its base, its state, and when it merged.
 
-    The merge path picks its branch by the head name (AD-16 Plan branch); the merged time is FR-22 evidence.
+    The merge path picks its branch by the head name (AD-16 Plan branch); the merged time is FR-22
+    evidence; the title becomes the squash subject (`<Story id>: <PR title> (#<n>)`).
     """
 
     number: int
@@ -36,6 +37,7 @@ class PullRequestState:
     base_branch: str
     state: str
     merged_at: str | None
+    title: str
 
 
 @dataclass(frozen=True)
