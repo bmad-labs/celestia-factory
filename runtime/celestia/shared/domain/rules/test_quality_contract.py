@@ -558,3 +558,36 @@ def test_should_post_on_the_head_sha_with_a_completed_status_when_a_body_is_writ
         "conclusion": "failure",
         "output": {"title": "not set", "summary": "not set"},
     }
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "test_payments.py",
+        "payments_test.py",
+        "payments_test.go",
+        "payments.test.ts",
+        "payments.spec.jsx",
+    ],
+)
+def test_should_answer_true_when_the_name_is_a_test_file(name):
+    # Arrange
+    candidate = name
+
+    # Act
+    target = quality_contract.is_test_file(candidate)
+
+    # Assert
+    assert target is True
+
+
+@pytest.mark.parametrize("name", ["payments.py", "testimony.py", "contest.go", "payments.ts"])
+def test_should_answer_false_when_the_name_is_not_a_test_file(name):
+    # Arrange
+    candidate = name
+
+    # Act
+    target = quality_contract.is_test_file(candidate)
+
+    # Assert
+    assert target is False

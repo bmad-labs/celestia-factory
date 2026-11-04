@@ -592,3 +592,25 @@ def test_should_keep_the_history_and_uncommitted_files_when_a_detached_worktree_
     assert str(trash) not in run_git("worktree", "list", "--porcelain", cwd=gate)
     target.worktree_add_detached(gate, gate / "again", "origin/main")
     assert (gate / "again" / "README.md").read_text() == "product\n"
+
+
+def test_should_answer_the_source_and_destination_when_a_commit_renames_a_file(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    scratch = tmp_path / "rename-scratch"
+    push_change(origin, "main", "src/payments.py", "PAY = True\n", tmp_path / "seed-main")
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    run_git("checkout", "--quiet", "-b", "story/5-6-rename", "origin/main", cwd=scratch)
+    run_git("mv", "src/payments.py", "src/refund.py", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "rename payments", cwd=scratch)
+    run_git("push", "--quiet", "origin", "story/5-6-rename", cwd=scratch)
+    head = run_git("rev-parse", "HEAD", cwd=scratch).strip()
+    target.fetch(gate, TOKEN)
+
+    # Act
+    paths = target.changed_paths(gate, "origin/main", head)
+
+    # Assert
+    assert paths == ("src/payments.py", "src/refund.py")

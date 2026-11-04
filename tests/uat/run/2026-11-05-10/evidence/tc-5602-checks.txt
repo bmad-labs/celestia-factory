@@ -1,0 +1,20 @@
+=== PRECONDITIONS ===
+pre_nohome=0
+=== GIVEN ===
+seeded e4a96813bed08fe68951045fa139e826e007ac46
+6:always_review = ["src/auth/**"]
+=== CHECK 02a: config guards src/auth/** ===
+1
+=== CHECK 02b: deployed ===
+1
+=== WHEN ===
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a820-9594-72e2-a30f-6be3d8a879b0", "state": "accepted", "outcome": "PR 51 graded silver at e4a96813bed0"}}
+=== CHECK 02c: grade silver + flag ===
+silver []
+[{'flag': 'always-review', 'path': 'src/auth/login.py'}]
+=== CHECK 02d: state move ===
+reviewing grading
+=== CLEANUP ===
+tmux_stopped=0
+home_removed=0
+post_nohome=0

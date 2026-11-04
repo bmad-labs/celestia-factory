@@ -1,14 +1,16 @@
 import logging
 import shutil
+import tomllib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from celestia.modules.delivery.models.presenters.request_presenter import ACCEPTED, RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
+from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
@@ -26,11 +28,21 @@ from celestia.shared.domain.constants.branches import (
     REMOTE_STAGING_BRANCH,
     STAGING_BRANCH,
 )
-from celestia.shared.domain.constants.requests import DONE, MERGE, REFUSED, REQUESTS_LOG, SUBMITTED
+from celestia.shared.domain.constants.requests import (
+    DONE,
+    GRADE,
+    MERGE,
+    REFUSED,
+    REQUESTS_LOG,
+    SUBMITTED,
+)
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.run import Run, RunMoveRefused
 from celestia.shared.domain.entities.shutdown import ShutdownMode
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
@@ -59,6 +71,20 @@ from celestia.shared.domain.rules.lab_slot import (
 )
 from celestia.shared.domain.rules.live_session import is_live
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX, plan_pr_only
+from celestia.shared.domain.rules.pr_grade import SILVER, Grade, pr_grade
+from celestia.shared.domain.rules.protected_path import story_pr_offenders
+from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contract_of, is_test_file
+from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.review_packet import COMPLETED
+from celestia.shared.domain.rules.review_verdict import APPROVE, verdict_path
+from celestia.shared.domain.rules.risk_flags import (
+    MANIFEST_NAMES,
+    always_review_flags,
+    dependency_flags,
+    finding_flags,
+    quality_flags,
+    risk_flags,
+)
 from celestia.shared.domain.rules.staging_move import staging_move_harmless
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequestState
@@ -84,7 +110,14 @@ LAB_NAME_KEYS = ("lab", "dev", "validator")
 VALIDATOR_AGENT = "validator"
 REFUSED_LAUNCH_SUFFIX = ":launch-refused"
 BOARD_STATUS = "board-status"
-BUILT_ACTIONS = (MERGE, LAB_CREATE, LAB_DESTROY, BOARD_STATUS)
+BUILT_ACTIONS = (MERGE, GRADE, LAB_CREATE, LAB_DESTROY, BOARD_STATUS)
+RUN_STATE = "run-state"
+HOLDOUTS = "holdouts"
+GRADES = "grades"
+GRADE_PR = "grade.pr"
+STATE_CHANGED = "run.state-changed"
+GRADE_SHORT_SHA = 12
+MOVE_CODES = {"CF302": ErrorCode.STATE_MOVE_INVALID, "CF303": ErrorCode.NOT_OWNER}
 
 logger = logging.getLogger(__name__)
 
@@ -195,6 +228,8 @@ class ExecuteRequestUseCase:
                 return self._destroy_lab(request, submitted, now, closed)
             if request.action == BOARD_STATUS:
                 return self._board_status(request, submitted, now)
+            if request.action == GRADE:
+                return self._grade(request, submitted, now)
             return self._merge(request, submitted, now)
         except OSError as error:
             raise FactoryError(ErrorCode.UNKNOWN, f"{request.action}: {error}") from error
@@ -265,6 +300,260 @@ class ExecuteRequestUseCase:
         if outcome.kind == DONE:
             return RequestPresenter(request_id, ACCEPTED, outcome=str(outcome.fields["outcome"]))
         return RequestPresenter(request_id, ACCEPTED, code=str(outcome.fields["code"]))
+
+    def _grade(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
+        """AD-16, FR-33: one PR Grade from results keyed by `sha`, then the move to `grading`.
+
+        An existing `grade.pr` for this PR and SHA is the answer: the grade is a fact at a SHA, so a retry
+        never reads a moved `staging` and never writes a second record. Every read is a record, a check run
+        or a file at the one SHA, so no product code runs. The verdict and the checks must be settled
+        (`CF304`); a closed or merged PR, a moved head, or a run that is not `reviewing` is refused before
+        either write. A Silver grade opens one `silver-review` Escalation before the grade record, so the
+        User hears about every flag.
+        """
+        story_id, pr, sha = request.story_id, request.pr, request.sha
+        if story_id is None or pr is None or sha is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                "story_id, pr, sha: a grade names the Story, the PR and the SHA it grades",
+            )
+        existing = self._existing_grade(story_id, pr, sha)
+        if existing is not None:
+            self._converge(story_id, pr, sha, now)
+            return self._done(
+                request,
+                submitted,
+                now,
+                f"PR {pr} graded {existing.fields['grade']} at {sha[:GRADE_SHORT_SHA]}",
+                f"grade:{pr}:{sha}",
+            )
+        state = self._github.read_pr(pr)
+        self._check_open(pr, state)
+        if state.head_sha != sha:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"sha: PR {pr} is at {state.head_sha[:GRADE_SHORT_SHA]}, not at the graded "
+                f"{sha[:GRADE_SHORT_SHA]}",
+            )
+        document = self._verdict(pr, sha)
+        run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
+        moved = self._grading(run)
+        checks = self._settled_checks(sha, pr)
+        base = self._grade_base(sha)
+        changed = self._git.changed_paths(self._gate, base, sha)
+        settings = self._config.load().factory
+        grade = pr_grade(
+            checks,
+            self._records.records(record_source(HOLDOUTS, story_id=story_id)),
+            sha,
+            str(document["verdict"]),
+            risk_flags(
+                always_review_flags(changed, settings.always_review),
+                dependency_flags(self._manifests(changed, base, sha)),
+                finding_flags(document.get("findings") or (), changed),
+                self._quality_flags(changed, base, sha),
+            ),
+            story_pr_offenders(
+                changed,
+                story_id,
+                state.head_branch,
+                settings.user_priorities_path,
+                settings.factory_wiki_path,
+            ),
+            changed,
+        )
+        if grade.grade == SILVER:
+            self._escalate_silver(request, grade)
+        fields = {
+            "story_id": story_id,
+            "pr": pr,
+            "sha": sha,
+            "grade": grade.grade,
+            "failed_checks": list(grade.failed_checks),
+            "risk_flags": [{"flag": flag.flag, "path": flag.path} for flag in grade.risk_flags],
+        }
+        self._records.append(
+            record_source(GRADES, story_id=story_id),
+            Record.create(
+                RUNNER,
+                GRADE_PR,
+                f"runner:grade:{pr}:{sha[:GRADE_SHORT_SHA]}",
+                fields,
+                now,
+            ),
+        )
+        self._records.append(
+            record_source(RUN_STATE, story_id=story_id),
+            Record.create(
+                RUNNER,
+                STATE_CHANGED,
+                f"runner:grade-state:{pr}:{sha[:GRADE_SHORT_SHA]}",
+                _state_fields(story_id, run, moved, sha, pr),
+                now,
+            ),
+        )
+        return self._done(
+            request,
+            submitted,
+            now,
+            f"PR {pr} graded {grade.grade} at {sha[:GRADE_SHORT_SHA]}",
+            f"grade:{pr}:{sha}",
+        )
+
+    def _existing_grade(self, story_id: str, pr: int, sha: str) -> Record | None:
+        """The `grade.pr` this PR and SHA already has; the same SHA always answers the same record."""
+        for record in self._records.records(record_source(GRADES, story_id=story_id)):
+            if record.kind == GRADE_PR and record.fields.get("pr") == pr and record.fields.get("sha") == sha:
+                return record
+        return None
+
+    def _converge(self, story_id: str, pr: int, sha: str, now: datetime) -> None:
+        """Write the state move a crash may have left out after the grade, under the same key."""
+        run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
+        if run.state is not RunState.REVIEWING:
+            return
+        moved = run.move(RunState.GRADING, RUNNER)
+        self._records.append(
+            record_source(RUN_STATE, story_id=story_id),
+            Record.create(
+                RUNNER,
+                STATE_CHANGED,
+                f"runner:grade-state:{pr}:{sha[:GRADE_SHORT_SHA]}",
+                _state_fields(story_id, run, moved, sha, pr),
+                now,
+            ),
+        )
+
+    def _check_open(self, pr: int, state: PullRequestState) -> None:
+        """Only an open PR grades: a merged or closed one has no head to grade."""
+        if state.merged_at is not None or state.state.upper() != "OPEN":
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {pr} is {state.state.lower()}; only an open PR grades",
+            )
+
+    def _settled_checks(self, sha: str, pr: int) -> tuple:
+        """The SHA's checks, or `CF304` while any has not finished: a CI race is not a Bronze grade."""
+        checks = self._github.check_runs(sha)
+        unsettled = sorted(run.name for run in checks if run.status != COMPLETED)
+        if unsettled:
+            raise FactoryError(
+                ErrorCode.REVIEW_NOT_READY,
+                f"{', '.join(unsettled)} is not complete at `{sha[:GRADE_SHORT_SHA]}`; grade PR {pr} "
+                "again when CI settles",
+            )
+        return checks
+
+    def _escalate_silver(self, request: ExecuteRequestRequest, grade: Grade) -> None:
+        """One `silver-review` Escalation that names every flag and its path, so the User decides."""
+        flags = "; ".join(f"{flag.flag} at {flag.path}" for flag in grade.risk_flags)
+        self._bus.execute(
+            OpenEscalationCommand(
+                agent_id=RUNNER,
+                role=Role.DELIVERY_MANAGER,
+                request_id=f"runner:grade-escalation:{request.pr}:{request.sha[:GRADE_SHORT_SHA]}",
+                escalation_kind=EscalationKind.SILVER_REVIEW,
+                question=f"Approve merging PR {request.pr}? It is Silver.",
+                context=(
+                    f"PR {request.pr} at `{request.sha[:GRADE_SHORT_SHA]}` is Silver. "
+                    f"Every risk flag: {flags}."
+                ),
+                options=("Approve the merge", "Send it back to the Lab"),
+                recommendation="Read every flag; approve only when its risk is acceptable.",
+                default="The PR waits; no merge runs.",
+                default_safe=True,
+                story_id=request.story_id,
+                pr=request.pr,
+                sha=request.sha,
+            )
+        )
+
+    def _verdict(self, pr: int, sha: str) -> Mapping[str, object]:
+        """The verdict file at `sha`, or `CF304` when it is absent or does not approve."""
+        path = verdict_path(pr, sha)
+        document = self._snapshots.read(path)
+        if not isinstance(document, Mapping):
+            raise FactoryError(
+                ErrorCode.REVIEW_NOT_READY,
+                f"no verdict at `{path}`; the Review Lead must approve `{sha[:GRADE_SHORT_SHA]}` before "
+                "it grades",
+            )
+        if document.get("verdict") != APPROVE:
+            raise FactoryError(
+                ErrorCode.REVIEW_NOT_READY,
+                f"the verdict at `{path}` is `{document.get('verdict')}`, not `approve`; the Review Lead "
+                f"must approve `{sha[:GRADE_SHORT_SHA]}` before it grades",
+            )
+        return document
+
+    def _grading(self, run: Run) -> Run:
+        """The move the canon table allows only the runner to make, before any write (`CF302`)."""
+        try:
+            return run.move(RunState.GRADING, RUNNER)
+        except RunMoveRefused as refused:
+            raise FactoryError(MOVE_CODES[refused.code]) from None
+
+    def _grade_base(self, sha: str) -> str:
+        """The PR's merge base on `staging`: one base for the diff, the two contracts and the tests."""
+        self._git.fetch(self._gate, self._app_token.current())
+        base = self._git.merge_base(self._gate, REMOTE_STAGING_BRANCH, sha)
+        if base is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"sha: PR head {sha[:GRADE_SHORT_SHA]} shares no history with `{STAGING_BRANCH}`; "
+                f"rebase it on `{STAGING_BRANCH}` and grade again",
+            )
+        return base
+
+    def _manifests(self, changed: tuple[str, ...], base: str, sha: str) -> dict[str, tuple[str, str]]:
+        """Each changed manifest and its two texts, which `dependency_flags` compares by name."""
+        manifests = {}
+        for path in changed:
+            if PurePosixPath(path).name not in MANIFEST_NAMES:
+                continue
+            manifests[path] = (
+                self._git.file_at(self._gate, base, path) or "",
+                self._git.file_at(self._gate, sha, path) or "",
+            )
+        return manifests
+
+    def _quality_flags(self, changed: tuple[str, ...], base: str, sha: str) -> tuple:
+        """The contract and test weakenings between the base and the head.
+
+        A contract missing or unparsable on either side answers no flag: CI's gate check already fails that
+        SHA, so the grade is Bronze on the check and names no weakening it cannot prove.
+        """
+        contract_base = self._contract(base)
+        contract_head = self._contract(sha)
+        if contract_base is None or contract_head is None:
+            return ()
+        return quality_flags(
+            contract_base,
+            contract_head,
+            self._test_texts(changed, base),
+            self._test_texts(changed, sha),
+        )
+
+    def _contract(self, ref: str):
+        """One parsed `quality.toml`, or None when the file is absent or not valid TOML."""
+        text = self._git.file_at(self._gate, ref, CONTRACT_PATH)
+        if text is None:
+            return None
+        try:
+            return contract_of(tomllib.loads(text))
+        except tomllib.TOMLDecodeError:
+            return None
+
+    def _test_texts(self, changed: tuple[str, ...], ref: str) -> dict[str, str]:
+        """Every changed test file's text at `ref`, keyed by its path."""
+        texts = {}
+        for path in changed:
+            if not is_test_file(PurePosixPath(path).name):
+                continue
+            text = self._git.file_at(self._gate, ref, path)
+            if text is not None:
+                texts[path] = text
+        return texts
 
     def _merge(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
         """AD-16's Plan branch, steps 1 to 8, in the order the spine states them."""
@@ -760,6 +1049,22 @@ class ExecuteRequestUseCase:
             self._bus.execute(WakeAgentCommand(agent_id, OUTCOME))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
             logger.warning("%s: the request-outcome wake failed: %r", agent_id, error)
+
+
+def _state_fields(story_id: str, run: Run, moved: Run, sha: str, pr: int) -> dict[str, object]:
+    """The `run.state-changed` fields of a grade: the move, the graded SHA, the PR and both counters."""
+    fields: dict[str, object] = {
+        "story_id": story_id,
+        "from": str(run.state),
+        "to": str(moved.state),
+        "lab_loop": moved.lab_loop,
+        "review_cycle": moved.review_cycle,
+        "sha": sha,
+        "pr": pr,
+    }
+    if moved.lab_id is not None:
+        fields["lab_id"] = moved.lab_id
+    return fields
 
 
 def _cached_board(document: Any, story_id: str, owner: str, project_number: int) -> CachedBoard | None:

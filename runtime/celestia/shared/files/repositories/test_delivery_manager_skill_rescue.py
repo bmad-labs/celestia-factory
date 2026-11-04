@@ -15,6 +15,7 @@ from celestia.shared.files.repositories.po_skill_section import section
 DM_SKILL = Path(__file__).resolve().parents[5] / "skills" / "factory-delivery-manager" / "SKILL.md"
 SECTION = "## Rescue a reviewed PR"
 SETTLE = "## Settle review comments"
+GRADE = "## Grade the PR"
 
 
 def _prose(text: str) -> str:
@@ -126,7 +127,7 @@ def test_should_place_the_rescue_section_after_the_settle_section():
     headings = [line for line in DM_SKILL.read_text(encoding="utf-8").splitlines() if line.startswith("## ")]
 
     # Act
-    order = (headings.index(SECTION), headings.index(SETTLE))
+    order = (headings.index(SETTLE), headings.index(GRADE), headings.index(SECTION))
 
     # Assert
-    assert order == (order[1] + 1, order[1])
+    assert order == (order[0], order[0] + 1, order[0] + 2)

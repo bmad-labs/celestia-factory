@@ -191,7 +191,21 @@ class GitCliApi:
         return found if completed.returncode == 0 and found else None
 
     def changed_paths(self, path: Path, base: str, head: str) -> tuple[str, ...]:
-        return tuple(self._local(path, ["diff", "--name-only", f"{base}...{head}"]).splitlines())
+        """Every path the diff touches, rename sources included, so a moved file is still a change."""
+        raw = self._local(path, ["diff", "--name-status", "-M", "-z", f"{base}...{head}"], strip=False)
+        fields = [field for field in raw.split("\0") if field]
+        changed: list[str] = []
+        index = 0
+        while index < len(fields):
+            status = fields[index]
+            index += 1
+            if status[:1] in ("R", "C"):
+                changed.extend((fields[index], fields[index + 1]))
+                index += 2
+            else:
+                changed.append(fields[index])
+                index += 1
+        return tuple(dict.fromkeys(changed))
 
     def diff(self, path: Path, base: str, head: str) -> str:
         return self._local(path, ["diff", "-U0", base, head], strip=False)

@@ -122,7 +122,48 @@ def may_write(
     of the Story its worktree folder names, and no folder means none.
     """
     relative = _relative(worktree, path)
-    if relative is None or _matches(relative, GUARD_FILES):
+    if relative is None:
+        return False
+    return _allowed(
+        relative,
+        story_id_of(worktree.resolve(strict=False)),
+        role,
+        priorities,
+        wiki,
+        branch,
+    )
+
+
+def story_pr_offenders(
+    paths: tuple[str, ...] | list[str],
+    story_id: str,
+    branch: str,
+    priorities: str,
+    wiki: str,
+) -> tuple[str, ...]:
+    """Every path a Story PR changes that the Dev Agent's AD-23 row refuses, in the order given.
+
+    The grade reads this over the PR's changed paths, so a Protected path outside the row makes it Bronze
+    before the merge path ever runs. A path outside the repository, or an empty one, is refused too.
+    """
+    offenders = []
+    for path in paths:
+        relative = _relative_text(path)
+        if relative is None or not _allowed(relative, story_id, Role.DEV, priorities, wiki, branch):
+            offenders.append(path)
+    return tuple(offenders)
+
+
+def _allowed(
+    relative: PurePosixPath,
+    story_id: str,
+    role: Role,
+    priorities: str,
+    wiki: str,
+    branch: str,
+) -> bool:
+    """One relative path against the guard, the configured paths and the Role's AD-23 row."""
+    if _matches(relative, GUARD_FILES):
         return False
     if _matches(relative, _path_globs(priorities)) or _matches(relative, _path_globs(wiki)):
         return False
@@ -134,9 +175,7 @@ def may_write(
         # A Lab run writes no Ticket Tree file but its own Story spec (AD-9, R56); the runner's merge
         # check still refuses a second spec for the same Story (AD-6).
         if role in LAB_ROLES and _matches(relative, TICKET_TREE):
-            # An aliased worktree path (`work/current -> lab-1/story-4-4`) names no `story-<id>`
-            # folder as written, so the id comes from the folder it resolves to.
-            return _own_spec(relative, story_id_of(worktree.resolve(strict=False)))
+            return _own_spec(relative, story_id)
         return True
     return _matches(relative, _row(role, branch))
 
@@ -177,6 +216,14 @@ def _relative(worktree: Path, path: Path) -> PurePosixPath | None:
     written = _below(worktree, path)
     resolved = _below(worktree.resolve(strict=False), (worktree / path).resolve(strict=False))
     return resolved if written is not None and resolved is not None else None
+
+
+def _relative_text(path: str) -> PurePosixPath | None:
+    """A repository-relative path as the globs compare it; None when it escapes the repository."""
+    candidate = PurePosixPath(posixpath.normpath(path))
+    if candidate.is_absolute() or ".." in candidate.parts or candidate.as_posix() == ".":
+        return None
+    return PurePosixPath(candidate.as_posix().casefold())
 
 
 def _below(worktree: Path, path: Path) -> PurePosixPath | None:

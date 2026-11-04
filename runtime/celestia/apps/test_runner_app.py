@@ -21,6 +21,7 @@ from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMM
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
+from celestia.modules.help.commands import COMMAND_HANDLERS as HELP_COMMAND_HANDLERS
 from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
@@ -261,6 +262,7 @@ def test_should_register_a_handler_for_every_module_handler_when_the_runner_is_b
         *TALK_COMMAND_HANDLERS,
         *SESSIONS_COMMAND_HANDLERS,
         *CONTROL_COMMAND_HANDLERS,
+        *HELP_COMMAND_HANDLERS,
     ]
 
     # Act
@@ -1467,11 +1469,8 @@ def test_should_refuse_cf611_when_a_bound_dm_asks_for_an_action_no_story_built(t
     )
     target = build_runner(home, REPO, tmp_path / "no-config", _outside())
     params = {
-        "request_id": "delivery-manager:request:grade:51:b7e2",
-        "action": "grade",
-        "story_id": "3-5",
-        "pr": 51,
-        "sha": SHA,
+        "request_id": "delivery-manager:request:sync-staging:51:b7e2",
+        "action": "sync-staging",
     }
 
     # Act
@@ -1479,7 +1478,7 @@ def test_should_refuse_cf611_when_a_bound_dm_asks_for_an_action_no_story_built(t
 
     # Assert
     assert (result["status"], result["code"]) == ("failed", "CF611")
-    assert "`request grade`" in result["message"]
+    assert "`request sync-staging`" in result["message"]
 
 
 def test_should_serve_agent_holdout_result_and_write_one_record_when_a_validator_records_it(
