@@ -1,0 +1,1 @@
+{"argv": ["--session-id", "e94a8064-7b66-4fef-9cac-9d79e0c953bd", "--name", "Nahida", "--settings", "/tmp/cfuat-37/home/settings/po.json", "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "acceptEdits", "--model", "copilot-opus-5.5", "--effort", "high", "--autocompact", "1000000", "Load the factory-po skill and follow its boot read order."]}

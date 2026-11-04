@@ -41,6 +41,21 @@ The holdouts are plain files, so the git history still shows them. Reading them 
 `git show`, `git log -p`, `git cat-file` or `git grep <rev>`, is forbidden. Build to the Story's acceptance
 criteria, never to a hidden check.
 
+## Lab work you can read
+
+A Lab worktree is where one Lab builds one Story. Run `celestia worktree list` to see them all, or with
+`--lab-id` to see one Lab. Each entry names the Lab, the Story, the owner, the branch, the `head` commit,
+`dirty` for uncommitted work, and `parked` when the Story waits for the User.
+
+Read the worktrees under `~/.celestia/<repo>/work/lab-*/`, including the work a Dev Agent has not committed
+yet. Read them to decide and to help, because a stale view makes a wrong call. Never write there: the Lab
+Agent owns its worktree, and a change you want belongs in a Plan PR or a Blueprint Change PR. The settings
+rule `Read(//<home>/.celestia/<repo>/work/lab-*/**)` grants the read, and no launch adds `--add-dir`, so a
+write through a file tool is refused. A write through `Bash` is not blocked until the AD-15 sandbox, and
+this rule forbids it too: do not run one.
+
+The holdout rules above still apply inside every Lab worktree.
+
 ## Labs
 
 One Lab is one work unit's team. Open a Lab before you claim its first Story:

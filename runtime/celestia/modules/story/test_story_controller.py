@@ -2,6 +2,7 @@ import pytest
 
 from celestia.modules.story.models.presenters.holdout_result_presenter import HoldoutResultPresenter
 from celestia.modules.story.models.presenters.run_state_presenter import RunStatePresenter
+from celestia.modules.story.models.presenters.worktree_list_presenter import WorktreeListPresenter
 from celestia.modules.story.models.requests.holdout_result_request import HoldoutResultRequest
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.modules.story.story_controller import StoryController
@@ -54,8 +55,24 @@ class StubRecordHoldoutResult:
         return HoldoutResultPresenter(HOLDOUT)
 
 
-def _target(set_run_state=None, holdout=None) -> StoryController:
-    return StoryController(set_run_state or StubSetRunState(), holdout or StubRecordHoldoutResult())
+class StubListWorktrees:
+    """The list use case as the controller sees it: the lab it was asked for, and the entries it answers."""
+
+    def __init__(self, worktrees: list | None = None) -> None:
+        self.worktrees = worktrees if worktrees is not None else []
+        self.labs: list[str | None] = []
+
+    def execute(self, lab_id=None) -> WorktreeListPresenter:
+        self.labs.append(lab_id)
+        return WorktreeListPresenter(self.worktrees)
+
+
+def _target(set_run_state=None, holdout=None, list_worktrees=None) -> StoryController:
+    return StoryController(
+        set_run_state or StubSetRunState(),
+        holdout or StubRecordHoldoutResult(),
+        list_worktrees or StubListWorktrees(),
+    )
 
 
 def test_should_answer_the_record_and_both_states_when_the_move_runs():
@@ -175,3 +192,45 @@ def test_should_refuse_cf207_when_a_holdout_result_comes_from_no_session():
     with pytest.raises(FactoryError) as refused:
         act()
     assert refused.value.error_code is ErrorCode.SESSION_NOT_FACTORY
+
+
+WORKTREE = {
+    "path": "/home/.celestia/shop/work/lab-1/story-4-7",
+    "owner": "lab-1-dev",
+    "lab_id": "lab-1",
+    "story_id": "4-7",
+    "branch": "story/4-7-login-lockout",
+    "head": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+    "dirty": False,
+}
+
+
+def test_should_answer_the_worktrees_when_the_shared_agent_lists_them():
+    # Arrange
+    use_case = StubListWorktrees([WORKTREE])
+    target = _target(list_worktrees=use_case)
+
+    # Act
+    response = target.worktree_list(DM, {"lab_id": "lab-1"})
+
+    # Assert
+    assert response.to_dict() == {
+        "status": "ok",
+        "code": "CF000",
+        "message": "Done",
+        "data": {"worktrees": [WORKTREE]},
+    }
+    assert use_case.labs == ["lab-1"]
+
+
+def test_should_read_every_lab_when_the_call_names_none():
+    # Arrange
+    use_case = StubListWorktrees()
+    target = _target(list_worktrees=use_case)
+
+    # Act
+    response = target.worktree_list(DM, {})
+
+    # Assert
+    assert response.data == {"worktrees": []}
+    assert use_case.labs == [None]

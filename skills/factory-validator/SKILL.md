@@ -39,6 +39,13 @@ Channel, a Wiki, a Diary or a PR.
 The holdouts are plain files, so the git history still shows them. Reading them there on purpose, with
 `git show`, `git log -p`, `git cat-file` or `git grep <rev>`, is forbidden: read the Scenario file you run.
 
+## Your Lab only
+
+Your worktree is the one the runner gave you, under `~/.celestia/<repo>/work/lab-<n>/`. Read your own Lab's
+worktree and nothing else. Another `work/lab-*/` folder belongs to another Lab: its work is not yours to
+read, copy or change (AD-8). `celestia worktree list` is a shared-Agent command, so the runner refuses it
+with `CF201`.
+
 ## Validate a Story
 
 An `in-review` `run.build-result` item means the Story is ready to check. Do these steps in this order.

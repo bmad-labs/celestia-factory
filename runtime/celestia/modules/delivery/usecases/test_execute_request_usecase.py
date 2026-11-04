@@ -1,4 +1,5 @@
 import json
+import logging
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -135,6 +136,27 @@ class FakeSnapshots:
 
 
 @dataclass
+class FakeWorktrees:
+    """The `worktrees.json` writer as the request use case sees it: one entry per path.
+
+    `error` makes the next `record` raise it, so a test can make the write fail.
+    """
+
+    entries: dict = field(default_factory=dict)
+    calls: int = 0
+    error: Exception | None = None
+
+    def record(self, entry):
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        self.entries[entry["path"]] = dict(entry)
+
+    def execute(self):
+        raise AssertionError("a request never runs the loop's refresh")
+
+
+@dataclass
 class World:
     origin: Path
     gate: Path
@@ -153,6 +175,7 @@ class World:
     process: FakeProcess | None = None
     git: GitSpy | None = None
     health: FakeHealth | None = None
+    worktrees: FakeWorktrees | None = None
 
 
 @dataclass
@@ -251,6 +274,7 @@ def _world(
     git.clone_local(origin, home.work, "https://github.com/acme/shop")
     run_git("remote", "set-url", "origin", str(origin), cwd=home.work)
     health = FakeHealth()
+    worktrees = FakeWorktrees()
     target = ExecuteRequestUseCase(
         github,
         git,
@@ -268,6 +292,7 @@ def _world(
         home,
         plan or FakePlan(),
         health,
+        worktrees,
         lambda: NOW,
     )
     return World(
@@ -288,6 +313,7 @@ def _world(
         process,
         git,
         health,
+        worktrees,
     )
 
 
@@ -845,6 +871,61 @@ def test_should_open_the_lab_with_its_record_folder_worktree_channel_and_session
         worktree,
         "Ganyu",
     )
+
+
+def test_should_record_the_validator_worktree_when_the_lab_is_created(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    staging = run_git("rev-parse", "staging", cwd=world.origin).strip()
+
+    # Act
+    world.target.execute(_lab_request())
+
+    # Assert
+    worktree = world.home.work / "lab-1" / "validator"
+    assert world.worktrees.entries == {
+        str(worktree): {
+            "path": str(worktree),
+            "kind": "validator",
+            "owner": "lab-1-validator",
+            "lab_id": "lab-1",
+            "branch": "origin/staging",
+            "head": staging,
+            "dirty": False,
+        }
+    }
+    assert world.worktrees.calls == 1
+
+
+def test_should_accept_the_lab_create_and_log_a_warning_when_the_worktree_record_fails(tmp_path, caplog):
+    # Arrange
+    world = _world(tmp_path)
+    world.worktrees.error = OSError("the disk is full")
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+    [created] = _lab_records(world, "lab.created")
+    assert created.fields["lab_id"] == "lab-1"
+    assert world.worktrees.entries == {}
+    assert "the validator worktree was not recorded" in caplog.text
+
+
+def test_should_keep_one_validator_entry_when_the_lab_create_replays(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    worktree = world.home.work / "lab-1" / "validator"
+    world.target.execute(_lab_request())
+
+    # Act
+    world.target.execute(_lab_request(request_id="delivery-manager:request:lab-create:epic-3:again"))
+
+    # Assert
+    assert [entry["path"] for entry in world.worktrees.entries.values()] == [str(worktree)]
 
 
 def test_should_refuse_cf406_and_create_nothing_when_the_live_labs_reach_max_labs(tmp_path):

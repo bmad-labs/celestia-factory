@@ -1,0 +1,10 @@
+T1 head:
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-04-12/evidence/tc-4101-worktrees.json'
+T2 dirty:
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-04-12/evidence/tc-4101-worktrees.json'
+T3 new updated_at:
+0
+T4a archive diff:
+0
+T4b quiet equal:
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-04-12/evidence/tc-4101-worktrees.json'

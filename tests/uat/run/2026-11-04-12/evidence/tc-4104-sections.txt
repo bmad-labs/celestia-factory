@@ -1,0 +1,7 @@
+dev own=True nothing-else=True another=True cf201=True shared=False
+validator own=True nothing-else=True another=True cf201=True shared=False
+po section=True never-write=True lab-glob=True
+architect section=True never-write=True lab-glob=True
+delivery-manager section=True never-write=True lab-glob=True
+review-lead section=True never-write=True lab-glob=True
+operations-director section=True never-write=True lab-glob=True
