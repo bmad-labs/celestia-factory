@@ -1,0 +1,38 @@
+PASS tc5501-01 expected=1 actual=1 rc=0
+CMD tc5501-01: grep -c 'socket_exit=0' "$RUN_DIR/evidence/tc-5501-harness.txt"
+PASS tc5501-02 expected=1 actual=1 rc=0
+CMD tc5501-02: grep -c 'deployed_exit=0' "$RUN_DIR/evidence/tc-5501-harness.txt"
+PASS tc5501-03 expected=reviewing 4 actual=reviewing 4 rc=0
+CMD tc5501-03: python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1])][-1]; print(r["to"], r["review_cycle"])' "$FACTORY/runs/5-5/state.jsonl"
+PASS tc5501-04 expected=1 actual=1 rc=0
+CMD tc5501-04: grep -c 'registered delivery-manager delivery-manager Nahida' "$RUN_DIR/evidence/tc-5501-session.txt"
+PASS tc5501-05 expected=1 actual=1 rc=0
+CMD tc5501-05: grep -c '"status": "ok"' "$RUN_DIR/evidence/tc-5501-fifth.json"
+PASS tc5501-06 expected=1 actual=1 rc=0
+CMD tc5501-06: grep -c '^exit=0$' "$RUN_DIR/evidence/tc-5501-fifth.json"
+PASS tc5501-07 expected=reviewing claimed lab-1 actual=reviewing claimed lab-1 rc=0
+CMD tc5501-07: python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["from"], r["to"], r["lab_id"])' "$RUN_DIR/evidence/tc-5501-fifth-record.json"
+PASS tc5501-08 expected=5 0 actual=5 0 rc=0
+CMD tc5501-08: python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["review_cycle"], r["lab_loop"])' "$RUN_DIR/evidence/tc-5501-fifth-record.json"
+PASS tc5501-09 expected=reviewing 5 actual=reviewing 5 rc=0
+CMD tc5501-09: python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1])][-1]; print(r["to"], r["review_cycle"])' "$FACTORY/runs/5-5/state.jsonl"
+FAIL tc5501-10 expected=1 actual=0 rc=1
+CMD tc5501-10: grep -c '^status: refused$' "$RUN_DIR/evidence/tc-5501-refusal.txt"
+FAIL tc5501-11 expected=1 actual=0 rc=1
+CMD tc5501-11: grep -c '^code: CF413$' "$RUN_DIR/evidence/tc-5501-refusal.txt"
+PASS tc5501-12 expected=1 actual=1 rc=0
+CMD tc5501-12: grep -c '^exit=3$' "$RUN_DIR/evidence/tc-5501-sixth.json"
+FAIL tc5501-13 expected=1 actual=0 rc=1
+CMD tc5501-13: grep -c '^names-review_cycle: True$' "$RUN_DIR/evidence/tc-5501-refusal.txt"
+FAIL tc5501-14 expected=1 actual=0 rc=1
+CMD tc5501-14: grep -c '^names-the-five: True$' "$RUN_DIR/evidence/tc-5501-refusal.txt"
+FAIL tc5501-15 expected=1 actual=0 rc=1
+CMD tc5501-15: grep -c '^names-the-cap: True$' "$RUN_DIR/evidence/tc-5501-refusal.txt"
+FAIL tc5501-16 expected=1 actual=0 rc=1
+CMD tc5501-16: grep -c '^names-the-rescue: True$' "$RUN_DIR/evidence/tc-5501-refusal.txt"
+PASS tc5501-17 expected=1 actual=1 rc=0
+CMD tc5501-17: test -s "$RUN_DIR/evidence/tc-5501-lines.diff"; echo $?
+PASS tc5501-18 expected=1 actual=1 rc=0
+CMD tc5501-18: grep -c '^tail-count: 5$' "$RUN_DIR/evidence/tc-5501-tail-facts.txt"
+PASS tc5501-19 expected=1 actual=1 rc=0
+CMD tc5501-19: grep -c '^tail-move: validating reviewing$' "$RUN_DIR/evidence/tc-5501-tail-facts.txt"

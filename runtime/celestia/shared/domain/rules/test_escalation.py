@@ -217,6 +217,35 @@ def test_should_keep_the_open_and_close_of_an_escalation_apart_when_the_log_is_r
     assert escalation.default_used == used
 
 
+def test_should_skip_a_damaged_line_when_the_log_holds_one():
+    # Arrange
+    damaged = Record.create(
+        "delivery-manager",
+        "escalation.opened",
+        "dm:escalation:broken",
+        {"issue": "not a number", "escalation_kind": "rescue"},
+        NOW,
+    )
+    target = [damaged, _opened()]
+
+    # Act
+    escalations = escalations_from(target)
+
+    # Assert
+    assert [escalation.question for escalation in escalations] == [ASK.question]
+
+
+def test_should_answer_no_escalation_when_every_line_is_damaged():
+    # Arrange
+    damaged = Record.create("delivery-manager", "escalation.opened", "dm:escalation:broken", {}, NOW)
+
+    # Act
+    escalations = escalations_from([damaged])
+
+    # Assert
+    assert escalations == ()
+
+
 def test_should_write_the_safe_default_used_when_the_deadline_passed():
     # Arrange
     escalation = escalations_from([_opened()])[0]

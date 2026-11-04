@@ -1,0 +1,51 @@
+===== BLOCK 1 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=7383
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=c32b89b5f64b6cbbe1fb69106c9533c48e6eec32
+seeded 4 moves at review_cycle 5, head c32b89b5f64b6cbbe1fb69106c9533c48e6eec32
+registered delivery-manager delivery-manager Nahida 7322
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a1a7a7-6d92-768c-a1b9-a7a9044db91f", "issue": 60, "url": "https://github.com/acme/uat37/issues/60", "deadline": "2026-11-05T17:42:10Z"}}
+opened: 1 rescue 5-5 55
+check c01-harness-three: PASS (3)
+check c02-worktree: PASS (story/5-5-rescue False)
+check c03-opened: PASS (1)
+===== BLOCK 2 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a7a7-6dfb-767b-ba3e-ffef3affb67d", "from": "reviewing", "to": "parked"}}
+exit=0
+move: reviewing parked
+counters: 5 0
+parked: True story/5-5-rescue
+check c04-ok: PASS (1)
+check c05-exit0: PASS (1)
+check c06-move: PASS (1)
+check c07-counters: PASS (1)
+check c08-parked: PASS (1)
+===== BLOCK 3 =====
+registered delivery-manager delivery-manager Nahida 7709
+seeded the User's comment 5501 on issue 60
+reply: 1 delivery-manager user-reply
+wakes: 1
+check c09-reply: PASS (1)
+check c10-wakes: PASS (1)
+===== BLOCK 4 =====
+registered delivery-manager delivery-manager Nahida 7322
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"decision_id": "01a1a7a8-6d13-741d-b73e-edfcf91c56bb", "copy_url": "https://github.com/acme/uat37/pull/60#issuecomment-3001"}}
+exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a7a8-6d66-7142-98fe-cc4fca714021", "from": "parked", "to": "claimed"}}
+exit=0
+move: parked claimed lab-1
+counters: 5 0
+check c11-decision-ok: PASS (1)
+check c12-resume-ok: PASS (1)
+check c13-exit0: PASS (1)
+check c14-move: PASS (1)
+check c15-counters: PASS (1)
+===== BLOCK 5 =====
+tmux_stopped=0
+home_removed=0

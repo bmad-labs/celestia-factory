@@ -1,0 +1,54 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1645
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=11f7403610d3e87f7379ac09342ec716687a58cc
+seeded 4 moves at review_cycle 4, staging 11f7403610d3e87f7379ac09342ec716687a58cc
+registered delivery-manager delivery-manager Nahida 1587
+PASS tc5501-01 expected=1 actual=1 rc=0
+PASS tc5501-02 expected=1 actual=1 rc=0
+PASS tc5501-03 expected=reviewing 4 actual=reviewing 4 rc=0
+PASS tc5501-04 expected=1 actual=1 rc=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a793-86d9-7535-89d0-62358765aa01", "from": "reviewing", "to": "claimed"}}
+exit=0
+PASS tc5501-05 expected=1 actual=1 rc=0
+PASS tc5501-06 expected=1 actual=1 rc=0
+PASS tc5501-07 expected=reviewing claimed lab-1 actual=reviewing claimed lab-1 rc=0
+PASS tc5501-08 expected=5 0 actual=5 0 rc=0
+seeded 4 moves at review_cycle 5
+       4
+PASS tc5501-09 expected=reviewing 5 actual=reviewing 5 rc=0
+{"status": "refused", "code": "CF413", "message": "`review_cycle`: Story 5-5 has spent 5 Review Cycles, the cap of 5; raise a `rescue` Escalation and wait for the User's answer"}
+exit=3
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 348, in decode
+    raise JSONDecodeError("Extra data", s, end)
+json.decoder.JSONDecodeError: Extra data: line 2 column 1 (char 179)
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"records": [{"id": "0199a6f0-0551-7000-8000-000000000503", "time": "2026-11-04T10:03:00Z", "agent": "review-lead", "kind": "run.state-changed", "request_id": "seed:5-5:spent:reviewing", "story_id": "5-5", "from": "validating", "to": "reviewing", "lab_loop": 0, "review_cycle": 5, "lab_id": "lab-1", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"}]}}
+tail-move: validating reviewing
+tail-count: 5
+FAIL tc5501-10 expected=1 actual=0 rc=1
+FAIL tc5501-11 expected=1 actual=0 rc=1
+PASS tc5501-12 expected=1 actual=1 rc=0
+FAIL tc5501-13 expected=1 actual=0 rc=1
+FAIL tc5501-14 expected=1 actual=0 rc=1
+FAIL tc5501-15 expected=1 actual=0 rc=1
+FAIL tc5501-16 expected=1 actual=0 rc=1
+PASS tc5501-17 expected=1 actual=1 rc=0
+PASS tc5501-18 expected=1 actual=1 rc=0
+PASS tc5501-19 expected=1 actual=1 rc=0
+tmux_stopped=0
+home_removed=0

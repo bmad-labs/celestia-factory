@@ -1,0 +1,52 @@
+===== BLOCK 1 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=5952
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=cf991ad5f9d9443fbbf925ed110a51c3d6618e40
+seeded 4 moves at review_cycle 4, staging cf991ad5f9d9443fbbf925ed110a51c3d6618e40
+registered delivery-manager delivery-manager Nahida 5885
+check c01-socket-exit: PASS (1)
+check c02-deployed-exit: PASS (1)
+check c03-reviewing-4: PASS (reviewing 4)
+check c04-session: PASS (1)
+===== BLOCK 2 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a7a4-1b17-71c7-9c43-90535c61a2ce", "from": "reviewing", "to": "claimed"}}
+exit=0
+check c05-ok: PASS (1)
+check c06-exit0: PASS (1)
+check c07-move: PASS (reviewing claimed lab-1)
+check c08-counters: PASS (5 0)
+===== BLOCK 3 =====
+seeded 4 moves at review_cycle 5
+       4
+check c09-reviewing-5: PASS (reviewing 5)
+===== BLOCK 4 =====
+{"status": "refused", "code": "CF413", "message": "`review_cycle`: Story 5-5 has spent 5 Review Cycles, the cap of 5; raise a `rescue` Escalation and wait for the User's answer"}
+exit=3
+status: refused
+code: CF413
+names-review_cycle: True
+names-the-five: True
+names-the-cap: True
+names-the-rescue: True
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"records": [{"id": "0199a6f0-0551-7000-8000-000000000503", "time": "2026-11-04T10:03:00Z", "agent": "review-lead", "kind": "run.state-changed", "request_id": "seed:5-5:spent:reviewing", "story_id": "5-5", "from": "validating", "to": "reviewing", "lab_loop": 0, "review_cycle": 5, "lab_id": "lab-1", "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"}]}}
+tail-move: validating reviewing
+tail-count: 5
+check c10-refused: PASS (1)
+check c11-cf413: PASS (1)
+check c12-exit3: PASS (1)
+check c13-names-review-cycle: PASS (1)
+check c14-names-five: PASS (1)
+check c15-names-cap: PASS (1)
+check c16-names-rescue: PASS (1)
+check c17-no-record: PASS (1)
+check c18-tail-count: PASS (1)
+check c19-tail-move: PASS (1)
+===== BLOCK 5 =====
+tmux_stopped=0
+home_removed=0

@@ -1,0 +1,39 @@
+===== BLOCK 1 =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=6966
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=2fb88ec03facdc4d7bf6e78e3c8d2bf12b788947
+seeded 4 moves at review_cycle 5
+registered delivery-manager delivery-manager Nahida 6905
+check c01-harness-three: PASS (3)
+check c02-reviewing-5: PASS (reviewing 5)
+===== BLOCK 2 =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a1a7a6-6713-73c2-a8df-11dc9a85f277", "issue": 60, "url": "https://github.com/acme/uat37/issues/60", "deadline": "2026-11-05T17:41:02Z"}}
+exit=0
+labels: ['factory:escalation']
+assignee: octocat
+repo: acme/uat37
+body-code-quoted: True
+record: escalation.opened delivery-manager rescue
+link: 5-5 55
+options: 2 recommendation: True
+default: Story 5-5 waits; other Stories go on False
+issue: True
+check c03-ok: PASS (1)
+check c04-exit0: PASS (1)
+check c05-labels: PASS (1)
+check c06-assignee: PASS (1)
+check c07-repo: PASS (1)
+check c08-code-quoted: PASS (1)
+check c09-record: PASS (1)
+check c10-link: PASS (1)
+check c11-options: PASS (1)
+check c12-default: PASS (1)
+===== BLOCK 3 =====
+tmux_stopped=0
+home_removed=0
