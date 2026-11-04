@@ -1,0 +1,2 @@
+2026-11-04 09:03:14,197 ERROR celestia.runner: config is invalid, nothing is published: profiles/review-lead.toml: model: 'claude-sonnet-5-5' is the Dev Agent's model; the Review Lead needs a stronger one
+2026-11-04 09:03:14,198 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock

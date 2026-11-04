@@ -1,0 +1,4 @@
+{"argv": ["api", "repos/acme/uat37/commits/57e77311bf32015ae1affc73a9936bb98d3d4f7a/check-runs", "--paginate"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793782390.952744}
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793782391.1635368}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793782391.179036}
+{"argv": ["api", "repos/acme/uat37/commits/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345/check-runs", "--paginate"]}

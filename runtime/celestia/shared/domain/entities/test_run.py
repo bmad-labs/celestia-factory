@@ -199,6 +199,35 @@ def test_should_take_the_last_sha_when_a_later_move_records_one():
     assert run.sha == "3f9a1c2b"
 
 
+def test_should_keep_the_validating_sha_when_a_later_move_records_another():
+    # Arrange
+    records = [
+        _state_record("r1", {"from": None, "to": "claimed", "lab_id": LAB, "sha": "9f2c1b7e"}),
+        _state_record("r2", {"from": "building", "to": "validating", "sha": "3f9a1c2b"}),
+        _state_record("r3", {"from": "validating", "to": "claimed", "sha": "c41f7a9d"}),
+    ]
+
+    # Act
+    run = Run.from_records(records)
+
+    # Assert
+    assert (run.sha, run.validated_sha) == ("c41f7a9d", "3f9a1c2b")
+
+
+def test_should_answer_no_validated_sha_when_the_last_validating_move_named_none():
+    # Arrange
+    records = [
+        _state_record("r1", {"from": None, "to": "claimed", "lab_id": LAB, "sha": "9f2c1b7e"}),
+        _state_record("r2", {"from": "building", "to": "validating"}),
+    ]
+
+    # Act
+    run = Run.from_records(records)
+
+    # Assert
+    assert (run.sha, run.validated_sha) == ("9f2c1b7e", None)
+
+
 def test_should_keep_the_lab_when_a_later_move_names_another_one():
     # Arrange
     records = [

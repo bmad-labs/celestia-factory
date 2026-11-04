@@ -15,6 +15,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
@@ -99,11 +100,24 @@ class FakeSnapshots:
 
 
 @dataclass
+class FakeChecks:
+    """`GitHubApi.check_runs`: the checks of the one SHA, and every SHA the move asked about."""
+
+    checks: tuple = ()
+    asked: list = field(default_factory=list)
+
+    def check_runs(self, sha):
+        self.asked.append(sha)
+        return self.checks
+
+
+@dataclass
 class World:
     records: JsonlRecordRepository
     snapshots: FakeSnapshots
     git: FakeGit
     bus: FakeBus
+    github: FakeChecks
     target: SetRunStateUseCase
 
 
@@ -117,6 +131,7 @@ def _world(
     broken=None,
     staging=STAGING,
     bus=None,
+    checks=(),
 ) -> World:
     staging_tree = tmp_path / "merge"
     path = staging_tree / PLAN_PATH
@@ -136,6 +151,7 @@ def _world(
     snapshots = FakeSnapshots(dict(documents or {}), dict(broken or {}))
     git = FakeGit(refs={"origin/staging": staging} if staging is not None else {})
     bus = bus or FakeBus()
+    github = FakeChecks(tuple(checks))
     target = SetRunStateUseCase(
         git,
         tmp_path / "gate",
@@ -143,9 +159,10 @@ def _world(
         records,
         snapshots,
         bus,
+        github,
         lambda: NOW,
     )
-    return World(records, snapshots, git, bus, target)
+    return World(records, snapshots, git, bus, github, target)
 
 
 def _request(**changes) -> SetRunStateRequest:
@@ -175,6 +192,33 @@ def _seed_run(world, story_id, state, lab_id, **fields):
         content.update(lab_id=lab_id, sha=STAGING)
     record = Record.create("delivery-manager", "run.state-changed", f"seed:{story_id}:{state}", content, NOW)
     return world.records.append(f"runs/{story_id}/state.jsonl", record)
+
+
+def _seed_holdout(world, scenario_id, result, sha=VALIDATED_SHA):
+    """One Holdout Scenario result the App Validator recorded at `sha`."""
+    content = {
+        "target": "story",
+        "scenario_id": scenario_id,
+        "sha": sha,
+        "result": result,
+        "story_id": STORY,
+    }
+    record = Record.create(
+        "lab-1-validator", "holdout.result", f"seed:holdout:{scenario_id}:{sha}:{result}", content, NOW
+    )
+    return world.records.append(f"runs/{STORY}/holdouts.jsonl", record)
+
+
+def _reviewing(**changes) -> SetRunStateRequest:
+    """The Review Lead's move of the Story it reviews at the SHA the Validator took."""
+    params = {
+        "request_id": "review-lead:run:4-2:reviewing",
+        "story_id": STORY,
+        "to": "reviewing",
+        "sha": VALIDATED_SHA,
+    }
+    params.update(changes)
+    return SetRunStateRequest.from_params(params, REVIEW_LEAD)
 
 
 def test_should_write_one_claimed_move_when_every_check_passes(tmp_path):
@@ -632,25 +676,197 @@ def test_should_refuse_cf303_when_a_dev_agent_claims(tmp_path):
     assert (refused.value.error_code, _state_records(world)) == (ErrorCode.NOT_OWNER, [])
 
 
-def test_should_refuse_cf611_and_write_nothing_when_the_move_is_to_reviewing(tmp_path):
+def test_should_write_one_reviewing_move_with_the_packet_when_ci_and_the_holdouts_pass(tmp_path):
     # Arrange
-    world = _world(tmp_path)
-    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
-    _seed_run(world, STORY, "validating", LAB)
-    reviewing = SetRunStateRequest.from_params(
-        {"request_id": "review-lead:run:4-2:reviewing", "story_id": STORY, "to": "reviewing"}, REVIEW_LEAD
+    checks = (
+        CheckRun("factory-quality", "completed", "success"),
+        CheckRun("factory-quality/tests", "completed", "success"),
     )
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+    _seed_holdout(world, "HS-07", "pass")
+    reviewing = _reviewing()
 
     # Act
-    act = lambda: world.target.execute(reviewing)
+    presented = world.target.execute(reviewing)
+
+    # Assert
+    [_, _, record] = _state_records(world)
+    assert presented.to_data() == {
+        "record_id": record.id,
+        "from": "validating",
+        "to": "reviewing",
+        "review_packet": (
+            "## CI at 3f9a1c2\n"
+            "factory-quality: success\n"
+            "factory-quality/tests: success\n"
+            "\n"
+            "## Holdout Scenarios at 3f9a1c2\n"
+            "HS-07: pass"
+        ),
+    }
+    assert record.fields == {
+        "story_id": STORY,
+        "from": "validating",
+        "to": "reviewing",
+        "sha": VALIDATED_SHA,
+        "lab_loop": 0,
+        "review_cycle": 0,
+    }
+    assert world.github.asked == [VALIDATED_SHA]
+
+
+def test_should_refuse_cf304_and_write_nothing_when_a_check_failed(tmp_path):
+    # Arrange
+    checks = (
+        CheckRun("factory-quality", "completed", "success"),
+        CheckRun("factory-quality/tests", "completed", "failure"),
+    )
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing())
 
     # Assert
     with pytest.raises(FactoryError) as refused:
         act()
-    assert (refused.value.error_code, len(_state_records(world))) == (
-        ErrorCode.COMMAND_NOT_BUILT,
-        2,
+    assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.REVIEW_NOT_READY, 2)
+    assert "factory-quality is not green at `3f9a1c2`" in refused.value.message
+    assert "factory-quality/tests: failure" in refused.value.message
+
+
+def test_should_refuse_cf304_and_write_nothing_when_a_holdout_failed(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality", "completed", "success"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+    _seed_holdout(world, "HS-07", "fail")
+
+    # Act
+    act = lambda: world.target.execute(_reviewing())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.REVIEW_NOT_READY, 2)
+    assert refused.value.message == "Holdout Scenario HS-07 failed at `3f9a1c2`"
+
+
+def test_should_refuse_cf304_and_write_nothing_when_the_validating_move_named_no_sha(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality", "completed", "success"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB)
+    _seed_holdout(world, "HS-07", "pass")
+
+    # Act
+    act = lambda: world.target.execute(_reviewing())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.REVIEW_NOT_READY, 2)
+    assert refused.value.message == (
+        "the App Validator validated no SHA for this Story; take it to `validating` with the PR SHA"
     )
+
+
+def test_should_refuse_cf304_and_write_nothing_when_the_story_has_no_holdout_at_the_sha(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality", "completed", "success"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.REVIEW_NOT_READY, 2)
+    assert refused.value.message == (
+        "no Holdout Scenario ran at `3f9a1c2`; the App Validator proved nothing about this Story"
+    )
+
+
+def test_should_answer_the_packet_again_when_the_reviewing_move_comes_twice(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality", "completed", "success"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+    _seed_holdout(world, "HS-07", "pass")
+    first = world.target.execute(_reviewing())
+
+    # Act
+    second = world.target.execute(_reviewing())
+
+    # Assert
+    assert second.to_data() == first.to_data()
+    assert len(_state_records(world)) == 3
+
+
+def test_should_refuse_cf304_and_write_nothing_when_the_validator_took_another_sha(tmp_path):  # Arrange
+    checks = (CheckRun("factory-quality", "completed", "success"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(sha=STAGING))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.REVIEW_NOT_READY, 2)
+    assert "validated `3f9a1c2`, not `c41f7a9`" in refused.value.message
+
+
+def test_should_refuse_cf101_and_read_no_github_when_a_reviewing_move_names_no_sha(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(sha=None))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.INPUT_INVALID, 2)
+    assert refused.value.message == "sha: a `reviewing` move names the SHA under review"
+    assert world.github.asked == []
+
+
+def test_should_read_no_github_when_the_move_is_not_a_review(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "building", LAB)
+    validating = SetRunStateRequest.from_params(
+        {
+            "request_id": "lab-1-validator:run:4-2:validating",
+            "story_id": STORY,
+            "to": "validating",
+            "sha": VALIDATED_SHA,
+        },
+        VALIDATOR,
+    )
+
+    # Act
+    presented = world.target.execute(validating)
+
+    # Assert
+    assert presented.to_data()["to"] == "validating"
+    assert "review_packet" not in presented.to_data()
+    assert world.github.asked == []
 
 
 def test_should_write_one_validating_move_with_the_sha_and_lab_when_the_validator_takes_the_story(tmp_path):

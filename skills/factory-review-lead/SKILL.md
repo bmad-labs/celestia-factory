@@ -58,6 +58,36 @@ The holdout rules above still apply inside every Lab worktree.
 
 Your per-PR reviewer subagent sees only its review packet (AD-21), never a Lab worktree.
 
+## Review a Story PR
+
+The Delivery Manager messages you when a Story PR is ready, with its PR number and its SHA. Start the
+review with the move that proves the runner checked the PR: `celestia run set` with `to: reviewing`, the
+Story id and that `sha` (`pr` too, when you have it). The runner refuses `CF304` and writes nothing unless
+CI is green at that SHA and the App Validator validated the same SHA with every Holdout Scenario passing,
+so a refusal means the PR is not ready for you; tell the Delivery Manager what the message names.
+
+A move the runner accepts answers `data.review_packet`. It holds two sections: every CI check of that SHA
+with its conclusion, and every Holdout Scenario id with `pass` or `fail` at that SHA. The packet, the
+Blueprint sections the Story names in `blueprint_refs`, the Story itself, and the diff are the whole
+input of the review. Read the diff against the PR's base: `git diff origin/staging...<sha>`.
+
+Start one fresh reviewer subagent for each PR SHA. Give it the packet, the Story and its `blueprint_refs`
+sections, and the diff, and nothing else. Never reuse a subagent from another SHA or from an earlier
+Review Cycle: a clean context each time is the point of this review (AD-21).
+
+Tell the reviewer to read every changed file and every changed line, and to judge two things:
+
+1. **Blueprint fit.** Does the change do what the cited Blueprint sections say?
+2. **Maintainability.** Will the next reader understand it and change it safely?
+
+Behavior is not the reviewer's call: the App Validator proved it. A review that stops at the first
+problem is not a review, so the reviewer reads the whole diff before it reports, and then lists every
+finding with the file and line it is about.
+
+The packet never holds Holdout Scenario text, a Lab Diary or a Lab note, and neither does the prompt you
+write for the reviewer. If the diff or the Blueprint is not enough to judge, ask with
+`celestia help-request open`; never read the holdouts.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

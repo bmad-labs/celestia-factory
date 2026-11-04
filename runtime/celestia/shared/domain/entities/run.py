@@ -64,6 +64,7 @@ class Run:
     lab_loop: int = 0
     review_cycle: int = 0
     sha: str | None = None
+    validated_sha: str | None = None
 
     @classmethod
     def from_records(cls, records: Iterable[Record]) -> Run:
@@ -71,7 +72,8 @@ class Run:
 
         A move that names no `lab_id` keeps the Lab the earlier move named, and a move that names no
         counter keeps the count it reached. `sha` is the last SHA a move recorded: the claim's start
-        commit until a later move names its own (Gap G22).
+        commit until a later move names its own (Gap G22). `validated_sha` is only the SHA the last
+        `validating` move itself recorded, so a stale claim SHA can never stand in for a validation.
         """
         run = cls(story_id="", state=None)
         for record in records:
@@ -80,13 +82,19 @@ class Run:
             fields = record.fields
             named = fields.get("lab_id")
             sha = fields.get("sha")
+            state = _state(fields.get("to"))
+            if state is RunState.VALIDATING:
+                validated_sha = sha if isinstance(sha, str) and sha else None
+            else:
+                validated_sha = run.validated_sha
             run = cls(
                 story_id=str(fields.get("story_id") or run.story_id),
-                state=_state(fields.get("to")),
+                state=state,
                 lab_id=named if isinstance(named, str) and named else run.lab_id,
                 lab_loop=_count(fields.get("lab_loop"), run.lab_loop),
                 review_cycle=_count(fields.get("review_cycle"), run.review_cycle),
                 sha=sha if isinstance(sha, str) and sha else run.sha,
+                validated_sha=validated_sha,
             )
         return run
 
