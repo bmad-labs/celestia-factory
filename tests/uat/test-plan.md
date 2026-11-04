@@ -396,6 +396,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.3-03 | A finding with no line becomes one PR comment while the review carries the lined finding | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 10/10 checks | `TC-5.3-03-a-finding-with-no-line-becomes-a-pr-comment.md` |
 | TC-5.3-04 | An `HTTP 422` to the review is retried once without inline comments, then one PR comment per lined finding | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 18/18 checks | `TC-5.3-04-a-refused-inline-comment-moves-to-a-pr-comment.md` |
 | TC-5.3-05 | The same `request_id` posts one review in total and both calls answer `ok` with the same `review_url` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 11/11 checks | `TC-5.3-05-the-same-request-id-posts-one-review.md` |
+| TC-5.4-01 | A `send-back` writes one `verdict` item whose `ref` is the verdict path, and the DM's claim records `review_cycle` +1 with no Lab loop | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 11/11 checks | `TC-5.4-01-a-send-back-wakes-the-dm-and-spends-one-review-cycle.md` |
+| TC-5.4-02 | The DM's Story Handover Note names every standing finding, and the Lab reads it at `--agent-id delivery-manager --n 5` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 7/7 checks | `TC-5.4-02-the-fix-list-reaches-the-lab.md` |
+| TC-5.4-03 | `celestia comment --in-reply-to 1001` logs one `POST pulls/42/comments/1001/replies` and answers the new comment id | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 8/8 checks | `TC-5.4-03-a-reply-lands-in-the-findings-own-thread.md` |
+| TC-5.4-04 | A finding with no `comment_id` is answered as one PR-level comment naming its number and `path:line` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 8/8 checks | `TC-5.4-04-a-finding-with-no-thread-is-answered-at-pr-level.md` |
 
 ## 6. Test Data
 
@@ -660,3 +664,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   `pulls/42/reviews` on `POST` and on `--paginate`, and reads `commits/<sha>/check-runs` from that map.
   TC-5.3-04 scripts one `failures` entry so the first review `POST` answers `HTTP 422`. TC-5.3-02 sends
   `cites` as one space, because `""` fails the request schema before the runner's citation rule runs.
+- The 5.4 cases reuse the same harness and need no model turn and no `cua-vm`. TC-5.4-01 seeds the three
+  moves and one `validating` SHA, then drives the real verdict and the DM's real `celestia run set` claim in
+  a second registered shell that stays alive past one tick, so the runner rings the DM's doorbell. TC-5.4-02
+  drives the DM's `celestia handover write` and the Dev's
+  `celestia records tail --agent-id delivery-manager`. TC-5.4-03 and TC-5.4-04 seed the verdict file, so no
+  review post is needed. The harness now gives every inline comment an id and answers
+  `pulls/<n>/comments/<id>/replies`, because Story 5.4 reads the id the review posted and the DM replies in
+  its thread.

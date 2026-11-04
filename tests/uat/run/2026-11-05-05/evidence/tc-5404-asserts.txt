@@ -1,0 +1,9 @@
+socket=1
+verdict_ok=1
+first_id=1
+second_id=1
+answer=1
+issue1=1
+replies0=1
+names_number=1
+names_anchor=1

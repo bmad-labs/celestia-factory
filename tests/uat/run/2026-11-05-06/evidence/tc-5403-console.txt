@@ -1,0 +1,17 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=6378
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=67b9f1c1e1b73a17318d42684a423beda8dab51e
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"comment_id": 3001, "url": "https://github.com/acme/uat37/pull/42#discussion_r3001"}}
+answer ok CF000
+replies 1
+method POST
+body head **[Nahida · Delivery Manager]**
+body next True
+issue comments 0
+comment id 3001

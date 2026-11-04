@@ -1,0 +1,31 @@
+{
+  "id": "01a1a745-76d9-718b-976b-5be4cff1366b",
+  "time": "2026-11-04T15:55:09.913Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:42:3f9a1c2b7d4e",
+  "story_id": "4-2",
+  "pr": 42,
+  "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+  "verdict": "send-back",
+  "review_url": "https://github.com/acme/uat37/pull/42#pullrequestreview-1000",
+  "findings": [
+    {
+      "n": 1,
+      "path": "src/auth/lock.py",
+      "line": 18,
+      "severity": "blocking",
+      "cites": "PRD FR-12 AC2",
+      "text": "The lock never ends; the User decides the unlock rule.",
+      "comment_id": 1001
+    },
+    {
+      "n": 2,
+      "path": "src/auth/lock.py",
+      "line": 7,
+      "severity": "should-fix",
+      "cites": "architecture §4.3",
+      "text": "Keep the counter in the session store."
+    }
+  ]
+}

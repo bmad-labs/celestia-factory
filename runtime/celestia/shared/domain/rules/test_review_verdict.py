@@ -10,6 +10,8 @@ from celestia.shared.domain.rules.review_verdict import (
     inline_body,
     review_id,
     summary_refusal,
+    verdict_item_request_id,
+    verdict_item_summary,
     verdict_line,
     verdict_path,
 )
@@ -65,6 +67,12 @@ def test_should_render_the_verdict_and_the_count_when_the_line_is_built(verdict,
     [
         ("Approve.", "approve", 0, None),
         ("Send back: 2 findings.", "send-back", 2, None),
+        (
+            "Send back: 0 findings.",
+            "send-back",
+            0,
+            "findings: a send-back needs at least one finding; approve the PR or name the findings",
+        ),
         ("Approve. ", "approve", 0, "summary: this call's summary is `Approve.`; send that line"),
         ("Summary is custom.", "approve", 0, "summary: this call's summary is `Approve.`; send that line"),
     ],
@@ -269,3 +277,84 @@ def test_should_keep_the_path_and_the_line_when_the_file_records_a_lined_finding
         "cites": "PRD FR-12 AC2",
         "text": "The lock never ends; FR-12 AC2 says the User decides the unlock rule.",
     }
+
+
+def test_should_record_the_thread_id_when_the_runner_read_it_from_the_review():
+    # Arrange
+    target = Finding(
+        severity="blocking",
+        cites="PRD FR-12 AC2",
+        text="The lock never ends.",
+        path="src/auth/lock.py",
+        line=18,
+        comment_id=1001,
+    )
+
+    # Act
+    document = target.recorded(1)
+
+    # Assert
+    assert document == {
+        "n": 1,
+        "path": "src/auth/lock.py",
+        "line": 18,
+        "severity": "blocking",
+        "cites": "PRD FR-12 AC2",
+        "text": "The lock never ends.",
+        "comment_id": 1001,
+    }
+
+
+def test_should_record_no_thread_id_when_the_review_answered_none():
+    # Arrange
+    target = LOCK
+
+    # Act
+    document = target.recorded(1)
+
+    # Assert
+    assert "comment_id" not in document
+
+
+@pytest.mark.parametrize(
+    ("verdict", "findings", "line"),
+    [
+        ("approve", 0, "Review verdict: approve, 0 findings."),
+        ("send-back", 1, "Review verdict: send-back, 1 finding."),
+        ("send-back", 2, "Review verdict: send-back, 2 findings."),
+    ],
+)
+def test_should_name_the_verdict_and_the_count_when_the_item_summary_is_built(verdict, findings, line):
+    # Arrange
+    target = verdict_item_summary
+
+    # Act
+    rendered = target(verdict, findings)
+
+    # Assert
+    assert rendered == line
+
+
+def test_should_refuse_a_send_back_with_no_finding_when_the_summary_matches_the_empty_count():
+    # Arrange
+    target = summary_refusal
+
+    # Act
+    answer = target("Send back: 0 findings.", "send-back", 0)
+
+    # Assert
+    assert answer == "findings: a send-back needs at least one finding; approve the PR or name the findings"
+
+
+def test_should_build_a_bounded_stable_key_when_the_item_key_is_built():
+    # Arrange
+    target = verdict_item_request_id
+
+    # Act
+    key = target("4-2", 42, SHA, "send-back", "review-lead:verdict:42:3f9a1c2b7d4e")
+    other = target("4-2", 42, SHA, "send-back", "review-lead:verdict:42:3f9a1c2b7d4e:again")
+
+    # Assert
+    assert key.startswith(f"runner:verdict:{SHA[:12]}:")
+    assert len(key) < 128
+    assert key != other

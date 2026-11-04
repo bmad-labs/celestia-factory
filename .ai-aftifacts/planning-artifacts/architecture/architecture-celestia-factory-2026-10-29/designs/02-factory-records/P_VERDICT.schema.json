@@ -66,6 +66,11 @@
           },
           "text": {
             "$ref": "../06-data-modeling/_common.schema.json#/$defs/text"
+          },
+          "comment_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "GitHub review-comment id of this finding's inline comment; a reply names that thread"
           }
         },
         "additionalProperties": false

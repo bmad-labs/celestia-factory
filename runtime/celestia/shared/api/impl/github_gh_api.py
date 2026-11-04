@@ -275,13 +275,18 @@ class GitHubGhApi:
         pages = self._documents(["api", f"repos/{self._repo}/issues/{number}/comments", "--paginate"])
         return tuple((_user_login(entry), _body(entry)) for entry in pages)
 
-    def review_comments(self, number: int, review_id: int) -> tuple[tuple[str, int | None, str], ...]:
-        """An outdated comment reports `line: null`; `original_line` keeps where it was."""
+    def review_comments(
+        self, number: int, review_id: int
+    ) -> tuple[tuple[int | None, str, int | None, str], ...]:
+        """An outdated comment reports `line: null`; `original_line` keeps where it was.
+
+        A comment GitHub answers with no readable id still yields its anchor, with the id absent.
+        """
         pages = self._documents(
             ["api", f"repos/{self._repo}/pulls/{number}/reviews/{review_id}/comments", "--paginate"]
         )
         return tuple(
-            (_text(entry, "path"), _anchor_line(entry), _body(entry))
+            (_optional_integer(entry, "id"), _text(entry, "path"), _anchor_line(entry), _body(entry))
             for entry in pages
             if isinstance(entry, dict)
         )
@@ -554,6 +559,14 @@ def _integer(entry: Any, field: str) -> int:
     if not isinstance(value, int) or isinstance(value, bool):
         raise FactoryError(ErrorCode.GITHUB_REJECTED, f"gh answered no readable {field}")
     return value
+
+
+def _optional_integer(entry: Any, field: str) -> int | None:
+    """The field when GitHub answered an integer, and None when it answered nothing readable."""
+    value = entry.get(field) if isinstance(entry, dict) else None
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return None
 
 
 def _text(entry: Any, field: str) -> str:
