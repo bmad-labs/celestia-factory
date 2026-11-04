@@ -1,0 +1,636 @@
+"""Story 4.11: `RunHealthDigestUseCase` on the `loop` timer (FR-27, AD-12 `:365`).
+
+The record is the clock, so every case here seeds the newest `health.digest` and moves `FakeClock`'s awake
+time. A read that fails reports nothing; the digest still lands, so the 15-minute clock moves.
+"""
+
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from celestia.modules.clocks.models.requests.run_health_digest_request import (
+    RunHealthDigestRequest,
+)
+from celestia.modules.clocks.usecases.run_health_digest_usecase import RunHealthDigestUseCase
+from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks
+from celestia.modules.help.usecases.fakes import FakeClock, repository
+from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
+from celestia.shared.api.impl.system_clock_api import SystemClockApi
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.health_digest import DELIVERY_MANAGER
+from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.rules.sleep_gap import SLEEP_LOG
+from celestia.shared.domain.types.github_objects import CheckRun
+from celestia.shared.domain.types.health_problem import HealthProblem
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+STORY = "4-11"
+LAB = "lab-1"
+SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+PID = 48211
+STAGING_SHA = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+RUN_LOG = f"runs/{STORY}/state.jsonl"
+
+
+class WindowRecords:
+    """The record store with the run logs and the Lab log a test seeds; appends land in their own log.
+
+    `errors` makes one path raise on read, as a torn or unreadable file does.
+    """
+
+    def __init__(self, seeded=None, errors=None, append_errors=None) -> None:
+        self.seeded = {path: list(records) for path, records in (seeded or {}).items()}
+        self.errors = dict(errors or {})
+        self.append_errors = dict(append_errors or {})
+        self.appended: list[tuple[str, Record]] = []
+
+    def append(self, path, record):
+        if path in self.append_errors:
+            raise self.append_errors[path]
+        self.appended.append((path, record))
+        return record
+
+    def records(self, path):
+        if path in self.errors:
+            raise self.errors[path]
+        return list(self.seeded.get(path, ())) + [
+            record for saved_path, record in self.appended if saved_path == path
+        ]
+
+    def log_paths(self, pattern):
+        return [path for path in self.seeded if path.startswith("runs/")]
+
+    def tail(self, path, count):
+        return self.records(path)[-count:]
+
+    def find_by_request_id(self, path, request_id):
+        return next((record for _, record in self.appended if record.request_id == request_id), None)
+
+
+class FakeHealthProblems:
+    """`registry/health.json` in memory; `error` is raised instead while it is set."""
+
+    def __init__(self, problems=(), error=None) -> None:
+        self.open = list(problems)
+        self.error = error
+
+    def problems(self):
+        if self.error is not None:
+            raise self.error
+        return list(self.open)
+
+
+class FakeChecks:
+    """`GitHubApi.check_runs`: the checks of the one SHA, or `error` instead."""
+
+    def __init__(self, checks=(), error=None) -> None:
+        self.checks = tuple(checks)
+        self.error = error
+        self.asked: list[str] = []
+
+    def check_runs(self, sha):
+        self.asked.append(sha)
+        if self.error is not None:
+            raise self.error
+        return self.checks
+
+
+class FakeGitRefRaises(FakeGit):
+    """The gate clone whose `ref_sha` raises, as one that cannot read the ref does."""
+
+    def __init__(self, error) -> None:
+        super().__init__(refs={})
+        self.error = error
+
+    def ref_sha(self, path, ref):
+        raise self.error
+
+
+def _move(state, minutes_ago, request_id):
+    return Record.create(
+        "delivery-manager",
+        "run.state-changed",
+        request_id,
+        {"story_id": STORY, "from": None, "to": state, "lab_id": LAB, "sha": STAGING_SHA},
+        NOW - timedelta(minutes=minutes_ago),
+    )
+
+
+def _lab():
+    return Record.create(
+        "delivery-manager",
+        "lab.created",
+        "seed:lab.created",
+        {
+            "lab_id": LAB,
+            "work_unit": "epic-4",
+            "term_set": "default",
+            "lab_name": "Sumeru",
+            "dev_name": "Alhaitham",
+            "validator_name": "Kaveh",
+            "port_base": 4100,
+        },
+        NOW - timedelta(hours=2),
+    )
+
+
+def _digest(problems=(), minutes_ago=20, request_id="seed:digest"):
+    return Record.create(
+        "runner",
+        "health.digest",
+        request_id,
+        {"ok": not problems, "problems": list(problems)},
+        NOW - timedelta(minutes=minutes_ago),
+    )
+
+
+def _case(
+    seeded=None,
+    awake=timedelta(minutes=20),
+    awake_by_moment=None,
+    sessions=(),
+    locks=None,
+    process=None,
+    git=None,
+    app_token=None,
+    checks=None,
+    health=None,
+    registry_error=None,
+    errors=None,
+    append_errors=None,
+):
+    records = WindowRecords(
+        {
+            "labs.jsonl": [_lab()],
+            "health.jsonl": [],
+            RUN_LOG: [_move("claimed", 35, "seed:claimed")],
+            **(seeded or {}),
+        },
+        errors=errors,
+        append_errors=append_errors,
+    )
+    registry = FakeRegistry(sessions)
+    if registry_error is not None:
+        registry.sessions = lambda: (_ for _ in ()).throw(registry_error)
+    clock = FakeClock(
+        NOW,
+        awake_by_moment=awake_by_moment or {NOW - timedelta(minutes=35): timedelta(minutes=35)},
+    )
+    clock.awake = awake
+    git = git or FakeGit(refs={"origin/staging": STAGING_SHA})
+    checks = checks or FakeChecks()
+    bus = FakeBus()
+    target = RunHealthDigestUseCase(
+        records,
+        registry,
+        health or FakeHealthProblems(),
+        git,
+        app_token or FakeAppToken(),
+        checks,
+        locks or FakeLocks(),
+        process or FakeProcess(),
+        bus,
+        clock,
+        Path("/factory/gate"),
+    )
+    return records, checks, bus, target
+
+
+def _items(records):
+    return records.records(inbox_log(DELIVERY_MANAGER))
+
+
+def test_should_write_nothing_and_call_no_github_when_fourteen_awake_minutes_passed():
+    # Arrange
+    records, checks, bus, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]}, awake=timedelta(minutes=14)
+    )
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert records.appended == []
+    assert checks.asked == []
+    assert bus.commands == []
+    assert answer.to_data() == {"woken": []}
+
+
+def test_should_write_one_digest_and_run_the_five_checks_when_fifteen_awake_minutes_passed():
+    # Arrange
+    records, checks, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        awake=timedelta(minutes=15),
+        health=FakeHealthProblems([HealthProblem("sync:main-staging", "main conflicts", NOW)]),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert saved.kind == "health.digest"
+    assert saved.fields["ok"] is False
+    assert [problem["check"] for problem in saved.fields["problems"]] == [
+        "stale-claim",
+        "health-problem",
+    ]
+    assert checks.asked == [STAGING_SHA]
+
+
+def test_should_write_one_digest_when_no_digest_record_exists_yet():
+    # Arrange
+    records, _, _, target = _case(seeded={"labs.jsonl": [_lab()]})
+    records.seeded["health.jsonl"] = []
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert [record.kind for path, record in records.appended if path == "health.jsonl"] == ["health.digest"]
+
+
+def test_should_write_ok_true_with_no_item_and_no_wake_when_every_check_is_empty():
+    # Arrange
+    clean = [
+        Record.create(
+            "dev",
+            "run.state-changed",
+            "seed:building",
+            {"story_id": STORY, "from": "claimed", "to": "building", "lab_id": LAB},
+            NOW - timedelta(minutes=2),
+        )
+    ]
+    records, _, bus, target = _case(
+        seeded={RUN_LOG: clean, "health.jsonl": [_digest(minutes_ago=20)]},
+        sessions=[make_session(f"{LAB}-dev", Role.DEV, SESSION, PID, story_id=STORY)],
+        locks=FakeLocks(held={SESSION}),
+        checks=FakeChecks([CheckRun("quality", "completed", "success")]),
+    )
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert saved.fields == {"ok": True, "problems": []}
+    assert _items(records) == []
+    assert bus.commands == []
+    assert answer.to_data() == {"woken": []}
+
+
+def test_should_write_one_health_item_and_one_wake_when_a_problem_is_new():
+    # Arrange
+    records, _, bus, target = _case(seeded={"health.jsonl": [_digest(minutes_ago=20)]})
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    [item] = _items(records)
+    assert item.fields["item"] == "health"
+    assert item.fields["to"] == DELIVERY_MANAGER
+    assert item.fields["ref"] == saved.id
+    assert "stale-claim 4-11" in item.fields["summary"]
+    assert bus.commands == [WakeAgentCommand(DELIVERY_MANAGER, "health")]
+    assert answer.to_data() == {"woken": [DELIVERY_MANAGER]}
+
+
+def test_should_write_the_record_without_a_second_item_when_the_previous_problem_is_still_unacked():
+    # Arrange
+    previous = _digest(
+        problems=[{"check": "stale-claim", "subject": STORY, "detail": "claimed 30 minutes ago"}],
+        minutes_ago=20,
+    )
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:health-item:earlier",
+        {"to": DELIVERY_MANAGER, "item": "health", "ref": previous.id, "summary": "Health digest found"},
+        NOW - timedelta(minutes=20),
+    )
+    records, _, bus, target = _case(
+        seeded={
+            "health.jsonl": [previous],
+            inbox_log(DELIVERY_MANAGER): [item],
+        }
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert saved.fields["ok"] is False
+    assert [problem["check"] for problem in saved.fields["problems"]] == ["stale-claim"]
+    assert _items(records) == [item]
+    assert bus.commands == []
+
+
+def test_should_write_a_second_item_when_the_previous_problem_was_acked():
+    # Arrange
+    previous = _digest(
+        problems=[{"check": "stale-claim", "subject": STORY, "detail": "claimed 30 minutes ago"}],
+        minutes_ago=20,
+    )
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:health-item:earlier",
+        {"to": DELIVERY_MANAGER, "item": "health", "ref": previous.id, "summary": "Health digest found"},
+        NOW - timedelta(minutes=20),
+    )
+    acked = Record.create(
+        DELIVERY_MANAGER,
+        "inbox.acked",
+        "delivery-manager:ack:earlier",
+        {"items": [item.id]},
+        NOW - timedelta(minutes=10),
+    )
+    records, _, bus, target = _case(
+        seeded={
+            "health.jsonl": [previous],
+            inbox_log(DELIVERY_MANAGER): [item, acked],
+        }
+    )
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    [written] = [record for path, record in records.appended if path == inbox_log(DELIVERY_MANAGER)]
+    assert [problem["check"] for problem in saved.fields["problems"]] == ["stale-claim"]
+    assert written.fields["ref"] == saved.id
+    assert bus.commands == [WakeAgentCommand(DELIVERY_MANAGER, "health")]
+    assert answer.to_data() == {"woken": [DELIVERY_MANAGER]}
+
+
+def test_should_leave_the_item_for_the_tick_when_the_wake_fails():
+    # Arrange
+    records, _, bus, target = _case(seeded={"health.jsonl": [_digest(minutes_ago=20)]})
+    bus.failures = [FactoryError(ErrorCode.UNKNOWN)]
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert len(_items(records)) == 1
+    assert answer.to_data() == {"woken": []}
+
+
+@pytest.mark.parametrize(
+    ("case", "expected", "asked"),
+    [
+        ("registry", [("health-problem", "registry/sessions.json")], [STAGING_SHA]),
+        ("labs", [("health-problem", "labs.jsonl")], [STAGING_SHA]),
+        ("staging", [("stale-claim", STORY)], []),
+        ("ref", [("stale-claim", STORY), ("health-problem", "origin/staging")], []),
+        ("fetch", [("stale-claim", STORY), ("health-problem", "origin/staging")], []),
+        ("github", [("stale-claim", STORY), ("health-problem", "origin/staging")], [STAGING_SHA]),
+        ("health", [("stale-claim", STORY), ("health-problem", "registry/health.json")], [STAGING_SHA]),
+        ("health_log", [("health-problem", "health.jsonl"), ("stale-claim", STORY)], [STAGING_SHA]),
+    ],
+)
+def test_should_still_write_the_digest_and_name_the_file_when_one_read_fails(case, expected, asked):
+    # Arrange
+    failure = FactoryError(ErrorCode.GITHUB_UNAVAILABLE)
+    seeded = {"health.jsonl": [_digest(minutes_ago=20)]}
+    failed_fetch = FakeGit(refs={})
+    failed_fetch.failures = {"fetch": [failure]}
+    changes = {
+        "registry": {"registry_error": failure},
+        "labs": {"errors": {"labs.jsonl": failure}},
+        "staging": {"git": FakeGit(refs={})},
+        "ref": {"git": FakeGitRefRaises(failure)},
+        "fetch": {"git": failed_fetch},
+        "github": {"checks": FakeChecks(error=failure)},
+        "health": {"health": FakeHealthProblems(error=failure)},
+        "health_log": {"errors": {"health.jsonl": KeyError("id")}},
+    }[case]
+    records, checks, _, target = _case(seeded=seeded, **changes)
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert saved.kind == "health.digest"
+    assert checks.asked == asked
+    assert [(problem["check"], problem["subject"]) for problem in saved.fields["problems"]] == expected
+
+
+def test_should_write_a_digest_that_matches_the_health_schema_when_a_problem_exists(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    records.append("labs.jsonl", _lab())
+    records.append(RUN_LOG, _move("claimed", 35, "seed:claimed"))
+    target = RunHealthDigestUseCase(
+        records,
+        FakeRegistry(),
+        FakeHealthProblems(),
+        FakeGit(refs={}),
+        FakeAppToken(),
+        FakeChecks(),
+        FakeLocks(),
+        FakeProcess(),
+        FakeBus(),
+        FakeClock(NOW, awake_by_moment={NOW - timedelta(minutes=35): timedelta(minutes=35)}),
+        tmp_path / "gate",
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = records.records("health.jsonl")
+    assert saved.fields["ok"] is False
+    assert saved.fields["problems"] == [
+        {
+            "check": "stale-claim",
+            "subject": STORY,
+            "detail": "claimed 35 minutes ago with no live Dev Agent session",
+        }
+    ]
+
+
+def test_should_not_be_due_when_a_logged_sleep_covers_the_window(tmp_path):
+    # Arrange
+    now = datetime.now(UTC)
+    records = repository(tmp_path, now)
+    previous = Record.create(
+        "runner",
+        "health.digest",
+        "seed:digest",
+        {"ok": True, "problems": []},
+        now - timedelta(minutes=40),
+    )
+    records.append("health.jsonl", previous)
+    records.append(
+        SLEEP_LOG,
+        Record.create(
+            "runner",
+            "runner.sleep",
+            "seed:sleep",
+            {
+                "from": (now - timedelta(minutes=35)).isoformat(timespec="milliseconds"),
+                "to": (now - timedelta(minutes=5)).isoformat(timespec="milliseconds"),
+                "seconds": 1800,
+            },
+            now - timedelta(minutes=5),
+        ),
+    )
+    target = RunHealthDigestUseCase(
+        records,
+        FakeRegistry(),
+        FakeHealthProblems(),
+        FakeGit(refs={}),
+        FakeAppToken(),
+        FakeChecks(),
+        FakeLocks(),
+        FakeProcess(),
+        FakeBus(),
+        SystemClockApi(records),
+        tmp_path / "gate",
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert records.records("health.jsonl") == [previous]
+
+
+def test_should_write_stuck_lab_when_a_building_run_is_past_the_window_with_a_live_dev():
+    # Arrange
+    building = [
+        Record.create(
+            "dev",
+            "run.state-changed",
+            "seed:building",
+            {"story_id": STORY, "from": "claimed", "to": "building", "lab_id": LAB},
+            NOW - timedelta(minutes=40),
+        )
+    ]
+    records, _, _, target = _case(
+        seeded={RUN_LOG: building, "health.jsonl": [_digest(minutes_ago=20)]},
+        awake_by_moment={NOW - timedelta(minutes=40): timedelta(minutes=40)},
+        sessions=[make_session(f"{LAB}-dev", Role.DEV, SESSION, PID, story_id=STORY)],
+        locks=FakeLocks(held={SESSION}),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert [(problem["check"], problem["subject"]) for problem in saved.fields["problems"]] == [
+        ("stuck-lab", STORY)
+    ]
+
+
+def test_should_write_staging_failing_when_a_staging_check_failed():
+    # Arrange
+    records, checks, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        checks=FakeChecks([CheckRun("quality", "completed", "failure")]),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert checks.asked == [STAGING_SHA]
+    assert [(problem["check"], problem["subject"]) for problem in saved.fields["problems"]] == [
+        ("stale-claim", STORY),
+        ("staging-failing", "quality"),
+    ]
+
+
+def test_should_skip_a_run_whose_newest_record_has_no_time_and_still_write_the_digest():
+    # Arrange
+    broken = Record(
+        "0199a6f0-04ff-7000-8000-0000000004ff",
+        "not-a-time",
+        "dev",
+        "run.state-changed",
+        "seed:broken",
+        {"story_id": STORY, "from": "claimed", "to": "building", "lab_id": LAB},
+    )
+    records, _, _, target = _case(
+        seeded={RUN_LOG: [broken], "health.jsonl": [_digest(minutes_ago=20)]},
+        sessions=[make_session(f"{LAB}-dev", Role.DEV, SESSION, PID, story_id=STORY)],
+        locks=FakeLocks(held={SESSION}),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert saved.fields == {"ok": True, "problems": []}
+
+
+def test_should_write_no_record_when_the_item_write_fails():
+    # Arrange
+    records, _, bus, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        append_errors={inbox_log(DELIVERY_MANAGER): FactoryError(ErrorCode.LOCK_TIMEOUT)},
+    )
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert records.appended == []
+    assert bus.commands == []
+    assert answer.to_data() == {"woken": []}
+
+
+def test_should_write_no_second_item_or_wake_when_a_second_runner_runs_in_the_same_minute(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    records.append("labs.jsonl", _lab())
+    records.append(RUN_LOG, _move("claimed", 35, "seed:claimed"))
+    records.append("health.jsonl", _digest(minutes_ago=20))
+    clock = FakeClock(
+        NOW,
+        awake_by_moment={
+            NOW - timedelta(minutes=35): timedelta(minutes=35),
+            NOW: timedelta(seconds=40),
+        },
+    )
+    clock.awake = timedelta(minutes=20)
+    bus = FakeBus()
+    target = RunHealthDigestUseCase(
+        records,
+        FakeRegistry(),
+        FakeHealthProblems(),
+        FakeGit(refs={}),
+        FakeAppToken(),
+        FakeChecks(),
+        FakeLocks(),
+        FakeProcess(),
+        bus,
+        clock,
+        tmp_path / "gate",
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+    clock.wall = NOW + timedelta(seconds=40)
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert len(records.records("health.jsonl")) == 2
+    assert len(records.records(inbox_log(DELIVERY_MANAGER))) == 1
+    assert bus.commands == [WakeAgentCommand(DELIVERY_MANAGER, "health")]

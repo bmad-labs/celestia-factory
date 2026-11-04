@@ -10,6 +10,11 @@ REVIEW_CYCLE_CAP = 5
 LAB_LOOP_CAP = 3
 LAB_REPLAN_CAP = 1
 HEALTH_DIGEST_INTERVAL = timedelta(minutes=15)
+# A Lab or a claim is stuck after this long with no new record. The window is two digest periods: one long
+# Dev turn (a build plus an App Validator run) easily crosses 15 minutes and must clear, and 45 minutes
+# would let a stuck Lab burn three periods. The design package gives no value; the measurement is the
+# digest period itself (`HEALTH_DIGEST_INTERVAL`).
+HEALTH_STALL_WINDOW = timedelta(minutes=30)
 PARKED_STORIES_PER_LAB = 2
 # Lab n serves its app on ports from LAB_PORT_BASE + LAB_PORT_STEP * n.
 LAB_PORT_BASE = 4000

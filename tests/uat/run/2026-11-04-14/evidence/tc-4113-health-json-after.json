@@ -1,0 +1,10 @@
+{
+  "problems": [
+    {
+      "key": "sync:main-staging",
+      "message": "main does not merge into staging; CF609",
+      "since": "2026-11-04T04:54:54.283Z"
+    }
+  ],
+  "updated_at": "2026-11-04T05:54:54.283Z"
+}

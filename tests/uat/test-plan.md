@@ -377,6 +377,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.10-02 | A shared Agent's `worktree list` answers the Lab entries with `parked`, and a Lab Agent is refused `CF201` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-13/`, 7/7) | `TC-4.10-02-shared-lists-and-lab-is-refused.md` |
 | TC-4.10-03 | A shared Agent's rendered settings allow `Read(//…/work/lab-*/**)`, and the live launch argv holds no `--add-dir` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-13/`, 6/6) | `TC-4.10-03-settings-allow-the-lab-read.md` |
 | TC-4.10-04 | The Dev and Validator skills name their own Lab only, and the five shared skills keep the read rule | High | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-13/`, 5/5) | `TC-4.10-04-a-lab-reads-its-own-lab.md` |
+| TC-4.11-01 | A Story claimed 35 minutes ago with no Dev session becomes one `stale-claim` in a new digest, with one `health` item and one wake | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-14/`), 8/8 checks | `TC-4.11-01-the-digest-names-a-stale-claim.md` |
+| TC-4.11-02 | A clean digest writes `ok: true`, no `health` item and no wake | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-14/`), 7/7 checks | `TC-4.11-02-a-clean-digest-wakes-nobody.md` |
+| TC-4.11-03 | An open `sync:main-staging` problem becomes one `health-problem`, one item and one wake, and stays open | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-14/`), 7/7 checks | `TC-4.11-03-a-health-problem-reaches-the-digest.md` |
+| TC-4.11-04 | A 30-minute sleep leaves the digest not due until 15 awake minutes pass | High | BLOCKED — the guest cannot sleep (`pmset sleepnow` refused, `tart suspend` cold-boots); unit proof only | `TC-4.11-04-sleep-does-not-age-the-digest.md` |
 
 ## 6. Test Data
 
@@ -610,3 +614,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   The start's call to that step, and its refusal launching nothing, is unit-proved by
   `test_start_factory_usecase.py`. TC-4.7-09 opens two Labs and puts the Story in `lab-2`, so a relay to the
   newest Lab fails it; it needs one real Delivery Manager turn, so it is BLOCKED for the User.
+- The 4.11 cases reuse the same harness and need no model turn and no `cua-vm`: the digest is a runner
+  pass, so each case reads `health.jsonl`, the Delivery Manager's inbox and its doorbell file. Each one
+  stops the runner, seeds `labs.jsonl`, `runs/<story>/state.jsonl` and `health.jsonl` (or
+  `registry/health.json`, which the runner rewrites at start), adds the seeded logs to
+  `registry/write-journal.txt` and starts the runner again, because the journal is read once per process
+  and the loop's state commit moves aside every `.factory/` path it does not name. The seeded digest is
+  20 minutes old, so the first `loop` after the restart is due; a second digest needs 15 more awake
+  minutes, which no case waits for. TC-4.11-04 is BLOCKED: the guest cannot sleep (`pmset sleepnow` is
+  refused and `tart suspend` cold-boots), so the awake-time skip has unit proof only.

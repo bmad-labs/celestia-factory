@@ -1,0 +1,2 @@
+{"id": "0199a6f0-0413-7000-8000-000000000413", "time": "2026-11-04T05:29:22.349Z", "agent": "runner", "kind": "health.digest", "request_id": "runner:health:uat-4111", "ok": true, "problems": []}
+{"id":"01a1a51b-d046-728a-b06b-f653c79827f6","time":"2026-11-04T05:50:25.821Z","agent":"runner","kind":"health.digest","request_id":"runner:health:2026-11-04T05:50:25.821171","ok":false,"problems":[{"check":"stale-claim","subject":"4-11","detail":"claimed 36 minutes ago with no live Dev Agent session"}]}
