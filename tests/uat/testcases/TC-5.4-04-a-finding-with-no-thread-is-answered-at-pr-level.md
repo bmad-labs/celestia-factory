@@ -5,7 +5,7 @@ one finding's inline comment, the runner still writes the verdict file, that fin
 `comment_id` while its neighbour does, and the DM answers that finding at PR level with no `in_reply_to`,
 naming its number and its `path:line`.
 
-**Status**: PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 8/8 checks
+**Status**: NOT RUN — material corrected after run 2026-11-05-09; rerun pending
 
 **Host / environment**: the VM `factory-lab`, the shared harness
 `$PROJECT_ROOT/tests/uat/harness/story-3-7/`, and a scratch home `/tmp/cfuat-37/home` served by the real
@@ -43,7 +43,8 @@ python3 - "$UAT_GH_STATE" "$PR_SHA" <<'PY'
 import json, sys
 path, sha = sys.argv[1], sys.argv[2]
 state = json.load(open(path, encoding="utf-8"))
-state["checks"] = {sha: [{"name": "factory-quality", "status": "completed", "conclusion": "success"}]}
+state["checks"] = {sha: [{"name": "factory-quality", "status": "completed", "conclusion": "success",
+                          "app": {"slug": "celestia-factory"}}]}
 state["reviews"] = [{
     "id": 1000,
     "html_url": "https://github.com/acme/uat37/pull/42#pullrequestreview-1000",

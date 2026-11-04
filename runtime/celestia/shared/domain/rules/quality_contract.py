@@ -45,6 +45,18 @@ NON_ZERO_TOOLS = ("diff-cover",)
 # The contract's check is the entity the config loader already reads; the rule module adds no second model.
 CheckSpec = QualityCheck
 
+# The three stack conventions the presets ship. CI's test inventory and the PR Grade name the same files.
+TEST_FILE_SUFFIXES = (
+    ".test.js",
+    ".test.jsx",
+    ".test.ts",
+    ".test.tsx",
+    ".spec.js",
+    ".spec.jsx",
+    ".spec.ts",
+    ".spec.tsx",
+)
+
 # A test case by text: a case that keeps its name and loses its assertions is not caught here (AD-21 gives
 # that to the Review Lead).
 _TEST_CASE = re.compile(r"^\s*(?:def test_|it\(|test\(|func Test)", re.MULTILINE)
@@ -173,6 +185,15 @@ def test_signals(text: str) -> TestSignals:
 def test_cases(text: str) -> int:
     """The test cases in one file, counted by text."""
     return test_signals(text).cases
+
+
+def is_test_file(name: str) -> bool:
+    """A test file by its name: the three stack conventions the presets ship."""
+    return (
+        (name.startswith("test_") and name.endswith(".py"))
+        or name.endswith(("_test.py", "_test.go"))
+        or name.endswith(TEST_FILE_SUFFIXES)
+    )
 
 
 def test_weakenings(base: Mapping[str, str], head: Mapping[str, str]) -> tuple[Weakening, ...]:

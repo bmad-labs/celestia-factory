@@ -1,0 +1,40 @@
+=== PRECONDITIONS ===
+pre_harness=0
+/tmp/cfuat-run/2026-11-05-10/scripts/tc-5601.sh: line 8: uv: command not found
+git version 2.39.5 (Apple Git-154)
+/tmp/cfuat-run/2026-11-05-10/scripts/tc-5601.sh: line 8: tmux: command not found
+pre_nohome=1
+pre_evidence=0
+=== GIVEN ===
+seeded 6e7f8fd4c80b1b183df7f871f1cbd82dec4d6b5e
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=5160
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=1bd4c1c8c04e5b01bc05b2dec94ae70e53c33394
+registered delivery-manager delivery-manager Domain Keeper 5085
+=== CHECK 01a: socket_exit / deployed_exit ===
+1
+1
+=== CHECK 01b: run log ends at reviewing ===
+reviewing
+=== WHEN ===
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a81f-6580-70ff-8273-95ee9195913a", "state": "accepted", "outcome": "PR 51 graded gold at 6e7f8fd4c80b"}}
+exit=0
+=== CHECK 01c: accepted + exit 0 ===
+1
+1
+=== CHECK 01d: grades row (gold, [], [], sha match) ===
+gold [] [] True
+=== CHECK 01e: state move (reviewing grading True 51) ===
+reviewing grading True 51
+=== CHECK 01f: inbox item ===
+inbox.item request-outcome
+=== CLEANUP ===
+tmux_stopped=0
+home_removed=0
+post_nohome=0

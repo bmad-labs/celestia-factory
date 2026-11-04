@@ -1,0 +1,27 @@
+=== PRECONDITIONS ===
+pre_nohome=0
+=== GIVEN (first part) ===
+seeded b82433589af9dbf76bf43f680c46ea6b463de29e
+=== CHECK 05a: deployed + ends reviewing ===
+1
+reviewing
+=== WHEN: grade the added dependency ===
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a824-3014-76fc-83fc-acb37bff8b50", "state": "accepted", "outcome": "PR 51 graded silver at b82433589af9"}}
+=== CHECK 05b: silver + unplanned-dependency at package.json ===
+silver []
+[{'flag': 'unplanned-dependency', 'path': 'package.json'}]
+=== GIVEN (second part) ===
+seeded 16e379c2a9e68fadd1089ea9192185b63b13c334
+{"name": "shop", "dependencies": {"left-pad": "^1.2.0"}}
+{"name": "shop", "dependencies": {"left-pad": "^1.3.0"}}
+=== CHECK 05c: base ^1.2.0 / head ^1.3.0 ===
+1
+1
+=== WHEN: grade the compatible bump ===
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a824-327b-7407-8f8c-f42e997f9b94", "state": "accepted", "outcome": "PR 51 graded gold at 16e379c2a9e6"}}
+=== CHECK 05d: gold, no flag ===
+gold [] []
+=== CLEANUP ===
+tmux_stopped=0
+home_removed=0
+post_nohome=0

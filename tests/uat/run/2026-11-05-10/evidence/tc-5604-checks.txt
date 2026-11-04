@@ -1,0 +1,21 @@
+=== PRECONDITIONS ===
+pre_nohome=0
+=== GIVEN ===
+seeded 23b7b2e1db332a729b144d81293ebd9a49d1d271
+=== CHECK 04a: deployed + ends reviewing ===
+1
+reviewing
+=== WHEN ===
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a822-f375-7542-aa44-997ce23dfcdc", "state": "accepted", "outcome": "PR 51 graded gold at 23b7b2e1db33"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a822-f4aa-7261-b917-46f6e2334208", "state": "accepted", "outcome": "PR 51 graded gold at 23b7b2e1db33"}}
+=== CHECK 04b: both accepted, same outcome ===
+accepted accepted True
+=== CHECK 04c: one grade record ===
+1
+=== CHECK 04d: state lines / grading count ===
+       2
+1
+=== CLEANUP ===
+tmux_stopped=0
+home_removed=0
+post_nohome=0

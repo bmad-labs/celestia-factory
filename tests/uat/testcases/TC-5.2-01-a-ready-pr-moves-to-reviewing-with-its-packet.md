@@ -5,7 +5,7 @@ carries `factory-quality` and `factory-quality/tests` `success` and one Holdout 
 Lead's `celestia run set` with `to: reviewing` writes one `validating → reviewing` record, and its answer
 carries `data.review_packet` naming both checks and `HS-07: pass`.
 
-**Status**: PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 11/11 checks
+**Status**: NOT RUN — material corrected after run 2026-11-05-09; rerun pending
 
 **Host / environment**: the VM `factory-lab`, the shared harness
 `$PROJECT_ROOT/tests/uat/harness/story-3-7/` (its `README.md` names every file), a scratch home
@@ -78,8 +78,10 @@ printf -- '---\ntitle: Create and close named Labs\nstatus: done\n---\n' > "$SPE
 printf -- '---\ntitle: Claim the next ready Story\nstatus: ready-for-dev\n---\n' > "$SPECS/spec-4-2-claim.md"
 cat > "$RUN_DIR/evidence/tc-5201-checks.json" <<'JSON'
 {"check_runs": [
-  {"name": "factory-quality", "status": "completed", "conclusion": "success"},
-  {"name": "factory-quality/tests", "status": "completed", "conclusion": "success"}
+  {"name": "factory-quality", "status": "completed", "conclusion": "success",
+   "app": {"slug": "celestia-factory"}},
+  {"name": "factory-quality/tests", "status": "completed", "conclusion": "success",
+   "app": {"slug": "celestia-factory"}}
 ]}
 JSON
 cat > /tmp/cfuat-37/bin/gh <<SH

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.protected_path import may_write
+from celestia.shared.domain.rules.protected_path import may_write, story_pr_offenders
 from celestia.shared.domain.rules.story_spec import spec_folder, spec_pattern
 from celestia.shared.domain.rules.story_worktree import story_branch, story_worktree
 
@@ -566,3 +566,71 @@ def test_should_allow_a_source_file_when_the_symlink_stays_inside_the_worktree(t
 
     # Assert
     assert result is True
+
+
+def test_should_allow_the_path_when_a_dev_path_is_inside_the_row():
+    # Arrange
+    paths = ("src/auth/lock.py",)
+
+    # Act
+    target = story_pr_offenders(paths, "4-4", "story/4-4-build", PRIORITIES, WIKI)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_refuse_the_path_when_a_dev_path_is_outside_the_row():
+    # Arrange
+    paths = (".github/workflows/ci.yml",)
+
+    # Act
+    target = story_pr_offenders(paths, "4-4", "story/4-4-build", PRIORITIES, WIKI)
+
+    # Assert
+    assert target == (".github/workflows/ci.yml",)
+
+
+def test_should_allow_a_workflow_when_the_branch_is_a_setup_branch():
+    # Arrange
+    paths = (".github/workflows/ci.yml",)
+
+    # Act
+    target = story_pr_offenders(paths, "4-4", "setup/4-4-ci", PRIORITIES, WIKI)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_allow_the_storys_own_spec_when_the_story_pr_adds_it():
+    # Arrange
+    spec = ".ai-aftifacts/implementation-artifacts/spec-4-4-a-build.md"
+
+    # Act
+    target = story_pr_offenders((spec,), "4-4", "story/4-4-build", PRIORITIES, WIKI)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_refuse_another_storys_spec_when_the_story_pr_adds_it():
+    # Arrange
+    spec = ".ai-aftifacts/implementation-artifacts/spec-4-3-a-build.md"
+
+    # Act
+    target = story_pr_offenders((spec,), "4-4", "story/4-4-build", PRIORITIES, WIKI)
+
+    # Assert
+    assert target == (spec,)
+
+
+def test_should_answer_as_before_when_may_write_reads_a_dev_path():
+    # Arrange
+    worktree = WORKTREE
+    path = worktree / "src" / "auth" / "lock.py"
+
+    # Act
+    allowed = may_write(Role.DEV, worktree, path, PRIORITIES, WIKI, "story/4-4-build")
+    refused = may_write(Role.DEV, worktree, worktree / "epics.md", PRIORITIES, WIKI, "story/4-4-build")
+
+    # Assert
+    assert (allowed, refused) == (True, False)

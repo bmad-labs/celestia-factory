@@ -42,6 +42,7 @@ from celestia.shared.domain.rules.quality_contract import (
     check_run_body,
     contract_fault,
     contract_of,
+    is_test_file,
     test_weakenings,
     verdict,
     weakenings,
@@ -57,16 +58,6 @@ TEST_COMMANDS = (
     ("package.json", "npm test"),
     ("pyproject.toml", "uv run pytest"),
     ("go.mod", "go test ./..."),
-)
-TEST_FILE_SUFFIXES = (
-    ".test.js",
-    ".test.jsx",
-    ".test.ts",
-    ".test.tsx",
-    ".spec.js",
-    ".spec.jsx",
-    ".spec.ts",
-    ".spec.tsx",
 )
 # A tree the product did not write, or a test file copied from a dependency, is not part of the inventory.
 SKIPPED_DIRECTORIES = frozenset(
@@ -239,21 +230,11 @@ def _test_inventory(worktree: Path) -> dict[str, str]:
         directories[:] = sorted(name for name in directories if name not in SKIPPED_DIRECTORIES)
         for name in sorted(files):
             path = Path(folder, name)
-            if _is_test_file(path):
+            if is_test_file(name):
                 inventory[path.relative_to(worktree).as_posix()] = path.read_text(
                     encoding="utf-8", errors="replace"
                 )
     return inventory
-
-
-def _is_test_file(path: Path) -> bool:
-    """A test file by its name: the three stack conventions the presets ship."""
-    name = path.name
-    return (
-        (name.startswith("test_") and name.endswith(".py"))
-        or name.endswith(("_test.py", "_test.go"))
-        or name.endswith(TEST_FILE_SUFFIXES)
-    )
 
 
 def _gate_verdict(verdicts: Sequence[CheckVerdict]) -> CheckVerdict:

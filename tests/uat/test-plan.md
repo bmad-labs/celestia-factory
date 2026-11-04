@@ -386,23 +386,28 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.1-03 | `command = ""` fails `factory-quality/types` "not set" and fails the gate | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-15/`), 5/5 checks | `TC-5.1-03-a-not-set-check-fails-the-gate.md` |
 | TC-5.1-04 | A test file the head commit deletes posts `quality-weakened` `neutral` with one `weakened-test` line, and the gate stays `success` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-15/`), 5/5 checks | `TC-5.1-04-a-removed-test-is-a-risk-flag.md` |
 | TC-5.1-05 | A real PR run posts eight check runs on the PR head SHA | High | BLOCKED — GitHub Actions cannot be enabled on the scratch repo inside the guest; static proof in `tests/workflows/test_factory_quality_workflow.py` | `TC-5.1-05-the-workflow-posts-on-the-pr-head.md` |
-| TC-5.2-01 | A PR at a SHA with two green checks and one passing Scenario moves `validating → reviewing` and its answer carries the packet | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 11/11 checks | `TC-5.2-01-a-ready-pr-moves-to-reviewing-with-its-packet.md` |
-| TC-5.2-02 | A `factory-quality` `failure` at the SHA answers `refused CF304` naming that check and writes no record | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 6/6 checks | `TC-5.2-02-a-red-check-refuses-the-review.md` |
-| TC-5.2-03 | Green CI with one `holdout.result` `fail` answers `refused CF304` naming `HS-07` and writes no record | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 6/6 checks | `TC-5.2-03-a-failed-holdout-refuses-the-review.md` |
+| TC-5.2-01 | A PR at a SHA with two green checks and one passing Scenario moves `validating → reviewing` and its answer carries the packet | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.2-01-a-ready-pr-moves-to-reviewing-with-its-packet.md` |
+| TC-5.2-02 | A `factory-quality` `failure` at the SHA answers `refused CF304` naming that check and writes no record | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.2-02-a-red-check-refuses-the-review.md` |
+| TC-5.2-03 | Green CI with one `holdout.result` `fail` answers `refused CF304` naming `HS-07` and writes no record | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.2-03-a-failed-holdout-refuses-the-review.md` |
 | TC-5.2-04 | A Review Lead Profile on the Dev Agent's model leaves one `CF608` health problem naming `profiles/review-lead.toml: model`, and no session starts | High | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 7/7 checks | `TC-5.2-04-a-shared-model-stops-the-config.md` |
 | TC-5.2-05 | The skill starts one fresh reviewer subagent per PR SHA with only the packet | High | BLOCKED — a subagent's prompt is visible only inside a real Claude Code session; static proof in `test_review_lead_skill_review.py` | `TC-5.2-05-the-skill-starts-one-fresh-reviewer.md` |
-| TC-5.3-01 | A `send-back` with two lined findings posts one `COMMENT` review with two inline comments and writes the verdict file | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 15/15 checks | `TC-5.3-01-a-send-back-posts-one-review-with-two-inline-comments.md` |
-| TC-5.3-02 | A blank `cites` answers `invalid CF101` naming finding 1, and posts nothing | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-04/`), 7/7 checks | `TC-5.3-02-a-finding-with-no-citation-is-refused.md` |
-| TC-5.3-03 | A finding with no line becomes one PR comment while the review carries the lined finding | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 10/10 checks | `TC-5.3-03-a-finding-with-no-line-becomes-a-pr-comment.md` |
-| TC-5.3-04 | An `HTTP 422` to the review is retried once without inline comments, then one PR comment per lined finding | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 18/18 checks | `TC-5.3-04-a-refused-inline-comment-moves-to-a-pr-comment.md` |
-| TC-5.3-05 | The same `request_id` posts one review in total and both calls answer `ok` with the same `review_url` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 11/11 checks | `TC-5.3-05-the-same-request-id-posts-one-review.md` |
-| TC-5.4-01 | A `send-back` writes one `verdict` item whose `ref` is the verdict path, and the DM's claim records `review_cycle` +1 with no Lab loop | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 11/11 checks | `TC-5.4-01-a-send-back-wakes-the-dm-and-spends-one-review-cycle.md` |
+| TC-5.3-01 | A `send-back` with two lined findings posts one `COMMENT` review with two inline comments and writes the verdict file | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.3-01-a-send-back-posts-one-review-with-two-inline-comments.md` |
+| TC-5.3-02 | A blank `cites` answers `invalid CF101` naming finding 1, and posts nothing | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.3-02-a-finding-with-no-citation-is-refused.md` |
+| TC-5.3-03 | A finding with no line becomes one PR comment while the review carries the lined finding | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.3-03-a-finding-with-no-line-becomes-a-pr-comment.md` |
+| TC-5.3-04 | An `HTTP 422` to the review is retried once without inline comments, then one PR comment per lined finding | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.3-04-a-refused-inline-comment-moves-to-a-pr-comment.md` |
+| TC-5.3-05 | The same `request_id` posts one review in total and both calls answer `ok` with the same `review_url` | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.3-05-the-same-request-id-posts-one-review.md` |
+| TC-5.4-01 | A `send-back` writes one `verdict` item whose `ref` is the verdict path, and the DM's claim records `review_cycle` +1 with no Lab loop | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.4-01-a-send-back-wakes-the-dm-and-spends-one-review-cycle.md` |
 | TC-5.4-02 | The DM's Story Handover Note names every standing finding, and the Lab reads it at `--agent-id delivery-manager --n 5` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 7/7 checks | `TC-5.4-02-the-fix-list-reaches-the-lab.md` |
 | TC-5.4-03 | `celestia comment --in-reply-to 1001` logs one `POST pulls/42/comments/1001/replies` and answers the new comment id | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 8/8 checks | `TC-5.4-03-a-reply-lands-in-the-findings-own-thread.md` |
-| TC-5.4-04 | A finding with no `comment_id` is answered as one PR-level comment naming its number and `path:line` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 8/8 checks | `TC-5.4-04-a-finding-with-no-thread-is-answered-at-pr-level.md` |
+| TC-5.4-04 | A finding with no `comment_id` is answered as one PR-level comment naming its number and `path:line` | Critical | NOT RUN — material corrected after run 2026-11-05-09; rerun pending | `TC-5.4-04-a-finding-with-no-thread-is-answered-at-pr-level.md` |
 | TC-5.5-01 | The claim at `review_cycle` 4 writes 5, and the next claim answers `refused CF413` naming `review_cycle`, the 5 cycles and the rescue, writing no record | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-08/`), 19/19 checks | `TC-5.5-01-the-fifth-review-cycle-is-allowed-and-the-sixth-is-refused.md` |
 | TC-5.5-02 | The rescue opens one `factory:escalation` issue assigned to the User and one `escalation.opened` with `story_id` 5-5, `pr` 55 and `default_safe: false` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-08/`), 12/12 checks | `TC-5.5-02-the-rescue-escalation-reaches-the-user.md` |
 | TC-5.5-03 | The park writes `reviewing → parked` with counters unchanged and `parked: true`, the User's comment becomes one `user-reply` item, and the resume keeps `review_cycle` 5 | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-08/`), 15/15 checks | `TC-5.5-03-the-parked-story-waits-and-resumes-after-the-answer.md` |
+| TC-5.6-01 | A clean PR at one SHA writes one `grade.pr` `gold` with both arrays empty, one `reviewing → grading` record and one `request-outcome` item | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-10/`), 8/8 checks | `TC-5.6-01-a-clean-pr-grades-gold.md` |
+| TC-5.6-02 | A changed path in `always_review` grades `silver` and the flag names `src/auth/login.py` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-10/`), 4/4 checks | `TC-5.6-02-a-path-in-always-review-grades-silver.md` |
+| TC-5.6-03 | A failing `factory-quality/tests` grades `bronze` naming it, and the next claim writes `grading → claimed` with `review_cycle` 2 | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-10/`), 5/5 checks | `TC-5.6-03-a-failing-check-grades-bronze.md` |
+| TC-5.6-04 | A second grade at one SHA answers the first grade after `staging` moved, with one grade and one `grading` record on file | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-10/`), 6/6 checks | `TC-5.6-04-a-second-grade-at-one-sha-answers-the-first.md` |
+| TC-5.6-05 | An added dependency grades `silver` with `unplanned-dependency` at `package.json`, and a compatible bump grades `gold` with no flag | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-10/`), 6/6 checks | `TC-5.6-05-a-new-dependency-grades-silver.md` |
 
 ## 6. Test Data
 
@@ -658,13 +663,17 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   drives the real `celestia run set` with `to: reviewing`. The harness's `gh` answers no check run, so a
   case writes its own `/tmp/cfuat-37/bin/gh` that answers `commits/<sha>/check-runs` from a JSON file and
   delegates every other call to `fake-gh.py`; the runner resolves `gh` on each call, so no restart is
-  needed and `stop-harness.sh` removes the file. TC-5.2-04 restarts the runner over the same home after it
-  edits the scratch Profile, because config is read once per process. TC-5.2-05 is BLOCKED: a subagent's
+  needed and `stop-harness.sh` removes the file. Every seeded run carries `app: {"slug":
+  "celestia-factory"}`, because `check_runs` keeps only the Factory App's runs. TC-5.2-04 restarts the
+  runner over the same home after it edits the scratch Profile, because config is read once per process.
+  TC-5.2-05 is BLOCKED: a subagent's
   own prompt is visible only inside a real Claude Code session, so the skill text has static proof only.
 - The 5.3 cases reuse the same harness and need no model turn and no `cua-vm`: each seeds one `validating`
   move, one passing `holdout.result` at the PR SHA and the SHA's check runs in the stand-in's `checks` map,
   then drives the real `celestia review verdict`. The harness's `fake-gh.py` now answers
   `pulls/42/reviews` on `POST` and on `--paginate`, and reads `commits/<sha>/check-runs` from that map.
+  Every seeded run carries `app: {"slug": "celestia-factory"}`, because `check_runs` keeps only the
+  Factory App's runs.
   TC-5.3-04 scripts one `failures` entry so the first review `POST` answers `HTTP 422`. TC-5.3-02 sends
   `cites` as one space, because `""` fails the request schema before the runner's citation rule runs.
 - The 5.4 cases reuse the same harness and need no model turn and no `cua-vm`. TC-5.4-01 seeds the three
@@ -674,10 +683,19 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   `celestia records tail --agent-id delivery-manager`. TC-5.4-03 and TC-5.4-04 seed the verdict file, so no
   review post is needed. The harness now gives every inline comment an id and answers
   `pulls/<n>/comments/<id>/replies`, because Story 5.4 reads the id the review posted and the DM replies in
-  its thread.
+  its thread. Every seeded run carries `app: {"slug": "celestia-factory"}`, because `check_runs` keeps
+  only the Factory App's runs.
 - The 5.5 cases reuse the same harness and need no model turn and no `cua-vm`. Each seeds the four moves
   before the review (`claimed`, `building`, `validating`, `reviewing`) because they are the precondition, then
   drives the real `celestia run set` claim and the real `celestia escalation open`. TC-5.5-01 seeds
   `review_cycle` 4 for the fifth claim and rewrites the log at 5 for the refused sixth. TC-5.5-03 seeds a
   Story worktree and its `worktrees.json` entry so the park mark is visible, then seeds the User's comment
   into the stand-in's `comments` map and waits one 60 s loop for the `user-reply` item and the bell.
+- The 5.6 cases reuse the same harness and need no model turn and no `cua-vm`. Each pushes a real Story
+  branch to the stand-in `origin`, so the grade's diff from the merge base is a product change and not a
+  Ticket Tree file, and seeds the `reviewing` move, one passing `holdout.result`, the verdict file and the
+  SHA's entry in the stand-in's `checks` map. Every seeded run carries `app: {"slug":
+  "celestia-factory"}`, because `check_runs` keeps only the Factory App's runs. The runner fetches the gate
+  before it grades, so the pushed head is visible. TC-5.6-03 also seeds the plan entry its claim reads. TC-5.6-05 uses one home for two
+  runs: the common bump run first puts `package.json` at `^1.2.0` on `staging`, so the base manifest holds
+  the dependency the head upgrades.

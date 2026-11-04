@@ -1,0 +1,22 @@
+=== PRECONDITIONS ===
+pre_nohome=0
+=== GIVEN ===
+seeded 2f9982f2b3bec33bcede3c32bab5af8aa066a911
+=== CHECK 03a: ends reviewing, one cycle spent ===
+reviewing 1
+=== WHEN: grade ===
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a821-c6b7-753f-8008-b8a74a8ec5ca", "state": "accepted", "outcome": "PR 51 graded bronze at 2f9982f2b3be"}}
+=== CHECK 03b: bronze names the failing check ===
+bronze ['factory-quality/tests'] []
+=== CHECK 03c: state move to grading ===
+grading
+=== WHEN: claim ===
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a821-c7c6-701f-84f7-dc5920f00cad", "from": "grading", "to": "claimed"}}
+=== CHECK 03d: claim landed ===
+ok grading claimed
+=== CHECK 03e: grading -> claimed, cycle 2 ===
+grading claimed 2 0
+=== CLEANUP ===
+tmux_stopped=0
+home_removed=0
+post_nohome=0

@@ -40,7 +40,7 @@ def review_refusal(
         return f"no check ran at `{short}`"
     if not _all_review_checks_passed(checked):
         return f"{GATE_CHECK} is not green at `{short}`: {_not_passing(checked)}"
-    results = _results_at(holdouts, sha)
+    results = holdout_results(holdouts, sha)
     if not results:
         return f"no Holdout Scenario ran at `{short}`; the App Validator proved nothing about this Story"
     failed = sorted(scenario for scenario, result in results.items() if result != PASS)
@@ -60,7 +60,7 @@ def review_packet(sha: str, checks: Iterable[CheckRun], holdouts: Iterable[Recor
     lines = [f"## CI at {short}"]
     lines += [_check_line(run) for run in sorted(checks, key=lambda run: run.name)]
     lines += ["", f"## Holdout Scenarios at {short}"]
-    results = _results_at(holdouts, sha)
+    results = holdout_results(holdouts, sha)
     if results:
         lines += [f"{scenario}: {results[scenario]}" for scenario in sorted(results)]
     else:
@@ -82,7 +82,7 @@ def _check_line(run: CheckRun) -> str:
     return f"{run.name}: {run.conclusion or run.status}"
 
 
-def _results_at(holdouts: Iterable[Record], sha: str) -> dict[str, str]:
+def holdout_results(holdouts: Iterable[Record], sha: str) -> dict[str, str]:
     """The last result of each Scenario at `sha`; a result for another SHA is not this review's.
 
     A rerun after `fail → claimed → building` appends a second record for the same id, and the last one

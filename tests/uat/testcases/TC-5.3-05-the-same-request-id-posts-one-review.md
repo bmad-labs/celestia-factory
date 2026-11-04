@@ -4,7 +4,7 @@ Proves Story 5.3's third acceptance block (`epics.md:1530-1531`, AD-16, D5): giv
 its review and wrote its file, the same JSON runs again and GitHub receives one review `POST` in total and no
 second comment. Both answers are `ok` with the same `review_url`, never `CF104`.
 
-**Status**: PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-03/`), 11/11 checks
+**Status**: NOT RUN — material corrected after run 2026-11-05-09; rerun pending
 
 **Host / environment**: the VM `factory-lab`, the shared harness
 `$PROJECT_ROOT/tests/uat/harness/story-3-7/`, a scratch home `/tmp/cfuat-37/home` served by the real
@@ -42,7 +42,8 @@ import json, sys
 path, sha = sys.argv[1], sys.argv[2]
 state = json.load(open(path, encoding="utf-8"))
 state["checks"] = {sha: [
-    {"name": "factory-quality", "status": "completed", "conclusion": "success"},
+    {"name": "factory-quality", "status": "completed", "conclusion": "success",
+     "app": {"slug": "celestia-factory"}},
 ]}
 json.dump(state, open(path, "w", encoding="utf-8"), indent=2)
 PY

@@ -4,7 +4,7 @@ Proves Story 5.2 acceptance criterion 1's second half (`epics.md:1496-1500`): gi
 `holdout.result` `fail` at the PR SHA, the Review Lead's `celestia run set` with `to: reviewing` answers
 `refused CF304` naming the `scenario_id`, and no record is written.
 
-**Status**: PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 6/6 checks
+**Status**: NOT RUN — material corrected after run 2026-11-05-09; rerun pending
 
 **Host / environment**: the VM `factory-lab`, the shared harness
 `$PROJECT_ROOT/tests/uat/harness/story-3-7/`, a scratch home `/tmp/cfuat-37/home` served by the real
@@ -74,8 +74,10 @@ printf -- '---\ntitle: Create and close named Labs\nstatus: done\n---\n' > "$SPE
 printf -- '---\ntitle: Claim the next ready Story\nstatus: ready-for-dev\n---\n' > "$SPECS/spec-4-2-claim.md"
 cat > "$RUN_DIR/evidence/tc-5203-checks.json" <<'JSON'
 {"check_runs": [
-  {"name": "factory-quality", "status": "completed", "conclusion": "success"},
-  {"name": "factory-quality/tests", "status": "completed", "conclusion": "success"}
+  {"name": "factory-quality", "status": "completed", "conclusion": "success",
+   "app": {"slug": "celestia-factory"}},
+  {"name": "factory-quality/tests", "status": "completed", "conclusion": "success",
+   "app": {"slug": "celestia-factory"}}
 ]}
 JSON
 cat > /tmp/cfuat-37/bin/gh <<SH
