@@ -373,6 +373,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.9-03 | After a park the Lab claims the next Story in its own worktree, and the parked worktree stays on disk with its branch | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-11/`, 7/7) | `TC-4.9-03-the-lab-claims-the-next-story-after-a-park.md` |
 | TC-4.9-04 | A parked Story resumes with `to: claimed` in the same Lab, a new Dev session on the same worktree whose prompt names the spec path, and the entry loses `parked` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-11/`, 7/7) | `TC-4.9-04-the-resume-reuses-the-worktree-by-spec-path.md` |
 | TC-4.9-05 | `lab-destroy` for a Lab holding a parked Story is `CF405`, and no `lab.destroyed` line is written | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-11/`; one Given check corrected after the run — it read `lab_id` off the `parked` row, which carries none — product checks passed there) | `TC-4.9-05-a-parked-story-keeps-its-lab-open.md` |
+| TC-4.10-01 | `worktrees.json` follows the worktree: one uncommitted file and one loop make `head` the real `HEAD` and `dirty` true, and a quiet pass writes nothing | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-13/`, 6/6) | `TC-4.10-01-worktrees-json-follows-the-worktree.md` |
+| TC-4.10-02 | A shared Agent's `worktree list` answers the Lab entries with `parked`, and a Lab Agent is refused `CF201` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-13/`, 7/7) | `TC-4.10-02-shared-lists-and-lab-is-refused.md` |
+| TC-4.10-03 | A shared Agent's rendered settings allow `Read(//…/work/lab-*/**)`, and the live launch argv holds no `--add-dir` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-13/`, 6/6) | `TC-4.10-03-settings-allow-the-lab-read.md` |
+| TC-4.10-04 | The Dev and Validator skills name their own Lab only, and the five shared skills keep the read rule | High | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-13/`, 5/5) | `TC-4.10-04-a-lab-reads-its-own-lab.md` |
 
 ## 6. Test Data
 

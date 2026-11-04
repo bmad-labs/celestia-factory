@@ -164,3 +164,23 @@ def test_should_build_the_same_flags_on_start_and_resume_when_the_launch_argv_is
         "1000000",
         "Load the factory-po skill and follow its boot read order.",
     ]
+
+
+def test_should_hold_no_add_dir_when_a_shared_agent_launches():
+    # Arrange
+    target = ClaudeCliProcessApi(TOOLS, CONFIG, FakeRun((0, "", "")))
+    launch = SessionLaunch(
+        session_id="s-1",
+        resumed=False,
+        display_name="Nahida",
+        settings=Path("/h/settings/po.json"),
+        permission_mode="acceptEdits",
+        profile=PROFILE,
+        first_prompt="Load the factory-po skill and follow its boot read order.",
+    )
+
+    # Act
+    result = target.launch_argv("2.1.308", launch)
+
+    # Assert
+    assert "--add-dir" not in result

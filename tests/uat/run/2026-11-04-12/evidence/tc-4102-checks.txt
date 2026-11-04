@@ -1,0 +1,12 @@
+T1:
+ok 2
+exit=0
+T2:
+['lab-1'] True
+T3:
+[True] [None]
+T4:
+{"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+exit=3
+T5:
+0

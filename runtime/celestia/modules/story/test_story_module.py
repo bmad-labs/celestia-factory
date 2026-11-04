@@ -1,6 +1,7 @@
 from celestia.modules.story import story_module
 from celestia.modules.story.models.presenters.holdout_result_presenter import HoldoutResultPresenter
 from celestia.modules.story.models.presenters.run_state_presenter import RunStatePresenter
+from celestia.modules.story.models.presenters.worktree_list_presenter import WorktreeListPresenter
 from celestia.modules.story.models.requests.holdout_result_request import HoldoutResultRequest
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.modules.story.story_controller import StoryController
@@ -21,22 +22,29 @@ class StubRecordHoldoutResult:
         return HoldoutResultPresenter("id-2")
 
 
-def test_should_hold_the_two_run_commands_in_catalog_order_when_the_module_is_read():
+class StubListWorktrees:
+    def execute(self, lab_id=None) -> WorktreeListPresenter:
+        return WorktreeListPresenter([])
+
+
+def _controller() -> StoryController:
+    return StoryController(StubSetRunState(), StubRecordHoldoutResult(), StubListWorktrees())
+
+
+def test_should_hold_the_three_commands_in_catalog_order_when_the_module_is_read():
     # Arrange
     target = story_module
 
     # Act
-    methods = target.rpc_methods(StoryController(StubSetRunState(), StubRecordHoldoutResult()))
+    methods = target.rpc_methods(_controller())
 
     # Assert
-    assert list(methods) == ["agent.run.set", "agent.holdout.result"]
+    assert list(methods) == ["agent.run.set", "agent.holdout.result", "agent.worktree.list"]
 
 
 def test_should_answer_the_move_when_the_run_command_runs():
     # Arrange
-    [run_set, _] = story_module.rpc_methods(
-        StoryController(StubSetRunState(), StubRecordHoldoutResult())
-    ).values()
+    run_set = story_module.rpc_methods(_controller())["agent.run.set"]
 
     # Act
     response = run_set(
@@ -55,9 +63,7 @@ def test_should_answer_the_move_when_the_run_command_runs():
 
 def test_should_answer_the_record_id_when_the_holdout_command_runs():
     # Arrange
-    [_, holdout_result] = story_module.rpc_methods(
-        StoryController(StubSetRunState(), StubRecordHoldoutResult())
-    ).values()
+    holdout_result = story_module.rpc_methods(_controller())["agent.holdout.result"]
 
     # Act
     response = holdout_result(
@@ -74,3 +80,14 @@ def test_should_answer_the_record_id_when_the_holdout_command_runs():
 
     # Assert
     assert response.data == {"record_id": "id-2"}
+
+
+def test_should_answer_the_worktree_list_when_the_list_command_runs():
+    # Arrange
+    worktree_list = story_module.rpc_methods(_controller())["agent.worktree.list"]
+
+    # Act
+    response = worktree_list(DM, {"lab_id": "lab-1"})
+
+    # Assert
+    assert response.data == {"worktrees": []}

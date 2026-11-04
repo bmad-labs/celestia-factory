@@ -2081,6 +2081,10 @@
                       },
                       "dirty": {
                         "type": "boolean"
+                      },
+                      "parked": {
+                        "type": "boolean",
+                        "description": "A parked Story keeps its worktree (AD-20)"
                       }
                     },
                     "required": [

@@ -59,6 +59,7 @@ METHODS = {
     "agent.records.tail": _echo,
     "agent.channel.post": _echo,
     "agent.session-log": _never,
+    "agent.worktree.list": _never,
 }
 
 
@@ -212,6 +213,18 @@ def test_should_refuse_with_cf201_when_a_role_calls_a_command_of_another_role():
 
         # Act
         result = target.call("agent.session-log", {"story_id": "1-2"})
+
+    # Assert
+    assert result == {"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+
+
+def test_should_refuse_with_cf201_when_a_lab_agent_lists_the_worktrees():
+    # Arrange
+    with serving(_agent):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.worktree.list", {"lab_id": "lab-1"})
 
     # Assert
     assert result == {"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}

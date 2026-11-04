@@ -161,9 +161,10 @@ def test_should_place_the_validation_section_after_the_holdout_section():
     headings = [
         line for line in VALIDATOR_SKILL.read_text(encoding="utf-8").splitlines() if line.startswith("## ")
     ]
+    holdouts = headings.index("## Holdout Scenarios")
 
     # Act
-    order = (headings.index("## Holdout Scenarios"), headings.index(SECTION))
+    order = (holdouts, headings.index("## Your Lab only"), headings.index(SECTION))
 
     # Assert
-    assert order == (headings.index("## Holdout Scenarios"), headings.index("## Holdout Scenarios") + 1)
+    assert order == (holdouts, holdouts + 1, holdouts + 2)
