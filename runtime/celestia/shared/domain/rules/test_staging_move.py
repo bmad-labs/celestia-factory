@@ -1,5 +1,6 @@
 import pytest
 
+from celestia.shared.domain.rules.diff_paths import changes
 from celestia.shared.domain.rules.staging_move import staging_move_harmless
 
 WIKI = "docs/wiki/"
@@ -78,3 +79,17 @@ def test_should_pass_a_wiki_move_when_no_wiki_path_is_configured():
 
     # Assert
     assert result is False
+
+
+def test_should_name_each_path_and_its_lines_when_the_diff_holds_two_blocks():
+    # Arrange
+    diff = _diff(SPEC, "status: in-review", "status: done") + _diff(WIKI + "login.md", "old", "new")
+
+    # Act
+    result = changes(diff)
+
+    # Assert
+    assert result == [
+        (SPEC, ["-status: in-review", "+status: done"]),
+        (WIKI + "login.md", ["-old", "+new"]),
+    ]

@@ -354,6 +354,7 @@ def test_should_read_a_pull_request_with_its_branches_and_merge_time_when_the_me
             "baseRefName": "staging",
             "state": "MERGED",
             "mergedAt": "2026-11-02T08:00:00Z",
+            "title": "3: the plan",
         }
     )
     mock_run = FakeRun((0, answer, ""))
@@ -365,14 +366,14 @@ def test_should_read_a_pull_request_with_its_branches_and_merge_time_when_the_me
     # Assert
     assert (pull.number, pull.url, pull.head_sha, pull.state) == (42, PR_URL, "abc123", "MERGED")
     assert (pull.head_branch, pull.base_branch) == ("plan/epic-3", "staging")
-    assert pull.merged_at == "2026-11-02T08:00:00Z"
+    assert (pull.merged_at, pull.title) == ("2026-11-02T08:00:00Z", "3: the plan")
     assert mock_run.argvs[0] == [
         "gh",
         "pr",
         "view",
         "42",
         "--json",
-        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName",
+        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title",
         "--repo",
         "acme/shop",
     ]
@@ -389,6 +390,7 @@ def test_should_answer_no_merge_time_when_the_pull_request_is_still_open():
             "baseRefName": "staging",
             "state": "OPEN",
             "mergedAt": "",
+            "title": "3: the plan",
         }
     )
     target = _target(FakeRun((0, answer, "")))
@@ -808,6 +810,30 @@ def test_should_squash_merge_and_pin_the_head_when_the_gate_merges():
         "--squash",
         "--match-head-commit",
         "abc123",
+        "--repo",
+        "acme/shop",
+    ]
+
+
+def test_should_send_the_subject_when_the_merge_names_one():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.merge_pr(51, "abc123", "5-7: Gold PRs merge (#51)")
+
+    # Assert
+    assert mock_run.argvs[0] == [
+        "gh",
+        "pr",
+        "merge",
+        "51",
+        "--squash",
+        "--match-head-commit",
+        "abc123",
+        "--subject",
+        "5-7: Gold PRs merge (#51)",
         "--repo",
         "acme/shop",
     ]

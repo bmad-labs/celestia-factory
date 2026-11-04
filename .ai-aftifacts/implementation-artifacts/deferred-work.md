@@ -410,3 +410,30 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-6-pr-grade-before-any-merge.md`
   summary: AC 4's "a dependency the Blueprint plans raises no flag" is the Delivery Manager's judgement: no record holds the Blueprint's dependency list, so every added dependency raises `unplanned-dependency` and grades Silver.
   evidence: high. `epics.md:1587` and `prd.md:283` say a planned dependency is not a risk flag, but `06-data-modeling/factory-plan.schema.json` carries no dependency list and `factory.toml` carries none (`configuration.md:15`); the architecture review records the same gap (`reviews/review-rubric-v2.md:317,415`). The User decided on 2026-11-05 that the question is the AI's and the leader's call, not configuration: no key is added, the flag fires, the grade is Silver, and the Delivery Manager says in the PR thread why the dependency is planned. Blocker: a dependency list in `06-data-modeling/factory-plan.schema.json`, or an AC that names the judgement explicitly.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
+  summary: The UAT harness's `pr merge` points `staging` at the merged head instead of making a squash commit, so a case cannot show the merged tree carrying `staging`'s earlier commits.
+  evidence: low. `tests/uat/harness/story-3-7/fake-gh.py:195-212` sets `refs/heads/staging` to the head named in `--match-head-commit`. TC-5.7-02 therefore proves the harmless move by the absent `CF402`, and the unit test proves the rule. Blocker: the harness, tier: test bed; a faithful stand-in would squash the PR tree onto `staging`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
+  summary: `01-project-structure/shared-domain.md:124` lists `commit(path, message, trailers)`, and the merge needs the trailer on `commit_all`, so the interface table names a method the code does not have.
+  evidence: low. `git_api.py` carries `commit_all(worktree, message, author, trailers)` and no `commit`. Blocker: one row of `shared-domain.md`, tier: doc.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
+  summary: A GitHub refusal writes `merging → claimed`, a move the canon gives to the Delivery Manager, and the runner writes it as the refused request's last step.
+  evidence: low. `designs/README.md:178` and `shared/domain/entities/run.py:40` name the DM as the writer; without the move a refused merge strands the Story at `merging`, where no allowed move reaches `grading` again. Blocker: one clause in `designs/README.md:178` and `ARCHITECTURE-SPINE.md` AD-16, tier: contract.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
+  summary: `GitApi` gained `worktree_ignored(path)` and a `paths` argument on `diff`, and `01-project-structure/shared-domain.md:124` names neither.
+  evidence: low. Both serve the `done` commit's two block checks and the fail-closed worktree removal. Blocker: one row of `shared-domain.md`, tier: doc.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
+  summary: `gh pr merge` needs the PR title for AC 1's subject, and `read_pr` did not ask GitHub for it.
+  evidence: low. `epics.md:1606` fixes the subject as `<Factory Story id>: <PR title> (#<n>)` while `04-egress-api/github.md:30` named no `title`; the AC wins over the design subfolder, so the field joins the row as an additive detail change, approved by the Leader on 2026-11-05 and applied to `04-egress-api/github.md:30,68`. Blocker: the commit that lands the design row; until it lands, HEAD still names no `title`, tier: detail.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
+  summary: `04-egress-api/github.md:38` gives the merge a `--body <body>`, and no row names the text.
+  evidence: low. The Field sources table (`github.md:51-69`) names `--match-head-commit` and `--subject` only, so the merge sends no body and GitHub composes one from the commits. Blocker: a field-source row for `--body`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
+  summary: `01-project-structure/modules.md:150` lists four commands after a Story merge (cost summary, readiness grade, Wiki publish, Epic restart) that belong to other Stories.
+  evidence: low. `epics.md:1807-1810` gives `cost.summary` to Story 7.1; `epics.md:1651-1660` gives the readiness grade to Story 5.9; the Wiki publish is `epics.md:1920-1932` (Story 7.7) and the Epic restart is `epics.md:1717-1743` (Story 6.3). Story 5.7 sends none of them, and the ACs that own them add them. Blocker: Stories 5.9, 6.3 and 7.1/7.7.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
+  summary: `07-sequences/03-grade-and-merge.puml:70-78` writes `grading→merging` after the `stale-base` check, which leaves the canon's `merging→claimed` row unreachable.
+  evidence: medium. `designs/README.md:178` gives `merging → claimed` to the DM "Merge refused `stale-base`; the Lab rebases (no Review Cycle)", and AD-16's closed list of two-step refusals (`ARCHITECTURE-SPINE.md:476`) refuses at `merging`. The code writes `grading→merging` before the stale check, so the DM's claim spends no Review Cycle. Blocker: the puml's step order (`bmad-correct-course`, tier: detail).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
+  summary: A quick-flow Story's `done` commit changes its spec's `status:` line only, because the flow keeps no second status copy.
+  evidence: low. AD-6 (`ARCHITECTURE-SPINE.md:212-221`) mirrors status in `sprint-status.yaml` for the project flow only ("in the project flow, that Story's line"), and `epics.md:1606` says the same. Blocker: none; AD-6 decides it, so no design change is owed.

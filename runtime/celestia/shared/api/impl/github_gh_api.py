@@ -190,7 +190,7 @@ class GitHubGhApi:
                 "view",
                 str(number),
                 "--json",
-                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName",
+                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title",
             ]
         )
         merged_at = answer.get("mergedAt") if isinstance(answer, dict) else None
@@ -202,6 +202,7 @@ class GitHubGhApi:
             _text(answer, "baseRefName"),
             _text(answer, "state"),
             merged_at if isinstance(merged_at, str) and merged_at else None,
+            _text(answer, "title"),
         )
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
@@ -238,9 +239,15 @@ class GitHubGhApi:
             write=True,
         )
 
-    def merge_pr(self, number: int, sha: str) -> None:
-        """No subject or body: GitHub takes the PR title and its commit list, which is the Plan default."""
-        self._call(["pr", "merge", str(number), "--squash", "--match-head-commit", sha], None, write=True)
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
+        """`--subject` names the Story id, so the retrospective matches the squash commit to it.
+
+        No base: GitHub merges into the PR's own base, which the Story path checked to be `staging`.
+        """
+        arguments = ["pr", "merge", str(number), "--squash", "--match-head-commit", sha]
+        if subject is not None:
+            arguments += ["--subject", subject]
+        self._call(arguments, None, write=True)
 
     def check_runs(self, sha: str) -> tuple[CheckRun, ...]:
         """Only the runs this Factory App posted: another App's green run cannot stand in for ours."""

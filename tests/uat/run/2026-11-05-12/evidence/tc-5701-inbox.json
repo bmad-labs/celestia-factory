@@ -1,0 +1,1 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"items": [{"id": "01a1a8a6-76d6-7579-b273-e9bb77419871", "time": "2026-11-04T22:20:42.734Z", "item": "request-outcome", "ref": "01a1a8a6-76d4-7750-a471-3272cfebc3dc", "summary": "PR 51 squash-merged to staging at 0c861fe10a56"}]}}

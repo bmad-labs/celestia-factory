@@ -5,6 +5,7 @@ import pytest
 from celestia.shared.domain.rules.story_spec import (
     PROJECT_SPECS,
     QUICK_SPECS,
+    frontmatter_lines,
     quick_unit,
     spec_folder,
     spec_hint,
@@ -88,6 +89,26 @@ def test_should_answer_no_status_when_there_is_no_text():
 
     # Assert
     assert answer is None
+
+
+@pytest.mark.parametrize(
+    ("text", "lines"),
+    [
+        ("---\ntitle: x\nstatus: 'done'\n---\n", ["title: x", "status: 'done'"]),
+        ("\ufeff---\nstatus: 'done'\n---\n", ["status: 'done'"]),
+        ("body\nstatus: done\n", []),
+        ("---\ntitle: x\n", []),
+    ],
+)
+def test_should_answer_the_lines_between_the_delimiter_pair_when_the_frontmatter_is_read(text, lines):
+    # Arrange
+    given = text
+
+    # Act
+    answer = frontmatter_lines(given)
+
+    # Assert
+    assert answer == lines
 
 
 @pytest.mark.parametrize(

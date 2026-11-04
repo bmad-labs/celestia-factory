@@ -1,0 +1,325 @@
+delivery-manager:request:merge:51:051c6a0ac060
+== GIVEN-THEN-1 (kinds in requests.jsonl)
+['request.submitted']
+== END GIVEN
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(any(json.loads(l)["kind"] == "request.done" for l in open(sys.argv[1])))
+                                                                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/requests.jsonl'
+cp: /tmp/cfuat-37/home/gate/state/.factory/requests.jsonl: No such file or directory
+0
+0 0
+cat: /tmp/cfuat-run/2026-11-05-11/evidence/tc-5704-requests.jsonl: No such file or directory
+== WHEN-THEN-1 (one request.done naming the cut record)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; d=[x for x in r if x["kind"]=="request.done"]; print(len(d), d[0]["request_ref"] == [x for x in r if x["kind"]=="request.submitted"][0]["id"])
+                                               ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-run/2026-11-05-11/evidence/tc-5704-requests.jsonl'
+== WHEN-THEN-2 (merges and check runs; expect 1 1)
+0 0
+== WHEN-THEN-3 (PR branch new commits; expect 1)
+0
+== END WHEN
+26:2026-11-04 22:01:58,820 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/requests.jsonl (kept as .factory/archive/rejected/20261104T220158819375Z/.factory/requests.jsonl)
+27:2026-11-04 22:01:58,820 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/runs/5-7/grades.jsonl (kept as .factory/archive/rejected/20261104T220158819375Z/.factory/runs/5-7/grades.jsonl)
+28:2026-11-04 22:01:58,821 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/runs/5-7/state.jsonl (kept as .factory/archive/rejected/20261104T220158819375Z/.factory/runs/5-7/state.jsonl)
+tmux_stopped=0
+home_removed=0
+== CLEANED

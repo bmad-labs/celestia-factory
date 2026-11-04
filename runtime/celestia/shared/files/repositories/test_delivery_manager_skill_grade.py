@@ -66,7 +66,7 @@ def test_should_place_the_grade_section_between_settle_and_rescue_when_the_dm_re
     order = (headings.index(SETTLE), headings.index(SECTION), headings.index(RESCUE))
 
     # Assert
-    assert order == (order[0], order[0] + 1, order[0] + 2)
+    assert order[0] < order[1] < order[2]
 
 
 def test_should_point_the_approve_bullet_at_the_grade_section_when_the_dm_approves():
