@@ -1,0 +1,36 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2226
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=029dc760166b8023988ee4c7732d4e449d1e582b
+seeded 4 moves at review_cycle 5
+registered delivery-manager delivery-manager Nahida 2160
+PASS tc5502-01 expected=3 actual=3 rc=0
+PASS tc5502-02 expected=reviewing 5 actual=reviewing 5 rc=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a1a794-962e-70c6-9612-9690876aeca6", "issue": 60, "url": "https://github.com/acme/uat37/issues/60", "deadline": "2026-11-05T17:21:35Z"}}
+exit=0
+labels: ['factory:escalation']
+assignee: octocat
+repo: acme/uat37
+body-code-quoted: True
+record: escalation.opened delivery-manager rescue
+link: 5-5 55
+options: 2 recommendation: True
+default: Story 5-5 waits; other Stories go on False
+issue: True
+PASS tc5502-03 expected=1 actual=1 rc=0
+PASS tc5502-04 expected=1 actual=1 rc=0
+FAIL tc5502-05 expected=1 actual=0 rc=1
+PASS tc5502-06 expected=1 actual=1 rc=0
+PASS tc5502-07 expected=1 actual=1 rc=0
+PASS tc5502-08 expected=1 actual=1 rc=0
+PASS tc5502-09 expected=1 actual=1 rc=0
+PASS tc5502-10 expected=1 actual=1 rc=0
+PASS tc5502-11 expected=1 actual=1 rc=0
+PASS tc5502-12 expected=1 actual=1 rc=0
+tmux_stopped=0
+home_removed=0

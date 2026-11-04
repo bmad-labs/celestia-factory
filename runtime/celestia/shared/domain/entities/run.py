@@ -65,6 +65,7 @@ class Run:
     review_cycle: int = 0
     sha: str | None = None
     validated_sha: str | None = None
+    pr: int | None = None
 
     @classmethod
     def from_records(cls, records: Iterable[Record]) -> Run:
@@ -73,7 +74,8 @@ class Run:
         A move that names no `lab_id` keeps the Lab the earlier move named, and a move that names no
         counter keeps the count it reached. `sha` is the last SHA a move recorded: the claim's start
         commit until a later move names its own (Gap G22). `validated_sha` is only the SHA the last
-        `validating` move itself recorded, so a stale claim SHA can never stand in for a validation.
+        `validating` move itself recorded, so a stale claim SHA can never stand in for a validation. `pr`
+        is the last pull request a move named, which a rescue Escalation without a `story_id` matches.
         """
         run = cls(story_id="", state=None)
         for record in records:
@@ -95,6 +97,7 @@ class Run:
                 review_cycle=_count(fields.get("review_cycle"), run.review_cycle),
                 sha=sha if isinstance(sha, str) and sha else run.sha,
                 validated_sha=validated_sha,
+                pr=_pr(fields.get("pr"), run.pr),
             )
         return run
 
@@ -135,4 +138,9 @@ def _state(value: object) -> RunState | None:
 
 
 def _count(value: object, earlier: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else earlier
+
+
+def _pr(value: object, earlier: int | None) -> int | None:
+    """The pull request a move named; a value that is not a number keeps the earlier one."""
     return value if isinstance(value, int) and not isinstance(value, bool) else earlier

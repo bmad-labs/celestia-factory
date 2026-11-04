@@ -400,6 +400,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.4-02 | The DM's Story Handover Note names every standing finding, and the Lab reads it at `--agent-id delivery-manager --n 5` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 7/7 checks | `TC-5.4-02-the-fix-list-reaches-the-lab.md` |
 | TC-5.4-03 | `celestia comment --in-reply-to 1001` logs one `POST pulls/42/comments/1001/replies` and answers the new comment id | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 8/8 checks | `TC-5.4-03-a-reply-lands-in-the-findings-own-thread.md` |
 | TC-5.4-04 | A finding with no `comment_id` is answered as one PR-level comment naming its number and `path:line` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-06/`), 8/8 checks | `TC-5.4-04-a-finding-with-no-thread-is-answered-at-pr-level.md` |
+| TC-5.5-01 | The claim at `review_cycle` 4 writes 5, and the next claim answers `refused CF413` naming `review_cycle`, the 5 cycles and the rescue, writing no record | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-08/`), 19/19 checks | `TC-5.5-01-the-fifth-review-cycle-is-allowed-and-the-sixth-is-refused.md` |
+| TC-5.5-02 | The rescue opens one `factory:escalation` issue assigned to the User and one `escalation.opened` with `story_id` 5-5, `pr` 55 and `default_safe: false` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-08/`), 12/12 checks | `TC-5.5-02-the-rescue-escalation-reaches-the-user.md` |
+| TC-5.5-03 | The park writes `reviewing → parked` with counters unchanged and `parked: true`, the User's comment becomes one `user-reply` item, and the resume keeps `review_cycle` 5 | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-08/`), 15/15 checks | `TC-5.5-03-the-parked-story-waits-and-resumes-after-the-answer.md` |
 
 ## 6. Test Data
 
@@ -672,3 +675,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   review post is needed. The harness now gives every inline comment an id and answers
   `pulls/<n>/comments/<id>/replies`, because Story 5.4 reads the id the review posted and the DM replies in
   its thread.
+- The 5.5 cases reuse the same harness and need no model turn and no `cua-vm`. Each seeds the four moves
+  before the review (`claimed`, `building`, `validating`, `reviewing`) because they are the precondition, then
+  drives the real `celestia run set` claim and the real `celestia escalation open`. TC-5.5-01 seeds
+  `review_cycle` 4 for the fifth claim and rewrites the log at 5 for the refused sixth. TC-5.5-03 seeds a
+  Story worktree and its `worktrees.json` entry so the park mark is visible, then seeds the User's comment
+  into the stand-in's `comments` map and waits one 60 s loop for the `user-reply` item and the bell.

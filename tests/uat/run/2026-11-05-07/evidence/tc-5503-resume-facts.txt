@@ -1,0 +1,2 @@
+move: parked claimed lab-1
+counters: 5 0

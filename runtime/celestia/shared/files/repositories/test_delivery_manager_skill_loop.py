@@ -136,3 +136,14 @@ def test_should_point_a_blocked_result_at_the_loop_section_when_the_dm_reads_the
 
     # Assert
     assert answer is True
+
+
+def test_should_leave_the_cycle_cap_to_the_settle_section_when_a_claim_is_refused():
+    # Arrange
+    loop = _prose(section(SECTION, DM_SKILL))
+
+    # Act
+    answer = ("`review_cycle`" in loop, "`## Rescue a reviewed PR`" in loop)
+
+    # Assert
+    assert answer == (False, False)

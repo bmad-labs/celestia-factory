@@ -14,6 +14,7 @@ from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import ControlState
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run, RunMoveRefused
 from celestia.shared.domain.entities.story import Story
@@ -23,6 +24,7 @@ from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.can_claim import can_claim
+from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.review_packet import review_packet, review_refusal
 from celestia.shared.domain.types.github_objects import CheckRun
@@ -183,13 +185,15 @@ class SetRunStateUseCase:
         """Every readiness check, then the pause and the two guards, in the criterion's order.
 
         `self._budget` is passed as a callable: `can_claim` reads the file only after the pause, so a
-        corrupt `budget.json` cannot answer before a readiness check or before `CF410`.
+        corrupt `budget.json` cannot answer before a readiness check or before `CF410`. `self._escalations`
+        is passed the same way: only a parked Story at the Review Cycle cap reads that log.
         """
         refusal = can_claim(
             story,
             self._unit(story.unit),
             self._plan.stories(),
             self._runs(),
+            self._escalations,
             self._budget,
             self._paused,
             str(request.lab_id),
@@ -221,6 +225,22 @@ class SetRunStateUseCase:
     def _runs(self) -> list[Run]:
         """Every Story's live run, which `can_claim` reads for `touches` and for the Lab that holds it."""
         return [Run.from_records(self._records.records(path)) for path in self._records.log_paths(RUN_STATES)]
+
+    def _escalations(self) -> tuple[Escalation, ...]:
+        """The Escalations log, read only when a claim reaches the capped resume (FR-11).
+
+        A log that cannot be read refuses the claim as `CF413` naming the rescue, so a damaged store never
+        crashes a claim and the DM still learns what to do. A line that does not read into an Escalation is
+        dropped by `escalations_from`, so one bad record leaves the same refusal.
+        """
+        try:
+            return escalations_from(self._records.records(ESCALATION_LOG))
+        except (OSError, ValueError) as error:
+            raise FactoryError(
+                ErrorCode.STORY_NOT_READY,
+                f"`review_cycle`: {ESCALATION_LOG} cannot be read ({error}), so a capped resume cannot be "
+                "cleared; raise a `rescue` Escalation and wait for the User's answer, or fix the log",
+            ) from None
 
     def _budget(self) -> Budget | None:
         """Today's `budget.json`, read when the claim order reaches the guards, not before.
