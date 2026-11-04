@@ -1,6 +1,8 @@
 import dataclasses
 import json
+import re
 import shutil
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -35,6 +37,20 @@ def _load_error(config_directory: Path) -> ConfigError:
     return caught.value
 
 
+def _write_model(config_directory: Path, role: str, model: str) -> None:
+    profile = config_directory / "profiles" / f"{role}.toml"
+    profile.write_text(
+        re.sub(
+            r"^model = .*$",
+            f'model = "{model}"',
+            profile.read_text(encoding="utf-8"),
+            count=1,
+            flags=re.MULTILINE,
+        ),
+        encoding="utf-8",
+    )
+
+
 def test_should_return_a_frozen_config_when_the_installed_defaults_are_filled(node_config):
     # Arrange
     validator = JsonschemaValidator()
@@ -48,6 +64,7 @@ def test_should_return_a_frozen_config_when_the_installed_defaults_are_filled(no
     assert set(config.profiles) == set(Role)
     assert config.profiles[Role.REVIEW_LEAD].max_age_hours is None
     assert config.profiles[Role.DEV].max_age_hours == 72
+    assert config.profiles[Role.REVIEW_LEAD].model != config.profiles[Role.DEV].model
     assert config.term_set.display_name("po") == "Nahida"
     assert config.quality_checks[0].command == "npm run lint"
     coverage = config.quality_checks[2]
@@ -60,6 +77,68 @@ def test_should_return_a_frozen_config_when_the_installed_defaults_are_filled(no
         config.profiles[Role.DEV] = config.profiles[Role.PO]  # type: ignore[index]
     with pytest.raises(TypeError):
         config.term_set.names["po"] = "Someone"  # type: ignore[index]
+
+
+def test_should_refuse_with_cf608_naming_the_file_and_key_when_the_review_lead_shares_the_dev_model(
+    node_config,
+):
+    # Arrange
+    dev = tomllib.loads((node_config / "profiles" / "dev.toml").read_text(encoding="utf-8"))["model"]
+    review_lead = node_config / "profiles" / "review-lead.toml"
+    review_lead.write_text(
+        re.sub(
+            r"^model = .*$",
+            f'model = "{dev}"',
+            review_lead.read_text(encoding="utf-8"),
+            count=1,
+            flags=re.MULTILINE,
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    error = _load_error(node_config)
+
+    # Assert
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert "profiles/review-lead.toml: model" in error.message
+    assert dev in error.message
+
+
+@pytest.mark.parametrize(
+    ("dev_model", "review_lead_model"),
+    [
+        ("sonnet", "claude-sonnet-5-5"),
+        ("claude-sonnet-5-5", "  Claude-Sonnet-5-5  "),
+    ],
+    ids=["family-against-id", "case-and-spaces"],
+)
+def test_should_refuse_cf608_when_the_two_models_name_the_same_family(
+    node_config, dev_model, review_lead_model
+):
+    # Arrange
+    _write_model(node_config, "dev", dev_model)
+    _write_model(node_config, "review-lead", review_lead_model)
+
+    # Act
+    error = _load_error(node_config)
+
+    # Assert
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert "profiles/review-lead.toml: model" in error.message
+
+
+def test_should_load_when_the_two_models_name_different_families(node_config):
+    # Arrange
+    _write_model(node_config, "dev", "sonnet")
+    _write_model(node_config, "review-lead", "claude-opus-5-5")
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.profiles[Role.REVIEW_LEAD].model == "claude-opus-5-5"
+    assert config.profiles[Role.DEV].model == "sonnet"
 
 
 @pytest.mark.parametrize("stack", list(STACKS))

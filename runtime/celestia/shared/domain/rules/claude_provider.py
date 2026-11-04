@@ -65,11 +65,21 @@ class ClaudeProvider:
 
     def model_for(self, model: str) -> str:
         """The User's model behind a Profile's family, or the Profile's own id when it names none."""
-        lowered = model.lower()
-        for family, mapped in self.models.items():
-            if family in lowered:
+        family = canonical_model(model)
+        for name, mapped in self.models.items():
+            if name == family:
                 return mapped
         return model
+
+
+def canonical_model(model: str) -> str:
+    """The family a Profile's model names, else the model id as the provider's matching reads it.
+
+    Both the launch path and config load read a model through this one answer, so `sonnet`,
+    `claude-sonnet-5-5` and ` Claude-Sonnet-5-5 ` name the same model.
+    """
+    lowered = model.strip().lower()
+    return next((family for family, _ in FAMILIES if family in lowered), lowered)
 
 
 def _text(value: Any) -> bool:

@@ -1,6 +1,7 @@
 import json
 import re
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 from celestia.shared.domain.apis.schema_validator import SchemaValidator
 from celestia.shared.domain.entities.config import Config, FactorySettings, Profile, QualityCheck, TermSet
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.claude_provider import canonical_model
 from celestia.utils.error_codes import ErrorCode
 
 SCHEMAS = Path(__file__).resolve().parent / "schemas"
@@ -43,6 +45,7 @@ def load_config(config_directory: Path, validator: SchemaValidator) -> Config:
     _validate(validator, factory, "factory-config", FACTORY_FILE)
     settings = _factory_settings(factory)
     profiles = {role: _load_profile(config_directory, validator, role) for role in Role}
+    _check_review_lead_model(profiles)
     term_set = _load_term_set(config_directory, validator, settings.active_term_set)
     quality = _read_toml(config_directory, QUALITY_FILE)
     _validate(validator, quality, "quality", QUALITY_FILE)
@@ -121,6 +124,21 @@ def _load_profile(config_directory: Path, validator: SchemaValidator, role: Role
     profile = _read_toml(config_directory, relative_path)
     _validate(validator, profile, "profile", relative_path)
     return Profile(**profile)
+
+
+def _check_review_lead_model(profiles: Mapping[Role, Profile]) -> None:
+    """FR-9, AD-21: a Review Lead on the Dev Agent's model is a second pair of the same eyes.
+
+    The two file values are read through `canonical_model`, the same normalisation the launch path uses,
+    so `sonnet`, `claude-sonnet-5-5` and a case or spacing variant all name the Dev Agent's model.
+    """
+    review_lead, dev = profiles[Role.REVIEW_LEAD].model, profiles[Role.DEV].model
+    if canonical_model(review_lead) == canonical_model(dev):
+        raise ConfigError(
+            ErrorCode.CONFIG_INVALID,
+            f"profiles/{Role.REVIEW_LEAD}.toml: model: {review_lead!r} is the Dev Agent's model; the "
+            "Review Lead needs a stronger one",
+        )
 
 
 def _load_term_set(config_directory: Path, validator: SchemaValidator, active_term_set: str) -> TermSet:

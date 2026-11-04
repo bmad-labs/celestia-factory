@@ -1,0 +1,5 @@
+problems 1
+config profiles/review-lead.toml: model: 'claude-sonnet-5-5' is the Dev Agent's model; the Review Lead needs a stronger one
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/registry/sessions.json'

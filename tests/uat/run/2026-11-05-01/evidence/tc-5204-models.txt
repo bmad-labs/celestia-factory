@@ -1,0 +1,2 @@
+/tmp/cfuat-37/home/config/profiles/dev.toml:model = "claude-sonnet-5-5"
+/tmp/cfuat-37/home/config/profiles/review-lead.toml:model = "claude-sonnet-5-5"
