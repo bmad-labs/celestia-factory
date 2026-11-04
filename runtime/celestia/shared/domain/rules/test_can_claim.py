@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from celestia.shared.domain.constants.timings import LAB_LOOP_CAP, LAB_REPLAN_CAP
+from celestia.shared.domain.constants.timings import LAB_LOOP_CAP, LAB_REPLAN_CAP, PARKED_STORIES_PER_LAB
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.meter import RateWindow
 from celestia.shared.domain.entities.run import Run
@@ -61,7 +61,7 @@ def _claim(**changes):
     arguments = {
         "story": _story(),
         "unit": _unit(),
-        "stories": (_story("4-1", depends_on=(), status="done"), _story()),
+        "stories": (_story("4-1", depends_on=(), status="done"), _story(), _story("4-3"), _story("4-4")),
         "runs": (),
         "budget": lambda: _budget(),
         "paused": lambda: False,
@@ -173,6 +173,97 @@ def test_should_allow_the_claim_when_the_same_lab_holds_the_parked_story():
 
     # Assert
     assert refusal is None
+
+
+def _parked_stories(count, lab=LAB):
+    return tuple(Run(f"4-{index + 3}", RunState.PARKED, lab) for index in range(count))
+
+
+def test_should_refuse_cf413_naming_the_lab_the_count_and_the_resume_when_two_other_stories_are_parked():
+    # Arrange
+    target = _claim
+    runs = _parked_stories(PARKED_STORIES_PER_LAB)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert LAB in refusal.detail
+    assert str(PARKED_STORIES_PER_LAB) in refusal.detail
+    assert "resume" in refusal.detail
+
+
+def test_should_allow_the_claim_when_one_other_story_is_parked():
+    # Arrange
+    target = _claim
+    runs = _parked_stories(PARKED_STORIES_PER_LAB - 1)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_allow_the_resume_when_the_parked_stories_include_the_claimed_story():
+    # Arrange
+    target = _claim
+    runs = (*_parked_stories(PARKED_STORIES_PER_LAB - 1), Run("4-2", RunState.PARKED, LAB))
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_count_no_parked_story_of_another_lab_when_two_are_parked_there():
+    # Arrange
+    target = _claim
+    runs = _parked_stories(PARKED_STORIES_PER_LAB, lab="lab-2")
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_count_no_parked_story_the_plan_dropped_when_two_are_parked_there():
+    # Arrange
+    target = _claim
+    runs = (Run("9-0", RunState.PARKED, LAB), Run("9-1", RunState.PARKED, LAB))
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_count_only_the_plan_held_parked_story_when_one_was_dropped():
+    # Arrange
+    target = _claim
+    runs = (*_parked_stories(PARKED_STORIES_PER_LAB - 1), Run("9-0", RunState.PARKED, LAB))
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_refuse_cf413_before_cf410_when_the_lab_is_at_the_parked_cap_and_paused():
+    # Arrange
+    target = _claim
+    runs = _parked_stories(PARKED_STORIES_PER_LAB)
+
+    # Act
+    refusal = target(runs=runs, paused=lambda: True)
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
 
 
 @pytest.mark.parametrize(

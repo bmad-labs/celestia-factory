@@ -1,0 +1,4 @@
+2026-11-04 02:22:26,693 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-04 02:23:27,028 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 15f27cb62777fe9e8e329ae771c1962530404175 at /tmp/cfuat-37/home/runtime/15f27cb62777fe9e8e329ae771c1962530404175
+2026-11-04 02:23:27,511 INFO celestia.modules.delivery.usecases.execute_request_usecase: request 01a1a45e-5302-73a6-af88-8478278ed367 refused with CF405
+2026-11-04 02:23:37,630 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung

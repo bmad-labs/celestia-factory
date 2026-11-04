@@ -1,0 +1,2 @@
+Load the factory-dev skill and follow its boot read order.
+Run `bmad-build-auto` on the story spec `.ai-aftifacts/implementation-artifacts/spec-4-9-park.md`.

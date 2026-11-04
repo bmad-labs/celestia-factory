@@ -2,17 +2,17 @@
 
 The order is the acceptance criterion's (`epics.md:1256`): plan membership (`CF411`), the four readiness
 checks (`CF413`), then the pause, the daily budget and the plan window `claim_refusal` answers
-(`CF410`, `CF408`, `CF409`). The Lab-loop cap joins the readiness checks after the holder check, because a
-fifth attempt is a fact about the Story, not about the Factory's money or its pause. The budget is a
-callable, so it is read only when the order reaches the guards: a `budget.json` that cannot be read
-refuses the claim, and that refusal may not jump a check that comes first. Codes travel as strings
-because `shared/domain/` owns no error-code type.
+(`CF410`, `CF408`, `CF409`). The Lab-loop cap and the parked-Stories cap join the readiness checks after
+the holder check, because each is a fact about the Story or its Lab, not about the Factory's money or its
+pause. The budget is a callable, so it is read only when the order reaches the guards: a `budget.json`
+that cannot be read refuses the claim, and that refusal may not jump a check that comes first. Codes
+travel as strings because `shared/domain/` owns no error-code type.
 """
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from celestia.shared.domain.constants.timings import LAB_LOOP_CAP, LAB_REPLAN_CAP
+from celestia.shared.domain.constants.timings import LAB_LOOP_CAP, LAB_REPLAN_CAP, PARKED_STORIES_PER_LAB
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.story import Story
@@ -94,6 +94,22 @@ def can_claim(
             STORY_NOT_READY,
             f"`lab_loop`: Story {story.id} has spent {loops} Lab loops, so the {LAB_LOOP_CAP} loops and "
             f"the one replan are spent; raise a `rescue` Escalation and wait for the User's answer",
+        )
+    # A parked Story the plan dropped can neither resume (`CF411`) nor be destroyed (`CF405`), so it must
+    # not fill the cap: only a Story the plan still holds can be resumed to clear the Lab.
+    parked = [
+        run
+        for run in runs
+        if run.state is RunState.PARKED
+        and run.lab_id == lab_id
+        and run.story_id != story.id
+        and run.story_id in plan
+    ]
+    if len(parked) >= PARKED_STORIES_PER_LAB:
+        return ClaimRefusal(
+            STORY_NOT_READY,
+            f"`parked`: Lab {lab_id} holds {len(parked)} parked Stories, the cap of "
+            f"{PARKED_STORIES_PER_LAB}; resume one of them with `to: claimed` before it claims another",
         )
     if paused():
         return ClaimRefusal(PAUSED)
