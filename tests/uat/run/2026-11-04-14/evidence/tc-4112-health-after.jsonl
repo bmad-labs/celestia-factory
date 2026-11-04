@@ -1,0 +1,2 @@
+{"id": "0199a6f0-0421-7000-8000-000000000421", "time": "2026-11-04T05:32:16.400Z", "agent": "runner", "kind": "health.digest", "request_id": "runner:health:uat-4112", "ok": true, "problems": []}
+{"id":"01a1a51e-7861-7711-816b-3260b41b39e6","time":"2026-11-04T05:53:19.932Z","agent":"runner","kind":"health.digest","request_id":"runner:health:2026-11-04T05:53:19.932345","ok":true,"problems":[]}
