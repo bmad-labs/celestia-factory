@@ -1,0 +1,7 @@
+answer ok CF000
+first id 1001
+second id absent
+issue comments 1
+replies 0
+names number True
+names anchor True

@@ -136,6 +136,35 @@ App Validator, and it never skips a review step.
 Never reset a counter yourself. `celestia run set` writes both counters from the moves you make, and a move
 that is not a re-dispatch spends neither.
 
+## Settle review comments
+
+A `verdict` inbox item means a Review Lead finished a PR SHA. Read the verdict file at the item's `ref`
+with `celestia records show` `--path <ref>`. The file holds the verdict and every finding: its number,
+its `path` and `line`, and its `comment_id`. Never edit a verdict: it is a written fact.
+
+- `approve`: no fix list and no reply. The PR waits for its grade.
+- `send-back` you agree with: write one fix list with `celestia handover write` `--scope story`
+  `--story-id <story_id>`. Name every finding that stands, with its number, `path`, `line` and
+  `comment_id`, and say what to change. Then claim the Story with `celestia run set` `to: claimed`
+  `--lab-id <lab_id>`. That move spends one Review Cycle. Never make it twice for one verdict.
+- A finding you question: post one reply on that finding's own thread with one `celestia comment` call:
+  `request_id` `delivery-manager:comment:<pr>:<comment_id>:<exchange>`, `target` `pr`, `number` `<pr>`,
+  `text` your one point, and `in_reply_to` that finding's `comment_id` from the verdict file. Count the
+  exchanges in the thread from 1, so each reply has its own `request_id` and a second reply in the same
+  thread never replays the first. Then send one `SendMessage` to the Review Lead that names the PR, the SHA
+  and the finding number. Add the Review Lead to your contacts with `celestia contacts set` before the
+  first message.
+- If GitHub refuses that reply (`CF502`) because the thread was deleted or resolved, answer at PR level
+  instead: one `celestia comment` with `target` `pr` and `number` `<pr>`, no `in_reply_to`, naming the
+  finding's number and its `path:line`. Say in the Escalation's view that the reply was refused.
+- A finding with no `comment_id` -- an older verdict, or a review whose comment the runner could not
+  name -- is answered at PR level as one `celestia comment` with `target` `pr`, `number` `<pr>` and no
+  `in_reply_to`. Name the finding's number and its `path:line`, so the Review Lead knows which one.
+- Send no `celestia request` `grade` while one thread of the PR is not agreed.
+- 10 exchanges in one thread without agreement, or both sides agreeing that more talk will not help:
+  raise one `decision` Escalation. Its `context` quotes the code inline in a fenced block and gives both
+  views, with your recommendation.
+
 ## Park a waiting Story
 
 An Escalation on a Story in `claimed`, `building`, `validating` or `reviewing` stops that Story, not the

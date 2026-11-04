@@ -1,0 +1,12 @@
+PASS want=1 got=1 :: grep -c 'socket_exit=0' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-harness.txt"
+PASS want=1 got=1 :: grep -c 'deployed_exit=0' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-harness.txt"
+PASS want=1 got=1 :: grep -c 'registered review-lead review-lead Aether' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-session.txt"
+PASS want=1 got=1 :: grep -c '"status": "ok"' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-verdict.json"
+PASS want=1 got=1 :: grep -c '^item delivery-manager verdict$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-facts.txt"
+PASS want=1 got=1 :: grep -c '^items 1$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-facts.txt"
+PASS want=1 got=1 :: grep -c '^ref reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-facts.txt"
+PASS want=1 got=1 :: grep -c '^wakes 1$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-facts.txt"
+PASS want=1 got=1 :: grep -c '^summary Review verdict: send-back, 1 finding.$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-facts.txt"
+PASS want=1 got=1 :: grep -c '^move reviewing claimed lab-1$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-facts.txt"
+PASS want=1 got=1 :: grep -c '^cycles 1 0$' "/tmp/cfuat-run/2026-11-05-06/evidence/tc-5401-facts.txt"
+checks_pass=11 checks_total=11

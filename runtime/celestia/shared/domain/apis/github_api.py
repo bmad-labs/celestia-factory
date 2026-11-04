@@ -99,11 +99,15 @@ class GitHubApi(Protocol):
         """`gh api repos/<r>/issues/<n>/comments --paginate`: each PR comment's author and body."""
         ...
 
-    def review_comments(self, number: int, review_id: int) -> tuple[tuple[str, int | None, str], ...]:
+    def review_comments(
+        self, number: int, review_id: int
+    ) -> tuple[tuple[int | None, str, int | None, str], ...]:
         """`gh api repos/<r>/pulls/<n>/reviews/<id>/comments --paginate`: one review's inline comments.
 
-        Each entry is `(path, line, body)`; `line` is None only when GitHub names no line at all, because
-        an outdated comment reports `original_line` and the adapter reads that instead.
+        Each entry is `(id, path, line, body)`; the id is the thread a reply names, and it is None when
+        GitHub names no readable one, so the anchor still reaches the caller. `line` is None only when
+        GitHub names no line at all, because an outdated comment reports `original_line` and the adapter
+        reads that instead.
         """
         ...
 

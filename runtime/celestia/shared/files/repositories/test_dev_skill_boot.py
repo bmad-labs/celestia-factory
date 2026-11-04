@@ -36,3 +36,19 @@ def test_should_move_the_run_after_the_handover_note_when_the_dev_boots():
 
     # Assert
     assert note < move
+
+
+def test_should_read_the_delivery_managers_note_when_the_story_came_back_from_review():
+    # Arrange
+    boot = " ".join(section("## Boot", DEV_SKILL).split())
+    expected = [
+        "`celestia records tail --record handover --agent-id delivery-manager --n 5`",
+        "the newest note whose `story_id` is yours",
+        "It holds your fix list",
+    ]
+
+    # Act
+    missing = [wording for wording in expected if wording not in boot]
+
+    # Assert
+    assert missing == []

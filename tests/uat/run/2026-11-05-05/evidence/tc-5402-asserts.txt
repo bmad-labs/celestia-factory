@@ -1,0 +1,5 @@
+socket=1
+handover_ok=1
+story=0
+finding1=1
+finding2=1

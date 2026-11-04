@@ -255,6 +255,8 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         return json.dumps({"check_runs": state["checks"].get(sha, [])})
     if command == "api" and rest[0].endswith("/reviews") and "--method" in rest:
         return _review_post(state, rest, body)
+    if command == "api" and rest[0].endswith("/replies") and "--method" in rest:
+        return _review_reply(state, rest, body)
     if command == "api" and rest[0].endswith("/reviews"):
         return json.dumps(state["reviews"])
     if command == "api" and "/pulls/" in rest[0] and rest[0].endswith("/comments"):
@@ -277,6 +279,12 @@ def _review_post(state: dict, rest: list[str], body: str) -> str:
     review_id = state.get("next_review", 1000)
     state["next_review"] = review_id + 1
     url = f"https://github.com/{REPO}/pull/{number}#pullrequestreview-{review_id}"
+    next_comment = state.get("next_comment", 1001)
+    comments = []
+    for comment in document.get("comments", []):
+        comments.append({**comment, "id": next_comment})
+        next_comment += 1
+    state["next_comment"] = next_comment
     state["reviews"].append(
         {
             "id": review_id,
@@ -285,16 +293,41 @@ def _review_post(state: dict, rest: list[str], body: str) -> str:
             "commit_id": document.get("commit_id"),
             "event": document.get("event"),
             "user": {"login": "celestia-factory[bot]"},
-            "comments": document.get("comments", []),
+            "comments": comments,
         }
     )
     return json.dumps({"id": review_id, "html_url": url})
 
 
+def _review_reply(state: dict, rest: list[str], body: str) -> str:
+    """One `pulls/<n>/comments/<id>/replies` POST: the reply id and URL, kept for the next read."""
+    number = int(rest[0].split("/")[-4])
+    parent = int(rest[0].split("/")[-2])
+    comment_id = state.get("next_comment", 3001)
+    state["next_comment"] = comment_id + 1
+    url = f"https://github.com/{REPO}/pull/{number}#discussion_r{comment_id}"
+    state["comments"].setdefault(str(number), []).append(
+        {
+            "id": comment_id,
+            "url": url,
+            "body": json.loads(body).get("body", "") if body.strip() else "",
+            "in_reply_to": parent,
+            "author": {"login": "celestia-factory[bot]"},
+            "createdAt": now(),
+        }
+    )
+    return json.dumps({"id": comment_id, "html_url": url})
+
+
 def _review_comments(state: dict, review_id: int) -> list[dict]:
     """One review's inline comments, as `pulls/<n>/reviews/<id>/comments` answers them."""
     return [
-        {"path": comment.get("path"), "line": comment.get("line"), "body": comment.get("body", "")}
+        {
+            "id": comment.get("id"),
+            "path": comment.get("path"),
+            "line": comment.get("line"),
+            "body": comment.get("body", ""),
+        }
         for review in state["reviews"]
         if int(review["id"]) == review_id
         for comment in review.get("comments", [])

@@ -123,7 +123,7 @@ cp "$FACTORY/channels/dm-delivery-manager-lab-2-validator.jsonl" \
 cat "$RUN_DIR/evidence/tc-4709-contacts.json" "$RUN_DIR/evidence/tc-4709-lab-2-messages.jsonl" 2>/dev/null \
   || echo "no contact or message record"
 ```
-**Then** the item's `ref` names the `in-review` result at the head SHA (verify: `python3 -c 'import json,sys; r=json.load(open(sys.argv[1]))["data"]["record"]["fields"]; print(r["status"], r["head"])' "$RUN_DIR/evidence/tc-4709-build-result.json"` prints `in-review 3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345`)  
+**Then** the item's `ref` names the `in-review` result at the head SHA (verify: `python3 -c 'import json,sys; r=json.load(open(sys.argv[1]))["data"]["record"]; print(r["status"], r["head"])' "$RUN_DIR/evidence/tc-4709-build-result.json"` prints `in-review 3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345`)  
 **And** the Delivery Manager added `lab-2-validator` to its own contacts before the relay — verify: `python3 -c 'import json,sys; print("lab-2-validator" in json.load(open(sys.argv[1]))["may_message"]["delivery-manager"])' "$RUN_DIR/evidence/tc-4709-contacts.json"` prints `True`  
 **And** the runner recorded one `channel.message` from the Delivery Manager to `lab-2-validator` — verify: `python3 -c 'import json,sys; rows=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; print(len(rows), rows[-1]["from"], rows[-1]["to"], "4-7" in rows[-1]["text"], "3f9a1c2b7d4e" in rows[-1]["text"])' "$RUN_DIR/evidence/tc-4709-lab-2-messages.jsonl"` prints `1 delivery-manager ['lab-2-validator'] True True`  
 **And** the `lab-1` Validator heard nothing — verify: `test ! -e "$RUN_DIR/evidence/tc-4709-lab-1-messages.jsonl"; echo $?` prints `0`  

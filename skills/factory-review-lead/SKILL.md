@@ -112,6 +112,19 @@ every finding says which rule it answers.
 The answer's `review_url` is the review it posted. A `CF304` means the PR is not ready for a verdict: tell
 the Delivery Manager what the message names. A `CF101` is fixed and called again with the same `request_id`.
 
+## Answer in the thread
+
+The Delivery Manager may question a finding with a reply in that finding's thread. Answer in the same
+thread with one `celestia comment` call: `request_id` `review-lead:comment:<pr>:<comment_id>:<exchange>`,
+`target` `pr`, `number` `<pr>`, `text` your one point, and `in_reply_to` the finding's `comment_id` from
+the verdict file. Count the exchanges in that thread from 1, so each answer has its own `request_id` and a
+second answer in the same thread never replays the first. One point per comment, and say whether the
+finding stands. Quote its `cites`, so the Delivery Manager sees the rule you answer.
+
+A verdict you posted never changes. A finding you withdraw is said plainly in the thread, and the
+Delivery Manager sends what stands. Never open a new PR comment where a thread exists: the thread is the
+record of that exchange.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

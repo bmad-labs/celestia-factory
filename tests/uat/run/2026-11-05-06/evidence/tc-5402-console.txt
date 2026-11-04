@@ -1,0 +1,19 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=5827
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=1be663d73c5c8b99a435cf4450ee093b724f4a58
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a743-564c-71bc-aab8-7e4879915826"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"records": [{"id": "01a1a743-564c-71bc-aab8-7e4879915826", "time": "2026-11-04T15:52:50.508Z", "agent": "delivery-manager", "kind": "handover.written", "request_id": "delivery-manager:handover:4-2:review", "scope": "story", "text": "## Fix list\nFindings that stand:\n- 1. src/auth/lock.py:18 blocking: the lock never ends; add the unlock rule from PRD FR-12 AC2.\n- 2. src/auth/lock.py:7 should-fix: keep the counter in the session store, not a new table.\n", "story_id": "4-2"}]}}
+answer ok CF000
+records 1
+story 4-2 handover.written
+scope story
+names 1. src/auth/lock.py:18 True
+names 2. src/auth/lock.py:7 True
+names the lock never ends True
+names session store True

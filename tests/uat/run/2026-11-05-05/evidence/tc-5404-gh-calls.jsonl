@@ -1,0 +1,8 @@
+{"argv": ["api", "repos/acme/uat37/commits/c2b4d9e708495386c9577e347d33ef16dab2a051/check-runs", "--paginate"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793806979.47803}
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793806979.6968331}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793806979.712748}
+{"argv": ["api", "repos/acme/uat37/pulls/42/reviews", "--paginate"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793806980.2592251}
+{"argv": ["api", "repos/acme/uat37/pulls/42/reviews/1000/comments", "--paginate"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793806980.276405}
+{"argv": ["api", "repos/acme/uat37/issues/42/comments", "--paginate"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793806980.295708}
+{"argv": ["issue", "view", "42", "--json", "comments", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793806980.392909}
+{"argv": ["issue", "comment", "42", "--body-file", "-", "--repo", "acme/uat37"], "stdin": "**[Nahida \u00b7 Delivery Manager]**\n\nFinding 2 (src/auth/lock.py:7) does not stand: the counter is in the session store already, as the diff shows. Withdrawn?\n\n<!-- factory-agent=delivery-manager; key=comment:pr-42:2157f72c6160 -->", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793806980.409129}

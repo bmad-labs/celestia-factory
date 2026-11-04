@@ -1,0 +1,8 @@
+item delivery-manager verdict
+ref reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json
+summary Review verdict: send-back, 1 finding.
+items 1
+move reviewing claimed lab-1
+cycles 1 0
+wakes 1
+path reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json
