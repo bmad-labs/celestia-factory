@@ -8,9 +8,9 @@ file says where a new session picks up and how the work is run.
 - Epic 1, 2 and 3: done before this build run.
 - Epic 4: all eleven Stories done and merged on `main`; retrospective at
   `epic-4-retro-2026-11-04.md`, actions `RETRO-4-01`, `-02` applied, `-03`, `-04`, `-05` open.
-- Epic 5: Stories 5.1 (Quality Contract in CI), 5.2 (Review Lead reviews each PR), 5.3 (one
-  verdict, one inline comment per finding) and 5.4 (the DM settles review comments) done and merged.
-  Stories 5.5 to 5.10 are `backlog`.
+- Epic 5: 5.1 Quality Contract in CI, 5.2 Review Lead reviews each PR, 5.3 one verdict and one
+  comment per finding, 5.4 the DM settles review comments, 5.5 rescue after five Review Cycles and
+  5.6 PR grade before any merge are done and merged. 5.7 to 5.10 remain.
 
 ## How a Story is built here
 
@@ -21,10 +21,9 @@ holding the gate counts and the UAT table.
 
 ## Next Story
 
-Epic 5 Story 5.5, "Rescue after five Review Cycles"
-(`.ai-aftifacts/planning-artifacts/epics.md`). The Review Cycle counter already spends on
-`reviewing -> claimed` (`run.py:REVIEW_CYCLE_MOVES`); Story 5.5 decides what the fifth cycle does and who
-is told. Read its AC, the Epic 5 design pages, and the `deferred-work.md` entries that name Story 5.5.
+Epic 5 Story 5.7, "Gold PRs merge to `staging` with no User action". Story 5.6 left the merge action
+unbuilt (`ExecuteRequestUseCase` still answers `CF611` for `merge`). Read the Story AC, the Epic 5
+design pages and the `deferred-work.md` entries that name Story 5.7.
 
 ## Gates
 
