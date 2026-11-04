@@ -1,0 +1,22 @@
+{
+  "id": "01a1a6b5-2bf4-72cc-8d40-90eb8ba9b503",
+  "time": "2026-11-04T13:17:33.556Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:42:retry",
+  "story_id": "4-2",
+  "pr": 42,
+  "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+  "verdict": "send-back",
+  "review_url": "https://github.com/acme/uat37/pull/42#pullrequestreview-1000",
+  "findings": [
+    {
+      "n": 1,
+      "path": "src/auth/lock.py",
+      "line": 18,
+      "severity": "blocking",
+      "cites": "PRD FR-12 AC2",
+      "text": "The lock never ends."
+    }
+  ]
+}

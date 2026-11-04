@@ -8,13 +8,16 @@ from celestia.shared.domain.types.github_objects import (
     Issue,
     NewIssue,
     NewPullRequest,
+    NewReview,
     PullRequest,
+    Review,
 )
 from celestia.utils.factory_error import FactoryError
 
 PR = PullRequest(42, "https://github.com/acme/shop/pull/42")
 COMMENT = Comment(1003, "https://github.com/acme/shop/pull/42#discussion_r1003")
 ISSUE = Issue(60, "https://github.com/acme/shop/issues/60")
+REVIEW = Review(1000, "https://github.com/acme/shop/pull/42#pullrequestreview-1000")
 
 
 @dataclass
@@ -24,6 +27,9 @@ class FakeGitHub:
     existing_pr: PullRequest | None = None
     existing_comment: Comment | None = None
     existing_issue: Issue | None = None
+    existing_review: Review | None = None
+    checks: tuple = ()
+    comment_bodies: tuple = ()
     label_error: FactoryError | None = None
     created_labels: list[str] = field(default_factory=list)
     lookups: list[tuple] = field(default_factory=list)
@@ -31,6 +37,7 @@ class FakeGitHub:
     closed: list[int] = field(default_factory=list)
     commented: list[tuple[int, str, int | None]] = field(default_factory=list)
     issued: list[NewIssue] = field(default_factory=list)
+    reviewed: list[tuple[int, NewReview]] = field(default_factory=list)
 
     def create_label(self, name: str) -> None:
         if self.label_error is not None:
@@ -63,6 +70,31 @@ class FakeGitHub:
 
     def close_issue(self, number: int) -> None:
         self.closed.append(number)
+
+    def check_runs(self, sha: str) -> tuple:
+        """The CI checks the review gate reads; a test seeds them, and none means no check ran."""
+        return self.checks
+
+    def find_review(self, number: int, sha: str, body: str) -> Review | None:
+        self.lookups.append(("review", number, sha, body))
+        return self.existing_review
+
+    def pull_comment_bodies(self, number: int) -> tuple:
+        """The PR comments a repair reads; a test seeds them, and none means none landed."""
+        return self.comment_bodies
+
+    def review_comments(self, number: int, review_id: int) -> tuple:
+        """The review's own inline comments, as the fake review carries them."""
+        for _, review in self.reviewed:
+            return tuple((comment.path, comment.line, comment.body) for comment in review.comments)
+        return ()
+
+    def bot_login(self) -> str:
+        return "celestia-factory[bot]"
+
+    def create_review(self, number: int, review: NewReview) -> Review:
+        self.reviewed.append((number, review))
+        return REVIEW
 
     def open_pulls(self) -> tuple:
         """No Plan PR waits in these tests; the watch reads an empty list."""

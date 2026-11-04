@@ -64,6 +64,32 @@ class Comment:
 
 
 @dataclass(frozen=True)
+class Review:
+    """One GitHub review: the lookup by key and the answer of the create call."""
+
+    id: int
+    url: str
+
+
+@dataclass(frozen=True)
+class ReviewComment:
+    """One inline comment of a review: the file and line it is about, and its body."""
+
+    path: str
+    line: int
+    body: str
+
+
+@dataclass(frozen=True)
+class NewReview:
+    """One `gh api .../pulls/<n>/reviews --method POST`: one comment per finding on its line."""
+
+    commit_id: str
+    body: str
+    comments: tuple[ReviewComment, ...] = ()
+
+
+@dataclass(frozen=True)
 class NewIssue:
     """One `gh issue create`; `assignee` is the User's login, or None."""
 

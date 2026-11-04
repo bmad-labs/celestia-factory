@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
+from celestia.shared.domain.apis.github_api import ReviewLineRefused
 from celestia.shared.domain.constants.timings import (
     GITHUB_CALL_TIMEOUT,
     GITHUB_RATE_LIMIT_WAIT,
@@ -24,9 +25,11 @@ from celestia.shared.domain.types.github_objects import (
     IssueComment,
     NewIssue,
     NewPullRequest,
+    NewReview,
     OpenPull,
     PullRequest,
     PullRequestState,
+    Review,
 )
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.utils.error_codes import ErrorCode
@@ -247,6 +250,68 @@ class GitHubGhApi:
             for run in (page.get("check_runs", []) if isinstance(page, dict) else [])
         )
 
+    def find_review(self, number: int, sha: str, body: str) -> Review | None:
+        """Only the Factory bot's own review of `sha` is ours; a human or Copilot review is ignored."""
+        answered = self._documents(["api", f"repos/{self._repo}/pulls/{number}/reviews", "--paginate"])
+        ours = self._token.identity().author_name
+        on_sha = [
+            entry
+            for entry in answered
+            if isinstance(entry, dict) and entry.get("commit_id") == sha and _user_login(entry) == ours
+        ]
+        for entry in on_sha:
+            if _body(entry).strip() == body.strip():
+                return Review(_integer(entry, "id"), _text(entry, "html_url"))
+        if on_sha:
+            raise FactoryError(
+                ErrorCode.REQUEST_ID_REUSED,
+                f"sha: a review of {sha} on PR {number} already holds another verdict; "
+                "one verdict stands per PR and SHA",
+            )
+        return None
+
+    def pull_comment_bodies(self, number: int) -> tuple[tuple[str, str], ...]:
+        """REST answers `user.login`, not `author.login`, so this read uses the REST shape."""
+        pages = self._documents(["api", f"repos/{self._repo}/issues/{number}/comments", "--paginate"])
+        return tuple((_user_login(entry), _body(entry)) for entry in pages)
+
+    def review_comments(self, number: int, review_id: int) -> tuple[tuple[str, int | None, str], ...]:
+        """An outdated comment reports `line: null`; `original_line` keeps where it was."""
+        pages = self._documents(
+            ["api", f"repos/{self._repo}/pulls/{number}/reviews/{review_id}/comments", "--paginate"]
+        )
+        return tuple(
+            (_text(entry, "path"), _anchor_line(entry), _body(entry))
+            for entry in pages
+            if isinstance(entry, dict)
+        )
+
+    def bot_login(self) -> str:
+        return self._token.identity().author_name
+
+    def create_review(self, number: int, review: NewReview) -> Review:
+        """`422` demotes a review only when it carried inline comments; a review without them is `CF502`."""
+        document = {
+            "commit_id": review.commit_id,
+            "body": review.body,
+            "event": "COMMENT",
+            "comments": [
+                {"path": comment.path, "line": comment.line, "side": "RIGHT", "body": comment.body}
+                for comment in review.comments
+            ],
+        }
+        try:
+            answer = self._json(
+                ["api", f"repos/{self._repo}/pulls/{number}/reviews", "--method", "POST", "--input", "-"],
+                body=json.dumps(document),
+                write=True,
+            )
+        except FactoryError as refused:
+            if not review.comments or not _validation_refused(refused):
+                raise
+            raise ReviewLineRefused(refused.message) from None
+        return Review(_integer(answer, "id"), _text(answer, "html_url"))
+
     def issue_author(self, number: int) -> str:
         return _login(self._json(["issue", "view", str(number), "--json", "author"]))
 
@@ -466,6 +531,14 @@ def _answer_failure(arguments: list[str], returncode: int, error: str) -> Factor
     return FactoryError(ErrorCode.GITHUB_REJECTED, f"gh {arguments[0]}: {error}")
 
 
+def _validation_refused(refused: FactoryError) -> bool:
+    """True for `HTTP 422` alone: a review is refused there only for a validation fault."""
+    if refused.error_code is not ErrorCode.GITHUB_REJECTED:
+        return False
+    status = _HTTP_STATUS.search(refused.message)
+    return status is not None and status.group(1) == "422"
+
+
 def _permission_refused(error: str) -> bool:
     """A plain `403`: a permission the App lacks, which the board PAT may have. A rate limit is not one."""
     status = _HTTP_STATUS.search(error)
@@ -494,6 +567,22 @@ def _login(entry: Any) -> str:
     """`comments[].author.login`: the account that wrote the comment."""
     author = entry.get("author") if isinstance(entry, dict) else None
     return _text(author, "login")
+
+
+def _anchor_line(entry: Any) -> int | None:
+    """`line`, or `original_line` when the comment is outdated; None when GitHub names neither."""
+    for field in ("line", "original_line"):
+        value = entry.get(field) if isinstance(entry, dict) else None
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return None
+
+
+def _user_login(entry: Any) -> str:
+    """`reviews[].user.login`; a review whose user GitHub does not name is not ours."""
+    user = entry.get("user") if isinstance(entry, dict) else None
+    login = user.get("login") if isinstance(user, dict) else None
+    return login if isinstance(login, str) else ""
 
 
 def _conclusion(run: Any) -> str | None:

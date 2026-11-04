@@ -1,0 +1,15 @@
+answer ok CF000
+second ok CF000
+review posts 2
+first comments 2
+retry comments 0
+retry event COMMENT
+pr comments 2
+pr comment 1. [blocking] PRD FR-12 AC2: The lock never ends.
+pr anchor src/auth/lock.py:18
+pr marker <!-- factory-agent=review-lead; key=review.verdict:4-2:42-3f9a1c2b7d4e#1 -->
+pr comment 2. [should-fix] architecture §4.3: Keep the counter in the session store.
+pr anchor src/auth/lock.py:7
+pr marker <!-- factory-agent=review-lead; key=review.verdict:4-2:42-3f9a1c2b7d4e#2 -->
+file exists True
+file request review-lead:verdict:42:demote:again

@@ -1,0 +1,8 @@
+first ok CF000 https://github.com/acme/uat37/pull/42#pullrequestreview-1000
+second ok CF000 https://github.com/acme/uat37/pull/42#pullrequestreview-1000
+same url True
+review posts 1
+first lookups 1
+review lookups 1
+pr comments 0
+file url https://github.com/acme/uat37/pull/42#pullrequestreview-1000

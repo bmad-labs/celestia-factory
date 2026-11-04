@@ -1,0 +1,8 @@
+answer ok CF000
+review posts 1
+inline comments 1
+inline body 1. [blocking] PRD FR-12 AC2: The lock never ends.
+pr comments 1
+pr comment names **[Aether · Review Lead]**
+pr comment says 2. [suggestion] Story 4-2 criterion 3: The PR title does not name the Story id.
+file findings 2
