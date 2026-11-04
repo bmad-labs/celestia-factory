@@ -8,8 +8,9 @@ file says where a new session picks up and how the work is run.
 - Epic 1, 2 and 3: done before this build run.
 - Epic 4: all eleven Stories done and merged on `main`; retrospective at
   `epic-4-retro-2026-11-04.md`, actions `RETRO-4-01`, `-02` applied, `-03`, `-04`, `-05` open.
-- Epic 5: Stories 5.1 (Quality Contract in CI), 5.2 (Review Lead reviews each PR) and 5.3 (one
-  verdict, one inline comment per finding) done and merged. Stories 5.4 to 5.10 are `backlog`.
+- Epic 5: Stories 5.1 (Quality Contract in CI), 5.2 (Review Lead reviews each PR), 5.3 (one
+  verdict, one inline comment per finding) and 5.4 (the DM settles review comments) done and merged.
+  Stories 5.5 to 5.10 are `backlog`.
 
 ## How a Story is built here
 
@@ -20,11 +21,10 @@ holding the gate counts and the UAT table.
 
 ## Next Story
 
-Epic 5 Story 5.4, "The Delivery Manager settles review comments"
-(`.ai-aftifacts/planning-artifacts/epics.md`). Story 5.3 leaves it the verdict record and the PR
-comments, each carrying a `<!-- factory-agent=review-lead; key=review.verdict:<story>:<pr>-<sha12>#<n> -->`
-marker. Read the Story AC, the Epic 5 design pages and the `deferred-work.md` entries that name Story
-5.4 as their blocker — the missing per-finding comment id is the first one.
+Epic 5 Story 5.5, "Rescue after five Review Cycles"
+(`.ai-aftifacts/planning-artifacts/epics.md`). The Review Cycle counter already spends on
+`reviewing -> claimed` (`run.py:REVIEW_CYCLE_MOVES`); Story 5.5 decides what the fifth cycle does and who
+is told. Read its AC, the Epic 5 design pages, and the `deferred-work.md` entries that name Story 5.5.
 
 ## Gates
 
