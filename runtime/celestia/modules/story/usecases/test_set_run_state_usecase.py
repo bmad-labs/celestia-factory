@@ -158,6 +158,11 @@ def _request(**changes) -> SetRunStateRequest:
     return SetRunStateRequest.from_params(params, DM)
 
 
+def _dev(to, request_id) -> SetRunStateRequest:
+    """A Dev Agent's own move of the Story it builds."""
+    return SetRunStateRequest.from_params({"request_id": request_id, "story_id": STORY, "to": to}, DEV)
+
+
 def _state_records(world, story_id=STORY):
     return world.records.records(f"runs/{story_id}/state.jsonl")
 
@@ -662,6 +667,79 @@ def test_should_record_a_lab_loop_when_the_dm_reclaims_after_a_failed_build(tmp_
     [record] = _state_records(world)[-1:]
     assert presented.to_data()["from"] == "building"
     assert (record.fields["lab_loop"], record.fields["lab_id"]) == (1, LAB)
+
+
+def test_should_record_two_lab_loops_when_the_dm_reclaims_twice(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, lab_loop=0, review_cycle=0)
+    _seed_run(world, STORY, "building", LAB, lab_loop=0, review_cycle=0)
+    world.target.execute(_request(request_id="delivery-manager:run:4-2:reclaim:1"))
+    world.target.execute(_dev("building", "lab-1-dev:run:4-2:building:2"))
+
+    # Act
+    world.target.execute(_request(request_id="delivery-manager:run:4-2:reclaim:2"))
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert record.fields["lab_loop"] == 2
+
+
+def test_should_record_the_fourth_loop_when_the_dm_claims_at_three(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "building", LAB, lab_loop=3, review_cycle=0)
+
+    # Act
+    presented = world.target.execute(_request(request_id="delivery-manager:run:4-2:replan"))
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert (presented.to_data()["to"], record.fields["lab_loop"]) == ("claimed", 4)
+
+
+def test_should_refuse_cf413_naming_the_rescue_and_write_nothing_when_the_cap_is_spent(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "building", LAB, lab_loop=4, review_cycle=0)
+
+    # Act
+    act = lambda: world.target.execute(_request(request_id="delivery-manager:run:4-2:rescue"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "rescue" in refused.value.message) == (
+        ErrorCode.STORY_NOT_READY,
+        True,
+    )
+    assert len(_state_records(world)) == 1
+
+
+def test_should_keep_both_counts_when_the_dev_moves_the_claim_to_building(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING, lab_loop=2, review_cycle=1)
+
+    # Act
+    world.target.execute(_dev("building", "lab-1-dev:run:4-2:building"))
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert (record.fields["lab_loop"], record.fields["review_cycle"]) == (2, 1)
+
+
+def test_should_allow_the_claim_and_keep_four_loops_when_the_story_is_parked(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "parked", LAB, lab_loop=4, review_cycle=0)
+
+    # Act
+    presented = world.target.execute(_request(request_id="delivery-manager:run:4-2:resume"))
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert (presented.to_data()["from"], record.fields["lab_loop"]) == ("parked", 4)
 
 
 def test_should_keep_the_lab_out_of_a_move_that_names_none(tmp_path):

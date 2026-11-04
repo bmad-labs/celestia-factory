@@ -79,13 +79,18 @@ def build_outcome(
     changed: tuple[str, ...],
     spec_paths: tuple[str, ...],
     story_id: str,
-) -> BuildOutcome:
-    """The result these facts give: one spec of this Story, flipped in the commit `head` names.
+) -> BuildOutcome | None:
+    """The result these facts give, or None when the turn did nothing a build result describes.
 
     `spec_status` is None when that commit holds no spec, or one with no `status:` line; `changed` is the
     branch's changed paths against `baseline`, and `spec_paths` the specs the commit holds for this Story,
     relative to its root. `dirty` is not a fact here: AD-6 makes the missed flip the reason, and a tree
     with uncommitted work reaches the DM as `in-review, dirty`.
+
+    A `Stop` lands at every turn end, so a turn that commits nothing past `baseline` and leaves the spec
+    short of `in-review` or `blocked` writes no result: the Dev session stays alive, no Lab loop is spent,
+    and the run waits for the reconcile or health path (Story 4.8). A spec that already says `in-review`
+    or `blocked` is a build that reached a verdict, so it is still read.
     """
     if head is None:
         return BuildOutcome(BLOCKED, "the worktree has no HEAD: no commit to read")
@@ -95,8 +100,8 @@ def build_outcome(
         )
     if baseline is None:
         return BuildOutcome(BLOCKED, "the claim recorded no revision: no commit to compare")
-    if head == baseline:
-        return BuildOutcome(BLOCKED, "no commit since the claim: HEAD never moved")
+    if head == baseline and spec_status not in (IN_REVIEW, BLOCKED):
+        return None
     if spec_status != IN_REVIEW:
         return BuildOutcome(BLOCKED, f"status stayed {spec_status or 'unreadable'}: no flip to in-review")
     if len(spec_paths) > 1:

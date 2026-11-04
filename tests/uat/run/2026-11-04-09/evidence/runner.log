@@ -1,0 +1,3 @@
+2026-11-04 00:43:38,978 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-04 00:44:39,306 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 48e18d2c262deb82429538201515dc4d182f7d6b at /tmp/cfuat-37/home/runtime/48e18d2c262deb82429538201515dc4d182f7d6b
+2026-11-04 00:44:42,328 WARNING celestia.modules.delivery.commands.handlers.dispatch_story_handler: 4-8: the dispatch was refused and the next loop retries it: a live Dev Agent session 82e32e4f-90a2-4595-999b-e72d7531ab3f holds Story 4-8

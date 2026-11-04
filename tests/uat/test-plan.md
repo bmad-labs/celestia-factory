@@ -365,6 +365,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-4.7-07 | A run that recorded `fail` still removes `.runs/<sha12>/`, the app process and its containers, and keeps the log | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`, 10/11; the compose check is BLOCKED on a guest without Docker) | `TC-4.7-07-a-failed-run-still-cleans-up.md` |
 | TC-4.7-08 | The start's app-env step refuses `CF604` on a missing app key and writes `app.env` mode `0600` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`, 9/9) | `TC-4.7-08-a-missing-app-secret-refuses-the-start.md` |
 | TC-4.7-09 | With two Labs, the Delivery Manager relays an `in-review` result to the Validator of the Lab that holds the Story, and sends none for `blocked` | Critical | BLOCKED 2026-11-04 (VM, run `tests/uat/run/2026-11-04-07/`) — needs a real Delivery Manager turn; the skill text is unit-proved by `test_delivery_manager_skill_validation.py` | `TC-4.7-09-the-dm-relays-an-in-review-result.md` |
+| TC-4.8-01 | A `blocked` result ends the Dev session with `story-end`, and the DM's claim records `lab_loop` 1 and starts a fresh session in the same worktree | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-09/`, 10/10) | `TC-4.8-01-a-blocked-result-ends-the-dev-session.md` |
+| TC-4.8-02 | At `lab_loop` 3 the claim records 4, at 4 it is `CF413` naming the rescue with nothing appended, and a `parked` Story at 4 resumes and keeps 4 | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-09/`, 5/5) | `TC-4.8-02-the-cap-allows-four-loops-and-refuses-five.md` |
+| TC-4.8-03 | `validating → claimed` spends a Lab loop, `reviewing → claimed` spends a Review Cycle, and `claimed → building` keeps both | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-10/`, 6/6) | `TC-4.8-03-a-loop-spends-one-counter-only.md` |
 
 ## 6. Test Data
 

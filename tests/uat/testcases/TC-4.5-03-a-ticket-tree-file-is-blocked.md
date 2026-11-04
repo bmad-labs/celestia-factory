@@ -9,6 +9,9 @@ Proves Story 4.5 acceptance criterion 4 (`epics.md:1325-1326`): a Story PR never
 result whose reason names `.ai-aftifacts/implementation-artifacts/sprint-status.yaml`, one DM item, and no
 state move.
 
+Since Story 4.8 a `blocked` result also ends the Dev Agent session with `story-end`, so this case now writes
+one `session.ended` too; the run still stays where it was, because the DM's re-dispatch is a separate claim.
+
 **Host / environment**: as TC-4.5-01. No real GitHub, keychain or User tmux server is touched.
 
 ## Preconditions

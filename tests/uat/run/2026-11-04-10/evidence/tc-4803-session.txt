@@ -1,0 +1,2 @@
+registered delivery-manager delivery-manager Domain Keeper 6207
+registered lab-1-dev dev Ganyu 6548
