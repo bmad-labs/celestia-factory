@@ -55,6 +55,22 @@ class WindowRecords(FakeRecords):
         return list(self.paths.get(path, ()))
 
 
+class RetryRecords(WindowRecords):
+    """A store that raises `CF104` on a repeated id and answers the log as the first read saw it."""
+
+    def __init__(self, runs=None):
+        super().__init__(runs)
+        self.seen = {path: list(records) for path, records in self.runs.items()}
+
+    def records(self, path):
+        return list(self.seen.get(path, ()))
+
+    def append(self, path, record):
+        if self._first.get((path, record.request_id)) is not None:
+            raise FactoryError(ErrorCode.REQUEST_ID_REUSED, f"{path}: {record.request_id} was reused")
+        return super().append(path, record)
+
+
 @dataclass
 class Case:
     target: ReadBuildResultUseCase
@@ -66,10 +82,12 @@ class Case:
         return [record for record in self.records.paths[path] if record.kind == RESULT]
 
 
-def _move(state, story_id=STORY, lab_id=LAB, sha=None):
+def _move(state, story_id=STORY, lab_id=LAB, sha=None, lab_loop=None):
     fields = {"story_id": story_id, "from": None, "to": state, "lab_id": lab_id}
     if sha is not None:
         fields["sha"] = sha
+    if lab_loop is not None:
+        fields["lab_loop"] = lab_loop
     return Record.create("delivery-manager", "run.state-changed", f"seed:{story_id}:{state}", fields, NOW)
 
 
@@ -146,7 +164,7 @@ def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
 
     # Assert
     [result] = case.results()
-    assert result.request_id == f"runner:build:{STORY}:{HEAD[:12]}"
+    assert result.request_id == f"runner:build:{STORY}:{HEAD[:12]}:0"
     assert result.fields["status"] == "in-review"
     assert result.fields["spec_path"] == SPEC
     assert (result.fields["head"], result.fields["baseline_revision"]) == (HEAD, BASELINE)
@@ -242,19 +260,36 @@ def test_should_write_a_blocked_result_when_the_branch_changes_a_ticket_tree_fil
     assert sprint in result.fields["reason"]
 
 
-def test_should_write_a_blocked_result_when_the_branch_holds_no_commit_since_the_claim(tmp_path):
+def test_should_write_nothing_when_the_turn_committed_nothing_and_flipped_nothing(tmp_path):
     # Arrange
-    case = _dev(tmp_path, git=_read_git(head=BASELINE, changed=()))
+    case = _dev(
+        tmp_path,
+        status="in-progress",
+        git=_read_git(head=BASELINE, changed=(), files=_files(head=BASELINE, status="in-progress")),
+    )
+
+    # Act
+    answer = case.target.execute(SESSION)
+
+    # Assert
+    assert (case.results(), case.bus.commands, answer.to_data()) == ([], [], {})
+
+
+def test_should_write_a_blocked_result_when_the_spec_says_blocked_at_the_claim_commit(tmp_path):
+    # Arrange
+    case = _dev(
+        tmp_path,
+        status="blocked",
+        git=_read_git(head=BASELINE, changed=(), files=_files(head=BASELINE, status="blocked")),
+    )
 
     # Act
     case.target.execute(SESSION)
 
     # Assert
     [result] = case.results()
-    assert (result.fields["status"], result.fields["reason"]) == (
-        "blocked",
-        "no commit since the claim: HEAD never moved",
-    )
+    assert (result.fields["status"], result.fields["head"]) == ("blocked", BASELINE)
+    assert result.fields["reason"] == "status stayed blocked: no flip to in-review"
 
 
 def test_should_write_an_in_review_result_when_the_flip_is_committed(tmp_path):
@@ -301,7 +336,7 @@ def test_should_write_a_blocked_result_when_the_branch_commits_the_run_evidence(
     assert (result.fields["status"], evidence in result.fields["reason"]) == ("blocked", True)
 
 
-def test_should_wake_the_dm_and_keep_the_dev_agent_when_the_result_is_blocked(tmp_path):
+def test_should_wake_the_dm_and_end_the_dev_agent_when_the_result_is_blocked(tmp_path):
     # Arrange
     case = _dev(tmp_path, status="in-progress")
 
@@ -311,7 +346,10 @@ def test_should_wake_the_dm_and_keep_the_dev_agent_when_the_result_is_blocked(tm
     # Assert
     [result] = case.results()
     assert result.fields["status"] == "blocked"
-    assert case.bus.commands == [WakeAgentCommand("delivery-manager", "build-result")]
+    assert case.bus.commands == [
+        WakeAgentCommand("delivery-manager", "build-result"),
+        StopSessionCommand(DEV_ID, "story-end"),
+    ]
 
 
 def test_should_name_the_reason_in_the_dm_item_when_the_result_is_blocked(tmp_path):
@@ -425,6 +463,55 @@ def test_should_write_nothing_on_a_repeat_read_when_the_blocked_result_is_record
 
     # Assert
     assert (len(case.records.paths[RUN_LOG]), case.bus.commands) == (written, rung)
+
+
+def test_should_write_two_results_when_two_attempts_read_the_same_head(tmp_path):
+    # Arrange
+    later = "7c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
+    case = _case(
+        tmp_path,
+        {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]},
+        sessions=[session],
+    )
+
+    # Act
+    case.target.execute(SESSION)
+    case.records.paths[RUN_LOG].extend(
+        [_move("claimed", sha=later, lab_loop=1), _move("building", lab_loop=1)]
+    )
+    case.target.execute(SESSION)
+
+    # Assert
+    first, second = case.results()
+    assert (first.fields["head"], second.fields["head"]) == (HEAD, HEAD)
+    assert (first.fields["baseline_revision"], second.fields["baseline_revision"]) == (BASELINE, later)
+    assert first.request_id != second.request_id
+
+
+def test_should_answer_the_first_record_when_a_retry_writes_the_same_result(tmp_path):
+    # Arrange
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
+    records = RetryRecords({RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]})
+    bus = FakeBus()
+    target = ReadBuildResultUseCase(
+        records,
+        FakeRegistry([session]),
+        _read_git(),
+        FakeLocks(),
+        FakeProcess(),
+        bus,
+        FactoryHome(tmp_path / "home"),
+        lambda: NOW,
+    )
+    _worktree(tmp_path)
+    target.execute(SESSION)
+    written, rung = len(records.paths[RUN_LOG]), list(bus.commands)
+    # Act
+    target.execute(SESSION)
+
+    # Assert
+    assert (len(records.paths[RUN_LOG]), bus.commands) == (written, rung)
 
 
 def test_should_write_nothing_when_the_session_is_not_a_dev_agent(tmp_path):

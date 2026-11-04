@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from celestia.shared.domain.constants.timings import LAB_LOOP_CAP, LAB_REPLAN_CAP
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.meter import RateWindow
 from celestia.shared.domain.entities.run import Run
@@ -166,6 +167,64 @@ def test_should_allow_the_claim_when_the_same_lab_holds_the_parked_story():
     # Arrange
     target = _claim
     runs = (Run("4-2", RunState.PARKED, LAB),)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+@pytest.mark.parametrize(
+    ("state", "lab_loop"),
+    [
+        (RunState.BUILDING, LAB_LOOP_CAP),
+        (RunState.VALIDATING, LAB_LOOP_CAP),
+    ],
+)
+def test_should_allow_the_claim_when_the_story_spent_three_lab_loops(state, lab_loop):
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", state, LAB, lab_loop=lab_loop),)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+@pytest.mark.parametrize("state", [RunState.BUILDING, RunState.VALIDATING])
+def test_should_refuse_cf413_naming_the_loops_and_the_rescue_when_the_cap_is_spent(state):
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", state, LAB, lab_loop=LAB_LOOP_CAP + LAB_REPLAN_CAP),)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert f"has spent {LAB_LOOP_CAP + LAB_REPLAN_CAP} Lab loops" in refusal.detail
+    assert "rescue" in refusal.detail
+
+
+def test_should_allow_the_claim_when_a_parked_story_holds_four_lab_loops():
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", RunState.PARKED, LAB, lab_loop=LAB_LOOP_CAP + LAB_REPLAN_CAP),)
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_allow_the_claim_when_a_reviewing_story_holds_four_lab_loops():
+    # Arrange
+    target = _claim
+    runs = (Run("4-2", RunState.REVIEWING, LAB, lab_loop=LAB_LOOP_CAP + LAB_REPLAN_CAP),)
 
     # Act
     refusal = target(runs=runs)

@@ -8,6 +8,9 @@ keys on the `spec-<epic>-<story>-` prefix, and a second spec is a Story PR the D
 result whose reason names both `spec-4-5-build.md` and `spec-4-5-second.md`, one DM item, and no state
 move.
 
+Since Story 4.8 a `blocked` result also ends the Dev Agent session with `story-end`, so this case now writes
+one `session.ended` too; the run still stays where it was, because the DM's re-dispatch is a separate claim.
+
 **Host / environment**: as TC-4.5-01. No real GitHub, keychain or User tmux server is touched.
 
 ## Preconditions

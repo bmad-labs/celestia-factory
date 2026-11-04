@@ -29,7 +29,9 @@ runtime_sha = (
 entry = {
     "agent_id": agent_id,
     "role": role,
-    "session_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"cfuat-37:{agent_id}")),
+    # A case that adopts the session id a dispatch launched passes it in `SESSION_ID`: the lock that
+    # launch holds is then the one the runner reads as live for this entry.
+    "session_id": os.environ.get("SESSION_ID") or str(uuid.uuid5(uuid.NAMESPACE_URL, f"cfuat-37:{agent_id}")),
     "display_name": display_name,
     "pid": pid,
     "window_id": "@1",

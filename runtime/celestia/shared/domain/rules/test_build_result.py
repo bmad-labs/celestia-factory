@@ -67,7 +67,15 @@ def _result(status="in-review", request_id="runner:build:4-5:3f9a1c2b7d4e", head
         ),
         (
             {"spec_status": "in-review", "head": BASELINE, "baseline": BASELINE, "changed": CHANGED},
-            BuildOutcome(BLOCKED, "no commit since the claim: HEAD never moved"),
+            BuildOutcome(IN_REVIEW),
+        ),
+        (
+            {"spec_status": "blocked", "head": BASELINE, "baseline": BASELINE, "changed": CHANGED},
+            BuildOutcome(BLOCKED, "status stayed blocked: no flip to in-review"),
+        ),
+        (
+            {"spec_status": "in-progress", "head": BASELINE, "baseline": BASELINE, "changed": CHANGED},
+            None,
         ),
         (
             {"spec_status": "in-progress", "head": HEAD, "baseline": BASELINE, "changed": CHANGED},

@@ -1,19 +1,23 @@
-"""FR-7, AD-13, AD-20: whether a Lab may claim a Story now, and which check refuses it.
+"""FR-7, FR-8, AD-13, AD-20: whether a Lab may claim a Story now, and which check refuses it.
 
 The order is the acceptance criterion's (`epics.md:1256`): plan membership (`CF411`), the four readiness
 checks (`CF413`), then the pause, the daily budget and the plan window `claim_refusal` answers
-(`CF410`, `CF408`, `CF409`). The budget is a callable, so it is read only when the order reaches the
-guards: a `budget.json` that cannot be read refuses the claim, and that refusal may not jump a check
-that comes first. Codes travel as strings because `shared/domain/` owns no error-code type.
+(`CF410`, `CF408`, `CF409`). The Lab-loop cap joins the readiness checks after the holder check, because a
+fifth attempt is a fact about the Story, not about the Factory's money or its pause. The budget is a
+callable, so it is read only when the order reaches the guards: a `budget.json` that cannot be read
+refuses the claim, and that refusal may not jump a check that comes first. Codes travel as strings
+because `shared/domain/` owns no error-code type.
 """
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from celestia.shared.domain.constants.timings import LAB_LOOP_CAP, LAB_REPLAN_CAP
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
+from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.rules.budget_guard import PAUSED, claim_refusal
 from celestia.shared.domain.rules.touches_overlap import any_overlap
 
@@ -21,6 +25,9 @@ UNKNOWN_STORY = "CF411"
 STORY_NOT_READY = "CF413"
 DONE = "done"
 ANY_PATH = "**"
+# FR-8: a re-dispatch from either state is one Lab loop, so only these two spend the cap.
+LOOP_STATES = (RunState.BUILDING, RunState.VALIDATING)
+LAB_LOOP_LIMIT = LAB_LOOP_CAP + LAB_REPLAN_CAP
 
 
 @dataclass(frozen=True)
@@ -77,6 +84,16 @@ def can_claim(
             STORY_NOT_READY,
             f"Lab {holder.lab_id} still holds Story {story.id}; claim it in {holder.lab_id}, or park it "
             "there first",
+        )
+    loops = next(
+        (run.lab_loop for run in runs if run.story_id == story.id and run.state in LOOP_STATES),
+        None,
+    )
+    if loops is not None and loops >= LAB_LOOP_LIMIT:
+        return ClaimRefusal(
+            STORY_NOT_READY,
+            f"`lab_loop`: Story {story.id} has spent {loops} Lab loops, so the {LAB_LOOP_CAP} loops and "
+            f"the one replan are spent; raise a `rescue` Escalation and wait for the User's answer",
         )
     if paused():
         return ClaimRefusal(PAUSED)

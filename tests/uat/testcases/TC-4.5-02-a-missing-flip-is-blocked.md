@@ -6,6 +6,9 @@ Proves Story 4.5 acceptance criterion 3 (`epics.md:1319`): AD-6 turns a missing 
 **Status**: PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`), 11/11 checks. One `blocked`
 result, reason `status stayed in-progress: no flip to in-review`, one DM item, and no state move.
 
+Since Story 4.8 a `blocked` result also ends the Dev Agent session with `story-end`, so this case now writes
+one `session.ended` too; the run still stays where it was, because the DM's re-dispatch is a separate claim.
+
 **Host / environment**: as TC-4.5-01: the VM `factory-lab`, the shared harness, a scratch home served by the
 real `runner_app.py`, and a pane registered as `lab-1-dev`. No real GitHub, keychain or User tmux server is
 touched.
