@@ -121,6 +121,24 @@ App Validator, and it never skips a review step.
 Never reset a counter yourself. `celestia run set` writes both counters from the moves you make, and a move
 that is not a re-dispatch spends neither.
 
+## Park a waiting Story
+
+An Escalation on a Story in `claimed`, `building`, `validating` or `reviewing` stops that Story, not the
+Lab. Park it and keep the Lab working:
+
+1. Run `celestia run set` with `to: parked` and a `--reason` that names the Escalation. The runner writes
+   the move, ends the Story's Dev Agent session (`story-end`), and marks its worktree `parked: true`. The
+   worktree stays under the Lab, and the Lab stays open.
+2. Claim the next ready Story in the global order. Do not wait for the User.
+3. A Lab holds at most 2 parked Stories. At 2, the next claim answers `CF413` and names the Lab, the
+   count and the resume: the Lab takes no more work until one of them resumes.
+4. When the User answered or the gap closed, run `celestia run set` with `to: claimed` and the same
+   `--lab-id`. The claim spends no Lab loop. A new Dev Agent session starts on the same worktree, and
+   its first prompt names the Story's spec path.
+
+Never destroy the Lab to park a Story: `lab-destroy` answers `CF405` while the Lab holds a parked Story,
+and the Lab stays open.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

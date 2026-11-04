@@ -19,6 +19,7 @@ from celestia.modules.control.usecases.fakes import (
 )
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
@@ -269,6 +270,7 @@ def test_should_register_a_handler_for_every_module_handler_when_the_runner_is_b
     # Assert
     assert set(registered) == {handler.command_type for handler in modules}
     assert DispatchStoryCommand in registered
+    assert ParkStoryCommand in registered
 
 
 def test_should_serve_status_naming_config_problem_and_publish_nothing_when_config_is_missing(
