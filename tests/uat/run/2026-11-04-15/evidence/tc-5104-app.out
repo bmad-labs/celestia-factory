@@ -1,0 +1,9 @@
+factory-quality/tests: success
+  exit 0
+factory-quality/lint: success
+  exit 0
+factory-quality: success
+  every check passed
+quality-weakened: neutral
+  weakened-test: tests/test_b.py removed
+exit=0

@@ -1,0 +1,10 @@
+{
+  "name": "quality-weakened",
+  "head_sha": "85179795b0c494d7330655eeedbc5ff5c2497054",
+  "status": "completed",
+  "conclusion": "neutral",
+  "output": {
+    "title": "loosened-quality: coverage-changed-lines 80 -> 60",
+    "summary": "loosened-quality: coverage-changed-lines 80 -> 60"
+  }
+}

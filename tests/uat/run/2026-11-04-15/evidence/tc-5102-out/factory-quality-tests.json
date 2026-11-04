@@ -1,0 +1,10 @@
+{
+  "name": "factory-quality/tests",
+  "head_sha": "85179795b0c494d7330655eeedbc5ff5c2497054",
+  "status": "completed",
+  "conclusion": "success",
+  "output": {
+    "title": "exit 0",
+    "summary": "exit 0"
+  }
+}

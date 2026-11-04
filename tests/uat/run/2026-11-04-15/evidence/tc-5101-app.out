@@ -1,0 +1,17 @@
+factory-quality/tests: success
+  exit 0
+factory-quality/lint: success
+  exit 0
+factory-quality/types: success
+  exit 0
+factory-quality/coverage-changed-lines: success
+  85 >= 80
+factory-quality/duplication: success
+  3 <= base 3
+factory-quality/architecture: success
+  exit 0
+factory-quality: success
+  every check passed
+quality-weakened: success
+  no weakening
+exit=0

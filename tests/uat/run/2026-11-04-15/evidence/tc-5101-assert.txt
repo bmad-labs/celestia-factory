@@ -1,0 +1,8 @@
+then_exit_grep=0
+bodies_count=8
+bodies: 8 ['factory-quality', 'factory-quality-architecture', 'factory-quality-coverage-changed-lines', 'factory-quality-duplication', 'factory-quality-lint', 'factory-quality-tests', 'factory-quality-types', 'quality-weakened']
+shas: ['0f72c5e8ae91d90df26a73a3301fd88780ce39f3']
+gate success
+carrier success
+every check passed
+py_rc=0
