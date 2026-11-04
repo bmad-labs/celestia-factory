@@ -586,28 +586,37 @@ def build_runner(
     merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
     # The one writer of `worktrees.json` on the loop, and the Lab create's writer for the Validator entry.
     refresh_worktrees = RefreshWorktreesUseCase(outside.git, snapshots, records)
+    execute_request = ExecuteRequestUseCase(
+        github,
+        outside.git,
+        app_token,
+        config_repository,
+        records,
+        snapshots,
+        sessions.registry,
+        sessions.locks,
+        stop,
+        outside.process,
+        bus,
+        home.gate,
+        home.gate / APPROVE_WORKTREE,
+        home,
+        merge_plan,
+        health,
+        refresh_worktrees,
+    )
     delivery = DeliveryController(
-        ExecuteRequestUseCase(
-            github,
-            outside.git,
-            app_token,
-            config_repository,
-            records,
-            snapshots,
-            sessions.registry,
-            sessions.locks,
-            stop,
-            outside.process,
-            bus,
-            home.gate,
-            home.gate / APPROVE_WORKTREE,
-            home,
-            merge_plan,
-            health,
-            refresh_worktrees,
-        ),
+        execute_request,
         ReconcileRunsUseCase(
-            records, sessions.registry, outside.git, sessions.locks, outside.process, snapshots, bus, home
+            records,
+            sessions.registry,
+            outside.git,
+            sessions.locks,
+            outside.process,
+            snapshots,
+            bus,
+            home,
+            execute_request,
         ),
         ReadBuildResultUseCase(
             records,

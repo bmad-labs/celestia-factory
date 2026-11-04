@@ -27,7 +27,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Operation | Command | Identity | Called by (use case) | Reads | Lookup before write |
 | --- | --- | --- | --- | --- | --- |
 | Open PR | `gh pr create --repo <r> --head <branch> --base <base> --title <title> --body-file -` | bot (Agent PRs), gate (Wiki publish) | `OpenPrUseCase`, `PublishWikiCommand` handler | PR URL on stdout | `gh pr list --repo <r> --head <branch> --state open --json number,url,headRefOid` |
-| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName` | gate | `ExecuteRequestUseCase` (`grade`, `merge`) | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt` | — |
+| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title` | gate | `ExecuteRequestUseCase` (`grade`, `merge`) | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt`, `title` | — |
 | Review with inline comments | `gh api repos/<r>/pulls/<n>/reviews --method POST --input -` | bot | `SubmitVerdictUseCase` | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/reviews --paginate` (a body holding the key) |
 | Reply in a review thread | `gh api repos/<r>/pulls/<n>/comments/<id>/replies --method POST --input -` | bot | `PostCommentUseCase` (`in_reply_to`) | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/comments --paginate` |
 | Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
@@ -65,7 +65,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Open issue | `--label` | `factory:escalation`, `factory:release`, `factory:story` | |
 | Open issue | `--assignee` | `user_github_login` | only for DM, Review Lead, Operations Director (`CF201` otherwise) |
 | Merge | `--match-head-commit` | the head after the `done` commit (AD-16) | GitHub refuses if the head moved |
-| Merge | `--subject` | `<Factory Story id>: <PR title> (#<n>)` | the retrospective matches commits by Story id; a Setup PR is merged by the User, so its title starts with that id and becomes the squash subject |
+| Merge | `--subject` | `<Factory Story id>: <PR title> (#<n>)`, built from `read_pr`'s `title` | the retrospective matches commits by Story id; a Setup PR is merged by the User, so its title starts with that id and becomes the squash subject |
 | Merge gate check | JSON | `name: factory/graded` (DQ-1), `head_sha`, `status: completed`, `conclusion: success`, `external_id: merge:<pr>:<sha>`, `output.title` = grade, `output.summary` = checks passed | |
 
 ## Answer handling

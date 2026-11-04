@@ -179,7 +179,7 @@ results and the verdict at that SHA, then writes one `grade.pr` and the run stat
 Read the grade with `celestia records tail --record grades --story-id <story_id> --n 1`. It holds
 `grade`, `failed_checks` and `risk_flags`, and every flag names its `path`.
 
-- `gold`: the PR is safe to merge alone. No fix list and no reply.
+- `gold`: the PR is safe to merge alone. No fix list and no reply. See `## Merge a Gold PR`.
 - `silver`: the PR waits for the User. The runner opens one `silver-review` Escalation that names every
   `risk_flags` entry and its path. Name every risk_flags entry and its path in the PR thread.
 - `bronze`: the PR goes back to the Lab. Write one fix list with `celestia handover write` `--scope story`
@@ -188,6 +188,25 @@ Read the grade with `celestia records tail --record grades --story-id <story_id>
 
 A grade is a fact at a SHA and is never rewritten. A second `grade` at the same SHA answers the stored
 `grade.pr` and writes nothing.
+
+## Merge a Gold PR
+
+Merge only a `gold` grade, at the SHA you asked about. Ask the runner: `celestia request` with
+`action: merge`, the `story_id`, the `pr`, the `sha` the grade names, and `request_id`
+`delivery-manager:request:merge:<pr>:<sha12>`.
+
+Read the answer in the inbox item. The runner pushes one commit that moves the spec's `status:` line and,
+in the project flow, the Story's `sprint-status.yaml` line to `done`, posts `factory/graded` on the new
+head, and squash-merges into `staging`.
+
+- `CF403`: no grade names this SHA, or the grade names another one. Ask for a grade at the head.
+- `CF401`: the grade at this SHA does not allow a merge. Ask for a grade at the head, then read the new
+  grade in `## Grade the PR`.
+- `CF402`: `staging` moved, or the PR head moved. The Lab rebases, then you run `celestia run set` with
+  `to: claimed`. That claim spends no Review Cycle, and the rebased PR needs a new grade.
+- `CF404`: the status commit holds a change that is not a status line. Raise an Escalation.
+
+After the `merged` answer, set the board column: `celestia board status` with the column `Merged` (D15).
 
 ## Rescue a reviewed PR
 

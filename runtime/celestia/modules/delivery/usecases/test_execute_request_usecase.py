@@ -111,12 +111,13 @@ class FakeGitHub:
     def board_set_single_select(self, item: str, project_id: str, field_id: str, option_id: str) -> None:
         self.events.append(("board_set_single_select", item, project_id, field_id, option_id))
 
-    def merge_pr(self, number: int, sha: str) -> None:
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         # The gate's push already moved the PR head; a refusal leaves it there, a merge records it.
         self.state = replace(self.state, head_sha=sha)
         if self.error is not None:
             raise self.error
-        self.events.append(("merge", number, sha))
+        self.state = replace(self.state, state="MERGED", merged_at="2026-11-02T08:59:00Z")
+        self.events.append(("merge", number, sha, subject))
 
 
 @dataclass
@@ -261,7 +262,14 @@ def _world(
     records = JsonlRecordRepository(tmp_path / "factory", _Journal(), JsonschemaValidator(), lambda: NOW)
     snapshots = FakeSnapshots({"control.json": {"paused": True}} if paused else {})
     state = PullRequestState(
-        PR, "https://github.com/acme/shop/pull/51", head, "plan/epic-3", "staging", "OPEN", None
+        PR,
+        "https://github.com/acme/shop/pull/51",
+        head,
+        "plan/epic-3",
+        "staging",
+        "OPEN",
+        None,
+        "3: the plan",
     )
     github = (make_github or FakeGitHub)(state)
     settings = config or FakeConfig()
@@ -577,7 +585,7 @@ def test_should_refuse_cf401_and_leave_the_pr_open_when_github_refuses_the_merge
 def test_should_refuse_cf402_when_the_pr_moved_after_the_approval_commit(tmp_path):
     # Arrange
     class MovingGitHub(FakeGitHub):
-        def merge_pr(self, number, sha):
+        def merge_pr(self, number, sha, subject=None):
             self.state = replace(self.state, head_sha="9" * 40)
             raise FactoryError(ErrorCode.GITHUB_REJECTED, "gh pr merge: Head branch was modified")
 
@@ -635,23 +643,20 @@ def test_should_ring_the_dm_with_one_request_outcome_item_when_the_merge_is_done
     assert [command.agent_id for command in world.woken] == ["delivery-manager"]
 
 
-@pytest.mark.parametrize(
-    ("params", "code"),
-    [
-        ({"story_id": "1-2"}, "CF611"),
-    ],
-)
-def test_should_refuse_cf611_when_the_action_is_not_built(tmp_path, params, code):
+def test_should_refuse_cf611_when_the_action_is_not_built(tmp_path):
     # Arrange
     world = _world(tmp_path)
+    request = ExecuteRequestRequest.from_params(
+        {"request_id": "delivery-manager:request:sync-staging:1", "action": "sync-staging"}, DM
+    )
 
     # Act
-    act = lambda: world.target.execute(_request(sha=world.head, **params))
+    act = lambda: world.target.execute(request)
 
     # Assert
     with pytest.raises(FactoryError) as raised:
         act()
-    assert raised.value.error_code.code == code
+    assert raised.value.error_code.code == "CF611"
     assert world.records.records("requests.jsonl") == []
 
 
@@ -690,9 +695,9 @@ def test_should_refuse_cf201_when_the_caller_is_not_the_delivery_manager(tmp_pat
 class LostAnswerGitHub(FakeGitHub):
     """The merge lands and only its answer is lost: the PR is merged while `gh` reports a cut call."""
 
-    def merge_pr(self, number: int, sha: str) -> None:
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         self.state = replace(self.state, head_sha=sha, state="MERGED", merged_at="2026-11-02T08:59:00Z")
-        self.events.append(("merge", number, sha))
+        self.events.append(("merge", number, sha, subject))
         raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "gh pr merge timed out")
 
 
@@ -2603,3 +2608,698 @@ def test_should_answer_gold_when_the_diff_is_large_and_everything_else_is_green(
     # Assert
     grade = _grades(world)[-1]
     assert (grade.fields["grade"], grade.fields["risk_flags"]) == ("gold", [])
+
+
+MERGE_SPEC = f"{IMPLEMENTATION_ARTIFACTS}/spec-5-6-pr-grade.md"
+MERGE_SPEC_TEXT = "---\ntitle: '5.6 PR Grade before any merge'\nstatus: 'in-review'\n---\n\n## Tasks\n"
+MERGE_SPRINT = (
+    "last_updated: 11-05-2026 12:10\n"
+    "development_status:\n"
+    "  epic-5: in-progress\n"
+    "  5-6-pr-grade-before-any-merge: in-review  # the graded Story\n"
+    "  5-7-gold-prs-merge-to-staging-with-no-user-action: backlog\n"
+    "  epic-5-retrospective: optional\n"
+)
+MERGE_TITLE = "Add the PR grade"
+
+
+def _no_merge_state(world) -> bool:
+    """True when the refusals before the commit left the run at `grading`: the order the Design Notes fix."""
+    return [record.fields["to"] for record in _states(world)] == ["grading"]
+
+
+def _merge_request(sha, request_id=None, **changes) -> ExecuteRequestRequest:
+    params = {
+        "request_id": request_id or f"delivery-manager:request:merge:{PR}:{sha[:12]}",
+        "action": "merge",
+        "story_id": GRADE_STORY,
+        "pr": PR,
+        "sha": sha,
+    }
+    params.update(changes)
+    return ExecuteRequestRequest.from_params(params, DM)
+
+
+def _seed_graded(world, sha, *, grade="gold", grade_sha=None, story_id=GRADE_STORY, lab_id="lab-1"):
+    """The run at `grading` and the `grade.pr` a merge reads; `grade` None leaves the SHA ungraded."""
+    fields = {
+        "story_id": story_id,
+        "from": "reviewing",
+        "to": "grading",
+        "lab_id": lab_id,
+        "sha": sha,
+        "pr": PR,
+        "lab_loop": 0,
+        "review_cycle": 0,
+    }
+    world.records.append(
+        f"runs/{story_id}/state.jsonl",
+        Record.create("runner", "run.state-changed", f"runner:grade-state:{PR}:{sha[:12]}", fields, NOW),
+    )
+    if grade is None:
+        return
+    world.records.append(
+        f"runs/{story_id}/grades.jsonl",
+        Record.create(
+            "runner",
+            "grade.pr",
+            f"runner:grade:{PR}:{sha[:12]}",
+            {
+                "story_id": story_id,
+                "pr": PR,
+                "sha": grade_sha or sha,
+                "grade": grade,
+                "failed_checks": [],
+                "risk_flags": [],
+            },
+            NOW,
+        ),
+    )
+
+
+def _story_merge_world(
+    tmp_path,
+    *,
+    spec=MERGE_SPEC_TEXT,
+    sprint=None,
+    files=None,
+    seed_staging=None,
+    make_github=None,
+    **graded,
+):
+    """A Story PR from `staging` that holds its spec, its run at `grading`, and the grade of that SHA."""
+    world = _world(tmp_path, make_github=make_github, seed_staging=seed_staging)
+    _story_head(world, tmp_path)
+    pushed = {} if spec is None else {MERGE_SPEC: spec}
+    if sprint is not None:
+        pushed[SPRINT] = sprint
+    pushed.update(files or {})
+    head = _push_many(world, tmp_path, pushed, "spec") if pushed else world.head
+    _seed_graded(world, head, **graded)
+    world.github.state = replace(world.github.state, head_sha=head, title=MERGE_TITLE)
+    world.head = head
+    return world
+
+
+def _story_merge_events(world):
+    return (_events(world.github, "check"), _events(world.github, "merge"))
+
+
+def test_should_merge_at_the_new_head_when_the_grade_is_gold(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    sha = world.head
+
+    # Act
+    result = world.target.execute(_merge_request(sha))
+
+    # Assert
+    [check], [merge] = _story_merge_events(world)
+    new_head = merge[2]
+    assert result.to_data()["outcome"] == f"PR {PR} squash-merged to staging at {sha[:12]}"
+    assert new_head != sha
+    assert (check[1], check[2], check[3], check[4]) == (
+        "factory/graded",
+        new_head,
+        f"merge:{PR}:{new_head}",
+        "gold",
+    )
+    assert merge[3] == f"{GRADE_STORY}: {MERGE_TITLE} (#{PR})"
+
+
+def test_should_move_grading_to_merging_to_merged_when_the_merge_lands(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    sha = world.head
+
+    # Act
+    world.target.execute(_merge_request(sha))
+
+    # Assert
+    moves = [(record.fields["from"], record.fields["to"]) for record in _states(world)]
+    assert moves == [("reviewing", "grading"), ("grading", "merging"), ("merging", "merged")]
+    assert {(record.fields["sha"], record.fields["pr"]) for record in _states(world)[1:]} == {(sha, PR)}
+
+
+def test_should_commit_the_spec_status_and_the_sprint_line_when_the_pr_is_a_project_story(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, sprint=MERGE_SPRINT)
+    sha = world.head
+
+    # Act
+    world.target.execute(_merge_request(sha))
+
+    # Assert
+    new_head = _events(world.github, "merge")[0][2]
+    shown = run_git("show", "--unified=0", "--format=", new_head, cwd=world.origin)
+    changed = [
+        line[1:] for line in shown.splitlines() if line[:1] in "+-" and not line.startswith(("+++", "---"))
+    ]
+    assert sorted(changed) == [
+        "  5-6-pr-grade-before-any-merge: done  # the graded Story",
+        "  5-6-pr-grade-before-any-merge: in-review  # the graded Story",
+        "status: 'done'",
+        "status: 'in-review'",
+    ]
+    assert "Factory-Agent: runner" in run_git("show", "--format=%B", new_head, cwd=world.origin)
+
+
+def test_should_remove_the_clean_worktree_when_the_merge_lands(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.git.fetch(world.home.work, TOKEN)
+    worktree = world.home.work / "lab-1" / "story-5-6"
+    world.git.worktree_add(world.home.work, worktree, "story/5-6-pr-grade", None)
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert worktree.exists() is False
+
+
+def test_should_keep_a_dirty_worktree_when_the_merge_lands(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.git.fetch(world.home.work, TOKEN)
+    worktree = world.home.work / "lab-1" / "story-5-6"
+    world.git.worktree_add(world.home.work, worktree, "story/5-6-pr-grade", None)
+    (worktree / "src/half-written.py").write_text("HALF = True\n")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert (worktree.exists(), result.to_data()["outcome"].startswith("PR 51 squash-merged")) == (True, True)
+
+
+def test_should_answer_done_without_a_merge_when_the_pr_is_already_merged(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-05T09:30:00Z")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"] == f"PR {PR} was already merged"
+    assert _story_merge_events(world) == ([], [])
+
+
+def test_should_refuse_cf403_when_the_sha_has_no_grade(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, grade=None)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], world.head[:12] in refused.fields["message"]) == ("CF403", True)
+    assert _story_merge_events(world) == ([], [])
+    assert _no_merge_state(world)
+
+
+def test_should_refuse_cf403_when_the_only_grade_names_another_sha(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, grade_sha="9" * 40)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF403"
+    assert _story_merge_events(world) == ([], [])
+
+
+@pytest.mark.parametrize("grade", ["silver", "bronze"])
+def test_should_refuse_cf401_naming_the_grade_when_it_is_not_gold(tmp_path, grade):
+    # Arrange
+    world = _story_merge_world(tmp_path, grade=grade)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], grade in refused.fields["message"]) == ("CF401", True)
+    assert _story_merge_events(world) == ([], [])
+    assert _no_merge_state(world)
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({"state": "CLOSED"}, "story/5-6-pr-grade"),
+        ({"base_branch": "main"}, "into main"),
+        ({"head_branch": "story/5-8-silver"}, "story/5-8-silver"),
+    ],
+)
+def test_should_refuse_cf101_naming_the_branch_and_the_base_when_the_pr_is_not_a_story_pr(
+    tmp_path, changes, expected
+):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.github.state = replace(world.github.state, **changes)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], expected in refused.fields["message"]) == ("CF101", True)
+    assert _story_merge_events(world) == ([], [])
+
+
+def test_should_refuse_cf101_and_merge_nothing_when_the_pr_base_is_main(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.github.state = replace(world.github.state, base_branch="main")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert (result.to_data()["code"], _story_merge_events(world)) == ("CF101", ([], []))
+
+
+def test_should_refuse_cf101_when_the_pr_holds_no_spec(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, spec=None)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    assert _story_merge_events(world) == ([], [])
+
+
+def test_should_refuse_cf402_naming_both_shas_when_the_pr_head_moved(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.github.state = replace(world.github.state, head_sha="9" * 40)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF402"
+    assert ("9" * 12 in refused.fields["message"], world.head[:12] in refused.fields["message"]) == (
+        True,
+        True,
+    )
+    assert _story_merge_events(world) == ([], [])
+    assert _no_merge_state(world)
+
+
+def test_should_refuse_cf402_and_stop_at_merging_when_staging_moved_by_a_product_file(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    push_change(world.origin, "staging", "src/late.py", "LATE = True\n", tmp_path / "late")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert (result.to_data()["code"], _states(world)[-1].fields["to"]) == ("CF402", "merging")
+    assert _story_merge_events(world) == ([], [])
+
+
+def test_should_merge_when_staging_moved_only_by_another_storys_done_line_and_a_wiki_path(tmp_path):
+    # Arrange
+    sprint_base = (
+        "development_status:\n  5-6-pr-grade-before-any-merge: in-review\n  5-7-gold-prs: in-review\n"
+    )
+    world = _story_merge_world(tmp_path, seed_staging=(SPRINT, sprint_base))
+    push_change(
+        world.origin,
+        "staging",
+        SPRINT,
+        "development_status:\n  5-6-pr-grade-before-any-merge: in-review\n  5-7-gold-prs: done\n",
+        tmp_path / "moved",
+    )
+    push_change(world.origin, "staging", "docs/wiki/Home.md", "# Home\n", tmp_path / "wiki")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_refuse_cf404_when_the_spec_holds_no_status_line(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, spec="---\ntitle: '5.6'\n---\n\n## Tasks\n")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF404"
+    assert _story_merge_events(world) == ([], [])
+    assert run_git("rev-parse", "story/5-6-pr-grade", cwd=world.origin).strip() == world.head
+
+
+def test_should_refuse_cf404_and_push_nothing_when_the_commit_also_carries_a_source_file(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.git.fetch(world.gate, TOKEN)
+    world.git.worktree_add_detached(world.gate, world.gate / "approve", world.head)
+    (world.gate / "approve" / "src").mkdir(parents=True, exist_ok=True)
+    (world.gate / "approve" / "src/stray.py").write_text("STRAY = True\n")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert (result.to_data()["code"], _story_merge_events(world)) == ("CF404", ([], []))
+    assert run_git("rev-parse", "story/5-6-pr-grade", cwd=world.origin).strip() == world.head
+
+
+@dataclass
+class CrashBeforeMergeGitHub(FakeGitHub):
+    """The process dies after the `done` commit is pushed and before GitHub sees the merge.
+
+    `crash` is cleared for the replay the next loop makes, which finds the pushed head.
+    """
+
+    crash: bool = True
+
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
+        self.state = replace(self.state, head_sha=sha)
+        if self.crash:
+            raise KeyboardInterrupt
+        self.events.append(("merge", number, sha, subject))
+
+
+def test_should_merge_once_when_a_cut_request_replays_after_its_commit_was_pushed(tmp_path):
+    # Arrange -- the crash pushed the `done` commit and died before the merge.
+    world = _story_merge_world(tmp_path, make_github=CrashBeforeMergeGitHub)
+    sha = world.head
+    with pytest.raises(KeyboardInterrupt):
+        world.target.execute(_merge_request(sha))
+    pushed = run_git("rev-parse", "story/5-6-pr-grade", cwd=world.origin).strip()
+    world.github.crash = False
+
+    # Act
+    result = world.target.execute(_merge_request(sha))
+
+    # Assert
+    [merge] = _events(world.github, "merge")
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert merge[2] == pushed
+    assert run_git("rev-list", "--count", f"{sha}..story/5-6-pr-grade", cwd=world.origin).strip() == "1"
+    assert run_git("rev-parse", "story/5-6-pr-grade", cwd=world.origin).strip() == pushed
+    assert _states(world)[-1].fields["to"] == "merged"
+
+
+def test_should_refuse_cf401_when_github_refuses_the_merge(tmp_path):
+    # Arrange
+    class RefusingGitHub(FakeGitHub):
+        def merge_pr(self, number, sha, subject=None):
+            self.state = replace(self.state, head_sha=sha)
+            raise FactoryError(ErrorCode.GITHUB_REJECTED, "gh pr merge: pull request is not mergeable")
+
+    world = _story_merge_world(tmp_path, make_github=RefusingGitHub)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF401"
+    assert _events(world.github, "merge") == []
+
+
+def test_should_refuse_cf101_when_the_pr_holds_two_specs_for_the_story(tmp_path):
+    # Arrange
+    world = _story_merge_world(
+        tmp_path, files={f"{IMPLEMENTATION_ARTIFACTS}/spec-5-6-a-second-spec.md": MERGE_SPEC_TEXT}
+    )
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    assert _story_merge_events(world) == ([], [])
+
+
+def test_should_answer_done_without_a_second_merge_when_a_new_request_finds_it_merged(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.target.execute(_merge_request(world.head))
+
+    # Act
+    result = world.target.execute(
+        _merge_request(world.head, request_id=f"delivery-manager:request:merge:{PR}:after")
+    )
+
+    # Assert
+    assert result.to_data()["outcome"] == f"PR {PR} was already merged"
+    assert len(_events(world.github, "merge")) == 1
+
+
+class MergedAnswerGitHub(FakeGitHub):
+    """GitHub merges the PR and then reports a refused call, so only a re-read tells the truth."""
+
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
+        self.state = replace(self.state, head_sha=sha, state="MERGED", merged_at="2026-11-05T09:31:00Z")
+        raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "gh pr merge timed out")
+
+
+def test_should_answer_done_when_a_refused_merge_turns_out_to_have_landed(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, make_github=MergedAnswerGitHub)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert _states(world)[-1].fields["to"] == "merged"
+
+
+class MovedHeadGitHub(FakeGitHub):
+    """GitHub refuses the merge because someone pushed to the PR after the `done` commit."""
+
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
+        self.state = replace(self.state, head_sha="9" * 40)
+        raise FactoryError(ErrorCode.GITHUB_REJECTED, "gh pr merge: Head branch was modified")
+
+
+def test_should_refuse_cf402_when_a_refused_merge_finds_the_head_moved(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, make_github=MovedHeadGitHub)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF402"
+    assert _states(world)[-1].fields["to"] == "merging"
+
+
+def _seed_merging(world, sha, *, story_id=GRADE_STORY, lab_id="lab-1", review_cycle=0):
+    """A run a crash left at `merging`, after the grade and before the merge."""
+    fields = {
+        "story_id": story_id,
+        "from": "grading",
+        "to": "merging",
+        "lab_id": lab_id,
+        "sha": sha,
+        "pr": PR,
+        "lab_loop": 0,
+        "review_cycle": review_cycle,
+    }
+    world.records.append(
+        f"runs/{story_id}/state.jsonl",
+        Record.create("runner", "run.state-changed", f"runner:merge-state:{PR}:{sha[:12]}", fields, NOW),
+    )
+
+
+def test_should_write_merged_and_remove_the_worktree_when_a_crashed_merge_replays(tmp_path):
+    # Arrange -- the crash landed the merge but never wrote `merged` or removed the worktree.
+    world = _story_merge_world(tmp_path)
+    _seed_merging(world, world.head)
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-05T09:30:00Z")
+    world.git.fetch(world.home.work, TOKEN)
+    worktree = world.home.work / "lab-1" / "story-5-6"
+    world.git.worktree_add(world.home.work, worktree, "story/5-6-pr-grade", None)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"] == f"PR {PR} was already merged"
+    assert _states(world)[-1].fields["to"] == "merged"
+    assert worktree.exists() is False
+    assert len(_records_of(world.records, "request.done")) == 1
+
+
+def test_should_refuse_cf402_when_a_merging_run_finds_a_head_past_the_graded_sha(tmp_path):
+    # Arrange -- a routine refusal left `merging`, then someone pushed to the PR.
+    world = _story_merge_world(tmp_path)
+    _seed_merging(world, world.head)
+    world.github.state = replace(world.github.state, head_sha="9" * 40)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF402"
+    assert _events(world.github, "merge") == []
+    assert _states(world)[-1].fields["to"] == "merging"
+
+
+class RetargetGitHub(FakeGitHub):
+    """The PR targets `staging` on the first read and `main` on every later one."""
+
+    retargeted: bool = False
+
+    def read_pr(self, number: int) -> PullRequestState:
+        self.reads += 1
+        if self.reads > 1:
+            self.state = replace(self.state, base_branch="main")
+        return self.state
+
+
+def test_should_refuse_cf101_when_the_pr_is_retargeted_to_main_before_the_merge(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, make_github=RetargetGitHub)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], "main" in refused.fields["message"]) == ("CF101", True)
+    assert _events(world.github, "merge") == []
+
+
+BOARD = "board.json"
+
+
+def _seed_board(world, *, story_id=GRADE_STORY, column="Merged"):
+    world.snapshots.documents[BOARD] = {
+        "owner": "octocat",
+        "project_number": 4,
+        "project_id": "PVT_board",
+        "status_field_id": "PVTF_status",
+        "status_options": {column: "opt-merged", "In review": "opt-review"},
+        "items": [{"story_id": story_id, "item_id": "PVTI_item"}],
+    }
+
+
+def test_should_write_the_merged_column_once_when_the_merge_lands(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    _seed_board(world)
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+    world.target.execute(_merge_request(world.head, request_id=f"delivery-manager:request:merge:{PR}:again"))
+
+    # Assert
+    assert _events(world.github, "board_set_single_select") == [
+        ("board_set_single_select", "PVTI_item", "PVT_board", "PVTF_status", "opt-merged")
+    ]
+
+
+def test_should_keep_a_worktree_that_holds_only_ignored_files_when_the_merge_lands(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.git.fetch(world.home.work, TOKEN)
+    worktree = world.home.work / "lab-1" / "story-5-6"
+    world.git.worktree_add(world.home.work, worktree, "story/5-6-pr-grade", None)
+    world.git.exclude(world.home.work, "ignored.tmp")
+    (worktree / "ignored.tmp").write_text("IGNORED = True\n")
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert (worktree / "ignored.tmp").exists() is True
+
+
+def test_should_keep_a_worktree_that_a_live_dev_session_holds_when_the_merge_lands(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.git.fetch(world.home.work, TOKEN)
+    worktree = world.home.work / "lab-1" / "story-5-6"
+    world.git.worktree_add(world.home.work, worktree, "story/5-6-pr-grade", None)
+    session = make_session(
+        "lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", 48211, story_id=GRADE_STORY
+    )
+    world.registry.save(session)
+    world.locks.held.add(session.session_id)
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert worktree.exists() is True
+
+
+def test_should_flip_the_epic_line_when_another_story_of_it_merged_first(tmp_path):
+    # Arrange -- two Stories of one Epic, and the sibling's `done` line lands on `staging` first.
+    sprint_base = (
+        "development_status:\n"
+        "  epic-5: in-progress\n"
+        "  5-6-pr-grade-before-any-merge: in-review\n"
+        "  5-7-gold-prs: in-review\n"
+    )
+    world = _story_merge_world(tmp_path, seed_staging=(SPRINT, sprint_base))
+    push_change(
+        world.origin,
+        "staging",
+        SPRINT,
+        "development_status:\n"
+        "  epic-5: in-progress\n"
+        "  5-6-pr-grade-before-any-merge: in-review\n"
+        "  5-7-gold-prs: done\n",
+        tmp_path / "sibling",
+    )
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    new_head = _events(world.github, "merge")[0][2]
+    sprint = run_git("show", f"{new_head}:{SPRINT}", cwd=world.origin)
+    assert ("  5-7-gold-prs: done" in sprint, "  epic-5: done" in sprint) == (True, True)
+
+
+def test_should_hand_the_story_back_to_the_lab_when_github_refuses_the_merge(tmp_path):
+    # Arrange
+    class RefusingGitHub(FakeGitHub):
+        def merge_pr(self, number, sha, subject=None):
+            self.state = replace(self.state, head_sha=sha)
+            raise FactoryError(ErrorCode.GITHUB_REJECTED, "gh pr merge: HTTP 405")
+
+    world = _story_merge_world(tmp_path, make_github=RefusingGitHub)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    last = _states(world)[-1]
+    assert (result.to_data()["code"], "back with the Lab" in refused.fields["message"]) == ("CF401", True)
+    assert (last.fields["from"], last.fields["to"], last.fields["review_cycle"]) == ("merging", "claimed", 0)
+
+
+def test_should_refuse_cf404_when_the_sprint_file_has_no_line_for_the_story(tmp_path):
+    # Arrange
+    world = _story_merge_world(
+        tmp_path, seed_staging=(SPRINT, "development_status:\n  epic-5: in-progress\n  5-9-other: done\n")
+    )
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF404"
+    assert _story_merge_events(world) == ([], [])

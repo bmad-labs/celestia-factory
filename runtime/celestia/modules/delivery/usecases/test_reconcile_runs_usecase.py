@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -9,6 +9,7 @@ from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.publishing.usecases.fakes import FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
+from celestia.shared.domain.constants.requests import DONE, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
@@ -24,6 +25,7 @@ NOW_TEXT = "2026-11-03T08:00:00Z"
 HEAD = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
 LATER = "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
 RESULT = "run.build-result"
+PR_NUMBER = 51
 
 
 class DispatchBus(FakeBus):
@@ -45,7 +47,22 @@ class WindowRecords(FakeRecords):
         return list(self.runs)
 
     def records(self, path):
+        if path == REQUESTS_LOG:
+            return super().records(path)
         return list(self.runs.get(path, ()))
+
+
+@dataclass
+class FakeExecuteRequest:
+    """The request use case as the loop sees it: the requests it replays, in order."""
+
+    requests: list = field(default_factory=list)
+    error: Exception | None = None
+
+    def execute(self, request):
+        self.requests.append(request)
+        if self.error is not None:
+            raise self.error
 
 
 def _run(story_id, state, lab_id=LAB):
@@ -78,6 +95,7 @@ class Case:
     snapshots: FakeSnapshots
     bus: FakeBus
     target: ReconcileRunsUseCase
+    execute_request: FakeExecuteRequest
 
     def run(self):
         return self.target.execute()
@@ -93,8 +111,12 @@ def _case(
     snapshots=None,
     git=None,
     home=None,
+    requests=(),
+    execute_request=None,
 ):
     records = WindowRecords(runs)
+    for record in requests:
+        records.paths.setdefault(REQUESTS_LOG, []).append(record)
     if registry_error is not None:
         registry = FakeRegistry(sessions)
         registry.sessions = lambda: (_ for _ in ()).throw(registry_error)
@@ -106,6 +128,7 @@ def _case(
     bus = bus or DispatchBus()
     git = git or FakeGit()
     home = home or FactoryHome(Path("/factory"))
+    execute_request = execute_request or FakeExecuteRequest()
     return Case(
         records,
         registry,
@@ -113,7 +136,8 @@ def _case(
         process,
         snapshots,
         bus,
-        ReconcileRunsUseCase(records, registry, git, locks, process, snapshots, bus, home),
+        ReconcileRunsUseCase(records, registry, git, locks, process, snapshots, bus, home, execute_request),
+        execute_request,
     )
 
 
@@ -427,3 +451,108 @@ def test_should_dispatch_nothing_when_the_control_file_does_not_read():
 
     # Assert
     assert (case.bus.commands, answer.to_data()) == ([], {"dispatched": []})
+
+
+MERGE_FIELDS = {
+    "action": "merge",
+    "story_id": "5-7",
+    "pr": 51,
+    "sha": HEAD,
+    "work_unit": None,
+}
+
+
+def _submitted(request_id="delivery-manager:request:merge:51:3f9a1c2b7d4e", **changes):
+    fields = dict(MERGE_FIELDS)
+    fields.update(changes)
+    return Record.create("delivery-manager", SUBMITTED, request_id, fields, _now())
+
+
+def _outcome(kind, request_id, **changes):
+    fields = {"request_ref": request_id, "action": "merge"}
+    fields.update(changes)
+    return Record.create("runner", kind, f"runner:{kind}:{request_id}", fields, _now())
+
+
+def _now():
+    return datetime(2026, 11, 5, 9, 0, tzinfo=UTC)
+
+
+def test_should_replay_a_submitted_request_no_outcome_names():
+    # Arrange
+    request = _submitted()
+
+    # Act
+    case = _case({}, requests=[request])
+    case.run()
+
+    # Assert
+    [replayed] = case.execute_request.requests
+    assert (replayed.request_id, replayed.action, replayed.story_id, replayed.pr) == (
+        request.request_id,
+        "merge",
+        "5-7",
+        PR_NUMBER,
+    )
+
+
+def test_should_replay_nothing_when_an_outcome_names_the_request():
+    # Arrange
+    request = _submitted()
+    done = _outcome(DONE, request.id, outcome="merged")
+
+    # Act
+    case = _case({}, requests=[request, done])
+    case.run()
+
+    # Assert
+    assert (case.execute_request.requests, done.fields["request_ref"]) == ([], request.id)
+
+
+def test_should_replay_nothing_when_the_action_is_not_built():
+    # Arrange
+    request = _submitted(action="sync-staging", story_id=None, pr=None, sha=None)
+
+    # Act
+    case = _case({}, requests=[request])
+    case.run()
+
+    # Assert
+    assert case.execute_request.requests == []
+
+
+def test_should_replay_nothing_when_the_factory_is_paused():
+    # Arrange
+    request = _submitted()
+
+    # Act
+    case = _case(
+        {},
+        requests=[request],
+        snapshots=FakeSnapshots({"control.json": {"paused": True, "holds": [], "updated_at": NOW_TEXT}}),
+    )
+    case.run()
+
+    # Assert
+    assert case.execute_request.requests == []
+
+
+def test_should_keep_the_next_request_when_one_replay_raises():
+    # Arrange
+    first = _submitted("delivery-manager:request:merge:51:aaaaaaaaaaaa")
+    second = _submitted("delivery-manager:request:merge:52:bbbbbbbbbbbb", pr=52, sha=LATER)
+    execute_request = FakeExecuteRequest()
+
+    def execute(request):
+        execute_request.requests.append(request)
+        if len(execute_request.requests) == 1:
+            raise FactoryError(ErrorCode.UNKNOWN, "the work clone is locked")
+
+    execute_request.execute = execute
+
+    # Act
+    case = _case({}, requests=[first, second], execute_request=execute_request)
+    case.run()
+
+    # Assert
+    assert [request.pr for request in execute_request.requests] == [51, 52]

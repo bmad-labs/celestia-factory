@@ -50,6 +50,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.approved_by import done_diff_only, with_approved_by
 from celestia.shared.domain.rules.board import BOARD, BOARD_PROBLEM, belongs_to_board
 from celestia.shared.domain.rules.decision import (
@@ -69,9 +70,9 @@ from celestia.shared.domain.rules.lab_slot import (
     port_base,
     used_names,
 )
-from celestia.shared.domain.rules.live_session import is_live
+from celestia.shared.domain.rules.live_session import is_live, live_dev_session
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX, plan_pr_only
-from celestia.shared.domain.rules.pr_grade import SILVER, Grade, pr_grade
+from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, Grade, pr_grade
 from celestia.shared.domain.rules.protected_path import story_pr_offenders
 from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contract_of, is_test_file
 from celestia.shared.domain.rules.record_files import record_source
@@ -86,6 +87,8 @@ from celestia.shared.domain.rules.risk_flags import (
     risk_flags,
 )
 from celestia.shared.domain.rules.staging_move import staging_move_harmless
+from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
+from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.shared.domain.types.session_verdict import EndReason
@@ -118,8 +121,38 @@ GRADE_PR = "grade.pr"
 STATE_CHANGED = "run.state-changed"
 GRADE_SHORT_SHA = 12
 MOVE_CODES = {"CF302": ErrorCode.STATE_MOVE_INVALID, "CF303": ErrorCode.NOT_OWNER}
+MERGE_STATE = "runner:merge-state:{pr}:{sha}"
+MERGED_STATE = "runner:merged-state:{pr}:{sha}"
+MERGE_CLAIM = "runner:merge-claim:{pr}:{sha}"
+# D15: the one column a landed merge writes.
+MERGED_COLUMN = "Merged"
+DEV_AGENT = "dev"
+# AD-6, `git.md:31`: the `done` commit's message and the trailer that names who wrote it.
+DONE_MESSAGE = "{story_id}: done"
+DONE_TRAILER = (("Factory-Agent", "runner"),)
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Remedy:
+    """The recovery a `CF402` names: a Plan PR records the User's answer again, a Story goes back to the Lab."""
+
+    since: str
+    no_history: str
+    moved: str
+
+
+PLAN_REMEDY = Remedy(
+    since="this Plan PR's branch point",
+    no_history="rebase the branch on `staging`, record the answer again at the new head, and ask again",
+    moved="rebase the branch, record the answer again at the new head SHA, and ask again",
+)
+STORY_REMEDY = Remedy(
+    since="the grade",
+    no_history="rebase the branch on `staging`, grade the new head and ask again",
+    moved="the Lab rebases and the PR is validated, reviewed and graded again",
+)
 
 
 @dataclass(frozen=True)
@@ -230,7 +263,9 @@ class ExecuteRequestUseCase:
                 return self._board_status(request, submitted, now)
             if request.action == GRADE:
                 return self._grade(request, submitted, now)
-            return self._merge(request, submitted, now)
+            if request.story_id is not None:
+                return self._merge_story(request, submitted, now)
+            return self._merge_plan(request, submitted, now)
         except OSError as error:
             raise FactoryError(ErrorCode.UNKNOWN, f"{request.action}: {error}") from error
 
@@ -248,11 +283,6 @@ class ExecuteRequestUseCase:
             raise FactoryError(
                 ErrorCode.COMMAND_NOT_BUILT,
                 f"`request {request.action}` is not built yet; a later Story adds it",
-            )
-        if request.action == MERGE and request.story_id is not None:
-            raise FactoryError(
-                ErrorCode.COMMAND_NOT_BUILT,
-                f"a `merge` of Story {request.story_id} is not built yet; a later Story adds it",
             )
 
     def _check_running(self, action: str) -> None:
@@ -555,7 +585,7 @@ class ExecuteRequestUseCase:
                 texts[path] = text
         return texts
 
-    def _merge(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
+    def _merge_plan(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
         """AD-16's Plan branch, steps 1 to 8, in the order the spine states them."""
         pr, sha = request.pr, request.sha
         if pr is None or sha is None:
@@ -584,6 +614,382 @@ class ExecuteRequestUseCase:
             now,
             f"PR {pr} squash-merged to {STAGING_BRANCH} with {unit} approved by {decision.id}",
             f"merge:{pr}:{sha}",
+        )
+
+    def _merge_story(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
+        """AD-16's Story branch: the PR's shape, the grade at X, the head, then `merging` and the commit.
+
+        The run moves to `merging` before the stale-base check, so a refusal that changes nothing leaves the
+        Delivery Manager the canon's `merging → claimed`, which spends no Review Cycle
+        (`designs/README.md:178`).
+        """
+        story_id, pr, sha = request.story_id, request.pr, request.sha
+        if story_id is None or pr is None or sha is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                "story_id, pr, sha: a Story merge names the Story, the PR and the graded SHA",
+            )
+        state = self._github.read_pr(pr)
+        run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
+        # AD-16's lookup: a PR that already merged answers done, and the last two steps a crash took with it
+        # are written first, so the run never sits at `merging` with its worktree still on disk.
+        if state.merged_at is not None:
+            return self._answer_merged(request, submitted, now, run, story_id, pr, sha)
+        self._story_pr(state, story_id)
+        grade = self._gold_grade(story_id, pr, sha)
+        if state.head_sha != sha and not self._own_done_commit(state, story_id, sha):
+            raise FactoryError(
+                ErrorCode.STALE_BASE,
+                f"PR {pr} is at {state.head_sha[:GRADE_SHORT_SHA]}, not at the graded "
+                f"{sha[:GRADE_SHORT_SHA]}; grade the head and ask again",
+            )
+        merging = self._merging(run, story_id, pr, sha, now)
+        self._moved_base(sha, STORY_REMEDY)
+        head = self._done_commit(state, story_id, sha)
+        self._merge_story_pr(pr, head, grade, state, story_id, merging, sha, now)
+        if self._merged(merging, story_id, pr, sha, now):
+            self._board_merged(story_id)
+        self._remove_story_worktree(story_id, merging)
+        return self._done(
+            request,
+            submitted,
+            now,
+            f"PR {pr} squash-merged to {STAGING_BRANCH} at {sha[:GRADE_SHORT_SHA]}",
+            f"merge:{pr}:{sha}",
+        )
+
+    def _answer_merged(
+        self,
+        request: ExecuteRequestRequest,
+        submitted: Record,
+        now: datetime,
+        run: Run,
+        story_id: str,
+        pr: int,
+        sha: str,
+    ) -> Record:
+        """A merged PR answers done, after the `merged` record and the worktree removal a crash may have lost."""
+        if run.state is RunState.MERGING:
+            merging = run
+        elif run.state is RunState.MERGED:
+            merging = None
+        else:
+            merging = self._merging(run, story_id, pr, sha, now)
+        if merging is not None and self._merged(merging, story_id, pr, sha, now):
+            self._board_merged(story_id)
+        self._remove_story_worktree(story_id, run)
+        return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
+
+    def _own_done_commit(self, state: PullRequestState, story_id: str, sha: str) -> bool:
+        """True when the PR head is the one status-only commit this merge already made on X.
+
+        A cut after the push leaves exactly that: a head whose parent is X and whose diff is the two status
+        lines. Any other head past X is a move, and answers `CF402` in the caller.
+        """
+        try:
+            self._git.fetch(self._gate, self._app_token.current())
+            head = state.head_sha
+            if self._git.ref_sha(self._gate, f"{head}~1") != sha:
+                return False
+            specs = spec_paths(self._git.ls_tree(self._gate, head), story_id)
+            if len(specs) != 1:
+                return False
+            return done_commit.status_lines_only(self._git.diff(self._gate, sha, head), specs[0])
+        except (FactoryError, OSError) as error:
+            logger.warning("PR %s: the head was not read: %r", state.number, error)
+            return False
+
+    def _story_pr(self, state: PullRequestState, story_id: str) -> None:
+        """The PR's own shape: open, into `staging`, from this Story's `story/<id>-` branch (`CF101`)."""
+        if (
+            state.state != "OPEN"
+            or state.base_branch != STAGING_BRANCH
+            or not branch_is_ours(story_id, state.head_branch)
+        ):
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {state.number} is {state.state.lower()} from {state.head_branch} into "
+                f"{state.base_branch}; a Story PR is open, from `story/{story_id}-…`, into "
+                f"`{STAGING_BRANCH}`",
+            )
+
+    def _gold_grade(self, story_id: str, pr: int, sha: str) -> Record:
+        """`CF403` when this SHA has no grade, `CF401` when the grade it has does not allow a merge."""
+        grade = self._existing_grade(story_id, pr, sha)
+        if grade is None:
+            raise FactoryError(
+                ErrorCode.SHA_NOT_GRADED,
+                f"PR {pr} has no grade at {sha[:GRADE_SHORT_SHA]}; request `grade` at that SHA first",
+            )
+        if grade.fields.get("grade") != GOLD:
+            raise FactoryError(
+                ErrorCode.GRADE_BLOCKS_MERGE,
+                f"PR {pr} is {grade.fields.get('grade')} at {sha[:GRADE_SHORT_SHA]}; only a Gold grade "
+                "merges without the User",
+            )
+        return grade
+
+    def _merging(self, run: Run, story_id: str, pr: int, sha: str, now: datetime) -> Run:
+        """`grading → merging`, or the `merging` a crash left; any other state is `CF302`."""
+        if run.state is RunState.MERGING:
+            return run
+        try:
+            moved = run.move(RunState.MERGING, RUNNER)
+        except RunMoveRefused as refused:
+            raise FactoryError(MOVE_CODES[refused.code]) from None
+        self._records.append(
+            record_source(RUN_STATE, story_id=story_id),
+            Record.create(
+                RUNNER,
+                STATE_CHANGED,
+                MERGE_STATE.format(pr=pr, sha=sha[:GRADE_SHORT_SHA]),
+                _state_fields(story_id, run, moved, sha, pr),
+                now,
+            ),
+        )
+        return moved
+
+    def _merged(self, run: Run, story_id: str, pr: int, sha: str, now: datetime) -> bool:
+        """`merging → merged`: after the squash merge, so the log never claims a merge that failed.
+
+        True when this call appended the record, which is the key the board write and a replay share.
+        """
+        if run.state is RunState.MERGED:
+            return False
+        try:
+            moved = run.move(RunState.MERGED, RUNNER)
+        except RunMoveRefused as refused:
+            raise FactoryError(MOVE_CODES[refused.code]) from None
+        self._records.append(
+            record_source(RUN_STATE, story_id=story_id),
+            Record.create(
+                RUNNER,
+                STATE_CHANGED,
+                MERGED_STATE.format(pr=pr, sha=sha[:GRADE_SHORT_SHA]),
+                _state_fields(story_id, run, moved, sha, pr),
+                now,
+            ),
+        )
+        return True
+
+    def _board_merged(self, story_id: str) -> None:
+        """AC 1's board move: the Story's column becomes `Merged` once, and never fails the merge."""
+        try:
+            settings = self._config.load().factory
+            board = _cached_board(
+                self._snapshots.read(BOARD),
+                story_id,
+                settings.user_github_login,
+                settings.board_project_number,
+            )
+            if board is None or board.item_id is None:
+                logger.warning("Story %s: the board cache holds no item; the merge continues", story_id)
+                return
+            option = board.options.get(MERGED_COLUMN)
+            if option is None:
+                logger.warning(
+                    "Story %s: the board holds no %r column; the merge continues", story_id, MERGED_COLUMN
+                )
+                return
+            self._github.board_set_single_select(
+                board.item_id, board.project_id, board.status_field_id, option
+            )
+        except (FactoryError, OSError) as error:
+            logger.warning("Story %s: the board status was not written: %r", story_id, error)
+
+    def _done_commit(self, state: PullRequestState, story_id: str, sha: str) -> str:
+        """AD-16 step 2: one commit on top of the graded SHA that moves the status lines to `done`.
+
+        It works at the PR's head, not at X, and reads the files before it writes: when every line already
+        says `done`, a crash's second pass answers that head and commits nothing. `done_diff_only` runs
+        before the push (`CF404`), so a third change never reaches GitHub.
+        """
+        self._open_worktree(state.head_sha)
+        found = self._git.ls_tree(self._approve_worktree, HEAD)
+        specs = spec_paths(found, story_id)
+        if len(specs) != 1:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {state.number} holds {len(specs)} specs for Story {story_id}; a Story PR carries "
+                "exactly one",
+            )
+        spec = specs[0]
+        path = self._approve_worktree / spec
+        spec_text = path.read_text(encoding="utf-8")
+        if spec_status(spec_text) is None:
+            raise FactoryError(
+                ErrorCode.DONE_DIFF_INVALID,
+                f"the spec of Story {story_id} has no `status:` line to move to `done`",
+            )
+        after = done_commit.spec_status_done(spec_text)
+        edited = self._sprint_edit(found, story_id, sha)
+        if after is None and edited is None:
+            return state.head_sha
+        if after is not None:
+            path.write_text(after, encoding="utf-8")
+        keys: tuple[str, ...] = ()
+        if edited is not None:
+            text, keys, _ = edited
+            (self._approve_worktree / done_commit.SPRINT_STATUS).write_text(text, encoding="utf-8")
+        head = self._git.commit_all(
+            self._approve_worktree,
+            DONE_MESSAGE.format(story_id=story_id),
+            self._app_token.identity(),
+            DONE_TRAILER,
+        )
+        changed = self._git.changed_paths(self._approve_worktree, sha, head)
+        if set(changed) - ({spec} | ({done_commit.SPRINT_STATUS} if edited else set())):
+            raise FactoryError(
+                ErrorCode.DONE_DIFF_INVALID,
+                f"the `done` commit of Story {story_id} changes more than its status lines",
+            )
+        moved = self._git.diff(self._approve_worktree, sha, head, (spec,))
+        if after is not None and not done_commit.done_diff_only(moved, spec, keys):
+            raise FactoryError(
+                ErrorCode.DONE_DIFF_INVALID,
+                f"the `done` commit of Story {story_id} changes more than its status lines",
+            )
+        if edited is not None and not done_commit.done_diff_only(
+            self._git.diff(self._approve_worktree, edited[2], head, (done_commit.SPRINT_STATUS,)),
+            spec,
+            keys,
+        ):
+            raise FactoryError(
+                ErrorCode.DONE_DIFF_INVALID,
+                f"the `done` commit of Story {story_id} changes more than its status lines",
+            )
+        self._git.push(self._approve_worktree, state.head_branch, self._app_token.current())
+        return head
+
+    def _sprint_edit(
+        self, found: tuple[str, ...], story_id: str, sha: str
+    ) -> tuple[str, tuple[str, ...], str] | None:
+        """The project flow's sprint edit, read as the file will stand after this merge.
+
+        The base is `staging`'s copy, so a Story of the same Epic merged a moment ago already shows its
+        `done` line and the Epic flips with this one. The third element is the commit to diff that block
+        against: `staging` when it holds the file, the graded SHA when the PR carries the first copy. None
+        when the PR holds no such file; `CF404` when it holds one with no line for this Story.
+        """
+        if done_commit.SPRINT_STATUS not in found:
+            return None
+        staged = self._git.file_at(self._approve_worktree, REMOTE_STAGING_BRANCH, done_commit.SPRINT_STATUS)
+        path = self._approve_worktree / done_commit.SPRINT_STATUS
+        if staged is None:
+            text, base = path.read_text(encoding="utf-8"), sha
+        else:
+            text, base = staged, REMOTE_STAGING_BRANCH
+        if not done_commit.sprint_has_story(text, story_id):
+            raise FactoryError(
+                ErrorCode.DONE_DIFF_INVALID,
+                f"`{done_commit.SPRINT_STATUS}` holds no line for Story {story_id}; the `done` commit "
+                "cannot move it",
+            )
+        edited = done_commit.sprint_status_done(text, story_id)
+        return None if edited is None else (*edited, base)
+
+    def _merge_story_pr(
+        self,
+        pr: int,
+        head: str,
+        grade: Record,
+        state: PullRequestState,
+        story_id: str,
+        run: Run,
+        sha: str,
+        now: datetime,
+    ) -> None:
+        """AD-16 steps 4 and 5: the gate's check on the new head, then the squash merge at that head."""
+        self._github.post_check_run(
+            CHECK_RUN,
+            head,
+            f"merge:{pr}:{head}",
+            str(grade.fields.get("grade", "")),
+            f"Story {story_id} graded Gold at {head[:GRADE_SHORT_SHA]}; the commit moves status lines only",
+        )
+        # The base is read again right here: a retarget to `main` between the first read and this call
+        # must never reach `gh pr merge`, which merges into whatever base the PR names.
+        self._story_pr(self._github.read_pr(pr), story_id)
+        try:
+            self._github.merge_pr(pr, head, f"{story_id}: {state.title} (#{pr})")
+        except FactoryError as error:
+            self._merge_story_refused(pr, head, error, run, story_id, sha, now)
+
+    def _merge_story_refused(
+        self, pr: int, head: str, error: FactoryError, run: Run, story_id: str, sha: str, now: datetime
+    ) -> None:
+        """A refusal re-reads the PR: merged is done, a moved head is `CF402`, else `CF401` and the Lab has it."""
+        state = self._github.read_pr(pr)
+        if state.merged_at is not None:
+            return
+        if state.head_sha != head:
+            raise FactoryError(
+                ErrorCode.STALE_BASE,
+                f"PR {pr} moved to {state.head_sha[:GRADE_SHORT_SHA]} after the `done` commit; the Lab "
+                "rebases and the PR is graded again",
+            ) from error
+        self._hand_back(run, story_id, pr, sha, now)
+        raise FactoryError(
+            ErrorCode.GRADE_BLOCKS_MERGE,
+            f"GitHub did not merge PR {pr}: {error.message}; Story {story_id} is back with the Lab, which "
+            "re-dispatches it on the next loop",
+        ) from error
+
+    def _hand_back(self, run: Run, story_id: str, pr: int, sha: str, now: datetime) -> None:
+        """`merging → claimed` after a refusal that is not stale: the Lab takes the Story back, no cycle.
+
+        The canon gives that move to the Delivery Manager, whose request this is; the runner writes it so
+        a refused merge never strands the Story at `merging`, where no allowed move can grade it again.
+        """
+        try:
+            moved = run.move(RunState.CLAIMED, Role.DELIVERY_MANAGER.value)
+        except RunMoveRefused as refused:
+            raise FactoryError(MOVE_CODES[refused.code]) from None
+        self._records.append(
+            record_source(RUN_STATE, story_id=story_id),
+            Record.create(
+                RUNNER,
+                STATE_CHANGED,
+                MERGE_CLAIM.format(pr=pr, sha=sha[:GRADE_SHORT_SHA]),
+                _state_fields(story_id, run, moved, sha, pr),
+                now,
+            ),
+        )
+
+    def _remove_story_worktree(self, story_id: str, run: Run) -> None:
+        """AD-8: drop the Story worktree when no work is in it and no live session holds it.
+
+        A dirty tree, an ignored file, or a live Dev Agent session keeps it: the removal is the one write
+        here that can destroy work, so every doubt answers "keep", and no failure fails the merge.
+        """
+        if run.lab_id is None:
+            return
+        worktree = story_worktree(self._home.work, run.lab_id, story_id)
+        try:
+            if not worktree.exists():
+                return
+            if self._git.status(worktree) or self._git.worktree_ignored(worktree):
+                logger.info(
+                    "%s: the worktree holds uncommitted or ignored work; the merge keeps it", worktree
+                )
+                return
+            if self._dev_session_lives(story_id, run.lab_id):
+                logger.info("%s: a live Dev Agent session holds the worktree; the merge keeps it", worktree)
+                return
+            self._git.worktree_remove(worktree)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the worktree was not removed: %r", worktree, error)
+
+    def _dev_session_lives(self, story_id: str, lab_id: str) -> bool:
+        """True when the Lab's Dev Agent is still live; a registry that does not read counts as live."""
+        try:
+            sessions = self._registry.sessions()
+        except (FactoryError, OSError) as error:
+            logger.warning("the registry did not read; the worktree stays: %r", error)
+            return True
+        return (
+            live_dev_session(sessions, story_id, f"{lab_id}-{DEV_AGENT}", self._locks, self._process)
+            is not None
         )
 
     def _create_lab(
@@ -920,22 +1326,24 @@ class ExecuteRequestUseCase:
 
     def _branch_point(self, sha: str) -> str:
         """Step 3's base: the commit the Plan PR branched from, since a Plan PR has no grade."""
+        return self._moved_base(sha, PLAN_REMEDY)
+
+    def _moved_base(self, sha: str, remedy: Remedy) -> str:
+        """The PR's merge base on `staging`, refused when `staging` moved by more than status lines."""
         self._git.fetch(self._gate, self._app_token.current())
         base = self._git.merge_base(self._gate, REMOTE_STAGING_BRANCH, sha)
         if base is None:
             raise FactoryError(
                 ErrorCode.STALE_BASE,
-                f"PR head {sha[:7]} shares no history with `{STAGING_BRANCH}`; rebase the branch on "
-                f"`{STAGING_BRANCH}`, record the answer again at the new head, and ask again",
+                f"PR head {sha[:7]} shares no history with `{STAGING_BRANCH}`; {remedy.no_history}",
             )
         wiki = self._config.load().factory.factory_wiki_path
         moved = self._git.diff(self._gate, base, REMOTE_STAGING_BRANCH)
         if not staging_move_harmless(moved, wiki):
             raise FactoryError(
                 ErrorCode.STALE_BASE,
-                f"`{STAGING_BRANCH}` moved since this Plan PR's branch point {base[:7]}, with more than "
-                "`done` status lines; rebase the branch, record the answer again at the new head SHA, "
-                "and ask again",
+                f"`{STAGING_BRANCH}` moved since {remedy.since} {base[:7]}, with more than `done` status "
+                f"lines; {remedy.moved}",
             )
         return base
 
