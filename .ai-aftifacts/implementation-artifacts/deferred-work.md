@@ -317,3 +317,27 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
   summary: `npx jscpd` writes `report/` into the checkout, so the CI workspace gains an untracked folder per run.
   evidence: low. The preset appends `jq -r '.statistics.total.percentage' report/jscpd-report.json` because the tool prints nothing with `--reporters json`. Blocker: a `--output` path that is not a CI variable; no design row names one.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-2-the-review-lead-reviews-each-pr-with-fresh-eyes.md`
+  summary: `CF304` cannot prove the App Validator passed every acceptance criterion, because no record kind holds a criterion result; the gate reads at least one holdout result and the SHA the last `validating` move itself recorded.
+  evidence: high. `02-factory-records/_catalog.json` holds 33 kinds and none of them is a criterion result; the Validator skill records only Scenarios (`skills/factory-validator/SKILL.md` step 10), and `designs/README.md:168` and `epics.md:1500` both demand every criterion. A criterion that fails without a Scenario failing is invisible to the runner. Blocker: `02-factory-records/_catalog.json` must add a criterion-result kind, or an AC that folds criteria into `holdout.result`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-2-the-review-lead-reviews-each-pr-with-fresh-eyes.md`
+  summary: `CheckRun` carries `name`, `status` and `conclusion` only, so the review packet names each check's conclusion but not the `quality-weakened` carrier's per-kind lines.
+  evidence: medium. `shared/domain/types/github_objects.py:50-55` and `04-egress-api/github.md:36` name no output field, so a packet cannot show `loosened-quality: <name> 80 -> 60` or `weakened-test: <path>`. The reviewer sees that a check was weakened, not which one or how. Blocker: the design package, which Story 5.6 inherits too (5.1's first `deferred:` entry).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-2-the-review-lead-reviews-each-pr-with-fresh-eyes.md`
+  summary: The review packet has no design row: `agent.run.set`'s Result table names three fields, so the packet travels as a fourth one that only this code knows.
+  evidence: medium. `03-ingress-api/rpc/agent.run.set.md:36-40` lists `record_id`, `from` and `to`, and no design page names a packet shape. The RPC validates request params only (`rpc_server.py:224`), so the field works today, but the published contract does not carry it. Blocker: `bmad-correct-course` on `03-ingress-api/_api.json` and `agent.run.set.md`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-2-the-review-lead-reviews-each-pr-with-fresh-eyes.md`
+  summary: Nothing turns the `quality-weakened` carrier into a `risk_flags` entry, so a weakened PR is reviewable but not yet Silver.
+  evidence: medium. `shared/domain/rules/` holds no `risk_flags` and `pr_grade`; `ExecuteRequestUseCase`'s `BUILT_ACTIONS` (`:87`) omits `grade`. This Story reads the carrier as a passing conclusion, which is what `lesson_evidence.PASSING` already answers. Blocker: Story 5.6.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-2-the-review-lead-reviews-each-pr-with-fresh-eyes.md`
+  summary: `04-egress-api/github.md:36` names `SubmitVerdictUseCase` as the only `CF304` reader of check runs, so the contract does not show that `SetRunStateUseCase` reads them too.
+  evidence: low. `modules.md:283` already gives `reviewing` the `CF304` check through `GitHubApi`, so the behaviour is designed and only the egress row is short one caller. Blocker: the design package.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-2-the-review-lead-reviews-each-pr-with-fresh-eyes.md`
+  summary: `configuration.md:58` says the Review Lead's model differs from the Dev Agent's but no design row says config load refuses a shared model.
+  evidence: low. `configuration.md:34-58` describes the Profiles and their models; `error-codes.md`'s `CF608` row speaks of "a setting has a wrong value". The refusal is this Story's AC (`epics.md:1509-1510`) and the message names the file and key. Blocker: the design package, one sentence in `configuration.md`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-2-the-review-lead-reviews-each-pr-with-fresh-eyes.md`
+  summary: `shared-domain.md:123` lists the `GitHubApi` methods and omits `check_runs`, which this Story and Story 5.6 both read.
+  evidence: low. `shared/domain/apis/github_api.py:80` and `04-egress-api/github.md:36` carry the method; the interface table does not. Inherited from Story 4.11's `deferred:` list. Blocker: the design package.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-2-the-review-lead-reviews-each-pr-with-fresh-eyes.md`
+  summary: The reviewer subagent is named in AD-21 and the Review Lead skill but has no page in `05-claude-code-integration/`, and no check proves a subagent's tokens reach the meter.
+  evidence: low. `05-claude-code-integration/README.md:11-18` lists six exchanges and no subagent; `status-line.md:20` states `cost.total_cost_usd` includes subagents, which is an assumption until the smoke test runs. Blocker: the design package, and R5's measurement.

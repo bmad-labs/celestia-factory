@@ -386,6 +386,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.1-03 | `command = ""` fails `factory-quality/types` "not set" and fails the gate | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-15/`), 5/5 checks | `TC-5.1-03-a-not-set-check-fails-the-gate.md` |
 | TC-5.1-04 | A test file the head commit deletes posts `quality-weakened` `neutral` with one `weakened-test` line, and the gate stays `success` | Critical | PASS 2026-11-04 (VM, run `tests/uat/run/2026-11-04-15/`), 5/5 checks | `TC-5.1-04-a-removed-test-is-a-risk-flag.md` |
 | TC-5.1-05 | A real PR run posts eight check runs on the PR head SHA | High | BLOCKED — GitHub Actions cannot be enabled on the scratch repo inside the guest; static proof in `tests/workflows/test_factory_quality_workflow.py` | `TC-5.1-05-the-workflow-posts-on-the-pr-head.md` |
+| TC-5.2-01 | A PR at a SHA with two green checks and one passing Scenario moves `validating → reviewing` and its answer carries the packet | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 11/11 checks | `TC-5.2-01-a-ready-pr-moves-to-reviewing-with-its-packet.md` |
+| TC-5.2-02 | A `factory-quality` `failure` at the SHA answers `refused CF304` naming that check and writes no record | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 6/6 checks | `TC-5.2-02-a-red-check-refuses-the-review.md` |
+| TC-5.2-03 | Green CI with one `holdout.result` `fail` answers `refused CF304` naming `HS-07` and writes no record | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 6/6 checks | `TC-5.2-03-a-failed-holdout-refuses-the-review.md` |
+| TC-5.2-04 | A Review Lead Profile on the Dev Agent's model leaves one `CF608` health problem naming `profiles/review-lead.toml: model`, and no session starts | High | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-02/`), 7/7 checks | `TC-5.2-04-a-shared-model-stops-the-config.md` |
+| TC-5.2-05 | The skill starts one fresh reviewer subagent per PR SHA with only the packet | High | BLOCKED — a subagent's prompt is visible only inside a real Claude Code session; static proof in `test_review_lead_skill_review.py` | `TC-5.2-05-the-skill-starts-one-fresh-reviewer.md` |
 
 ## 6. Test Data
 
@@ -636,3 +641,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   installed in the guest, so their output shape has fixture proof only (`test_quality_contract.py`).
   TC-5.1-05 is BLOCKED: GitHub Actions cannot be enabled on the guest's scratch repo, so the workflow's
   transport has static proof only (`tests/workflows/test_factory_quality_workflow.py`).
+- The 5.2 cases reuse the Story 3.7 harness and need no model turn and no `cua-vm`: each seeds the three
+  moves before the review (`claimed`, `building`, `validating`) because they are the precondition, then
+  drives the real `celestia run set` with `to: reviewing`. The harness's `gh` answers no check run, so a
+  case writes its own `/tmp/cfuat-37/bin/gh` that answers `commits/<sha>/check-runs` from a JSON file and
+  delegates every other call to `fake-gh.py`; the runner resolves `gh` on each call, so no restart is
+  needed and `stop-harness.sh` removes the file. TC-5.2-04 restarts the runner over the same home after it
+  edits the scratch Profile, because config is read once per process. TC-5.2-05 is BLOCKED: a subagent's
+  own prompt is visible only inside a real Claude Code session, so the skill text has static proof only.
