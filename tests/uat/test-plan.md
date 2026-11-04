@@ -408,6 +408,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.6-03 | A failing `factory-quality/tests` grades `bronze` naming it, and the next claim writes `grading → claimed` with `review_cycle` 2 | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-10/`), 5/5 checks | `TC-5.6-03-a-failing-check-grades-bronze.md` |
 | TC-5.6-04 | A second grade at one SHA answers the first grade after `staging` moved, with one grade and one `grading` record on file | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-10/`), 6/6 checks | `TC-5.6-04-a-second-grade-at-one-sha-answers-the-first.md` |
 | TC-5.6-05 | An added dependency grades `silver` with `unplanned-dependency` at `package.json`, and a compatible bump grades `gold` with no flag | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-10/`), 6/6 checks | `TC-5.6-05-a-new-dependency-grades-silver.md` |
+| TC-5.7-01 | A Gold PR at X merges: one status-only commit, `factory/graded` on the new head, the subject, `grading → merging → merged`, the clean worktree gone | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-12/`), 9/9 checks | `TC-5.7-01-a-gold-pr-merges-at-the-graded-sha.md` |
+| TC-5.7-02 | `staging` moved only by another Story's `done` line and a wiki path: the merge lands and no `CF402` answers | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-13/`), 5/5 checks | `TC-5.7-02-a-harmless-staging-move-still-merges.md` |
+| TC-5.7-03 | A product file on `staging` answers `CF402`, nothing merges, the run ends at `merging`, and the claim spends no Review Cycle | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-12/`), 6/6 checks | `TC-5.7-03-a-product-staging-move-refuses-cf402.md` |
+| TC-5.7-04 | A `request.submitted` merge with no outcome is replayed by one loop, merges once and writes no second commit | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-12/`), 5/5 checks | `TC-5.7-04-a-cut-merge-request-is-replayed.md` |
+| TC-5.7-05 | A clean Story worktree is removed after the merge; a dirty one stays and reads `dirty: true` | High | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-12/`), 10/10 checks | `TC-5.7-05-a-worktree-is-removed-only-when-clean.md` |
 
 ## 6. Test Data
 
@@ -699,3 +704,17 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   before it grades, so the pushed head is visible. TC-5.6-03 also seeds the plan entry its claim reads. TC-5.6-05 uses one home for two
   runs: the common bump run first puts `package.json` at `^1.2.0` on `staging`, so the base manifest holds
   the dependency the head upgrades.
+- The 5.7 cases reuse the same harness and need no model turn and no `cua-vm`. Each pushes a real Story
+  branch to the stand-in `origin` holding its spec (with `status: 'in-review'`) and, in the project-flow
+  cases, `sprint-status.yaml`, seeds the `reviewing → grading` move and the `gold` `grade.pr` at that SHA in
+  `.factory/runs/5-7/`, and seeds `gh-state.json`'s PR 51 with a `title`, the head branch, the base
+  `staging` and `state: OPEN`. The merge drives the real `celestia request merge`. `read_pr` now reads
+  `title`, so a seeded PR without one answers an empty subject. The stand-in `pr merge` records the argv and
+  points `staging` at the merged head rather than making a squash commit, so TC-5.7-02 proves the harmless
+  move by the absent `CF402`, not by the merged tree. TC-5.7-04 writes its cut `request.submitted` straight
+  into `requests.jsonl` and waits one 60 s loop. TC-5.7-05 rebuilds the home for its dirty half, because the
+  clean merge removed that worktree. Run `2026-11-05-11` showed that a seed written while the runner lives is
+  quarantined: `FileWriteJournal` caches the journal per process, so TC-04 and TC-05 write their records and
+  journal lines, then restart the runner with `start-harness.sh` (no `fresh`) so the new process reads the
+  journal from disk. TC-01 reads the DM's inbox through `celestia inbox` with `{}` on stdin, its documented
+  interface; `--n` is not a flag.

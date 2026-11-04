@@ -1,0 +1,36 @@
+seeded e5fc84118f49ebb4cbcf8b6f9f24dea656b63d7e
+== GIVEN-THEN-1 (run log ends at grading)
+grading
+== GIVEN-THEN-2 (worktree clean; empty output means clean)
+== END GIVEN
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a882-85ae-707e-9bb3-c3107d94506d", "state": "accepted", "outcome": "PR 51 squash-merged to staging at e5fc84118f49"}}
+merges 1 checks 1
+argv ['merge', '51', '--squash', '--match-head-commit', 'a7d428c9dbe47270f86c749b3b46dc25763d715b', '--subject', '5-7: Gold PRs merge to staging (#51)', '--repo', 'acme/uat37']
+check factory/graded a7d428c9dbe47270f86c749b3b46dc25763d715b merge:51:a7d428c9dbe47270f86c749b3b46dc25763d715b gold
+state [('reviewing', 'grading'), ('grading', 'merging'), ('merging', 'merged')]
+== WHEN-THEN-1 (status + outcome)
+ok PR 51 squash-merged to staging at e5fc84118f49
+== WHEN-THEN-2 (squash, match-head-commit, subject)
+True True 5-7: Gold PRs merge to staging (#51)
+== WHEN-THEN-3 (factory/graded on new head; 0 = pass)
+0
+== WHEN-THEN-4 (status-only diff)
+-status: 'in-review'
++status: 'done'
+-  5-7-merge-proof: in-review
++  5-7-merge-proof: done
+== WHEN-THEN-5 (run state chain; 0 = pass)
+0
+== WHEN-THEN-6 (worktree gone; 0 = pass)
+0
+== WHEN-THEN-7-as-written (celestia inbox --n 5)
+{"status": "invalid", "code": "CF101", "message": "unrecognized arguments: --n 5"}
+== WHEN-THEN-7-corrected (celestia inbox, no flag)
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"items": [{"id": "01a1a882-8b0d-7304-b877-31710570ab2a", "time": "2026-11-04T21:41:28.622Z", "item": "request-outcome", "ref": "01a1a882-8b0b-70eb-90b9-8d46568b7e7b", "summary": "PR 51 squash-merged to staging at e5fc84118f49"}]}}
+== inbox file
+{"id":"01a1a882-8b0d-7304-b877-31710570ab2a","time":"2026-11-04T21:41:28.622Z","agent":"runner","kind":"inbox.item","request_id":"runner:request-outcome:01a1a882-8b0b-70eb-90b9-8d46568b7e7b","to":"delivery-manager","item":"request-outcome","ref":"01a1a882-8b0b-70eb-90b9-8d46568b7e7b","summary":"PR 51 squash-merged to staging at e5fc84118f49"}
+{"id":"01a1a882-8bf3-7395-8343-2176100fd419","time":"2026-11-04T21:41:30.227Z","agent":"delivery-manager","kind":"inbox.acked","request_id":"delivery-manager:inbox-ack:01a1a882-8b0d-7304-b877-31710570ab2a:1","items":["01a1a882-8b0d-7304-b877-31710570ab2a"]}
+== END WHEN
+tmux_stopped=0
+home_removed=0
+== CLEANED

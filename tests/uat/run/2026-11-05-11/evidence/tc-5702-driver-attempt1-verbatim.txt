@@ -1,0 +1,23 @@
+/tmp/cfuat-run/2026-11-05-11/blocks/tc02-1.sh: line 60: /tmp/cfuat-37/scratch-5702-moved/.ai-aftifacts/implementation-artifacts/sprint-status.yaml: No such file or directory
+== GIVEN-THEN-1 (diff PR_SHA..staging names the two non-product paths)
+.ai-aftifacts/implementation-artifacts/spec-5-7-merge-proof.md
+.ai-aftifacts/implementation-artifacts/sprint-status.yaml
+docs/wiki/Home.md
+src/merge_proof.py
+== END GIVEN
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a883-c5ca-7255-b310-7f7885fd17aa", "state": "accepted", "outcome": "PR 51 squash-merged to staging at d2e80b8968ea"}}
+merges 1
+codes []
+messages []
+== WHEN-THEN-1 (status + outcome)
+ok PR 51 squash-merged to staging at d2e80b8968ea
+== WHEN-THEN-2 (no CF402; 0 = pass)
+0
+== WHEN-THEN-3 (one merge; 0 = pass)
+0
+== WHEN-THEN-4 (last two states)
+('merging', 'merged')
+== END WHEN
+tmux_stopped=0
+home_removed=0
+== CLEANED

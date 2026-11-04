@@ -274,6 +274,7 @@ def test_should_refuse_a_lesson_that_names_an_unmerged_pull_request_when_it_carr
                 "staging",
                 "OPEN",
                 None,
+                "1-2: add login (#42)",
             )
         }
     )
@@ -303,6 +304,7 @@ def test_should_write_a_lesson_that_names_a_merged_pull_request_whose_checks_pas
                 "staging",
                 "MERGED",
                 "2026-11-02T08:00:00Z",
+                "1-2: add login (#42)",
             )
         },
         checks={"abc123": (CheckRun("factory-quality", "completed", "success"),)},

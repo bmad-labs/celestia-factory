@@ -1,0 +1,1 @@
+{"id":"01a1a8a9-f79f-769e-9235-899e65d9f278","time":"2026-11-04T22:24:33.677Z","agent":"runner","kind":"run.state-changed","request_id":"runner:merge-state:51:be097f84097e","story_id":"5-7","from":"grading","to":"merging","lab_loop":0,"review_cycle":1,"sha":"be097f84097e3e17d053a90b265f18dbd8f84a1c","pr":51,"lab_id":"lab-1"}

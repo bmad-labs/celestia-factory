@@ -51,6 +51,10 @@ class GitApi(Protocol):
         """Forget worktrees whose folder is gone, so their branch can be checked out again."""
         ...
 
+    def worktree_remove(self, path: Path) -> None:
+        """`git worktree remove --force <path>`: drop a Story worktree and its admin entry (AD-8)."""
+        ...
+
     def worktree_move(self, path: Path, worktree: Path, target: Path) -> None:
         """Move a registered worktree with its admin entry, so its HEAD and commits still resolve."""
         ...
@@ -88,12 +92,22 @@ class GitApi(Protocol):
 
     def status(self, worktree: Path) -> list[FileChange]: ...
 
+    def worktree_ignored(self, worktree: Path) -> tuple[str, ...]:
+        """`git status --porcelain --ignored`: the ignored paths a worktree removal would delete."""
+        ...
+
     def restore(self, worktree: Path, path: str) -> None:
         """Put back the committed version of one path."""
         ...
 
-    def commit_all(self, worktree: Path, message: str, author: AppIdentity) -> str:
-        """Stage every change and commit it; return the new commit."""
+    def commit_all(
+        self,
+        worktree: Path,
+        message: str,
+        author: AppIdentity,
+        trailers: tuple[tuple[str, str], ...] | None = None,
+    ) -> str:
+        """Stage every change and commit it, each trailer as `--trailer <key>=<value>`; return the commit."""
         ...
 
     def push(self, worktree: Path, branch: str, token: str) -> None:
@@ -120,8 +134,8 @@ class GitApi(Protocol):
         """`git diff --name-only <base>...<head>`: the paths the head changes since the branch point."""
         ...
 
-    def diff(self, path: Path, base: str, head: str) -> str:
-        """`git diff -U0 <base> <head>`: the added and removed lines, which step 3 reads."""
+    def diff(self, path: Path, base: str, head: str, paths: tuple[str, ...] = ()) -> str:
+        """`git diff -U0 <base> <head>` over `paths` when given: the added and removed lines, which step 3 reads."""
         ...
 
     def file_at(self, path: Path, ref: str, file: str) -> str | None:

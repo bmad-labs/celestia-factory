@@ -21,8 +21,8 @@ QUICK_FLOW = "quick"
 BOM = "\ufeff"
 # BMAD 6.12.4 writes one `status:` line in a story spec's frontmatter, with the value in single quotes
 # (`status: 'done'`); an unquoted or double-quoted value is the same YAML string, and a trailing `#`
-# comment is not part of it.
-STATUS_LINE = re.compile(r"""^status:\s*(['"]?)([A-Za-z0-9._-]+)\1\s*(?:#.*)?$""")
+# comment is not part of it. `tail` keeps that comment, so a rewrite moves the value alone.
+STATUS_LINE = re.compile(r"""^status:\s*(['"]?)([A-Za-z0-9._-]+)\1(?P<tail>\s*(?:#.*)?)$""")
 
 
 def spec_folder(flow: str, unit_id: str) -> Path:
@@ -96,14 +96,14 @@ def spec_status(text: str | None) -> str | None:
     """The `status:` line of the spec's frontmatter; None before BMAD writes the spec or the line."""
     if text is None:
         return None
-    for line in _frontmatter(text):
+    for line in frontmatter_lines(text):
         found = STATUS_LINE.match(line)
         if found is not None:
             return found.group(2)
     return None
 
 
-def _frontmatter(text: str) -> list[str]:
+def frontmatter_lines(text: str) -> list[str]:
     """The lines between the leading `---` pair; none when the file opens with anything else."""
     lines = text.removeprefix(BOM).splitlines()
     start = next((index for index, line in enumerate(lines) if line.strip()), None)

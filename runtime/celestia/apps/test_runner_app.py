@@ -10,6 +10,7 @@ import pytest
 
 from celestia.apps import runner_app
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
+from celestia.modules.control import control_module
 from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
 from celestia.modules.control.usecases.fakes import (
     FakeClaudeInstall,
@@ -1416,7 +1417,30 @@ class PlanPullGitHub(FakeGitHub):
 
     def read_pr(self, number):
         return PullRequestState(
-            number, f"https://github.com/acme/shop/pull/{number}", SHA, "plan/epic-3", "staging", "OPEN", None
+            number,
+            f"https://github.com/acme/shop/pull/{number}",
+            SHA,
+            "plan/epic-3",
+            "staging",
+            "OPEN",
+            None,
+            "3: the plan",
+        )
+
+
+class StoryPullGitHub(FakeGitHub):
+    """A Story PR at the asked SHA with no grade record: the merge reads it and refuses `CF403`."""
+
+    def read_pr(self, number):
+        return PullRequestState(
+            number,
+            f"https://github.com/acme/shop/pull/{number}",
+            SHA,
+            "story/5-7-gold-prs",
+            "staging",
+            "OPEN",
+            None,
+            "Gold PRs merge",
         )
 
 
@@ -1748,3 +1772,52 @@ def test_should_serve_agent_run_set_and_refuse_cf411_when_a_bound_dm_claims_outs
     assert (result["status"], result["code"]) == ("refused", "CF411")
     assert "factory-plan.yaml" in result["message"]
     assert not (home.factory_root / "runs" / "4-2" / "state.jsonl").exists()
+
+
+def test_should_refuse_cf403_when_a_bound_dm_merges_a_story_that_holds_no_grade(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "delivery-manager", Role.DELIVERY_MANAGER, GUARD_SESSION, os.getpid(), display_name="Nahida"
+        )
+    )
+    target = build_runner(
+        home, REPO, install_config(tmp_path / "config", "node"), _outside(github=StoryPullGitHub())
+    )
+    params = {
+        "request_id": "delivery-manager:request:merge:51:c4d8",
+        "action": "merge",
+        "story_id": "5-7",
+        "pr": 51,
+        "sha": SHA,
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.request", params))
+
+    # Assert
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    requests = records.tail("requests.jsonl", 10)
+    assert result["status"] == "ok", result
+    assert (result["data"]["state"], result["data"]["code"]) == ("accepted", "CF403")
+    assert [record.kind for record in requests] == ["request.submitted", "request.refused"]
+
+
+def test_should_run_one_worker_and_keep_only_control_status_read_only_when_the_runner_is_built(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+
+    # Act
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside())
+
+    # Assert
+    assert (target.executor._max_workers, control_module.READ_ONLY_METHODS) == (
+        1,
+        frozenset({"control.status"}),
+    )
+    target.executor.shutdown()

@@ -60,7 +60,7 @@ class GitHubApi(Protocol):
         ...
 
     def read_pr(self, number: int) -> PullRequestState:
-        """`gh pr view <n> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName`."""
+        """`gh pr view <n> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title`."""
         ...
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
@@ -79,8 +79,11 @@ class GitHubApi(Protocol):
         """`gh api repos/<r>/check-runs --method POST --input -`: the gate's pass mark before a merge."""
         ...
 
-    def merge_pr(self, number: int, sha: str) -> None:
-        """`gh pr merge <n> --squash --match-head-commit <sha>`: GitHub refuses when the head moved."""
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
+        """`gh pr merge <n> --squash --match-head-commit <sha>`, plus `--subject` when one is given.
+
+        GitHub refuses when the head moved. The release target is the PR's own base: this call names none.
+        """
         ...
 
     def check_runs(self, sha: str) -> tuple[CheckRun, ...]:

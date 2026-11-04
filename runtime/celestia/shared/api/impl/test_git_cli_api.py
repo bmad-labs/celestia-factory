@@ -614,3 +614,72 @@ def test_should_answer_the_source_and_destination_when_a_commit_renames_a_file(t
 
     # Assert
     assert paths == ("src/payments.py", "src/refund.py")
+
+
+def test_should_remove_the_folder_and_the_admin_entry_when_worktree_remove_runs(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    story = gate / "story-5-7"
+    target.worktree_add_detached(gate, story, "origin/main")
+
+    # Act
+    target.worktree_remove(story)
+
+    # Assert
+    assert story.exists() is False
+    assert str(story) not in run_git("worktree", "list", "--porcelain", cwd=gate)
+
+
+def test_should_refuse_a_dirty_worktree_when_worktree_remove_runs(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    story = gate / "story-5-7"
+    target.worktree_add_detached(gate, story, "origin/main")
+    (story / "half-written.py").write_text("HALF = True\n")
+
+    # Act
+    act = lambda: target.worktree_remove(story)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert story.exists() is True
+
+
+def test_should_name_the_ignored_paths_when_worktree_ignored_runs(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    story = gate / "story-5-7"
+    target.worktree_add_detached(gate, story, "origin/main")
+    target.exclude(gate, "ignored.tmp")
+    (story / "ignored.tmp").write_text("IGNORED = True\n")
+    (story / "tracked.txt").write_text("TRACKED = True\n")
+
+    # Act
+    answer = target.worktree_ignored(story)
+
+    # Assert
+    assert answer == ("ignored.tmp",)
+
+
+def test_should_write_the_trailer_when_commit_all_is_given_one(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "story", "origin/main")
+    story = gate / "story"
+    (story / "status.txt").write_text("done\n")
+
+    # Act
+    commit = target.commit_all(story, "5-7: done", AUTHOR, (("Factory-Agent", "runner"),))
+
+    # Assert
+    assert run_git("show", "--format=%B", "-s", commit, cwd=story).strip().endswith("Factory-Agent: runner")
