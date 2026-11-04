@@ -1,0 +1,10 @@
+{
+  "name": "factory-quality",
+  "head_sha": "85179795b0c494d7330655eeedbc5ff5c2497054",
+  "status": "completed",
+  "conclusion": "success",
+  "output": {
+    "title": "every check passed",
+    "summary": "every check passed"
+  }
+}

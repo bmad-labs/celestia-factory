@@ -1,0 +1,10 @@
+{
+  "name": "factory-quality/lint",
+  "head_sha": "8fbfc34f4419f92b957525feaf7c95a16321d4fb",
+  "status": "completed",
+  "conclusion": "success",
+  "output": {
+    "title": "exit 0",
+    "summary": "exit 0"
+  }
+}

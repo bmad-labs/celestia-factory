@@ -1,0 +1,5 @@
+then_exit_grep=0
+carrier neutral
+lines: ['loosened-quality: coverage-changed-lines 80 -> 60']
+gate success
+py_rc=0

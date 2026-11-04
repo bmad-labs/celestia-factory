@@ -203,6 +203,32 @@ def test_should_hold_five_checks_that_follow_the_quality_schema_when_a_preset_sh
             assert isinstance(check["threshold"], int | float)
 
 
+# The exact tail of each measured command: the tool, the flag that makes it print one number, and the file
+# that number is read from. A `min`, `max` or `no-new` check reads the last number on stdout (AD-18), so a
+# command that ends anywhere else measures nothing.
+MEASURED_TAILS = {
+    ("node", "coverage-changed-lines"): "npm run coverage:changed",
+    ("node", "duplication"): "jq -r '.statistics.total.percentage' report/jscpd-report.json",
+    ("python", "coverage-changed-lines"): "uv run diff-cover coverage.xml",
+    ("python", "duplication"): "jq -r '.statistics.total.percentage' report/jscpd-report.json",
+    ("go", "coverage-changed-lines"): "diff-cover coverage.xml",
+    ("go", "duplication"): "jq -r '.statistics.total.percentage' report/jscpd-report.json",
+}
+
+
+@pytest.mark.parametrize("preset", ["node", "python", "go"])
+def test_should_end_every_measured_command_in_its_number_producer_when_a_preset_ships(preset):
+    # Arrange
+    checks = _load(PRESETS / preset / "quality.toml")["checks"]
+
+    # Act
+    measured = {name: check["command"] for name, check in checks.items() if check["rule"] != "zero"}
+    tails = {name: re.split(r"&&|;", command)[-1].strip() for name, command in measured.items()}
+
+    # Assert
+    assert tails == {name: tail for (stack, name), tail in MEASURED_TAILS.items() if stack == preset}
+
+
 def test_should_set_app_start_command_for_each_stack_when_stacks_json_ships():
     # Arrange
     path = PRESETS / "stacks.json"
