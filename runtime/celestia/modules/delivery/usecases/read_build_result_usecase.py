@@ -22,7 +22,6 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.rules.build_result import (
     BUILD_RESULT,
     EVIDENCE,
-    IN_REVIEW,
     UNKNOWN_COMMIT,
     BuildOutcome,
     baseline_revision,
@@ -91,17 +90,19 @@ class ReadBuildResultUseCase:
         """`hook.stop`: a turn ended, so read the build of the Dev Agent session that ended.
 
         A session of any other Role answers nothing: `hooks.md:35` gives the `Stop` event to the Dev
-        Agent, and the six other Roles share the same registered hook. Only an `in-review` result ends the
-        session with `story-end`, which is the only reason this Story's `session.ended` carries (FR-36). A
-        `blocked` result still writes its record and rings the DM, and the Dev Agent stays alive for the
-        send-back Story 4.8 owns (`epics.md:1380-1400`).
+        Agent, and the six other Roles share the same registered hook. Every written result ends the
+        session with `story-end`: an `in-review` build has no more work for it (FR-36), and a `blocked`
+        build must release the Story before the Delivery Manager can re-dispatch it, because
+        `DispatchStoryUseCase` answers `CF602` while a live Dev Agent holds it (AD-1 `:125`,
+        `epics.md:1328-1329`). The DM's claim is written first, so `ReconcileRunsUseCase` retries the
+        dispatch once the shutdown finishes and no Lab loop is lost (Story 4.8).
         """
         session = self._session(session_id)
         if session.role is not Role.DEV or session.story_id is None:
             return BuildResultResponse()
         records = self._records.records(record_source(RUN_STATE, story_id=session.story_id))
         outcome = self._read(session.story_id, records)
-        if outcome is not None and outcome.status == IN_REVIEW:
+        if outcome is not None:
             self._bus.execute(StopSessionCommand(session.agent_id, STORY_END))
         return BuildResultResponse()
 
@@ -134,7 +135,8 @@ class ReadBuildResultUseCase:
         self._read(run.story_id, records)
 
     def _read(self, story_id: str, records: list[Record]) -> BuildOutcome | None:
-        """One run's result, written and reported; None when this attempt is already read or not building."""
+        """One run's result, written and reported; None when this attempt is read already, not building,
+        or a turn that committed nothing and flipped nothing."""
         run = Run.from_records(records)
         if run.state is not RunState.BUILDING or run.lab_id is None:
             return None
@@ -157,9 +159,13 @@ class ReadBuildResultUseCase:
             paths,
             story_id,
         )
+        if outcome is None:
+            return None
         # A worktree this read cannot inspect counts as uncommitted work: no HEAD means no commit to read.
         dirty = True if head is None else bool(self._git.status(worktree))
-        record = self._write(story_id, outcome, spec_path, head, baseline, dirty, evidence)
+        record = self._write(story_id, outcome, spec_path, head, baseline, dirty, evidence, run.lab_loop)
+        if record is None:
+            return None
         self._ring(story_id, record, outcome)
         return outcome
 
@@ -205,11 +211,16 @@ class ReadBuildResultUseCase:
         baseline: str | None,
         dirty: bool,
         evidence: list[str],
-    ) -> Record:
-        """One `run.build-result`, keyed by the attempt's HEAD, so a repeat read returns the first one.
+        lab_loop: int,
+    ) -> Record | None:
+        """One `run.build-result`, keyed by the attempt and its HEAD; None when the attempt has one already.
 
-        A run that ends with no commit still writes a record, so the reconcile stops re-dispatching it:
-        the schema needs a full SHA, so the missing one is git's null id and the `reason` names it.
+        The key carries `lab_loop`, so a re-dispatch that starts a new attempt at the same HEAD writes its
+        own result instead of colliding with the attempt before it (`CF104`). A repeat read of the same
+        attempt answers the first record: `append` returns it when the content matches, and a store that
+        raises `CF104` for it is answered here with the record it already holds. A run that ends with no
+        commit still writes a record, so the reconcile stops re-dispatching it: the schema needs a full
+        SHA, so the missing one is git's null id and the `reason` names it.
         """
         head_sha = head or UNKNOWN_COMMIT
         fields: dict[str, object] = {
@@ -224,12 +235,24 @@ class ReadBuildResultUseCase:
             fields["reason"] = outcome.reason
         if evidence:
             fields["evidence"] = evidence
-        return self._records.append(
-            record_source(RUN_STATE, story_id=story_id),
-            Record.create(
-                RUNNER, BUILD_RESULT, f"{RUNNER}:build:{story_id}:{head_sha[:12]}", fields, self._now()
-            ),
+        path = record_source(RUN_STATE, story_id=story_id)
+        record = Record.create(
+            RUNNER,
+            BUILD_RESULT,
+            f"{RUNNER}:build:{story_id}:{head_sha[:12]}:{lab_loop}",
+            fields,
+            self._now(),
         )
+        try:
+            written = self._records.append(path, record)
+        except FactoryError as error:
+            if error.error_code is not ErrorCode.REQUEST_ID_REUSED:
+                raise
+            earlier = self._records.find_by_request_id(path, record.request_id)
+            if earlier is None or not earlier.same_content(record):
+                raise
+            return None
+        return None if written.id != record.id else written
 
     def _ring(self, story_id: str, record: Record, outcome: BuildOutcome) -> None:
         """One `build-result` item to the DM, then one wake; a failed wake never hides a written result."""

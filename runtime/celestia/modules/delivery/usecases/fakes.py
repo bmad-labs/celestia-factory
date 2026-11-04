@@ -60,6 +60,9 @@ class FakeRecords:
     def tail(self, path: str, count: int):
         return self.paths.get(path, [])[-count:]
 
+    def find_by_request_id(self, path: str, request_id: str):
+        return self._first.get((path, request_id))
+
 
 def make_grade_readiness(tree: Path) -> tuple[GradeReadinessUseCase, FakeRecords]:
     """A `GradeReadinessUseCase` over an in-memory record store and a `staging` HEAD of `STAGING_SHA`."""
