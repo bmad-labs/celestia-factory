@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-04-2026 20:05
+last_updated: 11-04-2026 13:12
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -83,7 +83,7 @@ development_status:
   3-8-clear-the-deferred-items-epic-3-can-prove: done
   epic-3-retrospective: done
 
-  epic-4: in-progress
+  epic-4: done
   4-1-create-and-close-named-labs: done
   4-2-claim-the-next-ready-story: done
   4-3-dispatch-a-fresh-dev-agent-per-story: done
@@ -94,8 +94,8 @@ development_status:
   4-8-lab-loops-replan-and-rescue: done
   4-9-park-a-waiting-story-and-pull-the-next: done
   4-10-shared-agents-can-see-lab-work-in-progress: done
-  4-11-delivery-manager-health-check-every-15-minutes: backlog
-  epic-4-retrospective: optional
+  4-11-delivery-manager-health-check-every-15-minutes: done
+  epic-4-retrospective: done
 
   epic-5: backlog
   5-1-quality-contract-runs-in-ci-on-every-pr: backlog
@@ -261,3 +261,42 @@ action_items:
     owner: "post-MVP"
     status: open
     ref: ".ai-aftifacts/implementation-artifacts/epic-3-retro-2026-11-03.md"
+  - id: "RETRO-4-01"
+    epic: 4
+    action: "Correct test-plan.md:347: TC-4.4-06 is PASS in run 2026-11-03-13, 9/9,
+      not NOT RUN; keep the four BLOCKED 4.4 rows"
+    owner: "Epic 4 close-out"
+    status: done
+    ref: ".ai-aftifacts/implementation-artifacts/epic-4-retro-2026-11-04.md"
+  - id: "RETRO-4-02"
+    epic: 4
+    action: "Close the three register entries Story 4.11 built (deferred-work.md:156,
+      :237, :252) with a closed 2026-11-04 evidence line, as the register rule asks"
+    owner: "Epic 4 close-out"
+    status: done
+    ref: ".ai-aftifacts/implementation-artifacts/epic-4-retro-2026-11-04.md"
+  - id: "RETRO-4-03"
+    epic: 4
+    action: "Make the review record mandatory: every spec fills Review Triage Log
+      and sets review_loop_iteration to the highest round; 4.4, 4.6, 4.8 and 4.9 have
+      none, and 4.1, 4.2, 4.5, 4.11 say 0"
+    owner: "Story spec template / leader"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-4-retro-2026-11-04.md"
+  - id: "RETRO-4-04"
+    epic: 4
+    action: "Harden the UAT harness and case template against the five defects that
+      cost 9 reruns: read answers under data, use pwd -P for tmux paths, create the
+      factory session before new-window, seed state before the run, and boot from
+      the dispatched pane"
+    owner: "UAT harness, next Story that touches tests/uat/harness"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-4-retro-2026-11-04.md"
+  - id: "RETRO-4-05"
+    epic: 4
+    action: "Put the 32 design-package items into one bmad-correct-course proposal
+      before Epic 5 starts, highest first: the agent.run.set error table and claim
+      row, the holdout rule wording, the health-digest docs, the worktree schema"
+    owner: "User, with bmad-correct-course"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-4-retro-2026-11-04.md"
