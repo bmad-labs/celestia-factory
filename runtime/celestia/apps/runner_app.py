@@ -631,7 +631,7 @@ def build_runner(
             github,
         ),
         RecordHoldoutResultUseCase(records),
-        SubmitVerdictUseCase(github, records, snapshots, sessions.registry),
+        SubmitVerdictUseCase(github, records, snapshots, sessions.registry, bus),
         ListWorktreesUseCase(snapshots),
     )
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)

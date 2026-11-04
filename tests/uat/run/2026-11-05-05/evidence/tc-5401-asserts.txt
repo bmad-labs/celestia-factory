@@ -1,0 +1,6 @@
+socket=1
+deployed=1
+session=1
+verdict_ok=1
+facts_bytes=       0
+facts_helper=crash (json.loads on a path at line 119; records carry no fields wrapper)

@@ -1,0 +1,20 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=4945
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=6fe9b726aa63b3a8786b9f74aa608975bc567f4d
+registered review-lead review-lead Aether 4838
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"verdict_path": "reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json", "review_url": "https://github.com/acme/uat37/pull/42#pullrequestreview-1000"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1a741-fb8c-7356-90ce-32bc258177a0", "from": "reviewing", "to": "claimed"}}
+item delivery-manager verdict
+ref reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json
+summary Review verdict: send-back, 1 finding.
+items 1
+move reviewing claimed lab-1
+cycles 1 0
+wakes 1
+path reviews/42/3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345.json

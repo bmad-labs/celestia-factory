@@ -82,7 +82,8 @@ class FakeReviewGitHub:
     """The review calls and the check runs the gate reads; `refusals` are the 422 answers left.
 
     `lookup_refusal` plays the adapter's `CF104` for a review of this SHA that holds another body.
-    `review_reads` and `comment_reads` record the arguments each repair read got.
+    `review_error` plays the one `CF502` a review-comment read can raise. `review_reads` and
+    `comment_reads` record the arguments each repair read got.
     """
 
     checks: tuple = GREEN
@@ -91,6 +92,7 @@ class FakeReviewGitHub:
     comment_bodies: tuple = ()
     comments_by_review: dict = field(default_factory=dict)
     comment_error: FactoryError | None = None
+    review_error: FactoryError | None = None
     review_reads: list = field(default_factory=list)
     comment_reads: list = field(default_factory=list)
     check_reads: list = field(default_factory=list)
@@ -117,6 +119,8 @@ class FakeReviewGitHub:
 
     def review_comments(self, number, review_id):
         self.review_reads.append((number, review_id))
+        if self.review_error is not None:
+            raise self.review_error
         return self.comments_by_review.get(review_id, ())
 
     def bot_login(self):
@@ -130,7 +134,8 @@ class FakeReviewGitHub:
             raise ReviewLineRefused("gh api: HTTP 422: Validation Failed")
         self.reviews.append((number, review))
         self.comments_by_review[1000] = tuple(
-            (comment.path, comment.line, comment.body) for comment in review.comments
+            (1001 + index, comment.path, comment.line, comment.body)
+            for index, comment in enumerate(review.comments)
         )
         self.existing_review = Review(1000, REVIEW_URL)
         return self.existing_review
@@ -143,10 +148,32 @@ class FakeReviewGitHub:
 
 
 @dataclass
+class FakeBus:
+    """The command bus as a wake or a dispatch writes it: one entry per command.
+
+    `error` makes every call fail after it is recorded; `probe` records whether the verdict file
+    existed when the wake ran.
+    """
+
+    executed: list = field(default_factory=list)
+    error: Exception | None = None
+    probe: object = None
+    present: list = field(default_factory=list)
+
+    def execute(self, command):
+        if self.probe is not None:
+            self.present.append(self.probe())
+        self.executed.append(command)
+        if self.error is not None:
+            raise self.error
+
+
+@dataclass
 class World:
     records: JsonlRecordRepository
     snapshots: JsonSnapshotRepository
     github: FakeReviewGitHub
+    bus: FakeBus
     target: SubmitVerdictUseCase
     root: object
 
@@ -160,32 +187,33 @@ def _world(tmp_path, *, checks=GREEN, github=None) -> World:
     sessions = SimpleNamespace(
         sessions=lambda: [SimpleNamespace(agent_id="review-lead", display_name="Aether")]
     )
-    target = SubmitVerdictUseCase(fake, records, snapshots, sessions, lambda: NOW)
-    return World(records, snapshots, fake, target, factory)
+    bus = FakeBus()
+    target = SubmitVerdictUseCase(fake, records, snapshots, sessions, bus, lambda: NOW)
+    return World(records, snapshots, fake, bus, target, factory)
 
 
-def _seed_validating(world, sha=SHA):
+def _seed_validating(world, sha=SHA, story=STORY):
     """The Validator's own `validating` move: the SHA the gate reads as validated."""
     world.records.append(
-        f"runs/{STORY}/state.jsonl",
+        f"runs/{story}/state.jsonl",
         Record.create(
             "lab-1-validator",
             "run.state-changed",
             "seed:validating",
-            {"story_id": STORY, "from": "building", "to": "validating", "lab_id": "lab-1", "sha": sha},
+            {"story_id": story, "from": "building", "to": "validating", "lab_id": "lab-1", "sha": sha},
             NOW,
         ),
     )
 
 
-def _seed_holdout(world, result="pass", sha=SHA, scenario="HS-07"):
+def _seed_holdout(world, result="pass", sha=SHA, scenario="HS-07", story=STORY):
     world.records.append(
-        f"runs/{STORY}/holdouts.jsonl",
+        f"runs/{story}/holdouts.jsonl",
         Record.create(
             "lab-1-validator",
             "holdout.result",
             f"seed:holdout:{scenario}",
-            {"target": "story", "scenario_id": scenario, "sha": sha, "result": result, "story_id": STORY},
+            {"target": "story", "scenario_id": scenario, "sha": sha, "result": result, "story_id": story},
             NOW,
         ),
     )
@@ -234,6 +262,16 @@ def _nothing_posted(world) -> bool:
     return world.github.creates == 0 and world.github.comments == []
 
 
+def _items(world) -> list:
+    """The DM's inbox items, oldest first."""
+    return [record for record in world.records.records("agents/delivery-manager/inbox.jsonl")]
+
+
+def _wakes(world) -> list:
+    """The commands the runner sent, in order."""
+    return world.bus.executed
+
+
 def test_should_post_one_comment_review_with_two_inline_comments_when_the_review_lead_sends_back(
     tmp_path,
 ):
@@ -280,8 +318,8 @@ def test_should_hold_the_same_two_findings_numbered_from_one_when_the_verdict_fi
         "verdict": "send-back",
         "review_url": REVIEW_URL,
         "findings": [
-            {"n": 1, **LOCK},
-            {"n": 2, **COUNT},
+            {"n": 1, **LOCK, "comment_id": 1001},
+            {"n": 2, **COUNT, "comment_id": 1002},
         ],
     }
 
@@ -302,7 +340,10 @@ def test_should_write_bytes_that_the_design_schema_accepts_when_the_file_is_writ
         "sha": SHA,
         "verdict": "send-back",
         "review_url": REVIEW_URL,
-        "findings": [{"n": 1, **LOCK}, {"n": 2, **COUNT}],
+        "findings": [
+            {"n": 1, **LOCK, "comment_id": 1001},
+            {"n": 2, **COUNT, "comment_id": 1002},
+        ],
     }
 
     # Act
@@ -483,7 +524,7 @@ def test_should_write_the_file_from_the_found_review_when_the_call_was_cut_after
     world = _ready_world(tmp_path)
     world.github.existing_review = Review(1000, REVIEW_URL)
     world.github.comments_by_review = {
-        1000: (("src/auth/lock.py", 18, LOCK_BODY), ("src/auth/lock.py", 7, COUNT_BODY)),
+        1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY), (1002, "src/auth/lock.py", 7, COUNT_BODY)),
     }
     request = _request()
 
@@ -506,7 +547,7 @@ def test_should_rebuild_the_file_when_it_is_deleted_and_a_new_request_id_calls(t
     # Arrange
     world = _ready_world(tmp_path)
     world.github.comments_by_review = {
-        1000: (("src/auth/lock.py", 18, LOCK_BODY), ("src/auth/lock.py", 7, COUNT_BODY)),
+        1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY), (1002, "src/auth/lock.py", 7, COUNT_BODY)),
     }
     first = _request()
     world.target.execute(first)
@@ -527,7 +568,7 @@ def test_should_answer_the_stored_file_when_the_gate_is_red(tmp_path):
     # Arrange
     world = _world(tmp_path, checks=RED)
     world.github.comments_by_review = {
-        1000: (("src/auth/lock.py", 18, LOCK_BODY), ("src/auth/lock.py", 7, COUNT_BODY)),
+        1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY), (1002, "src/auth/lock.py", 7, COUNT_BODY)),
     }
     request = _request()
     _write_file(world, request)
@@ -549,7 +590,7 @@ def test_should_adopt_the_review_when_the_gate_is_red(tmp_path):
     _seed_validating(world)
     world.github.existing_review = Review(1000, REVIEW_URL)
     world.github.comments_by_review = {
-        1000: (("src/auth/lock.py", 18, LOCK_BODY), ("src/auth/lock.py", 7, COUNT_BODY)),
+        1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY), (1002, "src/auth/lock.py", 7, COUNT_BODY)),
     }
     request = _request()
 
@@ -603,7 +644,7 @@ def test_should_not_suppress_a_finding_with_no_line_when_an_inline_comment_share
     # Arrange
     world = _ready_world(tmp_path)
     world.github.existing_review = Review(1000, REVIEW_URL)
-    world.github.comments_by_review = {1000: (("src/auth/lock.py", 18, LOCK_BODY),)}
+    world.github.comments_by_review = {1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY),)}
     request = _request(findings=[LOCK, PATH_ONLY])
 
     # Act
@@ -623,7 +664,7 @@ def test_should_anchor_a_lined_finding_by_its_body_when_github_names_no_line(tmp
     # Arrange
     world = _ready_world(tmp_path)
     world.github.existing_review = Review(1000, REVIEW_URL)
-    world.github.comments_by_review = {1000: (("src/auth/lock.py", None, LOCK_BODY),)}
+    world.github.comments_by_review = {1000: ((1001, "src/auth/lock.py", None, LOCK_BODY),)}
     request = _request(findings=[LOCK, COUNT])
 
     # Act
@@ -640,7 +681,7 @@ def test_should_read_only_the_adopted_review_s_comments_when_completing(tmp_path
     world = _ready_world(tmp_path)
     world.github.existing_review = Review(1000, REVIEW_URL)
     world.github.comments_by_review = {
-        999: (("src/auth/lock.py", 18, LOCK_BODY), ("src/auth/lock.py", 7, COUNT_BODY))
+        999: ((1001, "src/auth/lock.py", 18, LOCK_BODY), (1002, "src/auth/lock.py", 7, COUNT_BODY))
     }
     request = _request()
 
@@ -688,7 +729,7 @@ def test_should_still_comment_a_path_only_finding_when_an_anchorless_comment_sha
     # Arrange
     world = _ready_world(tmp_path)
     world.github.existing_review = Review(1000, REVIEW_URL)
-    world.github.comments_by_review = {1000: (("src/auth/lock.py", None, LOCK_BODY),)}
+    world.github.comments_by_review = {1000: ((1001, "src/auth/lock.py", None, LOCK_BODY),)}
     request = _request(findings=[LOCK, PATH_ONLY])
 
     # Act
@@ -709,7 +750,7 @@ def test_should_answer_the_stored_file_when_a_pr_comment_fails_on_a_retry(tmp_pa
     world = _ready_world(tmp_path)
     request = _request(findings=[LOCK, WHOLE_PR])
     _write_file(world, request)
-    world.github.comments_by_review = {1000: (("src/auth/lock.py", 18, LOCK_BODY),)}
+    world.github.comments_by_review = {1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY),)}
     world.github.comment_error = FactoryError(ErrorCode.GITHUB_REJECTED, "gh issue comment: HTTP 500")
 
     # Act
@@ -841,7 +882,7 @@ def test_should_read_the_file_when_the_same_request_id_and_input_call_again(tmp_
     # Arrange
     world = _ready_world(tmp_path)
     world.github.comments_by_review = {
-        1000: (("src/auth/lock.py", 18, LOCK_BODY), ("src/auth/lock.py", 7, COUNT_BODY)),
+        1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY), (1002, "src/auth/lock.py", 7, COUNT_BODY)),
     }
     request = _request()
     _write_file(world, request)
@@ -893,3 +934,332 @@ def test_should_refuse_cf104_naming_the_file_and_the_sha_when_the_pr_sha_has_a_v
     assert _file_path(request) in raised.value.message
     assert SHA in raised.value.message
     assert _nothing_posted(world)
+
+
+def test_should_ring_the_dm_once_with_a_verdict_item_when_a_send_back_verdict_is_written(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    request = _request()
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    [item] = _items(world)
+    [wake] = _wakes(world)
+    assert item.kind == "inbox.item"
+    assert item.agent == "runner"
+    assert item.request_id.startswith(f"runner:verdict:{SHA[:12]}:")
+    assert len(item.request_id) < 128
+    assert dict(item.fields) == {
+        "to": "delivery-manager",
+        "item": "verdict",
+        "ref": _file_path(request),
+        "summary": "Review verdict: send-back, 2 findings.",
+    }
+    assert (wake.agent_id, wake.item) == ("delivery-manager", "verdict")
+
+
+def test_should_name_the_verdict_and_zero_findings_when_an_approve_is_written(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    request = _request(verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    [item] = _items(world)
+    assert item.fields["summary"] == "Review verdict: approve, 0 findings."
+
+
+def test_should_write_no_second_item_when_the_same_call_retries(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    request = _request()
+    world.target.execute(request)
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    assert len(_items(world)) == 1
+    assert len(_wakes(world)) == 1
+    assert world.github.creates == 1
+
+
+def test_should_write_one_item_when_the_file_exists_and_the_dm_has_no_item(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    request = _request()
+    _write_file(world, request)
+    world.github.comments_by_review = {
+        1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY), (1002, "src/auth/lock.py", 7, COUNT_BODY)),
+    }
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    assert len(_items(world)) == 1
+    assert len(_wakes(world)) == 1
+    assert _items(world)[0].fields["ref"] == _file_path(request)
+    assert _nothing_posted(world)
+
+
+def test_should_hold_no_comment_id_when_the_finding_names_no_line(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    request = _request(findings=[LOCK, WHOLE_PR])
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    document = json.loads((world.root / _file_path(request)).read_text(encoding="utf-8"))
+    first, second = document["findings"]
+    assert first["comment_id"] == 1001
+    assert "comment_id" not in second
+
+
+def test_should_write_the_file_and_the_item_when_the_review_answers_no_comment_id(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.github.refusals = 1
+    request = _request()
+
+    # Act
+    presented = world.target.execute(request)
+
+    # Assert
+    assert presented.to_data() == {"verdict_path": _file_path(request), "review_url": REVIEW_URL}
+    document = json.loads((world.root / _file_path(request)).read_text(encoding="utf-8"))
+    assert [finding.get("comment_id") for finding in document["findings"]] == [None, None]
+    assert len(_items(world)) == 1
+
+
+def test_should_refuse_cf502_and_write_nothing_when_the_reviews_comments_do_not_read(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.github.review_error = FactoryError(ErrorCode.GITHUB_REJECTED, "gh api: HTTP 502: no readable id")
+    request = _request()
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
+    assert "no readable id" in raised.value.message
+    assert not (world.root / _file_path(request)).exists()
+    assert _items(world) == []
+    assert _wakes(world) == []
+
+
+def test_should_write_the_file_and_the_item_when_the_retry_adopts_the_review(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.github.review_error = FactoryError(ErrorCode.GITHUB_REJECTED, "gh api: HTTP 502: no readable id")
+    request = _request()
+    with pytest.raises(FactoryError):
+        world.target.execute(request)
+    world.github.review_error = None
+
+    # Act
+    presented = world.target.execute(request)
+
+    # Assert
+    assert presented.to_data() == {"verdict_path": _file_path(request), "review_url": REVIEW_URL}
+    assert world.github.creates == 1
+    assert (world.root / _file_path(request)).exists()
+    assert len(_items(world)) == 1
+
+
+def test_should_keep_the_file_and_answer_ok_when_the_wake_fails(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    request = _request()
+    path = world.root / _file_path(request)
+    world.bus.probe = lambda: path.exists()
+    world.bus.error = RuntimeError("no live session to wake")
+
+    # Act
+    presented = world.target.execute(request)
+
+    # Assert
+    assert presented.to_data() == {"verdict_path": _file_path(request), "review_url": REVIEW_URL}
+    assert world.bus.present == [True]
+    assert len(_items(world)) == 1
+    assert path.exists()
+
+
+def test_should_write_the_file_when_one_review_comment_answers_no_id(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.github.existing_review = Review(1000, REVIEW_URL)
+    world.github.comments_by_review = {
+        1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY), (None, "src/auth/lock.py", 7, COUNT_BODY)),
+    }
+    request = _request()
+
+    # Act
+    presented = world.target.execute(request)
+
+    # Assert
+    assert presented.to_data() == {"verdict_path": _file_path(request), "review_url": REVIEW_URL}
+    document = json.loads((world.root / _file_path(request)).read_text(encoding="utf-8"))
+    first, second = document["findings"]
+    assert first["comment_id"] == 1001
+    assert "comment_id" not in second
+    assert len(_items(world)) == 1
+
+
+def test_should_refuse_cf101_when_a_send_back_names_no_finding(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    request = _request(verdict="send-back", summary="Send back: 0 findings.", findings=[])
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert raised.value.message.startswith("findings: a send-back needs at least one finding")
+    assert _nothing_posted(world)
+    assert not (world.root / _file_path(request)).exists()
+    assert _items(world) == []
+
+
+def test_should_refuse_cf104_naming_the_stored_path_when_a_send_back_has_no_finding(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    empty = _request(verdict="send-back", summary="Send back: 0 findings.", findings=[])
+    _write_file(world, empty)
+    path = world.root / _file_path(empty)
+    before = path.read_bytes()
+
+    # Act
+    act = lambda: world.target.execute(empty)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED
+    assert _file_path(empty) in raised.value.message
+    assert "re-issued" in raised.value.message
+    assert _items(world) == []
+    assert _wakes(world) == []
+    assert path.read_bytes() == before
+
+
+def test_should_write_a_repair_with_findings_when_no_file_holds_the_verdict(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    repair = _request(request_id="review-lead:verdict:42:3f9a1c2b7d4e:repair")
+
+    # Act
+    world.target.execute(repair)
+
+    # Assert
+    document = json.loads((world.root / _file_path(repair)).read_text(encoding="utf-8"))
+    assert (document["request_id"], len(document["findings"])) == (repair.request_id, 2)
+
+
+def test_should_ring_a_new_item_when_the_file_is_deleted_and_the_verdict_is_reissued(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    first = _request()
+    world.target.execute(first)
+    (world.root / _file_path(first)).unlink()
+    second = _request(request_id="review-lead:verdict:42:reissued")
+
+    # Act
+    world.target.execute(second)
+
+    # Assert
+    assert len(_items(world)) == 2
+    assert len(_wakes(world)) == 2
+    assert _items(world)[1].fields["ref"] == _file_path(second)
+    assert (world.root / _file_path(second)).exists()
+
+
+def test_should_attach_each_id_by_body_when_the_review_answers_out_of_report_order(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.github.existing_review = Review(1000, REVIEW_URL)
+    world.github.comments_by_review = {
+        1000: (
+            (1002, "src/auth/lock.py", 7, COUNT_BODY),
+            (1001, "src/auth/lock.py", 18, LOCK_BODY),
+        ),
+    }
+    request = _request()
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    document = json.loads((world.root / _file_path(request)).read_text(encoding="utf-8"))
+    first, second = document["findings"]
+    assert (first["n"], first["comment_id"]) == (1, 1001)
+    assert (second["n"], second["comment_id"]) == (2, 1002)
+
+
+def test_should_leave_a_finding_bare_when_no_comment_body_answers_it(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.github.existing_review = Review(1000, REVIEW_URL)
+    world.github.comments_by_review = {
+        1000: ((1001, "src/auth/lock.py", 18, LOCK_BODY), (1002, "src/auth/lock.py", 7, "Another body.")),
+    }
+    request = _request()
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    document = json.loads((world.root / _file_path(request)).read_text(encoding="utf-8"))
+    first, second = document["findings"]
+    assert first["comment_id"] == 1001
+    assert "comment_id" not in second
+
+
+def test_should_ring_one_bounded_item_when_the_request_id_and_the_story_id_are_long(tmp_path):
+    # Arrange
+    long_story = "a" * 100 + ".1"
+    long_request = "r" * 128
+    world = _world(tmp_path)
+    _seed_validating(world, story=long_story)
+    _seed_holdout(world, story=long_story)
+    request = _request(story_id=long_story, request_id=long_request)
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    [item] = _items(world)
+    assert len(item.request_id) < 128
+    assert item.request_id.startswith(f"runner:verdict:{SHA[:12]}:")
+    assert len(_wakes(world)) == 1
+
+
+def test_should_refuse_cf104_when_the_stored_verdict_contradicts_the_summary(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    stored = _request()
+    _write_file(world, stored)
+    wrong = _request(summary="Send back: 1 finding.")
+
+    # Act
+    act = lambda: world.target.execute(wrong)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED
+    assert _file_path(stored) in raised.value.message
+    assert _items(world) == []
+    assert _wakes(world) == []

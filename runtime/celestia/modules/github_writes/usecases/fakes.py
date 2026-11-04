@@ -84,9 +84,12 @@ class FakeGitHub:
         return self.comment_bodies
 
     def review_comments(self, number: int, review_id: int) -> tuple:
-        """The review's own inline comments, as the fake review carries them."""
+        """The review's own inline comments, with the id a reply names, as the fake review carries them."""
         for _, review in self.reviewed:
-            return tuple((comment.path, comment.line, comment.body) for comment in review.comments)
+            return tuple(
+                (1001 + index, comment.path, comment.line, comment.body)
+                for index, comment in enumerate(review.comments)
+            )
         return ()
 
     def bot_login(self) -> str:

@@ -35,6 +35,7 @@
 |  | `severity` | string | Yes | Values: `blocking`, `should-fix`, `suggestion` |
 |  | `cites` | string | Yes | Blueprint section, Story criterion or failed holdout scenario id |
 |  | `text` | string (text) | Yes |  |
+|  | `comment_id` | integer | No | GitHub review-comment id of this finding's inline comment; a reply names that thread |
 
 ## Errors
 

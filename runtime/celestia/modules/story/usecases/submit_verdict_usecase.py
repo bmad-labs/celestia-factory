@@ -1,27 +1,38 @@
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.story.models.presenters.verdict_presenter import VerdictPresenter
 from celestia.modules.story.models.requests.submit_verdict_request import SubmitVerdictRequest
+from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi, ReviewLineRefused
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.github_writes import agent_marker, display_name_of
+from celestia.shared.domain.rules.inbox import ITEM, inbox_log
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.review_packet import review_refusal
 from celestia.shared.domain.rules.review_verdict import (
+    SEND_BACK,
+    VERDICT_ITEM,
     Finding,
     citation_refusal,
     comment_body,
     comment_key,
     comment_text,
+    has_line,
     inline_body,
     review_id,
     summary_refusal,
+    verdict_item_request_id,
+    verdict_item_summary,
+    verdict_line,
     verdict_path,
 )
 from celestia.shared.domain.types.github_objects import NewReview, Review, ReviewComment
@@ -33,6 +44,9 @@ logger = logging.getLogger(__name__)
 RUN_STATE = "run-state"
 HOLDOUTS = "holdouts"
 REVIEW_VERDICT = "review.verdict"
+RUNNER = "runner"
+DM = Role.DELIVERY_MANAGER.value
+COMMENT_ID = "comment_id"
 
 
 class SubmitVerdictUseCase:
@@ -43,8 +57,9 @@ class SubmitVerdictUseCase:
     call's, without reading CI, so a repair still works after CI turns red. The recorded `validating` SHA
     is compared first, before any `gh` read, so `CF304` is refused even when GitHub is down; CI and the
     holdouts are read only for a call that will post. The review is posted before the verdict file, because
-    `review_url` is a required field of the document; the PR comments come last and are best effort, so a
-    read or post that fails leaves the file behind and the next call finishes the comments from it.
+    `review_url` is a required field of the document. The review's own comments are read next, so the file
+    names each finding's thread; then the DM is rung once, and the PR comments come last and are best
+    effort, so a post that fails leaves the file and the item behind for the next call.
 
     Every PR comment carries the canon marker of `github.md:21`, whose key names this PR, the short SHA,
     the Story and the finding: it is stable across retries with any `request_id`, so the completion step
@@ -62,21 +77,25 @@ class SubmitVerdictUseCase:
         records: RecordRepository,
         snapshots: SnapshotRepository,
         sessions: RegistryRepository,
+        bus: CommandBus,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._github = github
         self._records = records
         self._snapshots = snapshots
         self._sessions = sessions
+        self._bus = bus
         self._now = now
 
     def execute(self, request: SubmitVerdictRequest) -> VerdictPresenter:
-        self._check_contents(request)
         path = verdict_path(request.pr, request.sha)
         document = self._snapshots.read(path)
         numbered = list(enumerate(request.findings, start=1))
         if document is not None:
+            # A stored file answers even when this Story's rule would refuse a fresh call: an older
+            # verdict with no finding is a fact, and it is repaired by deleting the file and calling again.
             return self._answer_file(path, document, request, numbered)
+        self._check_contents(request)
         # The local SHA compare comes before any `gh` read: `CF304` is refused even when GitHub is down.
         before = self._validated(request)
         posted = self._github.find_review(request.pr, request.sha, _review_body(request))
@@ -84,14 +103,12 @@ class SubmitVerdictUseCase:
             # A cut between the review and the file, or inside the comment loop, is repaired here: the
             # file is written from the review, then the comments it left missing are posted.
             logger.warning("%s: the review of %s is already posted; no second one", request.story_id, path)
-            self._write(path, request, posted, numbered)
-            self._finish(request, posted, numbered, strict=True)
+            self._record(path, request, posted, numbered)
             return VerdictPresenter(path, posted.url)
         # CI and the holdouts are read only for a call that will post.
         self._check_checks(request, before)
         review = self._post(request, numbered)
-        self._write(path, request, review, numbered)
-        self._finish(request, review, numbered, strict=True)
+        self._record(path, request, review, numbered)
         return VerdictPresenter(path, review.url)
 
     def _answer_file(
@@ -113,24 +130,46 @@ class SubmitVerdictUseCase:
                 ErrorCode.REQUEST_ID_REUSED,
                 f"request_id: {request.request_id} was used with other input in {path}; use a new request id",
             )
+        stored_verdict = document.get("verdict")
+        stored_findings = document.get("findings")
+        if stored_verdict == SEND_BACK and not stored_findings:
+            raise FactoryError(
+                ErrorCode.REQUEST_ID_REUSED,
+                f"findings: {path} holds a send-back with no finding; delete it and call again so the "
+                "verdict is re-issued",
+            )
         url = _written_url(document, path)
         stored = review_id(url)
+        # A cut between the file and its item is repaired here: the retry rings this verdict once.
+        self._ensure_item(request, path)
         if stored is not None:
             # Best effort: a file that points at a review GitHub no longer serves is still the answer.
             self._finish(request, Review(stored, url), numbered, strict=False)
         return VerdictPresenter(path, url)
 
     def _same_input(self, document: dict, request: SubmitVerdictRequest) -> bool:
-        """True when the file holds this call's whole input; the review URL and the envelope are not input."""
+        """True when the file holds this call's whole input; the envelope and the runner's ids are not."""
         recorded = [finding.recorded(number) for number, finding in enumerate(request.findings, start=1)]
+        stored = document.get("findings")
+        if not isinstance(stored, list):
+            return False
+        plain = [
+            {name: value for name, value in entry.items() if name != COMMENT_ID}
+            for entry in stored
+            if isinstance(entry, dict)
+        ]
         asked = {
             "story_id": request.story_id,
             "pr": request.pr,
             "sha": request.sha,
             "verdict": request.verdict,
-            "findings": recorded,
         }
-        return all(document.get(name) == value for name, value in asked.items())
+        return (
+            len(plain) == len(stored)
+            and plain == recorded
+            and all(document.get(name) == value for name, value in asked.items())
+            and request.summary == verdict_line(str(document.get("verdict")), len(plain))
+        )
 
     def _check_contents(self, request: SubmitVerdictRequest) -> None:
         """The summary line and every citation, in that order, before anything is read or written."""
@@ -181,11 +220,57 @@ class SubmitVerdictUseCase:
         except ReviewLineRefused as again:
             raise FactoryError(ErrorCode.GITHUB_REJECTED, str(again)) from None
 
+    def _record(
+        self,
+        path: str,
+        request: SubmitVerdictRequest,
+        review: Review,
+        numbered: list[tuple[int, Finding]],
+    ) -> None:
+        """Read the review's comments, write their ids, ring the DM once, then post the PR comments.
+
+        The read is strict: a review whose comments do not read answers `CF502` with no file, and the
+        retry adopts the review and writes the file then. The PR comments stay last, so their failure
+        still finds the file and its item in place.
+        """
+        comments = self._github.review_comments(request.pr, review.id)
+        numbered = _with_ids(numbered, comments)
+        self._write(path, request, review, numbered)
+        self._ensure_item(request, path)
+        self._finish(request, review, numbered, comments, strict=True)
+
+    def _ensure_item(self, request: SubmitVerdictRequest, path: str) -> None:
+        """Write and ring this verdict's item once; an item already in the DM's inbox is the answer."""
+        key = _item_key(request)
+        if self._records.find_by_request_id(inbox_log(DM), key) is None:
+            self._ring(request, path)
+
+    def _ring(self, request: SubmitVerdictRequest, path: str) -> None:
+        """One `verdict` item to the DM, then one wake; a failed wake never hides a written verdict."""
+        item = Record.create(
+            RUNNER,
+            ITEM,
+            _item_key(request),
+            {
+                "to": DM,
+                "item": VERDICT_ITEM,
+                "ref": path,
+                "summary": verdict_item_summary(request.verdict, len(request.findings)),
+            },
+            self._now(),
+        )
+        self._records.append(inbox_log(DM), item)
+        try:
+            self._bus.execute(WakeAgentCommand(DM, VERDICT_ITEM))
+        except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
+            logger.warning("%s: the verdict wake failed: %r", DM, error)
+
     def _finish(
         self,
         request: SubmitVerdictRequest,
         review: Review,
         numbered: list[tuple[int, Finding]],
+        comments: tuple | None = None,
         *,
         strict: bool,
     ) -> None:
@@ -195,14 +280,18 @@ class SubmitVerdictUseCase:
         stored-file answer a failure is logged and the record still answers.
         """
         try:
-            self._complete(request, review, numbered)
+            self._complete(request, review, numbered, comments)
         except FactoryError as failed:
             logger.warning("%s: the PR comments were not completed: %s", request.story_id, failed)
             if strict:
                 raise
 
     def _complete(
-        self, request: SubmitVerdictRequest, review: Review, numbered: list[tuple[int, Finding]]
+        self,
+        request: SubmitVerdictRequest,
+        review: Review,
+        numbered: list[tuple[int, Finding]],
+        comments: tuple | None,
     ) -> None:
         """One marker comment per finding the review left without an inline anchor and the PR without one.
 
@@ -210,11 +299,13 @@ class SubmitVerdictUseCase:
         rendered inline body; the body match keeps an outdated comment anchored when GitHub names no line.
         A finding with no line is never anchored, so it always reaches its own marker comment. A marker
         counts only from the Factory bot, so a marker a person pastes, or a comment of another SHA,
-        suppresses nothing.
+        suppresses nothing. The caller that already read the review passes its comments in; a stored-file
+        answer reads them here, best effort.
         """
-        comments = self._github.review_comments(request.pr, review.id)
-        anchors = {(path, line) for path, line, _ in comments}
-        bodies = {body for _, _, body in comments}
+        if comments is None:
+            comments = self._github.review_comments(request.pr, review.id)
+        anchors = {(path, line) for _, path, line, _ in comments}
+        bodies = {body for _, _, _, body in comments}
         ours = self._github.bot_login()
         present = self._github.pull_comment_bodies(request.pr)
         missing = [
@@ -249,6 +340,33 @@ class SubmitVerdictUseCase:
         }
         record = Record.create(request.agent_id, REVIEW_VERDICT, request.request_id, fields, self._now())
         self._snapshots.replace(path, record.to_dict())
+
+
+def _item_key(request: SubmitVerdictRequest) -> str:
+    """The one item key of this call; the call's request id keeps a re-issue distinct from a retry."""
+    return verdict_item_request_id(
+        request.story_id, request.pr, request.sha, request.verdict, request.request_id
+    )
+
+
+def _with_ids(
+    numbered: list[tuple[int, Finding]],
+    comments: tuple[tuple[int | None, str, int | None, str], ...],
+) -> list[tuple[int, Finding]]:
+    """Each lined finding with its comment's id, matched by the body this call rendered for it.
+
+    GitHub may answer the comments in any order, and its entry order says nothing about the finding's
+    number, so the rendered `inline_body` is the only stable key. A finding whose body no answer holds
+    stays bare.
+    """
+    answered = {body: identifier for identifier, _, _, body in comments if identifier is not None}
+    recorded = []
+    for number, finding in numbered:
+        if not has_line(finding):
+            recorded.append((number, finding))
+            continue
+        recorded.append((number, replace(finding, comment_id=answered.get(inline_body(number, finding)))))
+    return recorded
 
 
 def _anchored(

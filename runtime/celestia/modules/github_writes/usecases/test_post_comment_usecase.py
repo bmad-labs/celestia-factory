@@ -115,3 +115,40 @@ def test_should_refuse_cf207_when_the_caller_is_outside_every_factory_session():
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY
+
+
+def test_should_post_twice_when_two_replies_to_one_thread_use_distinct_request_ids():
+    # Arrange
+    github = FakeGitHub()
+    target = _target(github)
+    first = _request(in_reply_to=1001, request_id="delivery-manager:comment:42:1001:1")
+    second = _request(in_reply_to=1001, request_id="delivery-manager:comment:42:1001:2")
+
+    # Act
+    target.execute(first)
+    target.execute(second)
+
+    # Assert
+    assert len(github.commented) == 2
+    assert [in_reply_to for _, _, in_reply_to in github.commented] == [1001, 1001]
+    keys = [key for _, _, key, _ in github.lookups]
+    assert keys[0] != keys[1]
+
+
+def test_should_post_twice_when_two_review_lead_answers_use_distinct_exchange_ids():
+    # Arrange
+    lead = Caller("review-lead", Role.REVIEW_LEAD, "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e")
+    github = FakeGitHub()
+    target = _target(github)
+    first = _request(caller=lead, in_reply_to=1001, request_id="review-lead:comment:42:1001:1")
+    second = _request(caller=lead, in_reply_to=1001, request_id="review-lead:comment:42:1001:2")
+
+    # Act
+    target.execute(first)
+    target.execute(second)
+
+    # Assert
+    assert len(github.commented) == 2
+    assert [in_reply_to for _, _, in_reply_to in github.commented] == [1001, 1001]
+    keys = [key for _, _, key, _ in github.lookups]
+    assert keys[0] != keys[1]
