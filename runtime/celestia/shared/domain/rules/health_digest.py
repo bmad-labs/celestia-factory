@@ -1,0 +1,249 @@
+"""FR-27: the checks of the 15-minute health digest, and the records it writes.
+
+The runner reads `.factory/` and two read-only outside calls; these rules turn what it read into problems
+and decide when a digest is due. A problem is `(check, subject)`: the pair dedupes, and the pair tells a
+later digest what is new.
+"""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import asdict, dataclass
+from datetime import datetime
+
+from celestia.shared.domain.apis.clock_api import ClockApi
+from celestia.shared.domain.apis.process_api import ProcessApi
+from celestia.shared.domain.apis.session_lock_api import SessionLockApi
+from celestia.shared.domain.constants.timings import HEALTH_DIGEST_INTERVAL, HEALTH_STALL_WINDOW
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.run_state import RunState
+from celestia.shared.domain.rules.inbox import ITEM, summary
+from celestia.shared.domain.rules.lesson_evidence import PASSING
+from celestia.shared.domain.rules.live_session import live_dev_session
+from celestia.shared.domain.types.github_objects import CheckRun
+from celestia.shared.domain.types.health_problem import HealthProblem
+
+HEALTH_DIGEST = "health.digest"
+STUCK_LAB = "stuck-lab"
+STALE_CLAIM = "stale-claim"
+STAGING_FAILING = "staging-failing"
+HEALTH_PROBLEM = "health-problem"
+HEALTH_ITEM = "health"
+RUNNER = "runner"
+DELIVERY_MANAGER = Role.DELIVERY_MANAGER.value
+DEV_AGENT = Role.DEV.value
+
+
+@dataclass(frozen=True)
+class Problem:
+    """One thing the digest found: `check` names the rule, `subject` the Story, check or key it is about."""
+
+    check: str
+    subject: str
+    detail: str
+
+
+def stuck_labs(
+    logs: Iterable[Sequence[Record]],
+    sessions: Iterable[Session],
+    locks: SessionLockApi,
+    process: ProcessApi,
+    clock: ClockApi,
+) -> tuple[Problem, ...]:
+    """Every `building` run whose live Dev Agent wrote nothing for the stall window.
+
+    A Dev Agent that ends its turns without committing has no retry: `ReconcileRunsUseCase` leaves a run
+    with a live Dev alone, so only this check tells the Delivery Manager that the Lab stopped moving.
+    """
+    entries = list(sessions)
+    found: list[Problem] = []
+    for records in logs:
+        run = Run.from_records(records)
+        if run.state is not RunState.BUILDING or run.lab_id is None:
+            continue
+        minutes = _stalled_minutes(records, clock)
+        if minutes is None:
+            continue
+        agent_id = f"{run.lab_id}-{DEV_AGENT}"
+        if live_dev_session(entries, run.story_id, agent_id, locks, process) is None:
+            continue
+        found.append(
+            Problem(STUCK_LAB, run.story_id, f"building in {run.lab_id} with no record for {minutes} minutes")
+        )
+    return tuple(found)
+
+
+def stale_claims(
+    logs: Iterable[Sequence[Record]],
+    sessions: Iterable[Session],
+    locks: SessionLockApi,
+    process: ProcessApi,
+    clock: ClockApi,
+) -> tuple[Problem, ...]:
+    """Every run past the stall window that claims a Lab it no longer holds, or holds one it gave up.
+
+    A `claimed` run with no live Dev is one the dispatch keeps refusing; a `parked` run whose Dev still
+    lives is the record and the process disagreeing. Nothing else retries either, so the Delivery Manager
+    hears of both.
+    """
+    entries = list(sessions)
+    found: list[Problem] = []
+    for records in logs:
+        run = Run.from_records(records)
+        if run.state not in (RunState.CLAIMED, RunState.PARKED) or run.lab_id is None:
+            continue
+        minutes = _stalled_minutes(records, clock)
+        if minutes is None:
+            continue
+        live = live_dev_session(entries, run.story_id, f"{run.lab_id}-{DEV_AGENT}", locks, process)
+        if run.state is RunState.PARKED:
+            if live is not None:
+                found.append(
+                    Problem(
+                        STALE_CLAIM,
+                        run.story_id,
+                        f"parked, but its Dev Agent still runs; no record for {minutes} minutes",
+                    )
+                )
+            continue
+        if live is None:
+            found.append(
+                Problem(
+                    STALE_CLAIM,
+                    run.story_id,
+                    f"claimed {minutes} minutes ago with no live Dev Agent session",
+                )
+            )
+    return tuple(found)
+
+
+def failing_checks(checks: Iterable[CheckRun]) -> tuple[Problem, ...]:
+    """Every check of the `staging` SHA that finished and did not pass.
+
+    An unfinished run holds no conclusion yet, and a skipped or neutral one is not a failure: both are
+    left out, as `all_checks_passed` leaves them out.
+    """
+    return tuple(
+        Problem(STAGING_FAILING, check.name, f"{check.name} ended {check.conclusion}")
+        for check in checks
+        if check.conclusion is not None and check.conclusion not in PASSING
+    )
+
+
+def recorded_problems(problems: Iterable[HealthProblem]) -> tuple[Problem, ...]:
+    """Every open problem of `registry/health.json`, reported as it is: the digest closes none of them."""
+    return tuple(Problem(HEALTH_PROBLEM, problem.key, problem.message) for problem in problems)
+
+
+def dependency_changed() -> tuple[Problem, ...]:
+    """Empty until Story 6.6 builds the Blueprint drift list (G25): the check answers, it does not guess."""
+    return ()
+
+
+def dedupe(problems: Iterable[Problem]) -> tuple[Problem, ...]:
+    """The problems in their first order, one per `(check, subject)`."""
+    seen: set[tuple[str, str]] = set()
+    kept: list[Problem] = []
+    for problem in problems:
+        key = (problem.check, problem.subject)
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(problem)
+    return tuple(kept)
+
+
+def new_problems(
+    previous: Record | None, current: Iterable[Problem], held: Iterable[Record] | None = ()
+) -> tuple[Problem, ...]:
+    """The problems `current` adds to the newest digest, and the set that decides the item and the wake.
+
+    A problem the earlier digest already named rides its unacked item, which the tick rings again, so a
+    second item each 15 minutes would only duplicate it. Once the Delivery Manager acks that item the
+    problem has lost its messenger, so a still-broken problem is new again. `held` names the digests the
+    Delivery Manager still has an unacked `health` item for; `None` means the inbox did not read, and
+    then every problem the earlier digest named counts as held.
+    """
+    named = _keys(_problems_of(previous))
+    still_held = named if held is None else {key for digest in held for key in _keys(_problems_of(digest))}
+    return tuple(
+        problem
+        for problem in current
+        if (problem.check, problem.subject) not in named or (problem.check, problem.subject) not in still_held
+    )
+
+
+def last_digest(records: Iterable[Record]) -> Record | None:
+    """The newest `health.digest` of `health.jsonl`: the record that is the digest clock (AD-12)."""
+    digests = [record for record in records if record.kind == HEALTH_DIGEST]
+    return digests[-1] if digests else None
+
+
+def digest_due(previous: Record | None, clock: ClockApi) -> bool:
+    """True when no digest exists, or one digest period of awake time passed since the newest one.
+
+    The clock is read here and never by a timer: awake time leaves out every logged sleep, so a Mac that
+    slept through the window owes no digest (AD-12). A record whose `time` does not parse is treated as
+    absent, so a bad line cannot stop every later digest.
+    """
+    if previous is None:
+        return True
+    moment = _moment(previous.time)
+    if moment is None:
+        return True
+    awake = clock.awake_since(moment)
+    return awake.total_seconds >= HEALTH_DIGEST_INTERVAL.total_seconds()
+
+
+def digest_record(problems: Sequence[Problem], now: datetime) -> Record:
+    """One `health.digest`: `ok` only when nothing is wrong, and its instant is the request id.
+
+    The id carries microseconds, so two passes in one minute never share an idempotency key: a differing
+    problem set would otherwise be refused as `CF104` and that digest lost.
+    """
+    fields = {"ok": not problems, "problems": [asdict(problem) for problem in problems]}
+    return Record.create(RUNNER, HEALTH_DIGEST, f"{RUNNER}:health:{now:%Y-%m-%dT%H:%M:%S.%f}", fields, now)
+
+
+def digest_item(problems: Sequence[Problem], digest: Record, now: datetime) -> Record:
+    """One `health` item for the Delivery Manager: it names the digest and every problem that is new."""
+    text = "Health digest found " + "; ".join(f"{problem.check} {problem.subject}" for problem in problems)
+    fields = {"to": DELIVERY_MANAGER, "item": HEALTH_ITEM, "ref": digest.id, "summary": summary(text)}
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:health-item:{digest.id}", fields, now)
+
+
+def _stalled_minutes(records: Sequence[Record], clock: ClockApi) -> int | None:
+    """The whole awake minutes since this run log's newest record, or None while the stall window is open.
+
+    Awake time, not wall time: a Mac that slept over 30 minutes must not turn every live Lab into
+    `stuck-lab` and every parked run into `stale-claim` (AD-12). A newest record whose `time` does not
+    parse is treated as absent, so the run is not checked rather than the digest lost.
+    """
+    moment = _moment(records[-1].time)
+    if moment is None:
+        return None
+    stalled = clock.awake_since(moment)
+    if stalled.total_seconds < HEALTH_STALL_WINDOW.total_seconds():
+        return None
+    return int(stalled.total_seconds // 60)
+
+
+def _moment(text: str) -> datetime | None:
+    """The wall time a record names; None when the text is not a time."""
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def _keys(problems: Iterable[dict[str, str]]) -> set[tuple[str | None, str | None]]:
+    """The `(check, subject)` pairs a digest named: the pair that decides whether a problem is new."""
+    return {(entry.get("check"), entry.get("subject")) for entry in problems}
+
+
+def _problems_of(record: Record | None) -> Sequence[dict[str, str]]:
+    """The problems an earlier digest recorded; an absent digest named none."""
+    if record is None:
+        return ()
+    return record.fields.get("problems", ())

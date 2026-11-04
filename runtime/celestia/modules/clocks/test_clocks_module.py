@@ -6,6 +6,7 @@ from celestia.modules.clocks.models.requests.apply_escalation_deadlines_request 
     ApplyEscalationDeadlinesRequest,
 )
 from celestia.modules.clocks.models.requests.rewake_inboxes_request import RewakeInboxesRequest
+from celestia.modules.clocks.models.requests.run_health_digest_request import RunHealthDigestRequest
 
 
 class FakeUseCase:
@@ -18,25 +19,32 @@ class FakeUseCase:
         return self.answer
 
 
-def _entries(rewake=None, advance=None, deadlines=None):
+def _entries(rewake=None, advance=None, deadlines=None, digest=None):
     return timer_entries(
         rewake or FakeUseCase("tick"),
         advance or FakeUseCase("loop"),
         deadlines or FakeUseCase("deadlines"),
+        digest or FakeUseCase("digest"),
     )
 
 
-def test_should_hold_one_tick_entry_and_two_loop_entries_when_the_module_is_read():
+def test_should_hold_one_tick_entry_and_three_loop_entries_when_the_module_is_read():
     # Arrange
     target = timer_entries
 
     # Act
-    entries = target(FakeUseCase("tick"), FakeUseCase("loop"), FakeUseCase("deadlines"))
+    entries = target(
+        FakeUseCase("tick"), FakeUseCase("loop"), FakeUseCase("deadlines"), FakeUseCase("digest")
+    )
 
     # Assert
     assert list(entries) == ["tick", "loop"]
     assert list(entries["tick"]) == ["clocks.rewake-inboxes"]
-    assert list(entries["loop"]) == ["clocks.advance-help", "clocks.apply-escalation-deadlines"]
+    assert list(entries["loop"]) == [
+        "clocks.advance-help",
+        "clocks.apply-escalation-deadlines",
+        "clocks.health-digest",
+    ]
 
 
 def test_should_rewake_the_inboxes_when_the_tick_entry_runs():
@@ -55,7 +63,7 @@ def test_should_rewake_the_inboxes_when_the_tick_entry_runs():
 def test_should_advance_the_help_clocks_when_the_loop_entry_runs():
     # Arrange
     use_case = FakeUseCase("loop")
-    [run, _] = _entries(advance=use_case)["loop"].values()
+    [run, _, _] = _entries(advance=use_case)["loop"].values()
 
     # Act
     result = run()
@@ -68,7 +76,7 @@ def test_should_advance_the_help_clocks_when_the_loop_entry_runs():
 def test_should_apply_the_escalation_deadlines_when_the_loop_entry_runs():
     # Arrange
     use_case = FakeUseCase("deadlines")
-    [_, run] = _entries(deadlines=use_case)["loop"].values()
+    [_, run, _] = _entries(deadlines=use_case)["loop"].values()
 
     # Act
     result = run()
@@ -76,3 +84,16 @@ def test_should_apply_the_escalation_deadlines_when_the_loop_entry_runs():
     # Assert
     assert result == "deadlines"
     assert use_case.requests == [ApplyEscalationDeadlinesRequest()]
+
+
+def test_should_run_the_health_digest_when_the_loop_entry_runs():
+    # Arrange
+    use_case = FakeUseCase("digest")
+    [_, _, run] = _entries(digest=use_case)["loop"].values()
+
+    # Act
+    result = run()
+
+    # Assert
+    assert result == "digest"
+    assert use_case.requests == [RunHealthDigestRequest()]

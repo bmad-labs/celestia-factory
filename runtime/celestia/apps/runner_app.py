@@ -25,6 +25,7 @@ from celestia.modules.clocks.usecases.apply_escalation_deadlines_usecase import 
     ApplyEscalationDeadlinesUseCase,
 )
 from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxesUseCase
+from celestia.modules.clocks.usecases.run_health_digest_usecase import RunHealthDigestUseCase
 from celestia.modules.control import control_module
 from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
 from celestia.modules.control.commands.handlers.pause_factory_handler import PauseFactoryHandler
@@ -503,7 +504,22 @@ def build_runner(
     rewake = RewakeInboxesUseCase(sessions.registry, records, bus)
     advance_help = AdvanceHelpClocksUseCase(records, bus, outside.clock(records))
     apply_deadlines = ApplyEscalationDeadlinesUseCase(records, bus, outside.clock(records))
-    for timer, named in clocks_module.timer_entries(rewake, advance_help, apply_deadlines).items():
+    run_health_digest = RunHealthDigestUseCase(
+        records,
+        sessions.registry,
+        health,
+        outside.git,
+        app_token,
+        github,
+        sessions.locks,
+        outside.process,
+        bus,
+        outside.clock(records),
+        home.gate,
+    )
+    for timer, named in clocks_module.timer_entries(
+        rewake, advance_help, apply_deadlines, run_health_digest
+    ).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     _close_problems_of_unregistered_entries(health, entries)
     start_config = _ConfigWithGoodLoadHook(config_repository, config_is_good)

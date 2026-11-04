@@ -1,0 +1,2 @@
+{"id": "0199a6f0-0431-7000-8000-000000000431", "time": "2026-11-04T05:34:54.283Z", "agent": "runner", "kind": "health.digest", "request_id": "runner:health:uat-4113", "ok": true, "problems": []}
+{"id":"01a1a520-e0d5-7536-aded-fd2b920536e1","time":"2026-11-04T05:55:57.742Z","agent":"runner","kind":"health.digest","request_id":"runner:health:2026-11-04T05:55:57.742547","ok":false,"problems":[{"check":"health-problem","subject":"sync:main-staging","detail":"main does not merge into staging; CF609"}]}

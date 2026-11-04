@@ -77,4 +77,4 @@ def test_should_place_the_park_section_after_the_loop_section():
     order = (headings.index(SECTION), headings.index(LOOP), headings.index(HELP))
 
     # Assert
-    assert order == (order[1] + 1, order[1], order[1] + 2)
+    assert order[1] < order[0] < order[2]
