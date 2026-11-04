@@ -361,6 +361,48 @@ def test_should_reuse_the_worktree_when_it_is_on_the_storys_branch(tmp_path):
     assert len(world.bus.commands) == 1
 
 
+def test_should_drop_the_park_mark_and_name_the_spec_when_a_parked_story_is_dispatched_again(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.worktree.mkdir(parents=True)
+    (world.worktree / ".git").write_text("gitdir: elsewhere\n")
+    world.git.branches[world.worktree] = BRANCH
+    spec = world.worktree / SPEC
+    spec.parent.mkdir(parents=True)
+    spec.write_text("---\nstatus: ready-for-dev\n---\n")
+    world.snapshots.replace(
+        "worktrees.json",
+        {
+            "updated_at": "2026-11-04T07:00:00Z",
+            "worktrees": [
+                {
+                    "path": str(world.worktree),
+                    "kind": "story",
+                    "owner": "lab-1-dev",
+                    "lab_id": LAB,
+                    "story_id": STORY,
+                    "branch": BRANCH,
+                    "head": SHA,
+                    "dirty": False,
+                    "parked": True,
+                }
+            ],
+        },
+    )
+
+    # Act
+    world.target.execute(_claim())
+
+    # Assert
+    [entry] = _worktrees(world)["worktrees"]
+    assert "parked" not in entry
+    assert (entry["path"], entry["branch"], entry["head"]) == (str(world.worktree), BRANCH, SHA)
+    assert "worktree_add" not in [call[0] for call in world.git.calls]
+    assert world.bus.commands[0].first_prompt.splitlines()[1] == (
+        f"Run `bmad-build-auto` on the story spec `{SPEC}`."
+    )
+
+
 def test_should_move_a_leftover_worktree_to_the_trash_when_it_is_on_another_branch(tmp_path):
     # Arrange
     world = _world(tmp_path)

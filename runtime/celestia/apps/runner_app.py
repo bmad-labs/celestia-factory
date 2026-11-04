@@ -48,11 +48,13 @@ from celestia.modules.delivery import delivery_module
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.dispatch_story_handler import DispatchStoryHandler
 from celestia.modules.delivery.commands.handlers.grade_readiness_handler import GradeReadinessHandler
+from celestia.modules.delivery.commands.handlers.park_story_handler import ParkStoryHandler
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.delivery_controller import DeliveryController
 from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
+from celestia.modules.delivery.usecases.park_story_usecase import ParkStoryUseCase
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.github_writes import github_writes_module
@@ -682,6 +684,7 @@ def _command_handlers(
     SyncStagingHandler
     | DispatchStoryHandler
     | GradeReadinessHandler
+    | ParkStoryHandler
     | SyncBoardHandler
     | LaunchSessionHandler
     | WakeAgentHandler
@@ -720,6 +723,7 @@ def _command_handlers(
         GradeReadinessHandler: GradeReadinessHandler(
             GradeReadinessUseCase(records, FileBlueprintRepository(), outside.git, home.gate / MERGE_WORKTREE)
         ),
+        ParkStoryHandler: ParkStoryHandler(ParkStoryUseCase(snapshots, sessions.registry, bus)),
         SyncBoardHandler: SyncBoardHandler(
             outside.git,
             app_token,

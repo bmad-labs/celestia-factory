@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.story.models.presenters.run_state_presenter import RunStatePresenter
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.shared.bus.command_bus import CommandBus
@@ -33,6 +34,7 @@ STATE_CHANGED = "run.state-changed"
 CONTROL = "control.json"
 BUDGET = "budget.json"
 CLAIM = RunState.CLAIMED
+PARKED = RunState.PARKED
 REVIEWING = RunState.REVIEWING
 VALIDATING = RunState.VALIDATING
 # The moves that clear a Story out of a Lab without starting work: they never need the plan.
@@ -96,6 +98,8 @@ class SetRunStateUseCase:
         )
         if request.to is CLAIM:
             self._dispatch(request)
+        elif request.to is PARKED and after.lab_id is not None:
+            self._park(request.story_id, after.lab_id)
         return RunStatePresenter(record.id, record.fields.get("from"), str(record.fields["to"]))
 
     def _dispatch(self, request: SetRunStateRequest) -> None:
@@ -108,6 +112,18 @@ class SetRunStateUseCase:
             self._bus.execute(DispatchStoryCommand(request.story_id, str(request.lab_id)))
         except (FactoryError, OSError, LookupError) as error:
             logger.warning("%s: the dispatch after the claim was refused: %s", request.story_id, error)
+
+    def _park(self, story_id: str, lab_id: str) -> None:
+        """Send the park after its record; a refusal is logged and never raised (D2).
+
+        The record is written first, so the park is a fact the Delivery Manager can see; answering an
+        error for a move that happened would be a lie. Nothing retries a lost park, which is the third
+        `deferred:` entry in the spec.
+        """
+        try:
+            self._bus.execute(ParkStoryCommand(story_id, lab_id))
+        except (FactoryError, OSError, LookupError) as error:
+            logger.warning("%s: the park after the record was refused: %s", story_id, error)
 
     def _check_inputs(self, request: SetRunStateRequest) -> None:
         """A claim names the Lab that holds the Story; every other move may leave it out."""

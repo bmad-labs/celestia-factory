@@ -5,6 +5,7 @@ import pytest
 
 from celestia.modules.control.usecases.fakes import FakeBus
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.publishing.usecases.fakes import FakeGit
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
@@ -266,6 +267,103 @@ def test_should_send_no_dispatch_when_a_later_move_follows_the_claim(tmp_path):
 
     # Assert
     assert [type(command) for command in world.bus.commands] == [DispatchStoryCommand]
+
+
+def test_should_send_the_park_when_the_parked_move_is_written(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "building", LAB)
+
+    # Act
+    presented = world.target.execute(
+        _request(request_id="delivery-manager:run:4-2:parked", to="parked", reason="Escalation 12")
+    )
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert (presented.to_data()["to"], record.fields["lab_loop"]) == ("parked", 0)
+    assert world.bus.commands == [ParkStoryCommand(STORY, LAB)]
+
+
+@pytest.mark.parametrize("state", ["claimed", "reviewing"])
+def test_should_send_the_park_when_an_earlier_state_moves_to_parked(tmp_path, state):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    if state != "claimed":
+        _seed_run(world, STORY, state, LAB)
+
+    # Act
+    presented = world.target.execute(
+        _request(request_id=f"delivery-manager:run:4-2:parked:{state}", to="parked")
+    )
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert presented.to_data()["to"] == "parked"
+    assert (record.fields["lab_loop"], world.bus.commands) == (0, [ParkStoryCommand(STORY, LAB)])
+
+
+def test_should_park_a_third_story_when_the_lab_already_holds_two(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    for other in ("4-6", "4-7"):
+        _seed_run(world, other, "claimed", LAB, sha=STAGING)
+        _seed_run(world, other, "parked", LAB)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+
+    # Act
+    presented = world.target.execute(
+        _request(request_id="delivery-manager:run:4-2:parked:third", to="parked")
+    )
+
+    # Assert
+    assert (presented.to_data()["to"], world.bus.commands) == ("parked", [ParkStoryCommand(STORY, LAB)])
+
+
+def test_should_send_no_park_when_the_run_names_no_lab(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "building", None)
+
+    # Act
+    presented = world.target.execute(
+        _request(request_id="delivery-manager:run:4-2:parked", to="parked", lab_id=None)
+    )
+
+    # Assert
+    assert (presented.to_data()["to"], world.bus.commands) == ("parked", [])
+
+
+def test_should_send_the_park_with_the_runs_lab_when_the_request_names_no_lab(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "building", LAB)
+
+    # Act
+    presented = world.target.execute(
+        _request(request_id="delivery-manager:run:4-2:parked:no-lab", to="parked", lab_id=None)
+    )
+
+    # Assert
+    assert (presented.to_data()["to"], world.bus.commands) == ("parked", [ParkStoryCommand(STORY, LAB)])
+
+
+def test_should_keep_the_parked_record_and_not_raise_when_the_park_is_refused(tmp_path, caplog):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "building", LAB)
+    world.bus.failures = [FactoryError(ErrorCode.UNKNOWN, "the worktrees file cannot be written")]
+
+    # Act
+    presented = world.target.execute(_request(request_id="delivery-manager:run:4-2:parked", to="parked"))
+
+    # Assert
+    assert (presented.to_data()["to"], len(_state_records(world))) == ("parked", 3)
+    assert "the worktrees file cannot be written" in caplog.text
 
 
 def test_should_refuse_cf411_and_write_nothing_when_the_plan_lacks_the_story(tmp_path):  # Arrange
