@@ -18,6 +18,14 @@ class PlanRepository(Protocol):
         """Every Story of both flows in the plan's one global build order."""
         ...
 
+    def entries(self, text: str) -> tuple[list[WorkUnit], list[Story]]:
+        """The units and Stories a plan text holds, read by the same rules as the file.
+
+        A Plan PR is compared at two refs, so the merge path hands the text of each in; a text with no
+        plan file behind it holds no unit and no Story.
+        """
+        ...
+
     def story(self, story_id: str) -> Story:
         """The Story with that Factory Story id; `CF411` when the plan has none."""
         ...

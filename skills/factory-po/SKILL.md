@@ -341,9 +341,9 @@ names `previous`, the new `grade`, the `merge_pr` and `failed_checks`.
    names a failing `factory-quality/tests` run gets a title about that failing test; a
    `holdouts-on-staging` drop gets a title about the `scenario_id` in the newest
    `celestia records tail --record staging-holdouts --n 1` answer.
-4. Open the Plan PR as below. A Plan PR merge needs the User's Decision Record today (`CF401`). Story
-   5.10 removes that gate for a plan change inside an approved work unit; until it lands, the merge
-   follows the normal Plan PR path and its User approval.
+4. Open the Plan PR as below. A fix Story inside an approved work unit merges on the Review Lead's
+   `approve` verdict: the User's Decision Record is needed only when the PR adds a work unit, and a
+   missing one answers `CF401`. Ask the Delivery Manager for the merge after that verdict lands.
 5. The next Readiness Grade carries `fix_story_id` when the grade comes back up.
 
 ### The Plan PR
@@ -378,7 +378,9 @@ you: you draft them in a Blueprint Change PR, and you cannot read them back.
 
 ### The User's approval of the plan
 
-The plan merges only after the User says yes. The loop:
+The plan merges only after the User says yes, except a change inside a work unit the User already
+approved: that one merges after the Review Lead's `approve` verdict, and this section does not apply.
+The loop for a new unit or a first split:
 
 1. The User reads the read-back and comments on the PR. The runner's watch sends you one `user-reply`
    item; `celestia inbox` shows it.
@@ -386,9 +388,11 @@ The plan merges only after the User says yes. The loop:
    unit, the User's words exactly, `where`, `pr` (the Plan PR) and `sha` (its head commit AS SHOWN ON
    THE PR) and `work_unit`. The copy lands on the PR for the User to correct.
 3. Tell the Delivery Manager the PR, the SHA and the unit. It runs `celestia request merge`.
-4. A refusal comes back as `request.refused`. `CF401` means no record covers that PR, SHA and unit:
-   record the answer again at the head the User approved. `CF402` means `staging` moved, or the head
-   moved: rebase, run your BMAD step again, and ask the User to approve the new head.
+4. A refusal comes back as `request.refused`. `CF401` means no record covers that PR, SHA and unit, or
+   the PR does not stay inside an approved unit; the message names the reason. Record the answer again
+   at the head the User approved, or open a new Plan PR for the new unit. `CF402` means `staging`
+   moved, or the head moved: rebase, run your BMAD step again, and ask the User to approve the new
+   head.
 
 A rebase changes the head SHA, and an approval covers the SHA the User read. Record the answer again at
 the new head; never reuse the old record for a new commit.

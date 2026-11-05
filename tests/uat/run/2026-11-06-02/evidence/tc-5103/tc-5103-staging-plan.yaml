@@ -1,0 +1,19 @@
+version: 1
+work_units:
+  - id: spec-billing
+    flow: quick
+    path: .ai-aftifacts/specs/spec-billing/SPEC.md
+    reason: One spec folder covers billing.
+    approved_by: 0199a6f0-0510-7000-8000-000000000001
+stories:
+  - id: billing.3
+    unit: spec-billing
+    title: Export invoices
+    kind: feature
+    depends_on: []
+    touches:
+      - src/billing/**
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/intent/intent.md
+        anchor: FR-9
+        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

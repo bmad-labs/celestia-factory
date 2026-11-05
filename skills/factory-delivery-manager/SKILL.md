@@ -269,6 +269,31 @@ refuses the sixth claim, so the Lab cannot fix the PR alone. Rescue it in this o
 Never raise the cap or reset the counter. `review_cycle` counts every send-back and every Bronze grade,
 and no move clears it.
 
+## Merge a Plan PR
+
+A Plan PR changes the plan, not product code. Two paths decide it, and the runner picks one from the
+plan the PR carries:
+
+- **Inside an approved work unit.** When the PR changes only Stories of a work unit that already holds
+  `approved_by:`, the Review Lead's `approve` verdict at the head SHA is the whole approval. Ask the
+  runner with `celestia request`, `action: merge`, the `pr`, that `sha` and the `work_unit`, and no
+  `story_id`. It posts `factory/graded`, squash-merges, and writes no `approved_by` commit. No Decision
+  Record is needed, and the User is not asked.
+- **A new work unit.** When the PR adds a work unit, or changes one the User has not approved, the User's
+  Decision Record is still required: the PO records it at the PR and head SHA, and the runner stamps
+  `approved_by:` on the unit. The PO skill owns that path.
+
+Read the answer in the inbox item:
+
+- `CF401` and the message names the reason. "adds work unit …" or "has no `approved_by:`" means the PO
+  must record the User's answer. "changes the spec of Story …" means the Plan PR touches a running
+  Story's spec: that PR is Bronze until you park that Story. Run `celestia run set` with
+  `to: parked`, a `--reason` that names the Plan PR, then ask for the merge again once the Story is
+  parked. The PR changes nothing else, so no grade and no Review Cycle is spent.
+- `CF304`: the Review Lead has not approved this SHA. Ask the Review Lead to review the head.
+- `CF402`: `staging` moved past the branch point, or the head moved. The PO rebases and asks again at the
+  new head.
+
 ## Readiness drop
 
 A `notice` inbox item whose summary says readiness dropped means the runner graded `staging` below the
@@ -281,7 +306,8 @@ Ask the PO Agent for a fix Story. Do not ask the User, and do not open an Escala
 1. Send one `SendMessage` to the PO Agent that names the drop: the `previous` grade, the new `grade`,
    the `merge_pr` and every `failed_checks` entry.
 2. Ask for one `kind: fix` Story at the front of the build order, before any planned Story. The PO
-   writes it into the plan and opens the Plan PR; the normal review path decides that PR.
+   writes it into the plan and opens the Plan PR; a fix inside the approved work unit merges when the
+   Review Lead approves it, and a new unit still needs the User's Decision Record.
 3. Keep the Labs working. A drop never parks a Story and never stops a claim.
 
 The next grade that comes back up carries `fix_story_id`, the Story whose merge restored it. Read that

@@ -30,6 +30,7 @@ class FakeGitHub:
     existing_issue: Issue | None = None
     existing_review: Review | None = None
     checks: tuple = ()
+    head_sha: str = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
     pull: int | None = 42
     merged_at: str | None = "2026-11-02T08:45:00Z"
     comment_bodies: tuple = ()
@@ -86,7 +87,7 @@ class FakeGitHub:
         return PullRequestState(
             number,
             f"https://github.com/acme/shop/pull/{number}",
-            "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+            self.head_sha,
             "story/5-9",
             "staging",
             "closed",
