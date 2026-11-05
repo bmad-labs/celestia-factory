@@ -2,6 +2,7 @@ from typing import Any
 
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases.execute_request_usecase import BOARD_STATUS, ExecuteRequestUseCase
+from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
@@ -20,11 +21,13 @@ class DeliveryController:
         reconcile_runs: ReconcileRunsUseCase,
         read_build_result: ReadBuildResultUseCase,
         refresh_worktrees: RefreshWorktreesUseCase,
+        grade_readiness: GradeReadinessUseCase,
     ) -> None:
         self._execute_request = execute_request
         self._reconcile_runs = reconcile_runs
         self._read_build_result = read_build_result
         self._refresh_worktrees = refresh_worktrees
+        self._grade_readiness = grade_readiness
 
     def agent_request(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._execute_request.execute(ExecuteRequestRequest.from_params(params, caller))
@@ -55,3 +58,7 @@ class DeliveryController:
     def loop(self) -> None:
         """Re-dispatch a `claimed` or `building` Story whose Dev Agent session is gone."""
         self._reconcile_runs.execute()
+
+    def readiness(self) -> None:
+        """Grade the fetched `origin/staging` tip after a merge (FR-32)."""
+        self._grade_readiness.execute_loop()

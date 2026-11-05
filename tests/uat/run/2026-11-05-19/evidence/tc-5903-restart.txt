@@ -1,0 +1,5 @@
+runner_pid=3235
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=95584f7a2deb3a0a9eebb922d6722a72ff847601

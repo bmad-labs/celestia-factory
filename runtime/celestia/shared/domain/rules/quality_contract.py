@@ -20,6 +20,9 @@ GATE_CHECK = "factory-quality"
 TESTS_CHECK = f"{CHECK_PREFIX}tests"
 CONTRACT_CHECK = f"{CHECK_PREFIX}contract"
 WEAKENED_CHECK = "quality-weakened"
+# The check-run names the CI transport runs with `GITHUB_TOKEN`, which GitHub attributes to
+# `github-actions`, not to the Factory App. A run whose name starts with one of these roots is still ours.
+CHECK_NAME_ROOTS = (GATE_CHECK, WEAKENED_CHECK)
 
 LOOSENED_QUALITY = "loosened-quality"
 WEAKENED_TEST = "weakened-test"

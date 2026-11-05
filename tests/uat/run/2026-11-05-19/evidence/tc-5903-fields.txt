@@ -1,0 +1,7 @@
+records 2
+trigger merge grade silver
+trigger merge grade gold
+previous silver
+merge_pr 63
+fix_story_id None
+failed none

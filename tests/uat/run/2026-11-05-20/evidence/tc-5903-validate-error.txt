@@ -1,0 +1,115 @@
+31:2026-11-05 15:10:13,474 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: delivery-manager: drop 2222222 is not in bf4d7a3 history; its notice is not retried
+52:    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+53:celestia.utils.factory_error.FactoryError: grade.readiness fix_story_id: '5-9-fix' does not match '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$'
+90:2026-11-05 15:11:13,736 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: delivery-manager: drop 2222222 is not in bf4d7a3 history; its notice is not retried
+111:    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+112:celestia.utils.factory_error.FactoryError: grade.readiness fix_story_id: '5-9-fix' does not match '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$'
+149:2026-11-05 15:12:14,000 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: delivery-manager: drop 2222222 is not in bf4d7a3 history; its notice is not retried
+170:    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+171:celestia.utils.factory_error.FactoryError: grade.readiness fix_story_id: '5-9-fix' does not match '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$'
+192:2026-11-05 15:13:14,265 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: delivery-manager: drop 2222222 is not in bf4d7a3 history; its notice is not retried
+2026-11-05 15:10:13,522 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+2026-11-05 15:11:13,776 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+2026-11-05 15:12:14,037 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+2026-11-05 15:13:14,305 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+2026-11-05 15:14:14,571 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")

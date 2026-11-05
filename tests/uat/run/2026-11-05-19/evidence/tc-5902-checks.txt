@@ -1,0 +1,12 @@
+CHECK deployed=1
+CHECK socket=1
+CHECK grade_silver=1
+CHECK previous_gold=1
+CHECK merge_pr_62=1
+CHECK failed_holdout=1
+CHECK notice_one=1
+CHECK to_dm=1
+CHECK summary_drop=1
+CHECK summary_ask=1
+CHECK ref_points=1
+CHECK total_inbox=       1

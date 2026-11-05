@@ -61,6 +61,7 @@ def main() -> int:
         ("merges", []),
         ("check_runs", []),
         ("checks", {}),
+        ("commit_pulls", {}),
     ):
         state.setdefault(key, value)
     with open(LOG, "a", encoding="utf-8") as handle:
@@ -261,6 +262,10 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         return url
     if command == "api" and rest[0] == f"repos/{REPO}/commits/main":
         return json.dumps({"sha": state.get("main_sha", "0" * 40)})
+    if command == "api" and "/commits/" in rest[0] and rest[0].endswith("/pulls"):
+        # The readiness grade asks which PR a merged commit came from; a seed files it under the SHA.
+        sha = rest[0].split("/")[-2]
+        return json.dumps(state["commit_pulls"].get(sha, []))
     if command == "api" and rest[0].endswith("/check-runs") and "--method" in rest:
         state["check_runs"].append(json.loads(body) if body.strip() else {})
         return json.dumps({"id": len(state["check_runs"])})

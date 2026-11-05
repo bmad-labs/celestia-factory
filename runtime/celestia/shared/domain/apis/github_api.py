@@ -95,6 +95,10 @@ class GitHubApi(Protocol):
         """`gh api repos/<r>/commits/<sha>/check-runs --paginate`: the CI checks of one SHA."""
         ...
 
+    def pull_for_commit(self, sha: str) -> int | None:
+        """`gh api repos/<r>/commits/<sha>/pulls`: the PR the commit came from; None when it names none."""
+        ...
+
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
         """The Factory's own review of `sha` whose body is `body`, so a retried verdict posts no second.
 

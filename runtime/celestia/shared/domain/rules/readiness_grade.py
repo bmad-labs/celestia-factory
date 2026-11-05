@@ -20,6 +20,9 @@ TIERS = (
     ("silver", (*BRONZE_CHECKS, *SILVER_CHECKS)),
     ("bronze", BRONZE_CHECKS),
 )
+# Bronze is lowest. The readiness loop asks whether one grade is below or above the last one, so the
+# order is one fact, not a comparison of names repeated at each call.
+TIER_RANK = {"bronze": 0, "silver": 1, "gold": 2}
 
 
 @dataclass(frozen=True)
@@ -35,3 +38,13 @@ def readiness_grade(answers: Mapping[str, bool]) -> ReadinessGrade:
     failed = tuple(check for check in CHECKS if not answers.get(check, False))
     grade = next((name for name, checks in TIERS if not any(check in failed for check in checks)), "bronze")
     return ReadinessGrade(grade, failed)
+
+
+def tier_rank(grade: str) -> int:
+    """Where a grade sits: bronze 0, silver 1, gold 2. An unknown name ranks as bronze."""
+    return TIER_RANK.get(grade, TIER_RANK["bronze"])
+
+
+def dropped(previous: str | None, grade: str) -> bool:
+    """True when this grade is below the last one; a first grade dropped from nothing."""
+    return previous is not None and tier_rank(grade) < tier_rank(previous)

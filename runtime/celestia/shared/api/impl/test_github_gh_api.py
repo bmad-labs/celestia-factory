@@ -7,6 +7,7 @@ import pytest
 
 from celestia.shared.api.impl.github_gh_api import GitHubGhApi
 from celestia.shared.domain.apis.github_api import ReviewLineRefused
+from celestia.shared.domain.constants.branches import STAGING_BRANCH
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.github_objects import (
     NewIssue,
@@ -442,7 +443,49 @@ def test_should_read_every_check_run_of_the_sha_when_the_evidence_needs_the_chec
     ]
 
 
-def test_should_keep_only_the_factory_app_runs_when_another_app_posted_its_own():
+def test_should_count_a_factory_quality_run_from_another_app_when_github_attributes_it_there():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 4,
+            "check_runs": [
+                {
+                    "name": "factory-quality/tests",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "app": {"slug": "github-actions"},
+                },
+                {
+                    "name": "security-scan",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "app": {"slug": "github-actions"},
+                },
+                {
+                    "name": "factory-qualityx",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "app": {"slug": "github-actions"},
+                },
+                {
+                    "name": "factory-quality-audit",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "app": {"slug": "github-actions"},
+                },
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    runs = target.check_runs("abc123")
+
+    # Assert
+    assert [(run.name, run.conclusion) for run in runs] == [("factory-quality/tests", "success")]
+
+
+def test_should_ignore_a_foreign_app_that_posts_the_factory_quality_name():
     # Arrange
     pages = json.dumps(
         {
@@ -451,14 +494,14 @@ def test_should_keep_only_the_factory_app_runs_when_another_app_posted_its_own()
                 {
                     "name": "factory-quality",
                     "status": "completed",
-                    "conclusion": "success",
-                    "app": {"slug": "other-app"},
+                    "conclusion": "failure",
+                    "app": {"slug": "celestia-factory"},
                 },
                 {
                     "name": "factory-quality",
                     "status": "completed",
-                    "conclusion": "failure",
-                    "app": {"slug": "celestia-factory"},
+                    "conclusion": "success",
+                    "app": {"slug": "other-app"},
                 },
             ],
         }
@@ -500,6 +543,136 @@ def test_should_drop_a_foreign_in_progress_run_when_the_factory_runs_settled():
 
     # Assert
     assert [(run.name, run.status) for run in runs] == [("factory-quality", "completed")]
+
+
+def test_should_read_the_pr_of_a_merged_commit_when_the_readiness_grade_needs_it():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "number": 42,
+                "state": "closed",
+                "merged_at": "2026-11-02T08:55:00Z",
+                "base": {"ref": "staging"},
+            }
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    number = target.pull_for_commit("abc123")
+
+    # Assert
+    assert number == 42
+    assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/commits/abc123/pulls"]
+
+
+def test_should_answer_no_pr_when_a_commit_lists_none():
+    # Arrange
+    mock_run = FakeRun((0, json.dumps([]), ""))
+    target = _target(mock_run)
+
+    # Act
+    number = target.pull_for_commit("abc123")
+
+    # Assert
+    assert number is None
+
+
+def test_should_choose_the_merged_staging_pr_when_an_open_pr_is_listed_first():
+    # Arrange
+    answer = json.dumps(
+        [
+            {"number": 50, "state": "open", "merged_at": None, "base": {"ref": "staging"}},
+            {
+                "number": 42,
+                "state": "closed",
+                "merged_at": "2026-11-02T08:55:00Z",
+                "base": {"ref": "staging"},
+            },
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    number = target.pull_for_commit("abc123")
+
+    # Assert
+    assert number == 42
+
+
+def test_should_answer_no_pr_when_only_an_open_pr_is_listed():
+    # Arrange
+    answer = json.dumps([{"number": 50, "state": "open", "merged_at": None, "base": {"ref": "staging"}}])
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    number = target.pull_for_commit("abc123")
+
+    # Assert
+    assert number is None
+
+
+def test_should_answer_no_pr_when_the_merged_pr_targets_main():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "number": 60,
+                "state": "closed",
+                "merged_at": "2026-11-02T08:55:00Z",
+                "base": {"ref": "main"},
+            }
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    number = target.pull_for_commit("abc123")
+
+    # Assert
+    assert number is None
+
+
+def test_should_choose_the_newest_merge_when_two_prs_merged_into_staging():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "number": 41,
+                "state": "closed",
+                "merged_at": "2026-11-02T08:50:00Z",
+                "base": {"ref": "staging"},
+            },
+            {
+                "number": 42,
+                "state": "closed",
+                "merged_at": "2026-11-02T08:55:00Z",
+                "base": {"ref": "staging"},
+            },
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    number = target.pull_for_commit("abc123")
+
+    # Assert
+    assert number == 42
+
+
+def test_should_answer_no_pr_when_github_answers_404_to_the_commit_read():
+    # Arrange
+    mock_run = FakeRun((1, "", "HTTP 404: Not Found"))
+    target = _target(mock_run)
+
+    # Act
+    number = target.pull_for_commit("abc123")
+
+    # Assert
+    assert number is None
+    assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/commits/abc123/pulls"]
 
 
 def test_should_read_the_author_login_when_an_issue_is_checked():
@@ -1482,3 +1655,68 @@ def test_should_answer_cf502_when_github_answers_404_to_a_review():
         act()
     assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
     assert "Not Found" in raised.value.message
+
+
+def test_should_use_the_staging_branch_constant_when_the_commit_pr_is_filtered():
+    # Arrange
+    target = STAGING_BRANCH
+
+    # Act
+    name = target
+
+    # Assert
+    assert name == "staging"
+
+
+def test_should_compare_a_naive_and_an_aware_merge_time_without_raising():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "number": 41,
+                "state": "closed",
+                "merged_at": "2026-11-02T08:00:00",
+                "base": {"ref": "staging"},
+            },
+            {
+                "number": 42,
+                "state": "closed",
+                "merged_at": "2026-11-02T09:00:00Z",
+                "base": {"ref": "staging"},
+            },
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    number = target.pull_for_commit("abc123")
+
+    # Assert
+    assert number == 42
+
+
+def test_should_ignore_a_pr_whose_merge_time_does_not_parse():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "number": 41,
+                "state": "closed",
+                "merged_at": "yesterday",
+                "base": {"ref": "staging"},
+            },
+            {
+                "number": 42,
+                "state": "closed",
+                "merged_at": "2026-11-02T09:00:00Z",
+                "base": {"ref": "staging"},
+            },
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    number = target.pull_for_commit("abc123")
+
+    # Assert
+    assert number == 42

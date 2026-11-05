@@ -99,6 +99,28 @@ Every path below is relative to your worktree root, which is the directory your 
 A run that recorded `fail` cleans up the same way as a run that passed. Leave no app process, no
 container and no trace behind.
 
+## Validate staging
+
+After every merge to `staging`, the Delivery Manager asks an idle App Validator to check the new tip.
+This is not a Story run: every Holdout Scenario runs, and the results feed the Readiness Grade (FR-32).
+
+1. Read the ask. It names the `staging` SHA the merge produced. Take that SHA and nothing else; never run
+   against your own worktree or a SHA you did not receive.
+2. Fetch the SHA from your worktree root: `git fetch origin` and then check `git rev-parse origin/staging`
+   equals the named SHA. When the two differ, the tip moved again; tell the Delivery Manager and stop.
+3. Make a clean checkout of the SHA: `git worktree add --detach .staging <sha>`.
+4. Read `app_start_command` from `.staging/.factory-runtime/config/factory.toml` and run the app from
+   `.staging` as in `## Validate a Story`, steps 4 to 7, using your Lab's ports and secrets.
+5. Run every Holdout Scenario in the Blueprint `holdouts/` folder against that app.
+6. Record each result with `celestia holdout result`: `target: staging`, its `scenario_id`, the named
+   `sha`, and `result` `pass` or `fail`. A `staging` run names no `story_id`. The runner writes
+   `grades/staging-holdouts.jsonl`, which the readiness grade reads.
+7. Clean up whatever happened: stop the app, run `docker compose -p "$FACTORY_LAB_PROJECT" down`,
+   `git worktree remove --force .staging`, `rm -rf .runs/<sha12>`, and `git worktree prune`.
+
+Report no Scenario text, only the ids and results. A `staging` run that recorded `fail` cleans up the
+same way as one that passed.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run
