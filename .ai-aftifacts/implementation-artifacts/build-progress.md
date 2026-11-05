@@ -10,8 +10,9 @@ file says where a new session picks up and how the work is run.
   `epic-4-retro-2026-11-04.md`, actions `RETRO-4-01`, `-02` applied, `-03`, `-04`, `-05` open.
 - Epic 5: 5.1 Quality Contract in CI, 5.2 Review Lead reviews each PR, 5.3 one verdict and one
   comment per finding, 5.4 the DM settles review comments, 5.5 rescue after five Review Cycles,
-  5.6 PR grade before any merge, 5.7 Gold PRs merge to `staging` and 5.8 Silver PRs wait for the
-  User are done and merged. 5.9 and 5.10 remain; the build stopped after 5.8 on the User's word.
+  5.6 PR grade before any merge, 5.7 Gold PRs merge to `staging`, 5.8 Silver PRs wait for the
+  User and 5.9 Readiness Grade after every merge are done and merged. 5.10 remains to close the
+  Epic.
 
 ## How a Story is built here
 
@@ -22,9 +23,11 @@ holding the gate counts and the UAT table.
 
 ## Next Story
 
-Epic 5 Story 5.9, "Readiness Grade after every merge". Nothing of it exists yet: read the Story AC,
-the Epic 5 design pages and the `deferred-work.md` entries that name Story 5.9. Story 5.8 left the
-merge path's Silver branch and the `silver-pr` Decision Record in place; 5.9 grades a finished merge.
+Epic 5 Story 5.10, "Plan changes inside an Epic merge after review". The Plan branch of
+`ExecuteRequestUseCase._merge_plan` still requires a Decision Record at the head SHA (`CF401`) for
+every Plan PR. 5.10 makes that conditional on the Plan PR adding a work unit, and grades a claimed
+Story's spec change Bronze until the DM parks it. After 5.10 the Epic closes: retrospective, then
+the correct-course proposal that carries the design rows 5.9 deferred.
 
 ## Gates
 

@@ -32,8 +32,8 @@
 | `default_safe` | boolean | Yes | Only a safe default is used after the deadline |
 | `deadline` | string (date) | Yes | 24 h after opening unless stated |
 | `story_id` | string (storyId) | No | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
-| `pr` | integer (prNumber) | No | Silver review: the PR |
-| `sha` | string (sha) | No | Silver review: the graded SHA |
+| `pr` | integer (prNumber) | No | The PR the Escalation is about: the Silver PR, or the Story PR for a rescue |
+| `sha` | string (sha) | No | The graded SHA the Escalation is about: the Silver SHA, or the Story PR head for a rescue |
 | `help_id` | string (uuid7) | No | The Help Request it came from |
 | `escalation_kind` | string | Yes | Why the User is asked. Values: `decision`, `rescue`, `silver-review` |
 

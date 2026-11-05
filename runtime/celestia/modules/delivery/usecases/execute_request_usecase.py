@@ -403,6 +403,7 @@ class ExecuteRequestUseCase:
             "story_id": story_id,
             "pr": pr,
             "sha": sha,
+            "base_sha": base,
             "grade": grade.grade,
             "failed_checks": list(grade.failed_checks),
             "risk_flags": [{"flag": flag.flag, "path": flag.path} for flag in grade.risk_flags],

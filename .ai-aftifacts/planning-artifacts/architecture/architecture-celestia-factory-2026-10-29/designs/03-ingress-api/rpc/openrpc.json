@@ -1767,6 +1767,17 @@
                 },
                 "to": {
                   "$ref": "#/components/schemas/RunState"
+                },
+                "packet": {
+                  "oneOf": [
+                    {
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The review packet the runner built when `to` is `reviewing`: Blueprint refs, the Story, the diff, CI results and holdout results; never holdout text (AD-21). Absent on every other move"
                 }
               },
               "required": [
@@ -1812,10 +1823,19 @@
         },
         {
           "name": "scenario_id",
-          "required": true,
+          "required": false,
           "schema": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        {
+          "name": "criterion",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Story acceptance criterion this record proves; exactly one of `scenario_id` and `criterion` is present"
           }
         },
         {
@@ -1879,7 +1899,7 @@
     },
     {
       "name": "agent.review.verdict",
-      "summary": "Review Lead only: approve or send back one PR SHA. Posts one GitHub review, one inline comment per finding, and records the verdict.",
+      "summary": "Review Lead only: approve or send back one PR SHA, a Story PR or a `plan/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -1892,9 +1912,10 @@
         },
         {
           "name": "story_id",
-          "required": true,
+          "required": false,
           "schema": {
-            "$ref": "#/components/schemas/storyId"
+            "$ref": "#/components/schemas/storyId",
+            "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` PR, which is keyed by `pr` and `sha`"
           }
         },
         {

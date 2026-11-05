@@ -2370,6 +2370,17 @@
         },
         "to": {
           "$ref": "common:RunState"
+        },
+        "packet": {
+          "oneOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The review packet the runner built when `to` is `reviewing`: Blueprint refs, the Story, the diff, CI results and holdout results; never holdout text (AD-21). Absent on every other move"
         }
       },
       "required": [
@@ -2503,6 +2514,11 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "criterion": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The Story acceptance criterion this record proves; exactly one of `scenario_id` and `criterion` is present"
+        },
         "sha": {
           "$ref": "common:sha"
         },
@@ -2516,7 +2532,6 @@
       "required": [
         "request_id",
         "target",
-        "scenario_id",
         "sha",
         "result"
       ],
@@ -2535,6 +2550,18 @@
               "story_id"
             ]
           }
+        }
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "scenario_id"
+          ]
+        },
+        {
+          "required": [
+            "criterion"
+          ]
         }
       ]
     },
@@ -2610,7 +2637,7 @@
       "review-lead"
     ],
     "requirements": "FR-9, FR-10, AD-21, D5",
-    "description": "Review Lead only: approve or send back one PR SHA. Posts one GitHub review, one inline comment per finding, and records the verdict.",
+    "description": "Review Lead only: approve or send back one PR SHA, a Story PR or a `plan/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict.",
     "input": {
       "type": "object",
       "properties": {
@@ -2619,7 +2646,8 @@
           "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
         },
         "story_id": {
-          "$ref": "common:storyId"
+          "$ref": "common:storyId",
+          "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` PR, which is keyed by `pr` and `sha`"
         },
         "pr": {
           "$ref": "common:prNumber"
@@ -2676,7 +2704,6 @@
       },
       "required": [
         "request_id",
-        "story_id",
         "pr",
         "sha",
         "verdict",
@@ -2721,6 +2748,10 @@
       [
         "CF304",
         "CI or the App Validator has not passed at this SHA"
+      ],
+      [
+        "CF414",
+        "This SHA is not the PR head; review the head, or ask the DM to re-grade"
       ],
       [
         "CF501",
@@ -2784,6 +2815,26 @@
           "status": "refused",
           "code": "CF304",
           "message": "CI and the App Validator have not passed at this SHA"
+        }
+      },
+      {
+        "title": "Plan PR",
+        "request": {
+          "request_id": "review-lead:verdict:58:7b2c",
+          "pr": 58,
+          "sha": "7b2c3d4e5f6a708192a3b4c5d6e7f8091a2b3c4d",
+          "verdict": "approve",
+          "summary": "Approve.",
+          "findings": []
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "verdict_path": "reviews/58/7b2c3d4e5f6a708192a3b4c5d6e7f8091a2b3c4d.json",
+            "review_url": "https://github.com/tannt/shop/pull/58#pullrequestreview-1004"
+          }
         }
       }
     ],

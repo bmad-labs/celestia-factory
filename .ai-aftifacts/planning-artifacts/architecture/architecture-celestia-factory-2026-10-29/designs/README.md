@@ -105,11 +105,12 @@ whole by its one owner, old version kept in `archive/` (AD-5).
 | `decision.recorded` | `decisions.jsonl` | log | Agent that heard the User, `celestia decision record` | The User approved or answered in words (FR-18, AD-14) |
 | `run.state-changed` | `runs/<story-id>/state.jsonl` | log | owner of the target state (AD-11) | A Story's run state changes (Status transitions) |
 | `run.build-result` | `runs/<story-id>/state.jsonl` | log | runner | The runner read a Lab run result from the spec, `git status` and `HEAD` (AD-6) |
-| `holdout.result` | `runs/<story-id>/holdouts.jsonl`; `grades/staging-holdouts.jsonl` for `staging` runs (AD-20) | log | App Validator, `celestia holdout result` | One scenario ran on one SHA: `{scenario_id, sha, result}`, result `pass` or `fail` (AD-10) |
+| `holdout.result` | `runs/<story-id>/holdouts.jsonl`; `grades/staging-holdouts.jsonl` for `staging` runs (AD-20) | log | App Validator, `celestia holdout result` | One scenario ran, or one acceptance criterion was proven, on one SHA: `{scenario_id or criterion, sha, result}`, result `pass` or `fail` (AD-10) |
 | `cost.reading`, `cost.summary` | `runs/<story-id>/cost.jsonl` | log | runner | A run state changed (reading) / the Story merged (summary) (AD-13) |
 | `grade.pr` | `runs/<story-id>/grades.jsonl` | log | runner | A PR SHA got its PR Grade (FR-33) |
 | `grade.readiness` | `grades/readiness.jsonl` | log | runner | `staging` was graded after a merge (FR-32) |
 | `review.verdict` | `reviews/<pr>/<sha>.json` | snap, written once | Review Lead, `celestia review verdict` | The reviewer finished one PR SHA (AD-21) |
+| `review.thread` | `runs/<story-id>/threads.jsonl` | log | DM, `celestia review thread` | One review thread's state: `{story_id, pr, comment_id, sha, agreed}`, agreed `true` when the DM and the Review Lead settled it |
 | `request.submitted`, `request.done`, `request.refused` | `requests.jsonl` | log | runner | The DM asked the runner for a privileged action, and its outcome (AD-16) |
 | `lab.created`, `lab.destroyed` | `labs.jsonl` | log | runner, on the DM's `lab-create` / `lab-destroy` request | A Lab slot opens with its generated names, or closes (FR-37) |
 | `wiki.proposed`, `wiki.proposal-closed` | `wiki-proposals/index.jsonl` (+ `wiki-proposals/<id>.md`) | log | any Agent / Librarian | A Wiki Proposal is filed / the Librarian merged or declined it (FR-22) |
@@ -160,7 +161,7 @@ in each row writes the target state (AD-11). Every row writes one `run.state-cha
 
 | From | To | Trigger | Writer |
 | --- | --- | --- | --- |
-| — | `claimed` | DM picks the next ready Story, after `can_claim` answers yes in this order: the Story is in `factory-plan.yaml` (`CF411`); its work unit has `approved_by`, every `depends_on` Story is `done`, no running Story has overlapping `touches`, and no other Lab holds it (each `CF413`); the Factory is not paused (`CF410`); budget and plan limits are under 90 % (`CF408`, `CF409`) | DM |
+| — | `claimed` | DM picks the next ready Story, after `can_claim` answers yes in this order: the Story is in `factory-plan.yaml` (`CF411`); its work unit has `approved_by`, every `depends_on` Story is `done`, no running Story has overlapping `touches`, and no other Lab holds it (each `CF413`); the Story has spent fewer than 3 Lab loops, its Review Cycle count is under 5 or a `rescue` Escalation the User answered covers it, and the Lab holds fewer than 2 other parked Stories (each `CF413`); the Factory is not paused (`CF410`); budget and plan limits are under 90 % (`CF408`, `CF409`) | DM |
 | `claimed` | `building` | The new Dev Agent session boots on the Story | Dev Agent |
 | `building` | `validating` | The runner's `run.build-result` says `in-review`; the App Validator starts on that SHA | App Validator |
 | `building` | `parked` | `run.build-result` says `blocked` and the gap needs the User, or the Story is paused | DM |
@@ -176,6 +177,7 @@ in each row writes the target state (AD-11). Every row writes one `run.state-cha
 | `parked` | `merging` | Silver PR with a Decision Record at the graded SHA; the DM's `merge` request runs | runner |
 | `merging` | `merged` | Squash merge to `staging` succeeded | runner |
 | `merging` | `claimed` | Merge refused `stale-base`; the Lab rebases (no Review Cycle) | DM |
+| `merging` | `claimed` | Merge refused for any other reason (`CF401`); the runner writes the move as the refused request's last step, so the Story never sits at `merging` | runner |
 | `claimed`, `building`, `validating`, `reviewing` | `parked` | An Escalation on this Story is open | DM |
 
 5 Review Cycles without approval → rescue Escalation (FR-11). Diagram: [`06-data-modeling/run-states.puml`](06-data-modeling/run-states.puml).
@@ -218,7 +220,7 @@ Upstream decisions live in the spine (AD-n). This register holds only the decisi
 | D9 | Hooks never write `.factory/`. They report to the runner socket; the runner writes `channel.message` (`dm-*`), `guard.alert` and `run.build-result` | agent default | `05-claude-code-integration/` |
 | D10 | Each Agent has an inbox log. Doorbells carry no work; `celestia inbox` returns the unacked `inbox.item` records | agent default | `02-factory-records/` |
 | D11 | `sessions.jsonl` holds two kinds, `session.started` (also on resume, with `resumed: true`) and `session.ended`; the one-line-per-session view is derived. Spine AD-1 wording is corrected at close | User, 2026-10-30 | `02-factory-records/`, spine AD-1 |
-| D12 | Agents read GitHub with `gh` in `Bash`, `GH_TOKEN` from `~/.celestia/<repo>/secrets/app-token` (MVP: readable, accepted risk). A `PreToolUse` tripwire denies `gh` write subcommands; writes go through `celestia` commands | User, 2026-10-30 | `04-egress-api/`, `05-claude-code-integration/` |
+| D12 | Agents do not call GitHub themselves. The runner reads GitHub with `gh` and the installation token in `GH_TOKEN`, and delivers what an Agent needs as an `inbox.item`; `secrets/` stays denied to every Role but the App Validator. A `PreToolUse` tripwire still denies `gh` write subcommands; writes go through `celestia` commands | User, 2026-10-30, amended 2026-11-05 | `04-egress-api/`, `05-claude-code-integration/` |
 | D13 | When the runner socket is down, deny hooks still decide locally and fail closed; report-only hooks append to `~/.celestia/<repo>/spool/hooks.jsonl`, which the runner drains on start | User, 2026-10-30 | `05-claude-code-integration/` |
 | D14 | The DM generates Lab names and passes them in `celestia request lab-create`; the runner writes `lab.created` with them. The DM stays the only author of names (AD-11) | User, 2026-10-30 | `03-ingress-api/` |
 | D15 | `celestia board status` is executed by the runner, like every board write, so the board has one writer with the App token or the PAT (AD-14, R68) | agent default | `01-project-structure/modules.md` |
@@ -235,6 +237,7 @@ Upstream decisions live in the spine (AD-n). This register holds only the decisi
 | D26 | `celestia start` opens the Factory view itself: after the tmux session is up, it tells iTerm2 (AppleScript) to open a window running `tmux -L celestia -CC attach -d -t factory`, so each Agent window is a tab. `celestia open` (skill: `factory open`) reopens it. Setting `open_iterm_on_start`, default true. Without iTerm2 the CLI prints the attach command | User, 2026-10-30 | spine AD-1; `03-ingress-api/user-control.md`; `04-egress-api/macos-host.md` |
 | D27 | Smarter idle compaction: the runner's idle trigger needs at least `active_compact_idle_min_tokens` tokens (Profile key, default 100K, was a fixed 200K) and new activity since the session's last compaction. Activity = the meter's `cost.total_cost_usd` above `quiet_baseline_cost_usd`, saved when the session first goes idle after its restore. The `active_compact_at` trigger is unchanged | User, 2026-10-30 | spine AD-1; `05-claude-code-integration/compaction.md`; `06-data-modeling/profile.schema.json` |
 | D28 | Stack presets: the installer asks for the product's stack (`node`, `python`, `go`, `other`). The preset sets the stack settings: `app_start_command` and the `quality.toml` check commands. `other` leaves them `""` (not set). A not-set stack setting never refuses the start: the PO Agent plans a `kind: setup` Story that reads the repo and sets them, and its PR targets `main`, so the User merges it. Until then CI reports a not-set check as failed "not set". User and account settings keep no preset and still refuse the start with `CF604`. A re-install replaces Factory-owned folders and never touches `config/` | User, 2026-10-31 | `01-project-structure/configuration.md`; `06-data-modeling/quality.schema.json`, `factory-config.schema.json`; epics Stories 1.2, 1.3, 1.7, 3.4, 5.1 |
+| D29 | The Quality Contract's check-run names are the interface between CI and the PR Grade: `factory-quality` is the gate, `factory-quality/<check>` one per check, `factory-quality/contract` the contract check, `factory-quality/tests` the tests, and `quality-weakened` the carrier that holds every weakening finding. Every Factory check run carries `external_id: factory-quality:<sha>`, which is how the runner tells its own run from another workflow's run of the same name | agent default | `04-egress-api/github.md`; `workflows/factory-quality.yml`; `01-project-structure/configuration.md` |
 
 ## Open items
 

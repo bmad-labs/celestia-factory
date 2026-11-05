@@ -8,6 +8,7 @@
     "story_id",
     "pr",
     "sha",
+    "base_sha",
     "grade",
     "failed_checks",
     "risk_flags"
@@ -21,6 +22,10 @@
     },
     "sha": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "base_sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
+      "description": "The `staging` commit the diff was graded against (the merge base)"
     },
     "grade": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/Grade"

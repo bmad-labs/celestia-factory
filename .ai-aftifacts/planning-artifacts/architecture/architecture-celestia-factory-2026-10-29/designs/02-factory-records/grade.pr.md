@@ -26,6 +26,7 @@
 | `story_id` |  | string (storyId) | Yes | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
 | `pr` |  | integer (prNumber) | Yes | GitHub pull request number |
 | `sha` |  | string (sha) | Yes | Full git commit SHA |
+| `base_sha` |  | string (sha) | Yes | The `staging` commit the diff was graded against (the merge base) |
 | `grade` |  | string | Yes | PR Grade or Readiness Grade. Values: `gold`, `silver`, `bronze` |
 | `failed_checks` |  | array of string | Yes | Bronze: the checks that failed |
 | `risk_flags` |  | array of object | Yes | Silver: the raised flags |
@@ -54,6 +55,7 @@
   "story_id": "2-1",
   "pr": 43,
   "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+  "base_sha": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
   "grade": "silver",
   "failed_checks": [],
   "risk_flags": [

@@ -23,7 +23,7 @@
 | `kind` |  | string | Yes | Record kind; the code in the canon Record catalog |
 | `request_id` |  | string (requestId) | Yes | Idempotency key. A second write with the same key and the same fields returns the first record |
 | **P_VERDICT** |  |  |  | Review Lead verdict for one PR SHA (AD-21). Snapshot file, written once |
-| `story_id` |  | string (storyId) | Yes | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
+| `story_id` |  | string (storyId) | No | Absent for a `plan/*` PR, which is keyed by `pr` and `sha` (AD-21) |
 | `pr` |  | integer (prNumber) | Yes | GitHub pull request number |
 | `sha` |  | string (sha) | Yes | Full git commit SHA |
 | `verdict` |  | string | Yes | Review Lead verdict. Values: `approve`, `send-back` |
@@ -44,6 +44,7 @@
 | Reader gets an unknown `kind` or field | Ignore it | — |
 | Writer repeats a `request_id` with the same fields | Return the first record; write nothing | — |
 | Writer repeats a `request_id` with different fields | Refuse | `CF104` |
+| A different `request_id` writes a PR SHA that already has a verdict | Refuse; answering the first verdict would tell the Review Lead its new verdict was posted | `CF104` |
 | CI or the App Validator has not passed at this SHA | Refuse | `CF304` |
 
 ## Examples

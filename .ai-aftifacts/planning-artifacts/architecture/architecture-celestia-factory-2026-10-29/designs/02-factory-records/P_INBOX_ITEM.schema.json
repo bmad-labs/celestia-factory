@@ -30,6 +30,7 @@
         "interview",
         "user-reply",
         "user-review",
+        "review-reply",
         "user-issue"
       ],
       "description": "What waits"

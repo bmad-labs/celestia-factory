@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_REVIEW_THREAD.schema.json",
+  "title": "P_REVIEW_THREAD",
+  "description": "One review thread's state; `agreed` true when the DM and the Review Lead settled it (D13)",
+  "type": "object",
+  "required": [
+    "story_id",
+    "pr",
+    "comment_id",
+    "sha",
+    "agreed"
+  ],
+  "properties": {
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"
+    },
+    "comment_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "GitHub review-comment id that opened the thread"
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "agreed": {
+      "type": "boolean"
+    }
+  }
+}

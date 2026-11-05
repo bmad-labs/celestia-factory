@@ -5,7 +5,6 @@
   "description": "Review Lead verdict for one PR SHA (AD-21). Snapshot file, written once",
   "type": "object",
   "required": [
-    "story_id",
     "pr",
     "sha",
     "verdict",
@@ -14,7 +13,8 @@
   ],
   "properties": {
     "story_id": {
-      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
+      "description": "Absent for a `plan/*` PR, which is keyed by `pr` and `sha` (AD-21)"
     },
     "pr": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"

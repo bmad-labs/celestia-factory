@@ -61,7 +61,7 @@ Requirement ids keep the PRD numbering (`FR-1` … `FR-38`, `NFR-1` … `NFR-6`)
 - FR-10: The Delivery Manager can ask the Review Lead why, contest a comment as out of scope, or send a fix plan to the Lab. Each exchange stays in that comment's thread. No PR Grade until every thread is agreed. After 10 exchanges, or earlier when talk will not help, the DM raises an Escalation with both views and the code quoted.
 - FR-11: After five Review Cycles without approval, the Delivery Manager raises a rescue Escalation showing what was tried and where the Review Lead and the Lab disagree.
 - FR-12: A PR merges into the Staging Branch only through its PR Grade: Gold automatically, Silver after the User approves. Only the reviewed version merges (except the status-only `done` commit). No Agent can push to or merge into `main`; the User moves a Release to `main` by hand.
-- FR-33: After the review and before any merge, each PR gets a PR Grade by yes/no rules. Gold: CI green, App Validator passed every criterion and Holdout Scenario, Review Lead approved with no open findings, no risk flag. Silver (User reviews): Gold checks pass but a risk flag is raised: "always review" area, unplanned dependency or major upgrade, breaking or unsafe schema or public API change, weakened or removed test or loosened Quality Contract check. Not flags: compatible upgrade, planned dependency, minor safe schema or API change, PR size, cycle count. Bronze: any check fails; back to the Lab as one Review Cycle. For Silver, the DM asks the User on the PR with the grade, the flags and the code quoted.
+- FR-33: After the review and before any merge, each PR gets a PR Grade by yes/no rules. Gold: CI green, App Validator passed every criterion and Holdout Scenario, Review Lead approved with no open findings, no risk flag. Silver (User reviews): Gold checks pass but a risk flag is raised: "always review" area, unplanned dependency or major upgrade, breaking or unsafe schema or public API change, weakened or removed test or loosened Quality Contract check. Not flags: compatible upgrade, minor safe schema or API change, PR size, cycle count. A planned dependency still raises the flag, because no record holds the plan's dependency list; the DM explains in the PR thread why the dependency is planned. Bronze: any check fails; back to the Lab as one Review Cycle. For Silver, the DM asks the User on the PR with the grade, the flags and the code quoted.
 - FR-32: After every merge to the Staging Branch, the repo gets a Readiness Grade by yes/no scripts. Bronze: README, `.gitignore`, Blueprint. Silver: Bronze + CI workflow, PR template, Agent-usable app start. Gold: Silver + CI passing on staging + all Holdout Scenarios passing. A drop makes the DM ask the PO Agent for a fix Story at the front of the order, without asking the User. The Factory records which merge lowered the grade and which fix restored it.
 
 **Release and feedback**
@@ -176,7 +176,7 @@ From the architecture spine (AD-1 … AD-24) and the design package. Only MVP ru
 - GitHub watch every loop (D21): comments on open Escalations, reviews and comments on waiting Silver PRs, new User issues → `inbox.item` (`user-reply`, `user-review`, `user-issue`); cursor `github-watch.json`.
 - Privileged actions only through `celestia request` (DM): `merge`, `grade`, `sync-staging`, `lab-create`, `lab-destroy`, `board-status`; runner checks every precondition and runs one at a time. Merge: Gold or Silver + Decision Record at the graded SHA → `done` commit → `done_diff_only` check → `factory/graded` check run → squash merge with `--match-head-commit`. `stale-base` refusal unless the move was only `done` lines or only `factory_wiki_path`.
 - Review protocol: review starts only after CI green and App Validator passed for that SHA (`CF304`); one fresh reviewer subagent per PR on the graded SHA with a packet of Blueprint refs, Story, diff, CI results, holdout results; findings posted as one GitHub review (event `COMMENT`) and recorded in the verdict file; approval is the verdict file, never a GitHub approval.
-- Quality Contract `.factory-runtime/config/quality.toml` (lint, types, coverage on changed lines, duplication, architecture rules) run by a Protected CI workflow `.github/workflows/factory-quality.yml` on every PR SHA, compared with the merge base.
+- Quality Contract `.factory-runtime/config/quality.toml` (lint, types, coverage on changed lines, duplication, architecture rules) run by a Protected CI workflow `.github/workflows/factory-quality.yml` on every PR SHA and on every push to `staging`, compared with the merge base.
 - Settings home `.factory-runtime/config/factory.toml` (Protected): `budget_usd_per_day`, `max_labs`, `active_term_set`, `always_review`, `user_priorities_path`, `user_github_login`, `open_iterm_on_start`, `factory_wiki_path`, `github_app_id`, `github_installation_id`, `board_project_number`, `app_start_command`, `app_env_keys`, `claude_code_version`. Start refuses on an empty required key (`CF604`) or a version drift (`CF605`). Secrets in the keychain only.
 - Factory-owned Claude Code install per version under `~/.celestia/tools/claude/<version>/`; `DISABLE_UPDATES=1`; upgrade = Proposal PR changing the pin, gated by the smoke test.
 
@@ -1525,7 +1525,7 @@ So that every point can be discussed and fixed on its own (FR-9).
 **And** the verdict file `.factory/reviews/<pr>/<sha>.json` is written once
 
 **Given** GitHub refuses an inline comment (`HTTP 422`)
-**Then** the runner retries once with that finding moved to a PR comment
+**Then** the runner retries once with that review's inline comments moved to PR comments, one per finding, because GitHub's answer names no comment index
 
 **Given** the call is cut and retried with the same `request_id`
 **Then** the outside-action key finds the posted review and nothing is posted twice
@@ -1584,8 +1584,11 @@ So that safe PRs merge alone and only risky ones come to me, and the same PR alw
 **Given** every Gold check passes but `risk_flags` finds one of: a path in `always_review`; a dependency the Blueprint does not plan, or a major-version upgrade; a breaking or unsafe database schema or public API change (from the verdict's blocking flags); a `quality-weakened` result
 **Then** the grade is Silver and names each flag
 
-**Given** a compatible upgrade, a dependency the Blueprint plans, a minor additive schema or API change, the PR size, or the number of Review Cycles used
+**Given** a compatible upgrade, a minor additive schema or API change, the PR size, or the number of Review Cycles used
 **Then** it raises no flag
+
+**Given** an added dependency that the Blueprint plans
+**Then** `unplanned-dependency` still fires and the grade is Silver, because no record holds the Blueprint's dependency list; the Delivery Manager states in the PR thread why the dependency is planned (User decision, 2026-11-05)
 
 **Given** any check fails, or the PR touches Protected paths outside its AD-23 row
 **Then** the grade is Bronze, the PR goes back to the Lab, and it counts as one Review Cycle
@@ -1628,7 +1631,7 @@ So that I check only what needs a human eye (FR-33, FR-12).
 **Acceptance Criteria:**
 
 **Given** a Silver grade
-**Then** the DM parks the Story and asks the User on the PR: the grade, each risk flag, and the code each flag is about quoted inline, clear in under 30 seconds
+**Then** the DM parks the Story, and the runner opens the `silver-review` Escalation on the PR with the grade, each risk flag, and the code each flag is about quoted inline, clear in under 30 seconds
 
 **Given** the User reviews or comments on a waiting Silver PR
 **When** the runner's GitHub watch polls it each loop

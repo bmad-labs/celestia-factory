@@ -114,6 +114,17 @@
                     },
                     "to": {
                       "$ref": "../../06-data-modeling/_common.schema.json#/$defs/RunState"
+                    },
+                    "packet": {
+                      "oneOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The review packet the runner built when `to` is `reviewing`: Blueprint refs, the Story, the diff, CI results and holdout results; never holdout text (AD-21). Absent on every other move"
                     }
                   },
                   "required": [

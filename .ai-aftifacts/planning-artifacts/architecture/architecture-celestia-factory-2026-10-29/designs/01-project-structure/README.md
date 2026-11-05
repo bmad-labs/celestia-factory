@@ -79,6 +79,7 @@ celestia-factory/
 │   │       ├── runner_app.py
 │   │       ├── hook_app.py
 │   │       ├── statusline_app.py
+│   │       ├── quality_app.py           # Quality Contract I/O in CI (Story 5.1)
 │   │       └── cli_app.py
 │   ├── settings/                        # --settings templates per Role (hooks, permissions, env, pins)
 │   ├── sandbox/                         # [POST-MVP] sandbox profiles per Role; empty in the MVP

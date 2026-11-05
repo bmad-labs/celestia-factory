@@ -38,7 +38,7 @@ files carry their notes as comments, so the example is also the annotated shape:
 | `.factory-runtime/config/term-sets/<name>.toml` | Term Set | the User, by PR | [annotated example](term-set.example.toml) · [schema](term-set.schema.json) |
 | `.factory-runtime/config/quality.toml` | product repo | the User, by PR | [annotated example](quality.example.toml) · [schema](quality.schema.json) |
 | `~/.celestia/<repo>/meter/<session_id>.json`, `.state.json` | session | status line app / runner | [`../05-claude-code-integration/`](../05-claude-code-integration/) (`meter`, `compaction-state`) |
-| `.factory/**/*.jsonl` (39 record kinds) | — | runner | [`../02-factory-records/`](../02-factory-records/) |
+| `.factory/**/*.jsonl` (40 record kinds) | — | runner | [`../02-factory-records/`](../02-factory-records/) |
 
 ## BMAD files
 

@@ -139,7 +139,12 @@ class ErrorCode(Enum):
     STORY_NOT_READY = (
         "CF413",
         Status.REFUSED,
-        "This Story is not ready to start; the message names the failed check: `approved_by`, a dependency that is not `done`, an overlapping `touches` list, or another Lab that holds it",
+        "This Story is not ready to start; the message names the failed check: `approved_by`, a dependency that is not `done`, an overlapping `touches` list, another Lab that holds it, the Lab loop cap, the Review Cycle cap, or the Lab's parked-Story cap",
+    )
+    VERDICT_SHA_NOT_HEAD = (
+        "CF414",
+        Status.REFUSED,
+        "This SHA is not the PR head; review the head, or ask the DM to re-grade",
     )
     GITHUB_UNAVAILABLE = (
         "CF501",

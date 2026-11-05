@@ -36,7 +36,8 @@
             "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
           },
           "story_id": {
-            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId"
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId",
+            "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` PR, which is keyed by `pr` and `sha`"
           },
           "pr": {
             "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
@@ -93,7 +94,6 @@
         },
         "required": [
           "request_id",
-          "story_id",
           "pr",
           "sha",
           "verdict",
@@ -152,6 +152,7 @@
                     "CF104",
                     "CF201",
                     "CF304",
+                    "CF414",
                     "CF501",
                     "CF502",
                     "CF301",

@@ -4,7 +4,7 @@
 | --- | --- |
 | Method | `agent.review.verdict` |
 | Command | `celestia review verdict` (JSON on stdin; `celestia review verdict --help` prints this contract) |
-| Description | Review Lead only: approve or send back one PR SHA. Posts one GitHub review, one inline comment per finding, and records the verdict. |
+| Description | Review Lead only: approve or send back one PR SHA, a Story PR or a `plan/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict. |
 | Group | story |
 | Called by | `review-lead` |
 | Handled by | `story` · `StoryController` → `SubmitVerdictUseCase` |
@@ -17,7 +17,7 @@
 | Field | | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `request_id` |  | string (requestId) | Yes | Idempotency key you choose, unique per call. Retry with the same key after a cut call |
-| `story_id` |  | string (storyId) | Yes | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
+| `story_id` |  | string (storyId) | No | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` PR, which is keyed by `pr` and `sha` |
 | `pr` |  | integer (prNumber) | Yes | GitHub pull request number |
 | `sha` |  | string (sha) | Yes | Full git commit SHA |
 | `verdict` |  | string | Yes | Review Lead verdict. Values: `approve`, `send-back` |
@@ -49,6 +49,7 @@ In the order the handler checks them.
 | invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Not the Review Lead |
 | refused | CF304 | `REVIEW_NOT_READY` | CI or the App Validator has not passed at this SHA |
+| refused | CF414 | `VERDICT_SHA_NOT_HEAD` | This SHA is not the PR head; review the head, or ask the DM to re-grade |
 | failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer |
 | failed | CF502 | `GITHUB_REJECTED` | GitHub refused |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |
@@ -109,5 +110,35 @@ JSON
   "status": "refused",
   "code": "CF304",
   "message": "CI and the App Validator have not passed at this SHA"
+}
+```
+
+### Plan PR
+
+**Command**
+
+```sh
+celestia review verdict <<'JSON'
+{"request_id": "review-lead:verdict:58:7b2c", "pr": 58, "sha": "7b2c3d4e5f6a708192a3b4c5d6e7f8091a2b3c4d", "verdict": "approve", "summary": "Approve.", "findings": []}
+JSON
+```
+
+**On the socket**
+
+```json
+{"jsonrpc": "2.0", "id": 7, "method": "agent.review.verdict", "params": {"request_id": "review-lead:verdict:58:7b2c", "pr": 58, "sha": "7b2c3d4e5f6a708192a3b4c5d6e7f8091a2b3c4d", "verdict": "approve", "summary": "Approve.", "findings": []}}
+```
+
+**Result** (stdout, and the JSON-RPC `result`)
+
+```json
+{
+  "status": "ok",
+  "code": "CF000",
+  "message": "Done",
+  "data": {
+    "verdict_path": "reviews/58/7b2c3d4e5f6a708192a3b4c5d6e7f8091a2b3c4d.json",
+    "review_url": "https://github.com/tannt/shop/pull/58#pullrequestreview-1004"
+  }
 }
 ```

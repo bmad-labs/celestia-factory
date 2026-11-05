@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Epic 5 close — design rows deferred by Stories 5.1–5.9</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .review select { font: inherit; font-size: 13px; padding: 3px 7px; border: 1px solid #cfcfcb;
+                   border-radius: 6px; background: #fff; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Epic 5 close — design rows deferred by Stories 5.1–5.9</h1>
+  <p class="meta">Celestia Factory · 2026-11-05 · 42 clauses in 9 Stories · source tree <code>18c5c83</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Behaviour changes</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge need">your decision</span> — an item that needs your answer</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>42 clauses</b>: 16 <code>doc</code>, 6 <code>detail</code>, 20 <code>contract</code>. <b>0 applied</b>, <b>42 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td><td>Every Story in Epic 5 met a design row that did not describe the code and recorded it as deferred work. Epic 5 closes with those rows open.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td><td><b class="v-ok">No change.</b> The clauses correct documents and four record shapes; no product behaviour is added by this batch.</td></tr>
+    <tr><td><b>Status</b></td><td>Epic 5 design rows <span class="badge open">not applied</span> · 16 decisions <span class="badge need">your decision</span></td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the Factory's own code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b><span class="term" data-tip="The one Agent that runs all Labs, picks the next Story and reports finished Features.">Delivery Manager</span></b>, which plans the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+<p>A wrong sentence causes one of two faults.</p>
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:300px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A sentence describes work that is not done</b></td>
+        <td>The reader checks for <b>an output that does not exist</b>. A later builder assumes the work is present, so it is <b>omitted or duplicated</b>.</td>
+        <td>The merge row says the runner sends <span class="del">four commands after a merge</span>; <b>no path sends them</b> (C17).</td></tr>
+    <tr><td><b>A sentence omits a fact that is needed</b></td>
+        <td>The reader has <b>no answer</b> and must infer one. Two readers can <b>infer differently</b>.</td>
+        <td>The readiness record has <span class="del">no field for the lowering merge</span>, so <b>two readers name different merges</b> (C22).</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Behaviour changes</h2>
+<p class="progress">Reviewed <span id="reviewed">0</span> of 16</p>
+
+<div class="card" id="item-1">
+  <h3>1. A refused merge has one writer <span class="badge need">your decision</span> <span class="badge open">C02</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The canon gives <span class="chg"><code>merging → claimed</code> to the Delivery Manager</span>. The runner writes it for a <code>CF401</code> refusal.</dd>
+    <dt>After</dt><dd>The canon names <span class="add">the runner as the writer for a refused merge that is not <code>stale-base</code></span>, in its own row.</dd>
+    <dt>Reason</dt><dd><strong class="hl">Without the row a refused merge strands the Story at <code>merging</code></strong>, where no allowed move reaches <code>grading</code> again.</dd>
+    <dt>Observed by</dt><dd><b>Delivery Manager</b>, <b>runner</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  DM: request merge
+2  runner: grade and base pass
+3  runner: writes grading -> merging
+4  GitHub: refusal (CF401)
+5  DM: writes merging -> claimed
+   <span class="del">but the run is the runner's to move</span></pre></div>
+    <div><p class="label">After</p><pre>1  DM: request merge
+2  runner: grade and base pass
+3  runner: writes grading -> merging
+4  GitHub: refusal (CF401)
+5  <span class="add">runner: writes merging -> claimed</span>
+   <span class="add">as the refused request's last step</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="1-done"> Reviewed</label>
+    <label>Decision <select data-key="1-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-2">
+  <h3>2. The CI check-run names become a contract <span class="badge need">your decision</span> <span class="badge open">C03, C30</span></h3>
+  <dl>
+    <dt>Current</dt><dd>Five <span class="term" data-tip="One result GitHub shows on a commit: a name, a status and a conclusion.">check-run</span> names live only in code. <span class="chg">A second workflow can post a green <code>factory-quality</code></span> and the grade reads it.</dd>
+    <dt>After</dt><dd>A new <span class="add">D29 names the five runs and <code>external_id: factory-quality:&lt;sha&gt;</code></span>; the grade reads only that prefix.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The <span class="term" data-tip="The yes/no grade a PR gets before any merge: Gold, Silver or Bronze.">PR Grade</span> trusts the name and <code>app.slug</code>, which every Actions workflow shares.</strong></dd>
+    <dt>Observed by</dt><dd><b>Review Lead</b>, <b>runner</b>, <b>tests</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  CI runs factory-quality.yml
+2  posts: factory-quality
+         factory-quality/&lt;check&gt;
+         factory-quality/contract
+         factory-quality/tests
+         quality-weakened
+3  no design row names them
+4  another workflow posts factory-quality
+5  grade trusts app.slug + name</pre></div>
+    <div><p class="label">After</p><pre>1  CI runs factory-quality.yml
+2  posts the same names
+   <span class="add">+ external_id factory-quality:&lt;sha&gt;</span>
+3  <span class="add">D29 names the contract</span>
+4  <span class="add">another workflow has no such id</span>
+5  <span class="add">grade accepts only the prefix</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="2-done"> Reviewed</label>
+    <label>Decision <select data-key="2-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-3">
+  <h3>3. Can an Agent read GitHub? <span class="badge need">your decision</span> <span class="badge open">C04</span></h3>
+  <dl>
+    <dt>Current</dt><dd>D12 says agents read with <code>gh</code> and <code>GH_TOKEN</code>. <span class="chg">The session drops every secret and <code>secrets/</code> is denied</span>.</dd>
+    <dt>After</dt><dd>Option A: <span class="add">the runner reads and delivers an <span class="term" data-tip="One item in an Agent's inbox log; a wake tells the Agent to read it.">inbox item</span></span>. Option B: <span class="add">the runner exports the token and allows one file</span>.</dd>
+    <dt>Reason</dt><dd><strong class="hl">Today no Agent can run the read D12 promises.</strong></dd>
+    <dt>Observed by</dt><dd><b>Delivery Manager</b>, <b>Review Lead</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  DM needs a PR thread
+2  D12: Agent runs gh with GH_TOKEN
+3  session env drops GH_TOKEN
+4  settings deny secrets/ to the DM
+5  DM reads the record instead
+6  a new User reply is not seen</pre></div>
+    <div><p class="label">After, option A</p><pre>1  DM needs a PR thread
+2  <span class="add">runner runs gh with the App token</span>
+3  <span class="add">runner writes review-reply inbox item</span>
+4  <span class="add">secrets/ stays closed</span>
+5  DM reads the record
+6  <span class="add">DM hears every new reply</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="3-done"> Reviewed</label>
+    <label>Decision <select data-key="3-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-4">
+  <h3>4. A product repo names its own test command <span class="badge need">your decision</span> <span class="badge open">C12</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The stack preset sets <code>app_start_command</code> and the check commands. <span class="chg">The tests check is guessed from a manifest</span>.</dd>
+    <dt>After</dt><dd>The preset sets <span class="add"><code>test_command</code></span>, and the tests check runs it.</dd>
+    <dt>Reason</dt><dd><strong class="hl">A repo whose entry point is not the stack default cannot name it.</strong></dd>
+    <dt>Observed by</dt><dd><b>PO Agent</b>, <b>tests</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  preset node|python|go|other
+2  sets app_start_command
+3  sets quality.toml checks
+4  tests check sniffs npm|pytest|go
+5  a non-default entry point fails</pre></div>
+    <div><p class="label">After</p><pre>1  preset node|python|go|other
+2  sets app_start_command
+3  sets quality.toml checks
+4  <span class="add">sets test_command</span>
+5  <span class="add">tests check runs test_command</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="4-done"> Reviewed</label>
+    <label>Decision <select data-key="4-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-5">
+  <h3>5. A <span class="term" data-tip="A hidden test that the App Validator runs against the app; its text is hidden from every other Role.">Holdout Scenario</span> has a file-name rule <span class="badge need">your decision</span> <span class="badge open">C11</span></h3>
+  <dl>
+    <dt>Current</dt><dd><span class="chg">Every file under <code>holdouts/**</code> is a scenario</span>, so a <code>README.md</code> expects a result.</dd>
+    <dt>After</dt><dd><span class="add"><code>holdouts/&lt;story-id&gt;-&lt;scenario&gt;.md</code> and <code>holdouts/staging-&lt;scenario&gt;.md</code></span>; any other file is not a scenario.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The grade waits the <span class="term" data-tip="The 30 minutes a readiness grade waits for CI and the Holdout sweep to finish before it grades what exists.">settle window</span> on every loop for a result that cannot exist.</strong></dd>
+    <dt>Observed by</dt><dd><b>App Validator</b>, <b>runner</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  Blueprint holds holdouts/
+2  files: 5-1-login.md
+           README.md
+3  every stem is a scenario id
+4  README expects a result
+5  grade waits the settle window</pre></div>
+    <div><p class="label">After</p><pre>1  Blueprint holds holdouts/
+2  files: 5-1-login.md
+           README.md
+3  <span class="add">5-1-* is Story 5.1's set</span>
+4  <span class="add">README.md is not a scenario</span>
+5  <span class="add">grade settles at once</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="5-done"> Reviewed</label>
+    <label>Decision <select data-key="5-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-6">
+  <h3>6. A verdict names the PR head <span class="badge need">your decision</span> <span class="badge open">C06</span></h3>
+  <dl>
+    <dt>Current</dt><dd>A review posted on an old commit of the PR is accepted. <span class="chg">No code names "this SHA is not the head"</span>.</dd>
+    <dt>After</dt><dd><span class="add"><code>CF414</code></span> refuses the call and the message says to review the head.</dd>
+    <dt>Reason</dt><dd><strong class="hl">A verdict on an old SHA can approve code that is no longer in the PR.</strong></dd>
+    <dt>Observed by</dt><dd><b>Review Lead</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  Review Lead: verdict at X
+2  runner: CI and Validator at X pass
+3  runner: posts review at X
+4  PR head is Y
+5  verdict accepted, no code</pre></div>
+    <div><p class="label">After</p><pre>1  Review Lead: verdict at X
+2  runner: CI and Validator at X pass
+3  runner: reads PR head
+4  head is Y, not X
+5  <span class="add">refuse CF414</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="6-done"> Reviewed</label>
+    <label>Decision <select data-key="6-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-7">
+  <h3>7. A Story stuck at the Review Cycle cap wakes the DM <span class="badge need">your decision</span> <span class="badge open">C20</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The digest checks five problems. <span class="chg">A Story in <code>reviewing</code> at the cap is not one</span>.</dd>
+    <dt>After</dt><dd>A sixth check, <span class="add"><code>stuck-review</code></span>, wakes the DM.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The fifth cycle can end in silence when the DM never claims again.</strong></dd>
+    <dt>Observed by</dt><dd><b>Delivery Manager</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  Story reaches cycle 5
+2  DM's sixth claim is refused
+3  DM stops claiming
+4  digest: stuck-lab, stale-claim,
+           staging-failing, health-problem
+5  no wake</pre></div>
+    <div><p class="label">After</p><pre>1  Story reaches cycle 5
+2  DM's sixth claim is refused
+3  DM stops claiming
+4  digest adds <span class="add">stuck-review</span>
+5  <span class="add">DM is woken</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="7-done"> Reviewed</label>
+    <label>Decision <select data-key="7-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-8">
+  <h3>8. The <span class="term" data-tip="A yes/no grade of the staging repository after a merge: Bronze, Silver or Gold.">readiness grade</span> record names both merges <span class="badge need">your decision</span> <span class="badge open">C22, C23, C24</span></h3>
+  <dl>
+    <dt>Current</dt><dd>One record per <code>origin/staging</code> tip. <span class="chg">Two merges in the window leave one record</span>, whose <code>merge_pr</code> is the newer one.</dd>
+    <dt>After</dt><dd><span class="add">One record per merge PR</span>, plus <span class="add"><code>lowered_by_pr</code></span> and <span class="add"><code>fix_pr</code></span>.</dd>
+    <dt>Reason</dt><dd><strong class="hl">AC 3 says the record names the merge that lowered the grade and the fix that restored it.</strong></dd>
+    <dt>Observed by</dt><dd><b>User</b>, <b>Delivery Manager</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  merge PR 41 -> staging
+2  merge PR 42 -> staging
+3  loop grades the tip only
+4  one record: merge_pr 42
+5  grade dropped at 41's tree
+6  record names 42
+7  rise by a Plan PR: no fix id</pre></div>
+    <div><p class="label">After</p><pre>1  merge PR 41 -> staging
+2  merge PR 42 -> staging
+3  loop grades each merge
+4  <span class="add">record 41, record 42</span>
+5  <span class="add">drop names 41</span>
+6  <span class="add">rise names lowered_by_pr 41</span>
+7  <span class="add">Plan rise names fix_pr</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="8-done"> Reviewed</label>
+    <label>Decision <select data-key="8-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-9">
+  <h3>9. A thread reply reaches the DM <span class="badge need">your decision</span> <span class="badge open">C26</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The watch reads issue comments and reviews. <span class="chg">A reply inside a review thread reaches no one</span>.</dd>
+    <dt>After</dt><dd>The watch reads <span class="add"><code>review_comments</code></span> and writes a <span class="add"><code>review-reply</code></span> inbox item.</dd>
+    <dt>Reason</dt><dd><strong class="hl">AC 2's reply and AC 4's ten-exchange count are half-served.</strong></dd>
+    <dt>Observed by</dt><dd><b>Delivery Manager</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  User replies in a review thread
+2  watch: pull_comments (issue)
+3  watch: pull_reviews
+4  reply is in neither
+5  DM sees nothing</pre></div>
+    <div><p class="label">After</p><pre>1  User replies in a review thread
+2  watch: pull_comments (issue)
+3  watch: pull_reviews
+4  <span class="add">watch: review_comments</span>
+5  <span class="add">inbox.item review-reply to DM</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="9-done"> Reviewed</label>
+    <label>Decision <select data-key="9-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-10">
+  <h3>10. A criterion result has a record <span class="badge need">your decision</span> <span class="badge open">C27</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>holdout.result</code> requires a <code>scenario_id</code>. <span class="chg">A criterion that fails without a Scenario failing is invisible</span>.</dd>
+    <dt>After</dt><dd><span class="add">One of <code>scenario_id</code> and <code>criterion</code></span> is required, so the Validator records either.</dd>
+    <dt>Reason</dt><dd><strong class="hl">Gold requires every acceptance criterion, and no record carries one.</strong></dd>
+    <dt>Observed by</dt><dd><b>App Validator</b>, <b>runner</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  Validator checks criteria
+2  Validator runs Scenarios
+3  writes holdout.result
+   {scenario_id, sha, result}
+4  a failed criterion has no record
+5  Gold still passes</pre></div>
+    <div><p class="label">After</p><pre>1  Validator checks criteria
+2  Validator runs Scenarios
+3  writes holdout.result
+   <span class="add">{scenario_id | criterion, sha, result}</span>
+4  <span class="add">a failed criterion is a record</span>
+5  <span class="add">Gold fails</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="10-done"> Reviewed</label>
+    <label>Decision <select data-key="10-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-11">
+  <h3>11. A thread is agreed, and a record says so <span class="badge need">your decision</span> <span class="badge open">C28</span></h3>
+  <dl>
+    <dt>Current</dt><dd><span class="chg">No record holds a thread or its state</span>; the DM reads the text.</dd>
+    <dt>After</dt><dd><span class="add"><code>review.thread</code></span> per thread, written by the DM, and the grade requires every one agreed.</dd>
+    <dt>Reason</dt><dd><strong class="hl">"Every thread is agreed" is a precondition of the grade and cannot be checked.</strong></dd>
+    <dt>Observed by</dt><dd><b>Delivery Manager</b>, <b>runner</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  Review Lead posts 3 threads
+2  DM answers each in the thread
+3  DM decides all are agreed
+4  DM requests grade
+5  runner reads only verdict: approve</pre></div>
+    <div><p class="label">After</p><pre>1  Review Lead posts 3 threads
+2  DM answers each in the thread
+3  DM writes review.thread agreed
+4  DM requests grade
+5  <span class="add">runner requires 3 agreed records</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="11-done"> Reviewed</label>
+    <label>Decision <select data-key="11-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-12">
+  <h3>12. A 422 retry demotes the review's comments <span class="badge need">your decision</span> <span class="badge open">C33, C41</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The design says one retry moves <span class="chg">that finding</span>. GitHub names no comment index.</dd>
+    <dt>After</dt><dd>One retry moves <span class="add">the review's inline comments</span>, one PR comment per finding.</dd>
+    <dt>Reason</dt><dd><strong class="hl">Per-finding mapping from the 422 answer is not implementable.</strong></dd>
+    <dt>Observed by</dt><dd><b>Review Lead</b>, <b>Delivery Manager</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  post review, 3 inline comments
+2  GitHub: 422
+3  design: move that finding
+4  answer names line + diff_hunk,
+   never an index
+5  cannot pick one</pre></div>
+    <div><p class="label">After</p><pre>1  post review, 3 inline comments
+2  GitHub: 422
+3  <span class="add">retry: no inline comments</span>
+4  <span class="add">one PR comment per finding</span>
+5  <span class="add">call succeeds, all visible</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="12-done"> Reviewed</label>
+    <label>Decision <select data-key="12-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-13">
+  <h3>13. The runner opens the Silver <span class="term" data-tip="A GitHub issue that asks the User one question and names a safe default at its deadline.">Escalation</span> <span class="badge need">your decision</span> <span class="badge open">C36, C40</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The AC and the diagram give the ask to <span class="chg">the DM</span>. The runner opens the issue.</dd>
+    <dt>After</dt><dd><span class="add">The runner opens it and posts the comment</span>; the DM parks the Story.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The grade is the runner's fact, and the code already opens it as the runner.</strong></dd>
+    <dt>Observed by</dt><dd><b>User</b>, <b>Delivery Manager</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  grade is Silver
+2  DM parks the Story
+3  DM opens silver-review issue
+4  DM posts the comment
+5  code opens it as runner</pre></div>
+    <div><p class="label">After</p><pre>1  grade is Silver
+2  <span class="add">DM parks the Story</span>
+3  <span class="add">runner opens silver-review issue</span>
+4  <span class="add">runner posts grade + flags + code</span>
+5  <span class="add">one actor, one fact</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="13-done"> Reviewed</label>
+    <label>Decision <select data-key="13-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-14">
+  <h3>14. A planned dependency still raises a flag <span class="badge need">your decision</span> <span class="badge open">C39</span></h3>
+  <dl>
+    <dt>Current</dt><dd>AC 4 says a dependency the Blueprint plans <span class="chg">raises no flag</span>. No record holds that list.</dd>
+    <dt>After</dt><dd><span class="add">The flag fires, the grade is Silver, and the DM explains in the thread</span>.</dd>
+    <dt>Reason</dt><dd><strong class="hl">Every added dependency grades Silver today, with no recorded reason.</strong> The User decided this on 2026-11-05.</dd>
+    <dt>Observed by</dt><dd><b>User</b>, <b>Delivery Manager</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  PR adds a dependency
+2  Blueprint plans it
+3  no record holds the list
+4  rule raises unplanned-dependency
+5  grade Silver
+6  no reason recorded</pre></div>
+    <div><p class="label">After</p><pre>1  PR adds a dependency
+2  Blueprint plans it
+3  no record holds the list
+4  rule raises unplanned-dependency
+5  grade Silver
+6  <span class="add">DM explains in the thread</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="14-done"> Reviewed</label>
+    <label>Decision <select data-key="14-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<div class="card" id="item-15">
+  <h3>15. A grade carries the base it was computed against <span class="badge need">your decision</span> <span class="badge open">C21</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>grade.pr</code> holds <code>sha</code> only. <span class="chg">After <code>staging</code> moves, the same SHA answers an older base</span>.</dd>
+    <dt>After</dt><dd><span class="add"><code>base_sha</code></span> is required on every grade.</dd>
+    <dt>Reason</dt><dd><strong class="hl">A grade is a fact at a SHA; the diff it judged must be a fact too.</strong></dd>
+    <dt>Observed by</dt><dd><b>runner</b>, <b>tests</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  grade at X against staging S1
+2  write grade.pr {sha X}
+3  staging moves to S2
+4  read grade.pr for X
+5  no record of S1</pre></div>
+    <div><p class="label">After</p><pre>1  grade at X against staging S1
+2  write grade.pr {sha X, base_sha S1}
+3  staging moves to S2
+4  read grade.pr for X
+5  <span class="add">record names S1</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="15-done"> Reviewed</label>
+    <label>Decision <select data-key="15-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+
+<div class="card" id="item-16">
+  <h3>16. The review packet is a published result field <span class="badge need">your decision</span> <span class="badge open">C42</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The <code>agent.run.set</code> result names <span class="chg">three fields</span>; the packet travels as a fourth that no page names.</dd>
+    <dt>After</dt><dd><span class="add">An optional <code>packet</code></span> field, present only when <code>to</code> is <code>reviewing</code>.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The Review Lead reads the packet, and its shape is code-only.</strong></dd>
+    <dt>Observed by</dt><dd><b>Review Lead</b>, <b>tests</b>.</dd>
+  </dl>
+  <div class="diagram"><div class="pair">
+    <div><p class="label">Before</p><pre>1  runner moves run to reviewing
+2  runner builds the packet
+3  result: record_id, from, to
+4  packet is not in the contract
+5  only the runner knows its shape</pre></div>
+    <div><p class="label">After</p><pre>1  runner moves run to reviewing
+2  runner builds the packet
+3  result: record_id, from, to
+   <span class="add">+ packet (optional)</span>
+4  <span class="add">packet is in the contract</span>
+5  <span class="add">Review Lead reads a named shape</span></pre></div>
+  </div></div>
+  <div class="review"><label><input type="checkbox" data-key="16-done"> Reviewed</label>
+    <label>Decision <select data-key="16-decision"><option value="not decided">not decided</option><option value="accept">accept</option><option value="reject">reject</option><option value="discuss">discuss</option></select></label></div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+<p><b>22 clauses. No decision is needed from you in this section.</b> Each row is a wording or list correction inside a shape an approval-tier line already fixes. The full before and after text is in the appendix.</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>C01</td><td><code>designs/README.md:163</code><br>the claim row omits three checks</td>
+        <td>… holds it (each `CF413`); the Factory is not paused (`CF410`); budget and plan limits  …</td>
+        <td>… holds it (each `CF413`); the <span class="add">Story has spent fewer than 3 Lab loops, its Review Cycle count is under 5 or a `rescue` Escalation the User answered covers it, and the Lab holds fewer than 2 other parked Stories (each `CF413`); the </span>Factory is not paused (`CF410`); budget and plan limits  …</td>
+        <td><b>4.8, 4.9, 5.5</b> reads it</td></tr>
+    <tr><td>C05</td><td><code>designs/01-project-structure/error-codes.md:41</code><br>`CF413` names four checks</td>
+        <td>… `done`, an overlapping `touches` list, <span class="del">or </span>another Lab that holds it | `celestia run set  …</td>
+        <td>… `done`, an overlapping `touches` list, another Lab that holds it, the Lab loop cap,  …</td>
+        <td><b>4.8, 4.9, 5.5</b> reads it</td></tr>
+    <tr><td>C07</td><td><code>designs/01-project-structure/shared-domain.md:123</code><br>the `GitHubApi` row lists nine of twenty-two methods</td>
+        <td>… by one HTTPS call) | `open_pr(...)`, `post_review(pr, sha, findings)`, `comment(...)`, `open_issue(...)`, `close_issue(n)`, `merge(pr, sha,  …</td>
+        <td>… by one HTTPS call) | <span class="add">`find_pr(branch)`, </span>`open_pr(...)`, `read_pr(n)`, `open_pulls()`, `merge_pr(pr, sha, subject)`, `find_comment(n, key, review_thread)`,  …</td>
+        <td><b>5.2, 5.3, 5.4, 5.6, 5.8, 5.9</b> reads it</td></tr>
+    <tr><td>C08</td><td><code>designs/01-project-structure/shared-domain.md:124</code><br>the `GitApi` row names a method that does not exist</td>
+        <td>… abort; empty when merged), `worktree_remove(path)`, `status(path) -&gt; list[FileChange]`, `restore(path, file)`, `commit_all(path, message, author)`, `commit(path,  …</td>
+        <td>… abort; empty when merged), `worktree_remove(path)`, <span class="add">`worktree_ignored(path)`, </span>`status(path) -&gt; list[FileChange]`, `restore(path, file)`, `commit_all(path, message, author, trailers)`,  …</td>
+        <td><b>5.7</b> reads it</td></tr>
+    <tr><td>C09</td><td><code>designs/01-project-structure/shared-domain.md:47</code><br>`risk_flags` claims a Blueprint dependency list that no record holds</td>
+        <td>…  `risk_flags` | diff, `always_review` globs,<span class="del"> Blueprint-planned dependencies,</span> Quality Contract diff → list of flags | FR-33, …</td>
+        <td>…  `risk_flags` | diff, `always_review` globs, Quality Contract diff → list of flags; an added …</td>
+        <td><b>5.6</b> reads it</td></tr>
+    <tr><td>C10</td><td><code>designs/01-project-structure/shared-domain.md:48</code><br>no `silver_review` rule row</td>
+        <td>| <span class="del">`readiness_grade`</span> | repo file checks, CI on `staging`, holdout results …</td>
+        <td>| <span class="add">`silver_review`</span> | a Silver PR's reviews and comments, and the …</td>
+        <td><b>5.8</b> reads it</td></tr>
+    <tr><td>C13</td><td><code>designs/01-project-structure/configuration.md:58</code><br>no row says config load refuses a shared model</td>
+        <td>…  from the Dev Agent's (T8).</td>
+        <td>…  from the Dev Agent's (T8).<span class="add"> Config load refuses the two Profiles when
+their `model` values are equal (`CF608`, and the message names both files and the key).</span></td>
+        <td><b>5.2</b> reads it</td></tr>
+    <tr><td>C14</td><td><code>designs/01-project-structure/configuration.md:73-74</code><br>`quality.toml` omits `rule` and the output contract</td>
+        <td>… not set (D28) |
+| `checks.&lt;name&gt;.threshold` | number or string | Pass line; only  …</td>
+        <td>… not set (D28) |
+| <span class="add">`checks.&lt;name&gt;.rule` | string | How the command's answer is read: `zero` (exit 0), `min` or `max` (a number at or above/below `threshold`), or `no-new` (no number worse than the base). The measured value is the last number on stdout |
+| </span>`checks.&lt;name&gt;.threshold` | number or string | Pass line for  …</td>
+        <td><b>5.1</b> reads it</td></tr>
+    <tr><td>C15</td><td><code>designs/01-project-structure/configuration.md:85</code><br>`READINESS_SETTLE_WINDOW` has no value</td>
+        <td>… | FR-27, C32 |
+| Parked Stories per Lab | 2 | AD-20 |</td>
+        <td>… | FR-27, C32 |
+| <span class="add">Readiness settle window | 30 min (`READINESS_SETTLE_WINDOW`) | D2: a slow CI run or Holdout sweep must not be graded as a drop; after the window the grade uses what exists and names what was unsettled |
+| </span>Parked Stories per Lab | 2 | AD-20 |</td>
+        <td><b>5.9</b> reads it</td></tr>
+    <tr><td>C16</td><td><code>designs/01-project-structure/README.md:78-82</code><br>the app tree lists four apps; there are five</td>
+        <td>… │       ├── statusline_app.py
+│   │       └── cli_app.py</td>
+        <td>… │       ├── statusline_app.py
+│   │       <span class="add">├── quality_app.py           # Quality Contract I/O in CI (Story 5.1)
+│   │       </span>└── cli_app.py</td>
+        <td><b>5.1</b> reads it</td></tr>
+    <tr><td>C17</td><td><code>designs/01-project-structure/modules.md:150</code><br>the merge row promises four commands another Story sends</td>
+        <td>… `factory/graded`; squash merge; writes `merging`, <span class="del">`merged`.</span> After commit: `SummarizeStoryCostCommand`, readiness grade, `PublishWikiCommand` and `EpicRestartCommand` (Retro …</td>
+        <td>… `factory/graded`; squash merge; writes `merging`, <span class="add">`merged`; removes the Story worktree.</span> After commit: no other command from this path — …</td>
+        <td><b>5.7</b> reads it</td></tr>
+    <tr><td>C18</td><td><code>designs/01-project-structure/modules.md:157` and `:164</code><br>no readiness loop entry</td>
+        <td>| `GradeReadinessUseCase` | <span class="del">`GradeReadinessHandler`</span> | Grades `staging` (`readiness_grade`); writes `grade.readiness`; on a drop …</td>
+        <td>| `GradeReadinessUseCase` | <span class="add">`GradeReadinessHandler`; the `delivery` `loop` entry `readiness` on the fetched `origin/staging` tip</span> | Grades `staging` (`readiness_grade`) after the check runs and …</td>
+        <td><b>5.9</b> reads it; 1 further edit(s) in §3</td></tr>
+    <tr><td>C19</td><td><code>designs/01-project-structure/modules.md:285</code><br>the verdict row writes no inbox item and has no demoted case</td>
+        <td>… with one inline comment per <span class="del">finding,</span> then writes the verdict file (D5). If lost: retry; …</td>
+        <td>… with one inline comment per <span class="add">finding (a finding with no line, or a review GitHub refused with `HTTP 422`, becomes a PR comment),</span> then writes the verdict file (D5) and one `inbox.item` …</td>
+        <td><b>5.4</b> reads it</td></tr>
+    <tr><td>C25</td><td><code>designs/02-factory-records/escalation.opened.md:35` and `P_ESCALATION_OPENED.schema.json:62</code><br>the `pr` field is called Silver-only</td>
+        <td>… integer (prNumber) | No | <span class="del">Silver</span> review: the PR |
+| `sha` | string (sha) …</td>
+        <td>… integer (prNumber) | No | <span class="add">The</span> PR the Escalation is about: the Silver PR, or …</td>
+        <td><b>5.5</b> reads it; 1 further edit(s) in §3</td></tr>
+    <tr><td>C29</td><td><code>designs/02-factory-records/review.verdict.md:42-47</code><br>the error table has no row for a SHA that already has a verdict</td>
+        <td>| <span class="del">Reader</span> gets an unknown `kind` or field | Ignore it …</td>
+        <td>| <span class="add">A</span> different `request_id` writes a PR SHA that already has …</td>
+        <td><b>5.3</b> reads it</td></tr>
+    <tr><td>C30</td><td><code>designs/04-egress-api/github.md:36</code><br>the check-run read carries no output or identity</td>
+        <td>… gate | `ExecuteRequestUseCase` (`grade`), `SubmitVerdictUseCase` <span class="del">(`CF304`)</span> | `check_runs[].name`, `status`, `conclusion`, `app.slug` | — |</td>
+        <td>… gate | `ExecuteRequestUseCase` (`grade`), `SubmitVerdictUseCase` <span class="add">(`CF304`), `SetRunStateUseCase` (`reviewing`, `CF304`), `GradeReadinessUseCase` (`ci-green`)</span> | `check_runs[].name`, `status`, `conclusion`, `app.slug`, `id`, `external_id`, `output.title`, `output.summary`, …</td>
+        <td><b>5.1, 5.2, 5.6, 5.9</b> reads it</td></tr>
+    <tr><td>C31</td><td><code>designs/04-egress-api/github.md:38</code><br>the merge row promises a `--body` no row sources</td>
+        <td>… &lt;r&gt; --squash --match-head-commit &lt;sha&gt; --subject <span class="del">&lt;title&gt; --body &lt;body&gt;`</span> | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | exit …</td>
+        <td>… &lt;r&gt; --squash --match-head-commit &lt;sha&gt; --subject <span class="add">&lt;title&gt;`</span> | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | exit …</td>
+        <td><b>5.7</b> reads it</td></tr>
+    <tr><td>C32</td><td><code>designs/04-egress-api/github.md:45` and `:95</code><br>a waiting Silver PR costs two reads</td>
+        <td>… view &lt;n&gt; --repo &lt;r&gt; --json <span class="del">reviews,comments`</span> | gate | `WatchGitHubUseCase` | `reviews[]`, `comments[]` by the …</td>
+        <td>… view &lt;n&gt; --repo &lt;r&gt; --json <span class="add">comments`; `gh api repos/&lt;r&gt;/pulls/&lt;n&gt;/reviews --paginate`</span> | gate | `WatchGitHubUseCase` | `comments[]` by the User; …</td>
+        <td><b>5.4, 5.8</b> reads it; 1 further edit(s) in §3</td></tr>
+    <tr><td>C34</td><td><code>designs/04-egress-api/github.md:21</code><br>every Agent body starts with a header, a review body may not</td>
+        <td>… starts with `**[&lt;display name&gt; · <span class="del">&lt;Role&gt;]**`</span> |</td>
+        <td>… starts with `**[&lt;display name&gt; · <span class="add">&lt;Role&gt;]**`, except a review body, which holds only the verdict and the finding count and is found by `commit_id` instead of a key</span> |</td>
+        <td><b>5.3</b> reads it</td></tr>
+    <tr><td>C35</td><td><code>designs/04-egress-api/github.md:36</code><br>no read of the PR a merged commit came from</td>
+        <td>| <span class="del">CI</span> results by SHA | `gh api repos/&lt;r&gt;/commits/&lt;sha&gt;/check-runs --paginate` | …</td>
+        <td>| <span class="add">PR</span> of a merged commit | `gh api repos/&lt;r&gt;/commits/&lt;sha&gt;/pulls` | …</td>
+        <td><b>5.9</b> reads it</td></tr>
+    <tr><td>C37</td><td><code>designs/07-sequences/03-grade-and-merge.puml:70-78</code><br>the state write follows the check</td>
+        <td>ER -&gt; RULES : Gold, or Silver + Decision  …</td>
+        <td><span class="add">ER -&gt; REPO : append run.state-changed grading→merging
+activate REPO $DB
+REPO --&gt; ER : ok
+deactivate REPO
+</span>ER -&gt; RULES : Gold, or Silver + Decision  …</td>
+        <td><b>5.7</b> reads it</td></tr>
+    <tr><td>C38</td><td><code>epics.md:179</code><br>the Quality Contract runs only on a PR SHA</td>
+        <td>… workflow `.github/workflows/factory-quality.yml` on every PR <span class="del">SHA,</span> compared with the merge base.</td>
+        <td>… workflow `.github/workflows/factory-quality.yml` on every PR <span class="add">SHA and on every push to `staging`,</span> compared with the merge base.</td>
+        <td><b>5.1, 5.9</b> reads it</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">5. Impact</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> No setting, command or permission changes in this batch.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> FR-9, FR-10, FR-11, FR-12, FR-32 and FR-33 are unchanged; C39 records a decision already made on 2026-11-05.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">4 clauses.</span> C02 changes a state writer; C03 adds D29; C04 amends D12; C20 adds a health check. No AD text changes.</td></tr>
+    <tr><td>Agent behaviour</td><td><span class="v-watch">6 changes:</span> a refused merge moves back to the DM's Story; a wrong-SHA verdict is refused; a thread reply wakes the DM; the digest reports a stuck review; a criterion result is recorded; a Silver issue is opened by the runner.</td></tr>
+    <tr><td>Stored data</td><td><span class="v-watch">5 additions.</span> <code>base_sha</code>, <code>lowered_by_pr</code>, <code>fix_pr</code>, an optional <code>criterion</code>, and the <code>review.thread</code> log. Existing records stay valid except <code>grade.pr</code>, whose new required field makes old grades invalid input to a re-read.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Revert the design and <code>epics.md</code> edit; no generated record is invalidated by the revert.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Every Story keeps a promise the code does not keep.</span> §7 names the clause and the failure per Story.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+<h3>6.1 A Story PR from build to readiness</h3>
+<p>Two complete diagrams. The left is the flow as it stands. The right is the flow after the batch. Both show all 11 steps; colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p><pre>1  Dev Agent opens the Story PR
+2  CI posts factory-quality and its checks
+3  App Validator records Holdout results
+4  Review Lead posts one review and a verdict
+5  DM requests grade
+6  runner writes grade.pr at the SHA
+7  DM requests merge
+8  runner writes merging
+9  runner squash-merges, writes merged
+10 delivery loop grades origin/staging
+11 on a drop, DM asks PO for a fix Story</pre></div>
+  <div><p class="label">After</p><pre>1  Dev Agent opens the Story PR
+2  CI posts factory-quality and its checks
+   <span class="add">+ external_id on every run</span>
+3  App Validator records Holdout or criterion results
+4  Review Lead posts one review and a verdict
+5  DM requests grade
+6  runner writes grade.pr at the SHA
+   <span class="add">+ base_sha</span>
+7  DM requests merge
+8  runner writes merging
+9  runner squash-merges, writes merged
+10 delivery loop grades <span class="add">each merge PR</span>
+11 on a drop, DM asks PO for a fix Story
+   <span class="add">record names lowered_by_pr and fix_pr</span></pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL          USER APPROVAL     EDIT SOURCES        REGENERATE        VERIFY            COMMIT
+42 clauses ──────▶ 16 decisions ───▶ designs/ + epics.md ─▶ render_records.py ─▶ pytest + checks ─▶ 1 commit,
+with before/       all or part       + 3 schemas + D29     render_api.py      test_schemas.py    then next Story
+after + reason</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+  <tr><td><b>5.1</b> Quality Contract in CI</td><td>C03, C12, C14, C16, C30</td><td>A reader cannot name the check-run contract, the test command or the fifth app.</td></tr>
+  <tr><td><b>5.2</b> Review Lead, fresh eyes</td><td>C07, C13, C27, C30, C42</td><td>The model refusal has no design line; a criterion can fail with no record; the packet is unpublished.</td></tr>
+  <tr><td><b>5.3</b> One verdict, one comment</td><td>C06, C29, C33, C34, C41</td><td>An old SHA is accepted and the 422 retry contradicts its AC.</td></tr>
+  <tr><td><b>5.4</b> DM settles comments</td><td>C04, C07, C19, C26, C28</td><td>A thread reply reaches no inbox item; thread agreement is unrecorded.</td></tr>
+  <tr><td><b>5.5</b> Rescue after five cycles</td><td>C01, C05, C20</td><td>The claim row and CF413 name four of seven checks; the fifth cycle can be silent.</td></tr>
+  <tr><td><b>5.6</b> PR Grade before merge</td><td>C09, C21, C27, C28, C30, C39</td><td>A grade has no diff base; a planned dependency always grades Silver.</td></tr>
+  <tr><td><b>5.7</b> Gold PRs merge</td><td>C02, C08, C17, C31, C37</td><td>The wrong writer owns merging → claimed; the merge row promises work no path sends.</td></tr>
+  <tr><td><b>5.8</b> Silver PRs wait</td><td>C10, C32, C36, C40</td><td>The silver_review rule and the second read are unnamed; the actor differs from the code.</td></tr>
+  <tr><td><b>5.9</b> Readiness after every merge</td><td>C11, C15, C18, C22, C23, C24, C35, C38</td><td>The record names the wrong merge; the settle window and loop entry have no row.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+<ol>
+  <li><span class="badge need">decision</span> <b>Who writes <code>merging → claimed</code>?</b> A: the runner too, as the refused request's last step. B: keep it DM-only and let the runner leave the Story at <code>merging</code>. <span class="note">Recommendation: A. B strands the Story.</span></li>
+  <li><span class="badge need">decision</span> <b>Name the check-run contract in a new D29?</b> A: add D29 with the five names and <code>external_id</code>. B: leave it code-only. <span class="note">Recommendation: A. The PR Grade reads those names.</span></li>
+  <li><span class="badge need">decision</span> <b>Can an Agent read GitHub?</b> A: no; the runner reads and delivers (the built behaviour). B: export <code>GH_TOKEN</code> and allow <code>secrets/app-token</code> for shared Agents. <span class="note">Recommendation: A. It keeps <code>secrets/</code> closed and matches the code.</span></li>
+  <li><span class="badge need">decision</span> <b>Refuse a verdict on a non-head SHA?</b> A: add <code>CF414</code> and refuse. B: accept it, as today. <span class="note">Recommendation: A. A verdict on an old SHA can approve code that is no longer in the PR.</span></li>
+  <li><span class="badge need">decision</span> <b>Give Holdout Scenarios a file-name contract?</b> A: <code>holdouts/&lt;story-id&gt;-&lt;scenario&gt;.md</code> and <code>staging-&lt;scenario&gt;.md</code>. B: skip an index file by name only. <span class="note">Recommendation: A. It also gives the grade the Story's planned set.</span></li>
+  <li><span class="badge need">decision</span> <b>Add <code>test_command</code> to the stack settings?</b> A: add it. B: make <code>tests</code> a check the preset writes. <span class="note">Recommendation: A. One key, one place.</span></li>
+  <li><span class="badge need">decision</span> <b>Add <code>stuck-review</code> to the health digest?</b> A: add it. B: leave the fifth cycle silent. <span class="note">Recommendation: A.</span></li>
+  <li><span class="badge need">decision</span> <b>Add <code>base_sha</code> to <code>grade.pr</code>?</b> A: required. B: optional. <span class="note">Recommendation: A; an old grade is not re-read.</span></li>
+  <li><span class="badge need">decision</span> <b>How does the readiness record name both merges?</b> A: one record per merge PR, plus <code>lowered_by_pr</code> and <code>fix_pr</code>. B: one record per tip and only <code>lowered_by_pr</code>. <span class="note">Recommendation: A. B still loses a middle merge in a three-merge window.</span></li>
+  <li><span class="badge need">decision</span> <b>Add <code>review-reply</code> to <code>inbox.item</code>?</b> A: add it. B: the DM polls <code>review_comments</code>. <span class="note">Recommendation: A. B gives the DM no wake.</span></li>
+  <li><span class="badge need">decision</span> <b>Where does a criterion result live?</b> A: an optional <code>criterion</code> on <code>holdout.result</code>. B: a new <code>criterion.result</code> kind. <span class="note">Recommendation: A. One record kind, one command.</span></li>
+  <li><span class="badge need">decision</span> <b>Add <code>review.thread</code>?</b> A: add it, written by the DM. B: read the threads from GitHub at grade time. <span class="note">Recommendation: A; B cannot tell a settled thread from a reply.</span></li>
+  <li><span class="badge need">decision</span> <b>What does a 422 retry demote?</b> A: the review's inline comments, one PR comment per finding. B: one finding only. <span class="note">Recommendation: A; GitHub names no index.</span></li>
+  <li><span class="badge need">decision</span> <b>Who opens the Silver Escalation?</b> A: the runner, as built; the DM parks the Story. B: the DM opens it, as the AC says. <span class="note">Recommendation: A; the grade is the runner's fact.</span></li>
+  <li><span class="badge need">decision</span> <b>Does a planned dependency raise a flag?</b> A: yes, Silver, and the DM explains in the thread (decided 2026-11-05). B: no, and a dependency list joins the plan. <span class="note">Recommendation: A; the User already decided it.</span></li>
+  <li><span class="badge need">decision</span> <b>Publish the review packet as a result field?</b> A: add <code>packet</code> to <code>agent.run.set</code>'s result. B: leave it an undocumented fourth field. <span class="note">Recommendation: A. The Review Lead reads it and no page names its shape.</span></li>
+</ol>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>42 clauses with path, line, before, after, tier and evidence</summary>
+<p class="note">Colour marks the words that change. A clause with more than one edit shows its first edit here; §3 holds the rest.</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Tier</th><th>Evidence</th></tr></thead>
+  <tbody>
+    <tr><td>C01</td><td><code>designs/README.md:163</code> — the claim row omits three checks</td>
+        <td>| — | `claimed` | DM picks the next ready Story, after `can_claim` answers yes in this order: the Story is in `factory-plan.yaml` (`CF411`); its work unit has `approved_by`, every `depends_on` Story is `done`, no running Story has overlapping `touches`, and no other Lab holds it (each `CF413`); the Factory is not paused (`CF410`); budget and plan limits are under 90 % (`CF408`, `CF409`) | DM |</td>
+        <td>| — | `claimed` | DM picks the next ready Story, after `can_claim` answers yes in this order: the Story is in `factory-plan.yaml` (`CF411`); its work unit has `approved_by`, every `depends_on` Story is `done`, no running Story has overlapping `touches`, and no other Lab holds it (each `CF413`); the <span class="add">Story has spent fewer than 3 Lab loops, its Review Cycle count is under 5 or a `rescue` Escalation the User answered covers it, and the Lab holds fewer than 2 other parked Stories (each `CF413`); the </span>Factory is not paused (`CF410`); budget and plan limits are under 90 % (`CF408`, `CF409`) | DM |</td>
+        <td>detail</td><td>`shared/domain/rules/can_claim.py:103-140` answers `lab_loop`, `review_cycle` and `parked`; `ARCHITECTURE-SPINE.md:519` sets the parked cap; `epics.md:54` sets the loop cap; `epics.md:62` sets the Review Cycle cap.</td></tr>
+    <tr><td>C02</td><td><code>designs/README.md:178</code> — the runner writes `merging → claimed`</td>
+        <td>| `merging` | `claimed` | Merge refused `stale-base`; the Lab rebases (no Review Cycle) | DM |</td>
+        <td>| `merging` | `claimed` | Merge refused `stale-base`; the Lab rebases (no Review Cycle) | DM |<span class="add">
+| `merging` | `claimed` | Merge refused for any other reason (`CF401`); the runner writes the move as the refused request's last step, so the Story never sits at `merging` | runner |</span></td>
+        <td>contract</td><td>`modules/delivery/usecases/execute_request_usecase.py:983-1000` writes it as the runner; `shared/domain/entities/run.py` gives `merging → claimed` to the Delivery Manager only. Without the row a refused `CF401` merge st…</td></tr>
+    <tr><td>C03</td><td><code>designs/README.md:237</code> — the CI check-run contract has no decision row</td>
+        <td>| <span class="del">D28</span> | <span class="del">Stack</span> <span class="del">presets:</span> the <span class="del">installer</span> <span class="del">asks</span> <span class="del">for the product's stack (`node`, `python`, `go`, `other`). The preset sets the stack settings: `app_start_command`</span> and the <span class="del">`quality.toml`</span> check <span class="del">commands.</span> <span class="del">`other`</span> <span class="del">leaves</span> <span class="del">them</span> <span class="del">`""`</span> <span class="del">(not</span> <span class="del">set). A not-set stack setting never refuses</span> the <span class="del">start:</span> the <span class="del">PO</span> <span class="del">Agent plans a `kind: setup` Story that reads the repo and sets them, and its PR targets `main`, so the User merges it. Until then CI reports a not-set check as failed "not set". User and account settings keep no preset and still refuse the start with `CF604`. A re-install replaces Factory-owned folders and never touches `config/`</span> | <span class="del">User,</span> <span class="del">2026-10-31</span> | <span class="del">`01-project-structure/configuration.md`;</span> <span class="del">`06-data-modeling/quality.schema.json`,</span> <span class="del">`factory-config.schema.json`; epics Stories 1.2, 1.3, 1.7, 3.4, 5.1</span> |</td>
+        <td>| <span class="add">D29</span> | <span class="add">The</span> <span class="add">Quality Contract's check-run names are</span> the <span class="add">interface</span> <span class="add">between</span> <span class="add">CI</span> and the <span class="add">PR Grade: `factory-quality` is the gate, `factory-quality/&lt;check&gt;` one per check, `factory-quality/contract` the contract check, `factory-quality/tests` the tests, and `quality-weakened` the carrier that holds every weakening finding. Every Factory</span> check <span class="add">run</span> <span class="add">carries</span> <span class="add">`external_id:</span> <span class="add">factory-quality:&lt;sha&gt;`,</span> <span class="add">which</span> <span class="add">is</span> <span class="add">how</span> the <span class="add">runner tells its own run from another workflow's run of</span> the <span class="add">same</span> <span class="add">name</span> | <span class="add">agent</span> <span class="add">default</span> | <span class="add">`04-egress-api/github.md`;</span> <span class="add">`workflows/factory-quality.yml`;</span> <span class="add">`01-project-structure/configuration.md`</span> |</td>
+        <td>contract</td><td>`shared/domain/rules/quality_contract.py:17-22` holds the names; `quality_app.py:252` builds each check-run body; `workflows/factory-quality.yml:1` states the PR and `staging` triggers. The workflow posts no `external_i…</td></tr>
+    <tr><td>C04</td><td><code>designs/README.md:221</code> — D12's read half contradicts the secrets deny</td>
+        <td>| D12 | Agents <span class="del">read</span> GitHub with `gh` in <span class="del">`Bash`,</span> <span class="del">`GH_TOKEN`</span> <span class="del">from</span> <span class="del">`~/.celestia/&lt;repo&gt;/secrets/app-token`</span> <span class="del">(MVP:</span> <span class="del">readable,</span> <span class="del">accepted</span> <span class="del">risk).</span> A `PreToolUse` tripwire denies `gh` write subcommands; writes go through `celestia` commands | User, <span class="del">2026-10-30</span> | `04-egress-api/`, `05-claude-code-integration/` |</td>
+        <td>| D12 | Agents <span class="add">do not call GitHub themselves. The runner reads</span> GitHub with `gh` <span class="add">and the installation token </span>in <span class="add">`GH_TOKEN`,</span> <span class="add">and</span> <span class="add">delivers</span> <span class="add">what</span> <span class="add">an</span> <span class="add">Agent</span> <span class="add">needs</span> <span class="add">as an `inbox.item`; `secrets/` stays denied to every Role but the App Validator.</span> A `PreToolUse` tripwire<span class="add"> still</span> denies `gh` write subcommands; writes go through `celestia` commands | User, <span class="add">2026-10-30, amended 2026-11-05</span> | `04-egress-api/`, `05-claude-code-integration/` |</td>
+        <td>contract</td><td>`modules/sessions/usecases/session_environment.py:36-40` drops every secret-looking name; `shared/domain/rules/render_settings.py:60-67` denies `secrets/` to every Role but the App Validator. `04-egress-api/github.md:4-…</td></tr>
+    <tr><td>C05</td><td><code>designs/01-project-structure/error-codes.md:41</code> — `CF413` names four checks</td>
+        <td>| refused | CF413 | `STORY_NOT_READY` | This Story is not ready to start; the message names the failed check: `approved_by`, a dependency that is not `done`, an overlapping `touches` list, <span class="del">or </span>another Lab that holds <span class="del">it</span> | `celestia run set claimed`, `can_claim` |</td>
+        <td>| refused | CF413 | `STORY_NOT_READY` | This Story is not ready to start; the message names the failed check: `approved_by`, a dependency that is not `done`, an overlapping `touches` list, another Lab that holds <span class="add">it, the Lab loop cap, the Review Cycle cap, or the Lab's parked-Story cap</span> | `celestia run set claimed`, `can_claim` |</td>
+        <td>detail</td><td>`can_claim.py:103-140`; the messages name `lab_loop`, `parked` and the cycle count.</td></tr>
+    <tr><td>C06</td><td><code>designs/01-project-structure/error-codes.md:41</code> — no code for a verdict on a SHA that is not the PR head</td>
+        <td>| <span class="del">failed</span> | <span class="del">CF501</span> | <span class="del">`GITHUB_UNAVAILABLE`</span> | <span class="del">GitHub</span> <span class="del">did</span> not <span class="del">answer;</span> <span class="del">call</span> <span class="del">again</span> <span class="del">with</span> the <span class="del">same</span> <span class="del">request</span> <span class="del">id</span> | <span class="del">`GitHubGhApi`</span> |</td>
+        <td>| <span class="add">refused</span> | <span class="add">CF414</span> | <span class="add">`VERDICT_SHA_NOT_HEAD`</span> | <span class="add">This</span> <span class="add">SHA is</span> not <span class="add">the</span> <span class="add">PR</span> <span class="add">head;</span> <span class="add">review</span> the <span class="add">head,</span> <span class="add">or</span> <span class="add">ask the DM to re-grade</span> | <span class="add">`celestia review verdict`</span> |</td>
+        <td>contract</td><td>`error-codes.md` has no such code; `04-egress-api/github.md:59-62` posts the review at the caller's `sha` without reading the head; `GitHubApi.read_pr` answers `head_sha`. `CF414` is free: the 4xx block ends at `CF413`.</td></tr>
+    <tr><td>C07</td><td><code>designs/01-project-structure/shared-domain.md:123</code> — the `GitHubApi` row lists nine of twenty-two methods</td>
+        <td>| `GitHubApi` | `GitHubGhApi` (`gh` subprocess; token mint by one HTTPS call) | `open_pr(...)`, <span class="del">`post_review(pr,</span> sha, <span class="del">findings)`,</span> <span class="del">`comment(...)`,</span> `open_issue(...)`, `close_issue(n)`, <span class="del">`merge(pr,</span> <span class="del">sha,</span> <span class="del">subject)`,</span> <span class="del">`post_check(sha,</span> <span class="del">name,</span> <span class="del">conclusion)`,</span> <span class="del">`board_set(item,</span> <span class="del">project_id, field_id, value)`, `find_by_key(key)`</span> |</td>
+        <td>| `GitHubApi` | `GitHubGhApi` (`gh` subprocess; token mint by one HTTPS call) | <span class="add">`find_pr(branch)`, </span>`open_pr(...)`, <span class="add">`read_pr(n)`, `open_pulls()`, `merge_pr(pr,</span> sha, <span class="add">subject)`,</span> <span class="add">`find_comment(n, key, review_thread)`, `comment(n, body, in_reply_to)`, `issue_comments(n)`, `pull_comments(n)`, `pull_reviews(n)`, `pull_comment_bodies(n)`, `review_comments(n, review_id)`, `find_review(n, sha, body)`, `create_review(n, review)`, `check_runs(sha)`, `pull_for_commit(sha)`, `post_check_run(name, sha, external_id, title, summary)`, `find_issue(key)`,</span> `open_issue(...)`, `close_issue(n)`, <span class="add">`issue_author(n)`,</span> <span class="add">`main_sha()`,</span> <span class="add">`bot_login()`,</span> <span class="add">`board_read(...)`,</span> <span class="add">`board_create_field(...)`,</span> <span class="add">`board_add_item(...)`,</span> <span class="add">`board_set(...)`,</span> <span class="add">`board_set_single_select(...)`</span> |</td>
+        <td>doc</td><td>`shared/domain/apis/github_api.py:31-157`. `post_review` and `merge` do not exist; `create_review` and `merge_pr` do.</td></tr>
+    <tr><td>C08</td><td><code>designs/01-project-structure/shared-domain.md:124</code> — the `GitApi` row names a method that does not exist</td>
+        <td>| `GitApi` | `GitCliApi` | `is_repository(path)`, `remote_url(path) -&gt; str \| None`, `clone(url, path, token)`, `clone_local(source, path, url)`, `fetch(path, token)`, `ref_sha(path, ref)`, `create_root_branch(path, branch, message, author)`, `worktree_prune(path)`, `exclude(path, pattern)`, `worktree_add(path, worktree, branch, start)`, `worktree_add_detached(path, worktree, ref)`, `reset_hard(path, ref)`, `merge(path, ref, author) -&gt; list[str]` (conflicting paths after an abort; empty when merged), `worktree_remove(path)`, `status(path) -&gt; list[FileChange]`, `restore(path, file)`, `commit_all(path, message, <span class="del">author)`, `commit(path, message,</span> trailers)`, `push(path, branch, token)`, `rebase(path, onto, author)`, `head(path)`, `diff(base, <span class="del">head)`</span> |</td>
+        <td>| `GitApi` | `GitCliApi` | `is_repository(path)`, `remote_url(path) -&gt; str \| None`, `clone(url, path, token)`, `clone_local(source, path, url)`, `fetch(path, token)`, `ref_sha(path, ref)`, `create_root_branch(path, branch, message, author)`, `worktree_prune(path)`, `exclude(path, pattern)`, `worktree_add(path, worktree, branch, start)`, `worktree_add_detached(path, worktree, ref)`, `reset_hard(path, ref)`, `merge(path, ref, author) -&gt; list[str]` (conflicting paths after an abort; empty when merged), `worktree_remove(path)`, <span class="add">`worktree_ignored(path)`, </span>`status(path) -&gt; list[FileChange]`, `restore(path, file)`, `commit_all(path, message, <span class="add">author,</span> trailers)`, `push(path, branch, token)`, `rebase(path, onto, author)`, `head(path)`, `diff(base, <span class="add">head, paths=None)`</span> |</td>
+        <td>doc</td><td>`shared/domain/apis/git_api.py` carries `commit_all(worktree, message, author, trailers)`, `worktree_ignored(path)` and a `paths` argument on `diff`; no `commit` exists.</td></tr>
+    <tr><td>C09</td><td><code>designs/01-project-structure/shared-domain.md:47</code> — `risk_flags` claims a Blueprint dependency list that no record holds</td>
+        <td>| `risk_flags` | diff, `always_review` globs,<span class="del"> Blueprint-planned dependencies,</span> Quality Contract diff → list of <span class="del">flags</span> | FR-33, AD-18 |</td>
+        <td>| `risk_flags` | diff, `always_review` globs, Quality Contract diff → list of <span class="add">flags; an added dependency always raises `unplanned-dependency`, and the Delivery Manager states in the PR thread why a planned one is planned</span> | FR-33, AD-18 |</td>
+        <td>doc</td><td>`06-data-modeling/factory-plan.schema.json` holds no dependency list; `configuration.md:15` holds none; `epics.md:1589` currently says a planned dependency raises no flag (C39).</td></tr>
+    <tr><td>C10</td><td><code>designs/01-project-structure/shared-domain.md:48</code> — no `silver_review` rule row</td>
+        <td>| <span class="del">`readiness_grade`</span> | <span class="del">repo</span> <span class="del">file</span> <span class="del">checks,</span> <span class="del">CI</span> <span class="del">on</span> <span class="del">`staging`,</span> <span class="del">holdout results on</span> the <span class="del">`staging`</span> <span class="del">SHA</span> → <span class="del">`bronze`,</span> <span class="del">`silver`</span> <span class="del">or</span> <span class="del">`gold`</span> | <span class="del">FR-32</span> |<span class="del">
+| `can_claim` | Story, plan, running Stories, budget, plan limits, `paused` → `yes` or the refusing code | FR-7, AD-13, AD-20 |</span></td>
+        <td>| <span class="add">`silver_review`</span> | <span class="add">a</span> <span class="add">Silver</span> <span class="add">PR's</span> <span class="add">reviews</span> <span class="add">and</span> <span class="add">comments,</span> <span class="add">and</span> the <span class="add">`github-watch.json`</span> <span class="add">cursor</span> → <span class="add">the</span> <span class="add">new</span> <span class="add">User</span> <span class="add">reviews and comments, each with the PR number and the time</span> | <span class="add">FR-33, D21</span> |</td>
+        <td>doc</td><td>`shared/domain/rules/silver_review.py:1-30`; `modules/publishing/usecases/watch_github_usecase.py` calls `pull_reviews` and `pull_comments`.</td></tr>
+    <tr><td>C11</td><td><code>designs/01-project-structure/shared-domain.md:62</code> — `holdouts/**` makes a README a scenario</td>
+        <td>| `blueprint_parts` | file paths under the Blueprint folder → required parts missing (`CF604`), optional parts missing (one warning). A part is present when one path matches one glob: intent `intent/**`; PRD `prds/**`; architecture `architecture/**`; technical design `design/**` or `architecture/**/designs/**`; spec `**/SPEC.md` (optional); Holdout Scenarios <span class="del">`holdouts/**`</span> <span class="del">(optional)</span> | FR-1, AD-9 |</td>
+        <td>| `blueprint_parts` | file paths under the Blueprint folder → required parts missing (`CF604`), optional parts missing (one warning). A part is present when one path matches one glob: intent `intent/**`; PRD `prds/**`; architecture `architecture/**`; technical design `design/**` or `architecture/**/designs/**`; spec `**/SPEC.md` (optional); Holdout Scenarios <span class="add">`holdouts/&lt;story-id&gt;-&lt;scenario&gt;.md`</span> <span class="add">for a Story and `holdouts/staging-&lt;scenario&gt;.md` for `staging` (optional; any other file under `holdouts/`, such as `README.md`, is not a scenario)</span> | FR-1, AD-9 |</td>
+        <td>contract</td><td>`shared/domain/rules/staging_readiness.py` reads every file under `holdouts/**` as a scenario stem; a `README.md` then expects a result that no run records. The same naming rule gives the PR Grade the Story's planned sc…</td></tr>
+    <tr><td>C12</td><td><code>designs/01-project-structure/configuration.md:29-32</code> — the stack preset cannot name a test command</td>
+        <td>**Stack presets (D28).** The installer asks for the product's stack: `node`, `python`, `go` or `other`. The preset sets
+the stack settings: <span class="del">`app_start_command`</span> and the `quality.toml` check commands. `other` leaves them `""` (not set). A
+not-set stack setting never refuses the start; the PO Agent plans a setup Story that sets it by a PR to `main`. A
+required key that is `""` counts as empty, whatever its type, and refuses the start with `CF604`.</td>
+        <td>**Stack presets (D28).** The installer asks for the product's stack: `node`, `python`, `go` or `other`. The preset sets
+the stack settings: <span class="add">`app_start_command`, `test_command`</span> and the `quality.toml` check commands.<span class="add"> `test_command` is the
+command the Quality Contract runs as its `tests` check, so a repo whose entry point is not the stack default names it
+here.</span> `other` leaves them `""` (not set). A
+not-set stack setting never refuses the start; the PO Agent plans a setup Story that sets it by a PR to `main`. A
+required key that is `""` counts as empty, whatever its type, and refuses the start with `CF604`.</td>
+        <td>contract</td><td>`quality_app.py` sniffs `npm test`, `uv run pytest` or `go test ./...` from a manifest; the `quality.toml` schema has no key for it.</td></tr>
+    <tr><td>C13</td><td><code>designs/01-project-structure/configuration.md:58</code> — no row says config load refuses a shared model</td>
+        <td>Helper subagents: Haiku 5.5, effort `low`, `autoCompactWindow: 100000` in their agent definition (the Haiku price step
+at 100K, R44). The Review Lead's model differs from the Dev Agent's (T8).</td>
+        <td>Helper subagents: Haiku 5.5, effort `low`, `autoCompactWindow: 100000` in their agent definition (the Haiku price step
+at 100K, R44). The Review Lead's model differs from the Dev Agent's (T8).<span class="add"> Config load refuses the two Profiles when
+their `model` values are equal (`CF608`, and the message names both files and the key).</span></td>
+        <td>doc</td><td>`shared/domain/rules/render_settings.py` and the config loader; `epics.md:1510`.</td></tr>
+    <tr><td>C14</td><td><code>designs/01-project-structure/configuration.md:73-74</code> — `quality.toml` omits `rule` and the output contract</td>
+        <td>| `checks.&lt;name&gt;.command` | string | Lint, types, coverage on changed lines, duplication, architecture rules (AD-18). From the stack preset; `""` = not set (D28) |
+| `checks.&lt;name&gt;.threshold` | number or string | Pass <span class="del">line;</span> only the User loosens it |</td>
+        <td>| `checks.&lt;name&gt;.command` | string | Lint, types, coverage on changed lines, duplication, architecture rules (AD-18). From the stack preset; `""` = not set (D28) |
+| <span class="add">`checks.&lt;name&gt;.rule` | string | How the command's answer is read: `zero` (exit 0), `min` or `max` (a number at or above/below `threshold`), or `no-new` (no number worse than the base). The measured value is the last number on stdout |
+| </span>`checks.&lt;name&gt;.threshold` | number or string | Pass <span class="add">line for `min`, `max` and `no-new`;</span> only the User loosens it |</td>
+        <td>doc</td><td>`quality.schema.json:28-44`; `quality_contract.py` reads the last number on stdout and requires exit 0 for `zero` and `min`/`max`.</td></tr>
+    <tr><td>C15</td><td><code>designs/01-project-structure/configuration.md:85</code> — `READINESS_SETTLE_WINDOW` has no value</td>
+        <td>| Health digest | every 15 min | FR-27, C32 |
+| Parked Stories per Lab | 2 | AD-20 |</td>
+        <td>| Health digest | every 15 min | FR-27, C32 |
+| <span class="add">Readiness settle window | 30 min (`READINESS_SETTLE_WINDOW`) | D2: a slow CI run or Holdout sweep must not be graded as a drop; after the window the grade uses what exists and names what was unsettled |
+| </span>Parked Stories per Lab | 2 | AD-20 |</td>
+        <td>doc</td><td>`shared/domain/constants/timings.py:22` is `timedelta(minutes=30)`; `grade_readiness_usecase.py:68,198-200`.</td></tr>
+    <tr><td>C16</td><td><code>designs/01-project-structure/README.md:78-82</code> — the app tree lists four apps; there are five</td>
+        <td>│   │   └── apps/                        # one composition root per process (guide's main + app.module)   NEW
+│   │       ├── runner_app.py
+│   │       ├── hook_app.py
+│   │       ├── statusline_app.py
+│   │       └── cli_app.py</td>
+        <td>│   │   └── apps/                        # one composition root per process (guide's main + app.module)   NEW
+│   │       ├── runner_app.py
+│   │       ├── hook_app.py
+│   │       ├── statusline_app.py
+│   │       <span class="add">├── quality_app.py           # Quality Contract I/O in CI (Story 5.1)
+│   │       </span>└── cli_app.py</td>
+        <td>doc</td><td>`runtime/celestia/apps/quality_app.py`; `workflows/factory-quality.yml:96-100` runs it.</td></tr>
+    <tr><td>C17</td><td><code>designs/01-project-structure/modules.md:150</code> — the merge row promises four commands another Story sends</td>
+        <td>| — `merge` | inside `ExecuteRequestUseCase` | Gold, or Silver + Decision Record, at the graded SHA; `stale-base` check (`staging_move_harmless`); `done` commit (`done_diff_only`); `factory/graded`; squash merge; writes `merging`, <span class="del">`merged`.</span> After commit: <span class="del">`SummarizeStoryCostCommand`,</span> readiness <span class="del">grade,</span> <span class="del">`PublishWikiCommand`</span> and <span class="del">`EpicRestartCommand`</span> <span class="del">(Retro</span> <span class="del">PR).</span> If lost: `ReconcileRunsUseCase` replays from the last record; outside-action keys find done work. A Plan PR takes AD-16's Plan branch: a Decision Record at the head SHA instead of a grade (`CF401`), `plan_pr_only` (`CF412`), one `approved_by` commit, no `done` commit. The board sync is not sent from this path: `publishing`'s loop timer runs it when the board is behind the last Plan merge, so board writes never hold the DM's answer | |</td>
+        <td>| — `merge` | inside `ExecuteRequestUseCase` | Gold, or Silver + Decision Record, at the graded SHA; `stale-base` check (`staging_move_harmless`); `done` commit (`done_diff_only`); `factory/graded`; squash merge; writes `merging`, <span class="add">`merged`; removes the Story worktree.</span> After commit: <span class="add">no other command from this path — `cost.summary` belongs to Story 7.1, the</span> readiness <span class="add">grade</span> <span class="add">to the `delivery` loop (Story 5.9), the Wiki publish to Story 7.7</span> and <span class="add">the</span> <span class="add">Epic</span> <span class="add">restart to Story 6.3, and each Story sends its own.</span> If lost: `ReconcileRunsUseCase` replays from the last record; outside-action keys find done work. A Plan PR takes AD-16's Plan branch: a Decision Record at the head SHA instead of a grade (`CF401`), `plan_pr_only` (`CF412`), one `approved_by` commit, no `done` commit. The board sync is not sent from this path: `publishing`'s loop timer runs it when the board is behind the last Plan merge, so board writes never hold the DM's answer | |</td>
+        <td>doc</td><td>`execute_request_usecase.py:680-683` sends only the board status and the worktree remove; the other four commands have no caller in this path.</td></tr>
+    <tr><td>C18</td><td><code>designs/01-project-structure/modules.md:157` and `:164</code> — no readiness loop entry</td>
+        <td>| `GradeReadinessUseCase` | <span class="del">`GradeReadinessHandler`</span> | Grades `staging` <span class="del">(`readiness_grade`);</span> writes `grade.readiness`; on a drop `WakeAgentCommand` to the DM | `GradePresenter` |</td>
+        <td>| `GradeReadinessUseCase` | <span class="add">`GradeReadinessHandler`; the `delivery` `loop` entry `readiness` on the fetched `origin/staging` tip</span> | Grades `staging` <span class="add">(`readiness_grade`) after the check runs and the staging Holdout results settle, or after `READINESS_SETTLE_WINDOW`;</span> writes `grade.readiness`; on a<span class="add"> settled</span> drop `WakeAgentCommand` to the DM | `GradePresenter` |</td>
+        <td>doc</td><td>`delivery_controller.py` and `delivery_module.py` register the `readiness` loop entry; `execute_loop` fetches `origin/staging`.</td></tr>
+    <tr><td>C19</td><td><code>designs/01-project-structure/modules.md:285</code> — the verdict row writes no inbox item and has no demoted case</td>
+        <td>| `SubmitVerdictUseCase` | `agent.review.verdict` | Review Lead only; refuses before CI and validation passed (`CF304`); posts one GitHub review with one inline comment per <span class="del">finding,</span> then writes the verdict file <span class="del">(D5).</span> If lost: retry; the key finds the review | `VerdictResponse` |</td>
+        <td>| `SubmitVerdictUseCase` | `agent.review.verdict` | Review Lead only; refuses before CI and validation passed (`CF304`); posts one GitHub review with one inline comment per <span class="add">finding (a finding with no line, or a review GitHub refused with `HTTP 422`, becomes a PR comment),</span> then writes the verdict file <span class="add">(D5) and one `inbox.item` of `item: verdict` to the DM whose `ref` is the verdict file.</span> If lost: retry; the key finds the review | `VerdictResponse` |</td>
+        <td>doc</td><td>`execute_request_usecase.py:477-499` writes the inbox item; `04-egress-api/github.md:85`; `epics.md:1522`.</td></tr>
+    <tr><td>C20</td><td><code>designs/01-project-structure/modules.md:99</code> — the health digest has no `stuck-review` check</td>
+        <td>| `RunHealthDigestUseCase` | timer `loop`, every 15 min | Runs the digest script; writes `health.digest`; on a problem `WakeAgentCommand` to the DM (FR-27). If lost: the next digest | `ClockResponse` |</td>
+        <td>| `RunHealthDigestUseCase` | timer `loop`, every 15 min | Runs the digest script; writes `health.digest`; on a problem `WakeAgentCommand` to the DM (FR-27). <span class="add">The checks are `stuck-lab`, `stale-claim`, `dependency-changed`, `staging-failing`, `health-problem` and `stuck-review`: a Story in `reviewing` whose `review_cycle` is at the cap and whose run has not moved for `HEALTH_STALL_WINDOW`. </span>If lost: the next digest | `ClockResponse` |</td>
+        <td>contract</td><td>`shared/domain/rules/health_digest.py` reports the five other checks; `P_HEALTH.schema.json:26-35` closes the enum.</td></tr>
+    <tr><td>C21</td><td><code>designs/02-factory-records/P_GRADE_PR.schema.json:7-14</code> — no merge-base field</td>
+        <td>  "required": [
+    "story_id",
+    "pr",
+    "sha",
+    "grade",
+    "failed_checks",
+    "risk_flags"
+  ],</td>
+        <td>  "required": [
+    "story_id",
+    "pr",
+    "sha",
+    <span class="add">"base_sha",
+    </span>"grade",
+    "failed_checks",
+    "risk_flags"
+  ],</td>
+        <td>contract</td><td>`P_GRADE_PR.schema.json:8-24`; `execute_request_usecase.py` reads `staging` for the diff and stores no base.</td></tr>
+    <tr><td>C22</td><td><code>designs/02-factory-records/P_GRADE_READINESS.schema.json:32-35</code> — no field names the merge that lowered the grade</td>
+        <td>    "merge_pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "The merge that triggered the grade; absent at start"
+    },</td>
+        <td>    "merge_pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "The merge that triggered the grade; absent at start"
+    },<span class="add">
+    "lowered_by_pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "The merge that lowered the grade since `previous`; set on the first grade that comes back up, and absent when no drop is open"
+    },</span></td>
+        <td>contract</td><td>`P_GRADE_READINESS.schema.json:32-35,43-46`; `grade_readiness_usecase.py` compares to `previous` and writes `fix_story_id`, no lowering PR.</td></tr>
+    <tr><td>C23</td><td><code>designs/02-factory-records/P_GRADE_READINESS.schema.json:5</code> — one record per tip hides an earlier merge</td>
+        <td>  "description": "Readiness Grade of staging at start or after a merge <span class="del">(FR-32)",</span></td>
+        <td>  "description": "Readiness Grade of staging at start or after a merge <span class="add">(FR-32). One record per merge PR: the loop grades each merge whose record is absent, so two merges inside the settle window get two records and a drop names its own merge",</span></td>
+        <td>contract</td><td>`grade_readiness_usecase.py` keys one record by the tip SHA; `merge_pr` is the tip's PR.</td></tr>
+    <tr><td>C24</td><td><code>designs/02-factory-records/P_GRADE_READINESS.schema.json:43-46</code> — a Plan or Wiki rise names no fix</td>
+        <td>    "fix_story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
+      "description": "Set on the grade that comes back <span class="del">up:</span> the <span class="del">fix</span> that restored it"
+    }</td>
+        <td>    "fix_story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
+      "description": "Set on the grade that comes back <span class="add">up when a Story restored it"
+    },
+    "fix_pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "Set on</span> the <span class="add">grade</span> that<span class="add"> comes back up when a Plan PR or a Wiki publish, not a Story,</span> restored it"
+    }</td>
+        <td>contract</td><td>`execute_request_usecase.py:619-659` writes no run state for the Plan branch or the Wiki publish; `grade_readiness_usecase.py` reads the Story id from `run.state-changed` with `to: merged`.</td></tr>
+    <tr><td>C25</td><td><code>designs/02-factory-records/escalation.opened.md:35` and `P_ESCALATION_OPENED.schema.json:62</code> — the `pr` field is called Silver-only</td>
+        <td>| `pr` | integer (prNumber) | No | <span class="del">Silver</span> <span class="del">review:</span> the PR |
+| `sha` | string (sha) | No | <span class="del">Silver review: the</span> graded SHA |</td>
+        <td>| `pr` | integer (prNumber) | No | <span class="add">The</span> <span class="add">PR</span> the <span class="add">Escalation is about: the Silver PR, or the Story </span>PR<span class="add"> for a rescue</span> |
+| `sha` | string (sha) | No | <span class="add">The</span> graded SHA <span class="add">the Escalation is about: the Silver SHA, or the Story PR head for a rescue </span>|</td>
+        <td>doc</td><td>`escalation.opened.md` "Rescue after 5 cycles" holds `"pr": 42`; the code writes it.</td></tr>
+    <tr><td>C26</td><td><code>designs/02-factory-records/P_INBOX_ITEM.schema.json:17-33</code> — no item kind for a thread reply</td>
+        <td>      "enum": [
+        "message",
+        "help",
+        "help-reply",
+        "escalation-answer",
+        "request-outcome",
+        "build-result",
+        "story-dispatch",
+        "verdict",
+        "notice",
+        "daily-review",
+        "health",
+        "interview",
+        "user-reply",
+        "user-review",
+        "user-issue"
+      ],</td>
+        <td>      "enum": [
+        "message",
+        "help",
+        "help-reply",
+        "escalation-answer",
+        "request-outcome",
+        "build-result",
+        "story-dispatch",
+        "verdict",
+        "notice",
+        "daily-review",
+        "health",
+        "interview",
+        "user-reply",
+        "user-review",
+        <span class="add">"review-reply",
+        </span>"user-issue"
+      ],</td>
+        <td>contract</td><td>`WatchGitHubUseCase` polls issue comments and reviews, never a reply in a review thread; `github_api.py:114` carries `review_comments`.</td></tr>
+    <tr><td>C27</td><td><code>designs/02-factory-records/P_HOLDOUT_RESULT.schema.json:7-12</code> — no record carries an acceptance criterion</td>
+        <td>  "required": [
+    "target",
+    <span class="del">"scenario_id",
+    </span>"sha",
+    "result"
+  ],</td>
+        <td>  "required": [
+    "target",
+    "sha",
+    "result"
+  ],</td>
+        <td>contract</td><td>`_catalog.json` holds no criterion kind; `skills/factory-validator/SKILL.md` step 10 records Scenarios only; `epics.md:1500` and `designs/README.md:168` demand every criterion.</td></tr>
+    <tr><td>C28</td><td><code>designs/README.md:112</code> — a new record kind `review.thread`; no record says a thread is agreed</td>
+        <td><span class="del">(no such row)</span></td>
+        <td><span class="add">(new record kind)</span></td>
+        <td>contract</td><td>`P_VERDICT` carries findings and no per-thread state; `P_INBOX_ITEM` carries no thread; `epics.md:1577` makes "every thread is agreed" a precondition of the grade.</td></tr>
+    <tr><td>C29</td><td><code>designs/02-factory-records/review.verdict.md:42-47</code> — the error table has no row for a SHA that already has a verdict</td>
+        <td>| <span class="del">Reader</span> <span class="del">gets</span> <span class="del">an</span> <span class="del">unknown</span> <span class="del">`kind`</span> <span class="del">or</span> <span class="del">field</span> | <span class="del">Ignore</span> <span class="del">it | — |
+| Writer repeats a `request_id` with the same fields | Return</span> the first <span class="del">record;</span> <span class="del">write</span> <span class="del">nothing</span> <span class="del">|</span> <span class="del">—</span> <span class="del">|
+|</span> <span class="del">Writer</span> <span class="del">repeats</span> <span class="del">a</span> <span class="del">`request_id`</span> <span class="del">with different fields | Refuse</span> | `CF104` |<span class="del">
+| CI or the App Validator has not passed at this SHA | Refuse | `CF304` |</span></td>
+        <td>| <span class="add">A</span> <span class="add">different</span> <span class="add">`request_id`</span> <span class="add">writes</span> <span class="add">a</span> <span class="add">PR</span> <span class="add">SHA that already has a verdict</span> | <span class="add">Refuse;</span> <span class="add">answering</span> the first <span class="add">verdict</span> <span class="add">would</span> <span class="add">tell</span> <span class="add">the</span> <span class="add">Review</span> <span class="add">Lead</span> <span class="add">its</span> <span class="add">new</span> <span class="add">verdict</span> <span class="add">was</span> <span class="add">posted</span> | `CF104` |</td>
+        <td>doc</td><td>`find_review` docstring says a Factory review of the SHA whose body differs is `CF104`; the record doc omits it.</td></tr>
+    <tr><td>C30</td><td><code>designs/04-egress-api/github.md:36</code> — the check-run read carries no output or identity</td>
+        <td>| CI results by SHA | `gh api repos/&lt;r&gt;/commits/&lt;sha&gt;/check-runs --paginate` | gate | `ExecuteRequestUseCase` (`grade`), `SubmitVerdictUseCase` <span class="del">(`CF304`)</span> | `check_runs[].name`, `status`, `conclusion`, <span class="del">`app.slug`</span> | — |</td>
+        <td>| CI results by SHA | `gh api repos/&lt;r&gt;/commits/&lt;sha&gt;/check-runs --paginate` | gate | `ExecuteRequestUseCase` (`grade`), `SubmitVerdictUseCase` <span class="add">(`CF304`), `SetRunStateUseCase` (`reviewing`, `CF304`), `GradeReadinessUseCase` (`ci-green`)</span> | `check_runs[].name`, `status`, `conclusion`, <span class="add">`app.slug`, `id`, `external_id`, `output.title`, `output.summary`, `started_at`</span> | — |</td>
+        <td>detail</td><td>`shared/domain/types/github_objects.py:50-58` carries `name`, `status`, `conclusion`, `id` and no `output`; `pr_grade.py` names each flag from the diff because the carrier text is unreadable; `WorkflowRun` identity is `…</td></tr>
+    <tr><td>C31</td><td><code>designs/04-egress-api/github.md:38</code> — the merge row promises a `--body` no row sources</td>
+        <td>| Merge | `gh pr merge &lt;n&gt; --repo &lt;r&gt; --squash --match-head-commit &lt;sha&gt; --subject <span class="del">&lt;title&gt; --body &lt;body&gt;`</span> | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | exit code | `gh pr view` shows `mergedAt` set → done |</td>
+        <td>| Merge | `gh pr merge &lt;n&gt; --repo &lt;r&gt; --squash --match-head-commit &lt;sha&gt; --subject <span class="add">&lt;title&gt;`</span> | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | exit code | `gh pr view` shows `mergedAt` set → done |</td>
+        <td>doc</td><td>`GitHubApi.merge_pr` sends no body; GitHub composes the squash body from the commits; the Field sources table names `--match-head-commit` and `--subject` only.</td></tr>
+    <tr><td>C32</td><td><code>designs/04-egress-api/github.md:45` and `:95</code> — a waiting Silver PR costs two reads</td>
+        <td>| Watch PRs that wait for the User (Silver, Plan) | `gh pr view &lt;n&gt; --repo &lt;r&gt; --json <span class="del">reviews,comments`</span> | gate | `WatchGitHubUseCase` | <span class="del">`reviews[]`, </span>`comments[]` by the <span class="del">User</span> | — |</td>
+        <td>| Watch PRs that wait for the User (Silver, Plan) | `gh pr view &lt;n&gt; --repo &lt;r&gt; --json <span class="add">comments`; `gh api repos/&lt;r&gt;/pulls/&lt;n&gt;/reviews --paginate`</span> | gate | `WatchGitHubUseCase` | `comments[]` by the <span class="add">User; `reviews[].id`, `author.login`, `state`, `submittedAt`</span> | — |</td>
+        <td>detail</td><td>`WatchGitHubUseCase` calls `pull_comments` and `pull_reviews`; the two calls are one `gh pr view --json comments` and one `gh api .../reviews`.</td></tr>
+    <tr><td>C33</td><td><code>designs/04-egress-api/github.md:85</code> — a 422 demotes one finding, the code demotes the review's comments</td>
+        <td>| `HTTP 422` | Validation failed (for example an inline comment on a line outside the diff) | `CF502`; for a review, one retry with that <span class="del">finding</span> moved to <span class="del">an</span> <span class="del">issue</span> comment |</td>
+        <td>| `HTTP 422` | Validation failed (for example an inline comment on a line outside the diff) | `CF502`; for a review, one retry with that <span class="add">review's inline comments</span> moved to <span class="add">PR</span> <span class="add">comments, one per finding. GitHub's answer names no</span> comment <span class="add">index, so the refused entry cannot be singled out </span>|</td>
+        <td>contract</td><td>GitHub's 422 body names `pull_request_review_thread.line` and `diff_hunk`, never an entry of `comments[]`; `epics.md:1528` says "that finding". The AC must change with this clause: C41.</td></tr>
+    <tr><td>C34</td><td><code>designs/04-egress-api/github.md:21</code> — every Agent body starts with a header, a review body may not</td>
+        <td>| Marker | every free-text body ends with `&lt;!-- factory-agent=&lt;fixed id&gt;; key=&lt;outside-action key&gt; --&gt;`; every Agent body starts with `**[&lt;display name&gt; · <span class="del">&lt;Role&gt;]**`</span> |</td>
+        <td>| Marker | every free-text body ends with `&lt;!-- factory-agent=&lt;fixed id&gt;; key=&lt;outside-action key&gt; --&gt;`; every Agent body starts with `**[&lt;display name&gt; · <span class="add">&lt;Role&gt;]**`, except a review body, which holds only the verdict and the finding count and is found by `commit_id` instead of a key</span> |</td>
+        <td>detail</td><td>`github.md:61` sources a review body as `summary` + marker, while the code posts `Approve.` / `Send back: N findings.` with no header or marker.</td></tr>
+    <tr><td>C35</td><td><code>designs/04-egress-api/github.md:36</code> — no read of the PR a merged commit came from</td>
+        <td>| <span class="del">CI</span> <span class="del">results</span> <span class="del">by</span> <span class="del">SHA</span> | `gh api <span class="del">repos/&lt;r&gt;/commits/&lt;sha&gt;/check-runs --paginate`</span> | gate | <span class="del">`ExecuteRequestUseCase` (`grade`), `SubmitVerdictUseCase` (`CF304`)</span> | <span class="del">`check_runs[].name`,</span> <span class="del">`status`,</span> <span class="del">`conclusion`,</span> <span class="del">`app.slug`</span> | — |</td>
+        <td>| <span class="add">PR</span> <span class="add">of</span> <span class="add">a</span> <span class="add">merged commit</span> | `gh api <span class="add">repos/&lt;r&gt;/commits/&lt;sha&gt;/pulls`</span> | gate | <span class="add">`GradeReadinessUseCase`</span> | <span class="add">the</span> <span class="add">PR</span> <span class="add">number</span> <span class="add">whose `merged_at` is newest and whose base is `staging`; none for a sync push</span> | — |</td>
+        <td>doc</td><td>`GitHubApi.pull_for_commit` and `github_gh_api.py:291-308`; `grade_readiness_usecase.py` calls it for `merge_pr`, `previous` and the drop notice.</td></tr>
+    <tr><td>C36</td><td><code>designs/07-sequences/03-grade-and-merge.puml:55-58</code> — the DM opens the Silver Escalation</td>
+        <td>alt gold
+    DM -&gt; DC : celestia request merge {pr 42, sha 3f9a1c2}
+else silver
+    DM -&gt; DC : celestia run set <span class="del">parked;</span> <span class="del">celestia</span> <span class="del">escalation</span> open <span class="del">{silver-review,</span> <span class="del">pr,</span> sha, code <span class="del">quoted}</span>
+    U -&gt; GH : reviews PR 42: "yes"</td>
+        <td>alt gold
+    DM -&gt; DC : celestia request merge {pr 42, sha 3f9a1c2}
+else silver
+    DM -&gt; DC : celestia run set <span class="add">parked
+    ER</span> <span class="add">-&gt;</span> <span class="add">GH :</span> open <span class="add">the</span> <span class="add">silver-review Escalation {pr,</span> sha, <span class="add">grade, flags}
+    ER -&gt; GH : post the grade, each flag and its </span>code <span class="add">on the PR</span>
+    U -&gt; GH : reviews PR 42: "yes"</td>
+        <td>contract</td><td>`execute_request_usecase.py:477-499` opens `silver-review` as the runner, because the grade is the runner's fact; the puml's actor and both writes differ. `epics.md:1631` says the DM asks; C40 changes that sentence.</td></tr>
+    <tr><td>C37</td><td><code>designs/07-sequences/03-grade-and-merge.puml:70-78</code> — the state write follows the check</td>
+        <td>ER -&gt; RULES : Gold, or Silver + Decision Record at the graded SHA?\nstaging moved since the grade only by done lines or the wiki path?
+activate RULES $SVC
+RULES --&gt; ER : yes
+deactivate RULES
+note right of ER
+  Refuse: CF401 grade blocks, CF403 SHA not graded,
+  CF402 stale-base (the Lab rebases; validate, review, grade again)
+end note<span class="del">
+ER -&gt; REPO : append run.state-changed grading→merging</span></td>
+        <td><span class="add">ER -&gt; REPO : append run.state-changed grading→merging
+activate REPO $DB
+REPO --&gt; ER : ok
+deactivate REPO
+</span>ER -&gt; RULES : Gold, or Silver + Decision Record at the graded SHA?\nstaging moved since the grade only by done lines or the wiki path?
+activate RULES $SVC
+RULES --&gt; ER : yes
+deactivate RULES
+note right of ER
+  Refuse: CF401 grade blocks, CF403 SHA not graded,
+  CF402 stale-base (the Lab rebases; validate, review, grade again)
+end note</td>
+        <td>detail</td><td>`execute_request_usecase.py:672-679` writes `merging` before `_moved_base`; the puml writes it after the check, which makes `merging → claimed` unreachable.</td></tr>
+    <tr><td>C38</td><td><code>epics.md:179</code> — the Quality Contract runs only on a PR SHA</td>
+        <td>- Quality Contract `.factory-runtime/config/quality.toml` (lint, types, coverage on changed lines, duplication, architecture rules) run by a Protected CI workflow `.github/workflows/factory-quality.yml` on every PR <span class="del">SHA,</span> compared with the merge base.</td>
+        <td>- Quality Contract `.factory-runtime/config/quality.toml` (lint, types, coverage on changed lines, duplication, architecture rules) run by a Protected CI workflow `.github/workflows/factory-quality.yml` on every PR <span class="add">SHA and on every push to `staging`,</span> compared with the merge base.</td>
+        <td>doc</td><td>`workflows/factory-quality.yml:6-9` has `pull_request` on `main` and `staging`, and `push` on `staging`. `epics.md:103` (NFR-5) still says "run on every PR" and reads correctly as a minimum; it is not changed.</td></tr>
+    <tr><td>C42</td><td><code>designs/03-ingress-api/rpc/agent.run.set.md:36-40</code> — the review packet has no published field</td>
+        <td>| <span class="del">`record_id`</span> | <span class="del">string (uuid7) | Yes | UUIDv7, lower-case hex; sorts by time |
+| `from` | string</span> or null | <span class="del">Yes</span> | <span class="del">Values:</span> <span class="del">`claimed`,</span> <span class="del">`building`,</span> <span class="del">`validating`,</span> <span class="del">`reviewing`,</span> <span class="del">`grading`,</span> <span class="del">`parked`, `merging`, `merged` |
+|</span> `to` <span class="del">|</span> <span class="del">string</span> <span class="del">|</span> <span class="del">Yes | Story run state; moves only as</span> the <span class="del">canon</span> <span class="del">table</span> <span class="del">says.</span> <span class="del">Values:</span> <span class="del">`claimed`,</span> <span class="del">`building`,</span> <span class="del">`validating`,</span> <span class="del">`reviewing`,</span> <span class="del">`grading`,</span> <span class="del">`parked`,</span> <span class="del">`merging`,</span> <span class="del">`merged`</span> |</td>
+        <td>| <span class="add">`packet`</span> | <span class="add">object</span> or null | <span class="add">No</span> | <span class="add">The</span> <span class="add">review</span> <span class="add">packet</span> <span class="add">the</span> <span class="add">runner</span> <span class="add">built</span> <span class="add">when</span> `to` <span class="add">is</span> <span class="add">`reviewing`:</span> <span class="add">Blueprint</span> <span class="add">refs,</span> the <span class="add">Story,</span> <span class="add">the</span> <span class="add">diff,</span> <span class="add">CI</span> <span class="add">results</span> <span class="add">and</span> <span class="add">holdout</span> <span class="add">results;</span> <span class="add">never</span> <span class="add">holdout</span> <span class="add">text</span> <span class="add">(AD-21). Absent on every other move</span> |</td>
+        <td>contract</td><td>`Epics 5.2`; `ReviewPacket` is built by the runner and read by the Review Lead; no design page names its shape.</td></tr>
+    <tr><td>C39</td><td><code>epics.md:1587</code> — AC 4 says a planned dependency raises no flag</td>
+        <td>**Given** a compatible upgrade,<span class="del"> a dependency the Blueprint plans,</span> a minor additive schema or API change, the PR size, or the number of Review Cycles used
+**Then** it raises no flag</td>
+        <td>**Given** a compatible upgrade, a minor additive schema or API change, the PR size, or the number of Review Cycles used
+**Then** it raises no flag<span class="add">
+
+**Given** an added dependency that the Blueprint plans
+**Then** `unplanned-dependency` still fires and the grade is Silver, because no record holds the Blueprint's dependency list; the Delivery Manager states in the PR thread why the dependency is planned (User decision, 2026-11-05)</span></td>
+        <td>contract</td><td>the User decided on 2026-11-05 that the dependency question is the AI's and the leader's call, not configuration; `factory-plan.schema.json` holds no dependency list; `configuration.md:15` holds none.</td></tr>
+    <tr><td>C40</td><td><code>epics.md:1631</code> — the DM asks on a Silver PR; the runner opens the issue</td>
+        <td>**Then** the DM parks the <span class="del">Story</span> and <span class="del">asks</span> the <span class="del">User</span> on the <span class="del">PR:</span> the grade, each risk flag, and the code each flag is about quoted inline, clear in under 30 seconds</td>
+        <td>**Then** the DM parks the <span class="add">Story,</span> and <span class="add">the runner opens</span> the <span class="add">`silver-review` Escalation</span> on the <span class="add">PR with</span> the grade, each risk flag, and the code each flag is about quoted inline, clear in under 30 seconds</td>
+        <td>contract</td><td>`execute_request_usecase.py:477-499`; the grade is the runner's fact (AD-16 `:448`).</td></tr>
+    <tr><td>C41</td><td><code>epics.md:1528</code> — a 422 retry moves one finding</td>
+        <td>**Then** the runner retries once with that <span class="del">finding</span> moved to <span class="del">a </span>PR comment</td>
+        <td>**Then** the runner retries once with that <span class="add">review's inline comments</span> moved to PR <span class="add">comments, one per finding, because GitHub's answer names no </span>comment<span class="add"> index</span></td>
+        <td>contract</td><td>`github.md:85`; GitHub's 422 body; `execute_request_usecase.py` demotes every comment.</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>designs/README.md</code>, <code>01-project-structure/{error-codes,shared-domain,configuration,modules,README}.md</code>, <code>02-factory-records/{P_GRADE_PR,P_GRADE_READINESS,P_HOLDOUT_RESULT,P_INBOX_ITEM,P_ESCALATION_OPENED,review.verdict,escalation.opened}</code>, <code>04-egress-api/github.md</code>, <code>07-sequences/03-grade-and-merge.puml</code>, <code>epics.md</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-11-05-epic-5-close';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.review select'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  selects.forEach(function (s) {
+    if (state[s.dataset.key]) s.value = state[s.dataset.key];
+    s.addEventListener('change', function () { state[s.dataset.key] = s.value; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
