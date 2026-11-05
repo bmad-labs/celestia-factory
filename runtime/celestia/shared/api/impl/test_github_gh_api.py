@@ -8,6 +8,7 @@ import pytest
 from celestia.shared.api.impl.github_gh_api import GitHubGhApi
 from celestia.shared.domain.apis.github_api import ReviewLineRefused
 from celestia.shared.domain.constants.branches import STAGING_BRANCH
+from celestia.shared.domain.rules.github_watch import FACTORY_MARKER
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.github_objects import (
     NewIssue,
@@ -1720,3 +1721,129 @@ def test_should_ignore_a_pr_whose_merge_time_does_not_parse():
 
     # Assert
     assert number == 42
+
+
+def test_should_read_each_user_issue_with_its_title_time_and_excerpt_when_the_watch_polls():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "number": 63,
+                "url": "https://github.com/acme/shop/issues/63",
+                "title": "Login is blank",
+                "createdAt": "2026-11-02T08:30:00Z",
+                "body": "The login page is blank.\n\nSteps: open /login.",
+            }
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    issues = target.user_issues("octocat")
+
+    # Assert
+    [issue] = issues
+    assert (issue.number, issue.title, issue.url) == (
+        63,
+        "Login is blank",
+        "https://github.com/acme/shop/issues/63",
+    )
+    assert issue.created_at == datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
+    assert issue.excerpt == "The login page is blank. Steps: open /login."
+    assert issue.factory is False
+    assert mock_run.argvs[0] == [
+        "gh",
+        "issue",
+        "list",
+        "--author",
+        "octocat",
+        "--state",
+        "open",
+        "--limit",
+        "50",
+        "--json",
+        "number,url,title,createdAt,body",
+        "--repo",
+        "acme/shop",
+    ]
+
+
+def test_should_skip_a_broken_entry_when_the_issue_list_reads():
+    # Arrange
+    answer = json.dumps(
+        [
+            {"number": 64, "title": "No URL"},
+            {
+                "number": 63,
+                "url": "https://github.com/acme/shop/issues/63",
+                "title": "Login is blank",
+                "createdAt": "2026-11-02T08:30:00Z",
+                "body": "The login page is blank.",
+            },
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    issues = target.user_issues("octocat")
+
+    # Assert
+    assert [issue.number for issue in issues] == [63]
+
+
+def test_should_mark_an_issue_that_carries_the_factory_marker_when_the_watch_lists_the_users_issues():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "number": 64,
+                "url": "https://github.com/acme/shop/issues/64",
+                "title": "The login flow is ready to try",
+                "createdAt": "2026-11-02T08:30:00Z",
+                "body": "Ready to try.\n\n<!-- factory-agent=delivery-manager; key=release:6.1 -->",
+            },
+            {
+                "number": 63,
+                "url": "https://github.com/acme/shop/issues/63",
+                "title": "Login is blank",
+                "createdAt": "2026-11-02T08:30:00Z",
+                "body": "The login page is blank.",
+            },
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    issues = target.user_issues("octocat")
+
+    # Assert
+    assert [(issue.number, issue.factory) for issue in issues] == [(64, True), (63, False)]
+
+
+def test_should_mark_an_issue_when_its_factory_marker_lies_past_the_excerpt():
+    # Arrange
+    body = f"{'x' * 150}\n\n<!-- factory-agent=delivery-manager; key=release:6.1 -->"
+    answer = json.dumps(
+        [
+            {
+                "number": 64,
+                "url": "https://github.com/acme/shop/issues/64",
+                "title": "The login flow is ready to try",
+                "createdAt": "2026-11-02T08:30:00Z",
+                "body": body,
+            }
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    issues = target.user_issues("octocat")
+
+    # Assert
+    [issue] = issues
+    assert issue.factory is True
+    assert FACTORY_MARKER not in issue.excerpt

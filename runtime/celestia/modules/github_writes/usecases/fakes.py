@@ -123,6 +123,10 @@ class FakeGitHub:
         """No Plan PR waits in these tests; the watch reads an empty list."""
         return ()
 
+    def user_issues(self, login: str) -> tuple:
+        """No issue the User filed waits in these tests; the watch reads an empty list."""
+        return ()
+
     def pull_comments(self, number: int) -> tuple:
         return ()
 

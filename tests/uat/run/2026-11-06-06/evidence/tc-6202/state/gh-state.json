@@ -1,0 +1,25 @@
+{
+  "next_pr": 43,
+  "next_issue": 60,
+  "next_comment": 3001,
+  "main_sha": "1379d0a36aa230cf36a2e4897d04b28a2f037d4a",
+  "prs": [
+    {
+      "number": 42,
+      "url": "https://github.com/acme/uat37/pull/42",
+      "head": "plan/epic-3",
+      "base": "staging",
+      "title": "The fix for issue 63",
+      "body": "**[Nahida \u00b7 PO]**\n\n**What I understood**\n\nThe User filed a blank login page. The fix Story restores it, then the login Stories go on.\n\n**Gaps**\n\nFixes the problem the User filed in #63. The Story checks the password before it renders the page.\n\n**Always review**\n\n- `src/auth/**`\n\n<!-- factory-agent=po; key=pr:plan/epic-3:1739e6924f0e -->"
+    }
+  ],
+  "issues": [],
+  "comments": {},
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [],
+  "check_runs": [],
+  "checks": {},
+  "commit_pulls": {}
+}

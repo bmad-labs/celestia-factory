@@ -20,7 +20,7 @@ holding the gate counts and the UAT table.
 
 ## Next Story
 
-Epic 6 Story 6.2, "Problems the User files become Stories". 6.1 is merged; the Epic 5
+Epic 6 Story 6.3, "Retrospective at the end of each Epic". 6.1 and 6.2 are merged; the Epic 5
 retrospective is at `epic-5-retro-2026-11-06.md` with six actions, three carried from Epic 4.
 
 ## Gates
