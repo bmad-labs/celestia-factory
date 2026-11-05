@@ -44,8 +44,13 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 ### Where a run happens
 
 Every new UAT run happens on the Tart VM `factory-lab` (macOS 15), never on the host. Start it with
-`tart-box start` and stop it with `tart-box stop` when the run ends; `AGENTS.md` §15 holds the guide
-and the guest map.
+`tart-box start`, leave it running while cases need it, stop it with `tart-box stop` between cases that
+do not, and always stop it when the run ends; `AGENTS.md` §15 holds the guide and the guest map.
+
+Enable the desktop tools once at the start of the agent session with `tart-box start-mcp`, and disable
+them with `tart-box stop-mcp` when the session ends. Do not toggle them between cases: the tool list is
+part of the prompt cache, and a change mid-session discards it. The VM itself may start and stop as
+each case needs it; the relay keeps the tool list stable while it is off.
 
 The runs dated 2026-10-31 and 2026-11-01 passed on the host. They stay in this plan as history. They
 are not repeated on the host, and a new case is not accepted from a host run.
@@ -100,6 +105,9 @@ the split.
 
 - A visible screen needs `tart-box gui`. `tart-box start` is headless, and `cua-vm` then finds no
   window; the run summary says which boot the run used.
+- The `cua-vm` tools stay listed while the VM is off, because the host relay serves the tool snapshot.
+  A call before `tart-box start` answers `cua-vm: guest is not reachable`; stop the VM only between
+  cases, and start it again before the next desktop step.
 - A desktop step saves its screenshot into the run's `evidence/` folder and records one line of what
   was seen and which recorded fact it matches.
 - A case that adds a desktop step says in its `**Host / environment**` line what it expects to see
