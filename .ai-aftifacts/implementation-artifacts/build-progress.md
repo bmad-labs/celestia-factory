@@ -24,6 +24,25 @@ Epic 6 Story 6.6, "Blueprint changes flag the Stories they affect". 6.1, 6.2 and
 6.3 and 6.4 (the retrospective and the Epic restart) remain after it. The Epic 5 retrospective is at
 `epic-5-retro-2026-11-06.md` with six actions, three carried from Epic 4.
 
+Facts gathered for 6.6 that save a planning pass:
+
+- A `blueprint_refs` entry is `{doc, anchor, sha256}` and the PO's rule (`skills/factory-po/SKILL.md:147-148`)
+  fixes the hash: "anchor is the heading's GitHub slug, without the `#`. `sha256` is 64 lowercase hex
+  characters over that section's text." The section text runs from the heading through the line before the
+  next heading of the same or higher level; that is the rule a pure `blueprint_drift` must implement.
+- The sync hook is `modules/delivery/commands/handlers/sync_staging_handler.py`: after a clean merge it
+  already writes one `notice` to the PO (`:132-155`). The drift list belongs on that path, against the new
+  `staging` tip.
+- `shared/domain/rules/health_digest.py:139` `dependency_changed()` answers `()`; the `depends_on` half of
+  AC 4 needs a stored "last plan" to compare against, and no file holds one yet.
+- The Bronze `stale-blueprint` grade is an override in the Story grade path, not a risk flag: AC says
+  Bronze, and a flag would only reach Silver.
+
+Remaining Epic 6 Stories, in build order: 6.6, then 6.3 (retrospective on the last Story's merge or park,
+Retro PR with only the retro files, merges on the Review Lead's verdict), then 6.4 (Epic restart: the DM
+and the Review Lead write `scope: epic` Handover Notes, final save, `end_reason: epic-restart`, new
+sessions read their own note; the runner already sends `EpicRestartCommand`).
+
 ## Gates
 
 `uv run --no-project --with ruff==0.17.3 ruff format --check`, the same with `ruff check`,
