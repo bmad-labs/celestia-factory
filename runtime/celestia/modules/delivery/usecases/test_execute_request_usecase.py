@@ -29,6 +29,7 @@ from celestia.modules.talk.usecases.ensure_lab_channel_usecase import EnsureLabC
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS, PLANNING_ARTIFACTS
 from celestia.shared.domain.entities.fakes import make_session
@@ -43,12 +44,15 @@ from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG
 from celestia.shared.domain.rules.github_writes import outside_action_key
+from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.review_verdict import verdict_path
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import CheckRun, Comment, Issue, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -228,9 +232,15 @@ class World:
 
 @dataclass
 class FakePlan:
-    """The plan a board status write reads: one Story of the unit, or none when the test names another."""
+    """The plan the board status write reads: one Story per entry, parsed by the real repository."""
 
     stories: tuple = ()
+
+    def __post_init__(self) -> None:
+        self._plan = YamlPlanRepository(Path("/nonexistent"), PyYamlParser(), JsonschemaValidator())
+
+    def entries(self, text):
+        return self._plan.entries(text)
 
     def story(self, story_id):
         found = next((story for story in self.stories if story.id == story_id), None)
@@ -813,6 +823,353 @@ def test_should_send_no_board_sync_when_the_merge_is_refused(tmp_path):
 
     # Assert
     assert world.synced == []
+
+
+DECISION_IN_PLAN = "0199a6f0-0530-7000-8000-000000000053"
+REF = (
+    "    blueprint_refs:\n"
+    "      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md\n"
+    "        anchor: FR-1\n"
+    "        sha256: " + "a" * 64 + "\n"
+)
+APPROVED_PLAN = (
+    "version: 1\n"
+    "work_units:\n"
+    "  - id: epic-3\n"
+    "    flow: project\n"
+    "    path: .ai-aftifacts/planning-artifacts/epics.md\n"
+    "    reason: Several Stories share one design.\n"
+    f"    approved_by: {DECISION_IN_PLAN}\n"
+    "stories:\n"
+    "  - id: 3-1\n"
+    "    unit: epic-3\n"
+    "    title: The first Story\n"
+    "    kind: feature\n"
+    "    depends_on: []\n"
+    "    touches:\n"
+    "      - src/**\n" + REF
+)
+REVISED_PLAN = APPROVED_PLAN.replace("The first Story", "The first Story, revised")
+NEW_UNIT_PLAN = APPROVED_PLAN.replace(
+    "stories:\n",
+    "  - id: epic-4\n"
+    "    flow: project\n"
+    "    path: .ai-aftifacts/planning-artifacts/epics.md\n"
+    "    reason: A new Epic.\n"
+    "stories:\n"
+    "  - id: 4-1\n"
+    "    unit: epic-4\n"
+    "    title: The new Epic's first Story\n"
+    "    kind: feature\n"
+    "    depends_on: []\n"
+    "    touches:\n"
+    "      - docs/**\n" + REF,
+)
+QUICK_PLAN = (
+    "version: 1\n"
+    "work_units:\n"
+    "  - id: spec-billing\n"
+    "    flow: quick\n"
+    "    path: .ai-aftifacts/specs/spec-billing/SPEC.md\n"
+    "    reason: One spec folder.\n"
+    f"    approved_by: {DECISION_IN_PLAN}\n"
+    "stories:\n"
+    "  - id: billing.3\n"
+    "    unit: spec-billing\n"
+    "    title: Export invoices\n"
+    "    kind: feature\n"
+    "    depends_on: []\n"
+    "    touches:\n"
+    "      - src/billing/**\n" + REF
+)
+REVISED_QUICK_PLAN = QUICK_PLAN.replace("Export invoices", "Export invoices, revised")
+EMPTY_QUICK_PLAN = QUICK_PLAN[: QUICK_PLAN.index("stories:")] + "stories: []\n"
+MIXED_NEW_UNIT_PLAN = QUICK_PLAN.replace(
+    "stories:\n",
+    "  - id: epic-6\n"
+    "    flow: project\n"
+    "    path: .ai-aftifacts/planning-artifacts/epics.md\n"
+    "    reason: The next Epic.\n"
+    "stories:\n"
+    "  - id: 6-1\n"
+    "    unit: epic-6\n"
+    "    title: The new Epic's first Story\n"
+    "    kind: feature\n"
+    "    depends_on: []\n"
+    "    touches:\n"
+    "      - docs/**\n" + REF,
+)
+QUICK_SPEC = ".ai-aftifacts/specs/spec-billing/stories/3-export.md"
+
+
+def _seed_plan_verdict(world, sha, verdict="approve"):
+    world.snapshots.documents[verdict_path(PR, sha)] = {
+        "pr": PR,
+        "sha": sha,
+        "verdict": verdict,
+        "review_url": "https://github.com/acme/shop/pull/51#pullrequestreview-1000",
+        "findings": [],
+    }
+
+
+def _merge_inside_plan(tmp_path, plan_text=REVISED_PLAN):
+    return _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, APPROVED_PLAN),
+        plan_text=plan_text,
+    )
+
+
+def test_should_merge_with_no_decision_record_when_the_verdict_approves_a_change_inside_a_unit(tmp_path):
+    # Arrange
+    world = _merge_inside_plan(tmp_path)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    [check] = _events(world.github, "check")
+    assert result.to_data()["outcome"] == (
+        f"PR {PR} squash-merged to staging with epic-3 reviewed by the Review Lead"
+    )
+    assert len(_events(world.github, "merge")) == 1
+    assert check[4:] == (
+        "epic-3 reviewed",
+        f"Review Lead approved {world.head[:12]}; every path is a Ticket Tree file",
+    )
+    assert _records_of(world.records, "request.refused") == []
+    assert world.records.records(DECISIONS_LOG) == []
+    assert run_git("rev-list", "--count", f"{world.head}..plan/epic-3", cwd=world.origin).strip() == "0"
+
+
+def test_should_stamp_no_approved_by_when_a_revised_story_merges_inside_the_unit(tmp_path):
+    # Arrange
+    world = _merge_inside_plan(tmp_path)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    plan = _branch_plan(world.origin)
+    assert len(_events(world.github, "merge")) == 1
+    assert plan.count("approved_by:") == 1
+    assert f"approved_by: {DECISION_IN_PLAN}" in plan
+
+
+def test_should_refuse_cf304_and_merge_nothing_when_the_plan_pr_has_no_verdict(tmp_path):
+    # Arrange
+    world = _merge_inside_plan(tmp_path)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF304"
+    assert "Review Lead" in refused.fields["message"]
+    assert world.github.events == []
+
+
+def test_should_refuse_cf304_when_the_verdict_sends_the_plan_pr_back(tmp_path):
+    # Arrange
+    world = _merge_inside_plan(tmp_path)
+    _seed_plan_verdict(world, world.head, verdict="send-back")
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert result.to_data()["code"] == "CF304"
+    assert world.github.events == []
+
+
+def test_should_refuse_cf401_when_a_plan_pr_adds_a_unit_and_no_decision_record_names_it(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, APPROVED_PLAN), plan_text=NEW_UNIT_PLAN)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-4"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF401"
+    assert "Decision Record" in refused.fields["message"]
+    assert "adds work unit epic-4" in refused.fields["message"]
+    assert world.github.events == []
+
+
+def test_should_merge_and_stamp_the_new_unit_when_its_decision_record_names_it(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, APPROVED_PLAN), plan_text=NEW_UNIT_PLAN)
+    decision = _seed_decision(world.records, sha=world.head, unit="epic-4")
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-4"))
+
+    # Assert
+    plan = _branch_plan(world.origin)
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert len(_events(world.github, "merge")) == 1
+    assert f"approved_by: {decision.id}" in plan
+    assert plan.count("approved_by:") == 2
+
+
+def test_should_refuse_cf401_naming_bronze_when_a_running_story_spec_changes(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, QUICK_PLAN), plan_text=REVISED_QUICK_PLAN)
+    head = push_change(world.origin, "plan/epic-3", QUICK_SPEC, "# build it\n", tmp_path / "spec")
+    world.github.state = replace(world.github.state, head_sha=head)
+    _seed_run(world.records, to="building", story_id="billing.3")
+    _seed_plan_verdict(world, head)
+
+    # Act
+    result = world.target.execute(_request(sha=head, work_unit="spec-billing"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF401"
+    assert "Bronze" in refused.fields["message"]
+    assert "billing.3" in refused.fields["message"]
+    assert QUICK_SPEC in refused.fields["message"]
+    assert world.github.events == []
+    assert world.records.records(record_source("grades", story_id="billing.3")) == []
+
+
+def test_should_merge_the_spec_change_when_that_story_is_parked(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, QUICK_PLAN), plan_text=REVISED_QUICK_PLAN)
+    head = push_change(world.origin, "plan/epic-3", QUICK_SPEC, "# build it\n", tmp_path / "spec")
+    world.github.state = replace(world.github.state, head_sha=head)
+    _seed_run(world.records, to="parked", story_id="billing.3")
+    _seed_plan_verdict(world, head)
+
+    # Act
+    result = world.target.execute(_request(sha=head, work_unit="spec-billing"))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_refuse_cf402_when_staging_moved_since_the_branch_point_inside_a_unit(tmp_path):
+    # Arrange
+    world = _merge_inside_plan(tmp_path)
+    _seed_plan_verdict(world, world.head)
+    push_change(world.origin, "staging", EPICS, "## Epic 6: more\n", tmp_path / "moved")
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF402"
+    assert "branch point" in refused.fields["message"]
+    assert _events(world.github, "merge") == []
+
+
+def test_should_refuse_cf412_when_a_plan_pr_changes_a_project_flow_story_spec(tmp_path):
+    # Arrange
+    world = _merge_inside_plan(tmp_path)
+    head = push_change(
+        world.origin,
+        "plan/epic-3",
+        f"{IMPLEMENTATION_ARTIFACTS}/spec-3-1-login.md",
+        "---\nstatus: 'ready-for-dev'\n---\n",
+        tmp_path / "spec",
+    )
+    world.github.state = replace(world.github.state, head_sha=head)
+    _seed_plan_verdict(world, head)
+
+    # Act
+    result = world.target.execute(_request(sha=head, work_unit="epic-3"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF412"
+    assert "spec-3-1-login.md" in refused.fields["message"]
+    assert _events(world.github, "merge") == []
+
+
+def test_should_refuse_cf401_naming_bronze_when_a_new_unit_carries_a_running_storys_spec(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, QUICK_PLAN), plan_text=MIXED_NEW_UNIT_PLAN)
+    head = push_change(world.origin, "plan/epic-3", QUICK_SPEC, "# build it\n", tmp_path / "spec")
+    world.github.state = replace(world.github.state, head_sha=head)
+    _seed_run(world.records, to="building", story_id="billing.3")
+    _seed_plan_verdict(world, head)
+
+    # Act
+    result = world.target.execute(_request(sha=head, work_unit="epic-6"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF401"
+    assert "Bronze" in refused.fields["message"]
+    assert "billing.3" in refused.fields["message"]
+    assert world.github.events == []
+
+
+def test_should_refuse_cf401_naming_bronze_when_the_plan_removes_a_running_story(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, QUICK_PLAN), plan_text=EMPTY_QUICK_PLAN)
+    _seed_run(world.records, to="building", story_id="billing.3")
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="spec-billing"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF401"
+    assert "removes Story billing.3" in refused.fields["message"]
+    assert "Bronze" in refused.fields["message"]
+    assert world.github.events == []
+
+
+def test_should_merge_when_the_plan_removes_a_parked_story(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, QUICK_PLAN), plan_text=EMPTY_QUICK_PLAN)
+    _seed_run(world.records, to="parked", story_id="billing.3")
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="spec-billing"))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_refuse_cf101_before_reading_the_plan_when_the_pr_is_not_at_the_asked_sha(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, "not: [a plan\n"), plan_text=APPROVED_PLAN)
+
+    # Act
+    result = world.target.execute(_request(sha="8" * 40, work_unit="epic-3"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF101"
+    assert "not at the approved" in refused.fields["message"]
+    assert world.github.events == []
+
+
+def test_should_refuse_cf401_when_the_named_unit_has_no_approved_by(tmp_path):
+    # Arrange
+    plan = APPROVED_PLAN.replace(f"    approved_by: {DECISION_IN_PLAN}\n", "")
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, plan), plan_text=plan.replace("first", "revised"))
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF401"
+    assert "approved_by" in refused.fields["message"]
+    assert world.github.events == []
 
 
 LAB_NAMES = {"lab": "Liyue", "dev": "Keqing", "validator": "Ganyu"}

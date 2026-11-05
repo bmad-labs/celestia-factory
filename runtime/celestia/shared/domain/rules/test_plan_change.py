@@ -1,0 +1,237 @@
+from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.entities.story import Story
+from celestia.shared.domain.entities.work_unit import WorkUnit
+from celestia.shared.domain.enums.run_state import RunState
+from celestia.shared.domain.rules.plan_change import removed_running, running_specs, stay_refusal
+
+DECISION = "0199a6f0-0530-7000-8000-000000000053"
+
+
+def _unit(unit_id="epic-3", approved_by=DECISION):
+    return WorkUnit(
+        id=unit_id,
+        flow="project",
+        path=".ai-aftifacts/planning-artifacts/epics.md",
+        reason="Several Stories share one design.",
+        approved_by=approved_by,
+    )
+
+
+def _story(story_id="3-1", unit="epic-3", title="The first Story"):
+    return Story(
+        id=story_id,
+        unit=unit,
+        title=title,
+        kind="feature",
+        depends_on=(),
+        touches=("src/**",),
+        blueprint_refs=(),
+        order=1,
+        spec_file=None,
+    )
+
+
+def _entries(units=(), stories=()):
+    return list(units), list(stories)
+
+
+def test_should_accept_a_story_change_inside_the_approved_unit_when_one_unit_is_approved():
+    # Arrange
+    base = _entries([_unit()], [_story()])
+    head = _entries([_unit()], [_story(title="The first Story, revised")])
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-3")
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_refuse_a_new_unit_when_the_plan_adds_one():
+    # Arrange
+    base = _entries([_unit()], [_story()])
+    head = _entries([_unit(), _unit("epic-4")], [_story()])
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-4")
+
+    # Assert
+    assert refusal is not None
+    assert "epic-4" in refusal
+    assert "Decision Record" in refusal
+
+
+def test_should_refuse_a_unit_that_is_not_on_staging_when_the_request_names_it():
+    # Arrange
+    base = _entries([_unit()], [_story()])
+    head = _entries([_unit()], [_story()])
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-9")
+
+    # Assert
+    assert refusal == "work unit epic-9 is not in the plan on `staging`"
+
+
+def test_should_refuse_an_unapproved_unit_when_the_first_split_has_no_decision_record():
+    # Arrange
+    base = _entries([_unit(approved_by=None)], [_story()])
+    head = _entries([_unit(approved_by=None)], [_story(title="Revised")])
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-3")
+
+    # Assert
+    assert refusal is not None
+    assert "approved_by" in refusal
+
+
+def test_should_refuse_the_dropped_line_when_the_branch_predates_the_approval():
+    # Arrange
+    base = _entries([_unit()], [_story()])
+    head = _entries([_unit(approved_by=None)], [_story()])
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-3")
+
+    # Assert
+    assert refusal is not None
+    assert "rebase" in refusal
+
+
+def test_should_refuse_the_unit_itself_when_only_its_path_changed():
+    # Arrange
+    base = _entries([_unit()], [_story()])
+    moved = WorkUnit(
+        id="epic-3",
+        flow="project",
+        path=".ai-aftifacts/planning-artifacts/other.md",
+        reason="Several Stories share one design.",
+        approved_by=DECISION,
+    )
+    head = _entries([moved], [_story()])
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-3")
+
+    # Assert
+    assert refusal is not None
+    assert "not only its Stories" in refusal
+
+
+def test_should_refuse_another_units_story_when_the_plan_adds_it():
+    # Arrange
+    base = _entries([_unit(), _unit("epic-4")], [_story()])
+    head = _entries(
+        [_unit(), _unit("epic-4")],
+        [_story(), _story("4-1", unit="epic-4")],
+    )
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-3")
+
+    # Assert
+    assert refusal is not None
+    assert "4-1" in refusal
+    assert "epic-4" in refusal
+
+
+def test_should_refuse_a_story_moved_into_the_unit_when_it_belongs_to_another():
+    # Arrange
+    base = _entries([_unit(), _unit("epic-4")], [_story(), _story("4-1", unit="epic-4")])
+    head = _entries([_unit(), _unit("epic-4")], [_story(), _story("4-1", unit="epic-3")])
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-3")
+
+    # Assert
+    assert refusal is not None
+    assert "4-1" in refusal
+
+
+def test_should_refuse_a_removed_unit_when_the_plan_drops_it():
+    # Arrange
+    base = _entries([_unit(), _unit("epic-4")], [_story()])
+    head = _entries([_unit()], [_story()])
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-4")
+
+    # Assert
+    assert refusal is not None
+    assert "removes work unit epic-4" in refusal
+
+
+def test_should_name_the_running_spec_when_a_running_story_owns_it():
+    # Arrange
+    paths = (".ai-aftifacts/specs/spec-billing/stories/3-export.md", "src/billing.py")
+    runs = [Run("billing.3", state=RunState.BUILDING)]
+
+    # Act
+    found = running_specs(paths, runs)
+
+    # Assert
+    assert found == (("billing.3", paths[0]),)
+
+
+def test_should_ignore_the_spec_when_its_story_is_parked_or_merged():
+    # Arrange
+    paths = (".ai-aftifacts/specs/spec-billing/stories/3-export.md",)
+    runs = [Run("billing.3", state=RunState.PARKED), Run("billing.4", state=RunState.MERGED)]
+
+    # Act
+    found = running_specs(paths, runs)
+
+    # Assert
+    assert found == ()
+
+
+def test_should_ignore_a_changed_file_when_it_is_not_a_spec():
+    # Arrange
+    paths = (".ai-aftifacts/planning-artifacts/epics.md",)
+    runs = [Run("billing.3", state=RunState.BUILDING)]
+
+    # Act
+    found = running_specs(paths, runs)
+
+    # Assert
+    assert found == ()
+
+
+def test_should_name_the_removed_story_when_its_run_is_running():
+    # Arrange
+    base = [_story()]
+    head = []
+    runs = [Run("3-1", state=RunState.BUILDING)]
+
+    # Act
+    removed = removed_running(base, head, runs)
+
+    # Assert
+    assert removed == ("3-1",)
+
+
+def test_should_ignore_a_removed_story_when_it_is_parked_or_merged():
+    # Arrange
+    base = [_story()]
+    head = []
+    runs = [Run("3-1", state=RunState.PARKED), Run("3-2", state=RunState.MERGED)]
+
+    # Act
+    removed = removed_running(base, head, runs)
+
+    # Assert
+    assert removed == ()
+
+
+def test_should_ignore_a_story_when_the_plan_keeps_it():
+    # Arrange
+    base = [_story()]
+    head = [_story(title="Revised")]
+    runs = [Run("3-1", state=RunState.BUILDING)]
+
+    # Act
+    removed = removed_running(base, head, runs)
+
+    # Assert
+    assert removed == ()

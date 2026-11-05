@@ -94,7 +94,8 @@ are not repeated on the host, and a new case is not accepted from a host run.
 | 3.7 (the Architect answers a routed design question) | NO: it needs a real Claude Code turn in a Factory-launched session, at the User's provider cost | YES: the Architect's tab, the `help-reply` text and `celestia session-log` | BLOCKED, the User runs it |
 | 3.7 harness (`tests/uat/harness/story-3-7/`) | YES: `start-harness.sh fresh` lays out the scratch home, the bare `origin` with `staging` and `main`, the gate clone, the stand-in `gh` and `claude`, starts the runner and warms it until the deploy and the cursor exist | YES: `socket_exit=0`, `deployed_exit=0`, `cursor_exit=0` and `main=<sha>`, then the runner log, `github-watch.json`, the PO inbox and bell, and `origin`'s `staging` | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-06/`); host dry run of TC-3.7-02 passed all three parts |
 | 1.13 (battery warning, sleep recovery) | NO: the VM cannot sleep (`sudo pmset sleepnow` answers `Unable to sleep system: error 0xe00002e2`, with `caffeinate` stopped first) and `tart suspend` cold-boots the guest; it has no battery (`pmset -g batt` reads `AC Power`, `hw.model` is `VirtualMac2,1`) | YES | BLOCKED 2026-11-03, the User runs them on a Mac that can suspend and run on battery |
-| 5.9 (the loop's settle gate, the Gold and Silver grades after a merge, the DM drop notice, the `fix_story_id` rise, the one-record repeat) | YES: the runner's real `loop` timer entry `delivery.readiness`, the real `celestia` CLI and a scratch `git` origin on the VM; a commit pushed to `staging` stands in for a merge | YES: `grades/readiness.jsonl` read through `celestia records tail`, the DM's `agents/delivery-manager/inbox.jsonl`, and the stand-in `gh` call log | NOT RUN |
+| 5.9 (the loop's settle gate, the Gold and Silver grades after a merge, the DM drop notice, the `fix_story_id` rise, the one-record repeat) | YES: the runner's real `loop` timer entry `delivery.readiness`, the real `celestia` CLI and a scratch `git` origin on the VM; a commit pushed to `staging` stands in for a merge | YES: `grades/readiness.jsonl` read through `celestia records tail`, the DM's `agents/delivery-manager/inbox.jsonl`, and the stand-in `gh` call log | PASS 2026-11-05 (VM, runs `2026-11-05-18`, `-19` and `-21`) |
+| 5.10 (the in-Epic Plan merge, the new-unit refusal, the running-Story spec refusal and the park-then-merge) | YES: the real runner, the real `celestia request` and `celestia review verdict` paths, a scratch `git` origin and the stand-in `gh` on the VM; the plan and the verdict are seeded as the PO and the Review Lead write them | YES: `requests.jsonl` read through the response objects, the stand-in `gh` call log and its `check_runs`/`merges`, `origin`'s `staging` and branch refs, the absence of `runs/billing.3/grades.jsonl`, and the DM's inbox | PASS 2026-11-06 (VM, runs `2026-11-06-01` and `2026-11-06-02`) |
 
 ### Desktop observation
 
@@ -431,6 +432,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.9-02 | A green check with one failed Holdout result writes `silver` with `previous: gold` and puts exactly one `notice` in the DM's `inbox.jsonl` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-19/`), 11/11 checks | `TC-5.9-02-a-failed-holdout-drops-to-silver.md` |
 | TC-5.9-03 | A fix merge that brings the grade back writes `gold` with `previous: silver` and `fix_story_id`, and both the drop and the rise read back | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-21/`), 12/12 checks | `TC-5.9-03-the-fix-merge-names-the-fix-story.md` |
 | TC-5.9-04 | A second loop at the same tip appends no second record and reads the tip's PR once in total | High | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-19/`), 7/7 checks | `TC-5.9-04-a-second-loop-writes-nothing.md` |
+| TC-5.10-01 | A Plan PR that revises one Story inside an approved unit merges on the Review Lead's `approve` verdict, with no Decision Record and no approval commit | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-01/`), 9/9 checks | `TC-5.10-01-a-change-inside-an-approved-unit-merges.md` |
+| TC-5.10-02 | A Plan PR that adds a work unit answers `CF401` with no Decision Record; one naming the unit at the head SHA merges with the gate's `approved_by:` commit | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-02/`), 10/10 checks | `TC-5.10-02-a-new-unit-still-needs-the-users-record.md` |
+| TC-5.10-03 | A Plan PR that changes a `building` Story's spec answers `CF401` naming Bronze, the Story and the spec path, and writes no `grade.pr` | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-02/`), 8/8 checks | `TC-5.10-03-a-running-storys-spec-is-bronze.md` |
+| TC-5.10-04 | Once that Story is `parked`, the same Plan PR at the same SHA merges on the verdict | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-01/`), 6/6 checks | `TC-5.10-04-the-parked-story-lets-the-plan-merge.md` |
 
 ## 6. Test Data
 
@@ -758,3 +763,13 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   when a recorded drop exists and the new grade reaches the tier that drop fell from. Every seeded
   record file gets a line in `registry/write-journal.txt`, as run `2026-11-05-11` requires. The grade
   arrives on the runner's 60 s `loop` tick, so a case polls up to 125 s.
+- The 5.10 cases reuse the same harness and need no model turn and no `cua-vm`. Each seeds
+  `factory-plan.yaml` on the stand-in `origin`'s `staging` with the unit's `approved_by:` line, then opens
+  the `plan/*` branch over it; the merge path reads the plan with `git show` at the branch point and at
+  the head, so the plan must be committed on both. Each seeds the verdict file at
+  `.factory/reviews/51/<sha>.json` with no `story_id`, the shape `agent.review.verdict` writes for a
+  `plan/*` PR, and registers it in `registry/write-journal.txt`. TC-5.10-03 and TC-5.10-04 seed a
+  `run.state-changed` for a quick-flow Story, because a project-flow spec under
+  `.ai-aftifacts/implementation-artifacts/` is not a Plan path (`CF412`), so the running-spec rule is
+  proved on the quick flow. TC-5.10-02 seeds `decisions.jsonl` for the second half, as the PO's
+  `celestia decision record` writes it.

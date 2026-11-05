@@ -74,6 +74,12 @@ from celestia.shared.domain.rules.lab_slot import (
     used_names,
 )
 from celestia.shared.domain.rules.live_session import is_live, live_dev_session
+from celestia.shared.domain.rules.plan_change import (
+    Entries,
+    removed_running,
+    running_specs,
+    stay_refusal,
+)
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX, plan_pr_only
 from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, Grade, pr_grade
 from celestia.shared.domain.rules.protected_path import story_pr_offenders
@@ -151,6 +157,11 @@ PLAN_REMEDY = Remedy(
     since="this Plan PR's branch point",
     no_history="rebase the branch on `staging`, record the answer again at the new head, and ask again",
     moved="rebase the branch, record the answer again at the new head SHA, and ask again",
+)
+EPIC_REMEDY = Remedy(
+    since="this Plan PR's branch point",
+    no_history="rebase the branch on `staging`, get the Review Lead's verdict at the new head, and ask again",
+    moved="rebase the branch, get the Review Lead's verdict at the new head SHA, and ask again",
 )
 STORY_REMEDY = Remedy(
     since="the grade",
@@ -529,21 +540,25 @@ class ExecuteRequestUseCase:
             )
         )
 
-    def _verdict(self, pr: int, sha: str) -> Mapping[str, object]:
-        """The verdict file at `sha`, or `CF304` when it is absent or does not approve."""
+    def _verdict(self, pr: int, sha: str, then: str = "it grades") -> Mapping[str, object]:
+        """The `approve` verdict at `sha`, or `CF304` when it is absent or does not approve.
+
+        A Story PR grades on this file; a Plan PR merges on it, and `then` names which, so one read and
+        one pair of messages serve both paths.
+        """
         path = verdict_path(pr, sha)
         document = self._snapshots.read(path)
         if not isinstance(document, Mapping):
             raise FactoryError(
                 ErrorCode.REVIEW_NOT_READY,
                 f"no verdict at `{path}`; the Review Lead must approve `{sha[:GRADE_SHORT_SHA]}` before "
-                "it grades",
+                f"{then}",
             )
         if document.get("verdict") != APPROVE:
             raise FactoryError(
                 ErrorCode.REVIEW_NOT_READY,
                 f"the verdict at `{path}` is `{document.get('verdict')}`, not `approve`; the Review Lead "
-                f"must approve `{sha[:GRADE_SHORT_SHA]}` before it grades",
+                f"must approve `{sha[:GRADE_SHORT_SHA]}` before {then}",
             )
         return document
 
@@ -617,28 +632,49 @@ class ExecuteRequestUseCase:
         return texts
 
     def _merge_plan(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
-        """AD-16's Plan branch, steps 1 to 8, in the order the spine states them."""
+        """AD-16's Plan branch: the User's Decision Record, or the Review Lead's verdict inside a unit.
+
+        FR-5 makes the User approve the first split and each new work unit. A change that stays inside
+        one approved unit merges on the verdict at the head SHA: no Decision Record, no `approved_by`
+        commit, and the gate's check run carries the review. Everything else keeps the Decision Record
+        path and its one `approved_by` commit. A spec change inside a running Story is refused `CF401`
+        naming Bronze until the Delivery Manager parks that Story.
+        """
         pr, sha = request.pr, request.sha
         if pr is None or sha is None:
             raise FactoryError(ErrorCode.INPUT_INVALID, "pr: a merge names the PR and the SHA it approved")
         unit = request.work_unit
         if unit is None:
-            raise FactoryError(ErrorCode.INPUT_INVALID, "work_unit: a Plan merge names the unit it adds")
+            raise FactoryError(ErrorCode.INPUT_INVALID, "work_unit: a Plan merge names the unit it changes")
         state = self._github.read_pr(pr)
         # AD-16's lookup: a PR that already merged answers done, so a replay never merges twice.
         if state.merged_at is not None:
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
+        self._check_plan_pr(state)
         self._check_pr(state, sha)
-        decision = self._approval(pr, sha, unit)
-        base = self._branch_point(sha)
-        self._check_paths(pr, base, sha)
+        self._git.fetch(self._gate, self._app_token.current())
+        remedy = EPIC_REMEDY if self._staging_approves(unit) else PLAN_REMEDY
+        base = self._merge_base(sha, remedy)
+        changed = self._check_paths(pr, base, sha)
+        base_plan, head_plan = self._entries_at(base), self._entries_at(sha)
+        stay = stay_refusal(base_plan, head_plan, unit)
+        self._refuse_running(pr, changed, base_plan, head_plan)
+        if stay is None:
+            return self._merge_inside(request, submitted, now, state, unit, base, sha)
+        decision = self._approval(pr, sha, unit, stay)
+        self._check_harmless(base, PLAN_REMEDY)
         head, before, after = self._approve(state, unit, decision)
         if not done_diff_only(before, after, unit):
             raise FactoryError(
                 ErrorCode.DONE_DIFF_INVALID,
                 f"the approval commit changes more than the `approved_by:` line of {unit}",
             )
-        self._merge_pr(pr, head, decision, unit)
+        self._merge_pr(
+            pr,
+            head,
+            f"{unit} approved",
+            f"Decision Record {decision.id}; every path is a Ticket Tree file",
+        )
         return self._done(
             request,
             submitted,
@@ -646,6 +682,66 @@ class ExecuteRequestUseCase:
             f"PR {pr} squash-merged to {STAGING_BRANCH} with {unit} approved by {decision.id}",
             f"merge:{pr}:{sha}",
         )
+
+    def _merge_inside(
+        self,
+        request: ExecuteRequestRequest,
+        submitted: Record,
+        now: datetime,
+        state: PullRequestState,
+        unit: str,
+        base: str,
+        sha: str,
+    ) -> Record:
+        """The in-Epic path: the verdict at the head, then the merge at that head."""
+        self._verdict(state.number, sha, "this Plan PR merges")
+        self._check_harmless(base, EPIC_REMEDY)
+        self._merge_pr(
+            request.pr,
+            sha,
+            f"{unit} reviewed",
+            f"Review Lead approved {sha[:GRADE_SHORT_SHA]}; every path is a Ticket Tree file",
+        )
+        return self._done(
+            request,
+            submitted,
+            now,
+            f"PR {request.pr} squash-merged to {STAGING_BRANCH} with {unit} reviewed by the Review Lead",
+            f"merge:{request.pr}:{sha}",
+        )
+
+    def _refuse_running(self, pr: int, changed: tuple[str, ...], base: Entries, head: Entries) -> None:
+        """`CF401` when the PR moves a running Story's spec or drops the Story from the plan.
+
+        Both Plan paths pass here, because AC 3 has no unit condition: a new unit must not carry a
+        running Story's spec either. A parked or merged Story holds nothing and may change.
+        """
+        runs = [Run.from_records(records) for records in self._run_states()]
+        touched = running_specs(changed, runs)
+        if touched:
+            story_id, path = touched[0]
+            raise FactoryError(
+                ErrorCode.GRADE_BLOCKS_MERGE,
+                f"PR {pr} changes `{path}`, the spec of Story {story_id}, which is running; the Plan PR "
+                "is Bronze until the Delivery Manager parks that Story, then ask again",
+            )
+        removed = removed_running(base[1], head[1], runs)
+        if removed:
+            raise FactoryError(
+                ErrorCode.GRADE_BLOCKS_MERGE,
+                f"PR {pr} removes Story {removed[0]} from the plan while it is running; the Plan PR is "
+                "Bronze until the Delivery Manager parks that Story, then ask again",
+            )
+
+    def _staging_approves(self, unit: str) -> bool:
+        """Whether `staging`'s plan holds this unit with `approved_by:`; only a hint for the remedy text."""
+        units = {entry.id: entry for entry in self._entries_at(REMOTE_STAGING_BRANCH)[0]}
+        found = units.get(unit)
+        return found is not None and found.approved_by is not None
+
+    def _entries_at(self, ref: str) -> Entries:
+        """The plan units and Stories one commit holds; a commit with no plan file holds neither."""
+        return self._plan.entries(self._git.file_at(self._gate, ref, PLAN_INDEX) or "")
 
     def _merge_story(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
         """AD-16's Story branch: the PR's shape, the grade at X, the head, then `merging` and the commit.
@@ -1337,8 +1433,8 @@ class ExecuteRequestUseCase:
         """Every Story's live run state, which `CF405` reads to see what a Lab still holds."""
         return [self._records.records(path) for path in self._records.log_paths(RUN_STATES)]
 
-    def _check_pr(self, state: PullRequestState, sha: str) -> None:
-        """Step 1: the PR is open, targets `staging`, comes from a `plan/*` branch, at the asked SHA."""
+    def _check_plan_pr(self, state: PullRequestState) -> None:
+        """Step 1's shape: the PR is open, targets `staging`, and comes from a `plan/*` branch."""
         if state.state != "OPEN" or state.base_branch != STAGING_BRANCH:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
@@ -1350,38 +1446,41 @@ class ExecuteRequestUseCase:
                 ErrorCode.INPUT_INVALID,
                 f"PR {state.number} comes from {state.head_branch}, not from a `plan/<slug>` branch",
             )
+
+    def _check_pr(self, state: PullRequestState, sha: str) -> None:
+        """Step 1's last clause: the PR stands at the SHA the request names, before any git or plan read."""
         if state.head_sha != sha:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                f"PR {state.number} is at {state.head_sha[:7]}, not at the approved {sha[:7]}; "
-                "ask the User for a Decision Record at the head SHA",
+                f"PR {state.number} is at {state.head_sha[:7]}, not at the approved {sha[:7]}; ask again "
+                "at the head SHA",
             )
 
-    def _approval(self, pr: int, sha: str, work_unit: str) -> Record:
+    def _approval(self, pr: int, sha: str, work_unit: str, reason: str | None = None) -> Record:
         """Step 2: the Decision Record the User made at this PR and head SHA, for this unit."""
         for record in self._records.records(DECISIONS_LOG):
             if record.kind == DECISION and approves_plan(record, pr, sha, work_unit):
                 return record
         subjects = " or ".join(f"`{subject}`" for subject in PLAN_SUBJECTS)
+        why = f" because {reason}" if reason is not None else ""
         raise FactoryError(
             ErrorCode.GRADE_BLOCKS_MERGE,
-            f"no Decision Record approves PR {pr} at {sha[:7]} for {work_unit}; "
+            f"no Decision Record approves PR {pr} at {sha[:7]} for {work_unit}{why}; "
             f"the PO records the User's answer with subject {subjects}, this PR, this SHA and the unit",
         )
 
-    def _branch_point(self, sha: str) -> str:
-        """Step 3's base: the commit the Plan PR branched from, since a Plan PR has no grade."""
-        return self._moved_base(sha, PLAN_REMEDY)
-
-    def _moved_base(self, sha: str, remedy: Remedy) -> str:
-        """The PR's merge base on `staging`, refused when `staging` moved by more than status lines."""
-        self._git.fetch(self._gate, self._app_token.current())
+    def _merge_base(self, sha: str, remedy: Remedy) -> str:
+        """Step 3's base: the commit the PR branched from, since a Plan PR has no grade."""
         base = self._git.merge_base(self._gate, REMOTE_STAGING_BRANCH, sha)
         if base is None:
             raise FactoryError(
                 ErrorCode.STALE_BASE,
                 f"PR head {sha[:7]} shares no history with `{STAGING_BRANCH}`; {remedy.no_history}",
             )
+        return base
+
+    def _check_harmless(self, base: str, remedy: Remedy) -> None:
+        """`staging` may move past the branch point by `done` status lines and the Wiki, and no more."""
         wiki = self._config.load().factory.factory_wiki_path
         moved = self._git.diff(self._gate, base, REMOTE_STAGING_BRANCH)
         if not staging_move_harmless(moved, wiki):
@@ -1390,9 +1489,15 @@ class ExecuteRequestUseCase:
                 f"`{STAGING_BRANCH}` moved since {remedy.since} {base[:7]}, with more than `done` status "
                 f"lines; {remedy.moved}",
             )
+
+    def _moved_base(self, sha: str, remedy: Remedy) -> str:
+        """The Story path's base: the PR's merge base on `staging`, refused when `staging` moved."""
+        self._git.fetch(self._gate, self._app_token.current())
+        base = self._merge_base(sha, remedy)
+        self._check_harmless(base, remedy)
         return base
 
-    def _check_paths(self, pr: int, base: str, sha: str) -> None:
+    def _check_paths(self, pr: int, base: str, sha: str) -> tuple[str, ...]:
         """Step 4: every path the PR changes is a Ticket Tree file."""
         changed = self._git.changed_paths(self._gate, base, sha)
         offender = plan_pr_only(changed, PLANNING_ARTIFACTS, IMPLEMENTATION_ARTIFACTS)
@@ -1402,6 +1507,7 @@ class ExecuteRequestUseCase:
                 f"PR {pr} changes {offender}, which is not a Ticket Tree file; "
                 "move that change to a Story PR",
             )
+        return changed
 
     def _approve(self, state: PullRequestState, work_unit: str, decision: Record) -> tuple[str, str, str]:
         """Step 5: one commit on the PR head that stamps `approved_by` on the unit, pushed by the gate."""
@@ -1432,15 +1538,9 @@ class ExecuteRequestUseCase:
         self._git.worktree_prune(self._gate)
         self._git.worktree_add_detached(self._gate, self._approve_worktree, sha)
 
-    def _merge_pr(self, pr: int, head: str, decision: Record, work_unit: str) -> None:
+    def _merge_pr(self, pr: int, head: str, title: str, detail: str) -> None:
         """Step 7: the gate's check run on the new head, then the squash merge at that head."""
-        self._github.post_check_run(
-            CHECK_RUN,
-            head,
-            f"merge:{pr}:{head}",
-            f"{work_unit} approved",
-            f"Decision Record {decision.id}; every path is a Ticket Tree file",
-        )
+        self._github.post_check_run(CHECK_RUN, head, f"merge:{pr}:{head}", title, detail)
         try:
             self._github.merge_pr(pr, head)
         except FactoryError as error:
@@ -1451,8 +1551,7 @@ class ExecuteRequestUseCase:
             if state.head_sha != head:
                 raise FactoryError(
                     ErrorCode.STALE_BASE,
-                    f"PR {pr} moved after the approval commit; rebase, record the answer again at the "
-                    "new head SHA, and ask again",
+                    f"PR {pr} moved past the SHA this request asked for; ask again at the new head",
                 ) from error
             raise FactoryError(
                 ErrorCode.GRADE_BLOCKS_MERGE,

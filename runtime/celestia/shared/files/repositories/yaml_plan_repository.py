@@ -37,6 +37,11 @@ class YamlPlanRepository:
     def stories(self) -> list[Story]:
         return self._stories()
 
+    def entries(self, text: str) -> tuple[list[WorkUnit], list[Story]]:
+        if not text.strip():
+            return [], []
+        return self._entries(text)
+
     def story(self, story_id: str) -> Story:
         for story in self._stories():
             if story.id == story_id:
@@ -60,7 +65,16 @@ class YamlPlanRepository:
         path = self._staging / PLAN_PATH
         if not path.exists():
             return [], []
-        document: Any = self._parse(_text(path))
+        text = _text(path)
+        if not text.strip():
+            raise FactoryError(
+                ErrorCode.PLAN_INVALID, f"{PLAN_PATH} is empty; write the plan or delete the file"
+            )
+        return self._entries(text)
+
+    def _entries(self, text: str) -> tuple[list[WorkUnit], list[Story]]:
+        """One plan text's units and Stories, after the schema and the cross-field rules pass."""
+        document: Any = self._parse(text)
         if document is None:
             raise FactoryError(
                 ErrorCode.PLAN_INVALID, f"{PLAN_PATH} is empty; write the plan or delete the file"

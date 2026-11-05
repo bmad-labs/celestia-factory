@@ -1,0 +1,35 @@
+version: 1
+work_units:
+  - id: epic-5
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Several Stories share one design.
+    approved_by: 0199a6f0-0510-7000-8000-000000000001
+  - id: epic-6
+    approved_by: 0199a6f0-0510-7000-8000-000000000030
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: The next Epic.
+stories:
+  - id: 5-1
+    unit: epic-5
+    title: The first Story
+    kind: feature
+    depends_on: []
+    touches:
+      - src/**
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/intent/intent.md
+        anchor: FR-1
+        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - id: 6-1
+    unit: epic-6
+    title: The new Epic's first Story
+    kind: feature
+    depends_on: []
+    touches:
+      - docs/**
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/intent/intent.md
+        anchor: FR-2
+        sha256: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

@@ -1,0 +1,60 @@
+===== PRECONDITION: no scratch home =====
+no_scratch=0
+===== GIVEN =====
+seeded aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa
+===== THEN (given) =====
+[1] branch changes (expect the plan path)
+.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+[2] approved_by count on branch plan (expect 1)
+1
+[3] restart socket_exit count (expect 1)
+1
+===== WHEN =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1ad1b-4202-733a-ac1d-302edde2328b", "state": "accepted", "outcome": "PR 51 squash-merged to staging with epic-5 reviewed by the Review Lead"}}
+merges 1 checks 1
+argv ['merge', '51', '--squash', '--match-head-commit', 'aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa', '--repo', 'acme/uat37']
+check factory/graded aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa merge:51:aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa epic-5 reviewed
+decisions False
+===== THEN (when) =====
+[4] response status/outcome (expect: ok PR 51 squash-merged to staging with epic-5 reviewed by the Review Lead)
+ok PR 51 squash-merged to staging with epic-5 reviewed by the Review Lead
+[5] merged head == request SHA (expect 0)
+0
+[6] factory/graded names unit reviewed (expect 0)
+0
+[7] no Decision Record (expect 0)
+0
+[8] merged staging approved_by count (expect 1)
+1
+[9] DM inbox request-outcome count (expect 1)
+1
+===== EXTRA OBSERVATION =====
+[x] requests.jsonl
+{"id":"01a1ad1b-4202-733a-ac1d-302edde2328b","time":"2026-11-05T19:06:47.170Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:merge:51:aa24ace170bd","action":"merge","pr":51,"sha":"aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa","work_unit":"epic-5"}
+{"id":"01a1ad1b-467d-743b-93b8-8185e99f5633","time":"2026-11-05T19:06:47.170Z","agent":"runner","kind":"request.done","request_id":"runner:request-done:01a1ad1b-4202-733a-ac1d-302edde2328b","request_ref":"01a1ad1b-4202-733a-ac1d-302edde2328b","action":"merge","outcome":"PR 51 squash-merged to staging with epic-5 reviewed by the Review Lead","outside_key":"merge:51:aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa"}
+[x] gh call log tail
+{"argv": ["api", "repos/acme/uat37/commits/25e4fa4b5a0eba8abf3a8414840824fbb6ef0a34/check-runs", "--paginate"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793905604.1499012}
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793905604.405411}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793905604.4241369}
+{"argv": ["api", "repos/acme/uat37/commits/abc2138072e67eb7d524cf9133fb36d2188bef87/pulls"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793905604.760316}
+{"argv": ["pr", "view", "51", "--json", "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793905607.187768}
+{"argv": ["api", "repos/acme/uat37/check-runs", "--method", "POST", "--input", "-"], "stdin": "{\"name\": \"factory/graded\", \"head_sha\": \"aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa\", \"status\": \"completed\", \"conclusion\": \"success\", \"external_id\": \"merge:51:aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa\", \"output\": {\"title\": \"epic-5 reviewed\", \"summary\": \"Review Lead approved aa24ace170bd; every path is a Ticket Tree file\"}}", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793905607.283424}
+{"argv": ["pr", "merge", "51", "--squash", "--match-head-commit", "aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793905608.3042932}
+[x] staging log
+aa24ace plan: revise 5-1
+6fa4e62 plan: epic-5 approved
+abc2138 the installed Factory
+[x] archive records
+decisions-absent.txt
+gh-calls.jsonl
+origin-refs.txt
+requests.jsonl
+runner.log
+staging-plan.yaml
+tc-5101-facts.txt
+tc-5101-harness.txt
+tc-5101-inbox.json
+tc-5101-merge.json
+tc-5101-restart.txt
+tc-5101-session.txt
+tc-5101-sha.txt
