@@ -1,0 +1,186 @@
+"""Story 5.8: the one PR comment a Silver grade posts (FR-33, AC 1).
+
+The body is the User's 30-second read: the grade, one numbered line per flag with its path, the changed
+lines at that path quoted from the graded diff, and the two answers the User has.
+"""
+
+import pytest
+
+from celestia.shared.domain.rules.risk_flags import RiskFlag
+from celestia.shared.domain.rules.silver_review import (
+    QUOTE_LINES,
+    quoted,
+    quoted_paths,
+    review_comment,
+)
+
+ALWAYS = RiskFlag("always-review", "src/auth/login.py")
+DEPENDENCY = RiskFlag("unplanned-dependency", "package.json")
+FINDING = RiskFlag("breaking-api", "src/api/routes.py")
+DIFF = "".join(f"+ line {number}\n" for number in range(1, QUOTE_LINES + 3))
+
+
+def test_should_name_the_grade_and_the_pr_on_the_first_line_when_the_grade_is_silver():
+    # Arrange
+    target = review_comment
+
+    # Act
+    body = target(52, (ALWAYS,), {})
+
+    # Assert
+    assert body.splitlines()[0] == "**Silver** — PR #52 needs your review."
+
+
+def test_should_name_every_flag_with_its_path_when_three_flags_raised():
+    # Arrange
+    target = review_comment
+
+    # Act
+    body = target(52, (ALWAYS, DEPENDENCY, FINDING), {})
+
+    # Assert
+    assert [line for line in body.splitlines() if line[:2] in ("1.", "2.", "3.")] == [
+        "1. `always-review` at `src/auth/login.py`",
+        "2. `unplanned-dependency` at `package.json`",
+        "3. `breaking-api` at `src/api/routes.py`",
+    ]
+
+
+def test_should_name_the_one_flag_and_its_quote_when_a_single_flag_raised():
+    # Arrange
+    target = review_comment
+
+    # Act
+    body = target(52, (ALWAYS,), {ALWAYS.path: "+ LOCKED = True"})
+
+    # Assert
+    assert "1. `always-review` at `src/auth/login.py`" in body
+    assert "```diff\n+ LOCKED = True\n```" in body
+
+
+def test_should_keep_the_flag_line_without_a_fence_when_the_flag_names_no_path():
+    # Arrange
+    target = review_comment
+
+    # Act
+    body = target(52, (RiskFlag("holds-no-path", ""),), {"": "+ NO = True"})
+
+    # Assert
+    assert body.splitlines()[2] == "1. `holds-no-path`"
+    assert "```" not in body
+
+
+def test_should_leave_the_fence_out_when_the_diff_holds_no_added_or_removed_line():
+    # Arrange
+    target = review_comment
+
+    # Act
+    body = target(52, (ALWAYS,), {ALWAYS.path: ""})
+
+    # Assert
+    assert "```" not in body
+
+
+def test_should_cut_the_quote_at_the_line_limit_when_the_diff_is_longer():
+    # Arrange
+    target = quoted
+
+    # Act
+    text = target(DIFF)
+
+    # Assert
+    assert text.splitlines()[-2:] == [f"+ line {QUOTE_LINES}", "…"]
+    assert len(text.splitlines()) == QUOTE_LINES + 1
+
+
+def test_should_keep_the_hunk_header_and_the_added_line_when_the_diff_holds_them():
+    # Arrange
+    target = quoted
+    diff = (
+        "diff --git a/src/auth/login.py b/src/auth/login.py\n"
+        "--- a/src/auth/login.py\n"
+        "+++ b/src/auth/login.py\n"
+        "@@ -1,2 +1,2 @@\n"
+        "-LOCKED = False\n"
+        "+LOCKED = True\n"
+    )
+
+    # Act
+    text = target(diff)
+
+    # Assert
+    assert text == "@@ -1,2 +1,2 @@\n-LOCKED = False\n+LOCKED = True"
+
+
+def test_should_answer_empty_text_when_the_diff_holds_no_added_or_removed_line():
+    # Arrange
+    target = quoted
+    diff = "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n"
+
+    # Act
+    text = target(diff)
+
+    # Assert
+    assert text == ""
+
+
+@pytest.mark.parametrize("flag", [ALWAYS, DEPENDENCY, FINDING])
+def test_should_quote_each_flags_path_when_the_grade_names_many_flags(flag):
+    # Arrange
+    target = review_comment
+    quotes = {ALWAYS.path: "+ login", DEPENDENCY.path: '+ {"left-pad": "1"}', FINDING.path: "+ route"}
+
+    # Act
+    body = target(52, (ALWAYS, DEPENDENCY, FINDING), quotes)
+
+    # Assert
+    assert f"`{flag.path}`" in body
+    assert quotes[flag.path] in body
+
+
+def test_should_tell_the_user_what_they_can_do_when_the_ask_is_written():
+    # Arrange
+    target = review_comment
+
+    # Act
+    body = target(52, (ALWAYS,), {})
+
+    # Assert
+    assert body.splitlines()[-1].startswith("**Approve** it and I merge it as it is.")
+
+
+def test_should_quote_only_the_paths_the_pr_changed_when_a_flag_names_another_path():
+    # Arrange
+    target = quoted_paths
+
+    # Act
+    paths = target((ALWAYS, DEPENDENCY), ("src/auth/login.py",))
+
+    # Assert
+    assert paths == ("src/auth/login.py",)
+
+
+def test_should_name_each_changed_path_once_when_two_flags_share_it():
+    # Arrange
+    target = quoted_paths
+    second = RiskFlag("breaking-api", "src/auth/login.py")
+
+    # Act
+    paths = target((ALWAYS, second), ("src/auth/login.py",))
+
+    # Assert
+    assert paths == ("src/auth/login.py",)
+
+
+def test_should_leave_the_fence_out_when_the_flag_path_left_the_diff():
+    # Arrange
+    target = review_comment
+    quotes = {path: "+ login" for path in quoted_paths((ALWAYS,), ("src/auth/login.py",))}
+    outside = RiskFlag("always-review", "src/payments/refund.py")
+
+    # Act
+    body = target(52, (outside,), quotes)
+
+    # Assert
+    assert "1. `always-review` at `src/payments/refund.py`" in body
+    assert "```" not in body

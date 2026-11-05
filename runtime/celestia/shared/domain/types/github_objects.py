@@ -120,3 +120,18 @@ class IssueComment:
     author: str
     created_at: datetime
     url: str
+
+
+@dataclass(frozen=True)
+class PullReview:
+    """One review of a PR as the watch reads it: its node id, who wrote it, its state and when (D21).
+
+    `gh pr view --json reviews` answers no permalink for a review, so `pull_url` is the PR's own link:
+    the reader opens the PR, and the id keeps a second loop from reporting the same review twice.
+    """
+
+    id: str
+    author: str
+    state: str
+    submitted_at: datetime
+    pull_url: str

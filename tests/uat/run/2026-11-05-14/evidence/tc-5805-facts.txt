@@ -1,0 +1,3 @@
+moves [('grading', 'parked'), ('parked', 'claimed')]
+review_cycle 1
+comment **[Domain Keeper · Delivery Manager]** https://github.com/acme/uat37/pull/51#issuecomment-3001

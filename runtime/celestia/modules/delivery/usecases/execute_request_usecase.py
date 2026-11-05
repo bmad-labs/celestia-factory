@@ -57,9 +57,12 @@ from celestia.shared.domain.rules.decision import (
     DECISION,
     DECISIONS_LOG,
     PLAN_SUBJECTS,
+    SILVER_SUBJECT,
     approves_plan,
+    approves_silver,
 )
 from celestia.shared.domain.rules.first_prompt import first_prompt
+from celestia.shared.domain.rules.github_writes import comment_once, display_name_of
 from celestia.shared.domain.rules.inbox import ITEM, RUNNER, inbox_log, summary
 from celestia.shared.domain.rules.lab_slot import (
     lab_name_free,
@@ -86,6 +89,7 @@ from celestia.shared.domain.rules.risk_flags import (
     quality_flags,
     risk_flags,
 )
+from celestia.shared.domain.rules.silver_review import quoted, quoted_paths, review_comment
 from celestia.shared.domain.rules.staging_move import staging_move_harmless
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
@@ -393,6 +397,7 @@ class ExecuteRequestUseCase:
             changed,
         )
         if grade.grade == SILVER:
+            self._ask_silver(request, grade, changed, base)
             self._escalate_silver(request, grade)
         fields = {
             "story_id": story_id,
@@ -473,6 +478,31 @@ class ExecuteRequestUseCase:
                 "again when CI settles",
             )
         return checks
+
+    def _ask_silver(
+        self, request: ExecuteRequestRequest, grade: Grade, changed: tuple[str, ...], base: str
+    ) -> None:
+        """AC 1's ask on the graded PR: the grade, each flag, and its code quoted at the graded SHA.
+
+        Only the runner can quote it: the DM's worktree is a detached `staging` checkout, so the graded
+        SHA may hold no object there. `comment_once` finds the earlier comment by its key, so a second
+        `grade` at one SHA posts nothing.
+        """
+        quotes = {
+            path: quoted(self._git.diff(self._gate, base, request.sha, (path,)))
+            for path in quoted_paths(grade.risk_flags, changed)
+        }
+        text = review_comment(request.pr, grade.risk_flags, quotes)
+        comment_once(
+            self._github,
+            request.pr,
+            "pr",
+            text,
+            display_name_of(RUNNER, self._registry.sessions()),
+            Role.DELIVERY_MANAGER,
+            RUNNER,
+            f"runner:silver-review:{request.pr}:{request.sha[:GRADE_SHORT_SHA]}",
+        )
 
     def _escalate_silver(self, request: ExecuteRequestRequest, grade: Grade) -> None:
         """One `silver-review` Escalation that names every flag and its path, so the User decides."""
@@ -636,7 +666,7 @@ class ExecuteRequestUseCase:
         if state.merged_at is not None:
             return self._answer_merged(request, submitted, now, run, story_id, pr, sha)
         self._story_pr(state, story_id)
-        grade = self._gold_grade(story_id, pr, sha)
+        grade = self._merge_grade(story_id, pr, sha)
         if state.head_sha != sha and not self._own_done_commit(state, story_id, sha):
             raise FactoryError(
                 ErrorCode.STALE_BASE,
@@ -713,21 +743,34 @@ class ExecuteRequestUseCase:
                 f"`{STAGING_BRANCH}`",
             )
 
-    def _gold_grade(self, story_id: str, pr: int, sha: str) -> Record:
-        """`CF403` when this SHA has no grade, `CF401` when the grade it has does not allow a merge."""
+    def _merge_grade(self, story_id: str, pr: int, sha: str) -> Record:
+        """`CF403` when this SHA has no grade, `CF401` when the grade it has does not allow a merge.
+
+        Gold merges alone and reads no Decision Record at all; Silver merges only with the User's
+        `silver-pr` Decision Record at that PR and SHA (AD-16 step 1, `decision.recorded.md:12`).
+        """
         grade = self._existing_grade(story_id, pr, sha)
         if grade is None:
             raise FactoryError(
                 ErrorCode.SHA_NOT_GRADED,
                 f"PR {pr} has no grade at {sha[:GRADE_SHORT_SHA]}; request `grade` at that SHA first",
             )
-        if grade.fields.get("grade") != GOLD:
+        name = grade.fields.get("grade")
+        if name == GOLD:
+            return grade
+        if name == SILVER and approves_silver(self._records.records(DECISIONS_LOG), pr, sha) is not None:
+            return grade
+        if name == SILVER:
             raise FactoryError(
                 ErrorCode.GRADE_BLOCKS_MERGE,
-                f"PR {pr} is {grade.fields.get('grade')} at {sha[:GRADE_SHORT_SHA]}; only a Gold grade "
-                "merges without the User",
+                f"PR {pr} is silver at {sha[:GRADE_SHORT_SHA]}; a Silver merge needs the User's "
+                f"`{SILVER_SUBJECT}` Decision Record for PR {pr} at that SHA",
             )
-        return grade
+        raise FactoryError(
+            ErrorCode.GRADE_BLOCKS_MERGE,
+            f"PR {pr} is {name} at {sha[:GRADE_SHORT_SHA]}; only a Gold grade, or a Silver one the User "
+            "approved, merges",
+        )
 
     def _merging(self, run: Run, story_id: str, pr: int, sha: str, now: datetime) -> Run:
         """`grading → merging`, or the `merging` a crash left; any other state is `CF302`."""
@@ -905,7 +948,8 @@ class ExecuteRequestUseCase:
             head,
             f"merge:{pr}:{head}",
             str(grade.fields.get("grade", "")),
-            f"Story {story_id} graded Gold at {head[:GRADE_SHORT_SHA]}; the commit moves status lines only",
+            f"Story {story_id} graded {grade.fields.get('grade')} at {sha[:GRADE_SHORT_SHA]}; the commit "
+            "moves status lines only",
         )
         # The base is read again right here: a retarget to `main` between the first read and this call
         # must never reach `gh pr merge`, which merges into whatever base the PR names.

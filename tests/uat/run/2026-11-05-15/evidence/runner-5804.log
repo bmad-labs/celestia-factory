@@ -1,0 +1,4 @@
+2026-11-05 02:29:36,073 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-05 02:30:36,421 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 38e6041d8080d6345d73f189f1344ca8b62c5399 at /tmp/cfuat-37/home/runtime/38e6041d8080d6345d73f189f1344ca8b62c5399
+2026-11-05 02:30:39,180 WARNING celestia.modules.delivery.usecases.execute_request_usecase: Story 5-8: the board cache holds no item; the merge continues
+2026-11-05 02:30:39,485 INFO celestia.modules.delivery.usecases.execute_request_usecase: request 01a1a98b-464a-7245-9344-afa25944307c refused with CF401

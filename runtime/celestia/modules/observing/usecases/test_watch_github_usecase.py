@@ -21,7 +21,7 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.rules.inbox import inbox_log
-from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
@@ -43,10 +43,17 @@ def _records(tmp_path) -> JsonlRecordRepository:
     return JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
 
 
-def _seed_escalation(records, issue: int = ISSUE, request_id: str = "dm:escalation:1") -> None:
+def _seed_escalation(
+    records,
+    issue: int = ISSUE,
+    request_id: str = "dm:escalation:1",
+    opener: str = OPENER,
+    kind: str = "decision",
+    links: dict | None = None,
+) -> None:
     fields = {
         "issue": issue,
-        "escalation_kind": "decision",
+        "escalation_kind": kind,
         "question": "Should a locked account unlock by itself after 15 minutes?",
         "context": "The Lab built a timer.",
         "options": ["Unlock after 15 minutes", "Admin unlocks only"],
@@ -54,8 +61,9 @@ def _seed_escalation(records, issue: int = ISSUE, request_id: str = "dm:escalati
         "default": "The Story waits",
         "default_safe": False,
         "deadline": "2026-11-03T08:00:00Z",
+        **(links or {}),
     }
-    records.append(ESCALATION_LOG, Record.create(OPENER, "escalation.opened", request_id, fields, OPENED))
+    records.append(ESCALATION_LOG, Record.create(opener, "escalation.opened", request_id, fields, OPENED))
 
 
 def _comment(number: int = 1003, author: str = "octocat", created_at: datetime = ANSWER) -> IssueComment:
@@ -722,3 +730,304 @@ def test_should_store_a_fresh_document_when_the_watch_file_is_a_json_array(tmp_p
     stored = json.loads((tmp_path / ".factory" / "github-watch.json").read_text(encoding="utf-8"))
     assert isinstance(stored, dict)
     assert stored["main_sha"] == github.head
+
+
+def test_should_send_the_silver_review_answer_to_the_dm_when_the_runner_opened_the_escalation(
+    tmp_path,
+):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(
+        records,
+        issue=61,
+        request_id="runner:grade-escalation:51:3f9a1c2b7d4e",
+        opener="runner",
+        kind="silver-review",
+        links={"pr": 51, "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"},
+    )
+    answer = IssueComment(5005, "octocat", ANSWER, "https://github.com/acme/shop/issues/61#issuecomment-5005")
+    github = FakeGitHub(comments={61: (answer,)})
+    woken = []
+    target = _target(records, github, woken=woken)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert (item.fields["to"], item.fields["item"], item.fields["ref"]) == (
+        "delivery-manager",
+        "user-reply",
+        answer.url,
+    )
+    assert result.to_data()["ids"] == [item.id]
+    assert woken == [(WakeAgentCommand(OPENER, "user-reply"), 1)]
+
+
+SILVER_PR = 52
+SILVER_STORY = "5-8"
+SILVER_SHA = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+
+
+def _seed_run(
+    records, *, pr=SILVER_PR, story_id=SILVER_STORY, sha=SILVER_SHA, grade="silver", state="parked"
+):
+    """One Story's run at that state, and the `grade.pr` that says how its PR graded."""
+    fields = {
+        "story_id": story_id,
+        "from": "grading",
+        "to": state,
+        "lab_id": "lab-1",
+        "sha": sha,
+        "pr": pr,
+        "lab_loop": 0,
+        "review_cycle": 0,
+    }
+    records.append(
+        f"runs/{story_id}/state.jsonl",
+        Record.create("delivery-manager", "run.state-changed", f"dm:run:{story_id}:{state}", fields, OPENED),
+    )
+    records.append(
+        f"runs/{story_id}/grades.jsonl",
+        Record.create(
+            "runner",
+            "grade.pr",
+            f"runner:grade:{pr}:{sha[:12]}",
+            {
+                "story_id": story_id,
+                "pr": pr,
+                "sha": sha,
+                "grade": grade,
+                "failed_checks": [],
+                "risk_flags": [],
+            },
+            OPENED,
+        ),
+    )
+
+
+def _pull_url(pr: int = SILVER_PR) -> str:
+    return f"https://github.com/acme/shop/pull/{pr}"
+
+
+def _review(
+    review_id: str = "PRR_kwDOA",
+    author: str = "octocat",
+    submitted_at: datetime = ANSWER,
+    pr: int = SILVER_PR,
+) -> PullReview:
+    return PullReview(review_id, author, "APPROVED", submitted_at, _pull_url(pr))
+
+
+def _silver_comment(number: int = 3003, author: str = "octocat", created_at: datetime = ANSWER):
+    return IssueComment(number, author, created_at, _pull_url() + f"#issuecomment-{number}")
+
+
+def test_should_write_one_user_review_item_and_wake_the_dm_when_the_user_reviews_a_waiting_silver_pr(
+    tmp_path,
+):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    github = FakeGitHub(reviews={SILVER_PR: (_review(),)})
+    woken = []
+    target = _target(records, github, woken=woken)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log(OPENER))
+    assert [item.fields for item in items] == [
+        {
+            "to": "delivery-manager",
+            "item": "user-review",
+            "ref": _pull_url(),
+            "summary": (
+                "The User's review PRR_kwDOA on Silver PR #52 is APPROVED. Read that review, then "
+                "record the decision."
+            ),
+        }
+    ]
+    assert result.to_data()["ids"] == [items[0].id]
+    assert woken == [(WakeAgentCommand("delivery-manager", "user-review"), 1)]
+
+
+def test_should_write_one_user_review_item_when_the_user_comments_on_a_waiting_silver_pr(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    github = FakeGitHub(comments={SILVER_PR: (_silver_comment(),)})
+    woken = []
+    target = _target(records, github, woken=woken)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert item.fields["ref"] == _silver_comment().url
+    assert item.fields["summary"] == (
+        "The User commented on Silver PR #52. Read the comment, then record the decision."
+    )
+    assert woken == [(WakeAgentCommand("delivery-manager", "user-review"), 1)]
+
+
+def test_should_write_no_second_item_when_the_silver_loop_runs_again(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    github = FakeGitHub(reviews={SILVER_PR: (_review(),)})
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+    woken = []
+
+    # Act
+    _target(records, github, snapshots=snapshots, woken=woken).execute(WatchGitHubRequest())
+
+    # Assert
+    assert len(records.records(inbox_log(OPENER))) == 1
+    assert github.reviewed == [SILVER_PR, SILVER_PR]
+    assert woken == []
+
+
+def test_should_report_a_review_at_the_cursor_second_when_github_times_are_whole_seconds(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    earlier = _review("PRR_kwDOA", submitted_at=datetime(2026, 11, 2, 8, 30, tzinfo=UTC))
+    _target(records, FakeGitHub(reviews={SILVER_PR: (earlier,)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
+    )
+    same_second = _review("PRR_kwDOB", submitted_at=NOW)
+
+    # Act
+    _target(records, FakeGitHub(reviews={SILVER_PR: (earlier, same_second)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
+    )
+
+    # Assert
+    assert [item.fields["item"] for item in records.records(inbox_log(OPENER))] == [
+        "user-review",
+        "user-review",
+    ]
+
+
+def test_should_ignore_the_review_of_another_account_when_the_silver_pr_waits(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    github = FakeGitHub(reviews={SILVER_PR: (_review(author="celestia-factory[bot]"),)})
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert records.records(inbox_log(OPENER)) == []
+
+
+def test_should_watch_no_pr_when_its_grade_is_gold(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records, grade="gold")
+    github = FakeGitHub(reviews={SILVER_PR: (_review(),)})
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert (github.reviewed, records.records(inbox_log(OPENER))) == ([], [])
+
+
+def test_should_watch_no_pr_when_the_run_is_claimed_again(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records, state="claimed")
+    github = FakeGitHub(reviews={SILVER_PR: (_review(),)})
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert (github.reviewed, records.records(inbox_log(OPENER))) == ([], [])
+
+
+def test_should_drop_the_cursor_when_the_run_left_parked(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    stored = FakeSnapshots(
+        {
+            "issues_since": "2026-11-02T08:00:00Z",
+            "escalations": [],
+            "silver_prs": [{"pr": SILVER_PR, "seen_until": "2026-11-02T08:30:00Z"}],
+            "plan_prs": [],
+            "updated_at": "2026-11-02T08:30:00Z",
+        }
+    )
+    _seed_run(records, state="merged")
+    github = FakeGitHub(reviews={SILVER_PR: (_review(),)})
+
+    # Act
+    _target(records, github, snapshots=stored).execute(WatchGitHubRequest())
+
+    # Assert
+    assert stored.document["silver_prs"] == []
+    assert github.reviewed == []
+
+
+def test_should_keep_polling_and_keep_the_silver_cursor_when_the_pr_answers_404(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    stored = FakeSnapshots(
+        {
+            "issues_since": "2026-11-02T08:00:00Z",
+            "escalations": [],
+            "silver_prs": [{"pr": SILVER_PR, "seen_until": "2026-11-02T08:30:00Z"}],
+            "plan_prs": [],
+            "updated_at": "2026-11-02T08:30:00Z",
+        }
+    )
+    github = FakeGitHub(failing=frozenset({SILVER_PR}))
+
+    # Act
+    result = _target(records, github, snapshots=stored).execute(WatchGitHubRequest())
+
+    # Assert
+    assert result.to_data()["recorded"] == 0
+    assert github.asked == [SILVER_PR]
+    assert stored.document["silver_prs"] == [{"pr": SILVER_PR, "seen_until": "2026-11-02T08:30:00Z"}]
+
+
+def test_should_report_the_next_silver_pr_when_the_first_does_not_read(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    _seed_run(records, pr=53, story_id="5-9", sha="8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d")
+    github = FakeGitHub(reviews={53: (_review("PRR_kwDOB", pr=53),)}, failing=frozenset({SILVER_PR}))
+    target = _target(records, github)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert result.to_data()["recorded"] == 1
+    assert [item.fields["ref"] for item in records.records(inbox_log(OPENER))] == [_pull_url(53)]
+
+
+def test_should_store_the_silver_cursor_when_a_review_is_reported(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    target = _target(records, FakeGitHub(reviews={SILVER_PR: (_review(),)}), snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert snapshots.document["silver_prs"] == [{"pr": SILVER_PR, "seen_until": "2026-11-02T09:00:00Z"}]

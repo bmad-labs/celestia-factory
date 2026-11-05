@@ -5,6 +5,7 @@ from celestia.shared.domain.rules.github_writes import (
     agent_header,
     agent_marker,
     body_for,
+    comment_once,
     issue_or_pr_number,
     may_assign_user,
     may_open_kind,
@@ -12,6 +13,7 @@ from celestia.shared.domain.rules.github_writes import (
     own_branch,
     pr_base,
 )
+from celestia.shared.domain.types.github_objects import Comment
 
 STORY_WORKTREE = Path("/home/work/lab-1/story-1-2")
 PO_WORKTREE = Path("/home/work/po")
@@ -171,3 +173,66 @@ def test_should_refuse_another_roles_branch_when_the_branch_is_checked():
 
     # Assert
     assert answers == [False] * len(refused)
+
+
+class FakeGitHub:
+    """The two calls `comment_once` makes: the lookup by key, then the post."""
+
+    def __init__(self, existing=None):
+        self.existing = existing
+        self.lookups = []
+        self.posted = []
+
+    def find_comment(self, number, key, review_thread):
+        self.lookups.append((number, key, review_thread))
+        return self.existing
+
+    def comment(self, number, body, in_reply_to=None):
+        self.posted.append((number, body, in_reply_to))
+        return Comment(len(self.posted), f"https://github.com/acme/shop/pull/{number}#issuecomment-1")
+
+
+def test_should_post_the_body_once_when_the_lookup_finds_no_comment():
+    # Arrange
+    github = FakeGitHub()
+    target = comment_once
+
+    # Act
+    comment = target(
+        github, 51, "pr", "It is Silver.", "Domain Keeper", Role.DELIVERY_MANAGER, "runner", "req-1"
+    )
+
+    # Assert
+    [(number, body, in_reply_to)] = github.posted
+    assert (number, in_reply_to) == (51, None)
+    assert (comment.id, comment.url) == (1, "https://github.com/acme/shop/pull/51#issuecomment-1")
+    assert body.startswith("**[Domain Keeper · Delivery Manager]**\n\nIt is Silver.")
+    assert body.endswith(f"key={outside_action_key('comment', 'pr-51', 'req-1')} -->")
+
+
+def test_should_return_the_comment_the_key_found_when_the_call_is_a_retry():
+    # Arrange
+    found = Comment(7, "https://github.com/acme/shop/pull/51#issuecomment-7")
+    github = FakeGitHub(existing=found)
+    target = comment_once
+
+    # Act
+    comment = target(
+        github, 51, "pr", "It is Silver.", "Domain Keeper", Role.DELIVERY_MANAGER, "runner", "req-1"
+    )
+
+    # Assert
+    assert comment is found
+    assert (github.posted, github.lookups[0][2]) == ([], False)
+
+
+def test_should_look_a_review_thread_reply_up_in_the_review_comments_when_the_call_names_one():
+    # Arrange
+    github = FakeGitHub()
+    target = comment_once
+
+    # Act
+    target(github, 51, "pr", "One point.", "Domain Keeper", Role.DELIVERY_MANAGER, "runner", "req-2", 1001)
+
+    # Assert
+    assert (github.lookups[0][2], github.posted[0][2]) == (True, 1001)

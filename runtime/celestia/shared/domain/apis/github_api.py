@@ -12,6 +12,7 @@ from celestia.shared.domain.types.github_objects import (
     OpenPull,
     PullRequest,
     PullRequestState,
+    PullReview,
     Review,
 )
 
@@ -73,6 +74,10 @@ class GitHubApi(Protocol):
 
     def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
         """`gh pr view <n> --json comments`: every comment of the PR, oldest first (D21)."""
+        ...
+
+    def pull_reviews(self, number: int) -> tuple[PullReview, ...]:
+        """`gh pr view <n> --json reviews`: every review of the PR, oldest first (D21, `github.md:45`)."""
         ...
 
     def post_check_run(self, name: str, sha: str, external_id: str, title: str, summary: str) -> None:

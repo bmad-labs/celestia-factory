@@ -3,9 +3,8 @@ from celestia.modules.github_writes.models.requests.post_comment_request import 
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.github_writes import (
-    body_for,
+    comment_once,
     display_name_of,
-    outside_action_key,
 )
 
 
@@ -21,13 +20,15 @@ class PostCommentUseCase:
         self._sessions = sessions
 
     def execute(self, request: PostCommentRequest) -> CommentPresenter:
-        key = outside_action_key("comment", f"{request.target}-{request.number}", request.request_id)
-        existing = self._github.find_comment(
-            request.number, key, review_thread=request.in_reply_to is not None
+        comment = comment_once(
+            self._github,
+            request.number,
+            request.target,
+            request.text,
+            display_name_of(request.agent_id, self._sessions.sessions()),
+            request.role,
+            request.agent_id,
+            request.request_id,
+            request.in_reply_to,
         )
-        if existing is not None:
-            return CommentPresenter(existing.id, existing.url)
-        display_name = display_name_of(request.agent_id, self._sessions.sessions())
-        body = body_for(request.text, display_name, request.role, request.agent_id, key)
-        comment = self._github.comment(request.number, body, request.in_reply_to)
         return CommentPresenter(comment.id, comment.url)
