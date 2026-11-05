@@ -461,3 +461,9 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/sprint-change-proposal-2026-11-05-epic-5-close.md`
   summary: Story 5.9 writes one `grade.readiness` per `staging` tip; the approved design (C22–C24) makes it one record per merge PR with `lowered_by_pr` and `fix_pr`.
   evidence: high. `grade_readiness_usecase.py` latches on `runner:readiness:merge:<sha12>` and reads `previous` from the last record; the approved `P_GRADE_READINESS` adds `lowered_by_pr` and `fix_pr`, and the proposal's decision D10 chose one record per merge PR so a middle merge in a three-merge window is not lost. The fields are optional, so the current records stay valid, but the record unit differs. Blocker: a follow-up Story that walks the merges between the last graded SHA and the tip and writes one record per PR.
+- source_spec: `.ai-aftifacts/implementation-artifacts/epic-5-retro-2026-11-06.md`
+  summary: `ExecuteRequestUseCase` grew to 1,654 lines and 73 methods; split it one class per action before the next feature Story that touches the merge path.
+  evidence: high. `runtime/celestia/modules/delivery/usecases/execute_request_usecase.py` at `62c6385`; the Epic 5 retro reports +916/−59 across the Epic and calls the class a Large Class. Blocker: a dedicated refactor Story; the split must keep `agent.request` behaviour and the existing 176 use-case tests.
+- source_spec: `.ai-aftifacts/implementation-artifacts/epic-5-retro-2026-11-06.md`
+  summary: Story 5.4's reply intake is half-built: no watch turns a review-thread reply into a DM inbox item, so AC 2 and AC 4 of 5.4 are only half-served.
+  evidence: high. `spec-5-4:322-323`; the approved design now carries `review-reply` (C26) and the `review.thread` kind (C28), but no code writes either. Blocker: a Story that owns the watch and the thread record; RETRO-5-06.
