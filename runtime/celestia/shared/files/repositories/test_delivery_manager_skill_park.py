@@ -26,7 +26,7 @@ def _prose(text: str) -> str:
 @pytest.mark.parametrize(
     "wording",
     [
-        "`claimed`, `building`, `validating` or `reviewing`",
+        "`claimed`, `building`, `validating`, `reviewing` or `grading`",
         "`to: parked`",
         "`--reason`",
         "Escalation",

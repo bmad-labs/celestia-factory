@@ -13,16 +13,24 @@ from typing import Any
 
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.escalation import answered_by
 from celestia.shared.domain.rules.inbox import ITEM, RUNNER, summary
-from celestia.shared.domain.types.github_objects import IssueComment
+from celestia.shared.domain.types.github_objects import IssueComment, PullReview
 
 # `.factory/` names, as `06-data-modeling/` writes them.
 WATCH = "github-watch.json"
 USER_REPLY = "user-reply"
+USER_REVIEW = "user-review"
 REPLY_HINT = "The User replied on Escalation issue {issue}. Read the comment, then record the decision."
 # A Plan PR is the PO's: its comment answers a question only the PO asked (AD-16, FR-5).
 PLAN_REPLY_HINT = "The User replied on Plan PR #{pr}. Read the comment, then record the decision."
+# A waiting Silver PR is the DM's: the User's review or comment is the answer the grade asked for (FR-33).
+REVIEW_HINT = (
+    "The User's review {review} on Silver PR #{pr} is {state}. Read that review, then record the decision."
+)
+SILVER_COMMENT_HINT = "The User commented on Silver PR #{pr}. Read the comment, then record the decision."
 PO = "po"
+DM = "delivery-manager"
 # `_common.schema.json#/$defs/sha`: a commit id the `main` cursor accepts.
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 
@@ -35,6 +43,11 @@ def cursor(document: Mapping[str, Any] | None) -> dict[int, datetime]:
 def plan_cursor(document: Mapping[str, Any] | None) -> dict[int, datetime]:
     """The last User comment time read, per open Plan PR; a closed PR is dropped from this list."""
     return _comments_read(document, "plan_prs", "pr")
+
+
+def silver_cursor(document: Mapping[str, Any] | None) -> dict[int, datetime]:
+    """The last User message time read, per Silver PR that waits; a PR that left `parked` is dropped."""
+    return _comments_read(document, "silver_prs", "pr")
 
 
 def _comments_read(document: Mapping[str, Any] | None, name: str, number: str) -> dict[int, datetime]:
@@ -60,6 +73,7 @@ def issues_since(document: Mapping[str, Any] | None, now: datetime) -> datetime:
 
 def watch_document(
     seen: Mapping[int, datetime],
+    silver: Mapping[int, datetime],
     plans: Mapping[int, datetime],
     issues_since: datetime,
     main_sha: str,
@@ -72,7 +86,7 @@ def watch_document(
         "escalations": [
             {"issue": issue, "seen_until": _text(moment)} for issue, moment in sorted(seen.items())
         ],
-        "silver_prs": [],
+        "silver_prs": [{"pr": pr, "seen_until": _text(moment)} for pr, moment in sorted(silver.items())],
         "plan_prs": [{"pr": pr, "seen_until": _text(moment)} for pr, moment in sorted(plans.items())],
         "updated_at": _text(now),
     }
@@ -124,18 +138,46 @@ def new_comments(
     )
 
 
+def new_reviews(reviews: Sequence[PullReview], login: str, since: datetime | None) -> tuple[PullReview, ...]:
+    """The reviews the User wrote that this watch has not read yet, oldest first.
+
+    The rule is `new_comments`' rule: a review at the cursor second counts as new, and the request id of
+    its item keeps the second read from writing it again. A review any other account wrote is no answer.
+    """
+    wanted = login.casefold()
+    return tuple(
+        review
+        for review in reviews
+        if review.author.casefold() == wanted and (since is None or review.submitted_at >= since)
+    )
+
+
 def last_seen(comments: Sequence[IssueComment], since: datetime) -> datetime:
     """The cursor after reporting `comments`: the newest of them, or `since` when there is none."""
     return max([since, *(comment.created_at for comment in comments)])
 
 
+def silver_last_seen(
+    comments: Sequence[IssueComment], reviews: Sequence[PullReview], since: datetime
+) -> datetime:
+    """The cursor after reporting both reads of one Silver PR: the newest of them, else `since`."""
+    return max(
+        [
+            since,
+            *(comment.created_at for comment in comments),
+            *(review.submitted_at for review in reviews),
+        ]
+    )
+
+
 def reply_item(issue: int, comment: IssueComment, opener: str, now: datetime) -> Record:
     """One `inbox.item` of `user-reply`: it points at the comment and copies nothing of it.
 
-    The request id names the comment, so a loop that re-reads it writes no second item.
+    The request id names the comment, so a loop that re-reads it writes no second item. A question the
+    runner asked goes to the DM: no Agent holds the id `runner` (`answered_by`).
     """
     fields = {
-        "to": opener,
+        "to": answered_by(opener),
         "item": USER_REPLY,
         "ref": comment.url,
         "summary": summary(REPLY_HINT.format(issue=issue)),
@@ -152,6 +194,33 @@ def plan_reply_item(pr: int, comment: IssueComment, now: datetime) -> Record:
         "summary": summary(PLAN_REPLY_HINT.format(pr=pr)),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
+
+
+def review_item(pr: int, review: PullReview, now: datetime) -> Record:
+    """One `inbox.item` of `user-review` for a review of a waiting Silver PR.
+
+    It points at the PR, because `gh` answers no permalink for a review, and its text names the review's
+    id and state: one PR may hold an approval and a later change request, and the DM must know which one
+    it reads. The review's id keys the item, so a loop that re-reads it writes no second one.
+    """
+    fields = {
+        "to": DM,
+        "item": USER_REVIEW,
+        "ref": review.pull_url,
+        "summary": summary(REVIEW_HINT.format(pr=pr, review=review.id, state=review.state)),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{review.id}", fields, now)
+
+
+def silver_comment_item(pr: int, comment: IssueComment, now: datetime) -> Record:
+    """The comment half of `review_item`: the DM gets it, and it points at the comment itself."""
+    fields = {
+        "to": DM,
+        "item": USER_REVIEW,
+        "ref": comment.url,
+        "summary": summary(SILVER_COMMENT_HINT.format(pr=pr)),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{comment.id}", fields, now)
 
 
 def _text(moment: datetime) -> str:

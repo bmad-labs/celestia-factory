@@ -1,0 +1,5 @@
+user-review 1
+to delivery-manager
+kind inbox.item item user-review
+summary The User's review PRR_kwDOUAT518 on Silver PR #51 is APPROVED. Read that review, then record the decision.
+ref https://github.com/acme/uat37/pull/51

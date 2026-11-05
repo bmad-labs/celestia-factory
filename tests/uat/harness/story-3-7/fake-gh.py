@@ -107,18 +107,32 @@ def main() -> int:
 
 
 def _pull_view(state: dict, number: int) -> dict:
-    """The PR the merge reads, with every field `read_pr` and `pull_comments` ask for."""
+    """The PR the merge reads, with every field `read_pr`, `pull_comments` and `pull_reviews` ask for."""
     answer = dict(state.get("pr") or {})
     if not answer or int(answer.get("number", -1)) != int(number):
         answer = next((dict(pr) for pr in state["prs"] if int(pr["number"]) == int(number)), {})
     answer.setdefault("number", int(number))
     answer.setdefault("url", f"https://github.com/{REPO}/pull/{number}")
+    # `gh pr view --json title` always answers a title, so the stand-in must too; a seed that omits it is
+    # not a faithful PR and the grade's `CF502` would blame the stand-in's shape.
+    answer.setdefault("title", f"PR {number}")
     answer.setdefault("headRefOid", state.get("head_sha", ""))
     answer.setdefault("headRefName", "plan/epic-3")
     answer.setdefault("baseRefName", "staging")
     answer.setdefault("state", "OPEN")
     answer.setdefault("mergedAt", None)
     answer["comments"] = state["comments"].get(str(number), [])
+    # `gh pr view --json reviews` names a review by node id, its author, its state and its time; a posted
+    # review keeps the REST shape, so the two are mapped here.
+    answer["reviews"] = [
+        {
+            "id": str(review.get("id", "")),
+            "author": review.get("author") or review.get("user") or {},
+            "state": review.get("state") or review.get("event") or "",
+            "submittedAt": review.get("submittedAt") or review.get("createdAt") or now(),
+        }
+        for review in state["reviews"]
+    ]
     return answer
 
 

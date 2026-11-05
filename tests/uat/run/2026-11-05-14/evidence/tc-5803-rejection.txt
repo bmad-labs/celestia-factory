@@ -1,0 +1,2 @@
+2026-11-05 00:34:22,588 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/runs/5-8/grades.jsonl (kept as .factory/archive/rejected/20261105T003422587579Z/.factory/runs/5-8/grades.jsonl)
+2026-11-05 00:34:22,589 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/runs/5-8/state.jsonl (kept as .factory/archive/rejected/20261105T003422587579Z/.factory/runs/5-8/state.jsonl)

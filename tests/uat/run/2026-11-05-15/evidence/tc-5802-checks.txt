@@ -1,0 +1,20 @@
+PASS  TC-5.8-02 And the runner deployed
+      got: 1
+PASS  TC-5.8-02 And the run log ends at grading (captured before the park)
+      got: grading
+PASS  TC-5.8-02 Then the park is accepted
+      got: ok
+PASS  TC-5.8-02 And the last move is grading parked
+      got: 1
+PASS  TC-5.8-02 And no Review Cycle was spent
+      got: 1
+PASS  TC-5.8-02 And the worktree reads parked: true
+      got: 1
+PASS  TC-5.8-02 Then the claim is accepted
+      got: ok
+PASS  TC-5.8-02 And a Dev Agent session names Story 5-9
+      got: 1
+PASS  TC-5.8-02 And the parked worktree still sits on its branch (captured before cleanup)
+      got: story/5-8-silver
+
+9/9 assertions pass
