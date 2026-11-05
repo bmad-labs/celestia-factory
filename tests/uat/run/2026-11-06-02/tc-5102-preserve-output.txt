@@ -1,0 +1,31 @@
+===== BLOCK GIVEN =====
+seeded c612ba5aa2c077a261e331a1853e8dbf35889269
+===== CHECK given.1 head plan approved_by count (expect 1) =====
+1
+===== CHECK given.2 restart socket_exit=0 count (expect 1) =====
+1
+===== BLOCK WHEN-1 (merge, no Decision Record) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1ad25-7ee1-720f-bdd3-0fdbe2c01f25", "state": "accepted", "code": "CF401"}}
+===== CHECK refused.1 status/state/code (expect: ok accepted CF401) =====
+ok accepted CF401
+===== CHECK refused.2 request.refused record (expect: True CF401 True) =====
+True CF401 True
+===== CHECK refused.3 merges count (expect 0) =====
+0
+===== BLOCK WHEN-2 (Decision Record, merge again) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1ad25-880e-73c8-a240-1c3bc09b5f0c", "state": "accepted", "outcome": "PR 51 squash-merged to staging with epic-6 approved by 0199a6f0-0510-7000-8000-000000000030"}}
+===== CHECK merge.1 restart2 socket_exit=0 count (expect 1) =====
+1
+===== CHECK merge.2 status + squash-merged outcome (expect: ok True) =====
+ok True
+===== CHECK merge.3 staging approved_by count (expect 2) =====
+2
+===== CHECK merge.4 staging names Decision Record id (expect 0) =====
+0
+===== CHECK merge.5 commit count PR_SHA..plan/epic-6 (expect 1) =====
+1
+===== END =====
+===== PRESERVE RECORDS =====
+tmux_stopped=0
+home_removed=0
+===== END =====

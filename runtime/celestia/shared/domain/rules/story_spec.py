@@ -10,7 +10,7 @@ that has not caught up with a Lab run holds no spec for that Story, and its work
 import fnmatch
 import re
 from collections.abc import Iterable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 QUICK_SPECS = ".ai-aftifacts/specs"
 PROJECT_SPECS = ".ai-aftifacts/implementation-artifacts"
@@ -100,6 +100,30 @@ def spec_status(text: str | None) -> str | None:
         found = STATUS_LINE.match(line)
         if found is not None:
             return found.group(2)
+    return None
+
+
+def story_of_spec(path: str) -> str | None:
+    """The Factory Story id a spec path names, in either flow; None for a path that is not a spec.
+
+    A project-flow spec is `spec-<epic>-<story>-<slug>.md`; a quick-flow one is
+    `<spec-slug>/stories/<n>-<slug>.md`, whose Story id is `<spec-slug>.<n>` (AD-6). The slug is BMAD's,
+    so only the prefix is read.
+    """
+    parts = PurePosixPath(path).parts
+    name = parts[-1] if parts else ""
+    project = re.fullmatch(r"spec-(\d+-\d+)-.+\.md", name)
+    if project is not None and parts[:2] == PurePosixPath(PROJECT_SPECS).parts and len(parts) == 3:
+        return project.group(1)
+    quick = re.fullmatch(r"(\d+)-.+\.md", name)
+    if (
+        quick is not None
+        and len(parts) == 5
+        and parts[:2] == PurePosixPath(QUICK_SPECS).parts
+        and parts[3] == "stories"
+        and parts[2].startswith("spec-")
+    ):
+        return f"{parts[2][len('spec-') :]}.{quick.group(1)}"
     return None
 
 

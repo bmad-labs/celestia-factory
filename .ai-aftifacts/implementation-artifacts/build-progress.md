@@ -8,11 +8,8 @@ file says where a new session picks up and how the work is run.
 - Epic 1, 2 and 3: done before this build run.
 - Epic 4: all eleven Stories done and merged on `main`; retrospective at
   `epic-4-retro-2026-11-04.md`, actions `RETRO-4-01`, `-02` applied, `-03`, `-04`, `-05` open.
-- Epic 5: 5.1 Quality Contract in CI, 5.2 Review Lead reviews each PR, 5.3 one verdict and one
-  comment per finding, 5.4 the DM settles review comments, 5.5 rescue after five Review Cycles,
-  5.6 PR grade before any merge, 5.7 Gold PRs merge to `staging`, 5.8 Silver PRs wait for the
-  User and 5.9 Readiness Grade after every merge are done and merged. 5.10 remains to close the
-  Epic.
+- Epic 5: all ten Stories done and merged, and the approved 42-clause design batch landed at
+  `d4bdd32`. The Epic is ready for its retrospective.
 
 ## How a Story is built here
 
@@ -23,11 +20,9 @@ holding the gate counts and the UAT table.
 
 ## Next Story
 
-Epic 5 Story 5.10, "Plan changes inside an Epic merge after review". The Plan branch of
-`ExecuteRequestUseCase._merge_plan` still requires a Decision Record at the head SHA (`CF401`) for
-every Plan PR. 5.10 makes that conditional on the Plan PR adding a work unit, and grades a claimed
-Story's spec change Bronze until the DM parks it. After 5.10 the Epic closes: retrospective, then
-the correct-course proposal that carries the design rows 5.9 deferred.
+Epic 6 Story 6.1, "Release report when a Feature is done". Epic 5 is closed after its
+retrospective; the Epic 5 retrospective actions are registered in `epic-5-retro-2026-11-06.md` when
+the retrospective runs.
 
 ## Gates
 

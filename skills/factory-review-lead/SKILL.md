@@ -91,7 +91,10 @@ write for the reviewer. If the diff or the Blueprint is not enough to judge, ask
 ## Post the verdict
 
 Call `celestia review verdict` once per PR SHA. Give the Story id, the PR number, the SHA, the `verdict`, the
-exact summary line and every finding. The runner renders the summary from the verdict and the finding count:
+exact summary line and every finding. A `plan/*` PR has no Story id: leave `story_id` out, and the runner
+keys the verdict by the PR and SHA. That verdict is the Plan PR's whole approval, so no CI check and no
+App Validator result is read for it.
+The runner renders the summary from the verdict and the finding count:
 `Approve.` with no findings, and `Send back: <n> findings.` with one or more. The runner writes
 `Send back: 1 finding.` for one and `Send back: 2 findings.` for two. Give that line exactly; any other line
 is `CF101`.

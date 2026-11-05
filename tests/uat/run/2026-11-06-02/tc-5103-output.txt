@@ -1,0 +1,24 @@
+===== BLOCK GIVEN =====
+seeded 371e48cc99351d2ccc8ec75ba69e51f683b10886
+===== CHECK given.1 last run state (expect building) =====
+building
+===== CHECK given.2 branch diff name-only (expect .ai-aftifacts/specs/spec-billing/stories/3-export.md) =====
+.ai-aftifacts/specs/spec-billing/stories/3-export.md
+===== CHECK given.3 restart socket_exit=0 count (expect 1) =====
+1
+===== BLOCK WHEN (merge request) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1ad23-d995-73b0-ac76-588b4c084470", "state": "accepted", "code": "CF401"}}
+===== CHECK refused.1 status/state/code (expect: ok accepted CF401) =====
+ok accepted CF401
+===== CHECK refused.2 request.refused record (expect: True CF401 True True True) =====
+True CF401 True True True
+===== CHECK refused.3 merges count (expect 0) =====
+0
+===== CHECK refused.4 no grades.jsonl (expect 0) =====
+0
+===== CHECK refused.5 plan approved_by count on branch (expect 1) =====
+1
+===== BLOCK CLEANUP =====
+tmux_stopped=0
+home_removed=0
+===== END =====
