@@ -355,6 +355,28 @@ say what the unit does, ask the PO Agent; do not open a placeholder.
 A Release report is planned User work (SM-9). It is not an interruption (SM-1), and it is never an
 Escalation: the User tests when they choose, and the Factory carries on with the next unit.
 
+## A problem the User filed
+
+A `user-issue` inbox item is one issue the User filed against a Release. The User describes the problem
+and never drives the fix (FR-14).
+
+1. Read the item. It names the issue number and title, carries the head of the body, and its `ref` is the
+   issue URL.
+2. Ask the PO Agent for one `kind: fix` Story with one `SendMessage`: the issue number, its title, its
+   URL and the body excerpt. Ask for the Story in the current work unit, titled
+   `fix: <issue title> (#<n>)`. Do not write the Story yourself and do not ask the User.
+3. The PO adds it by Plan PR inside the current work unit, and the Story runs through the normal Lab
+   loop. The suffix `(#<n>)` is the link back to the issue: never reword it.
+4. When that Story merges, its merge answers a `request-outcome` item with `merged`. Read the outcome
+   record for the `story_id`, read that Story's title in `factory-plan.yaml`, and take the issue number
+   from the `(#<n>)` suffix. Post one `celestia comment` with `target` `issue` and `number` `<n>`: say in
+   plain words what changed and how the User checks it on `staging`. Use one `request_id` that names the
+   Story and the PR, so a second answer writes no second comment.
+5. Leave closing to the User. Never close the issue, and never name a `celestia` command, a record id, a
+   Lab name or a Story id in the comment.
+
+The issue stays open until the User closes it: the comment is the report, not the end.
+
 ## Park a waiting Story
 
 An Escalation on a Story in `claimed`, `building`, `validating`, `reviewing` or `grading` stops that Story,

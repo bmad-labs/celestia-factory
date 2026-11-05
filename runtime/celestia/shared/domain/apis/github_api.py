@@ -14,6 +14,7 @@ from celestia.shared.domain.types.github_objects import (
     PullRequestState,
     PullReview,
     Review,
+    UserIssue,
 )
 
 
@@ -58,6 +59,10 @@ class GitHubApi(Protocol):
 
     def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
         """`gh issue view <n> --json comments`: every comment of the issue, oldest first (D21)."""
+        ...
+
+    def user_issues(self, login: str) -> tuple[UserIssue, ...]:
+        """`gh issue list --author <login>`: the issues the User filed, newest first (D21, FR-14)."""
         ...
 
     def read_pr(self, number: int) -> PullRequestState:

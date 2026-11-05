@@ -14,14 +14,23 @@ from typing import Any
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.escalation import answered_by
-from celestia.shared.domain.rules.inbox import ITEM, RUNNER, summary
-from celestia.shared.domain.types.github_objects import IssueComment, PullReview
+from celestia.shared.domain.rules.inbox import ITEM, RUNNER, SUMMARY_LIMIT, summary
+from celestia.shared.domain.types.github_objects import IssueComment, PullReview, UserIssue
 
 # `.factory/` names, as `06-data-modeling/` writes them.
 WATCH = "github-watch.json"
 USER_REPLY = "user-reply"
 USER_REVIEW = "user-review"
+USER_ISSUE = "user-issue"
+# Every Agent body ends with this hidden marker (AD-16), so an issue that carries it is the Factory's own.
+FACTORY_MARKER = "<!-- factory-agent="
+# The body head the DM's item carries: enough for the PO to write the Story, inside the 200-character cap.
+ISSUE_EXCERPT_LIMIT = 140
+# The separator between the hint and the excerpt, and the excerpt the summary keeps when the title is long.
+ISSUE_SEPARATOR = " — "
+ISSUE_EXCERPT_MIN = 20
 REPLY_HINT = "The User replied on Escalation issue {issue}. Read the comment, then record the decision."
+ISSUE_HINT = "The User filed issue #{number}: {title}. Read it, then ask the PO for a fix Story."
 # A Plan PR is the PO's: its comment answers a question only the PO asked (AD-16, FR-5).
 PLAN_REPLY_HINT = "The User replied on Plan PR #{pr}. Read the comment, then record the decision."
 # A waiting Silver PR is the DM's: the User's review or comment is the answer the grade asked for (FR-33).
@@ -221,6 +230,50 @@ def silver_comment_item(pr: int, comment: IssueComment, now: datetime) -> Record
         "summary": summary(SILVER_COMMENT_HINT.format(pr=pr)),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{comment.id}", fields, now)
+
+
+def new_issues(issues: Sequence[UserIssue], since: datetime) -> tuple[UserIssue, ...]:
+    """The issues the User filed that this watch has not read yet, oldest first.
+
+    An issue whose body carries the Factory marker is the Factory's own: a Release report or an
+    Escalation is no problem the User filed (FR-14), so it writes no item. It stays in the read the
+    cursor is taken from, so the next loop does not replay it. GitHub times are whole seconds, so an
+    issue at the cursor second counts as new, and the request id of its item keeps the second read from
+    writing it again.
+    """
+    return tuple(issue for issue in issues if issue.created_at >= since and not issue.factory)
+
+
+def last_issue_seen(issues: Sequence[UserIssue], since: datetime) -> datetime:
+    """The cursor after reading `issues`: the newest of them, or `since` when there is none.
+
+    Every issue the read returned counts, a Factory-marked one included, because it was read.
+    """
+    return max([since, *(issue.created_at for issue in issues)])
+
+
+def issue_item(issue: UserIssue, now: datetime) -> Record:
+    """One `inbox.item` of `user-issue` for the DM: the title and the body excerpt, pointing at the issue.
+
+    The hint and the excerpt share the 200-character summary: the excerpt gets what the hint leaves
+    (`200 - len(hint) - 3`), and when the title alone leaves less than `ISSUE_EXCERPT_MIN` the title is
+    trimmed too, so a long title never pushes the body out of the item. The request id names the issue
+    number, so a loop that re-reads the same issue writes no second item.
+    """
+    title = issue.title
+    hint = ISSUE_HINT.format(number=issue.number, title=title)
+    budget = SUMMARY_LIMIT - len(hint) - len(ISSUE_SEPARATOR)
+    if budget < ISSUE_EXCERPT_MIN:
+        title = title[: max(0, len(title) - (ISSUE_EXCERPT_MIN - budget))]
+        hint = ISSUE_HINT.format(number=issue.number, title=title)
+        budget = SUMMARY_LIMIT - len(hint) - len(ISSUE_SEPARATOR)
+    fields = {
+        "to": DM,
+        "item": USER_ISSUE,
+        "ref": issue.url,
+        "summary": summary(f"{hint}{ISSUE_SEPARATOR}{issue.excerpt[: max(0, budget)]}"),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_ISSUE}:{issue.number}", fields, now)
 
 
 def _text(moment: datetime) -> str:

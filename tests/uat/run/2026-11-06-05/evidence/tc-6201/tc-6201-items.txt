@@ -1,0 +1,6 @@
+user-issue 1
+to delivery-manager
+id runner:user-issue:63
+ref https://github.com/acme/uat37/issues/63
+summary The User filed issue #63: The login page is blank. Read it, then ask the PO for a fix Story. — The login page is blank after a wrong password. Open /login and try any password.
+cursor 2026-11-05T21:53:41Z

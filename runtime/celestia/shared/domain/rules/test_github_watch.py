@@ -4,11 +4,14 @@ import pytest
 
 from celestia.shared.domain.rules.github_watch import (
     cursor,
+    issue_item,
     issues_since,
+    last_issue_seen,
     last_seen,
     main_cursor,
     main_moved,
     new_comments,
+    new_issues,
     new_reviews,
     plan_cursor,
     plan_reply_item,
@@ -19,7 +22,7 @@ from celestia.shared.domain.rules.github_watch import (
     silver_last_seen,
     watch_document,
 )
-from celestia.shared.domain.types.github_objects import IssueComment, PullReview
+from celestia.shared.domain.types.github_objects import IssueComment, PullReview, UserIssue
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 EARLIER = datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
@@ -433,3 +436,140 @@ def test_should_answer_whether_main_moved_when_the_stored_cursor_is_compared(doc
 
     # Assert
     assert moved is expected
+
+
+def _issue(
+    number: int = 63,
+    created_at: datetime = LATER,
+    excerpt: str = "The login page is blank.",
+    factory: bool = False,
+    title: str = "Login is blank",
+):
+    return UserIssue(
+        number,
+        f"https://github.com/acme/shop/issues/{number}",
+        title,
+        created_at,
+        excerpt,
+        factory,
+    )
+
+
+def test_should_answer_each_issue_the_user_filed_after_the_cursor_when_the_watch_reads():
+    # Arrange
+    target = new_issues
+
+    # Act
+    fresh = target(
+        (
+            _issue(63, LATER),
+            _issue(62, EARLIER),
+            _issue(61, NOW),
+            _issue(60, datetime(2026, 11, 2, 8, 0, tzinfo=UTC)),
+        ),
+        EARLIER,
+    )
+
+    # Assert
+    assert [issue.number for issue in fresh] == [63, 62, 61]
+
+
+def test_should_answer_an_issue_at_the_cursor_second_when_github_times_are_whole_seconds():
+    # Arrange
+    target = new_issues
+
+    # Act
+    fresh = target((_issue(63, LATER),), LATER)
+
+    # Assert
+    assert [issue.number for issue in fresh] == [63]
+
+
+def test_should_drop_an_issue_whose_body_carries_the_factory_marker_when_the_watch_reads():
+    # Arrange
+    target = new_issues
+    report = _issue(64, LATER, "The login flow is ready to try.", factory=True)
+
+    # Act
+    fresh = target((report, _issue(63, LATER)), EARLIER)
+
+    # Assert
+    assert [issue.number for issue in fresh] == [63]
+
+
+def test_should_point_the_issue_item_at_the_issue_and_send_it_to_the_dm():
+    # Arrange
+    target = issue_item
+
+    # Act
+    item = target(_issue(), NOW)
+
+    # Assert
+    assert item.request_id == "runner:user-issue:63"
+    assert item.fields == {
+        "to": "delivery-manager",
+        "item": "user-issue",
+        "ref": "https://github.com/acme/shop/issues/63",
+        "summary": (
+            "The User filed issue #63: Login is blank. Read it, then ask the PO for a fix Story. — "
+            "The login page is blank."
+        ),
+    }
+
+
+def test_should_cut_the_summary_to_the_cap_when_the_title_and_body_are_long():
+    # Arrange
+    target = issue_item
+    issue = _issue(63, LATER, "x" * 400)
+
+    # Act
+    item = target(issue, NOW)
+
+    # Assert
+    assert len(item.fields["summary"]) == 200
+
+
+def test_should_name_the_newest_issue_when_the_issue_cursor_moves():
+    # Arrange
+    target = last_issue_seen
+
+    # Act
+    seen = target((_issue(63, LATER), _issue(61, NOW)), EARLIER)
+
+    # Assert
+    assert seen == NOW
+
+
+def test_should_keep_the_cursor_when_no_issue_is_new():
+    # Arrange
+    target = last_issue_seen
+
+    # Act
+    seen = target((), EARLIER)
+
+    # Assert
+    assert seen == EARLIER
+
+
+def test_should_count_a_factory_issue_when_the_issue_cursor_moves():
+    # Arrange
+    target = last_issue_seen
+
+    # Act
+    seen = target((_issue(64, NOW, factory=True),), EARLIER)
+
+    # Assert
+    assert seen == NOW
+
+
+def test_should_keep_a_non_empty_excerpt_when_the_title_is_long():
+    # Arrange
+    target = issue_item
+    issue = _issue(63, LATER, "Details here.", title="Login is blank " + "x" * 300)
+
+    # Act
+    item = target(issue, NOW)
+
+    # Assert
+    assert len(item.fields["summary"]) <= 200
+    assert item.fields["summary"].endswith("Details here.")

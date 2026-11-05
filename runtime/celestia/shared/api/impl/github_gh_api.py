@@ -18,6 +18,7 @@ from celestia.shared.domain.constants.timings import (
     GITHUB_RATE_LIMIT_WAIT,
     GITHUB_WRITE_INTERVAL,
 )
+from celestia.shared.domain.rules.github_watch import FACTORY_MARKER, ISSUE_EXCERPT_LIMIT
 from celestia.shared.domain.rules.quality_contract import CHECK_NAME_ROOTS
 from celestia.shared.domain.types.board import BoardField, BoardProject
 from celestia.shared.domain.types.github_objects import (
@@ -33,6 +34,7 @@ from celestia.shared.domain.types.github_objects import (
     PullRequestState,
     PullReview,
     Review,
+    UserIssue,
 )
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.utils.error_codes import ErrorCode
@@ -185,6 +187,44 @@ class GitHubGhApi:
             )
             for entry in answer.get("comments", [])
         )
+
+    def user_issues(self, login: str) -> tuple[UserIssue, ...]:
+        """`gh issue list --author <login> --state open`; an entry without a readable field is skipped.
+
+        Every issue the User filed comes back, a Factory-marked one included: the watch's cursor must
+        count it, and the rule drops it from the DM's items.
+        """
+        answer = self._json(
+            [
+                "issue",
+                "list",
+                "--author",
+                login,
+                "--state",
+                "open",
+                "--limit",
+                "50",
+                "--json",
+                "number,url,title,createdAt,body",
+            ]
+        )
+        issues: list[UserIssue] = []
+        for entry in answer if isinstance(answer, list) else []:
+            body = _body(entry)
+            try:
+                issues.append(
+                    UserIssue(
+                        _integer(entry, "number"),
+                        _text(entry, "url"),
+                        _text(entry, "title"),
+                        _moment(entry, "createdAt"),
+                        _excerpt(body),
+                        FACTORY_MARKER in body,
+                    )
+                )
+            except FactoryError:
+                continue
+        return tuple(issues)
 
     def read_pr(self, number: int) -> PullRequestState:
         answer = self._json(
@@ -615,6 +655,11 @@ def _permission_refused(error: str) -> bool:
 
 def _body(entry: Any) -> str:
     return str(entry.get("body", "")) if isinstance(entry, dict) else ""
+
+
+def _excerpt(body: str) -> str:
+    """The head of an issue body on one line, cut so the DM's summary keeps room for the title."""
+    return " ".join(body.split())[:ISSUE_EXCERPT_LIMIT]
 
 
 def _integer(entry: Any, field: str) -> int:

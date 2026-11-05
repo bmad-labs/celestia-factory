@@ -20,15 +20,19 @@ from celestia.shared.domain.rules.escalation import ESCALATION_LOG, answered_by,
 from celestia.shared.domain.rules.github_watch import (
     DM,
     PO,
+    USER_ISSUE,
     USER_REPLY,
     USER_REVIEW,
     WATCH,
     cursor,
+    issue_item,
     issues_since,
+    last_issue_seen,
     last_seen,
     main_cursor,
     main_moved,
     new_comments,
+    new_issues,
     new_reviews,
     plan_cursor,
     plan_reply_item,
@@ -91,14 +95,15 @@ class WatchGitHubUseCase:
         moved: dict[int, datetime] = {}
         silver: dict[int, datetime] = {}
         plans: dict[int, datetime] = {}
-        items: list[str] = []
+        items: list[Record] = []
         openers: dict[str, str] = {}
         read, failure = self._watch_escalations(stored, login, now, moved, items, openers)
         silver_read = self._watch_silver(stored, login, now, silver, items, openers)
         plan_read, plan_failure = self._watch_plans(stored, login, now, plans, items, openers)
+        issue_read, issue_failure, issue_cursor = self._watch_issues(stored, login, now, items, openers)
         main = self._main_sha(stored)
-        failure = failure or plan_failure
-        if failure is not None and read + silver_read + plan_read == 0:
+        failure = failure or plan_failure or issue_failure
+        if failure is not None and read + silver_read + plan_read + issue_read == 0:
             raise failure
         for opener, kind in openers.items():
             self._wake(opener, kind)
@@ -109,10 +114,11 @@ class WatchGitHubUseCase:
             # The head is stored whatever the sync answered, so one head gets one sync (AD-7). A store
             # that fails must not replace the error the sync raised.
             try:
-                self._save(stored, moved, silver, plans, main, now)
+                self._save(stored, moved, silver, plans, issue_cursor, main, now)
             except OSError as error:
                 logger.warning("the watch cursor did not save: %r", error)
-        return ObservePresenter(USER_REPLY, tuple(items))
+        kind = items[0].fields["item"] if items else USER_REPLY
+        return ObservePresenter(kind, tuple(item.id for item in items))
 
     def _watch_escalations(
         self,
@@ -120,7 +126,7 @@ class WatchGitHubUseCase:
         login: str,
         now: datetime,
         moved: dict[int, datetime],
-        items: list[str],
+        items: list[Record],
         openers: dict[str, str],
     ) -> tuple[int, FactoryError | None]:
         """Every open Escalation's new User comments; the count of issues actually read."""
@@ -147,7 +153,7 @@ class WatchGitHubUseCase:
                 item = self._append_item(escalation.issue, comment, reader, now)
                 if item is None:
                     continue
-                items.append(item.id)
+                items.append(item)
                 openers[reader] = USER_REPLY
             moved[escalation.issue] = last_seen(fresh, since or escalation.opened_at)
         return read, failure
@@ -158,7 +164,7 @@ class WatchGitHubUseCase:
         login: str,
         now: datetime,
         silver_moved: dict[int, datetime],
-        items: list[str],
+        items: list[Record],
         openers: dict[str, str],
     ) -> int:
         """Every parked Silver PR's new User reviews and comments; the count of PRs actually read.
@@ -211,13 +217,47 @@ class WatchGitHubUseCase:
             for record in self._records.records(record_source(GRADES, story_id=run.story_id))
         )
 
+    def _watch_issues(
+        self,
+        stored: dict[str, Any] | None,
+        login: str,
+        now: datetime,
+        items: list[Record],
+        openers: dict[str, str],
+    ) -> tuple[int, FactoryError | None, datetime]:
+        """Every issue the User filed since the cursor; the count read, a failure, and the next cursor.
+
+        The issues the User filed are the ones the Factory turns into Stories (FR-14). The cursor moves
+        to the newest issue the read returned, an issue the watch then ignores included: re-reading it
+        every loop would only repeat the same filter. A failed list keeps the cursor, so the next loop
+        reads the same window whole.
+        """
+        since = issues_since(stored, now)
+        try:
+            issues = self._github.user_issues(login)
+        except FactoryError as error:
+            logger.warning("the issues of the User did not read: %s", error.message)
+            return 0, error, since
+        for issue in new_issues(issues, since):
+            item = issue_item(issue, now)
+            # A cursor at the issue's whole second lists it again; the item's request id finds the
+            # first write, so an edited title or body is no conflict (CF104) and no second item.
+            if self._records.find_by_request_id(inbox_log(DM), item.request_id) is not None:
+                continue
+            written = self._records.append(inbox_log(DM), item)
+            if written.id != item.id:
+                continue
+            items.append(written)
+            openers[DM] = USER_ISSUE
+        return len(issues), None, last_issue_seen(issues, since)
+
     def _watch_plans(
         self,
         stored: dict[str, Any] | None,
         login: str,
         now: datetime,
         plan_moved: dict[int, datetime],
-        items: list[str],
+        items: list[Record],
         openers: dict[str, str],
     ) -> tuple[int, FactoryError | None]:
         """Every open Plan PR's new User comments, and the cursor of each PR still open.
@@ -254,7 +294,7 @@ class WatchGitHubUseCase:
                 item = self._append_plan_item(pull, comment, now)
                 if item is None:
                     continue
-                items.append(item.id)
+                items.append(item)
                 openers[PO] = USER_REPLY
             plan_moved[pull.number] = last_seen(fresh, since or now)
         return read, failure
@@ -302,12 +342,12 @@ class WatchGitHubUseCase:
         written = self._records.append(inbox_log(PO), item)
         return written if written.id == item.id else None
 
-    def _report_silver(self, item: Record, items: list[str], openers: dict[str, str]) -> None:
+    def _report_silver(self, item: Record, items: list[Record], openers: dict[str, str]) -> None:
         """Write the DM's `user-review` item; a retry that wrote nothing new rings nobody a second time."""
         written = self._records.append(inbox_log(DM), item)
         if written.id != item.id:
             return
-        items.append(written.id)
+        items.append(written)
         openers[DM] = USER_REVIEW
 
     def _save(
@@ -316,11 +356,12 @@ class WatchGitHubUseCase:
         seen: dict[int, datetime],
         silver: dict[int, datetime],
         plans: dict[int, datetime],
+        issue_cursor: datetime,
         main: str,
         now: datetime,
     ) -> None:
         """Replace the cursor when it moved; a new version every loop would fill `.factory/archive/`."""
-        document = watch_document(seen, silver, plans, issues_since(stored, now), main, now)
+        document = watch_document(seen, silver, plans, issue_cursor, main, now)
         if stored is not None and _without_updated_at(stored) == _without_updated_at(document):
             return
         self._snapshots.replace(WATCH, document)
