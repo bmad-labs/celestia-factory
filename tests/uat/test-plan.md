@@ -413,6 +413,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.7-03 | A product file on `staging` answers `CF402`, nothing merges, the run ends at `merging`, and the claim spends no Review Cycle | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-12/`), 6/6 checks | `TC-5.7-03-a-product-staging-move-refuses-cf402.md` |
 | TC-5.7-04 | A `request.submitted` merge with no outcome is replayed by one loop, merges once and writes no second commit | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-12/`), 5/5 checks | `TC-5.7-04-a-cut-merge-request-is-replayed.md` |
 | TC-5.7-05 | A clean Story worktree is removed after the merge; a dirty one stays and reads `dirty: true` | High | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-12/`), 10/10 checks | `TC-5.7-05-a-worktree-is-removed-only-when-clean.md` |
+| TC-5.8-01 | A Silver grade posts one PR comment naming the grade, each flag with its path and its quoted code, and a second grade at the SHA posts none | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-15/`), 10/10 checks | `TC-5.8-01-a-silver-grade-asks-with-the-code-quoted.md` |
+| TC-5.8-02 | The DM parks the Silver Story (`grading → parked`, no Review Cycle, `parked: true`) and the Lab claims the next Story | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-15/`), 9/9 checks | `TC-5.8-02-the-dm-parks-the-silver-story-and-the-lab-moves-on.md` |
+| TC-5.8-03 | One User review on a parked Silver PR becomes one `user-review` item for the DM, and a second loop writes none | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-16/`), 9/9 checks | `TC-5.8-03-a-user-review-becomes-one-item.md` |
+| TC-5.8-04 | A `silver-pr` Decision Record at the graded SHA merges from `parked` through Story 5.7's path; without it `CF401` lands nothing | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-15/`), 11/11 checks | `TC-5.8-04-the-approval-merges-and-without-it-nothing-merges.md` |
+| TC-5.8-05 | A change request writes one fix list, claims from `parked` with no Review Cycle spent, and answers the point in one PR-level comment | High | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-14/`), 9/9 checks | `TC-5.8-05-a-change-request-returns-to-the-lab.md` |
 
 ## 6. Test Data
 
@@ -718,3 +723,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   journal lines, then restart the runner with `start-harness.sh` (no `fresh`) so the new process reads the
   journal from disk. TC-01 reads the DM's inbox through `celestia inbox` with `{}` on stdin, its documented
   interface; `--n` is not a flag.
+- The 5.8 cases reuse the same harness and need no model turn and no `cua-vm`. TC-5.8-01 pushes a Story
+  branch from `origin/staging` that changes `src/auth/login.py`, so the deployed `always_review = ["src/auth/**"]`
+  raises the flag and the quoted diff holds `+LOCKED = True`. TC-5.8-02 and TC-5.8-03 seed the run at
+  `grading` then `parked` with a `silver` `grade.pr`, and a plan entry, because a claim reads the plan.
+  TC-5.8-03 seeds the User's review into the stand-in's `reviews`, which `_pull_view` now answers in the
+  `gh pr view --json reviews` shape, and waits one 60 s loop for the `user-review` item. TC-5.8-04 gives each
+  Story branch its spec with `status: 'in-review'`, so the `done` commit has a status line to move, and
+  seeds PR 52 in the stand-in's `prs` for the `CF401` half. The stand-in `pr merge` points `staging` at the
+  merged head rather than making a squash commit, so the case proves the merge by the recorded argv.

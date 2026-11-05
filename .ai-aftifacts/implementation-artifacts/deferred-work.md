@@ -437,3 +437,24 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs-merge-to-staging.md`
   summary: A quick-flow Story's `done` commit changes its spec's `status:` line only, because the flow keeps no second status copy.
   evidence: low. AD-6 (`ARCHITECTURE-SPINE.md:212-221`) mirrors status in `sprint-status.yaml` for the project flow only ("in the project flow, that Story's line"), and `epics.md:1606` says the same. Blocker: none; AD-6 decides it, so no design change is owed.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-8-silver-prs-wait-for-the-user.md`
+  summary: `pull_reviews` and the `silver_review` rule are not named in the design's interface tables.
+  evidence: low. `01-project-structure/shared-domain.md:121-122` lists `GitHubApi`'s main methods and the rule table above it; both are approximations that already miss 5.6/5.7's `read_pr`, `check_runs` and `merge_pr`. Blocker: one row each in `shared-domain.md` (tier: doc), additive only.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-8-silver-prs-wait-for-the-user.md`
+  summary: A `user-review` item's `ref` for a review is the PR URL, not that review's permalink.
+  evidence: low. `gh pr view <n> --json reviews` on the pinned gh 2.103.0 answers `id` (a GraphQL node id such as `PRR_kwDO…`), `author.login`, `state` and `submittedAt`, and no URL, so `#pullrequestreview-<databaseId>` cannot be built. `PullReview.pull_url` carries the PR link the adapter composes from its repo. Blocker: the read row, or a REST `pulls/<n>/reviews` read that answers `html_url` (tier: detail).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-8-silver-prs-wait-for-the-user.md`
+  summary: The DM cannot close the `silver-review` Escalation that the runner opened for its PR.
+  evidence: medium. `CloseEscalationUseCase` refuses a caller that is not the opener (`close_escalation_usecase.py:63-66`) and 5.6 opens it as `runner` (`execute_request_usecase.py:481-484`), so the issue stays open after the merge. AC 3 does not ask for a close. Blocker: a decision on whether the DM may close a runner-opened Escalation, or the runner closes it when the Decision Record lands (tier: contract).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-8-silver-prs-wait-for-the-user.md`
+  summary: `04-egress-api/github.md:45` names one read for a waiting Silver PR, and the watch makes two.
+  evidence: low. The port has `pull_comments(number)` and `pull_reviews(number)`, so a waiting PR costs two `gh` calls, one more than the cost line counts (`github.md:95`). Blocker: the read row and its cost line (tier: detail).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-8-silver-prs-wait-for-the-user.md`
+  summary: `07-sequences/03-grade-and-merge.puml:55-58` shows the DM opening the Escalation, parking, and quoting the code; the runner opens the Escalation (5.6) and posts the comment (5.8).
+  evidence: low. `execute_request_usecase.py:477-499` already opens `silver-review` as the runner, because the grade is the runner's fact. The puml's actor and both writes now differ. Blocker: the puml (tier: detail).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-8-silver-prs-wait-for-the-user.md`
+  summary: A User's inline review comment that was never submitted as a review reaches no `user-review` item.
+  evidence: low. AC 2 says "each new User review or comment" (`epics.md:1633-1635`); `gh pr view --json reviews` lists submitted reviews only, and `reviews[].comments` is not read, so a draft inline comment waits until the User submits the review. Blocker: one more read and a rule (tier: detail).
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-8-silver-prs-wait-for-the-user.md`
+  summary: The UAT fake `gh` answered `pr view` with no `reviews`, and its posted reviews carry no `submittedAt` or `state`.
+  evidence: low. `tests/uat/harness/story-3-7/fake-gh.py` now maps `state["reviews"]` into the `gh pr view --json reviews` shape, so a case seeds the User's review by writing that shape itself. Blocker: a case that needs a posted review read back must seed `state` and `submittedAt` itself (tier: test bed).

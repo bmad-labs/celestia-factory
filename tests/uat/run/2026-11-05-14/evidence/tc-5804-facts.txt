@@ -1,0 +1,3 @@
+merges 1
+check factory/graded True silver
+state [('grading', 'parked'), ('parked', 'merging'), ('merging', 'merged')]

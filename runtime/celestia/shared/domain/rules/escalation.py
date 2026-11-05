@@ -22,6 +22,7 @@ DEFAULT_USED = "escalation.default-used"
 CLOSED = "escalation.closed"
 ESCALATION_LABEL = "factory:escalation"
 RUNNER = "runner"
+DELIVERY_MANAGER = "delivery-manager"
 # A GitHub issue title is read in the list, so the question is cut to one line the User sees whole.
 QUESTION_TITLE_LIMIT = 120
 ELLIPSIS = "…"
@@ -61,6 +62,15 @@ class EscalationAsk:
 def may_escalate(role: Role) -> bool:
     """True for the Delivery Manager, the Review Lead and the Operations Director (FR-16)."""
     return role in ESCALATION_ROLES
+
+
+def answered_by(opener: str) -> str:
+    """The Agent that hears the User's answer: the opener, or the DM when the runner asked the question.
+
+    The runner opens the Escalations whose question is its own fact (a Silver grade, AD-16), and no Agent
+    holds the id `runner`: an item for that id lands in a log nobody reads. The DM acts on the answer.
+    """
+    return DELIVERY_MANAGER if opener == RUNNER else opener
 
 
 def deadline_after(now: datetime, hours: int | None) -> datetime:

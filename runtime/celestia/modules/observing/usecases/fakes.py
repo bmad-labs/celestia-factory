@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
-from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
 from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -118,10 +118,11 @@ class FakeSnapshots:
 
 @dataclass
 class FakeGitHub:
-    """The watch's calls: an issue's or a PR's comments, the open PR list, the head of `main`, and the
-    error GitHub answered."""
+    """The watch's calls: an issue's or a PR's comments, a PR's reviews, the open PR list, the head of
+    `main`, and the error GitHub answered."""
 
     comments: dict[int, tuple[IssueComment, ...]] = field(default_factory=dict)
+    reviews: dict[int, tuple[PullReview, ...]] = field(default_factory=dict)
     pulls: tuple[OpenPull, ...] = ()
     head: str = "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
     error: FactoryError | None = None
@@ -129,6 +130,7 @@ class FakeGitHub:
     head_error: FactoryError | None = None
     failing: frozenset[int] = frozenset()
     asked: list[int] = field(default_factory=list)
+    reviewed: list[int] = field(default_factory=list)
     listed: int = 0
     heads: int = 0
 
@@ -142,6 +144,14 @@ class FakeGitHub:
 
     def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
         return self.issue_comments(number)
+
+    def pull_reviews(self, number: int) -> tuple[PullReview, ...]:
+        self.reviewed.append(number)
+        if self.error is not None:
+            raise self.error
+        if number in self.failing:
+            raise FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 404: Not Found")
+        return self.reviews.get(number, ())
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
         self.listed += 1

@@ -402,6 +402,28 @@ def test_should_send_the_park_when_the_parked_move_is_written(tmp_path):
     assert world.bus.commands == [ParkStoryCommand(STORY, LAB)]
 
 
+def test_should_park_a_silver_grade_and_spend_no_review_cycle_when_the_dm_waits_for_the_user(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "grading", LAB, review_cycle=2)
+
+    # Act
+    presented = world.target.execute(
+        _request(
+            request_id="delivery-manager:run:4-2:parked:silver",
+            to="parked",
+            reason="Silver Escalation 12",
+        )
+    )
+
+    # Assert
+    [record] = _state_records(world)[-1:]
+    assert presented.to_data()["to"] == "parked"
+    assert (record.fields["review_cycle"], record.fields["lab_loop"]) == (2, 0)
+    assert world.bus.commands == [ParkStoryCommand(STORY, LAB)]
+
+
 @pytest.mark.parametrize("state", ["claimed", "reviewing"])
 def test_should_send_the_park_when_an_earlier_state_moves_to_parked(tmp_path, state):
     # Arrange

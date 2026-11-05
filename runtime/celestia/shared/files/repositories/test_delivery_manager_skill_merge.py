@@ -16,6 +16,7 @@ from celestia.shared.files.repositories.po_skill_section import section
 DM_SKILL = Path(__file__).resolve().parents[5] / "skills" / "factory-delivery-manager" / "SKILL.md"
 SECTION = "## Merge a Gold PR"
 GRADE = "## Grade the PR"
+WAIT = "## Wait for the User's review"
 RESCUE = "## Rescue a reviewed PR"
 
 
@@ -55,15 +56,20 @@ def test_should_name_the_merge_step_when_the_dm_reads_the_merge_section(wording)
     assert missing is False
 
 
-def test_should_place_the_merge_section_between_grade_and_rescue_when_the_dm_reads_the_skill():
+def test_should_place_the_merge_section_after_the_grade_when_the_dm_reads_the_skill():
     # Arrange
     headings = [line for line in DM_SKILL.read_text(encoding="utf-8").splitlines() if line.startswith("## ")]
 
     # Act
-    order = (headings.index(GRADE), headings.index(SECTION), headings.index(RESCUE))
+    order = (
+        headings.index(GRADE),
+        headings.index(SECTION),
+        headings.index(WAIT),
+        headings.index(RESCUE),
+    )
 
     # Assert
-    assert order == (order[0], order[0] + 1, order[0] + 2)
+    assert order == (order[0], order[0] + 1, order[0] + 2, order[0] + 3)
 
 
 def test_should_point_the_gold_bullet_at_the_merge_section_when_the_dm_reads_the_grade():

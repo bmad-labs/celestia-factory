@@ -29,6 +29,7 @@ from celestia.shared.domain.types.github_objects import (
     OpenPull,
     PullRequest,
     PullRequestState,
+    PullReview,
     Review,
 )
 from celestia.shared.domain.types.github_repo import GitHubRepo
@@ -223,6 +224,26 @@ class GitHubGhApi:
             )
             for entry in answer.get("comments", [])
         )
+
+    def pull_reviews(self, number: int) -> tuple[PullReview, ...]:
+        """`gh pr view --json reviews`; an entry without a readable id, author, state or time is skipped."""
+        answer = self._json(["pr", "view", str(number), "--json", "reviews"])
+        pull_url = f"https://github.com/{self._repo}/pull/{number}"
+        reviews: list[PullReview] = []
+        for entry in answer.get("reviews", []) if isinstance(answer, dict) else []:
+            try:
+                reviews.append(
+                    PullReview(
+                        _text(entry, "id"),
+                        _login(entry),
+                        _text(entry, "state"),
+                        _moment(entry, "submittedAt"),
+                        pull_url,
+                    )
+                )
+            except FactoryError:
+                continue
+        return tuple(reviews)
 
     def post_check_run(self, name: str, sha: str, external_id: str, title: str, summary: str) -> None:
         document = {

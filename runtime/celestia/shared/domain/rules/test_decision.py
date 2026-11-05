@@ -3,7 +3,9 @@ from datetime import UTC, datetime
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.decision import (
     DECISION,
+    SILVER_SUBJECT,
     approves_plan,
+    approves_silver,
     copy_text,
     decision_fields,
     same_decision,
@@ -178,3 +180,57 @@ def test_should_not_approve_a_merge_when_the_subject_is_not_a_plan_answer():
 
     # Assert
     assert answers == (False, False, False)
+
+
+def _silver_record(**changes):
+    fields = {
+        "subject": SILVER_SUBJECT,
+        "question": "Merge the Silver PR?",
+        "user_words": "yes, the migration is safe",
+        "where": "https://github.com/acme/shop/pull/52#pullrequestreview-1001",
+        "pr": 52,
+        "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        "copy_url": COPY_URL,
+    }
+    fields.update(changes)
+    return Record.create("delivery-manager", DECISION, "delivery-manager:decision:52", fields, NOW)
+
+
+def test_should_answer_the_record_when_the_silver_pr_and_sha_match():
+    # Arrange
+    target = approves_silver
+    record = _silver_record()
+
+    # Act
+    approval = target((record,), 52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345")
+
+    # Assert
+    assert approval is record
+
+
+def test_should_answer_none_when_another_sha_pr_or_subject_is_named():
+    # Arrange
+    target = approves_silver
+    record = _silver_record()
+
+    # Act
+    approvals = (
+        target((record,), 52, "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"),
+        target((record,), 53, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"),
+        target((_silver_record(subject="split"),), 52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"),
+    )
+
+    # Assert
+    assert approvals == (None, None, None)
+
+
+def test_should_answer_none_when_the_record_is_not_a_decision():
+    # Arrange
+    target = approves_silver
+    other = Record.create("runner", "inbox.item", "runner:user-review:PRR_kwDOA", {"pr": 52}, NOW)
+
+    # Act
+    approval = target((other,), 52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345")
+
+    # Assert
+    assert approval is None
