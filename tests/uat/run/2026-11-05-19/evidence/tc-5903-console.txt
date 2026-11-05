@@ -1,0 +1,9 @@
+PREAMBLE ok pid=2836 run_dir=/Users/admin/uat-5919/case-03
+seeded f609fc4879cfb34dededbe757f7379c0fbb64217
+records 2
+trigger merge grade silver
+trigger merge grade gold
+previous silver
+merge_pr 63
+fix_story_id None
+failed none

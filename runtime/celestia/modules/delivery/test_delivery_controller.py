@@ -60,6 +60,16 @@ class StubWorktrees:
         self.calls += 1
 
 
+class StubReadiness:
+    """The readiness grade as the controller sees it: one loop call."""
+
+    def __init__(self) -> None:
+        self.loops = 0
+
+    def execute_loop(self) -> None:
+        self.loops += 1
+
+
 class StubRequest:
     """The use case as the controller sees it: one call in, the presenter it was built with out."""
 
@@ -72,12 +82,13 @@ class StubRequest:
         return self.presenter
 
 
-def _target(request=None, reconcile=None, build_result=None, worktrees=None) -> DeliveryController:
+def _target(request=None, reconcile=None, build_result=None, worktrees=None, readiness=None):
     return DeliveryController(
         request or StubRequest(),
         reconcile or StubReconcile(),
         build_result or StubBuildResult(),
         worktrees or StubWorktrees(),
+        readiness or StubReadiness(),
     )
 
 
@@ -213,3 +224,15 @@ def test_should_run_the_build_result_pass_when_its_loop_entry_fires():
 
     # Assert
     assert build_result.loops == 1
+
+
+def test_should_run_the_readiness_grade_when_its_loop_entry_fires():
+    # Arrange
+    readiness = StubReadiness()
+    target = _target(readiness=readiness)
+
+    # Act
+    target.readiness()
+
+    # Assert
+    assert readiness.loops == 1

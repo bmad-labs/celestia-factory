@@ -1,0 +1,24 @@
+TC-5.9-03 — live console transcript of the case's `verify:` commands (one bash process, guest VM).
+CHECK v1 deployed_exit=0 expected 1            observed 1            PASS
+CHECK v2 one silver drop on file expected 1    observed 1            PASS
+CHECK v3 records 3 expected 1                  observed 0            FAIL
+CHECK v4 trigger start grade gold expected 1   observed 1            PASS
+CHECK v5 trigger merge grade silver expected 1 observed 1            PASS
+CHECK v6 trigger merge grade gold expected 1   observed 0            FAIL
+CHECK v7 previous silver expected 1            observed 0            FAIL
+CHECK v8 merge_pr 63 expected 1                observed 0            FAIL
+CHECK v9 fix_story_id 5-9-fix expected 1       observed 0            FAIL
+CHECK v10 failed none expected 1               observed 0            FAIL
+
+notes: tc-5903-fields.txt (printed by the case at 13:53Z):
+records 2
+trigger start grade gold
+trigger merge grade silver
+previous gold        <- the seed's own drop, not a rise
+merge_pr 62
+fix_story_id None
+failed holdouts-on-staging
+No rise record exists at read time, so `records[-1]` is the seeded silver drop.
+The case's wait loop looks for `trigger == merge` at 1, which its own Given already seeded,
+so the read happens before any loop tick; see evidence/diag/ for the 200 s watch with the seed
+visible (still 2 records, no rise) and evidence/diag/commit-pulls-answer.txt.

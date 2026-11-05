@@ -29,8 +29,15 @@ class StubBuildResult:
         return BuildResultResponse()
 
 
+class StubReadiness:
+    def execute_loop(self) -> None:
+        pass
+
+
 def _controller() -> DeliveryController:
-    return DeliveryController(StubRequest(), StubReconcile(), StubBuildResult(), StubWorktrees())
+    return DeliveryController(
+        StubRequest(), StubReconcile(), StubBuildResult(), StubWorktrees(), StubReadiness()
+    )
 
 
 def test_should_hold_the_request_board_and_stop_commands_when_the_module_is_read():
@@ -58,5 +65,6 @@ def test_should_hold_the_refresh_first_on_the_loop_when_the_module_is_read():
             "delivery.worktrees": controller.worktrees,
             "delivery.build-result": controller.build_result,
             "delivery.reconcile": controller.loop,
+            "delivery.readiness": controller.readiness,
         }
     }

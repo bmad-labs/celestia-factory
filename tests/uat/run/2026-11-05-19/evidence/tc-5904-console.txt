@@ -1,0 +1,8 @@
+PREAMBLE ok pid=3762 run_dir=/Users/admin/uat-5919/case-04
+seeded 4dff16acd7cb3b188de3aae84a61f32c3829d2ad
+total 2
+merge 1
+id runner:readiness:merge:4dff16acd7cb
+total 2
+merge 1
+1

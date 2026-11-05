@@ -1,0 +1,4 @@
+notice 1
+to delivery-manager
+ref 01a1ac2c-48b6-7135-86cb-ddf83f3437c1
+summary Readiness dropped from gold to silver after PR 62 merged at b3e5f70. Ask the PO for a fix Story at the front of the build order.

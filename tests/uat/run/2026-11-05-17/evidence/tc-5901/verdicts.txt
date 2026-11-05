@@ -1,0 +1,16 @@
+TC-5.9-01 — live console transcript of the case's `verify:` commands (one bash process, guest VM).
+CHECK v1 deployed_exit=0 expected 1            observed 1            PASS
+CHECK v2 merge grades before the tick expected 0 observed 0          PASS
+CHECK v3 merge grades after 75 s expected 1    observed 0            FAIL
+CHECK v4 merge grades expected 1               observed FileNotFoundError readiness.jsonl FAIL
+CHECK v5 grade gold expected 1                 observed 0            FAIL
+CHECK v6 previous silver expected 1            observed 0            FAIL
+CHECK v7 merge_pr 61 expected 1                observed 0            FAIL
+CHECK v8 failed none expected 1                observed 0            FAIL
+CHECK v9 sha names the graded tip expected 1   observed 0            FAIL
+
+notes: block 2 read of `grades/readiness.jsonl` raised
+FileNotFoundError: /tmp/cfuat-37/home/gate/state/.factory/grades/readiness.jsonl
+runner.log line 26 (13:37:36Z):
+rejected a change the runner did not write: .factory/grades/readiness.jsonl
+(kept as .factory/archive/rejected/20261105T133736607775Z/.factory/grades/readiness.jsonl)
