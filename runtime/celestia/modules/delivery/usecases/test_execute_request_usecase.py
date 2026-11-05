@@ -42,9 +42,10 @@ from celestia.shared.domain.entities.shutdown import (
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG
+from celestia.shared.domain.rules.github_writes import outside_action_key
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
-from celestia.shared.domain.types.github_objects import CheckRun, Issue, PullRequestState
+from celestia.shared.domain.types.github_objects import CheckRun, Comment, Issue, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
@@ -86,6 +87,21 @@ class FakeGitHub:
     reads: int = 0
     checks: tuple = ()
     checked_shas: list[str] = field(default_factory=list)
+    posted: list[tuple] = field(default_factory=list)
+    written: dict[str, Comment] = field(default_factory=dict)
+
+    def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
+        return self.written.get(key)
+
+    def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
+        self.posted.append((number, body, in_reply_to))
+        comment = Comment(
+            len(self.posted), f"https://github.com/acme/shop/pull/{number}#issuecomment-{len(self.posted)}"
+        )
+        key = _comment_key(body)
+        if key is not None:
+            self.written.setdefault(key, comment)
+        return comment
 
     def read_pr(self, number: int) -> PullRequestState:
         self.reads += 1
@@ -118,6 +134,12 @@ class FakeGitHub:
             raise self.error
         self.state = replace(self.state, state="MERGED", merged_at="2026-11-02T08:59:00Z")
         self.events.append(("merge", number, sha, subject))
+
+
+def _comment_key(body: str) -> str | None:
+    """The key an Agent body carries in its AD-16 marker, so a second lookup finds the comment."""
+    marker = body.rsplit("key=", 1)
+    return marker[1].split(" -->")[0].strip() if len(marker) == 2 else None
 
 
 @dataclass
@@ -2640,17 +2662,27 @@ def _merge_request(sha, request_id=None, **changes) -> ExecuteRequestRequest:
     return ExecuteRequestRequest.from_params(params, DM)
 
 
-def _seed_graded(world, sha, *, grade="gold", grade_sha=None, story_id=GRADE_STORY, lab_id="lab-1"):
-    """The run at `grading` and the `grade.pr` a merge reads; `grade` None leaves the SHA ungraded."""
+def _seed_graded(
+    world,
+    sha,
+    *,
+    grade="gold",
+    grade_sha=None,
+    story_id=GRADE_STORY,
+    lab_id="lab-1",
+    state="grading",
+    review_cycle=0,
+):
+    """The run at `state` and the `grade.pr` a merge reads; `grade` None leaves the SHA ungraded."""
     fields = {
         "story_id": story_id,
-        "from": "reviewing",
-        "to": "grading",
+        "from": "reviewing" if state == "grading" else "grading",
+        "to": state,
         "lab_id": lab_id,
         "sha": sha,
         "pr": PR,
         "lab_loop": 0,
-        "review_cycle": 0,
+        "review_cycle": review_cycle,
     }
     world.records.append(
         f"runs/{story_id}/state.jsonl",
@@ -3303,3 +3335,142 @@ def test_should_refuse_cf404_when_the_sprint_file_has_no_line_for_the_story(tmp_
     # Assert
     assert result.to_data()["code"] == "CF404"
     assert _story_merge_events(world) == ([], [])
+
+
+def test_should_post_one_comment_with_the_code_when_the_grade_is_silver(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(always_review=("src/payments",)))
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    [(number, body, in_reply_to)] = world.github.posted
+    assert (number, in_reply_to) == (PR, None)
+    assert body.splitlines()[0] == "**[runner · Delivery Manager]**"
+    assert "**Silver** — PR #51 needs your review." in body
+    assert "1. `always-review` at `src/payments/refund.py`" in body
+    assert "+REFUND = True" in body
+    assert "<!-- factory-agent=runner;" in body
+    assert f"key=comment:pr-{PR}:" in body
+    assert _grades(world)[-1].fields["grade"] == "silver"
+    assert _states(world)[-1].fields["to"] == "grading"
+
+
+def test_should_post_no_ask_when_the_grade_is_gold(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert (world.github.posted, _grades(world)[-1].fields["grade"]) == ([], "gold")
+
+
+def test_should_post_no_second_ask_when_a_crash_left_the_comment_and_no_grade_record(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(always_review=("src/payments",)))
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    key = outside_action_key("comment", f"pr-{PR}", f"runner:silver-review:{PR}:{head[:12]}")
+    world.github.written[key] = Comment(9, f"https://github.com/acme/shop/pull/{PR}#issuecomment-9")
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    assert world.github.posted == []
+    assert len(_grades(world)) == 1
+
+
+def test_should_post_no_second_comment_when_the_grade_runs_again_at_the_same_sha(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(always_review=("src/payments",)))
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.target.execute(_grade_request(head))
+
+    # Act
+    world.target.execute(_grade_request(head, request_id=f"delivery-manager:request:grade:{PR}:again"))
+
+    # Assert
+    assert len(world.github.posted) == 1
+
+
+def _silver_merge_world(tmp_path, **graded):
+    """A Silver grade of the Story PR, its run at `parked`, and no Decision Record yet."""
+    world = _story_merge_world(tmp_path, grade="silver", state="parked", **graded)
+    return world
+
+
+def test_should_merge_from_parked_and_name_silver_when_the_decision_approves_it(tmp_path):
+    # Arrange
+    world = _silver_merge_world(tmp_path)
+    sha = world.head
+    _seed_decision(world.records, subject="silver-pr", sha=sha)
+
+    # Act
+    result = world.target.execute(_merge_request(sha))
+
+    # Assert
+    [check], merges = _story_merge_events(world)
+    assert result.to_data()["outcome"] == f"PR {PR} squash-merged to staging at {sha[:12]}"
+    assert (check[1], check[4], len(merges)) == ("factory/graded", "silver", 1)
+    assert "graded silver" in check[5]
+    assert [record.fields["to"] for record in _states(world)] == ["parked", "merging", "merged"]
+
+
+def test_should_refuse_cf401_naming_the_silver_record_when_no_decision_approves_it(tmp_path):
+    # Arrange
+    world = _silver_merge_world(tmp_path)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    message = refused.fields["message"]
+    assert (result.to_data()["code"], "silver-pr" in message) == ("CF401", True)
+    assert f"PR {PR}" in message and world.head[:12] in message
+    assert _story_merge_events(world) == ([], [])
+    assert [record.fields["to"] for record in _states(world)] == ["parked"]
+
+
+def test_should_merge_gold_and_read_no_decision_when_a_stray_silver_decision_names_it(tmp_path, monkeypatch):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    _seed_decision(world.records, subject="silver-pr", sha=world.head)
+    reads = []
+    monkeypatch.setattr(
+        execute_request_usecase,
+        "approves_silver",
+        lambda records, pr, sha: reads.append((pr, sha)) or None,
+    )
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert reads == []
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_merge_the_parked_silver_pr_when_five_review_cycles_were_spent(tmp_path):
+    # Arrange
+    world = _silver_merge_world(tmp_path, review_cycle=5)
+    _seed_decision(world.records, subject="silver-pr", sha=world.head)
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert len(_events(world.github, "merge")) == 1

@@ -180,8 +180,9 @@ Read the grade with `celestia records tail --record grades --story-id <story_id>
 `grade`, `failed_checks` and `risk_flags`, and every flag names its `path`.
 
 - `gold`: the PR is safe to merge alone. No fix list and no reply. See `## Merge a Gold PR`.
-- `silver`: the PR waits for the User. The runner opens one `silver-review` Escalation that names every
-  `risk_flags` entry and its path. Name every risk_flags entry and its path in the PR thread.
+- `silver`: the PR waits for the User. The runner posts one PR comment that names the grade, every
+  `risk_flags` entry with its path, and the code each flag is about quoted from the graded diff, and it
+  opens one `silver-review` Escalation. Park the Story, then follow `## Wait for the User's review`.
 - `bronze`: the PR goes back to the Lab. Write one fix list with `celestia handover write` `--scope story`
   `--story-id <story_id>` that names `failed_checks` and every flag, then claim the Story with
   `celestia run set` `to: claimed` `--lab-id <lab_id>` `--pr <pr>`. That claim spends one Review Cycle.
@@ -207,6 +208,34 @@ head, and squash-merges into `staging`.
 - `CF404`: the status commit holds a change that is not a status line. Raise an Escalation.
 
 After the `merged` answer, set the board column: `celestia board status` with the column `Merged` (D15).
+
+## Wait for the User's review
+
+A Silver PR waits for the User. The runner posted one PR comment that names the grade, every
+`risk_flags` entry and the code each flag is about, and it opened one `silver-review` Escalation. Park the
+Story and keep the Lab working:
+
+1. Run `celestia run set` with `to: parked`, a `--reason` that names the Escalation, and `--pr <pr>`. The
+   move from `grading` spends no Review Cycle.
+2. Claim the next ready Story in the global order. Do not wait for the User.
+
+A `user-review` inbox item means the User wrote on the PR. Read the review or the comment at the item's
+`ref`, then act on it:
+
+- **The User approves.** Record the answer at once: one `celestia decision record` with `subject`
+  `silver-pr`, the `pr`, the graded `sha` and the `where` link to the review or the comment. Then ask for
+  the merge as in `## Merge a Gold PR`: one `celestia request` with `action: merge`, the `story_id`, the
+  `pr` and the graded `sha`. The runner merges from `parked`, and that merge spends no Review Cycle.
+- **The User wants changes.** Write one fix list with `celestia handover write` `--scope story`
+  `--story-id <story_id>` that names the User's point and what to change, then claim the Story with
+  `celestia run set` `to: claimed`, the same `--lab-id` and `--pr <pr>`. That claim spends no Review
+  Cycle.
+- **The User asks a question.** Answer it at PR level with one `celestia comment`: `target` `pr`, `number`
+  `<pr>`, no `in_reply_to`, and one `request_id` for the first exchange and a new one for each later
+  exchange.
+
+Never merge a Silver PR on a review alone. Only a Decision Record with `subject` `silver-pr` at the graded
+`sha` approves it, and a missing one answers `CF401` and names the record.
 
 ## Rescue a reviewed PR
 
@@ -236,8 +265,8 @@ and no move clears it.
 
 ## Park a waiting Story
 
-An Escalation on a Story in `claimed`, `building`, `validating` or `reviewing` stops that Story, not the
-Lab. Park it and keep the Lab working:
+An Escalation on a Story in `claimed`, `building`, `validating`, `reviewing` or `grading` stops that Story,
+not the Lab. Park it and keep the Lab working:
 
 1. Run `celestia run set` with `to: parked` and a `--reason` that names the Escalation. The runner writes
    the move, ends the Story's Dev Agent session (`story-end`), and marks its worktree `parked: true`. The

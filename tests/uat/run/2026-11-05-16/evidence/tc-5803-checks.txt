@@ -1,0 +1,15 @@
+--- THEN/AND after the Given ---
+deployed=1 expect=1
+before=0 expect=0
+restart_cursor=1 expect=1
+--- THEN/AND after loop 1 ---
+items_one=1 expect=1
+to_dm=1 expect=1
+approved=1 expect=1
+review_id=1 expect=1
+ref=1 expect=1
+--- THEN/AND after loop 2 ---
+count_again=1 expect=1
+cursor_pr=1 expect=1
+cleanup_exit=0
+scratchGone=0

@@ -10,9 +10,11 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.github_objects import Comment
 
 # Human titles of the fixed Roles. The Term Set names Agents, not Roles, so the header of a body uses these.
 ROLE_TITLES: dict[Role, str] = {
@@ -68,6 +70,30 @@ def agent_marker(agent_id: str, key: str) -> str:
 def body_for(text: str, display_name: str, role: Role, agent_id: str, key: str) -> str:
     """One Agent body: the header, the text, then the marker."""
     return f"{agent_header(display_name, role)}\n\n{text}\n\n{agent_marker(agent_id, key)}"
+
+
+def comment_once(
+    github: GitHubApi,
+    number: int,
+    target: str,
+    text: str,
+    display_name: str,
+    role: Role,
+    agent_id: str,
+    request_id: str,
+    in_reply_to: int | None = None,
+) -> Comment:
+    """One Agent comment, with the lookup that makes a retry answer the comment the first call wrote (AD-16).
+
+    `target` is `pr` or `issue` and is part of the key, so one request id writes one comment at one place.
+    A review-thread reply is looked up in the review comments, where the reply itself lives.
+    """
+    key = outside_action_key("comment", f"{target}-{number}", request_id)
+    existing = github.find_comment(number, key, review_thread=in_reply_to is not None)
+    if existing is not None:
+        return existing
+    body = body_for(text, display_name, role, agent_id, key)
+    return github.comment(number, body, in_reply_to)
 
 
 def display_name_of(agent_id: str, sessions: Iterable[Session]) -> str:

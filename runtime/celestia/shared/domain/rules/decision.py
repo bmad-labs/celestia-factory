@@ -5,7 +5,7 @@ Every Role that hears the User say something runs `celestia decision record`; th
 message between Agents that says "the User said yes" is not a Decision Record and approves nothing.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from celestia.shared.domain.entities.record import Record
@@ -19,6 +19,8 @@ COPY_WHERE = "**Said at:** "
 LINK_FIELDS = ("escalation_id", "pr", "sha", "work_unit")
 # The two subjects whose answer approves a Plan PR's split (FR-5, AD-16 step 2).
 PLAN_SUBJECTS = ("split", "new-epic")
+# The subject whose answer approves merging one Silver PR at the graded SHA (AD-16 step 1, FR-33).
+SILVER_SUBJECT = "silver-pr"
 
 
 def copy_text(question: str, user_words: str, where: str) -> str:
@@ -67,4 +69,22 @@ def approves_plan(record: Record, pr: int, sha: str, work_unit: str) -> bool:
         and record.fields.get("pr") == pr
         and record.fields.get("sha") == sha
         and record.fields.get("work_unit") == work_unit
+    )
+
+
+def approves_silver(records: Iterable[Record], pr: int, sha: str) -> Record | None:
+    """The User's approval of merging that Silver PR at that graded SHA, or None (AD-16 step 1).
+
+    The first matching record answers: a second `silver-pr` at the same PR and SHA is the same answer.
+    """
+    return next(
+        (
+            record
+            for record in records
+            if record.kind == DECISION
+            and record.fields.get("subject") == SILVER_SUBJECT
+            and record.fields.get("pr") == pr
+            and record.fields.get("sha") == sha
+        ),
+        None,
     )

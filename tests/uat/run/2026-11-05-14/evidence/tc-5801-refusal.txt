@@ -1,0 +1,7 @@
+TC-5.8-01 diagnostic: the stand-in answer and the runner refusal
+Seeded gh-state pr (case 01 body) has no "title". gh answers:
+{"number": 51, "url": "https://github.com/acme/uat37/pull/51", "headRefOid": "...", "headRefName": "story/5-8-silver", "baseRefName": "staging", "state": "OPEN", "mergedAt": null, "comments": [], "reviews": []}
+Grade request answer:
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1a907-de70-72e0-816c-31ac21e3c582", "state": "accepted", "code": "CF502"}}
+requests.jsonl request.refused:
+CF502 | gh answered no readable title

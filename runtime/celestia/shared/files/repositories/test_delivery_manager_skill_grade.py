@@ -98,9 +98,10 @@ def test_should_keep_the_silver_and_gold_sentences_when_the_dm_reads_the_grade_s
     # Arrange
     grade = _prose(section(SECTION, DM_SKILL))
     expected = [
-        "Name every risk_flags entry and its path in the PR thread.",
+        "one PR comment that names the grade, every `risk_flags` entry with its path",
         "No fix list and no reply.",
         "`silver-review` Escalation",
+        "`## Wait for the User's review`",
     ]
 
     # Act

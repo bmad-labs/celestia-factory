@@ -1,0 +1,24 @@
+PASS  TC-5.8-03 And the runner deployed
+      got: 1
+FAIL  TC-5.8-03 And the DM's inbox log holds no user-review item yet (captured after the restart)
+      cmd: grep -c '^user-review-before 0$' $RUN_DIR/evidence/tc-5803-before.txt
+      expected: 1
+      got: 0
+PASS  TC-5.8-03 Then the DM's inbox log holds one user-review item
+      got: 1
+PASS  TC-5.8-03 And the item is written to the DM
+      got: 1
+PASS  TC-5.8-03 And the item names the review state
+      got: 1
+PASS  TC-5.8-03 And the item names the review id
+      got: 1
+PASS  TC-5.8-03 And the item points at the PR
+      got: 1
+PASS  TC-5.8-03 Then the log still holds one user-review item
+      got: 1
+FAIL  TC-5.8-03 And the cursor names PR 51
+      cmd: grep -c '"pr": 51' $RUN_DIR/evidence/tc-5803-cursor.txt
+      expected: 1
+      got: 0
+
+7/9 assertions pass

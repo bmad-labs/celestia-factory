@@ -1,0 +1,15 @@
+comments 1
+author celestia-factory[bot]
+**[runner · Delivery Manager]**
+
+**Silver** — PR #51 needs your review.
+
+1. `always-review` at `src/auth/login.py`
+```diff
+@@ -0,0 +1 @@
++LOCKED = True
+```
+
+**Approve** it and I merge it as it is. **Comment with the changes** you want and it goes back to the Lab.
+
+<!-- factory-agent=runner; key=comment:pr-51:b8ebff78edff -->

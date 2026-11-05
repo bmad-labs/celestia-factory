@@ -11,13 +11,17 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
-from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
+from celestia.shared.domain.rules.escalation import ESCALATION_LOG, answered_by, escalations_from
 from celestia.shared.domain.rules.github_watch import (
+    DM,
     PO,
     USER_REPLY,
+    USER_REVIEW,
     WATCH,
     cursor,
     issues_since,
@@ -25,27 +29,38 @@ from celestia.shared.domain.rules.github_watch import (
     main_cursor,
     main_moved,
     new_comments,
+    new_reviews,
     plan_cursor,
     plan_reply_item,
     reply_item,
+    review_item,
+    silver_comment_item,
+    silver_cursor,
+    silver_last_seen,
     watch_document,
     watch_snapshot,
 )
 from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.rules.pr_grade import SILVER
+from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 logger = logging.getLogger(__name__)
 
+GRADES = "grades"
+GRADE_PR = "grade.pr"
+RUN_STATES = "runs/*/state.jsonl"
+
 
 class WatchGitHubUseCase:
-    """`loop`: each new comment by the User on an open Escalation or Plan PR becomes one `user-reply` item.
+    """`loop`: each new message by the User becomes one `inbox.item` for the Agent that awaits it.
 
-    The opener, or the PO for a Plan PR, gets the item and is rung, so it can record the answer. The cursor
-    moves after the items are written: a loop that dies between its read and its write re-reads the same
-    comments, and each item's request id returns the item it already wrote, so nothing is reported twice
-    and nothing is skipped.
+    An Escalation's comment goes to its opener, a Plan PR's to the PO, and a waiting Silver PR's review or
+    comment to the DM. The cursor moves after the items are written: a loop that dies between its read and
+    its write re-reads the same messages, and each item's request id returns the item it already wrote, so
+    nothing is reported twice and nothing is skipped.
 
     The `main` head moves the same way: a head other than `main_sha` sends one `SyncStagingCommand`, and
     the head is stored in the same step, so a lost loop never sends the same head twice.
@@ -74,17 +89,19 @@ class WatchGitHubUseCase:
             return ObservePresenter(USER_REPLY)
         stored = watch_snapshot(self._snapshots)
         moved: dict[int, datetime] = {}
+        silver: dict[int, datetime] = {}
         plans: dict[int, datetime] = {}
         items: list[str] = []
-        openers: dict[str, None] = {}
+        openers: dict[str, str] = {}
         read, failure = self._watch_escalations(stored, login, now, moved, items, openers)
+        silver_read = self._watch_silver(stored, login, now, silver, items, openers)
         plan_read, plan_failure = self._watch_plans(stored, login, now, plans, items, openers)
         main = self._main_sha(stored)
         failure = failure or plan_failure
-        if failure is not None and read + plan_read == 0:
+        if failure is not None and read + silver_read + plan_read == 0:
             raise failure
-        for opener in openers:
-            self._wake(opener)
+        for opener, kind in openers.items():
+            self._wake(opener, kind)
         try:
             if main_moved(stored, main):
                 self._sync_staging()
@@ -92,7 +109,7 @@ class WatchGitHubUseCase:
             # The head is stored whatever the sync answered, so one head gets one sync (AD-7). A store
             # that fails must not replace the error the sync raised.
             try:
-                self._save(stored, moved, plans, main, now)
+                self._save(stored, moved, silver, plans, main, now)
             except OSError as error:
                 logger.warning("the watch cursor did not save: %r", error)
         return ObservePresenter(USER_REPLY, tuple(items))
@@ -104,7 +121,7 @@ class WatchGitHubUseCase:
         now: datetime,
         moved: dict[int, datetime],
         items: list[str],
-        openers: dict[str, None],
+        openers: dict[str, str],
     ) -> tuple[int, FactoryError | None]:
         """Every open Escalation's new User comments; the count of issues actually read."""
         seen = cursor(stored)
@@ -124,14 +141,75 @@ class WatchGitHubUseCase:
                 continue
             read += 1
             fresh = new_comments(comments, login, since)
+            # A runner-opened Escalation's answer belongs to the DM, never to the id `runner`.
+            reader = answered_by(escalation.opener)
             for comment in fresh:
-                item = self._append_item(escalation.issue, comment, escalation.opener, now)
+                item = self._append_item(escalation.issue, comment, reader, now)
                 if item is None:
                     continue
                 items.append(item.id)
-                openers[escalation.opener] = None
+                openers[reader] = USER_REPLY
             moved[escalation.issue] = last_seen(fresh, since or escalation.opened_at)
         return read, failure
+
+    def _watch_silver(
+        self,
+        stored: dict[str, Any] | None,
+        login: str,
+        now: datetime,
+        silver_moved: dict[int, datetime],
+        items: list[str],
+        openers: dict[str, str],
+    ) -> int:
+        """Every parked Silver PR's new User reviews and comments; the count of PRs actually read.
+
+        A waiting Silver PR is a run the DM parked after a Silver grade (`designs/README.md:174`), so the
+        run names the PR and no GitHub call finds it: a Story that merged, was claimed or graded again
+        leaves the cursor. A PR GitHub will not answer, a closed one or a `404`, keeps its cursor and is
+        skipped: one unreadable PR never stops the poll, and the next loop reads it whole.
+        """
+        waiting = silver_cursor(stored)
+        read = 0
+        for pr in self._silver_prs():
+            since = waiting.get(pr)
+            try:
+                comments = self._github.pull_comments(pr)
+                reviews = self._github.pull_reviews(pr)
+            except FactoryError as error:
+                logger.warning("the messages of PR %d did not read: %s", pr, error.message)
+                # A PR seen for the first time stays out of the cursor, so the next loop reads it whole.
+                if since is not None:
+                    silver_moved[pr] = since
+                continue
+            read += 1
+            fresh_comments = new_comments(comments, login, since)
+            fresh_reviews = new_reviews(reviews, login, since)
+            for comment in fresh_comments:
+                self._report_silver(silver_comment_item(pr, comment, now), items, openers)
+            for review in fresh_reviews:
+                self._report_silver(review_item(pr, review, now), items, openers)
+            silver_moved[pr] = silver_last_seen(fresh_comments, fresh_reviews, since or now)
+        return read
+
+    def _silver_prs(self) -> tuple[int, ...]:
+        """The PR of every run parked on a Silver grade of that PR; no GitHub call decides it."""
+        prs = {
+            run.pr
+            for run in (
+                Run.from_records(self._records.records(path)) for path in self._records.log_paths(RUN_STATES)
+            )
+            if run.state is RunState.PARKED and run.pr is not None and self._is_silver(run)
+        }
+        return tuple(sorted(prs))
+
+    def _is_silver(self, run: Run) -> bool:
+        """True when the Story's `grades.jsonl` holds a Silver `grade.pr` for the PR the run names."""
+        return any(
+            record.kind == GRADE_PR
+            and record.fields.get("pr") == run.pr
+            and record.fields.get("grade") == SILVER
+            for record in self._records.records(record_source(GRADES, story_id=run.story_id))
+        )
 
     def _watch_plans(
         self,
@@ -140,7 +218,7 @@ class WatchGitHubUseCase:
         now: datetime,
         plan_moved: dict[int, datetime],
         items: list[str],
-        openers: dict[str, None],
+        openers: dict[str, str],
     ) -> tuple[int, FactoryError | None]:
         """Every open Plan PR's new User comments, and the cursor of each PR still open.
 
@@ -177,7 +255,7 @@ class WatchGitHubUseCase:
                 if item is None:
                     continue
                 items.append(item.id)
-                openers[PO] = None
+                openers[PO] = USER_REPLY
             plan_moved[pull.number] = last_seen(fresh, since or now)
         return read, failure
 
@@ -224,26 +302,35 @@ class WatchGitHubUseCase:
         written = self._records.append(inbox_log(PO), item)
         return written if written.id == item.id else None
 
+    def _report_silver(self, item: Record, items: list[str], openers: dict[str, str]) -> None:
+        """Write the DM's `user-review` item; a retry that wrote nothing new rings nobody a second time."""
+        written = self._records.append(inbox_log(DM), item)
+        if written.id != item.id:
+            return
+        items.append(written.id)
+        openers[DM] = USER_REVIEW
+
     def _save(
         self,
         stored: dict[str, Any] | None,
         seen: dict[int, datetime],
+        silver: dict[int, datetime],
         plans: dict[int, datetime],
         main: str,
         now: datetime,
     ) -> None:
         """Replace the cursor when it moved; a new version every loop would fill `.factory/archive/`."""
-        document = watch_document(seen, plans, issues_since(stored, now), main, now)
+        document = watch_document(seen, silver, plans, issues_since(stored, now), main, now)
         if stored is not None and _without_updated_at(stored) == _without_updated_at(document):
             return
         self._snapshots.replace(WATCH, document)
 
-    def _wake(self, opener: str) -> None:
+    def _wake(self, opener: str, kind: str) -> None:
         """Ring one opener after its items are written; one failed wake never stops the others."""
         try:
-            self._bus.execute(WakeAgentCommand(opener, USER_REPLY))
+            self._bus.execute(WakeAgentCommand(opener, kind))
         except Exception as error:  # noqa: BLE001 -- the items are written; the tick rings again (D16)
-            logger.warning("%s: the user-reply wake failed: %r", opener, error)
+            logger.warning("%s: the %s wake failed: %r", opener, kind, error)
 
 
 def _without_updated_at(document: dict[str, Any]) -> dict[str, Any]:

@@ -1,0 +1,24 @@
+2026-11-05 02:35:54,700 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-05 02:40:59,244 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-11-05 02:41:16,116 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:41:16,116 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:41:21,172 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:41:21,172 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:41:26,273 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:41:26,273 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:41:31,370 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:41:31,370 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:41:36,462 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:41:36,462 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:41:41,548 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:41:41,548 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:41:46,642 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:41:46,642 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:41:51,701 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:41:51,701 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:41:56,764 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:41:56,764 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:42:01,822 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:42:01,822 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 02:42:06,880 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-05 02:42:06,880 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung

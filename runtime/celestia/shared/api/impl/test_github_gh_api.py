@@ -764,6 +764,45 @@ def test_should_read_the_comments_of_a_pull_request_when_the_watch_polls_it():
     ]
 
 
+def test_should_read_the_reviews_of_a_pull_request_when_the_watch_waits_for_the_user():
+    # Arrange
+    answer = json.dumps(
+        {
+            "reviews": [
+                {
+                    "id": "PRR_kwDOA",
+                    "author": {"login": "octocat"},
+                    "state": "APPROVED",
+                    "submittedAt": "2026-11-02T08:45:00Z",
+                },
+                {"id": "PRR_kwDOB", "author": {"login": "hubber"}, "state": "COMMENTED"},
+            ]
+        }
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    reviews = target.pull_reviews(51)
+
+    # Assert
+    assert [(review.id, review.author, review.state) for review in reviews] == [
+        ("PRR_kwDOA", "octocat", "APPROVED")
+    ]
+    assert reviews[0].submitted_at == datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
+    assert reviews[0].pull_url == PR_URL.replace("42", "51")
+    assert mock_run.argvs[0] == [
+        "gh",
+        "pr",
+        "view",
+        "51",
+        "--json",
+        "reviews",
+        "--repo",
+        "acme/shop",
+    ]
+
+
 def test_should_post_the_graded_check_on_the_sha_when_the_merge_gate_marks_it():
     # Arrange
     mock_run = FakeRun((0, json.dumps({"id": 9001}), ""))

@@ -9,12 +9,17 @@ from celestia.shared.domain.rules.github_watch import (
     main_cursor,
     main_moved,
     new_comments,
+    new_reviews,
     plan_cursor,
     plan_reply_item,
     reply_item,
+    review_item,
+    silver_comment_item,
+    silver_cursor,
+    silver_last_seen,
     watch_document,
 )
-from celestia.shared.domain.types.github_objects import IssueComment
+from celestia.shared.domain.types.github_objects import IssueComment, PullReview
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 EARLIER = datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
@@ -76,7 +81,7 @@ def test_should_write_every_cursor_of_the_watch_document_when_one_moves():
     target = watch_document
 
     # Act
-    document = target({58: LATER, 57: EARLIER}, {51: EARLIER}, EARLIER, MAIN, NOW)
+    document = target({58: LATER, 57: EARLIER}, {52: EARLIER}, {51: EARLIER}, EARLIER, MAIN, NOW)
 
     # Assert
     assert document == {
@@ -86,10 +91,21 @@ def test_should_write_every_cursor_of_the_watch_document_when_one_moves():
             {"issue": 57, "seen_until": "2026-11-02T08:30:00Z"},
             {"issue": 58, "seen_until": "2026-11-02T08:45:00Z"},
         ],
-        "silver_prs": [],
+        "silver_prs": [{"pr": 52, "seen_until": "2026-11-02T08:30:00Z"}],
         "plan_prs": [{"pr": 51, "seen_until": "2026-11-02T08:30:00Z"}],
         "updated_at": "2026-11-02T09:00:00Z",
     }
+
+
+def test_should_write_no_silver_cursor_when_no_silver_pr_waits():
+    # Arrange
+    target = watch_document
+
+    # Act
+    document = target({}, {}, {}, EARLIER, MAIN, NOW)
+
+    # Assert
+    assert (document["silver_prs"], document["plan_prs"]) == ([], [])
 
 
 def test_should_answer_only_the_users_comments_when_another_account_also_wrote():
@@ -161,6 +177,17 @@ def test_should_point_at_the_comment_and_copy_none_of_it_when_the_reply_item_is_
     )
 
 
+def test_should_send_the_reply_to_the_delivery_manager_when_the_runner_opened_the_escalation():
+    # Arrange
+    target = reply_item
+
+    # Act
+    item = target(57, _comment(), "runner", NOW)
+
+    # Assert
+    assert item.fields["to"] == "delivery-manager"
+
+
 def test_should_read_the_last_time_of_each_plan_pr_when_the_plan_cursor_is_read():
     # Arrange
     target = plan_cursor
@@ -198,6 +225,158 @@ def test_should_point_the_plan_item_at_the_comment_and_send_it_to_the_po():
         "ref": "https://github.com/acme/shop/issues/57#issuecomment-1003",
         "summary": "The User replied on Plan PR #51. Read the comment, then record the decision.",
     }
+
+
+def _review(
+    review_id: str = "PRR_kwDOA",
+    author: str = "octocat",
+    submitted_at: datetime = LATER,
+    pull_url: str = "https://github.com/acme/shop/pull/52",
+    state: str = "APPROVED",
+) -> PullReview:
+    return PullReview(review_id, author, state, submitted_at, pull_url)
+
+
+def test_should_read_the_last_time_of_each_silver_pr_when_the_cursor_is_read():
+    # Arrange
+    document = {"silver_prs": [{"pr": 52, "seen_until": "2026-11-02T08:30:00Z"}]}
+    target = silver_cursor
+
+    # Act
+    seen = target(document)
+
+    # Assert
+    assert seen == {52: EARLIER}
+
+
+def test_should_answer_the_users_own_review_when_it_was_submitted_after_the_cursor():
+    # Arrange
+    reviews = [_review("PRR_kwDOA", "octocat", LATER), _review("PRR_kwDOB", "hubber", LATER)]
+    target = new_reviews
+
+    # Act
+    fresh = target(reviews, "octocat", EARLIER)
+
+    # Assert
+    assert [review.id for review in fresh] == ["PRR_kwDOA"]
+
+
+def test_should_answer_a_review_at_the_cursor_second_when_github_times_are_whole_seconds():
+    # Arrange
+    reviews = [_review("PRR_kwDOA", "OctoCat", EARLIER)]
+    target = new_reviews
+
+    # Act
+    fresh = target(reviews, "octocat", EARLIER)
+
+    # Assert
+    assert [review.id for review in fresh] == ["PRR_kwDOA"]
+
+
+def test_should_answer_no_review_when_another_account_wrote_it():
+    # Arrange
+    reviews = [_review("PRR_kwDOA", "celestia-factory[bot]", LATER)]
+    target = new_reviews
+
+    # Act
+    fresh = target(reviews, "octocat", None)
+
+    # Assert
+    assert fresh == ()
+
+
+def test_should_point_the_review_item_at_the_pr_and_send_it_to_the_dm():
+    # Arrange
+    target = review_item
+
+    # Act
+    item = target(52, _review(), NOW)
+
+    # Assert
+    assert item.request_id == "runner:user-review:PRR_kwDOA"
+    assert item.fields == {
+        "to": "delivery-manager",
+        "item": "user-review",
+        "ref": "https://github.com/acme/shop/pull/52",
+        "summary": (
+            "The User's review PRR_kwDOA on Silver PR #52 is APPROVED. Read that review, then record "
+            "the decision."
+        ),
+    }
+
+
+def test_should_tell_two_reviews_of_one_pr_apart_when_their_states_differ():
+    # Arrange
+    target = review_item
+
+    # Act
+    approved = target(52, _review("PRR_kwDOA"), NOW)
+    changes = target(52, _review("PRR_kwDOB", state="CHANGES_REQUESTED"), NOW)
+
+    # Assert
+    approved_text = (
+        "The User's review PRR_kwDOA on Silver PR #52 is APPROVED. Read that review, then record the "
+        "decision."
+    )
+    changes_text = (
+        "The User's review PRR_kwDOB on Silver PR #52 is CHANGES_REQUESTED. Read that review, then record "
+        "the decision."
+    )
+    assert (approved.fields["summary"], changes.fields["summary"]) == (approved_text, changes_text)
+    assert (approved.request_id, changes.request_id) == (
+        "runner:user-review:PRR_kwDOA",
+        "runner:user-review:PRR_kwDOB",
+    )
+
+
+def test_should_name_the_same_review_when_two_reads_of_it_ask_for_an_item():
+    # Arrange
+    target = review_item
+
+    # Act
+    first, second = target(52, _review(), NOW), target(52, _review(), NOW)
+
+    # Assert
+    assert first.request_id == second.request_id == "runner:user-review:PRR_kwDOA"
+
+
+def test_should_point_the_silver_comment_item_at_the_comment_and_send_it_to_the_dm():
+    # Arrange
+    target = silver_comment_item
+
+    # Act
+    item = target(52, _comment(), NOW)
+
+    # Assert
+    assert item.request_id == "runner:user-review:1003"
+    assert item.fields == {
+        "to": "delivery-manager",
+        "item": "user-review",
+        "ref": "https://github.com/acme/shop/issues/57#issuecomment-1003",
+        "summary": "The User commented on Silver PR #52. Read the comment, then record the decision.",
+    }
+
+
+def test_should_take_the_newest_of_both_reads_when_the_silver_cursor_moves():
+    # Arrange
+    target = silver_last_seen
+
+    # Act
+    moment = target((_comment(created_at=EARLIER),), (_review(submitted_at=LATER),), EARLIER)
+
+    # Assert
+    assert moment == LATER
+
+
+def test_should_keep_the_cursor_when_neither_read_answered_a_new_message():
+    # Arrange
+    target = silver_last_seen
+
+    # Act
+    moment = target((), (), EARLIER)
+
+    # Assert
+    assert moment == EARLIER
 
 
 def test_should_answer_the_stored_head_when_the_watch_document_holds_one():
