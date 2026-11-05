@@ -460,10 +460,13 @@ never on the User's Mac and never on a Linux container. A run on the host is not
 - The agent starts the VM before a UAT run: `tart-box start`.
 - The agent stops the VM when the run ends, PASS, FAIL or BLOCKED: `tart-box stop`.
 - Do not leave the VM running after a test run. Do not start it at login or on a schedule.
-  `tart-box start` and `tart-box stop` are the only switches.
+  `tart-box start` and `tart-box stop` are the only VM switches.
 - Write the result only after `tart-box status` says `tart-box: factory-lab is off`.
-- `tart-box stop` also stops the guest MCP bridge, so the `cua-vm` tools stop answering. Start the
-  VM again before you use them.
+- Enable the `cua-vm` tools once per agent session, not per VM run: `tart-box start-mcp`. Toggling them
+  mid-session replaces the tool list and drops the prompt cache. Disable them with
+  `tart-box stop-mcp` when the session ends.
+- `tart-box stop` does not touch the client config or the host relay. The tools stay listed while the
+  VM is off, and a call then answers `cua-vm: guest is not reachable`.
 - A run that passed on the host before 2026-11-03 stays as history in `tests/uat/test-plan.md`. It is
   not repeated on the host, and a new case is not accepted from a host run.
 
@@ -473,15 +476,16 @@ never on the User's Mac and never on a Linux container. A run on the host is not
 
 | Command | Effect |
 | --- | --- |
-| `tart-box start` | Boot headless, wait for SSH, start the guest MCP bridge. |
+| `tart-box start` | Boot headless, wait for SSH, wake the guest bridge and wait for it. |
 | `tart-box gui` | Boot with the VM window, for a click on the guest. |
 | `tart-box vnc` | Boot with Screen Sharing, for a macOS permission dialog. |
-| `tart-box stop` | Stop the bridge, shut the guest down. The VM ends off. |
-| `tart-box status` | Run state, MCP state, and the Tart list. Check this first and last. |
+| `tart-box stop` | Shut the guest down. Client config and the host relay stay up. |
+| `tart-box status` | Run state, relay state, guest bridge state, and the Tart list. Check this first and last. |
 | `tart-box ssh` | Shell into the guest as `admin`; the key does the login. |
 | `tart-box ip` | Print the guest IP. |
 | `tart-box logs` | Tail the run log at `~/.tart-box/factory-lab.log`. |
-| `tart-box mcp-start` / `mcp-stop` | Start or stop the guest MCP bridge alone. |
+| `tart-box start-mcp` | Start the host relay, then enable `cua-vm` in the global OpenCode config and Claude Code user config. Works with the VM off. |
+| `tart-box stop-mcp` | Disable `cua-vm` in both clients and stop the host relay. |
 | `tart-box delete` | Remove the VM and its disk. Needs the VM stopped. |
 
 The guest is `192.168.64.50` (static). SSH key `~/.ssh/factory_lab`, known hosts
@@ -493,14 +497,21 @@ shows `tart-box: factory-lab is off` while `tart list` says `running`. Read both
 
 ### The MCP bridge (cua-mcp)
 
-- Endpoint: `http://192.168.64.50:8011/mcp`. Port from `TART_BOX_MCP_PORT`; default `8011`.
-- Wired in the project `opencode.json` as the server `cua-vm` (type `remote`). Call its tools through
-  `execute` under `tools["cua-vm"]`.
-- The bridge and cua-driver run **inside the guest**, never on the host. The guest LaunchAgent is
-  `dev.tart-box.mcp-proxy`; its log is `~/Library/Logs/tart-box-mcp.log` in the guest.
-- `tart-box start` starts the bridge. `tart-box status` prints `tart-box: mcp on
-  http://192.168.64.50:8011/mcp` when it answers. When it prints `mcp off`, run `tart-box mcp-start`
-  before you read the VM state.
+- Client endpoint: `http://127.0.0.1:8011/mcp`, served by the host relay `~/bin/tart-box-relay`. Port
+  from `TART_BOX_MCP_PORT`; default `8011`.
+- Wired in `~/.config/opencode/opencode.json` and in Claude Code user scope as the server `cua-vm`
+  (type `remote`); no project config defines it. Call its tools through `execute` under
+  `tools["cua-vm"]`.
+- The relay answers `initialize` and `tools/list` from the snapshot in
+  `~/.tart-box/factory-lab-tools.json`, and forwards `tools/call` to the guest bridge. It resolves the
+  guest per call with `tart ip factory-lab --resolver arp`, so a network change needs no config edit.
+- cua-driver and the guest bridge run **inside the guest**, never on the host. The guest LaunchAgent is
+  `dev.tart-box.mcp-proxy`; its log is `~/Library/Logs/tart-box-mcp.log` in the guest. Only the relay
+  runs on the host, and it binds `127.0.0.1`.
+- The snapshot is refreshed when `tart-box start-mcp` runs while the guest is up. A cua-driver upgrade
+  therefore appears at the next `start-mcp`, never mid-session.
+- `tart-box status` prints the relay and the guest bridge separately. Relay on with `guest bridge off`
+  is correct while the VM is stopped.
 - `cua-driver` 0.38.0 sits in the guest with its TCC grants already written into the guest `TCC.db`.
   The guest ships with SIP disabled, which is why that write is possible.
 - Start narrow: `list_windows({app:"Name"})` for `pid` and `window_id`, then `get_window_state` with a
@@ -519,6 +530,9 @@ pane capture, a record or a file cannot show:
 
 - A visible screen needs `tart-box gui`; `tart-box start` boots headless and `cua-vm` then sees no
   window. Switch with `tart-box stop` then `tart-box gui`, and say which one the run used.
+- The `cua-vm` tools stay listed while the VM is off, because the host relay answers `tools/list` from
+  its snapshot. A call made before `tart-box start` answers `cua-vm: guest is not reachable`; that is
+  a VM state problem, not a missing tool.
 - Capture the screenshot into the run's `evidence/` folder and write one line saying what you saw and
   which recorded fact it matches. A screenshot nobody read is not evidence.
 - When a case can be settled by tmux text, a record or a file, settle it there. Do not add a desktop
