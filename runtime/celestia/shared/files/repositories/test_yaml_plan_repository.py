@@ -218,6 +218,21 @@ def test_should_read_the_status_the_spec_frontmatter_names_when_the_spec_is_foun
     assert [story.status for story in stories] == ["done", "ready-for-dev", None]
 
 
+def test_should_answer_the_units_and_every_story_when_the_index_is_read(tmp_path):
+    # Arrange
+    _write(tmp_path, PLAN)
+    _write_status(tmp_path, ".ai-aftifacts/implementation-artifacts/spec-1-1-login-form.md", "done")
+    target = _target(tmp_path)
+
+    # Act
+    units, stories = target.index()
+
+    # Assert
+    assert [unit.id for unit in units] == ["epic-1", "spec-reset"]
+    assert [story.id for story in stories] == ["1-1", "1-2", "reset.1"]
+    assert [story.status for story in stories] == ["done", None, None]
+
+
 @pytest.mark.parametrize(
     ("line", "status"),
     [

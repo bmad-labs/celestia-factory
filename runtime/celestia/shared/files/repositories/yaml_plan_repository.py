@@ -35,7 +35,12 @@ class YamlPlanRepository:
         return self._read()[0]
 
     def stories(self) -> list[Story]:
-        return self._stories()
+        return self.index()[1]
+
+    def index(self) -> tuple[list[WorkUnit], list[Story]]:
+        units, stories = self._read()
+        flows = {unit.id: unit.flow for unit in units}
+        return units, [self._with_spec(story, flows[story.unit]) for story in stories]
 
     def entries(self, text: str) -> tuple[list[WorkUnit], list[Story]]:
         if not text.strip():
@@ -43,18 +48,13 @@ class YamlPlanRepository:
         return self._entries(text)
 
     def story(self, story_id: str) -> Story:
-        for story in self._stories():
+        for story in self.index()[1]:
             if story.id == story_id:
                 return story
         raise FactoryError(
             ErrorCode.UNKNOWN_STORY,
             f"{story_id} is not a Story in {PLAN_PATH}; add it to the plan, or use an id the plan has",
         )
-
-    def _stories(self) -> list[Story]:
-        work_units, stories = self._read()
-        flows = {unit.id: unit.flow for unit in work_units}
-        return [self._with_spec(story, flows[story.unit]) for story in stories]
 
     def _with_spec(self, story: Story, flow: str) -> Story:
         """The Story with the spec BMAD wrote for it, and the status that spec's frontmatter names."""

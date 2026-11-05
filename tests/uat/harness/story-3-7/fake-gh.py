@@ -241,6 +241,8 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
                 "title": flag(rest, "--title"),
                 "body": body,
                 "labels": [rest[i + 1] for i, value in enumerate(rest) if value == "--label"],
+                # A Release report assigns the User, so a case reads the login the runner sent.
+                "assignee": flag(rest, "--assignee") if "--assignee" in rest else None,
             }
         )
         return url

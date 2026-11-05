@@ -1,0 +1,27 @@
+{
+  "next_pr": 42,
+  "next_issue": 61,
+  "next_comment": 3001,
+  "main_sha": "e393aec8f15fe77c7113faf86f8fa81b32e2d6d6",
+  "prs": [],
+  "issues": [
+    {
+      "number": 60,
+      "url": "https://github.com/acme/uat37/issues/60",
+      "title": "The login screen is ready to try",
+      "body": "**[Domain Keeper \u00b7 Delivery Manager]**\n\nThe login screen now works on staging at `56c274e`.\n\n## What was built\n\nA login form that checks the password and starts a session.\n\n## How to try it on staging\n\nRun `npm run dev` on `staging`, then open `/login` with the demo account.\n\n## What to check\n\n- A correct password opens the home page.\n- A wrong password shows an error under the field.\n\n\n<!-- factory-agent=delivery-manager; key=issue:delivery-manager:640db61e6f65 -->",
+      "labels": [
+        "factory:release"
+      ],
+      "assignee": "octocat"
+    }
+  ],
+  "comments": {},
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [],
+  "check_runs": [],
+  "checks": {},
+  "commit_pulls": {}
+}

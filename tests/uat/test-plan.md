@@ -95,6 +95,7 @@ are not repeated on the host, and a new case is not accepted from a host run.
 | 3.7 harness (`tests/uat/harness/story-3-7/`) | YES: `start-harness.sh fresh` lays out the scratch home, the bare `origin` with `staging` and `main`, the gate clone, the stand-in `gh` and `claude`, starts the runner and warms it until the deploy and the cursor exist | YES: `socket_exit=0`, `deployed_exit=0`, `cursor_exit=0` and `main=<sha>`, then the runner log, `github-watch.json`, the PO inbox and bell, and `origin`'s `staging` | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-06/`); host dry run of TC-3.7-02 passed all three parts |
 | 1.13 (battery warning, sleep recovery) | NO: the VM cannot sleep (`sudo pmset sleepnow` answers `Unable to sleep system: error 0xe00002e2`, with `caffeinate` stopped first) and `tart suspend` cold-boots the guest; it has no battery (`pmset -g batt` reads `AC Power`, `hw.model` is `VirtualMac2,1`) | YES | BLOCKED 2026-11-03, the User runs them on a Mac that can suspend and run on battery |
 | 5.9 (the loop's settle gate, the Gold and Silver grades after a merge, the DM drop notice, the `fix_story_id` rise, the one-record repeat) | YES: the runner's real `loop` timer entry `delivery.readiness`, the real `celestia` CLI and a scratch `git` origin on the VM; a commit pushed to `staging` stands in for a merge | YES: `grades/readiness.jsonl` read through `celestia records tail`, the DM's `agents/delivery-manager/inbox.jsonl`, and the stand-in `gh` call log | PASS 2026-11-05 (VM, runs `2026-11-05-18`, `-19` and `-21`) |
+| 6.1 (the one release report, its plain body and signature, the second-loop silence) | YES: the real runner's `delivery.release` entry, the real `celestia issue open` and `celestia inbox` CLI, a scratch `git` origin and the stand-in `gh` on the VM | YES: `agents/delivery-manager/inbox.jsonl`, the stand-in `gh` issue body read back, the DM skill text and the wake | PASS 2026-11-06 (VM, runs `2026-11-06-03` and `2026-11-06-04`) |
 | 5.10 (the in-Epic Plan merge, the new-unit refusal, the running-Story spec refusal and the park-then-merge) | YES: the real runner, the real `celestia request` and `celestia review verdict` paths, a scratch `git` origin and the stand-in `gh` on the VM; the plan and the verdict are seeded as the PO and the Review Lead write them | YES: `requests.jsonl` read through the response objects, the stand-in `gh` call log and its `check_runs`/`merges`, `origin`'s `staging` and branch refs, the absence of `runs/billing.3/grades.jsonl`, and the DM's inbox | PASS 2026-11-06 (VM, runs `2026-11-06-01` and `2026-11-06-02`) |
 
 ### Desktop observation
@@ -436,6 +437,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.10-02 | A Plan PR that adds a work unit answers `CF401` with no Decision Record; one naming the unit at the head SHA merges with the gate's `approved_by:` commit | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-02/`), 10/10 checks | `TC-5.10-02-a-new-unit-still-needs-the-users-record.md` |
 | TC-5.10-03 | A Plan PR that changes a `building` Story's spec answers `CF401` naming Bronze, the Story and the spec path, and writes no `grade.pr` | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-02/`), 8/8 checks | `TC-5.10-03-a-running-storys-spec-is-bronze.md` |
 | TC-5.10-04 | Once that Story is `parked`, the same Plan PR at the same SHA merges on the verdict | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-01/`), 6/6 checks | `TC-5.10-04-the-parked-story-lets-the-plan-merge.md` |
+| TC-6.1-01 | A done work unit writes one `notice` in the DM's inbox and one wake, and the DM's issue carries `factory:release` and the User as assignee | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-03/`), 15/15 checks | `TC-6.1-01-one-ready-unit-becomes-one-report.md` |
+| TC-6.1-02 | The report opens with a plain sentence, holds the three sections, and carries no run state, Lab name or record id; the DM skill says so and calls it SM-9 work | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-04/`), 15/15 checks | `TC-6.1-02-the-report-is-plain-and-complete.md` |
+| TC-6.1-03 | A second loop at the same plan writes no second notice, and no second issue opens | High | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-03/`), 5/5 checks | `TC-6.1-03-a-second-loop-writes-no-second-item.md` |
 
 ## 6. Test Data
 
@@ -773,3 +777,12 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   `.ai-aftifacts/implementation-artifacts/` is not a Plan path (`CF412`), so the running-spec rule is
   proved on the quick flow. TC-5.10-02 seeds `decisions.jsonl` for the second half, as the PO's
   `celestia decision record` writes it.
+- The 6.1 cases reuse the same harness and need no model turn and no `cua-vm`. Each pushes one commit to
+  the stand-in `origin`'s `staging` holding `factory-plan.yaml` and the unit's Story specs, because the
+  plan's Story status is read from the spec frontmatter: the spec carries `status: 'done'`, the plan
+  carries no status. No `.factory` seed is needed, so no journalling and no restart: `delivery.release`
+  reads the readiness worktree that `delivery.readiness` fetches and resets on the same tick, and its
+  `notice` is keyed `runner:release:<unit>:<n>` with the tip's short SHA in the summary. TC-6.1-02 types
+  the body the skill asks for, so it proves the skill contract and the shape, not a live DM turn; that
+  prose stays the User's review. TC-6.1-01 registers the case shell as the DM's session, so the real
+  `celestia issue open` passes its `CF207` gate.

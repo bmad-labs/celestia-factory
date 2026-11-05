@@ -295,7 +295,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [7, 10, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [7, 11, 0]
     assert git.calls == []
 
 
@@ -345,6 +345,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
                 "delivery.build-result",
                 "delivery.reconcile",
                 "delivery.readiness",
+                "delivery.release",
             ],
         ),
         ("token", ["publishing.token"]),
@@ -451,6 +452,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "delivery.build-result",
         "delivery.reconcile",
         "delivery.readiness",
+        "delivery.release",
         "publishing.loop",
         "publishing.token",
     ]
@@ -1905,3 +1907,68 @@ def test_should_write_one_readiness_record_when_the_built_loop_entry_runs(tmp_pa
     assert ("fetch", home.gate, "token1") in git.calls
     assert ("reset_hard", merge, "origin/staging") in git.calls
     assert not any(call[:2] == ("reset_hard", home.gate / "merge") for call in git.calls)
+
+
+PLAN_WITH_ONE_READY_UNIT = """\
+version: 1
+work_units:
+  - id: epic-6
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Several Stories share one design.
+stories:
+  - id: 6-1
+    unit: epic-6
+    title: The Release report
+    kind: feature
+    depends_on: []
+    touches:
+      - runtime/**
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/intent/intent.md
+        anchor: FR-13
+        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+"""
+
+
+def test_should_announce_a_ready_unit_from_the_readiness_worktree_when_the_release_entry_runs(
+    tmp_path,
+):
+    # Arrange
+    home = FactoryHome(tmp_path / "h")
+    tree = home.gate / READINESS_WORKTREE
+    artifacts = tree / ".ai-aftifacts/implementation-artifacts"
+    artifacts.mkdir(parents=True)
+    (artifacts / "factory-plan.yaml").write_text(PLAN_WITH_ONE_READY_UNIT, encoding="utf-8")
+    (artifacts / "spec-6-1-release-report.md").write_text(
+        "---\ntitle: '6.1'\nstatus: 'done'\n---\n", encoding="utf-8"
+    )
+    git = FakeGit(repositories={home.gate, tree}, refs={"HEAD": SHA})
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "delivery-manager",
+            Role.DELIVERY_MANAGER,
+            DEAD_SESSION,
+            4321,
+            display_name="Domain Keeper",
+            status=SessionStatus.IDLE,
+        )
+    )
+    outside = replace(_outside(git), claude=FakeIdleClaude(4321))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+    entry = next(entry for entry in target.timers["loop"].entries if entry.name == "delivery.release")
+
+    # Act
+    entry.run()
+    target.executor.shutdown()
+
+    # Assert
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    [item] = records.records("agents/delivery-manager/inbox.jsonl")
+    assert (item.kind, item.request_id) == ("inbox.item", "runner:release:epic-6:1")
+    assert item.fields["ref"] == ".ai-aftifacts/planning-artifacts/epics.md"
+    assert SHA[:7] in item.fields["summary"]
+    bell = home.doorbell("delivery-manager")
+    assert (bell.read_text().splitlines() if bell.exists() else []) == [doorbell_line("w-1")]
