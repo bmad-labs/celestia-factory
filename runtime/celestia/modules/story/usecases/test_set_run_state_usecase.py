@@ -1,5 +1,5 @@
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 import pytest
@@ -8,13 +8,16 @@ from celestia.modules.control.usecases.fakes import FakeBus
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.publishing.usecases.fakes import FakeGit
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
+from celestia.shared.domain.rules.plan_lookahead import next_unit_request_id
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
@@ -133,6 +136,8 @@ def _world(
     staging=STAGING,
     bus=None,
     checks=(),
+    plan_repository=None,
+    records=None,
 ) -> World:
     staging_tree = tmp_path / "merge"
     path = staging_tree / PLAN_PATH
@@ -146,7 +151,7 @@ def _world(
         spec.parent.mkdir(parents=True, exist_ok=True)
         named = lock_status if relative.endswith("spec-4-1-create-labs.md") else status
         spec.write_text(f"---\ntitle: A Story\nstatus: {named}\n---\n\n# A Story\n", encoding="utf-8")
-    records = JsonlRecordRepository(
+    records = records or JsonlRecordRepository(
         tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
     )
     snapshots = FakeSnapshots(dict(documents or {}), dict(broken or {}))
@@ -156,7 +161,7 @@ def _world(
     target = SetRunStateUseCase(
         git,
         tmp_path / "gate",
-        YamlPlanRepository(staging_tree, PyYamlParser(), JsonschemaValidator()),
+        plan_repository or YamlPlanRepository(staging_tree, PyYamlParser(), JsonschemaValidator()),
         records,
         snapshots,
         bus,
@@ -1581,3 +1586,331 @@ def test_should_refuse_cf101_when_a_move_other_than_a_claim_names_another_lab(tm
     with pytest.raises(FactoryError) as refused:
         act()
     assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.INPUT_INVALID, 1)
+
+
+@dataclass
+class HidingPlan:
+    """The plan, whose one-snapshot read breaks after the claim's own checks used it."""
+
+    inner: YamlPlanRepository
+
+    def story(self, story_id):
+        return self.inner.story(story_id)
+
+    def work_units(self):
+        return self.inner.work_units()
+
+    def index(self):
+        raise FactoryError(ErrorCode.PLAN_INVALID, f"{PLAN_PATH} could not be read")
+
+    def entries(self, text):
+        return self.inner.entries(text)
+
+    def stories(self):
+        return self.inner.stories()
+
+
+@dataclass
+class MovingUnitsPlan:
+    """The plan whose work-unit read answers a unit-less plan after the claim's own check used it."""
+
+    inner: YamlPlanRepository
+    unit_reads: int = 0
+
+    def story(self, story_id):
+        return self.inner.story(story_id)
+
+    def work_units(self):
+        self.unit_reads += 1
+        return self.inner.work_units() if self.unit_reads == 1 else []
+
+    def index(self):
+        return self.inner.index()
+
+    def entries(self, text):
+        return self.inner.entries(text)
+
+    def stories(self):
+        return self.inner.stories()
+
+
+@dataclass
+class DroppedUnitPlan:
+    """The claim's own reads see the unit; the look-ahead's snapshot does not."""
+
+    inner: YamlPlanRepository
+
+    def story(self, story_id):
+        return self.inner.story(story_id)
+
+    def work_units(self):
+        return self.inner.work_units()
+
+    def index(self):
+        units, stories = self.inner.index()
+        return [unit for unit in units if unit.id != "epic-4"], stories
+
+    def entries(self, text):
+        return self.inner.entries(text)
+
+    def stories(self):
+        return self.inner.stories()
+
+
+@dataclass
+class RepathedPlan:
+    """The plan after a re-plan: the same unit, a new path."""
+
+    inner: YamlPlanRepository
+    path: str
+
+    def story(self, story_id):
+        return self.inner.story(story_id)
+
+    def work_units(self):
+        return [replace(unit, path=self.path) for unit in self.inner.work_units()]
+
+    def index(self):
+        units, stories = self.inner.index()
+        return [replace(unit, path=self.path) for unit in units], stories
+
+    def entries(self, text):
+        return self.inner.entries(text)
+
+    def stories(self):
+        return self.inner.stories()
+
+
+@dataclass
+class SpyingInbox:
+    """The record store, counting the appends to the PO's log."""
+
+    inner: JsonlRecordRepository
+    appends: int = 0
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def append(self, path, record):
+        if path == "agents/po/inbox.jsonl":
+            self.appends += 1
+        return self.inner.append(path, record)
+
+
+@dataclass
+class BrokenInbox:
+    """The record store, whose append fails for the PO's log."""
+
+    inner: JsonlRecordRepository
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def append(self, path, record):
+        if path == "agents/po/inbox.jsonl":
+            raise OSError("the disk is full")
+        return self.inner.append(path, record)
+
+
+def _key(unit_id="epic-4", path=".ai-aftifacts/planning-artifacts/epics.md"):
+    """The look-ahead key of that unit and path, as the rule builds it."""
+    return next_unit_request_id(WorkUnit(unit_id, "project", path, "Several Stories share one design."))
+
+
+def _seed_notice(world, request_id, path=".ai-aftifacts/planning-artifacts/epics.md"):
+    """One `notice` the PO already holds for that unit."""
+    world.records.append(
+        "agents/po/inbox.jsonl",
+        Record.create(
+            "runner",
+            "inbox.item",
+            request_id,
+            {
+                "to": "po",
+                "item": "notice",
+                "ref": path,
+                "summary": (
+                    "The last Story of epic-4 is claimed; the next unit's plan is due. "
+                    "Read the plan and open its Plan PR."
+                ),
+            },
+            NOW,
+        ),
+    )
+
+
+def _claim(story_id, request_id="delivery-manager:run:4-3:claimed:1"):
+    return SetRunStateRequest.from_params(
+        {"request_id": request_id, "story_id": story_id, "to": "claimed", "lab_id": LAB}, DM
+    )
+
+
+def _po_items(world):
+    return [
+        record for record in world.records.records("agents/po/inbox.jsonl") if record.kind == "inbox.item"
+    ]
+
+
+def _wakes(world):
+    return [command for command in world.bus.commands if isinstance(command, WakeAgentCommand)]
+
+
+def test_should_write_one_notice_and_wake_the_po_when_the_last_story_of_the_unit_is_claimed(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    world.target.execute(_claim(OTHER))
+
+    # Assert
+    items = _po_items(world)
+    assert [(item.request_id, item.fields["item"], item.fields["to"]) for item in items] == [
+        (_key(), "notice", "po")
+    ]
+
+
+def test_should_ring_the_po_once_when_the_last_story_of_the_unit_is_claimed(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    world.target.execute(_claim(OTHER))
+
+    # Assert
+    assert [(wake.agent_id, wake.item) for wake in _wakes(world)] == [("po", "notice")]
+
+
+def test_should_name_the_unit_and_the_due_plan_when_the_last_story_is_claimed(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    world.target.execute(_claim(OTHER))
+
+    # Assert
+    assert _po_items(world)[0].fields["summary"] == (
+        "The last Story of epic-4 is claimed; the next unit's plan is due. "
+        "Read the plan and open its Plan PR."
+    )
+
+
+def test_should_write_no_notice_when_another_story_of_the_unit_is_still_ahead(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    world.target.execute(_request())
+
+    # Assert
+    assert (_po_items(world), _wakes(world)) == ([], [])
+
+
+def test_should_write_no_second_notice_when_the_unit_already_has_one(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_notice(world, _key())
+
+    # Act
+    world.target.execute(_claim(OTHER))
+
+    # Assert
+    assert (len(_po_items(world)), len(_wakes(world))) == (1, 0)
+
+
+def test_should_look_the_key_up_before_the_append_when_the_unit_already_has_one(tmp_path):
+    # Arrange
+    inbox = SpyingInbox(
+        JsonlRecordRepository(
+            tmp_path / "factory",
+            FileWriteJournal(tmp_path / "journal.txt"),
+            JsonschemaValidator(),
+            lambda: NOW,
+        )
+    )
+    world = _world(tmp_path, records=inbox)
+    _seed_notice(world, _key())
+
+    # Act
+    world.target.execute(_claim(OTHER))
+
+    # Assert
+    assert (inbox.appends, len(_po_items(world)), len(_wakes(world))) == (1, 1, 0)
+
+
+def test_should_write_one_notice_from_one_plan_snapshot_when_the_units_move(tmp_path):
+    # Arrange
+    inner = YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator())
+    plan = MovingUnitsPlan(inner)
+    world = _world(tmp_path, plan_repository=plan)
+
+    # Act
+    world.target.execute(_claim(OTHER))
+
+    # Assert
+    assert (plan.unit_reads, [item.request_id for item in _po_items(world)]) == (1, [_key()])
+
+
+def test_should_write_nothing_and_still_dispatch_when_the_unit_leaves_the_snapshot(tmp_path):
+    # Arrange
+    inner = YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator())
+    world = _world(tmp_path, plan_repository=DroppedUnitPlan(inner))
+
+    # Act
+    world.target.execute(_claim(OTHER))
+
+    # Assert
+    dispatched = [command for command in world.bus.commands if isinstance(command, DispatchStoryCommand)]
+    assert (len(_state_records(world, OTHER)), _po_items(world), _wakes(world), len(dispatched)) == (
+        1,
+        [],
+        [],
+        1,
+    )
+
+
+def test_should_write_a_second_notice_when_the_unit_is_replanned_with_a_new_path(tmp_path):
+    # Arrange
+    inner = YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator())
+    repathed = ".ai-aftifacts/planning-artifacts/epics-replanned.md"
+    world = _world(tmp_path, plan_repository=RepathedPlan(inner, repathed))
+    _seed_notice(world, _key())
+
+    # Act
+    world.target.execute(_claim(OTHER))
+
+    # Assert
+    assert [item.request_id for item in _po_items(world)] == [_key(), _key(path=repathed)]
+
+
+def test_should_write_no_notice_and_raise_nothing_when_the_plan_cannot_be_read(tmp_path):
+    # Arrange
+    plan = HidingPlan(YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator()))
+    world = _world(tmp_path, plan_repository=plan)
+
+    # Act
+    world.target.execute(_claim(OTHER))
+
+    # Assert
+    assert (len(_state_records(world, OTHER)), _po_items(world), _wakes(world)) == (1, [], [])
+
+
+def test_should_warn_that_the_notice_was_not_written_when_the_inbox_refuses(tmp_path, caplog):
+    # Arrange
+    inbox = BrokenInbox(
+        JsonlRecordRepository(
+            tmp_path / "factory",
+            FileWriteJournal(tmp_path / "journal.txt"),
+            JsonschemaValidator(),
+            lambda: NOW,
+        )
+    )
+    world = _world(tmp_path, records=inbox)
+
+    # Act
+    with caplog.at_level("WARNING"):
+        world.target.execute(_claim(OTHER))
+
+    # Assert
+    warnings = [record.getMessage() for record in caplog.records if record.levelname == "WARNING"]
+    assert (len(_state_records(world, OTHER)), len(warnings)) == (1, 1)
+    assert ("was not written" in warnings[0], _key() in warnings[0]) == (True, True)

@@ -20,8 +20,9 @@ holding the gate counts and the UAT table.
 
 ## Next Story
 
-Epic 6 Story 6.3, "Retrospective at the end of each Epic". 6.1 and 6.2 are merged; the Epic 5
-retrospective is at `epic-5-retro-2026-11-06.md` with six actions, three carried from Epic 4.
+Epic 6 Story 6.6, "Blueprint changes flag the Stories they affect". 6.1, 6.2 and 6.5 are merged;
+6.3 and 6.4 (the retrospective and the Epic restart) remain after it. The Epic 5 retrospective is at
+`epic-5-retro-2026-11-06.md` with six actions, three carried from Epic 4.
 
 ## Gates
 
