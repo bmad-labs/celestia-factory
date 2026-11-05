@@ -1,0 +1,3 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1adef-56dd-77e9-bbed-67a8d9997eba", "from": null, "to": "claimed"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1adef-77d6-7120-bd1b-ec1ad042e0dc", "from": "claimed", "to": "parked"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1adef-9819-7639-bce9-a65171dd3a1a", "from": "parked", "to": "claimed"}}

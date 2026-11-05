@@ -98,6 +98,7 @@ are not repeated on the host, and a new case is not accepted from a host run.
 | 6.2 (the User's issue becomes one DM item, the PO's fix Story and Plan PR, the one merge comment and the refused close) | YES: the real runner's watch loop, the real `celestia pr open`, `celestia comment` and `celestia issue close` CLI, a scratch `git` origin and the stand-in `gh` on the VM. NO for the DM's `SendMessage` ask and the merge trigger: the harness runs no live Claude turn | YES: `agents/delivery-manager/inbox.jsonl`, `github-watch.json`, the stand-in `gh` issue/PR body and comment read back, the `gh` call log. NOT observable: that a DM Agent actually speaks the ask, and that a real merge is what starts the report | PASS (PO leg, acts) / BLOCKED (DM ask, merge trigger) 2026-11-06 (VM, runs `2026-11-06-05` and `2026-11-06-06`) |
 | 6.1 (the one release report, its plain body and signature, the second-loop silence) | YES: the real runner's `delivery.release` entry, the real `celestia issue open` and `celestia inbox` CLI, a scratch `git` origin and the stand-in `gh` on the VM | YES: `agents/delivery-manager/inbox.jsonl`, the stand-in `gh` issue body read back, the DM skill text and the wake | PASS 2026-11-06 (VM, runs `2026-11-06-03` and `2026-11-06-04`) |
 | 5.10 (the in-Epic Plan merge, the new-unit refusal, the running-Story spec refusal and the park-then-merge) | YES: the real runner, the real `celestia request` and `celestia review verdict` paths, a scratch `git` origin and the stand-in `gh` on the VM; the plan and the verdict are seeded as the PO and the Review Lead write them | YES: `requests.jsonl` read through the response objects, the stand-in `gh` call log and its `check_runs`/`merges`, `origin`'s `staging` and branch refs, the absence of `runs/billing.3/grades.jsonl`, and the DM's inbox | PASS 2026-11-06 (VM, runs `2026-11-06-01` and `2026-11-06-02`) |
+| 6.5 (the look-ahead notice and wake on the last Story, the silence mid-unit, and the repeat claim) | YES: the real runner, the real `celestia run set` claim, park and re-claim, a seeded plan in the gate's `merge/` worktree, and registered DM and PO sessions on the VM. NO for the PO's Plan PR itself: that is a live Claude turn, which the harness does not run | YES: `agents/po/inbox.jsonl`, `registry/doorbell/po.bell`, `runs/<story>/state.jsonl`, and the skill text. NOT observable: that a PO Agent actually opens the next Plan PR from the notice | PASS 2026-11-06 (VM, run `2026-11-06-07/`) |
 
 ### Desktop observation
 
@@ -444,6 +445,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-6.2-01 | A new issue the User filed becomes one `user-issue` item in the DM's inbox, the cursor moves past it, a Factory-marked issue writes nothing, and a second loop writes no second item | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-05/`), item + cursor + author filter | `TC-6.2-01-a-user-issue-becomes-one-item.md` |
 | TC-6.2-02 | The PO's Plan PR carries one `kind: fix` Story first in the current work unit, titled `fix: <issue title> (#<n>)`, with the issue named in the body and no closing keyword (the DM's ask leg is BLOCKED: it needs a live session) | Critical | PASS (PO leg) / BLOCKED (DM ask) 2026-11-06 (VM, run `tests/uat/run/2026-11-06-06/`), plan + Plan PR | `TC-6.2-02-the-po-adds-a-fix-story-by-plan-pr.md` |
 | TC-6.2-03 | The merge report is one comment on the User's issue that says what changed and how to check it; the same request id writes no second comment, and no command can close the issue (the merge trigger leg is BLOCKED: it needs a live session) | Critical | PASS (acts) / BLOCKED (merge trigger) 2026-11-06 (VM, run `tests/uat/run/2026-11-06-06/`), one comment, no close | `TC-6.2-03-the-merged-fix-reports-on-the-issue.md` |
+| TC-6.5-01 | The last Story of a unit claimed writes one `notice` in the PO's inbox keyed `runner:next-unit:<unit>`, names the unit and the due plan, and rings the PO's bell once | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-07/`), claim → one PO notice + wake | `TC-6.5-01-the-last-story-rings-the-po.md` |
+| TC-6.5-02 | A Story with another Story of its unit ahead of it writes no PO item and rings no bell, while the same plan's last Story does write one | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-07/`), mid-unit silent, then the next claim rings | `TC-6.5-02-a-mid-unit-claim-writes-nothing.md` |
+| TC-6.5-03 | Claiming the last Story again after a park writes no second item and no second bell, because the item is keyed by the unit | High | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-07/`), repeat claim writes nothing | `TC-6.5-03-a-repeat-claim-writes-nothing.md` |
 
 ## 6. Test Data
 
@@ -797,3 +801,11 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   is real. The DM's `SendMessage` ask and the merge trigger need a live DM turn, which the harness does
   not run: those legs are BLOCKED and are covered by the two skill tests instead. TC-6.2-03 posts the
   report with the real `celestia comment` and proves the Factory offers no `issue close` command at all.
+- The 6.5 cases reuse the same harness and need no model turn and no `cua-vm`. Each writes
+  `factory-plan.yaml` and its Story specs into the gate's `merge/` worktree, so the claim reads the same
+  plan the runner holds, then claims with the real `celestia run set` from a shell registered as the DM.
+  TC-6.5-02 builds a second home for its final leg, because a factory that already claimed the first
+  Story cannot claim the unit's last one in the same run log. TC-6.5-03 parks the last Story and claims
+  it again with a new request id: that is the lookup by unit, not the request-id replay. The PO is
+  registered as an idle session so the wake can ring its bell; the dispatch after each claim launches
+  the sleeping stand-in, so no Claude Code turn is spent.

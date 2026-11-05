@@ -1,0 +1,3 @@
+2026-11-05 22:55:54,654 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-05 22:56:55,006 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 6fe8af2b802764e43d41099a0f79d88ba15d6a17 at /tmp/cfuat-37/home/runtime/6fe8af2b802764e43d41099a0f79d88ba15d6a17
+2026-11-05 22:56:55,421 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced

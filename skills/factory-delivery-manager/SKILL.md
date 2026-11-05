@@ -77,6 +77,9 @@ runner stops the App Validator (`lab-destroyed`), writes `lab.destroyed`, and ke
 Run one or two Labs until the User has tested the first Feature (v1). `max_labs` is a limit, not a
 target: the runner refuses the request only above it.
 
+When the Story you claim is the last of its work unit, the runner rings the PO Agent to open the next
+unit's Plan PR: do not wait for it and do not open the plan yourself. Claim the next ready Story.
+
 The runner writes the Lab record and the Lab `general` Channel; you never write them.
 
 ## Validate a Story
