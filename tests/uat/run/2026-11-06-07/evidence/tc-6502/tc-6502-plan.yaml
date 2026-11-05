@@ -1,0 +1,38 @@
+version: 1
+work_units:
+  - id: epic-6
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: One Feature spans three Stories.
+    approved_by: 0199a6f0-0652-7000-8000-000000000652
+stories:
+  - id: 6-1
+    unit: epic-6
+    title: Story 6-1
+    kind: feature
+    depends_on: []
+    touches: ["src/part1/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md
+        anchor: story-6-1
+        sha256: 9f2c1b7e4a6d8c0b3e5f7a9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e
+  - id: 6-2
+    unit: epic-6
+    title: Story 6-2
+    kind: feature
+    depends_on: []
+    touches: ["src/part2/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md
+        anchor: story-6-2
+        sha256: 9f2c1b7e4a6d8c0b3e5f7a9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e
+  - id: 6-3
+    unit: epic-6
+    title: Story 6-3
+    kind: feature
+    depends_on: []
+    touches: ["src/part3/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md
+        anchor: story-6-3
+        sha256: 9f2c1b7e4a6d8c0b3e5f7a9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e

@@ -6,6 +6,7 @@ from typing import Any
 
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.story.models.presenters.run_state_presenter import RunStatePresenter
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.shared.bus.command_bus import CommandBus
@@ -25,6 +26,8 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.can_claim import can_claim
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
+from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
+from celestia.shared.domain.rules.plan_lookahead import last_story_of_unit, next_unit_request_id
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.review_packet import review_packet, review_refusal
 from celestia.shared.domain.types.github_objects import CheckRun
@@ -39,6 +42,7 @@ STATE_CHANGED = "run.state-changed"
 HOLDOUTS = "holdouts"
 CONTROL = "control.json"
 BUDGET = "budget.json"
+PO = "po"
 CLAIM = RunState.CLAIMED
 PARKED = RunState.PARKED
 REVIEWING = RunState.REVIEWING
@@ -62,11 +66,12 @@ class SetRunStateUseCase:
 
     A `claimed` move runs every `can_claim` check before anything is written, and records the
     `origin/staging` commit the Story worktree will start from; after the record it sends the Story's
-    dispatch. A `reviewing` move reads the SHA's check runs and the Story's Holdout Scenarios once, and
-    refuses `CF304` unless CI is green and the App Validator took that same SHA (`review_packet`); its
-    answer carries the packet, because the Review Lead holds no GitHub token (AD-14). The plan and that
-    commit come from the gate clone, which the board sync and the merge path move, so a Story merged less
-    than one loop ago can answer `CF411` until the next sync runs.
+    dispatch and rings the PO when that Story is the last of its work unit. A `reviewing` move reads the
+    SHA's check runs and the Story's Holdout Scenarios once, and refuses `CF304` unless CI is green and
+    the App Validator took that same SHA (`review_packet`); its answer carries the packet, because the
+    Review Lead holds no GitHub token (AD-14). The plan and that commit come from the gate clone, which
+    the board sync and the merge path move, so a Story merged less than one loop ago can answer `CF411`
+    until the next sync runs.
     """
 
     def __init__(
@@ -108,10 +113,57 @@ class SetRunStateUseCase:
             ),
         )
         if request.to is CLAIM:
+            self._look_ahead(request.story_id)
             self._dispatch(request)
         elif request.to is PARKED and after.lab_id is not None:
             self._park(request.story_id, after.lab_id)
         return RunStatePresenter(record.id, record.fields.get("from"), str(record.fields["to"]), packet)
+
+    def _look_ahead(self, story_id: str) -> None:
+        """Ring the PO when the claimed Story is its unit's last, so the next plan starts early (AD-20).
+
+        One `index()` answers both the build order and the unit, so a Plan PR merged after the claim
+        record cannot make the notice name a unit from a plan the caller never held. The plan is read
+        after the record, so a plan that cannot be read writes nothing and refuses nothing: the claim
+        already happened. The key names the unit and a digest of its path, so a repeat claim of that
+        Story finds the item and writes no second one, while a re-planned unit gets its own item.
+        """
+        try:
+            units, stories = self._plan.index()
+        except (FactoryError, OSError, ValueError) as error:
+            logger.warning("%s: the plan cannot be read for the look-ahead: %s", story_id, error)
+            return
+        story = next((entry for entry in stories if entry.id == story_id), None)
+        if story is None or not last_story_of_unit(story_id, stories):
+            return
+        unit = next((entry for entry in units if entry.id == story.unit), None)
+        if unit is None:
+            logger.warning(
+                "%s: work unit %s is not in the plan read; no next-unit notice", story_id, story.unit
+            )
+            return
+        request_id = next_unit_request_id(unit)
+        log = inbox_log(PO)
+        if self._records.find_by_request_id(log, request_id) is not None:
+            return
+        text = (
+            f"The last Story of {unit.id} is claimed; the next unit's plan is due. "
+            "Read the plan and open its Plan PR."
+        )
+        item = notice(PO, request_id, unit.path, summary(text), self._now())
+        try:
+            written = self._records.append(log, item)
+        except Exception as error:  # noqa: BLE001 -- the claim is a fact; its next claim writes the item
+            logger.warning("%s: the next-unit notice %s was not written: %r", story_id, request_id, error)
+            return
+        # The store answers the record a repeated id already wrote; the lookup above is the fast path, so
+        # this keeps a write that beat the lookup from ringing the PO a second time.
+        if written.id != item.id:
+            return
+        try:
+            self._bus.execute(WakeAgentCommand(PO, NOTICE))
+        except Exception as error:  # noqa: BLE001 -- the item is written; the re-wake check rings again
+            logger.warning("%s: the next-unit wake failed: %r", story_id, error)
 
     def _dispatch(self, request: SetRunStateRequest) -> None:
         """Send the Story's dispatch after its claim record; a refusal is the loop's to retry (D2).

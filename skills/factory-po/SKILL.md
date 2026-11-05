@@ -411,6 +411,23 @@ the new head; never reuse the old record for a new commit.
 
 Never edit `_bmad/`, `.claude/skills/bmad-*` or any other BMAD file by hand. Run the BMAD skill instead.
 
+### The next unit's plan
+
+The runner rings you when the last Story of a work unit moves to `claimed`, not when that Story merges.
+That Story still builds, so the next unit's plan is due now: open its Plan PR before the current unit
+ends and the Labs sit idle (AD-20). The item's summary names the unit that is ending, and its `ref` is
+that unit's path in the Blueprint; read `factory-plan.yaml` in your worktree to see the build order and
+where the next unit starts.
+
+Plan that requirement the same way as the first: the quick flow for one small, self-contained
+requirement, the project flow when it needs an Epic, and one Plan PR whose read-back the User approves.
+Do not wait for the Retro PR, the Handover Note or the Epic restart.
+
+A new Epic is the one plan the look-ahead cannot approve alone. Its Plan PR still needs the User's
+Decision Record at its head SHA before any Story in it is claimed: record it with `celestia decision
+record` and `subject: new-epic`, and the runner stamps `approved_by:` on the unit (Story 5.10). Until
+then a `claimed` move answers `CF413` and names `approved_by:`.
+
 ### Blueprint changes
 
 When the Blueprint is unclear, wrong or missing something, do not invent the answer. Propose the fix with

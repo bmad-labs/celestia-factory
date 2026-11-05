@@ -1,0 +1,2 @@
+summary The last Story of epic-6 is claimed; the next unit's plan is due. Read the plan and open its Plan PR.
+ref .ai-aftifacts/planning-artifacts/epics.md
