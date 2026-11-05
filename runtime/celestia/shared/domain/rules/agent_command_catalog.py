@@ -837,14 +837,21 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                         '<spec-slug>.<id> (AD-6)'},
                             'scenario_id': {'type': 'string',
                                             'pattern': '^[A-Za-z0-9][A-Za-z0-9._-]*$'},
+                            'criterion': {'type': 'string',
+                                          'minLength': 1,
+                                          'description': 'The Story acceptance criterion this '
+                                                         'record proves; exactly one of '
+                                                         '`scenario_id` and `criterion` is '
+                                                         'present'},
                             'sha': {'type': 'string',
                                     'pattern': '^[0-9a-f]{40}$',
                                     'description': 'Full git commit SHA'},
                             'result': {'enum': ['pass', 'fail']}},
-             'required': ['request_id', 'target', 'scenario_id', 'sha', 'result'],
+             'required': ['request_id', 'target', 'sha', 'result'],
              'additionalProperties': False,
              'allOf': [{'if': {'properties': {'target': {'const': 'story'}}},
-                        'then': {'required': ['story_id']}}]}
+                        'then': {'required': ['story_id']}}],
+             'anyOf': [{'required': ['scenario_id']}, {'required': ['criterion']}]}
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
@@ -858,7 +865,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia review verdict",
         "method": "agent.review.verdict",
-        "description": "Review Lead only: approve or send back one PR SHA. Posts one GitHub review, one inline comment per finding, and records the verdict.",
+        "description": "Review Lead only: approve or send back one PR SHA, a Story PR or a `plan/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict.",
         "roles": (
             "review-lead",
         ),
@@ -875,7 +882,9 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                          'pattern': '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$',
                                          'description': 'Factory Story id: project flow '
                                                         '<epic>-<story>, quick flow '
-                                                        '<spec-slug>.<id> (AD-6)'},
+                                                        '<spec-slug>.<id> (AD-6). Absent for a '
+                                                        '`plan/*` PR, which is keyed by `pr` and '
+                                                        '`sha`'},
                             'pr': {'type': 'integer',
                                    'minimum': 1,
                                    'description': 'GitHub pull request number'},
@@ -913,7 +922,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                                            'maxLength': 20000}},
                                                    'required': ['severity', 'cites', 'text'],
                                                    'additionalProperties': False}}},
-             'required': ['request_id', 'story_id', 'pr', 'sha', 'verdict', 'summary', 'findings'],
+             'required': ['request_id', 'pr', 'sha', 'verdict', 'summary', 'findings'],
              'additionalProperties': False}
         ),
         "errors": (
@@ -922,6 +931,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
             ("CF104", "Request id reused with other input"),
             ("CF201", "Not the Review Lead"),
             ("CF304", "CI or the App Validator has not passed at this SHA"),
+            ("CF414", "This SHA is not the PR head; review the head, or ask the DM to re-grade"),
             ("CF501", "GitHub did not answer"),
             ("CF502", "GitHub refused"),
             ("CF301", "The record file stayed locked"),

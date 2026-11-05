@@ -48,6 +48,11 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           },
+          "criterion": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Story acceptance criterion this record proves; exactly one of `scenario_id` and `criterion` is present"
+          },
           "sha": {
             "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha"
           },
@@ -61,7 +66,6 @@
         "required": [
           "request_id",
           "target",
-          "scenario_id",
           "sha",
           "result"
         ],
@@ -80,6 +84,18 @@
                 "story_id"
               ]
             }
+          }
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "scenario_id"
+            ]
+          },
+          {
+            "required": [
+              "criterion"
+            ]
           }
         ]
       }

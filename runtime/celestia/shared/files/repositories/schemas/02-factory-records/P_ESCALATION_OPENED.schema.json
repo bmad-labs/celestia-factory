@@ -59,11 +59,11 @@
     },
     "pr": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
-      "description": "Silver review: the PR"
+      "description": "The PR the Escalation is about: the Silver PR, or the Story PR for a rescue"
     },
     "sha": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
-      "description": "Silver review: the graded SHA"
+      "description": "The graded SHA the Escalation is about: the Silver SHA, or the Story PR head for a rescue"
     },
     "help_id": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",

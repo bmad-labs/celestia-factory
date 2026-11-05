@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "P_GRADE_READINESS.schema.json",
   "title": "P_GRADE_READINESS",
-  "description": "Readiness Grade of staging at start or after a merge (FR-32)",
+  "description": "Readiness Grade of staging at start or after a merge (FR-32). One record per merge PR: the loop grades each merge whose record is absent, so two merges inside the settle window get two records and a drop names its own merge",
   "type": "object",
   "required": [
     "sha",
@@ -33,6 +33,10 @@
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
       "description": "The merge that triggered the grade; absent at start"
     },
+    "lowered_by_pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "The merge that lowered the grade since `previous`; set on the first grade that comes back up, and absent when no drop is open"
+    },
     "failed_checks": {
       "type": "array",
       "items": {
@@ -42,7 +46,11 @@
     },
     "fix_story_id": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
-      "description": "Set on the grade that comes back up: the fix that restored it"
+      "description": "Set on the grade that comes back up when a Story restored it"
+    },
+    "fix_pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "Set on the grade that comes back up when a Plan PR or a Wiki publish, not a Story, restored it"
     }
   },
   "allOf": [

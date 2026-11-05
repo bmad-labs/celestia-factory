@@ -25,7 +25,8 @@
 | **P_HOLDOUT_RESULT** |  |  | One Holdout Scenario run on one SHA. Ids and titles only; never content (AD-10) |
 | `story_id` | string (storyId) | No | Absent for a staging validation run |
 | `target` | string | Yes | Values: `story`, `staging` |
-| `scenario_id` | string | Yes |  |
+| `scenario_id` | string | No |  |
+| `criterion` | string | No | The Story acceptance criterion this record proves; exactly one of `scenario_id` and `criterion` is present |
 | `sha` | string (sha) | Yes | Full git commit SHA |
 | `result` | string | Yes | Values: `pass`, `fail` |
 

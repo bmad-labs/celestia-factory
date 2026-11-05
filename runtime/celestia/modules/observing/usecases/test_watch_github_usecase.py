@@ -767,6 +767,7 @@ def test_should_send_the_silver_review_answer_to_the_dm_when_the_runner_opened_t
 SILVER_PR = 52
 SILVER_STORY = "5-8"
 SILVER_SHA = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+SILVER_BASE = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
 
 
 def _seed_run(
@@ -797,6 +798,7 @@ def _seed_run(
                 "story_id": story_id,
                 "pr": pr,
                 "sha": sha,
+                "base_sha": SILVER_BASE,
                 "grade": grade,
                 "failed_checks": [],
                 "risk_flags": [],

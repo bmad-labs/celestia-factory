@@ -27,7 +27,9 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
 
 **Stack presets (D28).** The installer asks for the product's stack: `node`, `python`, `go` or `other`. The preset sets
-the stack settings: `app_start_command` and the `quality.toml` check commands. `other` leaves them `""` (not set). A
+the stack settings: `app_start_command`, `test_command` and the `quality.toml` check commands. `test_command` is the
+command the Quality Contract runs as its `tests` check, so a repo whose entry point is not the stack default names it
+here. `other` leaves them `""` (not set). A
 not-set stack setting never refuses the start; the PO Agent plans a setup Story that sets it by a PR to `main`. A
 required key that is `""` counts as empty, whatever its type, and refuses the start with `CF604`.
 
@@ -55,7 +57,8 @@ compaction at about 54. Starting values are judgment `[ASSUMPTION]`, to be tuned
 | `max_rss_mb` | integer | `6144` | `6144` | `6144` | `6144` | `6144` |
 
 Helper subagents: Haiku 5.5, effort `low`, `autoCompactWindow: 100000` in their agent definition (the Haiku price step
-at 100K, R44). The Review Lead's model differs from the Dev Agent's (T8).
+at 100K, R44). The Review Lead's model differs from the Dev Agent's (T8). Config load refuses the two Profiles when
+their `model` values are equal (`CF608`, and the message names both files and the key).
 
 ## `term-sets/<name>.toml` — Term Sets
 
@@ -71,7 +74,8 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Key | Type | Used for |
 | --- | --- | --- |
 | `checks.<name>.command` | string | Lint, types, coverage on changed lines, duplication, architecture rules (AD-18). From the stack preset; `""` = not set (D28) |
-| `checks.<name>.threshold` | number or string | Pass line; only the User loosens it |
+| `checks.<name>.rule` | string | How the command's answer is read: `zero` (exit 0), `min` or `max` (a number at or above/below `threshold`), or `no-new` (no number worse than the base). The measured value is the last number on stdout |
+| `checks.<name>.threshold` | number or string | Pass line for `min`, `max` and `no-new`; only the User loosens it |
 
 ## Fixed timings and limits (spine rules, in `shared/domain/constants/`)
 
@@ -83,6 +87,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Review Cycle cap | 5 | FR-11 |
 | Lab loop cap | 3, then one replan, then rescue | FR-8 `[ASSUMPTION]` in the PRD |
 | Health digest | every 15 min | FR-27, C32 |
+| Readiness settle window | 30 min (`READINESS_SETTLE_WINDOW`) | D2: a slow CI run or Holdout sweep must not be graded as a drop; after the window the grade uses what exists and names what was unsettled |
 | Parked Stories per Lab | 2 | AD-20 |
 | Lab port range | `4000 + 100·n` | AD-20 |
 | Sleep gap | 60 s | AD-12 |

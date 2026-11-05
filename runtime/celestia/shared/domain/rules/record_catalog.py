@@ -99,6 +99,12 @@ RECORDS: tuple[dict[str, object], ...] = (
         "path": "grades/readiness.jsonl",
     },
     {
+        "name": "threads",
+        "kinds": ("review.thread",),
+        "root": "story",
+        "path": "runs/{story_id}/threads.jsonl",
+    },
+    {
         "name": "requests",
         "kinds": ("request.submitted", "request.done", "request.refused",),
         "root": "factory",

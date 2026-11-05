@@ -19,7 +19,8 @@
 | `request_id` | string (requestId) | Yes | Idempotency key you choose, unique per call. Retry with the same key after a cut call |
 | `target` | string | Yes | Values: `story`, `staging` |
 | `story_id` | string (storyId) | No | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
-| `scenario_id` | string | Yes |  |
+| `scenario_id` | string | No |  |
+| `criterion` | string | No | The Story acceptance criterion this record proves; exactly one of `scenario_id` and `criterion` is present |
 | `sha` | string (sha) | Yes | Full git commit SHA |
 | `result` | string | Yes | Values: `pass`, `fail` |
 

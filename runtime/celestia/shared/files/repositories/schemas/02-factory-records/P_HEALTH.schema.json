@@ -30,7 +30,8 @@
               "staging-failing",
               "blocked-session",
               "hung-session",
-              "health-problem"
+              "health-problem",
+              "stuck-review"
             ]
           },
           "subject": {

@@ -55,7 +55,9 @@ deactivate DC
 alt gold
     DM -> DC : celestia request merge {pr 42, sha 3f9a1c2}
 else silver
-    DM -> DC : celestia run set parked; celestia escalation open {silver-review, pr, sha, code quoted}
+    DM -> DC : celestia run set parked
+    ER -> GH : open the silver-review Escalation {pr, sha, grade, flags}
+    ER -> GH : post the grade, each flag and its code on the PR
     U -> GH : reviews PR 42: "yes"
     note right of DM : the GitHub watch (D21) brings the reply; DM records it: celestia decision record {silver-pr, pr, sha}
     DM -> DC : celestia request merge {pr 42, sha 3f9a1c2}
@@ -67,6 +69,10 @@ end
 activate DC $CTL
 DC -> ER : execute merge
 activate ER $UC
+ER -> REPO : append run.state-changed grading→merging
+activate REPO $DB
+REPO --> ER : ok
+deactivate REPO
 ER -> RULES : Gold, or Silver + Decision Record at the graded SHA?\nstaging moved since the grade only by done lines or the wiki path?
 activate RULES $SVC
 RULES --> ER : yes
@@ -75,10 +81,6 @@ note right of ER
   Refuse: CF401 grade blocks, CF403 SHA not graded,
   CF402 stale-base (the Lab rebases; validate, review, grade again)
 end note
-ER -> REPO : append run.state-changed grading→merging
-activate REPO $DB
-REPO --> ER : ok
-deactivate REPO
 ER -> GIT : done commit (status lines only), push to story/1-2-…
 activate GIT $EXT
 GIT --> ER : head 8c1d2e3
@@ -100,7 +102,7 @@ group one append each
     REPO --> ER : ok
     deactivate REPO
 end
-ER -> AFTER : SummarizeStoryCost; GradeReadiness; SyncBoard (Plan PR);\nPublishWiki + EpicRestart (Retro PR)
+ER -> AFTER : SummarizeStoryCost; SyncBoard (Plan PR);\nPublishWiki + EpicRestart (Retro PR)
 activate AFTER $UC
 note right of AFTER : If lost: ReconcileRunsUseCase replays from the last record; each outside action carries its key and finds done work
 deactivate AFTER

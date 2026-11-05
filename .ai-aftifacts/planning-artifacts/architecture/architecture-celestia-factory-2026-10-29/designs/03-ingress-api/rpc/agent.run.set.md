@@ -37,6 +37,7 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 | `record_id` | string (uuid7) | Yes | UUIDv7, lower-case hex; sorts by time |
 | `from` | string or null | Yes | Values: `claimed`, `building`, `validating`, `reviewing`, `grading`, `parked`, `merging`, `merged` |
 | `to` | string | Yes | Story run state; moves only as the canon table says. Values: `claimed`, `building`, `validating`, `reviewing`, `grading`, `parked`, `merging`, `merged` |
+| `packet` | object or null | No | The review packet the runner built when `to` is `reviewing`: Blueprint refs, the Story, the diff, CI results and holdout results; never holdout text (AD-21). Absent on every other move |
 
 ## Errors
 
