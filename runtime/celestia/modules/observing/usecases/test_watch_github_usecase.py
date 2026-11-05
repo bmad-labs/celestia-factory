@@ -12,6 +12,7 @@ from celestia.modules.observing.usecases.fakes import (
     FakeConfig,
     FakeGitHub,
     FakeJournal,
+    FakeRecords,
     FakeSnapshots,
 )
 from celestia.modules.observing.usecases.watch_github_usecase import WatchGitHubUseCase
@@ -21,7 +22,7 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.rules.inbox import inbox_log
-from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview, UserIssue
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
@@ -1033,3 +1034,231 @@ def test_should_store_the_silver_cursor_when_a_review_is_reported(tmp_path):
 
     # Assert
     assert snapshots.document["silver_prs"] == [{"pr": SILVER_PR, "seen_until": "2026-11-02T09:00:00Z"}]
+
+
+def _watch_document(issues_since: str = "2026-11-02T08:00:00Z") -> dict:
+    return {
+        "issues_since": issues_since,
+        "main_sha": FakeGitHub().head,
+        "escalations": [],
+        "silver_prs": [],
+        "plan_prs": [],
+        "updated_at": "2026-11-02T08:00:00Z",
+    }
+
+
+def _issue(
+    number: int = 63,
+    created_at: datetime = ANSWER,
+    excerpt: str = "The login page is blank.",
+    factory: bool = False,
+    title: str = "Login is blank",
+):
+    return UserIssue(
+        number,
+        f"https://github.com/acme/shop/issues/{number}",
+        title,
+        created_at,
+        excerpt,
+        factory,
+    )
+
+
+def test_should_write_one_user_issue_item_and_move_the_cursor_when_the_user_files_an_issue(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots(_watch_document())
+    github = FakeGitHub(issues=(_issue(),))
+    woken = []
+    target = _target(records, github, snapshots=snapshots, woken=woken)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log(OPENER))
+    assert [item.request_id for item in items] == ["runner:user-issue:63"]
+    assert items[0].fields == {
+        "to": "delivery-manager",
+        "item": "user-issue",
+        "ref": "https://github.com/acme/shop/issues/63",
+        "summary": (
+            "The User filed issue #63: Login is blank. Read it, then ask the PO for a fix Story. — "
+            "The login page is blank."
+        ),
+    }
+    assert result.to_data() == {"recorded": 1, "kind": "user-issue", "ids": [items[0].id]}
+    assert snapshots.document["issues_since"] == "2026-11-02T08:30:00Z"
+    assert github.issue_reads == ["octocat"]
+    assert woken == [(WakeAgentCommand(OPENER, "user-issue"), 1)]
+
+
+def test_should_write_no_second_issue_item_when_the_loop_runs_twice(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots(_watch_document())
+    github = FakeGitHub(issues=(_issue(),))
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+    woken = []
+
+    # Act
+    _target(records, github, snapshots=snapshots, woken=woken).execute(WatchGitHubRequest())
+
+    # Assert
+    assert len(records.records(inbox_log(OPENER))) == 1
+    assert woken == []
+
+
+def test_should_read_each_new_issue_when_the_user_files_two(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots(_watch_document())
+    github = FakeGitHub(issues=(_issue(63, ANSWER), _issue(62, ANSWER)))
+    woken = []
+    target = _target(records, github, snapshots=snapshots, woken=woken)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert [item.request_id for item in records.records(inbox_log(OPENER))] == [
+        "runner:user-issue:63",
+        "runner:user-issue:62",
+    ]
+    assert woken == [(WakeAgentCommand(OPENER, "user-issue"), 2)]
+
+
+def test_should_write_nothing_when_the_factory_opened_the_issue(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots(_watch_document())
+    github = FakeGitHub(issues=(_issue(64, ANSWER, "Ready to try.", factory=True),))
+
+    # Act
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert records.records(inbox_log(OPENER)) == []
+    assert snapshots.document["issues_since"] == "2026-11-02T08:30:00Z"
+
+
+def test_should_keep_the_issue_cursor_when_the_list_fails_and_another_read_worked(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(records)
+    snapshots = FakeSnapshots(_watch_document())
+    github = FakeGitHub(
+        comments={ISSUE: (_comment(),)},
+        issue_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "gh issue list timed out"),
+    )
+
+    # Act
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert snapshots.document["issues_since"] == "2026-11-02T08:00:00Z"
+    assert len(records.records(inbox_log(OPENER))) == 1
+
+
+def test_should_raise_the_github_error_when_only_the_issue_list_failed(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    github = FakeGitHub(issue_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "gh issue list timed out"))
+    target = _target(records, github)
+
+    # Act
+    act = lambda: target.execute(WatchGitHubRequest())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_UNAVAILABLE
+
+
+def test_should_raise_and_keep_the_cursor_when_the_inbox_append_fails(tmp_path):
+    # Arrange
+    records = FakeRecords(error=OSError("the disk is full"))
+    snapshots = FakeSnapshots(_watch_document())
+    target = _target(records, FakeGitHub(issues=(_issue(),)), snapshots=snapshots)
+
+    # Act
+    act = lambda: target.execute(WatchGitHubRequest())
+
+    # Assert
+    with pytest.raises(OSError):
+        act()
+    assert snapshots.document["issues_since"] == "2026-11-02T08:00:00Z"
+
+
+def test_should_keep_the_issue_item_when_the_wake_fails(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots(_watch_document())
+    bus = CommandBus()
+
+    def wake(command):
+        raise RuntimeError("no tmux server")
+
+    bus.register(WakeAgentCommand, wake)
+    target = WatchGitHubUseCase(
+        FakeGitHub(issues=(_issue(),)),
+        records,
+        snapshots,
+        FakeConfig(),
+        bus,
+        lambda: NOW,
+    )
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert [item.request_id for item in records.records(inbox_log(OPENER))] == ["runner:user-issue:63"]
+
+
+def test_should_answer_the_item_kind_when_the_loop_wrote_one(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    target = _target(records, FakeGitHub(issues=(_issue(),)), snapshots=FakeSnapshots(_watch_document()))
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert result.to_data()["kind"] == "user-issue"
+
+
+def test_should_answer_user_reply_when_the_loop_wrote_nothing(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    target = _target(records, FakeGitHub(), snapshots=FakeSnapshots(_watch_document()))
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert result.to_data() == {"recorded": 0, "kind": "user-reply", "ids": []}
+
+
+def test_should_write_no_second_item_when_the_user_edited_the_issue(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots(_watch_document())
+    github = FakeGitHub(issues=(_issue(),))
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+    github.issues = (_issue(title="Login is blank on Safari"),)
+    target = _target(records, github, snapshots=snapshots)
+
+    # Act
+    act = lambda: target.execute(WatchGitHubRequest())
+
+    # Assert
+    act()
+    assert len(records.records(inbox_log(OPENER))) == 1
+    assert [item.fields["summary"] for item in records.records(inbox_log(OPENER))] == [
+        (
+            "The User filed issue #63: Login is blank. Read it, then ask the PO for a fix Story. — "
+            "The login page is blank."
+        )
+    ]
+    assert snapshots.document["issues_since"] == "2026-11-02T08:30:00Z"

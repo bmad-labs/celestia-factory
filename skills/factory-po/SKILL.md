@@ -346,6 +346,18 @@ names `previous`, the new `grade`, the `merge_pr` and `failed_checks`.
    missing one answers `CF401`. Ask the Delivery Manager for the merge after that verdict lands.
 5. The next Readiness Grade carries `fix_story_id` when the grade comes back up.
 
+An issue the User filed against a Release reaches you the same way, from the Delivery Manager, and it is
+the User's problem to describe, never a fix to drive (FR-14). Read the ask: the issue number, its title,
+its URL and the head of its body. Write one Story with `kind: fix` in the current work unit, at the front
+of that unit's Stories, and title it `fix: <issue title> (#<n>)`, with the issue title in the User's own
+words. Keep the suffix exactly `(#<n>)`: the Delivery Manager recovers the issue number from it to report
+the merge, so never reword or move it. Give it `depends_on: []` unless the fix needs another Story
+first, and `touches` globs that name the paths the problem is about. Open the Plan PR as below; its body
+names the issue number and what the Story changes, in one line, and writes no closing keyword such as
+`Closes #<n>`, because the issue stays open for the User to close. The PR stays inside the approved work
+unit, so the Review Lead's `approve` verdict merges it and no Decision Record is needed. The Story then
+runs through the normal Lab loop. Never close the User's issue: the User does.
+
 ### The Plan PR
 
 Work in your own worktree, on a `plan/<slug>` branch, and commit with your two trailers.

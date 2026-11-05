@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
-from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview, UserIssue
 from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -118,19 +118,22 @@ class FakeSnapshots:
 
 @dataclass
 class FakeGitHub:
-    """The watch's calls: an issue's or a PR's comments, a PR's reviews, the open PR list, the head of
-    `main`, and the error GitHub answered."""
+    """The watch's calls: an issue's or a PR's comments, a PR's reviews, the open PR list, the issues the
+    User filed, the head of `main`, and the error GitHub answered."""
 
     comments: dict[int, tuple[IssueComment, ...]] = field(default_factory=dict)
     reviews: dict[int, tuple[PullReview, ...]] = field(default_factory=dict)
     pulls: tuple[OpenPull, ...] = ()
+    issues: tuple[UserIssue, ...] = ()
     head: str = "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
     error: FactoryError | None = None
     list_error: FactoryError | None = None
+    issue_error: FactoryError | None = None
     head_error: FactoryError | None = None
     failing: frozenset[int] = frozenset()
     asked: list[int] = field(default_factory=list)
     reviewed: list[int] = field(default_factory=list)
+    issue_reads: list[str] = field(default_factory=list)
     listed: int = 0
     heads: int = 0
 
@@ -158,6 +161,12 @@ class FakeGitHub:
         if self.list_error is not None:
             raise self.list_error
         return self.pulls
+
+    def user_issues(self, login: str) -> tuple[UserIssue, ...]:
+        self.issue_reads.append(login)
+        if self.issue_error is not None:
+            raise self.issue_error
+        return self.issues
 
     def main_sha(self) -> str:
         self.heads += 1

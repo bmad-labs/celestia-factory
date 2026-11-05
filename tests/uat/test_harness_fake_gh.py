@@ -94,3 +94,62 @@ def test_should_record_the_label_and_the_assignee_when_a_release_issue_is_create
     assert (issue["labels"], issue["assignee"]) == (["factory:release"], "octocat")
     assert issue["body"] == "The login screen now works on staging.\n"
     assert completed.stdout.strip() == f"https://github.com/{REPO}/issues/60"
+
+
+def test_should_answer_only_the_user_issue_when_the_list_filters_by_author(tmp_path):
+    # Arrange
+    (tmp_path / "gh-state.json").write_text(
+        json.dumps(
+            {
+                "issues": [
+                    {
+                        "number": 63,
+                        "url": f"https://github.com/{REPO}/issues/63",
+                        "title": "Login is blank",
+                        "createdAt": "2026-11-02T08:30:00Z",
+                        "author": {"login": "octocat"},
+                        "body": "The login page is blank.",
+                    },
+                    {
+                        "number": 62,
+                        "url": f"https://github.com/{REPO}/issues/62",
+                        "title": "A release report",
+                        "createdAt": "2026-11-02T08:40:00Z",
+                        "author": {"login": "celestia-factory[bot]"},
+                        "body": "<!-- factory-agent=delivery-manager; key=k -->",
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "board.json").write_text("{}", encoding="utf-8")
+    environment = {
+        **os.environ,
+        "UAT_GH_STATE": str(tmp_path / "gh-state.json"),
+        "UAT_BOARD_STATE": str(tmp_path / "board.json"),
+        "UAT_GH_LOG": str(tmp_path / "gh.log"),
+    }
+    command = [
+        sys.executable,
+        str(FAKE),
+        "issue",
+        "list",
+        "--author",
+        "octocat",
+        "--state",
+        "all",
+        "--limit",
+        "50",
+        "--json",
+        "number,url,title,createdAt,body",
+    ]
+
+    # Act
+    completed = subprocess.run(command, capture_output=True, text=True, env=environment, check=True)
+
+    # Assert
+    [issue] = json.loads(completed.stdout)
+    assert (issue["number"], issue["title"]) == (63, "Login is blank")
+    assert issue["createdAt"] == "2026-11-02T08:30:00Z"
+    assert issue["author"] == {"login": "octocat"}

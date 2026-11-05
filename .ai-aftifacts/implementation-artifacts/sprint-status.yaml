@@ -112,7 +112,7 @@ development_status:
 
   epic-6: backlog
   6-1-release-report-when-a-feature-is-done: done
-  6-2-problems-the-user-files-become-stories: backlog
+  6-2-problems-the-user-files-become-stories: done
   6-3-retrospective-at-the-end-of-each-epic: backlog
   6-4-delivery-manager-and-review-lead-restart-fresh-each-epic: backlog
   6-5-next-plan-ready-before-the-current-epic-ends: backlog

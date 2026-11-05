@@ -224,10 +224,22 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         state["pulls"] = [pull for pull in state["pulls"] if int(pull["number"]) != int(rest[1])]
         return None
     if command == "issue" and rest[0] == "list":
+        # The watch reads the issues the User filed by `--author`; the factory's own lookup names no
+        # author and sees every issue. `title`, `createdAt` and `author` are the fields the user-issue
+        # read asks for; a seed that omits them still answers a readable entry.
+        author = flag(rest, "--author") if "--author" in rest else None
         return json.dumps(
             [
-                {"number": issue["number"], "url": issue["url"], "body": issue.get("body", "")}
+                {
+                    "number": issue["number"],
+                    "url": issue["url"],
+                    "title": issue.get("title", f"Issue {issue['number']}"),
+                    "createdAt": issue.get("createdAt", now()),
+                    "author": issue.get("author", {"login": "octocat"}),
+                    "body": issue.get("body", ""),
+                }
                 for issue in state["issues"]
+                if author is None or (issue.get("author") or {}).get("login") == author
             ]
         )
     if command == "issue" and rest[0] == "create":

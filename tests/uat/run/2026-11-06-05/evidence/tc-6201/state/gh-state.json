@@ -1,0 +1,37 @@
+{
+  "next_pr": 42,
+  "next_issue": 60,
+  "next_comment": 3001,
+  "main_sha": "d9b661ba2d439059bbcb58675673b9b7f2ee5ae6",
+  "prs": [],
+  "issues": [
+    {
+      "number": 63,
+      "url": "https://github.com/acme/uat37/issues/63",
+      "title": "The login page is blank",
+      "createdAt": "2026-11-05T21:53:41Z",
+      "author": {
+        "login": "octocat"
+      },
+      "body": "The login page is blank after a wrong password.\n\nOpen /login and try any password."
+    },
+    {
+      "number": 64,
+      "url": "https://github.com/acme/uat37/issues/64",
+      "title": "The login flow is ready to try",
+      "createdAt": "2026-11-05T21:53:41Z",
+      "author": {
+        "login": "octocat"
+      },
+      "body": "The login flow now works on staging.\n\n<!-- factory-agent=delivery-manager; key=release:6.1 -->"
+    }
+  ],
+  "comments": {},
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [],
+  "check_runs": [],
+  "checks": {},
+  "commit_pulls": {}
+}
