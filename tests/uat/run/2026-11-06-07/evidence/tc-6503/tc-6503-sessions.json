@@ -1,0 +1,61 @@
+{
+  "sessions": [
+    {
+      "agent_id": "po",
+      "role": "po",
+      "session_id": "c1eef621-a97b-50e7-8731-1e4ffae26328",
+      "display_name": "Nahida",
+      "pid": 3635,
+      "window_id": "@1",
+      "marker": "n-uat37",
+      "runtime_sha": "6fe8af2b802764e43d41099a0f79d88ba15d6a17",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0
+    },
+    {
+      "agent_id": "delivery-manager",
+      "role": "delivery-manager",
+      "session_id": "1b6fc6f5-db4d-5ef9-95df-a6ec0dcc5392",
+      "display_name": "Domain Keeper",
+      "pid": 3635,
+      "window_id": "@1",
+      "marker": "n-uat37",
+      "runtime_sha": "6fe8af2b802764e43d41099a0f79d88ba15d6a17",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0
+    },
+    {
+      "agent_id": "lab-1-dev",
+      "role": "dev",
+      "session_id": "7661da83-4fe8-486a-9c34-1d6170ee6ca4",
+      "display_name": "Domain 1 Dev Agent",
+      "pid": 4024,
+      "window_id": "@1",
+      "marker": "n-9e296c4459df4119",
+      "runtime_sha": "6fe8af2b802764e43d41099a0f79d88ba15d6a17",
+      "started_at": "2026-11-05T22:58:26Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "profile": {
+        "model": "copilot-sonnet-5.5",
+        "effort": "high",
+        "autocompact_window": 500000,
+        "active_compact_at": 0.8,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 3,
+        "max_rss_mb": 6144,
+        "max_age_hours": 72
+      },
+      "story_id": "6-2"
+    }
+  ],
+  "updated_at": "2026-11-05T22:58:29Z"
+}
