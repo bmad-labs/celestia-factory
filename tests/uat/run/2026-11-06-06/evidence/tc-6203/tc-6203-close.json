@@ -1,0 +1,2 @@
+argument command: invalid choice: 'issue' (choose from 'install-check', 'start', 'open', 'status', 'pause', 'resume', 'stop', 'hold', 'final-save', 'smoke-test', 'inbox')
+exit=2

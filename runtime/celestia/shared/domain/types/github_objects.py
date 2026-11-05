@@ -115,6 +115,23 @@ class Issue:
 
 
 @dataclass(frozen=True)
+class UserIssue:
+    """One issue the User filed, as the watch reads it (D21, FR-14).
+
+    The excerpt is the body's head: the DM's item names the problem, and the PO writes the fix Story
+    from it without a second GitHub read. `factory` is true when the full body carries the Factory
+    marker, so the watch keeps the issue for the cursor and the rule drops it from the items.
+    """
+
+    number: int
+    url: str
+    title: str
+    created_at: datetime
+    excerpt: str
+    factory: bool = False
+
+
+@dataclass(frozen=True)
 class IssueComment:
     """One comment on an issue: who wrote it, when, and where it is (D21).
 

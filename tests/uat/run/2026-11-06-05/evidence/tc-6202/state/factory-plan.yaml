@@ -1,0 +1,30 @@
+version: 1
+work_units:
+  - id: epic-6
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: The login Stories share one design.
+    approved_by: decision:epic-6:2026-11-05
+stories:
+  - id: 6-2
+    unit: epic-6
+    title: "fix: The login page is blank (#63)"
+    kind: fix
+    depends_on: []
+    touches:
+      - src/auth/**
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/intent/intent.md
+        anchor: FR-14
+        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - id: 6-3
+    unit: epic-6
+    title: Remember the last login name
+    kind: feature
+    depends_on: []
+    touches:
+      - src/auth/**
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/intent/intent.md
+        anchor: FR-14
+        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

@@ -1,0 +1,39 @@
+{
+  "next_pr": 42,
+  "next_issue": 60,
+  "next_comment": 3002,
+  "main_sha": "95550e6b345608eecaa1a41b50bc4d54416a7ffc",
+  "prs": [],
+  "issues": [
+    {
+      "number": 63,
+      "url": "https://github.com/acme/uat37/issues/63",
+      "title": "The login page is blank",
+      "createdAt": "2026-11-06T08:00:00Z",
+      "author": {
+        "login": "octocat"
+      },
+      "body": "The login page is blank after a wrong password."
+    }
+  ],
+  "comments": {
+    "63": [
+      {
+        "id": 3001,
+        "url": "https://github.com/acme/uat37/pull/63#issuecomment-3001",
+        "body": "**[Domain Keeper \u00b7 Delivery Manager]**\n\nThe blank login page is fixed on staging. A wrong password now shows an error and the page stays. To check it, open /login on staging and try any wrong password.\n\n<!-- factory-agent=delivery-manager; key=comment:issue-63:c12bf3af2e44 -->",
+        "author": {
+          "login": "celestia-factory[bot]"
+        },
+        "createdAt": "2026-11-05T22:05:53Z"
+      }
+    ]
+  },
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [],
+  "check_runs": [],
+  "checks": {},
+  "commit_pulls": {}
+}
