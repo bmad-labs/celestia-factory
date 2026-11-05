@@ -20,15 +20,14 @@ holding the gate counts and the UAT table.
 
 ## Next Story
 
-Epic 6 Story 6.1, "Release report when a Feature is done". Epic 5 is closed after its
-retrospective; the Epic 5 retrospective actions are registered in `epic-5-retro-2026-11-06.md` when
-the retrospective runs.
+Epic 6 Story 6.2, "Problems the User files become Stories". 6.1 is merged; the Epic 5
+retrospective is at `epic-5-retro-2026-11-06.md` with six actions, three carried from Epic 4.
 
 ## Gates
 
 `uv run --no-project --with ruff==0.17.3 ruff format --check`, the same with `ruff check`,
 `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest`,
-`node --test "installer/**/test_*.mjs"`. Current baseline: 4054 passed, 36 installer tests.
+`node --test "installer/**/test_*.mjs"`. Current baseline: 4934 passed, 36 installer tests.
 
 ## UAT
 

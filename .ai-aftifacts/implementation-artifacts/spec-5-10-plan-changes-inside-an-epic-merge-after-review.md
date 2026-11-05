@@ -2,9 +2,9 @@
 title: '5.10 Plan changes inside an Epic merge after review'
 type: 'feature'
 created: '2026-11-06'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 2
 baseline_commit: 'd4bdd32'
 context:
   - '{project-root}/.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/ARCHITECTURE-SPINE.md'

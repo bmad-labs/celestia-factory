@@ -1,0 +1,49 @@
+== PRECONDITION ==
+no_scratch_home_exit=0
+== GIVEN ==
+== THEN deployed ==
+deployed_exit_count=1
+== WHEN ==
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"issue": 60, "url": "https://github.com/acme/uat37/issues/60"}}
+signature True
+signature_once True
+opening_heading False
+opening_sentence True
+opening_sha True
+headings ## What was built|## How to try it on staging|## What to check
+run_states none
+lab_names False
+record_ids False
+celestia_calls False
+skill_shape True
+skill_forbids True
+skill_sha True
+skill_sm9 True
+== VERIFY ==
+v_issue_status=ok
+v_signature=1
+v_signature_once=1
+v_opening_heading_false=1
+v_opening_sentence_true=1
+v_opening_sha_true=1
+v_headings=1
+v_run_states_none=1
+v_lab_names_false=1
+v_record_ids_false=1
+v_celestia_calls_false=1
+v_skill_shape=1
+v_skill_forbids=1
+v_skill_sha=1
+v_skill_sm9=1
+short=56c274e
+== EXTRA OBSERVATION (gh state, not a case check) ==
+issue_count= 1
+issue 60 | The login screen is ready to try
+  labels= ['factory:release']
+  assignees= octocat
+  body_lines= 19
+== CLEANUP ==
+tmux_stopped=0
+home_removed=0
+cleanup_exit=0
+scratch_home_gone_exit=0

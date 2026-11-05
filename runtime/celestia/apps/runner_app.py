@@ -52,6 +52,7 @@ from celestia.modules.delivery.commands.handlers.grade_readiness_handler import 
 from celestia.modules.delivery.commands.handlers.park_story_handler import ParkStoryHandler
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.delivery_controller import DeliveryController
+from celestia.modules.delivery.usecases.announce_release_usecase import AnnounceReleaseUseCase
 from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
@@ -445,6 +446,15 @@ def build_runner(
         app_token=app_token,
         bus=bus,
     )
+    # The plan and the tip come from the readiness worktree, because `delivery.readiness` fetches and
+    # resets that tree earlier on the same loop tick, and a Story's `done` status lives in its spec there.
+    announce_release = AnnounceReleaseUseCase(
+        records,
+        YamlPlanRepository(home.gate / READINESS_WORKTREE, PyYamlParser(), JsonschemaValidator()),
+        outside.git,
+        home.gate / READINESS_WORKTREE,
+        bus,
+    )
     handlers = _command_handlers(
         home,
         repo,
@@ -643,6 +653,7 @@ def build_runner(
         ),
         refresh_worktrees,
         grade_readiness,
+        announce_release,
     )
     for timer, named in delivery_module.timer_entries(delivery).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
