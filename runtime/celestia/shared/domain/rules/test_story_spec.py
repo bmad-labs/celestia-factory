@@ -14,6 +14,7 @@ from celestia.shared.domain.rules.story_spec import (
     spec_problem,
     spec_slug,
     spec_status,
+    story_of_spec,
 )
 
 ROOT = Path("/repo")
@@ -237,3 +238,26 @@ def test_should_answer_no_spec_when_the_commit_holds_none(found):
 
     # Assert
     assert answer == ()
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        (f"{PROJECT_SPECS}/spec-5-10-plan-changes.md", "5-10"),
+        (f"{QUICK_SPECS}/{QUICK_UNIT}/stories/3-export.md", "add-login.3"),
+        (f"{PROJECT_SPECS}/epic-5-context.md", None),
+        (f"{PROJECT_SPECS}/spec-5-10.md", None),
+        (f"{QUICK_SPECS}/{QUICK_UNIT}/stories/draft-3.md", None),
+        (f"{QUICK_SPECS}/{QUICK_UNIT}/3-export.md", None),
+        ("src/auth/login.py", None),
+    ],
+)
+def test_should_answer_the_story_id_when_the_path_is_a_spec(path, expected):
+    # Arrange
+    given = path
+
+    # Act
+    answer = story_of_spec(given)
+
+    # Assert
+    assert answer == expected

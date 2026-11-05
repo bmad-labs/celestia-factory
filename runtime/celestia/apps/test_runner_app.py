@@ -1637,7 +1637,7 @@ def test_should_post_one_comment_review_and_write_the_verdict_when_a_review_lead
             datetime.now(UTC),
         ),
     )
-    github = FakeGitHub(checks=(CheckRun("factory-quality", "completed", "success"),))
+    github = FakeGitHub(checks=(CheckRun("factory-quality", "completed", "success"),), head_sha=SHA)
     target = build_runner(home, REPO, tmp_path / "no-config", _outside(github=github))
     params = {
         "request_id": "review-lead:verdict:42:3f9a1c2b7d4e",

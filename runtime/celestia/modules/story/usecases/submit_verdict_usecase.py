@@ -8,6 +8,7 @@ from celestia.modules.story.models.presenters.verdict_presenter import VerdictPr
 from celestia.modules.story.models.requests.submit_verdict_request import SubmitVerdictRequest
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi, ReviewLineRefused
+from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.enums.role import Role
@@ -20,6 +21,7 @@ from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.review_packet import review_refusal
 from celestia.shared.domain.rules.review_verdict import (
     SEND_BACK,
+    SHORT_SHA,
     VERDICT_ITEM,
     Finding,
     citation_refusal,
@@ -97,16 +99,20 @@ class SubmitVerdictUseCase:
             return self._answer_file(path, document, request, numbered)
         self._check_contents(request)
         # The local SHA compare comes before any `gh` read: `CF304` is refused even when GitHub is down.
-        before = self._validated(request)
+        # A `plan/*` PR has no run and no grade, so its verdict is the whole evidence and nothing is asked
+        # of CI (`CF304` is the Story PR's gate only).
+        before = self._validated(request) if request.story_id is not None else None
+        self._check_head(request)
         posted = self._github.find_review(request.pr, request.sha, _review_body(request))
         if posted is not None:
             # A cut between the review and the file, or inside the comment loop, is repaired here: the
             # file is written from the review, then the comments it left missing are posted.
-            logger.warning("%s: the review of %s is already posted; no second one", request.story_id, path)
+            logger.warning("%s: the review of %s is already posted; no second one", _owner(request), path)
             self._record(path, request, posted, numbered)
             return VerdictPresenter(path, posted.url)
-        # CI and the holdouts are read only for a call that will post.
-        self._check_checks(request, before)
+        # CI and the holdouts are read only for a Story PR that will post.
+        if before is not None:
+            self._check_checks(request, before)
         review = self._post(request, numbered)
         self._record(path, request, review, numbered)
         return VerdictPresenter(path, review.url)
@@ -197,6 +203,27 @@ class SubmitVerdictUseCase:
         refusal = review_refusal(checks, holdouts, request.sha, before.validated_sha)
         if refusal is not None:
             raise FactoryError(ErrorCode.REVIEW_NOT_READY, refusal)
+
+    def _check_head(self, request: SubmitVerdictRequest) -> None:
+        """The PR this verdict names: a `plan/*` PR when it has no Story, and its head SHA.
+
+        A verdict with no `story_id` skips the run and CI checks, so it may only name a `plan/*` PR: a
+        Story PR that sent none would otherwise skip `CF304` and the holdouts. `CF414` then proves the
+        SHA is the head, because the verdict is the approval and a stale SHA approves nothing.
+        """
+        state = self._github.read_pr(request.pr)
+        if request.story_id is None and not state.head_branch.startswith(PLAN_BRANCH_PREFIX):
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"story_id: PR {request.pr} comes from {state.head_branch}; only a `plan/<slug>` PR may "
+                "carry a verdict with no Story id",
+            )
+        if state.head_sha != request.sha:
+            raise FactoryError(
+                ErrorCode.VERDICT_SHA_NOT_HEAD,
+                f"PR {request.pr} is at {state.head_sha[:SHORT_SHA]}, not at the reviewed "
+                f"{request.sha[:SHORT_SHA]}; review the head, or ask the Delivery Manager to re-grade",
+            )
 
     def _post(self, request: SubmitVerdictRequest, numbered: list[tuple[int, Finding]]) -> Review:
         """One `COMMENT` review; the PR comments follow it in `_finish`.
@@ -330,22 +357,28 @@ class SubmitVerdictUseCase:
         numbered: list[tuple[int, Finding]],
     ) -> None:
         """The verdict file, written once, after the review exists; the record's envelope is its header."""
-        fields = {
-            "story_id": request.story_id,
+        fields: dict[str, object] = {
             "pr": request.pr,
             "sha": request.sha,
             "verdict": request.verdict,
             "review_url": review.url,
             "findings": [finding.recorded(number) for number, finding in numbered],
         }
+        if request.story_id is not None:
+            fields = {"story_id": request.story_id, **fields}
         record = Record.create(request.agent_id, REVIEW_VERDICT, request.request_id, fields, self._now())
         self._snapshots.replace(path, record.to_dict())
+
+
+def _owner(request: SubmitVerdictRequest) -> str:
+    """The key's `story-or-pr` part: a Plan PR has no Story id, so its own number stands in (AD-16)."""
+    return request.story_id if request.story_id is not None else str(request.pr)
 
 
 def _item_key(request: SubmitVerdictRequest) -> str:
     """The one item key of this call; the call's request id keeps a re-issue distinct from a retry."""
     return verdict_item_request_id(
-        request.story_id, request.pr, request.sha, request.verdict, request.request_id
+        _owner(request), request.pr, request.sha, request.verdict, request.request_id
     )
 
 
@@ -383,13 +416,13 @@ def _anchored(
 
 def _comment_body(request: SubmitVerdictRequest, display: str, number: int, finding: Finding) -> str:
     """One Agent PR comment: the canon marker keyed by this Story, PR, SHA and finding."""
-    key = comment_key(request.story_id, request.pr, request.sha, number)
+    key = comment_key(_owner(request), request.pr, request.sha, number)
     return comment_body(comment_text(number, finding), display, request.role, request.agent_id, key)
 
 
 def _marker(request: SubmitVerdictRequest, number: int) -> str:
     """The canon marker of this finding's PR comment, which a retry looks for."""
-    return agent_marker(request.agent_id, comment_key(request.story_id, request.pr, request.sha, number))
+    return agent_marker(request.agent_id, comment_key(_owner(request), request.pr, request.sha, number))
 
 
 def _inline_comments(numbered: list[tuple[int, Finding]]) -> tuple[ReviewComment, ...]:

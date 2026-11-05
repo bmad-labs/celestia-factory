@@ -1,0 +1,2 @@
+2026-11-05 19:19:10,966 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-05 19:19:12,019 INFO celestia.modules.delivery.usecases.execute_request_usecase: request 01a1ad26-9f21-70c0-a9a8-c1880767ea1c refused with CF401

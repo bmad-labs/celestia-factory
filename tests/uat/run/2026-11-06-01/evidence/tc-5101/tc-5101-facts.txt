@@ -1,0 +1,4 @@
+merges 1 checks 1
+argv ['merge', '51', '--squash', '--match-head-commit', 'aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa', '--repo', 'acme/uat37']
+check factory/graded aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa merge:51:aa24ace170bd9fbbbfd4c461cb1c05dce3d559fa epic-5 reviewed
+decisions False

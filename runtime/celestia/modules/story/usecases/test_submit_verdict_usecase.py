@@ -14,7 +14,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.review_packet import GATE_CHECK
 from celestia.shared.domain.types.caller import Caller
-from celestia.shared.domain.types.github_objects import CheckRun, Comment, Review
+from celestia.shared.domain.types.github_objects import CheckRun, Comment, PullRequestState, Review
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
@@ -87,6 +87,8 @@ class FakeReviewGitHub:
     """
 
     checks: tuple = GREEN
+    head_sha: str = SHA
+    head_branch: str = "story/4-2-login"
     existing_review: Review | None = None
     lookup_refusal: FactoryError | None = None
     comment_bodies: tuple = ()
@@ -106,6 +108,18 @@ class FakeReviewGitHub:
     def check_runs(self, sha):
         self.check_reads.append(sha)
         return self.checks
+
+    def read_pr(self, number):
+        return PullRequestState(
+            number,
+            f"https://github.com/acme/shop/pull/{number}",
+            self.head_sha,
+            self.head_branch,
+            "staging",
+            "OPEN",
+            None,
+            "Add login",
+        )
 
     def find_review(self, number, sha, body):
         self.lookups.append(("review", number, sha, body))
@@ -1263,3 +1277,84 @@ def test_should_refuse_cf104_when_the_stored_verdict_contradicts_the_summary(tmp
     assert _file_path(stored) in raised.value.message
     assert _items(world) == []
     assert _wakes(world) == []
+
+
+def test_should_write_a_verdict_with_no_story_id_when_a_plan_pr_is_approved(tmp_path):
+    # Arrange
+    world = _world(tmp_path, github=FakeReviewGitHub(head_branch="plan/epic-5"))
+    request = _request(story_id=None, verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    result = world.target.execute(request)
+
+    # Assert
+    document = world.snapshots.read(_file_path(request))
+    assert result.to_data()["verdict_path"] == _file_path(request)
+    assert document["verdict"] == "approve"
+    assert "story_id" not in document
+    assert (document["pr"], document["sha"]) == (PR, SHA)
+
+
+def test_should_skip_the_run_ci_and_the_holdouts_when_a_plan_pr_verdict_is_posted(tmp_path):
+    # Arrange
+    world = _world(tmp_path, github=FakeReviewGitHub(head_branch="plan/epic-5"))
+    request = _request(story_id=None, verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    assert world.github.creates == 1
+    assert world.github.check_reads == []
+    assert world.records.records(f"runs/{STORY}/state.jsonl") == []
+
+
+def test_should_refuse_cf414_and_post_nothing_when_the_reviewed_sha_is_not_the_head(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path, github=FakeReviewGitHub(GREEN, head_sha=OTHER_SHA))
+    request = _request()
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.VERDICT_SHA_NOT_HEAD
+    assert OTHER_SHA[:12] in raised.value.message
+    assert world.snapshots.read(_file_path(request)) is None
+    assert _nothing_posted(world)
+
+
+def test_should_key_the_plan_verdict_item_and_comment_by_the_pr_when_there_is_no_story(tmp_path):
+    # Arrange
+    world = _world(tmp_path, github=FakeReviewGitHub(head_branch="plan/epic-5"))
+    finding = dict(WHOLE_PR)
+    request = _request(
+        story_id=None, verdict="send-back", summary="Send back: 1 finding.", findings=[finding]
+    )
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    [item] = _items(world)
+    assert item.fields["ref"] == _file_path(request)
+    assert world.github.comments[0][0] == PR
+
+
+def test_should_refuse_cf101_when_a_verdict_with_no_story_names_a_story_pr(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    request = _request(story_id=None, verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "plan/<slug>" in raised.value.message
+    assert _nothing_posted(world)
+    assert world.snapshots.read(_file_path(request)) is None

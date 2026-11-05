@@ -1,0 +1,19 @@
+version: 1
+work_units:
+  - id: epic-5
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Several Stories share one design.
+    approved_by: 0199a6f0-0510-7000-8000-000000000001
+stories:
+  - id: 5-1
+    unit: epic-5
+    title: The first Story, revised
+    kind: feature
+    depends_on: []
+    touches:
+      - src/**
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/intent/intent.md
+        anchor: FR-1
+        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

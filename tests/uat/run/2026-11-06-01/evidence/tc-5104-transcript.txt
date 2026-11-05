@@ -1,0 +1,45 @@
+===== PRECONDITION: no scratch home =====
+no_scratch=0
+===== GIVEN =====
+seeded a0ba1115c0f8f3708bc2fa02de70a725606bc0a9
+===== THEN (given) =====
+[1] last run state (expect parked)
+parked
+[2] restart socket_exit count (expect 1)
+1
+===== WHEN =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1ad1e-eda2-7105-8578-fab6598c8bff", "state": "accepted", "outcome": "PR 51 squash-merged to staging with spec-billing reviewed by the Review Lead"}}
+merges 1
+check factory/graded a0ba1115c0f8f3708bc2fa02de70a725606bc0a9 merge:51:a0ba1115c0f8f3708bc2fa02de70a725606bc0a9 spec-billing reviewed
+head a0ba1115c0f8f3708bc2fa02de70a725606bc0a9
+===== THEN (when) =====
+[3] status/outcome (expect: ok PR 51 squash-merged to staging with spec-billing reviewed by the Review Lead)
+ok PR 51 squash-merged to staging with spec-billing reviewed by the Review Lead
+[4] merge head == request SHA (expect 0)
+0
+[5] factory/graded names unit reviewed (expect 0)
+0
+[6] merged staging holds spec file (expect 0)
+0
+===== EXTRA OBSERVATION =====
+[x] requests.jsonl tail
+{"id":"01a1ad1e-eda2-7105-8578-fab6598c8bff","time":"2026-11-05T19:10:47.714Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:merge:51:a0ba1115c0f8","action":"merge","pr":51,"sha":"a0ba1115c0f8f3708bc2fa02de70a725606bc0a9","work_unit":"spec-billing"}
+{"id":"01a1ad1e-f23c-75af-bc7f-e7775609840c","time":"2026-11-05T19:10:47.714Z","agent":"runner","kind":"request.done","request_id":"runner:request-done:01a1ad1e-eda2-7105-8578-fab6598c8bff","request_ref":"01a1ad1e-eda2-7105-8578-fab6598c8bff","action":"merge","outcome":"PR 51 squash-merged to staging with spec-billing reviewed by the Review Lead","outside_key":"merge:51:a0ba1115c0f8f3708bc2fa02de70a725606bc0a9"}
+[x] staging log
+a0ba111 plan: refine the export spec
+31b92cb plan: billing approved
+38dc79e the installed Factory
+[x] dm inbox
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"items": [{"id": "01a1ad1e-f23e-77d4-a97e-a29d60c64285", "time": "2026-11-05T19:10:47.714Z", "item": "request-outcome", "ref": "01a1ad1e-f23c-75af-bc7f-e7775609840c", "summary": "PR 51 squash-merged to staging with spec-billing reviewed by the Review Lead"}]}}
+[x] archive records
+gh-calls.jsonl
+origin-refs.txt
+requests.jsonl
+runner.log
+staging-plan.yaml
+tc-5104-facts.txt
+tc-5104-harness.txt
+tc-5104-merge.json
+tc-5104-restart.txt
+tc-5104-session.txt
+tc-5104-sha.txt

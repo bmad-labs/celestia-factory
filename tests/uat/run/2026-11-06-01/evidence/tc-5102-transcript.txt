@@ -1,0 +1,56 @@
+===== PRECONDITION: no scratch home =====
+no_scratch=0
+===== GIVEN =====
+seeded 8c9d46636c81f0591cf64c175053d56f757b66e0
+===== THEN (given) =====
+[1] approved_by count on plan/epic-6 (expect 1)
+1
+[2] restart socket_exit count (expect 1)
+1
+===== WHEN 1 (no Decision Record) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1ad1c-88d1-7455-9c39-14ca6de37b8d", "state": "accepted", "code": "CF401"}}
+===== THEN (when 1) =====
+[3] refused code and message (expect: CF401 True)
+CF000 False
+[4] merge count (expect 0)
+0
+===== WHEN 2 (Decision Record recorded) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1ad1c-9270-7723-bfcd-9157c74477c4", "state": "accepted", "outcome": "PR 51 squash-merged to staging with epic-6 approved by 0199a6f0-0510-7000-8000-000000000030"}}
+===== THEN (when 2) =====
+[5] restart2 socket_exit count (expect 1)
+1
+[6] merge status/outcome-prefix (expect: ok True)
+ok True
+[7] merged staging approved_by count (expect 2)
+2
+[8] merged staging names Decision Record (expect 0)
+0
+[9] commits past request SHA on plan/epic-6 (expect 1)
+1
+===== EXTRA OBSERVATION =====
+[x] decisions.jsonl
+{"id": "0199a6f0-0510-7000-8000-000000000030", "time": "2026-11-06T09:12:00Z", "agent": "po", "kind": "decision.recorded", "request_id": "po:decision:5102", "subject": "new-epic", "question": "Approve the Epic 6 plan?", "user_words": "Yes, add Epic 6.", "where": "https://github.com/acme/uat37/pull/51", "pr": 51, "sha": "8c9d46636c81f0591cf64c175053d56f757b66e0", "work_unit": "epic-6", "copy_url": "https://github.com/acme/uat37/pull/51#issuecomment-5102"}
+[x] requests.jsonl tail
+{"id":"01a1ad1c-88d1-7455-9c39-14ca6de37b8d","time":"2026-11-05T19:08:10.833Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:merge:51:8c9d46636c81","action":"merge","pr":51,"sha":"8c9d46636c81f0591cf64c175053d56f757b66e0","work_unit":"epic-6"}
+{"id":"01a1ad1c-8948-71ee-b267-60d030047622","time":"2026-11-05T19:08:10.833Z","agent":"runner","kind":"request.refused","request_id":"runner:request-refused:01a1ad1c-88d1-7455-9c39-14ca6de37b8d","request_ref":"01a1ad1c-88d1-7455-9c39-14ca6de37b8d","action":"merge","code":"CF401","message":"no Decision Record approves PR 51 at 8c9d466 for epic-6 because it adds work unit epic-6, which needs a Decision Record; the PO records the User's answer with subject `split` or `new-epic`, this PR, this SHA and the unit"}
+{"id":"01a1ad1c-9270-7723-bfcd-9157c74477c4","time":"2026-11-05T19:08:13.296Z","agent":"delivery-manager","kind":"request.submitted","request_id":"delivery-manager:request:merge:51:8c9d46636c81:2","action":"merge","pr":51,"sha":"8c9d46636c81f0591cf64c175053d56f757b66e0","work_unit":"epic-6"}
+{"id":"01a1ad1c-97b5-72c1-9fce-1e0de86b3685","time":"2026-11-05T19:08:13.296Z","agent":"runner","kind":"request.done","request_id":"runner:request-done:01a1ad1c-9270-7723-bfcd-9157c74477c4","request_ref":"01a1ad1c-9270-7723-bfcd-9157c74477c4","action":"merge","outcome":"PR 51 squash-merged to staging with epic-6 approved by 0199a6f0-0510-7000-8000-000000000030","outside_key":"merge:51:8c9d46636c81f0591cf64c175053d56f757b66e0"}
+[x] staging log
+1173b5b plan: epic-6 approved by 0199a6f0-0510-7000-8000-000000000030
+8c9d466 plan: add epic-6
+bfc1261 plan: epic-5 approved
+4aaec1e the installed Factory
+[x] archive records
+decisions.jsonl
+gh-calls.jsonl
+origin-refs.txt
+requests.jsonl
+runner.log
+staging-plan.yaml
+tc-5102-harness.txt
+tc-5102-merge.json
+tc-5102-refused.json
+tc-5102-restart.txt
+tc-5102-restart2.txt
+tc-5102-session.txt
+tc-5102-sha.txt

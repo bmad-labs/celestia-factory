@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-05-2026 23:30
+last_updated: 11-06-2026 01:10
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -107,7 +107,7 @@ development_status:
   5-7-gold-prs-merge-to-staging-with-no-user-action: done
   5-8-silver-prs-wait-for-the-user-s-review: done
   5-9-readiness-grade-after-every-merge: done
-  5-10-plan-changes-inside-an-epic-merge-after-review: backlog
+  5-10-plan-changes-inside-an-epic-merge-after-review: done
   epic-5-retrospective: optional
 
   epic-6: backlog

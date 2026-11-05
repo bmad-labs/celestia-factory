@@ -21,7 +21,7 @@ class SubmitVerdictRequest:
     agent_id: str
     role: Role
     request_id: str
-    story_id: str
+    story_id: str | None
     pr: int
     sha: str
     verdict: str
@@ -35,13 +35,23 @@ class SubmitVerdictRequest:
             agent_id=call.agent_id,
             role=call.role,
             request_id=_named(params, "request_id"),
-            story_id=_named(params, "story_id"),
+            story_id=_optional(params, "story_id"),
             pr=_count(params.get("pr")),
             sha=_commit(params.get("sha")),
             verdict=_verdict(params.get("verdict")),
             summary=_named(params, "summary"),
             findings=_findings(params.get("findings")),
         )
+
+
+def _optional(params: dict[str, Any], name: str) -> str | None:
+    """A field only one PR kind names: a `plan/*` PR has no Story id and is keyed by `pr` and `sha`."""
+    value = params.get(name)
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value:
+        raise FactoryError(ErrorCode.INPUT_INVALID, f"{name}: {name} is empty; leave it out or name one")
+    return value
 
 
 def _named(params: dict[str, Any], name: str) -> str:
