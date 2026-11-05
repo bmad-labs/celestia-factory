@@ -50,11 +50,16 @@ class OpenPull:
 
 @dataclass(frozen=True)
 class CheckRun:
-    """One CI check of a SHA: its name, whether it finished, and how it went."""
+    """One CI check of a SHA: its id, its name, whether it finished, and how it went.
+
+    GitHub lists no guaranteed order, and a superseded attempt stays listed beside its retry, so the id
+    is the fact that decides which attempt is the newest.
+    """
 
     name: str
     status: str
     conclusion: str | None
+    id: int | None = None
 
 
 @dataclass(frozen=True)

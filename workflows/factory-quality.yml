@@ -1,35 +1,56 @@
-# AD-18, NFR-5: the Quality Contract runs on every PR SHA. This file is Protected, and it reaches a
-# product's `main` only through the Setup PR the User merges (AD-23 Setup row).
+# AD-18, NFR-5: the Quality Contract runs on every PR SHA and on every push to `staging`. This file is
+# Protected, and it reaches a product's `main` only through the Setup PR the User merges (AD-23 Setup row).
 name: factory-quality
 
 on:
   pull_request:
     branches: [main, staging]
+  push:
+    branches: [staging]
 
 permissions:
   contents: read
   checks: write
 
-# One run per PR head, so a re-run replaces the check runs of the same SHA instead of doubling them.
+# One run per PR head or pushed tip, so a re-run replaces the check runs of the same SHA instead of
+# doubling them.
 concurrency:
-  group: factory-quality-${{ github.event.pull_request.head.sha }}
+  group: factory-quality-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the PR head
+      - name: Check out the graded SHA
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: Find the merge base
         run: |
-          base="${{ github.event.pull_request.base.ref }}"
-          head="${{ github.event.pull_request.head.sha }}"
-          echo "MERGE_BASE=$(git merge-base "origin/$base" "$head")" >> "$GITHUB_ENV"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            before="${{ github.event.before }}"
+            if [ "$before" != "0000000000000000000000000000000000000000" ] \
+              && git cat-file -e "$before^{commit}" 2>/dev/null \
+              && git merge-base --is-ancestor "$before" HEAD; then
+              echo "MERGE_BASE=$before" >> "$GITHUB_ENV"
+            elif ! merge_base="$(git merge-base origin/main HEAD)"; then
+              echo "::error::factory-quality: no merge base between origin/main and HEAD"
+              exit 1
+            else
+              echo "MERGE_BASE=$merge_base" >> "$GITHUB_ENV"
+            fi
+          else
+            base="${{ github.event.pull_request.base.ref }}"
+            head="${{ github.event.pull_request.head.sha || github.sha }}"
+            if ! merge_base="$(git merge-base "origin/$base" "$head")"; then
+              echo "::error::factory-quality: no merge base between origin/$base and $head"
+              exit 1
+            fi
+            echo "MERGE_BASE=$merge_base" >> "$GITHUB_ENV"
+          fi
 
       - name: Check out the merge base
         run: git worktree add "$RUNNER_TEMP/base" "$MERGE_BASE"
@@ -76,10 +97,10 @@ jobs:
           uv run --no-project .factory-runtime/celestia/apps/quality_app.py \
             --worktree "$GITHUB_WORKSPACE" \
             --base-worktree "$RUNNER_TEMP/base" \
-            --sha "${{ github.event.pull_request.head.sha }}" \
+            --sha "${{ github.event.pull_request.head.sha || github.sha }}" \
             --out "$RUNNER_TEMP/quality"
 
-      - name: Post each check run on the PR head
+      - name: Post each check run on the graded SHA
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

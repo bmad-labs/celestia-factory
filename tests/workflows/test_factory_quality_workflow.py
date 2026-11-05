@@ -17,7 +17,7 @@ from celestia.shared.domain.rules.quality_contract import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO_ROOT / "workflows" / "factory-quality.yml"
-HEAD_SHA = "${{ github.event.pull_request.head.sha }}"
+HEAD_SHA = "${{ github.event.pull_request.head.sha || github.sha }}"
 
 
 def _workflow() -> dict:
@@ -37,7 +37,7 @@ def _runs() -> list[str]:
     return [step["run"] for step in _steps() if "run" in step]
 
 
-def test_should_run_on_a_pull_request_to_main_and_staging_only_when_the_workflow_ships():
+def test_should_run_on_a_pull_request_to_main_and_staging_and_on_a_push_to_staging_when_it_ships():
     # Arrange
     workflow = _workflow()
 
@@ -45,7 +45,81 @@ def test_should_run_on_a_pull_request_to_main_and_staging_only_when_the_workflow
     triggers = _triggers(workflow)
 
     # Assert
-    assert triggers == {"pull_request": {"branches": ["main", "staging"]}}
+    assert triggers == {
+        "pull_request": {"branches": ["main", "staging"]},
+        "push": {"branches": ["staging"]},
+    }
+
+
+def test_should_use_the_pushed_sha_when_a_push_to_staging_starts_the_run():
+    # Arrange
+    steps = _steps()
+
+    # Act
+    checkout = next(step for step in steps if step.get("uses") == "actions/checkout@v4")
+
+    # Assert
+    assert checkout["with"]["ref"] == HEAD_SHA
+    assert "github.event.pull_request.head.sha" in HEAD_SHA
+    assert "github.sha" in HEAD_SHA
+
+
+def test_should_compare_with_the_previous_tip_when_a_push_to_staging_starts_the_run():
+    # Arrange
+    runs = _runs()
+
+    # Act
+    merge_base = next(run for run in runs if "git merge-base" in run)
+
+    # Assert
+    assert 'github.event_name }}" = "push"' in merge_base
+    assert '"MERGE_BASE=$before"' in merge_base
+    assert "github.event.pull_request.base.ref" in merge_base
+
+
+def test_should_read_the_push_guard_in_order_before_the_fallback():
+    # Arrange
+    runs = _runs()
+
+    # Act
+    merge_base = next(run for run in runs if "git merge-base" in run)
+
+    # Assert
+    order = (
+        merge_base.index('github.event_name }}" = "push"'),
+        merge_base.index('git merge-base --is-ancestor "$before" HEAD'),
+        merge_base.index("git merge-base origin/main HEAD"),
+        merge_base.index("::error::factory-quality"),
+    )
+    assert order == tuple(sorted(order))
+
+
+def test_should_fall_back_to_main_when_a_push_has_no_previous_tip():
+    # Arrange
+    runs = _runs()
+
+    # Act
+    merge_base = next(run for run in runs if "git merge-base" in run)
+
+    # Assert
+    assert '"0000000000000000000000000000000000000000"' in merge_base
+    assert 'git cat-file -e "$before^{commit}"' in merge_base
+    assert 'git merge-base --is-ancestor "$before" HEAD' in merge_base
+    assert "git merge-base origin/main HEAD" in merge_base
+    assert "::error::factory-quality: no merge base" in merge_base
+    assert "exit 1" in merge_base
+
+
+def test_should_refuse_a_pull_request_with_no_merge_base():
+    # Arrange
+    runs = _runs()
+
+    # Act
+    merge_base = next(run for run in runs if "git merge-base" in run)
+
+    # Assert
+    assert 'if ! merge_base="$(git merge-base "origin/$base" "$head")"; then' in merge_base
+    assert "::error::factory-quality: no merge base between origin/$base and $head" in merge_base
 
 
 def test_should_ask_only_for_checks_write_and_contents_read_when_the_workflow_runs():

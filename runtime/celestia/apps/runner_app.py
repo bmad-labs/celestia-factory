@@ -188,7 +188,11 @@ from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.process_tree_api import ProcessTreeApi
 from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
-from celestia.shared.domain.constants.branches import APPROVE_WORKTREE, MERGE_WORKTREE
+from celestia.shared.domain.constants.branches import (
+    APPROVE_WORKTREE,
+    MERGE_WORKTREE,
+    READINESS_WORKTREE,
+)
 from celestia.shared.domain.constants.timings import (
     APP_TOKEN_RENEWAL_INTERVAL,
     RUNNER_LOOP_INTERVAL,
@@ -432,6 +436,15 @@ def build_runner(
     # their commands for a plan limit (AD-13).
     pause = PauseFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health)
     resume = ResumeFactoryUseCase(outside.power, snapshots, sessions.registry, records, bus, health)
+    grade_readiness = GradeReadinessUseCase(
+        records,
+        FileBlueprintRepository(),
+        outside.git,
+        home.gate / READINESS_WORKTREE,
+        github=github,
+        app_token=app_token,
+        bus=bus,
+    )
     handlers = _command_handlers(
         home,
         repo,
@@ -448,6 +461,7 @@ def build_runner(
         resume,
         runtime,
         bus,
+        grade_readiness,
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -628,6 +642,7 @@ def build_runner(
             home,
         ),
         refresh_worktrees,
+        grade_readiness,
     )
     for timer, named in delivery_module.timer_entries(delivery).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -717,6 +732,7 @@ def _command_handlers(
     resume: ResumeFactoryUseCase,
     runtime: FileRuntimeRepository,
     bus: CommandBus,
+    grade_readiness: GradeReadinessUseCase,
 ) -> list[
     SyncStagingHandler
     | DispatchStoryHandler
@@ -758,9 +774,7 @@ def _command_handlers(
                 home,
             )
         ),
-        GradeReadinessHandler: GradeReadinessHandler(
-            GradeReadinessUseCase(records, FileBlueprintRepository(), outside.git, home.gate / MERGE_WORKTREE)
-        ),
+        GradeReadinessHandler: GradeReadinessHandler(grade_readiness),
         ParkStoryHandler: ParkStoryHandler(ParkStoryUseCase(snapshots, sessions.registry, bus)),
         SyncBoardHandler: SyncBoardHandler(
             outside.git,

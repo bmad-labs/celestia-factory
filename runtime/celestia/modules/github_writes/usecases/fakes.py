@@ -10,6 +10,7 @@ from celestia.shared.domain.types.github_objects import (
     NewPullRequest,
     NewReview,
     PullRequest,
+    PullRequestState,
     Review,
 )
 from celestia.utils.factory_error import FactoryError
@@ -29,6 +30,8 @@ class FakeGitHub:
     existing_issue: Issue | None = None
     existing_review: Review | None = None
     checks: tuple = ()
+    pull: int | None = 42
+    merged_at: str | None = "2026-11-02T08:45:00Z"
     comment_bodies: tuple = ()
     label_error: FactoryError | None = None
     created_labels: list[str] = field(default_factory=list)
@@ -74,6 +77,22 @@ class FakeGitHub:
     def check_runs(self, sha: str) -> tuple:
         """The CI checks the review gate reads; a test seeds them, and none means no check ran."""
         return self.checks
+
+    def pull_for_commit(self, sha: str) -> int | None:
+        """The merge PR the readiness loop reads; a test seeds one, and None means a sync push."""
+        return self.pull
+
+    def read_pr(self, number: int) -> PullRequestState:
+        return PullRequestState(
+            number,
+            f"https://github.com/acme/shop/pull/{number}",
+            "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+            "story/5-9",
+            "staging",
+            "closed",
+            self.merged_at,
+            "5-9: readiness",
+        )
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
         self.lookups.append(("review", number, sha, body))

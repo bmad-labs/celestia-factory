@@ -2,8 +2,11 @@ import pytest
 
 from celestia.shared.domain.rules.readiness_grade import (
     CHECKS,
+    TIER_RANK,
     ReadinessGrade,
+    dropped,
     readiness_grade,
+    tier_rank,
 )
 
 ALL_PASS = dict.fromkeys(CHECKS, True)
@@ -56,3 +59,46 @@ def test_should_name_the_highest_tier_and_every_failed_check_when_the_answers_ar
 
     # Assert
     assert result == expected
+
+
+def test_should_rank_bronze_below_silver_below_gold_when_the_tiers_are_compared():
+    # Arrange
+    target = (TIER_RANK, tier_rank)
+
+    # Act
+    ranks = (target[0]["bronze"], target[0]["silver"], target[0]["gold"])
+
+    # Assert
+    assert ranks == (0, 1, 2)
+    assert [target[1](grade) for grade in ("bronze", "silver", "gold")] == [0, 1, 2]
+    assert target[1]("platinum") == 0
+
+
+@pytest.mark.parametrize(
+    ("previous", "grade", "expected"),
+    [
+        ("gold", "silver", True),
+        ("gold", "bronze", True),
+        ("silver", "bronze", True),
+        ("silver", "silver", False),
+        ("silver", "gold", False),
+        (None, "bronze", False),
+    ],
+    ids=[
+        "gold-to-silver",
+        "gold-to-bronze",
+        "silver-to-bronze",
+        "same-tier",
+        "a-rise-is-not-a-drop",
+        "no-earlier-grade",
+    ],
+)
+def test_should_answer_whether_the_grade_dropped_when_the_last_grade_is_known(previous, grade, expected):
+    # Arrange
+    target = dropped
+
+    # Act
+    result = target(previous, grade)
+
+    # Assert
+    assert result is expected

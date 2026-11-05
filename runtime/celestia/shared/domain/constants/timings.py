@@ -15,6 +15,11 @@ HEALTH_DIGEST_INTERVAL = timedelta(minutes=15)
 # would let a stuck Lab burn three periods. The design package gives no value; the measurement is the
 # digest period itself (`HEALTH_DIGEST_INTERVAL`).
 HEALTH_STALL_WINDOW = timedelta(minutes=30)
+# After a merge to `staging`, CI runs and the App Validator sweeps the Holdout Scenarios. The readiness
+# grade waits for both, from the PR's `merged_at`, so an early read never reports a false drop. The value
+# is the health digest's window: a Quality Contract run and a Holdout sweep each fit inside one digest
+# period, and two periods cover a queue behind another run without hiding a silent CI for a whole hour.
+READINESS_SETTLE_WINDOW = timedelta(minutes=30)
 PARKED_STORIES_PER_LAB = 2
 # Lab n serves its app on ports from LAB_PORT_BASE + LAB_PORT_STEP * n.
 LAB_PORT_BASE = 4000

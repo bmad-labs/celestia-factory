@@ -1,0 +1,16 @@
+CHECK deployed=1
+CHECK socket=1
+CHECK silver_drop=1
+CHECK records_3=0
+CHECK start_gold=0
+CHECK drop_silver=1
+CHECK rise_gold=1
+CHECK previous_silver=1
+CHECK merge_pr_63=1
+CHECK fix_story=0
+CHECK failed_none=1
+DIAG n5 follows
+{"status": "refused", "code": "CF207", "message": "This process is not inside a session the Factory runner started"}
+/Users/admin/uat-5919/verify-03.sh: line 21: /tmp/cfuat-37/home/gate/state/.factory/agents/delivery-manager/inbox.jsonl: No such file or directory
+DIAG inbox_count=MISSING
+DIAG gh_calls=       8

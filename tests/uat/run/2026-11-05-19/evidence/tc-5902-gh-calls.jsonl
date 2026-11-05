@@ -1,0 +1,8 @@
+{"argv": ["api", "repos/acme/uat37/commits/142b8dc64d183a057da477aca15f073c51c74ba0/check-runs", "--paginate"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793889881.6968331}
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793889881.934659}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793889881.954249}
+{"argv": ["api", "repos/acme/uat37/commits/7c225b974acbc8504f121d5f8bbffb46aa9c24db/pulls"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793889882.2949288}
+{"argv": ["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid", "--repo", "acme/uat37"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793889945.6430762}
+{"argv": ["api", "repos/acme/uat37/commits/main"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793889945.661804}
+{"argv": ["api", "repos/acme/uat37/commits/b3e5f705252ba2d0b8d669160eddee594ac8ef66/pulls"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793889945.759827}
+{"argv": ["api", "repos/acme/uat37/commits/b3e5f705252ba2d0b8d669160eddee594ac8ef66/check-runs", "--paginate"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793889945.7793012}
