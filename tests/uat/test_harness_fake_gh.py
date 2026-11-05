@@ -52,3 +52,45 @@ def test_should_answer_the_seeded_pr_when_the_state_names_the_commit(tmp_path):
 
     # Assert
     assert answer == seeded
+
+
+def test_should_record_the_label_and_the_assignee_when_a_release_issue_is_created(tmp_path):
+    # Arrange
+    (tmp_path / "gh-state.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "board.json").write_text("{}", encoding="utf-8")
+    environment = {
+        **os.environ,
+        "UAT_GH_STATE": str(tmp_path / "gh-state.json"),
+        "UAT_BOARD_STATE": str(tmp_path / "board.json"),
+        "UAT_GH_LOG": str(tmp_path / "gh.log"),
+    }
+    command = [
+        sys.executable,
+        str(FAKE),
+        "issue",
+        "create",
+        "--title",
+        "The login screen is ready to try",
+        "--body-file",
+        "-",
+        "--label",
+        "factory:release",
+        "--assignee",
+        "octocat",
+    ]
+
+    # Act
+    completed = subprocess.run(
+        command,
+        input="The login screen now works on staging.\n",
+        capture_output=True,
+        text=True,
+        env=environment,
+        check=True,
+    )
+
+    # Assert
+    [issue] = json.loads((tmp_path / "gh-state.json").read_text(encoding="utf-8"))["issues"]
+    assert (issue["labels"], issue["assignee"]) == (["factory:release"], "octocat")
+    assert issue["body"] == "The login screen now works on staging.\n"
+    assert completed.stdout.strip() == f"https://github.com/{REPO}/issues/60"

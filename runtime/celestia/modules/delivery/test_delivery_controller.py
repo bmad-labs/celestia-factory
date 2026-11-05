@@ -70,6 +70,16 @@ class StubReadiness:
         self.loops += 1
 
 
+class StubRelease:
+    """The Release report as the controller sees it: one loop call."""
+
+    def __init__(self) -> None:
+        self.loops = 0
+
+    def execute_loop(self) -> None:
+        self.loops += 1
+
+
 class StubRequest:
     """The use case as the controller sees it: one call in, the presenter it was built with out."""
 
@@ -82,13 +92,14 @@ class StubRequest:
         return self.presenter
 
 
-def _target(request=None, reconcile=None, build_result=None, worktrees=None, readiness=None):
+def _target(request=None, reconcile=None, build_result=None, worktrees=None, readiness=None, release=None):
     return DeliveryController(
         request or StubRequest(),
         reconcile or StubReconcile(),
         build_result or StubBuildResult(),
         worktrees or StubWorktrees(),
         readiness or StubReadiness(),
+        release or StubRelease(),
     )
 
 
@@ -236,3 +247,15 @@ def test_should_run_the_readiness_grade_when_its_loop_entry_fires():
 
     # Assert
     assert readiness.loops == 1
+
+
+def test_should_run_the_release_report_when_its_loop_entry_fires():
+    # Arrange
+    release = StubRelease()
+    target = _target(release=release)
+
+    # Act
+    target.release()
+
+    # Assert
+    assert release.loops == 1

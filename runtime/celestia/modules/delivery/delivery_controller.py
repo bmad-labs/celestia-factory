@@ -1,6 +1,7 @@
 from typing import Any
 
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
+from celestia.modules.delivery.usecases.announce_release_usecase import AnnounceReleaseUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import BOARD_STATUS, ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
@@ -22,12 +23,14 @@ class DeliveryController:
         read_build_result: ReadBuildResultUseCase,
         refresh_worktrees: RefreshWorktreesUseCase,
         grade_readiness: GradeReadinessUseCase,
+        announce_release: AnnounceReleaseUseCase,
     ) -> None:
         self._execute_request = execute_request
         self._reconcile_runs = reconcile_runs
         self._read_build_result = read_build_result
         self._refresh_worktrees = refresh_worktrees
         self._grade_readiness = grade_readiness
+        self._announce_release = announce_release
 
     def agent_request(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._execute_request.execute(ExecuteRequestRequest.from_params(params, caller))
@@ -62,3 +65,7 @@ class DeliveryController:
     def readiness(self) -> None:
         """Grade the fetched `origin/staging` tip after a merge (FR-32)."""
         self._grade_readiness.execute_loop()
+
+    def release(self) -> None:
+        """Announce every work unit whose Stories are all done on the fetched `staging` (FR-13)."""
+        self._announce_release.execute_loop()

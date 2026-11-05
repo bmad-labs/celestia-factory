@@ -315,6 +315,46 @@ field with `celestia records tail --record readiness --n 1`; the drop record and
 the merge that lowered the grade and the fix that restored it. Report both to the User in the next
 Release report, not as a question.
 
+## Release report
+
+A `notice` inbox item whose summary says every Story of a work unit is done means that unit is ready to
+try on `staging`. The runner found it; you write the report.
+
+1. Read the unit at the item's `ref`, its summary (which names the tip's short SHA), its Story specs,
+   and `app_start_command` in `.factory-runtime/config/factory.toml`. The specs say what the unit does;
+   the command says how the User runs it.
+2. Open one issue with `celestia issue open`:
+
+```sh
+celestia issue open <<'JSON'
+{"request_id": "delivery-manager:release:<unit>:<sha7>", "title": "<what the Feature does, in plain words>", "body": "...", "labels": ["factory:release"], "assign_user": true}
+JSON
+```
+
+3. Write the body in this shape. The first line is one plain sentence that says what now works on
+   `staging` at the short SHA from the item's summary. Then the three sections, in this order:
+
+```markdown
+The login screen and its sign-up flow now work on staging at `abc1234`.
+
+## What was built
+## How to try it on staging
+## What to check
+```
+
+`## How to try it on staging` gives the `app_start_command`, the branch, and the shortest path to the
+new Feature. `## What to check` lists the behaviour the User should see, one line each.
+
+Use the User's words, not the Factory's. Never write a run state, a Lab name, a record id, a Story id
+in a record, or a `celestia` command. Quote code only when the User needs it to try the Feature.
+
+Open one issue per unit and tip, and only when the item names it. A second item for the same unit means
+the unit gained a Story: open a new issue with the new short SHA and keep the first one. If you cannot
+say what the unit does, ask the PO Agent; do not open a placeholder.
+
+A Release report is planned User work (SM-9). It is not an interruption (SM-1), and it is never an
+Escalation: the User tests when they choose, and the Factory carries on with the next unit.
+
 ## Park a waiting Story
 
 An Escalation on a Story in `claimed`, `building`, `validating`, `reviewing` or `grading` stops that Story,

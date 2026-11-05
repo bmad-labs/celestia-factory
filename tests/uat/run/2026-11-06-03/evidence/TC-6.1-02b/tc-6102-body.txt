@@ -1,0 +1,12 @@
+opening_heading False
+opening_sentence False
+opening_sha False
+headings ## What was built|## How to try it on staging|## What to check
+run_states none
+lab_names False
+record_ids False
+celestia_calls False
+skill_shape True
+skill_forbids True
+skill_sha True
+skill_sm9 True
