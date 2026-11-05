@@ -94,6 +94,7 @@ are not repeated on the host, and a new case is not accepted from a host run.
 | 3.7 (the Architect answers a routed design question) | NO: it needs a real Claude Code turn in a Factory-launched session, at the User's provider cost | YES: the Architect's tab, the `help-reply` text and `celestia session-log` | BLOCKED, the User runs it |
 | 3.7 harness (`tests/uat/harness/story-3-7/`) | YES: `start-harness.sh fresh` lays out the scratch home, the bare `origin` with `staging` and `main`, the gate clone, the stand-in `gh` and `claude`, starts the runner and warms it until the deploy and the cursor exist | YES: `socket_exit=0`, `deployed_exit=0`, `cursor_exit=0` and `main=<sha>`, then the runner log, `github-watch.json`, the PO inbox and bell, and `origin`'s `staging` | PASS 2026-11-03 (VM, run `tests/uat/run/2026-11-03-06/`); host dry run of TC-3.7-02 passed all three parts |
 | 1.13 (battery warning, sleep recovery) | NO: the VM cannot sleep (`sudo pmset sleepnow` answers `Unable to sleep system: error 0xe00002e2`, with `caffeinate` stopped first) and `tart suspend` cold-boots the guest; it has no battery (`pmset -g batt` reads `AC Power`, `hw.model` is `VirtualMac2,1`) | YES | BLOCKED 2026-11-03, the User runs them on a Mac that can suspend and run on battery |
+| 5.9 (the loop's settle gate, the Gold and Silver grades after a merge, the DM drop notice, the `fix_story_id` rise, the one-record repeat) | YES: the runner's real `loop` timer entry `delivery.readiness`, the real `celestia` CLI and a scratch `git` origin on the VM; a commit pushed to `staging` stands in for a merge | YES: `grades/readiness.jsonl` read through `celestia records tail`, the DM's `agents/delivery-manager/inbox.jsonl`, and the stand-in `gh` call log | NOT RUN |
 
 ### Desktop observation
 
@@ -426,6 +427,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-5.8-03 | One User review on a parked Silver PR becomes one `user-review` item for the DM, and a second loop writes none | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-16/`), 9/9 checks | `TC-5.8-03-a-user-review-becomes-one-item.md` |
 | TC-5.8-04 | A `silver-pr` Decision Record at the graded SHA merges from `parked` through Story 5.7's path; without it `CF401` lands nothing | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-15/`), 11/11 checks | `TC-5.8-04-the-approval-merges-and-without-it-nothing-merges.md` |
 | TC-5.8-05 | A change request writes one fix list, claims from `parked` with no Review Cycle spent, and answers the point in one PR-level comment | High | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-14/`), 9/9 checks | `TC-5.8-05-a-change-request-returns-to-the-lab.md` |
+| TC-5.9-01 | A new `staging` tip with a running check and no Holdout result writes nothing; when both inputs are complete at that SHA it writes one `grade.readiness` `gold` with `previous` and `merge_pr` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-18/`), 11/11 checks | `TC-5.9-01-a-settled-grade-writes-gold.md` |
+| TC-5.9-02 | A green check with one failed Holdout result writes `silver` with `previous: gold` and puts exactly one `notice` in the DM's `inbox.jsonl` | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-19/`), 11/11 checks | `TC-5.9-02-a-failed-holdout-drops-to-silver.md` |
+| TC-5.9-03 | A fix merge that brings the grade back writes `gold` with `previous: silver` and `fix_story_id`, and both the drop and the rise read back | Critical | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-21/`), 12/12 checks | `TC-5.9-03-the-fix-merge-names-the-fix-story.md` |
+| TC-5.9-04 | A second loop at the same tip appends no second record and reads the tip's PR once in total | High | PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-19/`), 7/7 checks | `TC-5.9-04-a-second-loop-writes-nothing.md` |
 
 ## 6. Test Data
 
@@ -740,3 +745,16 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   Story branch its spec with `status: 'in-review'`, so the `done` commit has a status line to move, and
   seeds PR 52 in the stand-in's `prs` for the `CF401` half. The stand-in `pr merge` points `staging` at the
   merged head rather than making a squash commit, so the case proves the merge by the recorded argv.
+- The 5.9 cases reuse the same harness and need no model turn and no `cua-vm`. Each pushes a commit
+  straight to the stand-in `origin`'s `staging` (a merge tip, without a second merge path) holding a
+  Gold-ready tree: the four required Blueprint folders, `holdouts/HS-0n.md`, `.github/workflows/ci.yml`,
+  `.github/pull_request_template.md`, `.gitignore` and `.factory-runtime/config/factory.toml` with an
+  `app_start_command`, because the eight checks read the graded tree. Each seeds `gh-state.json`'s
+  `commit_pulls[<tip>]` (the read the design does not list yet), the `pr` object with a fresh `mergedAt`
+  so the settle window stays open, and the SHA's `checks` entry with `app: {"slug": "celestia-factory"}`.
+  Each also seeds one `grade.readiness` `start` record: a real Factory writes it at `celestia start`, the
+  harness does not run that command, and the schema requires `previous` on a `merge` record. TC-5.9-03
+  also seeds the `silver` merge drop the rise answers, because `_fix_eligible` names a fix Story only
+  when a recorded drop exists and the new grade reaches the tier that drop fell from. Every seeded
+  record file gets a line in `registry/write-journal.txt`, as run `2026-11-05-11` requires. The grade
+  arrives on the runner's 60 s `loop` tick, so a case polls up to 125 s.

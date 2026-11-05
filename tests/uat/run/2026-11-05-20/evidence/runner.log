@@ -1,0 +1,256 @@
+2026-11-05 15:09:12,999 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-05 15:09:18,167 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:09:23,241 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:09:28,321 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:09:28,350 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:09:28,350 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:09:33,393 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:09:33,417 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:09:33,417 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:09:38,459 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:09:38,483 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:09:38,483 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:09:43,528 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:09:43,551 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:09:43,551 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:09:48,582 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:09:48,604 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:09:48,604 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:09:53,648 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:09:53,672 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:09:53,672 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:09:58,720 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:09:58,748 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:09:58,748 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:03,773 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:03,794 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:03,794 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:08,838 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:08,874 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:08,874 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:13,474 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: delivery-manager: drop 2222222 is not in bf4d7a3 history; its notice is not retried
+2026-11-05 15:10:13,522 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+celestia.utils.factory_error.FactoryError: grade.readiness fix_story_id: '5-9-fix' does not match '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$'
+2026-11-05 15:10:13,907 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:13,933 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:13,934 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:18,970 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:18,995 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:18,995 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:24,035 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:24,060 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:24,060 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:29,098 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:29,123 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:29,123 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:34,151 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:34,172 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:34,172 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:39,202 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:39,224 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:39,224 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:44,274 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:44,297 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:44,298 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:49,338 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:49,360 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:49,360 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:54,399 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:54,421 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:54,421 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:10:59,447 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:10:59,470 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:10:59,470 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:04,509 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:04,532 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:04,532 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:09,570 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:09,596 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:09,596 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:13,736 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: delivery-manager: drop 2222222 is not in bf4d7a3 history; its notice is not retried
+2026-11-05 15:11:13,776 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+celestia.utils.factory_error.FactoryError: grade.readiness fix_story_id: '5-9-fix' does not match '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$'
+2026-11-05 15:11:14,628 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:14,654 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:14,655 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:19,682 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:19,703 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:19,703 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:24,764 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:24,791 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:24,791 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:29,843 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:29,871 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:29,871 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:34,921 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:34,945 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:34,945 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:39,973 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:39,997 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:39,997 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:45,036 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:45,068 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:45,068 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:50,098 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:50,119 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:50,119 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:11:55,171 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:11:55,195 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:11:55,195 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:12:00,238 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:00,262 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:12:00,262 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:12:05,323 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:05,347 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:12:05,347 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:12:10,374 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:10,396 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:12:10,396 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:12:14,000 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: delivery-manager: drop 2222222 is not in bf4d7a3 history; its notice is not retried
+2026-11-05 15:12:14,037 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+celestia.utils.factory_error.FactoryError: grade.readiness fix_story_id: '5-9-fix' does not match '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$'
+2026-11-05 15:12:15,425 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:15,445 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:12:15,445 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:12:20,483 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:20,509 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:12:20,510 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:12:25,539 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:25,561 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:12:25,561 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:12:30,590 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:30,610 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-05 15:12:30,611 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-05 15:12:35,634 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:40,688 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:45,742 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:50,796 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:12:55,851 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:00,904 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:05,967 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:11,012 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:14,265 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: delivery-manager: drop 2222222 is not in bf4d7a3 history; its notice is not retried
+2026-11-05 15:13:14,305 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+celestia.utils.factory_error.FactoryError: grade.readiness fix_story_id: '5-9-fix' does not match '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$'
+2026-11-05 15:13:16,066 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:21,122 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:26,170 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:31,221 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:36,267 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:41,342 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:46,407 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:51,501 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:13:56,618 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:01,706 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:06,769 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:11,832 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:14,532 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: delivery-manager: drop 2222222 is not in bf4d7a3 history; its notice is not retried
+2026-11-05 15:14:14,571 ERROR celestia.shared.transports.timers.timers: timer entry delivery.readiness failed
+Traceback (most recent call last):
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/delivery_controller.py", line 64, in readiness
+    self._grade_readiness.execute_loop()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 138, in execute_loop
+    return self._execute_loop()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 210, in _execute_loop
+    return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/modules/delivery/usecases/grade_readiness_usecase.py", line 406, in _write
+    appended = self._records.append(READINESS_LOG, record)
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 65, in append
+    self._validate(record)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/private/tmp/cfuat-37/runtime/celestia/shared/files/repositories/jsonl_record_repository.py", line 133, in _validate
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind} {where}: {violation.reason}")
+celestia.utils.factory_error.FactoryError: grade.readiness fix_story_id: '5-9-fix' does not match '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$'
+2026-11-05 15:14:16,896 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:21,953 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:26,998 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:32,051 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:37,103 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:42,148 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-05 15:14:47,202 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)

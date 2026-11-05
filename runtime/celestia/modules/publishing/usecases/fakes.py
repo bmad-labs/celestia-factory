@@ -33,7 +33,16 @@ class FakeGit:
     """git over an in-memory worktree. `failures[name]` lists errors the next calls of `name` raise."""
 
     def __init__(
-        self, repositories=(), refs=None, changes=(), trees=None, branches=None, changed=(), files=None
+        self,
+        repositories=(),
+        refs=None,
+        changes=(),
+        trees=None,
+        branches=None,
+        changed=(),
+        files=None,
+        reset_moves_head=False,
+        remotes=None,
     ):
         self.repositories = set(repositories)
         self.refs = dict(refs or {})
@@ -46,6 +55,9 @@ class FakeGit:
         self.failures = {}
         self.calls = []
         self.commits = []
+        self.reset_moves_head = reset_moves_head
+        self.remotes = dict(remotes or {})
+        self.merge_bases: dict[tuple[str, str], str | None] = {}
 
     def _call(self, name, *arguments):
         self.calls.append((name, *arguments))
@@ -69,6 +81,12 @@ class FakeGit:
 
     def ref_sha(self, path, ref):
         return self.refs.get(ref)
+
+    def remote_url(self, path):
+        return self.remotes.get(path)
+
+    def merge_base(self, path, base, head):
+        return self.merge_bases.get((base, head), "base")
 
     def current_branch(self, worktree):
         return self.branches.get(worktree)
@@ -113,6 +131,8 @@ class FakeGit:
 
     def reset_hard(self, worktree, ref):
         self._call("reset_hard", worktree, ref)
+        if self.reset_moves_head and ref in self.refs:
+            self.refs["HEAD"] = self.refs[ref]
 
     def merge(self, worktree, ref, author):
         self._call("merge", worktree, ref, author)

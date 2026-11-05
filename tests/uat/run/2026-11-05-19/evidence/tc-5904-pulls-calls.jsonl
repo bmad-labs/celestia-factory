@@ -1,0 +1,2 @@
+{"argv": ["api", "repos/acme/uat37/commits/cc074d1e9f9874ab8480f9d576025c6ce5eeab9e/pulls"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793890279.933093}
+{"argv": ["api", "repos/acme/uat37/commits/4dff16acd7cb3b188de3aae84a61f32c3829d2ad/pulls"], "stdin": "", "token": "uat-token-1", "config_dir": "/tmp/cfuat-37/home/gh", "time": 1793890343.700717}

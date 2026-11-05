@@ -1,0 +1,17 @@
+TC-5.9-02 — live console transcript of the case's `verify:` commands (one bash process, guest VM).
+CHECK v1 deployed_exit=0 expected 1            observed 1            PASS
+CHECK v2 grade silver expected 1               observed 0            FAIL
+CHECK v3 previous gold expected 1              observed 0            FAIL
+CHECK v4 merge_pr 62 expected 1                observed 0            FAIL
+CHECK v5 failed holdouts-on-staging expected 1 observed 0            FAIL
+CHECK v6 notice 1 expected 1                   observed 0            FAIL
+CHECK v7 to delivery-manager expected 1        observed 0            FAIL
+CHECK v8 drop sentence expected 1              observed 0            FAIL
+CHECK v9 fix-Story sentence expected 1         observed 0            FAIL
+CHECK v10 notice ref = grade id expected 1     observed IndexError: list index out of range FAIL
+
+notes: tc-5902-readiness.json holds {"records": []}; tc-5902-items.txt raised
+FileNotFoundError: /tmp/cfuat-37/home/gate/state/.factory/agents/delivery-manager/inbox.jsonl
+runner.log 13:47:01Z:
+rejected a change the runner did not write: .factory/grades/readiness.jsonl
+rejected a change the runner did not write: .factory/grades/staging-holdouts.jsonl

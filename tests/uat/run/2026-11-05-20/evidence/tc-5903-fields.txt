@@ -1,0 +1,7 @@
+records 2
+trigger start grade gold
+trigger merge grade silver
+previous gold
+merge_pr 62
+fix_story_id None
+failed holdouts-on-staging

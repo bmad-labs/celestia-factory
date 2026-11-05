@@ -1,0 +1,11 @@
+PREAMBLE ok pid=2020 run_dir=/Users/admin/uat-5919/case-02
+seeded b3e5f705252ba2d0b8d669160eddee594ac8ef66
+grade silver
+previous gold
+merge_pr 62
+failed holdouts-on-staging
+sha b3e5f705252ba2d0b8d669160eddee594ac8ef66
+notice 1
+to delivery-manager
+ref 01a1ac2c-48b6-7135-86cb-ddf83f3437c1
+summary Readiness dropped from gold to silver after PR 62 merged at b3e5f70. Ask the PO for a fix Story at the front of the build order.

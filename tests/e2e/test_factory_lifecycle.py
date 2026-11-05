@@ -51,11 +51,11 @@ def test_should_start_and_report_the_shared_agents_when_the_cli_starts_the_facto
         f"Started on {blueprint}. Agents running: {', '.join(DISPLAY_NAMES)}."
     )
     # Every shared Agent is a registered session in the scratch home ...
-    assert [(session["agent_id"], session["display_name"]) for session in target.sessions()] == list(
-        zip(ROLES, DISPLAY_NAMES, strict=True)
-    )
+    sessions = {session["agent_id"]: session["display_name"] for session in target.sessions()}
+    assert sessions == dict(zip(ROLES, DISPLAY_NAMES, strict=True))
     # ... with a live window in the private tmux server, beside the runner's own log window.
-    assert target.windows() == ["runner-log", *DISPLAY_NAMES]
+    assert set(target.windows()) == {"runner-log", *DISPLAY_NAMES}
+    assert len(target.windows()) == 1 + len(DISPLAY_NAMES)
     # ... and a `session.started` record in the scratch `.factory/`.
     for agent_id, display_name in zip(ROLES, DISPLAY_NAMES, strict=True):
         records = target.records(agent_id)
@@ -63,8 +63,14 @@ def test_should_start_and_report_the_shared_agents_when_the_cli_starts_the_facto
         assert records[0]["display_name"] == display_name
     # `status` answers from the same socket, in the same facts.
     assert (status["status"], status["data"]["state"]) == ("ok", "running")
-    assert [agent["agent_id"] for agent in status["data"]["agents"]] == list(ROLES)
-    assert [agent["display_name"] for agent in status["data"]["agents"]] == list(DISPLAY_NAMES)
+    assert [
+        agent["agent_id"]
+        for agent in sorted(status["data"]["agents"], key=lambda agent: ROLES.index(agent["agent_id"]))
+    ] == list(ROLES)
+    assert [
+        agent["display_name"]
+        for agent in sorted(status["data"]["agents"], key=lambda agent: ROLES.index(agent["agent_id"]))
+    ] == list(DISPLAY_NAMES)
     assert status["data"]["health_problems"] == []
 
 

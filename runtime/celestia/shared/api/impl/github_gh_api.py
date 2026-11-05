@@ -6,17 +6,19 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.github_api import ReviewLineRefused
+from celestia.shared.domain.constants.branches import STAGING_BRANCH
 from celestia.shared.domain.constants.timings import (
     GITHUB_CALL_TIMEOUT,
     GITHUB_RATE_LIMIT_WAIT,
     GITHUB_WRITE_INTERVAL,
 )
+from celestia.shared.domain.rules.quality_contract import CHECK_NAME_ROOTS
 from celestia.shared.domain.types.board import BoardField, BoardProject
 from celestia.shared.domain.types.github_objects import (
     CheckRun,
@@ -271,15 +273,39 @@ class GitHubGhApi:
         self._call(arguments, None, write=True)
 
     def check_runs(self, sha: str) -> tuple[CheckRun, ...]:
-        """Only the runs this Factory App posted: another App's green run cannot stand in for ours."""
+        """The Factory's runs, however GitHub attributes them: its App, or the `GITHUB_TOKEN` transport."""
         pages = self._documents(["api", f"repos/{self._repo}/commits/{sha}/check-runs", "--paginate"])
         slug = self._token.identity().slug
         return tuple(
-            CheckRun(_text(run, "name"), _text(run, "status"), _conclusion(run))
+            CheckRun(
+                _text(run, "name"),
+                _text(run, "status"),
+                _conclusion(run),
+                _optional_integer(run, "id"),
+            )
             for page in pages
             for run in (page.get("check_runs", []) if isinstance(page, dict) else [])
-            if _app_slug(run) == slug
+            if _factory_run(run, slug)
         )
+
+    def pull_for_commit(self, sha: str) -> int | None:
+        """The PR a merged commit came from, into `staging`; a sync push lists none, and a 404 is none.
+
+        The list also holds open and release PRs, so a merge time and the base branch pick the entry; a
+        commit with more than one merged PR answers the newest merge.
+        """
+        try:
+            answer = self._json(["api", f"repos/{self._repo}/commits/{sha}/pulls"])
+        except FactoryError as error:
+            if error.error_code is ErrorCode.GITHUB_REJECTED and _not_found(error.message):
+                return None
+            raise
+        merged: list[tuple[datetime, int]] = []
+        for entry in answer if isinstance(answer, list) else []:
+            moment, number = _merged_into_staging(entry)
+            if moment is not None and number is not None:
+                merged.append((moment, number))
+        return max(merged)[1] if merged else None
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
         """Only the Factory bot's own review of `sha` is ours; a human or Copilot review is ignored."""
@@ -567,6 +593,12 @@ def _answer_failure(arguments: list[str], returncode: int, error: str) -> Factor
     return FactoryError(ErrorCode.GITHUB_REJECTED, f"gh {arguments[0]}: {error}")
 
 
+def _not_found(error: str) -> bool:
+    """`HTTP 404`: the object is absent or not visible, which one read treats as no answer."""
+    status = _HTTP_STATUS.search(error)
+    return status is not None and status.group(1) == "404"
+
+
 def _validation_refused(refused: FactoryError) -> bool:
     """True for `HTTP 422` alone: a review is refused there only for a validation fault."""
     if refused.error_code is not ErrorCode.GITHUB_REJECTED:
@@ -627,6 +659,42 @@ def _app_slug(entry: Any) -> str:
     app = entry.get("app") if isinstance(entry, dict) else None
     slug = app.get("slug") if isinstance(app, dict) else None
     return slug if isinstance(slug, str) else ""
+
+
+def _factory_run(run: Any, slug: str) -> bool:
+    """The Factory App's runs, and the `github-actions` transport's runs of the Factory's own checks.
+
+    The name is not proof for any other app: a foreign app can post a green `factory-quality/...` run, so
+    the fallback names the transport. The name must be a root, or a root followed by `/`.
+    """
+    app = _app_slug(run)
+    if app == slug:
+        return True
+    if app != "github-actions":
+        return False
+    name = run.get("name") if isinstance(run, dict) else None
+    return isinstance(name, str) and any(
+        name == root or name.startswith(f"{root}/") for root in CHECK_NAME_ROOTS
+    )
+
+
+def _merged_into_staging(entry: Any) -> tuple[datetime | None, int | None]:
+    """One associated PR as `(merged_at, number)`, only when it merged into `staging`."""
+    if not isinstance(entry, dict):
+        return None, None
+    base = entry.get("base")
+    ref = base.get("ref") if isinstance(base, dict) else None
+    merged_at = entry.get("merged_at")
+    number = _optional_integer(entry, "number")
+    if ref != STAGING_BRANCH or not isinstance(merged_at, str) or not merged_at or number is None:
+        return None, None
+    try:
+        moment = datetime.fromisoformat(merged_at)
+    except ValueError:
+        return None, None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment, number
 
 
 def _user_login(entry: Any) -> str:

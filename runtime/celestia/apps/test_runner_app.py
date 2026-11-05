@@ -38,6 +38,7 @@ from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.fakes import install_config, set_key
+from celestia.shared.domain.constants.branches import READINESS_WORKTREE
 from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
@@ -294,7 +295,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [7, 9, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [7, 10, 0]
     assert git.calls == []
 
 
@@ -343,6 +344,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
                 "delivery.worktrees",
                 "delivery.build-result",
                 "delivery.reconcile",
+                "delivery.readiness",
             ],
         ),
         ("token", ["publishing.token"]),
@@ -398,7 +400,10 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
     blueprint = _blueprint(tmp_path / "blueprint")
-    git = FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA})
+    git = FakeGit(
+        refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
+        remotes={tmp_path / "h" / "gate": REPO.url},
+    )
     built_for = []
 
     def app_token(config):
@@ -445,6 +450,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "delivery.worktrees",
         "delivery.build-result",
         "delivery.reconcile",
+        "delivery.readiness",
         "publishing.loop",
         "publishing.token",
     ]
@@ -460,7 +466,11 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
     mock_run = tools_run
     tools = tmp_path / "tools"
     outside = _outside(
-        FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}, trees={RUNTIME_SPEC: SHA}),
+        FakeGit(
+            refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
+            trees={RUNTIME_SPEC: SHA},
+            remotes={tmp_path / "h" / "gate": REPO.url},
+        ),
         mock_run,
         tools,
     )
@@ -540,7 +550,13 @@ def test_should_write_the_app_env_mode_0600_when_control_start_passes_with_one_a
     config_directory = install_config(tmp_path / "config", "node")
     set_key(config_directory, "app_env_keys", '["DATABASE_URL"]')
     outside = replace(
-        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}), tools_run),
+        _outside(
+            FakeGit(
+                refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
+                remotes={tmp_path / "h" / "gate": REPO.url},
+            ),
+            tools_run,
+        ),
         keychain=FakeKeychain({("celestia.acme-shop.app-env", "DATABASE_URL"): "postgres://shop two"}),
     )
     _deploy(FactoryHome(tmp_path / "h"))
@@ -577,7 +593,13 @@ def test_should_refuse_with_cf604_and_open_no_window_when_main_holds_no_runtime(
         home,
         REPO,
         install_config(tmp_path / "config", "node"),
-        _outside(FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}), tools_run),
+        _outside(
+            FakeGit(
+                refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
+                remotes={tmp_path / "h" / "gate": REPO.url},
+            ),
+            tools_run,
+        ),
     )
 
     # Act
@@ -641,7 +663,12 @@ def test_should_end_and_resume_a_session_with_a_transcript_when_the_tick_runs(
         REPO,
         install_config(tmp_path / "config", "node"),
         _outside(
-            FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}, trees={RUNTIME_SPEC: SHA}), tools_run
+            FakeGit(
+                refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
+                trees={RUNTIME_SPEC: SHA},
+                remotes={tmp_path / "h" / "gate": REPO.url},
+            ),
+            tools_run,
         ),
     )
 
@@ -1151,7 +1178,10 @@ def test_should_log_one_runner_sleep_and_resume_the_dead_session_when_the_tick_s
         REPO,
         install_config(tmp_path / "config", "node"),
         _outside(
-            FakeGit(refs={"refs/remotes/origin/main": SHA, "HEAD": SHA}),
+            FakeGit(
+                refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
+                remotes={tmp_path / "h" / "gate": REPO.url},
+            ),
             tools_run,
             clock=lambda records: clock,
         ),
@@ -1821,3 +1851,57 @@ def test_should_run_one_worker_and_keep_only_control_status_read_only_when_the_r
         frozenset({"control.status"}),
     )
     target.executor.shutdown()
+
+
+def test_should_write_one_readiness_record_when_the_built_loop_entry_runs(tmp_path):
+    # Arrange
+    home = FactoryHome(tmp_path / "h")
+    merge = home.gate / READINESS_WORKTREE
+    for name in (
+        "README.md",
+        ".gitignore",
+        ".ai-aftifacts/planning-artifacts/intent/i.md",
+        ".ai-aftifacts/planning-artifacts/prds/p.md",
+        ".ai-aftifacts/planning-artifacts/architecture/a.md",
+        ".ai-aftifacts/planning-artifacts/design/d.md",
+        ".github/workflows/ci.yml",
+        ".github/pull_request_template.md",
+        ".factory-runtime/config/factory.toml",
+    ):
+        path = merge / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('app_start_command = "npm run dev"\n' if name.endswith("factory.toml") else "x\n")
+    git = FakeGit(
+        repositories={home.gate, merge},
+        refs={"HEAD": SHA, "origin/staging": SHA},
+        reset_moves_head=True,
+        remotes={home.gate: REPO.url},
+    )
+    github = FakeGitHub(checks=(CheckRun("factory-quality", "completed", "success", 1),))
+    prior = Record.create(
+        "runner",
+        "grade.readiness",
+        "runner:readiness:start:prior",
+        {"sha": "1" * 40, "grade": "silver", "trigger": "start", "failed_checks": ["ci-green"]},
+        datetime(2026, 11, 2, 9, 0, tzinfo=UTC),
+    )
+    log = home.factory_root / "grades" / "readiness.jsonl"
+    log.parent.mkdir(parents=True)
+    log.write_text(json.dumps(prior.to_dict()) + "\n", encoding="utf-8")
+    target = build_runner(
+        home, REPO, install_config(tmp_path / "config", "node"), _outside(git, github=github)
+    )
+    entry = next(entry for entry in target.timers["loop"].entries if entry.name == "delivery.readiness")
+
+    # Act
+    entry.run()
+    target.executor.shutdown()
+
+    # Assert
+    written = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert [record["kind"] for record in written] == ["grade.readiness", "grade.readiness"]
+    assert written[-1]["trigger"] == "merge"
+    assert written[-1]["merge_pr"] == 42
+    assert ("fetch", home.gate, "token1") in git.calls
+    assert ("reset_hard", merge, "origin/staging") in git.calls
+    assert not any(call[:2] == ("reset_hard", home.gate / "merge") for call in git.calls)

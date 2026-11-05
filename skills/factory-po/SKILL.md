@@ -327,6 +327,25 @@ merges a setup PR.
 The `main` → `staging` sync does not write a merged setup Story's status-only `done` commit yet. Until it
 does, a merged setup Story stays `in-review`: do not tell the User it is done.
 
+### Fix Stories first
+
+A readiness drop is a repo that got worse after a merge. The Delivery Manager asks you for a fix Story;
+the User is not asked (FR-32). Read the drop with `celestia records tail --record readiness --n 1`: it
+names `previous`, the new `grade`, the `merge_pr` and `failed_checks`.
+
+1. Write one Story with `kind: fix`. Put it at the front of the `stories` list, before every planned
+   Story, so the Factory works on it next.
+2. Give it `depends_on: []` unless the fix needs another Story first, and `touches` globs that name the
+   paths the failed check is about.
+3. Make the title say what to restore: the failed check and the grade it costs. A `ci-green` drop that
+   names a failing `factory-quality/tests` run gets a title about that failing test; a
+   `holdouts-on-staging` drop gets a title about the `scenario_id` in the newest
+   `celestia records tail --record staging-holdouts --n 1` answer.
+4. Open the Plan PR as below. A Plan PR merge needs the User's Decision Record today (`CF401`). Story
+   5.10 removes that gate for a plan change inside an approved work unit; until it lands, the merge
+   follows the normal Plan PR path and its User approval.
+5. The next Readiness Grade carries `fix_story_id` when the grade comes back up.
+
 ### The Plan PR
 
 Work in your own worktree, on a `plan/<slug>` branch, and commit with your two trailers.

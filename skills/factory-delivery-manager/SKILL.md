@@ -208,6 +208,12 @@ head, and squash-merges into `staging`.
 - `CF404`: the status commit holds a change that is not a status line. Raise an Escalation.
 
 After the `merged` answer, set the board column: `celestia board status` with the column `Merged` (D15).
+Then ask an idle App Validator to validate `staging` at the new SHA: send one `SendMessage` that names
+the SHA and asks for every Holdout Scenario with `target: staging`. Find the Validator names in the
+newest `lab.created` rows and pick one whose session is idle. When none is idle, the grade settles
+without those results after 30 minutes and reports the missing Holdouts; the next merge asks again. Do
+not wait for the results: the runner writes `grade.readiness` when CI and every Holdout result at that
+SHA are in.
 
 ## Wait for the User's review
 
@@ -262,6 +268,26 @@ refuses the sixth claim, so the Lab cannot fix the PR alone. Rescue it in this o
 
 Never raise the cap or reset the counter. `review_cycle` counts every send-back and every Bronze grade,
 and no move clears it.
+
+## Readiness drop
+
+A `notice` inbox item whose summary says readiness dropped means the runner graded `staging` below the
+last grade. Read the record it names with `celestia records show --record readiness --id <ref>`, or the
+newest one with `celestia records tail --record readiness --n 1`. The record holds `previous`, `grade`,
+`merge_pr` and `failed_checks`.
+
+Ask the PO Agent for a fix Story. Do not ask the User, and do not open an Escalation:
+
+1. Send one `SendMessage` to the PO Agent that names the drop: the `previous` grade, the new `grade`,
+   the `merge_pr` and every `failed_checks` entry.
+2. Ask for one `kind: fix` Story at the front of the build order, before any planned Story. The PO
+   writes it into the plan and opens the Plan PR; the normal review path decides that PR.
+3. Keep the Labs working. A drop never parks a Story and never stops a claim.
+
+The next grade that comes back up carries `fix_story_id`, the Story whose merge restored it. Read that
+field with `celestia records tail --record readiness --n 1`; the drop record and this one together name
+the merge that lowered the grade and the fix that restored it. Report both to the User in the next
+Release report, not as a question.
 
 ## Park a waiting Story
 
