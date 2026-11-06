@@ -1,0 +1,54 @@
+{
+  "next_pr": 42,
+  "next_issue": 60,
+  "next_comment": 3001,
+  "main_sha": "4464c35b948eded0d43a112359c9f9ac52498953",
+  "prs": [],
+  "issues": [],
+  "comments": {},
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [
+    {
+      "number": 51,
+      "argv": [
+        "merge",
+        "51",
+        "--squash",
+        "--match-head-commit",
+        "f4e5e31ef94a73f7606f93c93fc45015569fba29",
+        "--subject",
+        "5-7: Gold PRs merge to staging (#51)",
+        "--repo",
+        "acme/uat37"
+      ]
+    }
+  ],
+  "check_runs": [
+    {
+      "name": "factory/graded",
+      "head_sha": "f4e5e31ef94a73f7606f93c93fc45015569fba29",
+      "status": "completed",
+      "conclusion": "success",
+      "external_id": "merge:51:f4e5e31ef94a73f7606f93c93fc45015569fba29",
+      "output": {
+        "title": "gold",
+        "summary": "Story 5-7 graded gold at 583cf4781450; the commit moves status lines only"
+      }
+    }
+  ],
+  "checks": {},
+  "commit_pulls": {},
+  "pr": {
+    "number": 51,
+    "url": "https://github.com/acme/uat37/pull/51",
+    "headRefOid": "f4e5e31ef94a73f7606f93c93fc45015569fba29",
+    "headRefName": "story/5-7-merge-proof",
+    "baseRefName": "staging",
+    "state": "MERGED",
+    "mergedAt": "2026-11-06T20:50:26Z",
+    "title": "Gold PRs merge to staging",
+    "reviews": []
+  }
+}

@@ -1,0 +1,3 @@
+2026-11-06 20:27:31,377 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-06 20:27:32,341 INFO celestia.modules.delivery.usecases.execute_request_usecase: request 01a1b28b-8c19-7776-b951-5c39242d5dd6 refused with CF412
+2026-11-06 20:27:36,541 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)

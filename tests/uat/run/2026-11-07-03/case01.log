@@ -1,0 +1,103 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=972
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=3d716ca528286fdae1a50cd732000d7e09c84baf
+runner_pid=1359
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=3d716ca528286fdae1a50cd732000d7e09c84baf
+registered delivery-manager delivery-manager Domain Keeper 913
+block_exit=0
+--- verify 1, case line 144
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-restart.txt
+1
+verify_exit=0
+--- verify 2, case line 145
++ echo verify_exit=0
++ set +x
++ grep -c 'registered delivery-manager' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-dm-session.txt
+1
+verify_exit=0
+--- verify 3, case line 146
+0
+verify_exit=0
++ echo verify_exit=0
++ set +x
++ test '!' -s /tmp/cfuat-37/home/gate/state/.factory/agents/delivery-manager/inbox.jsonl
++ echo 0
++ echo verify_exit=0
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b287-1e2a-7088-a547-a0361d1187e3", "from": "building", "to": "parked"}}
+items 0
+block_exit=0
+--- verify 4, case line 171
++ grep -c '"status": "ok"' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-park-mid.json
+1
+verify_exit=0
+--- verify 5, case line 172
++ echo verify_exit=0
++ set +x
++ grep -c '^items 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-mid-facts.txt
+1
+verify_exit=0
++ echo verify_exit=0
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b287-45d8-7370-882e-229124809417", "from": "building", "to": "parked"}}
+items 1
+id True
+to delivery-manager notice
+summary The last Story of epic-6 is parked; run `bmad-retrospective -H 6` and pass the previous retrospective.
+ref .ai-aftifacts/implementation-artifacts/epic-5-retro-2026-11-06.md
+wakes 1
+block_exit=0
+--- verify 6, case line 210
++ grep -c '"status": "ok"' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-park-last.json
+1
+verify_exit=0
+--- verify 7, case line 211
++ echo verify_exit=0
++ set +x
++ grep -c '^items 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-facts.txt
+1
+verify_exit=0
+--- verify 8, case line 212
++ echo verify_exit=0
++ set +x
++ grep -c '^id True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-facts.txt
+1
+verify_exit=0
+--- verify 9, case line 213
++ echo verify_exit=0
++ set +x
++ grep -c '^to delivery-manager notice$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-facts.txt
+1
+verify_exit=0
+--- verify 10, case line 214
++ echo verify_exit=0
++ set +x
++ grep -c '^summary The last Story of epic-6 is parked; run `bmad-retrospective -H 6` and pass the previous retrospective\.$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-facts.txt
+1
+verify_exit=0
+--- verify 11, case line 215
++ echo verify_exit=0
++ set +x
++ grep -c '^ref .ai-aftifacts/implementation-artifacts/epic-5-retro-2026-11-06\.md$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-facts.txt
+1
+verify_exit=0
+--- verify 12, case line 216
++ echo verify_exit=0
++ set +x
++ grep -c '^wakes 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6301/evidence/tc-6301-facts.txt
+1
+verify_exit=0
++ echo verify_exit=0
++ set +x
+tmux_stopped=0
+home_removed=0
+block_exit=0

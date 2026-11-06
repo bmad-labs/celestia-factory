@@ -9,6 +9,8 @@ REMOTE_MAIN_BRANCH = f"origin/{MAIN_BRANCH}"
 REMOTE_STAGING_BRANCH = f"origin/{STAGING_BRANCH}"
 # The head branch of every Plan PR (AD-23 Plan row).
 PLAN_BRANCH_PREFIX = "plan/"
+# The head branch of every Retro PR (AD-23 Retro row).
+RETRO_BRANCH_PREFIX = "retro/"
 # The BMAD layout the Factory reads: the plan, its specs and its implementation records (AD-6, D3).
 PLANNING_ARTIFACTS = ".ai-aftifacts/planning-artifacts"
 IMPLEMENTATION_ARTIFACTS = ".ai-aftifacts/implementation-artifacts"

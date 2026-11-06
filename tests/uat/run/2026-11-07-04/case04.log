@@ -1,0 +1,105 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2305
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=f9251e55b21b0ce0df305e482a1402b2ca3221d3
+uv: found 0.12.22, minimum 0.11, ok
+tmux: found 3.7c, minimum 3.6b, ok
+git: found 2.39.5, minimum any, ok
+gh: found 2.103.3, minimum 2.103, ok
+claude (/Users/admin/.celestia/tools/claude/2.1.308/claude): found 2.1.308, minimum any, ok
+All 5 tools pass.
+Installed Celestia Factory 0.1.0 into /private/tmp/cfuat-37/product-6304.
+celestia: the origin remote is not github.com/<owner>/<name>, so no command was written; run the CLI from the repo with: uv run --no-project /private/tmp/cfuat-37/product-6304/.factory-runtime/celestia/apps/cli_app.py <command>
+Stack preset other: wrote quality.toml and factory.toml.
+iTerm2: in Settings → General → tmux, set "When attaching, restore windows as" to "Tabs in the attaching window". The Factory view then shows one tab per Agent.
+install_exit=0
+block_exit=0
+--- verify 1, case line 51
++ grep -c '^install_exit=0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6304/evidence/tc-6304-install.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 2, case line 52
++ test -f /private/tmp/cfuat-37/product-6304/_bmad/custom/bmad-retrospective.toml
++ echo 0
+0
++ echo verify_exit=0
+verify_exit=0
++ set +x
+diff_exit=0
+facts 1
+story-id True
+subject True
+block_exit=0
+--- verify 3, case line 79
++ grep -c '^diff_exit=0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6304/evidence/tc-6304-diff.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 4, case line 80
++ grep -c '^facts 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6304/evidence/tc-6304-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 5, case line 81
++ grep -c '^story-id True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6304/evidence/tc-6304-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 6, case line 82
++ grep -c '^subject True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6304/evidence/tc-6304-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+runner_pid=2699
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=f9251e55b21b0ce0df305e482a1402b2ca3221d3
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b29f-3edc-76d5-8662-d8505e3746bd", "state": "accepted", "code": "CF402"}}
+code CF402
+rerun True
+merges 0
+block_exit=0
+--- verify 7, case line 170
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6304/evidence/tc-6304-restart.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 8, case line 171
++ grep -c '"code": "CF402"' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6304/evidence/tc-6304-merge.json
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
++ grep -c '^rerun True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6304/evidence/tc-6304-conflict.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 10, case line 173
++ grep -c '^merges 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6304/evidence/tc-6304-conflict.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 11, case line 174
++ grep -c 'Do not rebase the document and do not edit it by hand' /Users/admin/celestia-factory/skills/factory-delivery-manager/SKILL.md
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+tmux_stopped=0
+home_removed=0
+block_exit=0

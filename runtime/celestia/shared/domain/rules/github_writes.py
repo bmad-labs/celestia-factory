@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from celestia.shared.domain.apis.github_api import GitHubApi
-from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
+from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX, RETRO_BRANCH_PREFIX
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.github_objects import Comment
@@ -47,7 +47,7 @@ PR_KIND_ROLES: dict[str, tuple[Role, ...]] = {
 BRANCH_PREFIXES: dict[Role, tuple[str, ...]] = {
     Role.PO: (PLAN_BRANCH_PREFIX, "blueprint/"),
     Role.ARCHITECT: ("blueprint/",),
-    Role.DELIVERY_MANAGER: ("retro/",),
+    Role.DELIVERY_MANAGER: (RETRO_BRANCH_PREFIX,),
     Role.OPERATIONS_DIRECTOR: ("proposal/",),
 }
 # The Roles that may assign the User to an issue (`github.md` field sources).
