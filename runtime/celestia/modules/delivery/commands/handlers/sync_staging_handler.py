@@ -5,6 +5,11 @@ from pathlib import Path
 from typing import ClassVar
 
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
+from celestia.modules.delivery.usecases.blueprint_drift_report import (
+    read_drift,
+    reconcile_drift,
+    sections_digest,
+)
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.with_token import with_token
@@ -17,15 +22,20 @@ from celestia.shared.domain.constants.branches import (
     STAGING_BRANCH,
 )
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
+from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.blueprint_drift import Drift
 from celestia.shared.domain.rules.github_watch import main_cursor, watch_snapshot
 from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
+from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 SYNC_PROBLEM = "sync:main-staging"
 PO = "po"
+DELIVERY_MANAGER = "delivery-manager"
+HEAD = "HEAD"
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +63,7 @@ class SyncStagingHandler:
         snapshots: SnapshotRepository,
         health: HealthProblemRepository,
         bus: CommandBus,
+        plan: PlanRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._git = git
@@ -63,6 +74,7 @@ class SyncStagingHandler:
         self._snapshots = snapshots
         self._health = health
         self._bus = bus
+        self._plan = plan
         self._now = now
 
     def execute(self, command: SyncStagingCommand) -> None:
@@ -78,7 +90,69 @@ class SyncStagingHandler:
             raise
         was_open = any(problem.key == SYNC_PROBLEM for problem in self._health.problems())
         self._health.remove(SYNC_PROBLEM)
-        self._notify(previous, head, was_open)
+        drift = read_drift(
+            self._git,
+            self._plan,
+            self._health,
+            self._gate / MERGE_WORKTREE,
+            HEAD,
+            self._now(),
+        )
+        if drift is not None:
+            reconcile_drift(self._health, drift, self._now())
+        self._notify(previous, head, was_open, drift or ())
+        self._wake_dm(drift or ())
+
+    def _wake_dm(self, drift: tuple[Drift, ...]) -> None:
+        """One `notice` to the Delivery Manager for each affected Story whose spec is `done`.
+
+        The key names the drifted sections, so a later `main` move that leaves them alone writes no
+        second ask. One Story's spec that does not read loses that Story's item alone.
+        """
+        if not drift:
+            return
+        merge = self._gate / MERGE_WORKTREE
+        try:
+            tree = self._git.ls_tree(merge, HEAD)
+        except (FactoryError, OSError) as error:
+            logger.warning("the merged tree did not read: %r", error)
+            return
+        for entry in drift:
+            try:
+                paths = spec_paths(tree, entry.story_id)
+                if len(paths) > 1:
+                    logger.warning(
+                        "Story %s has more than one spec file: %s; its drift item is skipped",
+                        entry.story_id,
+                        ", ".join(paths),
+                    )
+                    continue
+                status = spec_status(self._git.file_at(merge, HEAD, paths[0])) if paths else None
+            except (FactoryError, OSError) as error:
+                logger.warning("Story %s: its spec did not read: %r", entry.story_id, error)
+                continue
+            if status != "done":
+                continue
+            section = entry.sections[0]
+            doc = section.split("#", 1)[0]
+            text = (
+                f"{entry.story_id}: {', '.join(entry.sections)} changed in the Blueprint. "
+                "Ask the PO for a re-check Story."
+            )
+            item = notice(
+                DELIVERY_MANAGER,
+                f"runner:blueprint-drift:{entry.story_id}:{entry.digest}",
+                doc,
+                summary(text),
+                self._now(),
+            )
+            written = self._records.append(inbox_log(DELIVERY_MANAGER), item)
+            if written.id != item.id:
+                continue
+            try:
+                self._bus.execute(WakeAgentCommand(DELIVERY_MANAGER, NOTICE))
+            except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
+                logger.warning("%s: the Blueprint drift wake failed: %r", DELIVERY_MANAGER, error)
 
     def _clone(self) -> None:
         if not self._git.is_repository(self._gate):
@@ -129,7 +203,7 @@ class SyncStagingHandler:
             with_token(self._app_token, lambda token: self._git.push(merge, STAGING_BRANCH, token))
         return head
 
-    def _notify(self, previous: str | None, head: str, healed: bool) -> None:
+    def _notify(self, previous: str | None, head: str, healed: bool, drift: tuple[Drift, ...] = ()) -> None:
         """One `notice` to the PO when `main` moved or a refused sync healed; a first start names nothing."""
         if previous is None:
             return
@@ -139,9 +213,16 @@ class SyncStagingHandler:
             text = f"main and staging now agree at {head} after a refused sync. Re-check the planned Stories."
         else:
             text = f"main moved from {previous} to {head}. Re-check the planned Stories."
+        if drift:
+            affected = ", ".join(entry.story_id for entry in drift)
+            text += f" Blueprint drift affects {affected}."
+        request_id = f"{RUNNER}:notice:main:{previous}:{head}"
+        if drift:
+            digest = sections_digest(section for entry in drift for section in entry.sections)
+            request_id = f"{request_id}:{digest}"
         item = notice(
             PO,
-            f"{RUNNER}:notice:main:{previous}:{head}",
+            request_id,
             head,
             summary(text),
             self._now(),

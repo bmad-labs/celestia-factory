@@ -26,11 +26,14 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.health_digest import (
     DELIVERY_MANAGER,
+    DEPENDENCY_CHANGED,
+    DEPENDENCY_KEY,
     HEALTH_ITEM,
     HEALTH_PROBLEM,
     Problem,
     dedupe,
     dependency_changed,
+    dependency_subject,
     digest_due,
     digest_item,
     digest_record,
@@ -102,7 +105,6 @@ class RunHealthDigestUseCase:
                 *self._runs(),
                 *self._staging(),
                 *self._recorded(),
-                *dependency_changed(),
             )
         )
         digest = digest_record(problems, now)
@@ -115,7 +117,31 @@ class RunHealthDigestUseCase:
                 return ClockResponse(())
             woken = (DELIVERY_MANAGER,) if written.id == item.id and self._wake() else ()
         self._records.append(HEALTH, digest)
+        if new:
+            self._consume(new)
         return ClockResponse(woken)
+
+    def _consume(self, problems: tuple[Problem, ...]) -> None:
+        """Remove each dependency key this digest wrote an item for, so one change is one report.
+
+        A problem already named by an earlier digest rides its unacked item; a newer key for that Story
+        stays untouched. A crash between the record and this call repeats one report, which is acceptable.
+        """
+        reported = {problem.subject for problem in problems if problem.check == DEPENDENCY_CHANGED}
+        if not reported:
+            return
+        try:
+            open_problems = self._health.problems()
+        except (FactoryError, OSError, KeyError, ValueError) as error:
+            logger.warning("%s did not read; the dependency keys stay: %s", RECORDED, error)
+            return
+        for problem in open_problems:
+            if not problem.key.startswith(DEPENDENCY_KEY):
+                continue
+            rest = problem.key.removeprefix(DEPENDENCY_KEY)
+            story = rest.rsplit(":", 1)[0] if ":" in rest else rest
+            if story in reported:
+                self._health.remove(problem.key)
 
     def _runs(self) -> tuple[Problem, ...]:
         """`stuck-lab` and `stale-claim`, over the run logs of the live Labs and the registry entries."""
@@ -178,9 +204,17 @@ class RunHealthDigestUseCase:
         return failing_checks(checks)
 
     def _recorded(self) -> tuple[Problem, ...]:
-        """`health-problem`: every open problem of `registry/health.json`, or the fault that names it."""
+        """`health-problem` and `dependency-changed`: one read of `registry/health.json`, or its fault."""
         try:
-            return recorded_problems(self._health.problems())
+            problems = self._health.problems()
+            kept = []
+            for problem in problems:
+                if problem.key.startswith(DEPENDENCY_KEY) and not dependency_subject(problem.key):
+                    logger.warning("%s names no Story; the key is dropped", problem.key)
+                    self._health.remove(problem.key)
+                    continue
+                kept.append(problem)
+            return (*recorded_problems(kept), *dependency_changed(kept))
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("%s did not read: %s", RECORDED, error)
             return (_unreadable(RECORDED, error),)

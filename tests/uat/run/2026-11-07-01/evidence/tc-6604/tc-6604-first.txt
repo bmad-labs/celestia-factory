@@ -1,0 +1,6 @@
+unreadable-ok True
+message-ok True
+message the Blueprint drift did not read: .ai-aftifacts/implementation-artifacts/factory-plan.yaml: while parsing a flow node expected the node content, but found '<stream end>' in "<unicode string>", line 2, column 1: ^
+drift-absent True
+sync-clean True
+po-notices 1

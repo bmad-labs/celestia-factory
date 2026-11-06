@@ -1,0 +1,10 @@
+{
+  "problems": [
+    {
+      "key": "plan:depends-on:6-6:140bedbf9c3f",
+      "message": "Story 6-6 depends_on changed from none to 6-5",
+      "since": "2026-11-06T17:25:21.127342+00:00"
+    }
+  ],
+  "updated_at": "2026-11-06T17:25:22.286133+00:00"
+}

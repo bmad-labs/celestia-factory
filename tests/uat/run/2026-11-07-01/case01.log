@@ -1,0 +1,116 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1259
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=80798f762dd90d06c24ed7df0e2a9334af43a3cd
+acceptance dd9f346627f3a0585a0036f5b47297122fa31bf97cb11a0decd38761d5466ca1
+story-6-6 b966f56b9fc4e032d74ed36c405849c1ca959c628ccf5afc48f14e0be874459f
+the stand-in answers 4fe3a3322814ddb2747da2f82101aa7bf5783afa for commits/main
+registered delivery-manager delivery-manager Domain Keeper 1200
+block_exit=0
+VERIFY: grep -c 'socket_exit=0' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-harness.txt
+1
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show --stat --oneline 4fe3a3322814ddb2747da2f82101aa7bf5783afa | grep -c 'factory-plan.yaml'
+1
+verify_exit=0
+VERIFY: grep -c '^story-6-6 [0-9a-f]\{64\}$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-hashes.txt
+1
+verify_exit=0
+VERIFY: grep -c '^acceptance [0-9a-f]\{64\}$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-hashes.txt
+1
+verify_exit=0
+VERIFY: grep -c 'registered delivery-manager' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-dm-session.txt
+1
+verify_exit=0
+VERIFY: cat /Users/admin/uat-6607/tc-6601/evidence/tc-6601-bell-before.txt
+bell_empty_exit=0
+verify_exit=0
+problem-ok True
+problem 6-6 .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#acceptance, .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#story-6-6
+items 2
+to-ok True
+key-ok True
+key runner:blueprint-drift:6-6:c96fc3bec3d7
+ref-ok True
+summary-ok True
+summary 6-6: .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#acceptance, .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#story-6-6 changed in the Blueprint. Ask the PO for a re-check Story.
+po-notices 1
+po-id-ok True
+po-id runner:notice:main:80798f762dd90d06c24ed7df0e2a9334af43a3cd:4fe3a3322814ddb2747da2f82101aa7bf5783afa:8ca06bf839eb
+po-summary-ok True
+wakes 2
+block_exit=0
+VERIFY: grep -c '^problem-ok True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^items 1$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+0
+verify_exit=1
+VERIFY: grep -c '^to-ok True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^key-ok True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^ref-ok True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^summary-ok True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^wakes 1$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+0
+verify_exit=1
+VERIFY: grep -c '^po-notices 1$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^po-id-ok True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^po-summary-ok True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+{"status": "failed", "code": "CF611", "message": "`request sync-staging` is not built yet; a later Story adds it"}
+items 2
+wakes 2
+block_exit=0
+VERIFY: grep -c 'status: ok' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-sync-reorder.json
+0
+verify_exit=1
+VERIFY: grep -c '^items 1$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-reorder.txt
+0
+verify_exit=1
+VERIFY: grep -c '^wakes 1$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-reorder.txt
+0
+verify_exit=1
+{"status": "failed", "code": "CF611", "message": "`request sync-staging` is not built yet; a later Story adds it"}
+items 3
+wakes 3
+changed True
+new-key-ok True
+new-key runner:blueprint-drift:6-6:b4d621a2cba1
+drift-still-open True
+block_exit=0
+VERIFY: grep -c '^changed True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+VERIFY: grep -c '^items 2$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-new.txt
+0
+verify_exit=1
+VERIFY: grep -c '^new-key-ok True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+VERIFY: grep -c '^wakes 2$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-new.txt
+0
+verify_exit=1
+VERIFY: grep -c '^drift-still-open True$' /Users/admin/uat-6607/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+tmux_stopped=0
+home_removed=0
+block_exit=0
