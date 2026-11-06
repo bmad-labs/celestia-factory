@@ -28,6 +28,9 @@ HEALTH_DIGEST = "health.digest"
 STUCK_LAB = "stuck-lab"
 STALE_CLAIM = "stale-claim"
 STAGING_FAILING = "staging-failing"
+DEPENDENCY_CHANGED = "dependency-changed"
+DEPENDENCY_KEY = "plan:depends-on:"
+DEPENDENCY_UNREADABLE = "plan:depends-on-unreadable"
 HEALTH_PROBLEM = "health-problem"
 HEALTH_ITEM = "health"
 RUNNER = "runner"
@@ -132,13 +135,34 @@ def failing_checks(checks: Iterable[CheckRun]) -> tuple[Problem, ...]:
 
 
 def recorded_problems(problems: Iterable[HealthProblem]) -> tuple[Problem, ...]:
-    """Every open problem of `registry/health.json`, reported as it is: the digest closes none of them."""
-    return tuple(Problem(HEALTH_PROBLEM, problem.key, problem.message) for problem in problems)
+    """Every open problem of `registry/health.json`, except the plan dependency keys.
+
+    A `plan:depends-on:<id>` key has its own check, so reporting it here too would name one problem twice.
+    """
+    return tuple(
+        Problem(HEALTH_PROBLEM, problem.key, problem.message)
+        for problem in problems
+        if not problem.key.startswith(DEPENDENCY_KEY) and not problem.key.startswith(DEPENDENCY_UNREADABLE)
+    )
 
 
-def dependency_changed() -> tuple[Problem, ...]:
-    """Empty until Story 6.6 builds the Blueprint drift list (G25): the check answers, it does not guess."""
-    return ()
+def dependency_subject(key: str) -> str:
+    """The Story id a `plan:depends-on:` key names; empty when the key carries none.
+
+    The id is everything before the last `:` segment, so an id that holds a colon stays whole. A key
+    written before the digest segment is a Story id alone.
+    """
+    rest = key.removeprefix(DEPENDENCY_KEY)
+    return rest.rsplit(":", 1)[0] if ":" in rest else rest
+
+
+def dependency_changed(problems: Iterable[HealthProblem]) -> tuple[Problem, ...]:
+    """One `dependency-changed` per open `plan:depends-on:<story-id>:<digest>` key."""
+    return tuple(
+        Problem(DEPENDENCY_CHANGED, dependency_subject(problem.key), problem.message)
+        for problem in problems
+        if problem.key.startswith(DEPENDENCY_KEY)
+    )
 
 
 def dedupe(problems: Iterable[Problem]) -> tuple[Problem, ...]:

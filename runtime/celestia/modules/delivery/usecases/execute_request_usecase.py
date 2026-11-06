@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import shutil
 import tomllib
@@ -9,6 +10,12 @@ from typing import Any
 
 from celestia.modules.delivery.models.presenters.request_presenter import ACCEPTED, RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
+from celestia.modules.delivery.usecases.blueprint_drift_report import (
+    UNREADABLE,
+    drift_at,
+    read_drift,
+    reconcile_drift,
+)
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
@@ -40,6 +47,7 @@ from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run, RunMoveRefused
 from celestia.shared.domain.entities.shutdown import ShutdownMode
+from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
@@ -63,6 +71,11 @@ from celestia.shared.domain.rules.decision import (
 )
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.github_writes import comment_once, display_name_of
+from celestia.shared.domain.rules.health_digest import (
+    DEPENDENCY_CHANGED,
+    DEPENDENCY_KEY,
+    DEPENDENCY_UNREADABLE,
+)
 from celestia.shared.domain.rules.inbox import ITEM, RUNNER, inbox_log, summary
 from celestia.shared.domain.rules.lab_slot import (
     lab_name_free,
@@ -75,7 +88,9 @@ from celestia.shared.domain.rules.lab_slot import (
 )
 from celestia.shared.domain.rules.live_session import is_live, live_dev_session
 from celestia.shared.domain.rules.plan_change import (
+    DependencyChange,
     Entries,
+    changed_dependencies,
     removed_running,
     running_specs,
     stay_refusal,
@@ -134,6 +149,8 @@ MOVE_CODES = {"CF302": ErrorCode.STATE_MOVE_INVALID, "CF303": ErrorCode.NOT_OWNE
 MERGE_STATE = "runner:merge-state:{pr}:{sha}"
 MERGED_STATE = "runner:merged-state:{pr}:{sha}"
 MERGE_CLAIM = "runner:merge-claim:{pr}:{sha}"
+HEALTH_LOG = "health.jsonl"
+HEALTH_DIGEST = "health.digest"
 # D15: the one column a landed merge writes.
 MERGED_COLUMN = "Merged"
 DEV_AGENT = "dev"
@@ -334,10 +351,17 @@ class ExecuteRequestUseCase:
             ) from None
 
     def _outcome_of(self, request_id: str) -> Record | None:
-        """The outcome a retried request already produced, so a lost answer is not acted on twice."""
+        """The outcome a retried request already produced, so a lost answer is not acted on twice.
+
+        A `CF610` refusal is retryable: the plan was unreadable, and the documented fix is to repair
+        it and ask again with the same id. Every later outcome for that id answers the retry.
+        """
         for record in self._records.records(REQUESTS_LOG):
-            if record.kind in (DONE, REFUSED) and record.fields.get("request_ref") == request_id:
-                return record
+            if record.kind not in (DONE, REFUSED) or record.fields.get("request_ref") != request_id:
+                continue
+            if record.kind == REFUSED and record.fields.get("code") == ErrorCode.PLAN_INVALID.code:
+                continue
+            return record
         return None
 
     def _answer_again(self, request_id: str, outcome: Record) -> RequestPresenter:
@@ -351,7 +375,8 @@ class ExecuteRequestUseCase:
 
         An existing `grade.pr` for this PR and SHA is the answer: the grade is a fact at a SHA, so a retry
         never reads a moved `staging` and never writes a second record. Every read is a record, a check run
-        or a file at the one SHA, so no product code runs. The verdict and the checks must be settled
+        or a file at the one SHA, except the Blueprint drift, which is read at `origin/staging` because
+        that is the Blueprint the Story must still match. The verdict and the checks must be settled
         (`CF304`); a closed or merged PR, a moved head, or a run that is not `reviewing` is refused before
         either write. A Silver grade opens one `silver-review` Escalation before the grade record, so the
         User hears about every flag.
@@ -385,6 +410,7 @@ class ExecuteRequestUseCase:
         moved = self._grading(run)
         checks = self._settled_checks(sha, pr)
         base = self._grade_base(sha)
+        drifted = self._drifted(story_id)
         changed = self._git.changed_paths(self._gate, base, sha)
         settings = self._config.load().factory
         grade = pr_grade(
@@ -406,6 +432,7 @@ class ExecuteRequestUseCase:
                 settings.factory_wiki_path,
             ),
             changed,
+            drifted=drifted,
         )
         if grade.grade == SILVER:
             self._ask_silver(request, grade, changed, base)
@@ -581,6 +608,23 @@ class ExecuteRequestUseCase:
             )
         return base
 
+    def _drifted(self, story_id: str) -> tuple[str, ...]:
+        """This Story's recorded sections that moved on `staging`; an unreadable input refuses the grade.
+
+        The drift is a fact at the `staging` tip, so it is read at grade time and never stored: a rebased
+        SHA is graded again, and a Blueprint change refuses the stale merge first (`CF402`). A section or
+        document that `staging` does not hold counts as drift; a plan or document that is present but
+        does not read refuses with `PLAN_INVALID`, because a Bronze record would name an unproved cause.
+        """
+        try:
+            drift = drift_at(self._git, self._plan, self._gate, REMOTE_STAGING_BRANCH)
+        except (FactoryError, OSError) as error:
+            logger.warning("Story %s: the Blueprint drift did not read: %r", story_id, error)
+            raise FactoryError(ErrorCode.PLAN_INVALID, UNREADABLE) from error
+        if drift is None:
+            return ()
+        return next((entry.sections for entry in drift if entry.story_id == story_id), ())
+
     def _manifests(self, changed: tuple[str, ...], base: str, sha: str) -> dict[str, tuple[str, str]]:
         """Each changed manifest and its two texts, which `dependency_flags` compares by name."""
         manifests = {}
@@ -649,6 +693,10 @@ class ExecuteRequestUseCase:
         state = self._github.read_pr(pr)
         # AD-16's lookup: a PR that already merged answers done, so a replay never merges twice.
         if state.merged_at is not None:
+            # A crash after the merge and before these writes loses both reports, so a replay rebuilds
+            # them from the PR head. It adds keys only: another Plan PR's keys are not its to close.
+            self._reconcile_merged_dependencies(sha, state.merged_at, now)
+            self._reconcile_blueprint(now)
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_plan_pr(state)
         self._check_pr(state, sha)
@@ -657,10 +705,13 @@ class ExecuteRequestUseCase:
         base = self._merge_base(sha, remedy)
         changed = self._check_paths(pr, base, sha)
         base_plan, head_plan = self._entries_at(base), self._entries_at(sha)
+        dependencies = changed_dependencies(base_plan[1], head_plan[1])
         stay = stay_refusal(base_plan, head_plan, unit)
         self._refuse_running(pr, changed, base_plan, head_plan)
         if stay is None:
-            return self._merge_inside(request, submitted, now, state, unit, base, sha)
+            return self._merge_inside(
+                request, submitted, now, state, unit, base, sha, dependencies, head_plan[1]
+            )
         decision = self._approval(pr, sha, unit, stay)
         self._check_harmless(base, PLAN_REMEDY)
         head, before, after = self._approve(state, unit, decision)
@@ -675,6 +726,7 @@ class ExecuteRequestUseCase:
             f"{unit} approved",
             f"Decision Record {decision.id}; every path is a Ticket Tree file",
         )
+        self._after_plan_merge(head_plan[1], dependencies, head, now)
         return self._done(
             request,
             submitted,
@@ -692,6 +744,8 @@ class ExecuteRequestUseCase:
         unit: str,
         base: str,
         sha: str,
+        dependencies: tuple[DependencyChange, ...],
+        stories: list[Story],
     ) -> Record:
         """The in-Epic path: the verdict at the head, then the merge at that head."""
         self._verdict(state.number, sha, "this Plan PR merges")
@@ -702,6 +756,7 @@ class ExecuteRequestUseCase:
             f"{unit} reviewed",
             f"Review Lead approved {sha[:GRADE_SHORT_SHA]}; every path is a Ticket Tree file",
         )
+        self._after_plan_merge(stories, dependencies, sha, now)
         return self._done(
             request,
             submitted,
@@ -709,6 +764,136 @@ class ExecuteRequestUseCase:
             f"PR {request.pr} squash-merged to {STAGING_BRANCH} with {unit} reviewed by the Review Lead",
             f"merge:{request.pr}:{sha}",
         )
+
+    def _after_plan_merge(
+        self,
+        stories: list[Story],
+        changes: tuple[DependencyChange, ...],
+        ref: str,
+        now: datetime,
+    ) -> None:
+        """Record what this merge changed, then read the drift the merged tree now holds."""
+        self._write_dependency_report(stories, changes, now, remove=True)
+        self._reconcile_blueprint(now)
+
+    def _write_dependency_report(
+        self,
+        stories: list[Story],
+        changes: tuple[DependencyChange, ...],
+        now: datetime,
+        *,
+        remove: bool,
+    ) -> None:
+        """Write the dependency report; a failed health write logs and leaves the merge done.
+
+        The merge already landed, so a refusal here would strand the PR behind a stored refusal that
+        every retry replays. The unreadable key is a sibling of the dependency prefix, so the digest
+        never reports it as a dependency change.
+        """
+        head = {story.id for story in stories}
+        try:
+            self._reconcile_dependencies(stories, changes, now, remove=remove)
+            for change in changes:
+                self._health.remove(_unreadable_key(change.story_id))
+            for problem in self._health.problems():
+                story_id = _unreadable_story(problem.key)
+                if story_id is not None and story_id not in head:
+                    self._health.remove(problem.key)
+        except (FactoryError, OSError) as error:
+            logger.warning("the dependency report did not write: %r", error)
+            for change in changes:
+                try:
+                    self._health.add(
+                        _unreadable_key(change.story_id),
+                        f"the dependency report for Story {change.story_id} did not write: {error}",
+                        now,
+                    )
+                except (FactoryError, OSError) as second:
+                    logger.warning("the dependency report's fault did not write: %r", second)
+
+    def _reconcile_blueprint(self, now: datetime) -> None:
+        """Fetch `origin/staging`, read the drift there, and write it; a failed read writes nothing.
+
+        Always the tip, never a PR SHA: a stale replay must not replace the live drift with its own.
+        """
+        try:
+            self._git.fetch(self._gate, self._app_token.current())
+            drift = read_drift(
+                self._git,
+                self._plan,
+                self._health,
+                self._gate,
+                REMOTE_STAGING_BRANCH,
+                now,
+            )
+            if drift is not None:
+                reconcile_drift(self._health, drift, now)
+        except (FactoryError, OSError) as error:
+            logger.warning("the Blueprint drift at %s did not write: %r", REMOTE_STAGING_BRANCH, error)
+
+    def _consumed_dependencies(self, merged_at: str) -> set[str]:
+        """The Stories a `health.digest` newer than the merge already reported as changed."""
+        consumed: set[str] = set()
+        merged = _instant(merged_at)
+        for record in self._records.records(HEALTH_LOG):
+            if record.kind != HEALTH_DIGEST or not _newer(record.time, merged):
+                continue
+            for problem in record.fields.get("problems", ()):
+                if problem.get("check") == DEPENDENCY_CHANGED:
+                    consumed.add(problem.get("subject"))
+        return consumed
+
+    def _reconcile_merged_dependencies(self, sha: str, merged_at: str, now: datetime) -> None:
+        """Rebuild a lost dependency write from a PR that already merged, and write nothing on a bad read."""
+        try:
+            self._git.fetch(self._gate, self._app_token.current())
+            base = self._git.merge_base(self._gate, REMOTE_STAGING_BRANCH, sha)
+            if base is None:
+                return
+            stories = self._entries_at(sha)[1]
+            changes = changed_dependencies(self._entries_at(base)[1], stories)
+            consumed = self._consumed_dependencies(merged_at)
+            changes = tuple(change for change in changes if change.story_id not in consumed)
+            self._write_dependency_report(stories, changes, now, remove=False)
+        except (FactoryError, OSError) as error:
+            logger.warning("PR head %s: the dependency report did not read: %r", sha[:GRADE_SHORT_SHA], error)
+
+    def _reconcile_dependencies(
+        self,
+        stories: list[Story],
+        changes: tuple[DependencyChange, ...],
+        now: datetime,
+        *,
+        remove: bool = True,
+    ) -> None:
+        """Open one `plan:depends-on:<id>:<digest>` problem per changed Story.
+
+        A dependency change is an event: the digest consumes the key that reports it, so a Story holds
+        one key at most and a second change replaces it. The normal path re-keys a changed Story and
+        drops one whose Story left the plan. A replay passes `remove=False`: it only adds or refreshes
+        the keys this PR records, and closes nothing another PR may own.
+        """
+        head = {story.id: story for story in stories}
+        wanted = {
+            f"{DEPENDENCY_KEY}{change.story_id}:{_depends_digest(change.before)}": change
+            for change in changes
+        }
+        changed_ids = _changed_ids(changes)
+        for key, change in wanted.items():
+            before = ", ".join(sorted(change.before)) or "none"
+            after = ", ".join(sorted(change.after)) or "none"
+            self._health.add(
+                key,
+                f"Story {change.story_id} depends_on changed from {before} to {after}",
+                now,
+            )
+        if remove:
+            for problem in self._health.problems():
+                if not problem.key.startswith(DEPENDENCY_KEY) or problem.key in wanted:
+                    continue
+                story_id = _dependency_story(problem.key)
+                if story_id in changed_ids or story_id not in head:
+                    self._health.remove(problem.key)
 
     def _refuse_running(self, pr: int, changed: tuple[str, ...], base: Entries, head: Entries) -> None:
         """`CF401` when the PR moves a running Story's spec or drops the Story from the plan.
@@ -1582,10 +1767,18 @@ class ExecuteRequestUseCase:
             "code": error.error_code.code,
             "message": error.message,
         }
-        return self._records.append(
-            REQUESTS_LOG,
-            Record.create(RUNNER, REFUSED, f"{RUNNER}:request-refused:{submitted.id}", fields, now),
+        base_id = f"{RUNNER}:request-refused:{submitted.id}"
+        existing = next(
+            (record for record in self._records.records(REQUESTS_LOG) if record.request_id == base_id),
+            None,
         )
+        refusal = Record.create(RUNNER, REFUSED, base_id, fields, now)
+        if existing is not None:
+            if existing.same_content(refusal):
+                return existing
+            attempt = hashlib.sha256(f"{fields['code']}\n{fields['message']}".encode()).hexdigest()[:12]
+            refusal = Record.create(RUNNER, REFUSED, f"{base_id}:{attempt}", fields, now)
+        return self._records.append(REQUESTS_LOG, refusal)
 
     def _ring(self, agent_id: str, outcome: Record, text: str, now: datetime) -> None:
         """One `request-outcome` item, then one wake; a failed wake never hides a written outcome."""
@@ -1601,6 +1794,47 @@ class ExecuteRequestUseCase:
             self._bus.execute(WakeAgentCommand(agent_id, OUTCOME))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
             logger.warning("%s: the request-outcome wake failed: %r", agent_id, error)
+
+
+def _instant(text: str) -> datetime | None:
+    """The moment an ISO-8601 record time names, or None when it does not parse."""
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def _newer(text: str, moment: datetime | None) -> bool:
+    """True when `text` names an instant after `moment`; a bad time or a missing moment is not newer."""
+    if moment is None:
+        return False
+    parsed = _instant(text)
+    return parsed is not None and parsed > moment
+
+
+def _unreadable_key(story_id: str) -> str:
+    return f"{DEPENDENCY_UNREADABLE}:{story_id}"
+
+
+def _unreadable_story(key: str) -> str | None:
+    prefix = f"{DEPENDENCY_UNREADABLE}:"
+    return key.removeprefix(prefix) if key.startswith(prefix) else None
+
+
+def _depends_digest(dependencies: tuple[str, ...]) -> str:
+    """12 hex characters of the sorted dependency list, or of `none` when it is empty."""
+    text = "\n".join(sorted(dependencies)) if dependencies else "none"
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def _dependency_story(key: str) -> str:
+    """The Story id a `plan:depends-on:` key names, with or without the digest segment."""
+    rest = key.removeprefix(DEPENDENCY_KEY)
+    return rest.rsplit(":", 1)[0] if ":" in rest else rest
+
+
+def _changed_ids(changes: tuple[DependencyChange, ...]) -> set[str]:
+    return {change.story_id for change in changes}
 
 
 def _state_fields(story_id: str, run: Run, moved: Run, sha: str, pr: int) -> dict[str, object]:

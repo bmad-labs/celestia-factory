@@ -1,0 +1,54 @@
+no_scratch_home_exit=0
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2080
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=17b032ce4b4080448f0c23186c5c93333f746342
+seeded 0ca498980aa02a1a84874d4b0433319bd415382a 5ff3ba15a153d3e28570790fb5d22f932c7bdaa7
+0ca498980aa02a1a84874d4b0433319bd415382a
+5ff3ba15a153d3e28570790fb5d22f932c7bdaa7
+b966f56b9fc4e032d74ed36c405849c1ca959c628ccf5afc48f14e0be874459f
+block_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git diff --name-only staging story/6-6-drift
+src/drift/one.py
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml | grep -c 'sha256: aaaa'
+1
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml | grep -c sha256: b966f56b9fc4e032d74ed36c405849c1ca959c628ccf5afc48f14e0be874459f
+1
+verify_exit=0
+VERIFY: grep -c 'socket_exit=0' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-restart.txt
+1
+verify_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b1f9-9a4e-7421-b694-f98f9bc2000b", "state": "accepted", "outcome": "PR 51 graded bronze at 0ca498980aa0"}}
+grade bronze
+failed ['stale-blueprint']
+flags []
+block_exit=0
+VERIFY: grep -c '^grade bronze$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-1.txt
+1
+verify_exit=0
+VERIFY: grep -c ^failed [stale-blueprint] /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-1.txt
+1
+verify_exit=0
+VERIFY: grep -c '^flags \[\]$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-1.txt
+1
+verify_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b1f9-9b6a-7342-be22-60eea48f77dd", "state": "accepted", "outcome": "PR 52 graded gold at 5ff3ba15a153"}}
+grade gold
+failed []
+block_exit=0
+VERIFY: grep -c '^grade gold$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-2.txt
+1
+verify_exit=0
+VERIFY: grep -c '^failed \[\]$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-2.txt
+1
+verify_exit=0
+tmux_stopped=0
+home_removed=0
+block_exit=0

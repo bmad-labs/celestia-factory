@@ -1,0 +1,2 @@
+{"id": "0199a6f0-0663-7000-8000-000000000020", "time": "2026-11-06T17:05:23.464Z", "agent": "runner", "kind": "health.digest", "request_id": "runner:health:seed-6603", "ok": true, "problems": []}
+{"id":"01a1b1e5-dd4a-75e1-83d4-42a2b7282a73","time":"2026-11-06T17:26:34.010Z","agent":"runner","kind":"health.digest","request_id":"runner:health:2026-11-06T17:26:34.010586","ok":false,"problems":[{"check":"dependency-changed","subject":"6-6","detail":"Story 6-6 depends_on changed from none to 6-5"}]}

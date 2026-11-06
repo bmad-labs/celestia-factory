@@ -1,0 +1,59 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=4367
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=ce64747706a897c6b8bbfe6dc7d9d802c6ca8781
+the stand-in answers 3830ef14c085d15f955a19038f2b81d530bb31ca for commits/main
+block_exit=0
+VERIFY: grep -c 'socket_exit=0' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-harness.txt
+1
+verify_exit=0
+VERIFY: grep -c 'deployed_exit=0' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-harness.txt
+1
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show main:.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+version: [
+verify_exit=0
+unreadable-ok True
+message-ok True
+message the Blueprint drift did not read: .ai-aftifacts/implementation-artifacts/factory-plan.yaml: while parsing a flow node expected the node content, but found '<stream end>' in "<unicode string>", line 2, column 1: ^
+drift-absent True
+sync-clean True
+po-notices 1
+block_exit=0
+VERIFY: grep -c '^unreadable-ok True$' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-first.txt
+1
+verify_exit=0
+VERIFY: grep -c '^message-ok True$' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-first.txt
+1
+verify_exit=0
+VERIFY: grep -c '^drift-absent True$' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-first.txt
+1
+verify_exit=0
+VERIFY: grep -c '^sync-clean True$' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-first.txt
+1
+verify_exit=0
+VERIFY: grep -c '^po-notices 1$' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-first.txt
+1
+verify_exit=0
+unreadable-present False
+drift-present False
+sync-clean True
+keys []
+block_exit=0
+VERIFY: grep -c '^unreadable-present False$' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-second.txt
+1
+verify_exit=0
+VERIFY: grep -c '^drift-present False$' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-second.txt
+1
+verify_exit=0
+VERIFY: grep -c '^sync-clean True$' /Users/admin/uat-6607/tc-6604/evidence/tc-6604-second.txt
+1
+verify_exit=0
+tmux_stopped=0
+home_removed=0
+block_exit=0

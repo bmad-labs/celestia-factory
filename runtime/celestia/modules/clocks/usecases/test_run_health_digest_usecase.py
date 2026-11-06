@@ -22,11 +22,14 @@ from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.health_digest import DELIVERY_MANAGER
+from celestia.shared.domain.rules.health_digest import DELIVERY_MANAGER, DEPENDENCY_KEY
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.rules.sleep_gap import SLEEP_LOG
 from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.shared.domain.types.health_problem import HealthProblem
+from celestia.shared.files.repositories.json_health_problem_repository import (
+    JsonHealthProblemRepository,
+)
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -77,14 +80,20 @@ class WindowRecords:
 class FakeHealthProblems:
     """`registry/health.json` in memory; `error` is raised instead while it is set."""
 
-    def __init__(self, problems=(), error=None) -> None:
+    def __init__(self, problems=(), error=None, fail_after=None) -> None:
         self.open = list(problems)
         self.error = error
+        self.fail_after = fail_after
+        self.reads = 0
 
     def problems(self):
-        if self.error is not None:
-            raise self.error
+        self.reads += 1
+        if self.error is not None or (self.fail_after is not None and self.reads > self.fail_after):
+            raise FactoryError(ErrorCode.UNKNOWN, "the health file did not read again")
         return list(self.open)
+
+    def remove(self, key):
+        self.open = [problem for problem in self.open if problem.key != key]
 
 
 class FakeChecks:
@@ -245,6 +254,127 @@ def test_should_write_one_digest_and_run_the_five_checks_when_fifteen_awake_minu
     assert checks.asked == [STAGING_SHA]
 
 
+def test_should_name_dependency_changed_when_the_digest_finds_a_plan_dependency_problem():
+    # Arrange
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        awake=timedelta(minutes=15),
+        health=FakeHealthProblems(
+            [HealthProblem(f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa", "Story 6-6 changed", NOW)]
+        ),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    problems = [(problem["check"], problem["subject"]) for problem in saved.fields["problems"]]
+    assert ("dependency-changed", "6-6") in problems
+    assert ("health-problem", f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa") not in problems
+
+
+def test_should_read_a_real_dependency_problem_and_name_it_in_the_digest_and_the_item(tmp_path):
+    # Arrange
+    health = JsonHealthProblemRepository(tmp_path / "health.json", lambda: NOW)
+    health.add(f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa", "Story 6-6 depends_on changed", NOW)
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        awake=timedelta(minutes=15),
+        health=health,
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [digest] = [record for path, record in records.appended if path == "health.jsonl"]
+    [item] = _items(records)
+    assert ("dependency-changed", "6-6") in [
+        (problem["check"], problem["subject"]) for problem in digest.fields["problems"]
+    ]
+    assert "dependency-changed 6-6" in item.fields["summary"]
+
+
+def test_should_report_a_dependency_change_once_then_consume_the_key(tmp_path):
+    # Arrange
+    health = JsonHealthProblemRepository(tmp_path / "health.json", lambda: NOW)
+    health.add(f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa", "Story 6-6 depends_on changed", NOW)
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        awake=timedelta(minutes=15),
+        health=health,
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [digest] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert ("dependency-changed", "6-6") in [
+        (problem["check"], problem["subject"]) for problem in digest.fields["problems"]
+    ]
+    assert health.problems() == []
+
+
+def test_should_keep_the_dependency_keys_and_still_return_the_wake_when_health_json_cannot_be_reread():
+    # Arrange
+    health = FakeHealthProblems(
+        [HealthProblem(f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa", "Story 6-6 changed", NOW)],
+        fail_after=1,
+    )
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        awake=timedelta(minutes=15),
+        health=health,
+    )
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert ("dependency-changed", "6-6") in [
+        (problem["check"], problem["subject"]) for problem in saved.fields["problems"]
+    ]
+    assert [problem.key for problem in health.open] == [f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa"]
+    assert answer.to_data()["woken"] == ["delivery-manager"]
+
+
+def test_should_drop_a_dependency_key_with_no_story_id():
+    # Arrange
+    health = FakeHealthProblems([HealthProblem(f"{DEPENDENCY_KEY}", "no Story", NOW)])
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        awake=timedelta(minutes=15),
+        health=health,
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert health.open == []
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert "dependency-changed" not in [problem["check"] for problem in saved.fields["problems"]]
+
+
+def test_should_still_write_the_digest_record_when_a_dependency_key_has_no_story_id():
+    # Arrange
+    health = FakeHealthProblems([HealthProblem(f"{DEPENDENCY_KEY}", "no Story", NOW)])
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        awake=timedelta(minutes=15),
+        health=health,
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert [record.kind for path, record in records.appended if path == "health.jsonl"] == ["health.digest"]
+
+
 def test_should_write_one_digest_when_no_digest_record_exists_yet():
     # Arrange
     records, _, _, target = _case(seeded={"labs.jsonl": [_lab()]})
@@ -333,6 +463,37 @@ def test_should_write_the_record_without_a_second_item_when_the_previous_problem
     assert [problem["check"] for problem in saved.fields["problems"]] == ["stale-claim"]
     assert _items(records) == [item]
     assert bus.commands == []
+
+
+def test_should_keep_the_new_key_when_the_story_already_has_an_unacked_item():
+    # Arrange
+    key = f"{DEPENDENCY_KEY}6-6:bbbbbbbbbbbb"
+    previous = _digest(
+        problems=[{"check": "dependency-changed", "subject": "6-6", "detail": "the earlier change"}],
+        minutes_ago=20,
+    )
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:health-item:earlier",
+        {"to": DELIVERY_MANAGER, "item": "health", "ref": previous.id, "summary": "Health digest found"},
+        NOW - timedelta(minutes=20),
+    )
+    health = FakeHealthProblems([HealthProblem(key, "Story 6-6 changed again", NOW)])
+    _, _, _, target = _case(
+        seeded={
+            "health.jsonl": [previous],
+            inbox_log(DELIVERY_MANAGER): [item],
+        },
+        health=health,
+    )
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert [problem.key for problem in health.open] == [key]
+    assert (DELIVERY_MANAGER in answer.to_data()["woken"]) is True
 
 
 def test_should_write_a_second_item_when_the_previous_problem_was_acked():

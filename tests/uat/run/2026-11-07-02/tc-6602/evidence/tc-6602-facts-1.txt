@@ -1,0 +1,3 @@
+grade bronze
+failed ['stale-blueprint']
+flags []

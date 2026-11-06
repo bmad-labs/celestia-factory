@@ -1,0 +1,10 @@
+{
+  "problems": [
+    {
+      "key": "blueprint:drift",
+      "message": "6-6 .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#acceptance, .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#story-6-6",
+      "since": "2026-11-06T17:18:41.034635+00:00"
+    }
+  ],
+  "updated_at": "2026-11-06T17:20:42.027812+00:00"
+}

@@ -1,0 +1,10 @@
+{
+  "problems": [
+    {
+      "key": "blueprint:drift:unreadable",
+      "message": "the Blueprint drift did not read: .ai-aftifacts/implementation-artifacts/factory-plan.yaml: while parsing a flow node expected the node content, but found '<stream end>' in \"<unicode string>\", line 2, column 1: ^",
+      "since": "2026-11-06T17:29:04.285852+00:00"
+    }
+  ],
+  "updated_at": "2026-11-06T17:29:04.303651+00:00"
+}

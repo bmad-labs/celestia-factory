@@ -2,7 +2,13 @@ from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.enums.run_state import RunState
-from celestia.shared.domain.rules.plan_change import removed_running, running_specs, stay_refusal
+from celestia.shared.domain.rules.plan_change import (
+    DependencyChange,
+    changed_dependencies,
+    removed_running,
+    running_specs,
+    stay_refusal,
+)
 
 DECISION = "0199a6f0-0530-7000-8000-000000000053"
 
@@ -17,16 +23,16 @@ def _unit(unit_id="epic-3", approved_by=DECISION):
     )
 
 
-def _story(story_id="3-1", unit="epic-3", title="The first Story"):
+def _story(story_id="3-1", unit="epic-3", title="The first Story", depends_on=(), order=1):
     return Story(
         id=story_id,
         unit=unit,
         title=title,
         kind="feature",
-        depends_on=(),
+        depends_on=tuple(depends_on),
         touches=("src/**",),
         blueprint_refs=(),
-        order=1,
+        order=order,
         spec_file=None,
     )
 
@@ -235,3 +241,83 @@ def test_should_ignore_a_story_when_the_plan_keeps_it():
 
     # Assert
     assert removed == ()
+
+
+def test_should_report_a_dependency_change_when_the_head_plan_adds_one():
+    # Arrange
+    base = [_story("3-1")]
+    head = [_story("3-2", order=1), _story("3-1", depends_on=("3-2",), order=2)]
+
+    # Act
+    found = changed_dependencies(base, head)
+
+    # Assert
+    assert found == (DependencyChange("3-1", (), ("3-2",)),)
+
+
+def test_should_report_a_dependency_change_when_the_head_plan_removes_one():
+    # Arrange
+    base = [_story("3-2", order=1), _story("3-1", depends_on=("3-2",), order=2)]
+    head = [_story("3-2", order=1), _story("3-1", order=2)]
+
+    # Act
+    found = changed_dependencies(base, head)
+
+    # Assert
+    assert found == (DependencyChange("3-1", ("3-2",), ()),)
+
+
+def test_should_not_report_a_change_when_only_the_order_moves():
+    # Arrange
+    base = [_story("3-2", order=1), _story("3-1", depends_on=("3-2",), order=2)]
+    head = [_story("3-2", order=2), _story("3-1", depends_on=("3-2",), order=1)]
+
+    # Act
+    found = changed_dependencies(base, head)
+
+    # Assert
+    assert found == ()
+
+
+def test_should_not_report_a_story_the_head_plan_leaves_out():
+    # Arrange
+    base = [_story("3-2", order=1), _story("3-1", depends_on=("3-2",), order=2)]
+    head = [_story("3-2", order=1)]
+
+    # Act
+    found = changed_dependencies(base, head)
+
+    # Assert
+    assert found == ()
+
+
+def test_should_name_each_changed_story_once_in_story_id_order():
+    # Arrange
+    base = [_story("3-1", order=1), _story("3-2", order=2)]
+    head = [_story("3-2", depends_on=("3-1",), order=1), _story("3-1", depends_on=("3-2",), order=2)]
+
+    # Act
+    found = changed_dependencies(base, head)
+
+    # Assert
+    assert [change.story_id for change in found] == ["3-1", "3-2"]
+
+
+def test_should_not_report_a_change_when_the_same_dependencies_move_order():
+    # Arrange
+    base = [
+        _story("3-1", order=1),
+        _story("3-2", order=2),
+        _story("3-3", depends_on=("3-2", "3-1"), order=3),
+    ]
+    head = [
+        _story("3-1", order=1),
+        _story("3-2", order=2),
+        _story("3-3", depends_on=("3-1", "3-2"), order=3),
+    ]
+
+    # Act
+    found = changed_dependencies(base, head)
+
+    # Assert
+    assert found == ()

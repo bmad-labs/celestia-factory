@@ -1,7 +1,8 @@
+import hashlib
 import json
 import logging
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -31,7 +32,11 @@ from celestia.shared.api.impl.git_test_repos import make_origin, push_change, ru
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
-from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS, PLANNING_ARTIFACTS
+from celestia.shared.domain.constants.branches import (
+    IMPLEMENTATION_ARTIFACTS,
+    PLANNING_ARTIFACTS,
+    REMOTE_STAGING_BRANCH,
+)
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import (
@@ -42,6 +47,7 @@ from celestia.shared.domain.entities.shutdown import (
 )
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG
 from celestia.shared.domain.rules.github_writes import outside_action_key
 from celestia.shared.domain.rules.record_files import record_source
@@ -50,6 +56,9 @@ from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import CheckRun, Comment, Issue, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.files.repositories.json_health_problem_repository import (
+    JsonHealthProblemRepository,
+)
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
@@ -65,7 +74,7 @@ REPO = GitHubRepo("acme", "shop")
 PLAN_INDEX = ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"
 SPRINT = ".ai-aftifacts/implementation-artifacts/sprint-status.yaml"
 EPICS = ".ai-aftifacts/planning-artifacts/epics.md"
-PLAN_TEXT = (
+STAGING_PLAN = "# the plan already on staging\n" + (
     "version: 1\n"
     "work_units:\n"
     "  - id: epic-3\n"
@@ -74,6 +83,7 @@ PLAN_TEXT = (
     "    reason: Several Stories share one design.\n"
     "stories: []\n"
 )
+PLAN_TEXT = STAGING_PLAN.removeprefix("# the plan already on staging\n")
 
 
 class _Journal:
@@ -138,6 +148,20 @@ class FakeGitHub:
             raise self.error
         self.state = replace(self.state, state="MERGED", merged_at="2026-11-02T08:59:00Z")
         self.events.append(("merge", number, sha, subject))
+
+
+class PlanPushingGitHub(FakeGitHub):
+    """The merge lands the PR's plan on `staging`, as GitHub's squash merge does."""
+
+    def __init__(self, state, origin, plan_text, scratch):
+        super().__init__(state)
+        self.origin = origin
+        self.plan_text = plan_text
+        self.scratch = scratch
+
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
+        super().merge_pr(number, sha, subject)
+        push_change(self.origin, "staging", PLAN_INDEX, self.plan_text, self.scratch)
 
 
 def _comment_key(body: str) -> str | None:
@@ -268,6 +292,73 @@ class GitSpy:
         return getattr(self._git, name)
 
 
+class NullPlanGit:
+    """The real git, except the plan at `staging` reads as None while the tree still lists it."""
+
+    def __init__(self, git) -> None:
+        self._git = git
+
+    def __getattr__(self, name):
+        return getattr(self._git, name)
+
+    def file_at(self, path, ref, file):
+        if file == PLAN_INDEX and ref == REMOTE_STAGING_BRANCH:
+            return None
+        return self._git.file_at(path, ref, file)
+
+
+class BrokenDependencyHealth(FakeHealth):
+    """A health store whose dependency writes fail, as a full disk does."""
+
+    def add(self, key, message, now):
+        if key.startswith("plan:depends-on:"):
+            raise OSError("the health file is full")
+        super().add(key, message, now)
+
+
+class BrokenDriftHealth(FakeHealth):
+    """A health store whose Blueprint writes fail, as a full disk does."""
+
+    def remove(self, key):
+        if key.startswith("blueprint:"):
+            raise OSError("the health file is full")
+        super().remove(key)
+
+    def add(self, key, message, now):
+        if key.startswith("blueprint:"):
+            raise OSError("the health file is full")
+        super().add(key, message, now)
+
+
+class StaleRemoveHealth(FakeHealth):
+    """A health store that cannot remove one named stale key, as a torn write does."""
+
+    def __init__(self, stale):
+        super().__init__()
+        self.stale = stale
+
+    def remove(self, key):
+        if key == self.stale:
+            raise OSError("the old key did not clear")
+        super().remove(key)
+
+
+class NullDocGit:
+    """The real git, except one Blueprint document reads as None while the tree still lists it."""
+
+    def __init__(self, git, doc) -> None:
+        self._git = git
+        self._doc = doc
+
+    def __getattr__(self, name):
+        return getattr(self._git, name)
+
+    def file_at(self, path, ref, file):
+        if file == self._doc and ref == REMOTE_STAGING_BRANCH:
+            return None
+        return self._git.file_at(path, ref, file)
+
+
 def _world(
     tmp_path,
     *,
@@ -284,8 +375,15 @@ def _world(
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
     run_git("branch", "staging", "main", cwd=origin)
-    if seed_staging is not None:
-        push_change(origin, "staging", seed_staging[0], seed_staging[1], tmp_path / "seeded")
+    seeds = (
+        [(PLAN_INDEX, STAGING_PLAN)]
+        if seed_staging is None
+        else seed_staging
+        if isinstance(seed_staging, list)
+        else [seed_staging]
+    )
+    for index, (path, text) in enumerate(seeds):
+        push_change(origin, "staging", path, text, tmp_path / f"seeded-{index}")
     head = push_change(origin, "plan/epic-3", PLAN_INDEX, plan_text, tmp_path / "po", start="staging")
     gate = tmp_path / "gate"
     git = GitSpy(GitCliApi())
@@ -850,6 +948,74 @@ APPROVED_PLAN = (
     "      - src/**\n" + REF
 )
 REVISED_PLAN = APPROVED_PLAN.replace("The first Story", "The first Story, revised")
+DEPENDENCY_BASE_PLAN = APPROVED_PLAN.replace(
+    "stories:\n",
+    "stories:\n"
+    "  - id: 3-2\n"
+    "    unit: epic-3\n"
+    "    title: The Story before\n"
+    "    kind: feature\n"
+    "    depends_on: []\n"
+    "    touches:\n"
+    "      - src/**\n" + REF,
+)
+DEPENDENCY_HEAD_PLAN = DEPENDENCY_BASE_PLAN.replace(
+    "  - id: 3-1\n    unit: epic-3\n    title: The first Story\n    kind: feature\n    depends_on: []\n",
+    "  - id: 3-1\n"
+    "    unit: epic-3\n"
+    "    title: The first Story\n"
+    "    kind: feature\n"
+    "    depends_on:\n"
+    "      - 3-2\n",
+)
+EMPTY_STORIES_PLAN = APPROVED_PLAN[: APPROVED_PLAN.index("stories:")] + "stories: []\n"
+
+
+def _story_yaml(story_id: str, depends_on=()) -> str:
+    needs = "".join(f"      - {needed}\n" for needed in depends_on)
+    deps = "    depends_on:\n" + needs if depends_on else "    depends_on: []\n"
+    return (
+        f"  - id: {story_id}\n"
+        "    unit: epic-3\n"
+        "    title: A Story\n"
+        "    kind: feature\n" + deps + "    touches:\n"
+        "      - src/**\n" + REF
+    )
+
+
+def _dependency_plan(depends_on=()) -> str:
+    """One approved unit whose 3-1 Story depends on the given earlier Stories."""
+    return (
+        "version: 1\n"
+        "work_units:\n"
+        "  - id: epic-3\n"
+        "    flow: project\n"
+        "    path: .ai-aftifacts/planning-artifacts/epics.md\n"
+        "    reason: Several Stories share one design.\n"
+        f"    approved_by: {DECISION_IN_PLAN}\n"
+        "stories:\n" + _story_yaml("3-2") + _story_yaml("3-3") + _story_yaml("3-1", depends_on)
+    )
+
+
+def _depends_key(story_id: str, dependencies=()) -> str:
+    text = "\n".join(sorted(dependencies)) if dependencies else "none"
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+    return f"plan:depends-on:{story_id}:{digest}"
+
+
+DEPENDENCY_LIVE_BASE = (
+    APPROVED_PLAN + "  - id: 3-2\n"
+    "    unit: epic-3\n"
+    "    title: The dependent Story\n"
+    "    kind: feature\n"
+    "    depends_on:\n"
+    "      - 3-1\n"
+    "    touches:\n"
+    "      - docs/**\n" + REF
+)
+DEPENDENCY_LIVE_HEAD = DEPENDENCY_LIVE_BASE.replace("The first Story", "The first Story, revised")
+DEPENDENCY_UNAPPROVED_BASE = DEPENDENCY_BASE_PLAN.replace(f"    approved_by: {DECISION_IN_PLAN}\n", "")
+DEPENDENCY_UNAPPROVED_HEAD = DEPENDENCY_HEAD_PLAN.replace(f"    approved_by: {DECISION_IN_PLAN}\n", "")
 NEW_UNIT_PLAN = APPROVED_PLAN.replace(
     "stories:\n",
     "  - id: epic-4\n"
@@ -941,6 +1107,526 @@ def test_should_merge_with_no_decision_record_when_the_verdict_approves_a_change
     assert _records_of(world.records, "request.refused") == []
     assert world.records.records(DECISIONS_LOG) == []
     assert run_git("rev-list", "--count", f"{world.head}..plan/epic-3", cwd=world.origin).strip() == "0"
+
+
+def test_should_open_one_health_problem_when_a_storys_depends_on_changed_in_the_plan(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    [problem] = [entry for key, entry in world.health.open.items() if key.startswith("plan:depends-on:3-1:")]
+    assert "3-2" in problem.message
+
+
+def test_should_keep_the_health_problem_when_a_later_plan_leaves_depends_on_unchanged(tmp_path):
+    # Arrange
+    world = _merge_inside_plan(tmp_path)
+    world.health.add(
+        "plan:depends-on:3-1:bbbbbbbbbbbb",
+        "free text that is not machine readable",
+        NOW,
+    )
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert "plan:depends-on:3-1:bbbbbbbbbbbb" in world.health.open
+
+
+def test_should_keep_another_plans_dependency_problem_when_this_plan_does_not_touch_the_story(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_LIVE_BASE),
+        plan_text=DEPENDENCY_LIVE_HEAD,
+    )
+    world.health.add(
+        "plan:depends-on:3-2:aaaaaaaaaaaa",
+        "another Plan PR opened this",
+        NOW,
+    )
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert "plan:depends-on:3-2:aaaaaaaaaaaa" in world.health.open
+
+
+def test_should_remove_the_health_problem_when_the_story_leaves_the_plan(tmp_path):
+    # Arrange
+    world = _merge_inside_plan(tmp_path, plan_text=EMPTY_STORIES_PLAN)
+    world.health.add(
+        "plan:depends-on:3-1:aaaaaaaaaaaa",
+        "Story 3-1 depends_on changed",
+        NOW,
+    )
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert "plan:depends-on:3-1:aaaaaaaaaaaa" not in world.health.open
+
+
+def test_should_open_one_health_problem_when_an_approved_plan_pr_changes_a_dependency(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_UNAPPROVED_BASE),
+        plan_text=DEPENDENCY_UNAPPROVED_HEAD,
+    )
+    _seed_decision(world.records, sha=world.head)
+    world.health.open.clear()
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert any(key.startswith("plan:depends-on:3-1:") for key in world.health.open)
+
+
+def test_should_clear_the_blueprint_drift_when_a_merged_plan_refreshes_the_hashes(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=[
+            (PLAN_INDEX, _grade_plan("a" * 64)),
+            (BLUEPRINT, BLUEPRINT_TEXT),
+        ],
+        plan_text=_grade_plan(section_hash(BLUEPRINT_TEXT, "login")),
+        make_github=lambda state: PlanPushingGitHub(
+            state,
+            tmp_path / "origin.git",
+            _grade_plan(section_hash(BLUEPRINT_TEXT, "login")),
+            tmp_path / "merged-plan",
+        ),
+    )
+    world.health.add("blueprint:drift", f"{GRADE_STORY} {BLUEPRINT}#login", NOW)
+    _seed_decision(world.records, sha=world.head, unit="epic-5")
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-5"))
+
+    # Assert
+    assert "blueprint:drift" not in world.health.open
+
+
+def test_should_write_the_dependency_problem_when_the_merge_already_happened_and_the_write_was_lost(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.github.state = replace(
+        world.github.state,
+        state="MERGED",
+        merged_at="2026-11-02T08:59:00Z",
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert any(key.startswith("plan:depends-on:3-1:") for key in world.health.open)
+
+
+def test_should_not_remove_a_key_whose_message_is_not_machine_readable(tmp_path):
+    # Arrange
+    world = _merge_inside_plan(tmp_path)
+    world.health.add("plan:depends-on:3-1:ffffffffffff", "free text only", NOW)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert "plan:depends-on:3-1:ffffffffffff" in world.health.open
+
+
+def test_should_keep_the_new_key_when_the_old_removal_fails(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    stale = "plan:depends-on:3-1:ffffffffffff"
+    health = StaleRemoveHealth(stale)
+    health.add(stale, "an older key", NOW)
+    world.target._health = health
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert _depends_key("3-1", ()) in health.open
+
+
+def test_should_keep_the_unreadable_flag_for_a_story_no_later_report_covers(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.health.add("plan:depends-on-unreadable:3-2", "another Story's report failed", NOW)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert "plan:depends-on-unreadable:3-2" in world.health.open
+
+
+def test_should_clear_the_unreadable_flag_for_the_story_the_later_report_writes(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.health.add("plan:depends-on-unreadable:3-1", "this Story's report failed", NOW)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert "plan:depends-on-unreadable:3-1" not in world.health.open
+
+
+def test_should_keep_one_key_when_the_same_story_changes_twice(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, _dependency_plan()),
+        plan_text=_dependency_plan(("3-2",)),
+    )
+    _seed_plan_verdict(world, world.head)
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+    push_change(world.origin, "staging", PLAN_INDEX, _dependency_plan(("3-2",)), tmp_path / "merged")
+    second = push_change(
+        world.origin,
+        "plan/second",
+        PLAN_INDEX,
+        _dependency_plan(("3-3",)),
+        tmp_path / "second-plan",
+        start="staging",
+    )
+    world.github.state = replace(
+        world.github.state,
+        head_sha=second,
+        head_branch="plan/second",
+        state="OPEN",
+        merged_at=None,
+    )
+    _seed_plan_verdict(world, second)
+
+    # Act
+    world.target.execute(
+        _request(sha=second, work_unit="epic-3", request_id="delivery-manager:request:merge:51:second")
+    )
+
+    # Assert
+    keys = [key for key in world.health.open if key.startswith("plan:depends-on:3-1:")]
+    assert keys == [_depends_key("3-1", ("3-2",))]
+
+
+def test_should_remove_a_key_written_by_an_older_runner(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.health.add("plan:depends-on:3-1", "an older key with no digest segment", NOW)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert "plan:depends-on:3-1" not in world.health.open
+    assert _depends_key("3-1", ()) in world.health.open
+
+
+def test_should_write_the_dependency_problem_to_a_real_health_file(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    health = JsonHealthProblemRepository(tmp_path / "health.json", lambda: NOW)
+    world.target._health = health
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    [problem] = [entry for entry in health.problems() if entry.key.startswith("plan:depends-on:")]
+    assert problem.key == _depends_key("3-1", ())
+
+
+def test_should_land_the_done_when_the_dependency_report_cannot_be_written(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.target._health = BrokenDependencyHealth()
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert _records_of(world.records, "request.done")
+
+
+def test_should_land_the_done_when_the_drift_report_cannot_be_written(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.target._health = BrokenDriftHealth()
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert _records_of(world.records, "request.done")
+
+
+def test_should_not_re_add_a_dependency_consumed_after_the_merge_on_a_replay(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.github.state = replace(
+        world.github.state,
+        state="MERGED",
+        merged_at="2026-11-02T08:00:00Z",
+    )
+    world.records.append(
+        "health.jsonl",
+        Record.create(
+            "runner",
+            "health.digest",
+            "runner:health:consumed",
+            {
+                "ok": True,
+                "problems": [{"check": "dependency-changed", "subject": "3-1", "detail": "changed"}],
+            },
+            NOW,
+        ),
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert not any(key.startswith("plan:depends-on:3-1") for key in world.health.open)
+
+
+def test_should_treat_a_digest_in_the_same_second_as_newer_than_the_merge(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.github.state = replace(
+        world.github.state,
+        state="MERGED",
+        merged_at="2026-11-02T09:00:00Z",
+    )
+    world.records.append(
+        "health.jsonl",
+        Record.create(
+            "runner",
+            "health.digest",
+            "runner:health:same-second",
+            {
+                "ok": True,
+                "problems": [{"check": "dependency-changed", "subject": "3-1", "detail": "changed"}],
+            },
+            NOW.replace(microsecond=500000),
+        ),
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert not any(key.startswith("plan:depends-on:3-1") for key in world.health.open)
+
+
+def test_should_re_add_the_dependency_when_the_only_digest_predates_the_merge(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.github.state = replace(
+        world.github.state,
+        state="MERGED",
+        merged_at="2026-11-02T09:00:00Z",
+    )
+    world.records.append(
+        "health.jsonl",
+        Record.create(
+            "runner",
+            "health.digest",
+            "runner:health:older",
+            {
+                "ok": True,
+                "problems": [{"check": "dependency-changed", "subject": "3-1", "detail": "changed"}],
+            },
+            NOW - timedelta(hours=1),
+        ),
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert any(key.startswith("plan:depends-on:3-1:") for key in world.health.open)
+
+
+def test_should_re_add_the_dependency_when_the_digest_names_another_check(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    world.github.state = replace(
+        world.github.state,
+        state="MERGED",
+        merged_at="2026-11-02T08:00:00Z",
+    )
+    world.records.append(
+        "health.jsonl",
+        Record.create(
+            "runner",
+            "health.digest",
+            "runner:health:other-check",
+            {"ok": True, "problems": [{"check": "stuck-lab", "subject": "3-1", "detail": "stalled"}]},
+            NOW,
+        ),
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert any(key.startswith("plan:depends-on:3-1:") for key in world.health.open)
+
+
+def test_should_not_remove_a_later_plans_dependency_problem_on_a_replay(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, DEPENDENCY_BASE_PLAN),
+        plan_text=DEPENDENCY_HEAD_PLAN,
+    )
+    key = _depends_key("3-2", ())
+    world.health.add(key, "another Plan PR opened this", NOW)
+    world.github.state = replace(
+        world.github.state,
+        state="MERGED",
+        merged_at="2026-11-02T08:59:00Z",
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert key in world.health.open
+
+
+def test_should_reconcile_the_blueprint_drift_when_the_plan_merge_is_replayed(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=[
+            (PLAN_INDEX, _grade_plan("a" * 64)),
+            (BLUEPRINT, BLUEPRINT_TEXT),
+        ],
+        plan_text=_grade_plan(section_hash(BLUEPRINT_TEXT, "login")),
+    )
+    world.health.add("blueprint:drift", f"{GRADE_STORY} {BLUEPRINT}#login", NOW)
+    push_change(
+        world.origin,
+        "staging",
+        PLAN_INDEX,
+        _grade_plan(section_hash(BLUEPRINT_TEXT, "login")),
+        tmp_path / "refreshed-plan",
+    )
+    world.github.state = replace(
+        world.github.state,
+        state="MERGED",
+        merged_at="2026-11-02T08:59:00Z",
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-5"))
+
+    # Assert
+    assert "blueprint:drift" not in world.health.open
+
+
+def test_should_keep_the_live_drift_when_a_replay_names_an_older_sha(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=[
+            (PLAN_INDEX, _grade_plan("a" * 64)),
+            (BLUEPRINT, BLUEPRINT_TEXT),
+        ],
+        plan_text=_grade_plan(section_hash(BLUEPRINT_TEXT, "login")),
+    )
+    live = f"{GRADE_STORY} {BLUEPRINT}#login"
+    world.health.add("blueprint:drift", live, NOW)
+    world.github.state = replace(
+        world.github.state,
+        state="MERGED",
+        merged_at="2026-11-02T08:59:00Z",
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-5"))
+
+    # Assert
+    assert world.health.open["blueprint:drift"].message == live
 
 
 def test_should_stamp_no_approved_by_when_a_revised_story_merges_inside_the_unit(tmp_path):
@@ -2408,6 +3094,49 @@ def _gold_world(tmp_path, *, config=None, review_cycle=0):
     return world
 
 
+BLUEPRINT = ".ai-aftifacts/planning-artifacts/prds/prd.md"
+BLUEPRINT_TEXT = "## Login\n\nOnly one rule.\n"
+
+
+def _grade_plan(section_sha: str, anchor: str = "login") -> str:
+    return (
+        "version: 1\n"
+        "work_units:\n"
+        "  - id: epic-5\n"
+        "    flow: project\n"
+        "    path: .ai-aftifacts/planning-artifacts/epics.md\n"
+        "    reason: Several Stories share one design.\n"
+        "stories:\n"
+        f"  - id: {GRADE_STORY}\n"
+        "    unit: epic-5\n"
+        "    title: The graded Story\n"
+        "    kind: feature\n"
+        "    depends_on: []\n"
+        "    touches:\n"
+        "      - src/**\n"
+        "    blueprint_refs:\n"
+        f"      - doc: {BLUEPRINT}\n"
+        f"        anchor: {anchor}\n"
+        f"        sha256: {section_sha}\n"
+    )
+
+
+def _blueprint_world(tmp_path, *, section_sha: str, anchor="login", config=None):
+    """A gradeable Story whose plan at `staging` records `section_sha` for one section."""
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, _grade_plan(section_sha, anchor)),
+        config=config,
+    )
+    push_change(world.origin, "staging", BLUEPRINT, BLUEPRINT_TEXT, tmp_path / "blueprint")
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+    return world
+
+
 def _grades(world):
     return [record for record in world.records.records(GRADES) if record.kind == "grade.pr"]
 
@@ -2444,6 +3173,271 @@ def test_should_write_one_gold_grade_and_move_the_run_to_grading_when_every_resu
         "lab-1",
     )
     assert _records_of(world.records, "request.done")[0].fields["outside_key"] == (f"grade:{PR}:{world.head}")
+
+
+def test_should_grade_bronze_with_stale_blueprint_when_a_recorded_ref_hash_differs_at_staging(tmp_path):
+    # Arrange
+    world = _blueprint_world(tmp_path, section_sha="a" * 64)
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "bronze"
+    assert grade.fields["failed_checks"] == ["stale-blueprint"]
+
+
+def test_should_grade_bronze_with_stale_blueprint_when_the_referenced_section_is_gone(tmp_path):
+    # Arrange
+    world = _blueprint_world(tmp_path, section_sha="a" * 64, anchor="signup")
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "bronze"
+    assert grade.fields["failed_checks"] == ["stale-blueprint"]
+
+
+def test_should_grade_gold_when_every_recorded_ref_hash_matches_staging(tmp_path):
+    # Arrange
+    world = _blueprint_world(tmp_path, section_sha=section_hash(BLUEPRINT_TEXT, "login"))
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "gold"
+
+
+def test_should_name_stale_blueprint_in_the_grade_record_when_the_story_drifted(tmp_path):
+    # Arrange
+    world = _blueprint_world(tmp_path, section_sha="a" * 64)
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert "stale-blueprint" in grade.fields["failed_checks"]
+
+
+def test_should_flip_silver_to_bronze_when_only_the_recorded_hash_drifts(tmp_path):
+    # Arrange
+    world = _blueprint_world(
+        tmp_path,
+        section_sha=section_hash(BLUEPRINT_TEXT, "login"),
+        config=FakeConfig(always_review=("src/**",)),
+    )
+    world.target.execute(_grade_request(world.head))
+    silver = _grades(world)[-1]
+    push_change(world.origin, "staging", PLAN_INDEX, _grade_plan("a" * 64), tmp_path / "stale-plan")
+    head = _story_head(world, tmp_path, path="src/other.py", name="story-2")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    bronze = _grades(world)[-1]
+    assert (silver.fields["grade"], [flag["path"] for flag in silver.fields["risk_flags"]]) == (
+        "silver",
+        ["src/app.py"],
+    )
+    assert bronze.fields["grade"] == "bronze"
+    assert bronze.fields["failed_checks"] == ["stale-blueprint"]
+    assert bronze.fields["risk_flags"] == []
+
+
+def test_should_write_no_grade_when_the_plan_at_staging_cannot_be_read(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, "version: ["))
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF610"
+    assert _grades(world) == []
+
+
+def test_should_retry_the_same_request_id_when_the_first_answer_was_plan_invalid(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, "version: ["))
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+    first = world.target.execute(_grade_request(world.head))
+    push_change(world.origin, "staging", PLAN_INDEX, STAGING_PLAN, tmp_path / "fixed-plan")
+
+    # Act
+    second = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert first.to_data()["code"] == "CF610"
+    assert [grade.fields["grade"] for grade in _grades(world)] == ["gold"]
+    assert second.to_data()["outcome"] == f"PR {PR} graded gold at {world.head[:12]}"
+
+
+def test_should_refuse_the_grade_when_the_plan_is_listed_but_unreadable(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+    world.target._git = NullPlanGit(world.target._git)
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF610"
+    assert _grades(world) == []
+
+
+def test_should_refuse_cf610_when_a_listed_blueprint_document_cannot_be_read(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=[
+            (PLAN_INDEX, _grade_plan("a" * 64)),
+            (BLUEPRINT, BLUEPRINT_TEXT),
+        ],
+    )
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+    world.target._git = NullDocGit(world.target._git, BLUEPRINT)
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF610"
+    assert _grades(world) == []
+
+
+def test_should_grade_gold_when_the_story_branch_changes_the_plan_but_staging_did_not(tmp_path, monkeypatch):
+    # Arrange
+    matching = section_hash(BLUEPRINT_TEXT, "login")
+    world = _world(
+        tmp_path,
+        seed_staging=[
+            (PLAN_INDEX, _grade_plan(matching)),
+            (BLUEPRINT, BLUEPRINT_TEXT),
+        ],
+    )
+    _story_head(world, tmp_path)
+    head = _push(world, tmp_path, PLAN_INDEX, _grade_plan("a" * 64), "branch-plan")
+    # A Dev Agent may not write the plan; the protected-path rule is not what this test proves.
+    monkeypatch.setattr(execute_request_usecase, "story_pr_offenders", lambda *args, **kwargs: ())
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    assert _grades(world)[-1].fields["grade"] == "gold"
+
+
+def test_should_open_the_same_key_when_the_same_dependencies_are_listed_in_the_other_order(tmp_path):
+    # Arrange
+    keys = []
+    for order in (("3-2", "3-3"), ("3-3", "3-2")):
+        world = _world(
+            tmp_path / f"order-{order[0]}",
+            seed_staging=(PLAN_INDEX, _dependency_plan(order)),
+            plan_text=_dependency_plan(("3-3",)),
+        )
+        _seed_plan_verdict(world, world.head)
+
+        # Act
+        world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+        keys.append([key for key in world.health.open if key.startswith("plan:depends-on:3-1:")])
+
+    # Assert
+    assert keys[0] == keys[1] == [_depends_key("3-1", ("3-2", "3-3"))]
+
+
+def test_should_record_the_second_refusal_when_a_retry_refuses_with_another_code(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, "version: ["))
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+    first = world.target.execute(_grade_request(world.head))
+    push_change(world.origin, "staging", PLAN_INDEX, STAGING_PLAN, tmp_path / "fixed-plan")
+    world.snapshots.documents.pop(verdict_path(PR, world.head))
+
+    # Act
+    second = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert (first.to_data()["code"], second.to_data()["code"]) == ("CF610", "CF304")
+    assert [record.fields["code"] for record in _records_of(world.records, "request.refused")] == [
+        "CF610",
+        "CF304",
+    ]
+
+
+def test_should_answer_the_first_refusal_when_a_retry_is_refused_again_with_the_same_code(tmp_path):
+    # Arrange
+    world = _world(tmp_path, seed_staging=(PLAN_INDEX, "version: ["))
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+    first = world.target.execute(_grade_request(world.head))
+
+    # Act
+    second = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert (first.to_data()["code"], second.to_data()["code"]) == ("CF610", "CF610")
+    assert len(_records_of(world.records, "request.refused")) == 1
+
+
+def test_should_grade_bronze_with_stale_blueprint_when_a_document_is_gone(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, _grade_plan("a" * 64)),
+    )
+    _story_head(world, tmp_path)
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "bronze"
+    assert grade.fields["failed_checks"] == ["stale-blueprint"]
 
 
 def test_should_write_silver_naming_the_path_when_a_changed_path_is_in_always_review(tmp_path):

@@ -7,6 +7,18 @@
       "skillPath": "skills/architecture-design/SKILL.md",
       "computedHash": "adc3471c066b02c89b5987fb4e72abf5563b46133beac53ec38c1f3de53e7d7c"
     },
+    "bmad-leader": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-leader/SKILL.md",
+      "computedHash": "2bde56fdda6a5c64cb03abae56b01f5bb6f8e2d681861dc54909627b0d4a0acc"
+    },
+    "close-loop-dev-setup": {
+      "source": "bmad-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/close-loop-dev-setup/SKILL.md",
+      "computedHash": "46cdb77443844d0389136c9f5c4de2320fd351c96dbd95778ddd07b51af399b2"
+    },
     "create-intent": {
       "source": "bmad-labs/skills",
       "sourceType": "github",
