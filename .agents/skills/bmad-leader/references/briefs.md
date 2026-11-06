@@ -4,7 +4,7 @@ Name the skills; never paste or paraphrase their steps. The subagent loads each 
 
 Every brief carries a context pack. A brief without one is incomplete.
 
-Keep one session per persistent role per Story: planner, builder, verifier. Fix rounds continue in those sessions. Reviewers are fresh every round; the UAT Runner is fresh every run.
+Keep one session per persistent role per Story: builder and verifier, plus the planner on a Phase split harness. Fix rounds continue in those sessions. Reviewers are fresh every round; the UAT Runner is fresh every run.
 
 ## Current situation note
 
@@ -99,7 +99,7 @@ Rules:
 - Work only in <worktree or path>. Do not touch files owned by another Story.
 - Do not edit intent, PRD, spine, or designs. If the design is wrong, stop and
   report the mismatch with file:line evidence.
-- Do not commit, merge, or push.
+- Commit only on your Story branch or worktree; do not merge or push.
 - Fix every finding this Story can prove. Defer only when blocked; name the blocker.
 - Tests: <unit / integration / e2e / UAT level>.
 
@@ -111,7 +111,66 @@ Deliver:
 - One sentence per open decision, with the options and your recommendation.
 ```
 
+## Builder brief (Full build)
+
+Claude Code and Copilot (CLI, app, VS Code Copilot harness). One builder runs the whole `bmad-build`.
+
+```markdown
+You are the builder for Story <id>. Model <model>, effort <effort>.
+
+Load `bmad-build` and run it end to end for this Story: clarify and route,
+plan, implement, review, patch, present. Do not skip or shorten any step.
+Load <domain skills, for example `cpp-embedded`> before you write code in that domain.
+Follow <CLAUDE.md / AGENTS.md> and <standards path>.
+
+The leader is your user. At every `bmad-build` question or gate — intent gap,
+plan approval, reject, defer — message the leader and wait for the answer. (Copilot: end your turn with
+the question; the leader answers with write_agent.)
+Send the plan for approval before you write code.
+
+Review: spawn the three `bmad-build` lenses as fresh subagents, one lens each,
+named review-<lens>-r<n>-s<story>, with these models from `.leader.json`
+(name the model and effort in each lens prompt): Blind Hunter <model/effort>,
+Edge Cases Hunter <model/effort>, Verification Gap Finder <model/effort>.
+
+On a fix round, continue this session: close the findings at <path> through
+`bmad-build`'s patch loop, then run the three lenses again as new subagents.
+
+Commit only on <branch or worktree>. Do not merge and do not push.
+
+Context pack: <paths, per the Context pack table>.
+
+Report when `bmad-build` presents:
+- Result and commit SHA on the Story branch.
+- Review: the three lens session ids, findings, and what was patched, rejected or deferred.
+- Deferred items with blocker and unblock condition.
+- Tests you ran, with counts.
+```
+
+## Builder brief (Phase split)
+
+OpenCode and VS Code Local. Implement phase only, from the approved plan. On VS Code Local every round is a new subagent: include the previous report.
+
+```markdown
+You are the builder for Story <id>. Model <model>, effort <effort>.
+
+Load `bmad-build` and run its Implement phase only, from the approved plan at <path>.
+Skip its review phase; the leader dispatches the reviewers.
+Load <domain skills> before you write code in that domain. Follow <CLAUDE.md / AGENTS.md>.
+
+Commit only on <branch or worktree>. Do not merge and do not push.
+
+Context pack: <paths>.
+
+On a fix round, continue this session and close the findings at <path> through `bmad-build`'s Patch phase.
+(VS Code Local: this is a new subagent. Read the previous report at <path> first; nothing else carries over.)
+
+Report: files changed, commit SHA, tests run with counts, open questions.
+```
+
 ## Planner brief
+
+At epic start on every harness; per Story on a Phase split harness only.
 
 ```markdown
 You are planning Story <id>. Do not write product code and do not implement.
@@ -139,7 +198,7 @@ You are the verifier for Story <id>. Do not edit product code.
 Load `manual-testing` when the Story has UAT cases.
 
 Context: AC <FR-n/AD-n>, branch <head>, base <sha>, UAT cases <path>.
-If this is a re-run after a fix, continue this session.
+If this is a re-run after a fix, continue this session. (VS Code Local: this is a new subagent; the previous report is at <path>.)
 
 You own the UAT cases. If a case is wrong, fix the case or harness, then ask a
 new UAT Runner to rerun the failed cases. If the product is wrong, do not edit
