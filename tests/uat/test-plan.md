@@ -448,6 +448,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-6.5-01 | The last Story of a unit claimed writes one `notice` in the PO's inbox keyed `runner:next-unit:<unit>`, names the unit and the due plan, and rings the PO's bell once | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-07/`), claim → one PO notice + wake | `TC-6.5-01-the-last-story-rings-the-po.md` |
 | TC-6.5-02 | A Story with another Story of its unit ahead of it writes no PO item and rings no bell, while the same plan's last Story does write one | Critical | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-07/`), mid-unit silent, then the next claim rings | `TC-6.5-02-a-mid-unit-claim-writes-nothing.md` |
 | TC-6.5-03 | Claiming the last Story again after a park writes no second item and no second bell, because the item is keyed by the unit | High | PASS 2026-11-06 (VM, run `tests/uat/run/2026-11-06-07/`), repeat claim writes nothing | `TC-6.5-03-a-repeat-claim-writes-nothing.md` |
+| TC-6.6-01 | A `main` → `staging` sync names the drifted Story in `blueprint:drift`, writes one DM `notice` keyed `runner:blueprint-drift:<story>:<12 hex of the drifted sections>`, rings the bell once, names the Story in the PO notice, and a reordered ref list plus a later `main` move write no second item | Critical | BLOCKED 2026-11-07 (VM, run `tests/uat/run/2026-11-07-01/`) — every drift fact held; case defects D1/D2 fixed, rerun pending | `TC-6.6-01-a-sync-names-the-drifted-story-and-asks-for-a-recheck.md` |
+| TC-6.6-02 | A PR on a Story whose recorded section hash moved grades `bronze` with only `stale-blueprint` and no flag, and a Story whose hash still matches grades `gold` | Critical | BLOCKED 2026-11-07 (VM, run `tests/uat/run/2026-11-07-01/`) — the Bronze leg passed; the Gold seed defect D3 is fixed, rerun pending | `TC-6.6-02-a-drifted-pr-grades-bronze-a-matching-sha-gold.md` |
+| TC-6.6-03 | A merged Plan PR that changes one `depends_on` opens one `plan:depends-on:<story>:<digest>` problem; the next digest reports `dependency-changed` (subject = the Story), writes the DM's `health` item, and consumes the key | Critical | PASS 2026-11-07 (VM, run `tests/uat/run/2026-11-07-01/`), key, digest, item and removal | `TC-6.6-03-a-dependency-change-reaches-the-digest.md` |
+| TC-6.6-04 | A plan present but unreadable opens `blueprint:drift:unreadable` without claiming "no drift"; the next sync that reads the plan closes it, and a matching hash leaves `blueprint:drift` absent | High | PASS 2026-11-07 (VM, run `tests/uat/run/2026-11-07-01/`), opens with the fault and closes | `TC-6.6-04-an-unreadable-blueprint-opens-and-closes-its-key.md` |
 
 ## 6. Test Data
 
@@ -809,3 +813,27 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   it again with a new request id: that is the lookup by unit, not the request-id replay. The PO is
   registered as an idle session so the wake can ring its bell; the dispatch after each claim launches
   the sleeping stand-in, so no Claude Code turn is spent.
+- The 6.6 cases reuse the same harness and need no model turn and no `cua-vm`. TC-6.6-01 pushes a plan
+  with two Stories in the unit — 6-6 is `done` and drifts on two sections, 6-7 is `ready-for-dev` so no
+  release report is due — plus a Blueprint document with two sections to the stand-in `origin`'s `main`,
+  then reads `registry/health.json`, the DM inbox, the PO inbox and the doorbell. Its later legs move
+  `main` and let the GitHub watch sync on its own `loop` tick; the cursor in `github-watch.json` is saved
+  after the sync returns, so a matching cursor proves the leg ran. The DM item key is content-based, so a
+  reordered `blueprint_refs` list writes no second item, while the same section drifting to a new hash
+  writes one. `blueprint:drift` is never consumed by the digest, so the case keeps reading it across the
+  later heads. The PO notice id keeps its plain `runner:notice:main:<prev>:<head>` shape on a clean sync
+  and gains the drift digest only when drift exists; TC-6.6-01 asserts the drift-suffixed id. TC-6.6-02
+  reads the plan at `staging` and holds two Stories in one plan: one records a stale hash and one records
+  the document's real section hash, computed with `blueprint_section.section_hash` before the plan is
+  written, so the only difference between the Bronze leg and the Gold leg is the recorded hash. TC-6.6-03
+  merges a Plan PR whose head adds one `depends_on` entry, so the key is
+  `plan:depends-on:6-6:<12 hex of the before list>`; it reads `health.json` right after the merge to see
+  that key, then seeds one digest record 20 awake minutes old between two runner starts, because the write
+  journal is read once per process and a digest is due only 15 awake minutes after the newest one. It
+  reads the digest record, the DM's `health` item, and a second `health.json` snapshot that proves the
+  digest consumed the key. TC-6.6-04 pushes a plan that does not parse, reads
+  `blueprint:drift:unreadable`, then pushes a valid plan and a document with a matching hash and reads the
+  same key gone. Every plan in the four cases names one real `blueprint_refs` entry per Story, because the
+  plan schema requires at least one; TC-6.6-04's first plan is the deliberate unreadable fixture. The DM's
+  real `SendMessage` ask to the PO and the re-check Story it opens need a live DM turn, which the harness
+  does not run: that leg is BLOCKED and the skill text covers it.

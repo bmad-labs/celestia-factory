@@ -288,3 +288,30 @@ def test_should_answer_bronze_when_one_of_two_gate_runs_is_red():
     # Assert
     assert target.grade == BRONZE
     assert target.failed_checks == (GATE_CHECK,)
+
+
+def test_should_answer_gold_when_no_story_drifted():
+    # Arrange
+    checks = (GATE, TESTS)
+    holdouts = (_holdout("HS-01", "pass"),)
+
+    # Act
+    target = pr_grade(checks, holdouts, SHA, APPROVE, (), (), drifted=())
+
+    # Assert
+    assert target.grade == GOLD
+
+
+def test_should_answer_bronze_naming_stale_blueprint_when_a_section_drifted():
+    # Arrange
+    checks = (GATE, TESTS)
+    holdouts = (_holdout("HS-01", "pass"),)
+    drifted = ("docs/prd.md#login",)
+
+    # Act
+    target = pr_grade(checks, holdouts, SHA, APPROVE, (), (), drifted=drifted)
+
+    # Assert
+    assert target.grade == BRONZE
+    assert target.failed_checks == ("stale-blueprint",)
+    assert target.risk_flags == ()

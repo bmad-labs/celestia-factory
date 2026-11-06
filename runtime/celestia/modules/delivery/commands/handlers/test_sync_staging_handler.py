@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from referencing import Registry, Resource
 
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
+from celestia.modules.delivery.usecases.blueprint_drift_report import sections_digest
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.observing.usecases.fakes import FakeHealth, FakeSnapshots
 from celestia.modules.publishing.usecases.fakes import (
@@ -21,11 +23,14 @@ from celestia.modules.sessions.commands.wake_agent_command import WakeAgentComma
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -44,8 +49,21 @@ DESIGNS = (
 )
 
 
+def _plan():
+    """The real plan text rules, over no folder: only `entries(text)` is asked."""
+    return YamlPlanRepository(GATE, PyYamlParser(), JsonschemaValidator())
+
+
 def _target(
-    git, records=None, snapshots=None, health=None, woken=None, app_token=None, origin_url=URL, gate=GATE
+    git,
+    records=None,
+    snapshots=None,
+    health=None,
+    woken=None,
+    app_token=None,
+    origin_url=URL,
+    gate=GATE,
+    plan=None,
 ):
     """The handler over in-memory stores; `woken` notes each wake it sends."""
     bus = CommandBus()
@@ -60,6 +78,7 @@ def _target(
         snapshots or FakeSnapshots(),
         health or FakeHealth(),
         bus,
+        plan or _plan(),
         lambda: NOW,
     )
 
@@ -80,6 +99,8 @@ def test_should_clone_and_merge_main_from_main_when_origin_has_no_staging():
         ("worktree_add_detached", GATE, MERGE, "origin/main"),
         ("merge", MERGE, "origin/main", IDENTITY),
         ("push", "staging", "token1"),
+        ("ls_tree", "HEAD"),
+        ("file_at", "HEAD", ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"),
     ]
 
 
@@ -96,6 +117,8 @@ def test_should_reset_the_merge_worktree_and_push_nothing_when_staging_already_h
         ("fetch", GATE, "token1"),
         ("reset_hard", MERGE, "origin/staging"),
         ("merge", MERGE, "origin/main", IDENTITY),
+        ("ls_tree", "HEAD"),
+        ("file_at", "HEAD", ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"),
     ]
 
 
@@ -147,6 +170,8 @@ def test_should_add_the_merge_worktree_at_staging_when_the_gate_exists_and_merge
         ("worktree_prune", GATE),
         ("worktree_add_detached", GATE, MERGE, "origin/staging"),
         ("merge", MERGE, "origin/main", IDENTITY),
+        ("ls_tree", "HEAD"),
+        ("file_at", "HEAD", ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"),
     ]
 
 
@@ -176,12 +201,14 @@ def test_should_fetch_merge_and_push_again_once_when_someone_pushed_staging_firs
     target.execute(SyncStagingCommand())
 
     # Assert
-    assert mock_git.calls[-5:] == [
+    assert mock_git.calls[-7:] == [
         ("push", "staging", "token1"),
         ("fetch", GATE, "token1"),
         ("reset_hard", MERGE, "origin/staging"),
         ("merge", MERGE, "origin/main", IDENTITY),
         ("push", "staging", "token1"),
+        ("ls_tree", "HEAD"),
+        ("file_at", "HEAD", ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"),
     ]
 
 
@@ -529,3 +556,716 @@ def _inbox_schema() -> tuple[dict, Registry]:
         [(document["$id"], Resource.from_contents(document)) for document in [inbox, *related]]
     )
     return inbox, registry
+
+
+DOC = ".ai-aftifacts/planning-artifacts/prds/prd.md"
+SPEC = ".ai-aftifacts/implementation-artifacts/spec-3-1-login.md"
+PLAN = ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"
+DOC_TEXT = "## Login\n\nOnly one rule.\n"
+
+
+def _story_block(story_id: str, refs: list[tuple[str, str, str]], depends_on=()) -> str:
+    needs = ", ".join(depends_on)
+    lines = [
+        f"  - id: {story_id}",
+        "    unit: epic-3",
+        "    title: A Story",
+        "    kind: feature",
+        f"    depends_on: [{needs}]",
+        "    touches:",
+        "      - src/**",
+        "    blueprint_refs:",
+    ]
+    for doc, anchor, sha in refs:
+        lines += [
+            f"      - doc: {doc}",
+            f"        anchor: {anchor}",
+            f"        sha256: {sha}",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def _plan_text(stories: list[tuple[str, list[tuple[str, str, str]]]]) -> str:
+    body = "".join(_story_block(story_id, refs) for story_id, refs in stories)
+    return (
+        "version: 1\n"
+        "work_units:\n"
+        "  - id: epic-3\n"
+        "    flow: project\n"
+        "    path: .ai-aftifacts/planning-artifacts/epics.md\n"
+        "    reason: Several Stories share one design.\n"
+        "stories:\n" + body
+    )
+
+
+def _spec(status: str) -> str:
+    return f"---\nstatus: '{status}'\n---\n\n# A Story\n"
+
+
+def _tip_git(files: dict[str, str]) -> FakeGit:
+    """A merge that already holds `files` at `HEAD`, with the tip the DM item keys on."""
+    return FakeGit(
+        repositories={GATE, MERGE},
+        refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"},
+        files={f"HEAD:{path}": text for path, text in files.items()},
+    )
+
+
+def test_should_list_the_story_when_its_recorded_section_hash_differs_at_the_synced_tip():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    health = FakeHealth()
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert health.open["blueprint:drift"].message == f"3-1 {DOC}#login"
+
+
+def test_should_list_the_story_when_the_referenced_section_is_gone_from_the_synced_tip():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "signup", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    health = FakeHealth()
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert f"3-1 {DOC}#signup" in health.open["blueprint:drift"].message
+
+
+def test_should_close_the_drift_problem_when_every_recorded_hash_matches_the_synced_tip():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", section_hash(DOC_TEXT, "login"))])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    health = FakeHealth()
+    health.add("blueprint:drift", "3-1 stale", NOW)
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert health.problems() == []
+
+
+def test_should_name_the_affected_stories_in_the_po_notice_when_the_sync_finds_drift():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = FakeRecords()
+    target = _target(
+        mock_git,
+        records=records,
+        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [item] = [entry for entry in records.paths[inbox_log("po")] if entry.fields["item"] == "notice"]
+    assert "3-1" in item.fields["summary"]
+
+
+def test_should_keep_the_po_notice_text_when_the_sync_finds_no_drift():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", section_hash(DOC_TEXT, "login"))])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = FakeRecords()
+    target = _target(
+        mock_git,
+        records=records,
+        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [item] = records.paths[inbox_log("po")]
+    assert item.fields["summary"] == f"main moved from {PREVIOUS} to {HEAD}. Re-check the planned Stories."
+
+
+def test_should_write_no_drift_and_still_succeed_when_the_plan_at_the_tip_does_not_parse():
+    # Arrange
+    mock_git = _tip_git({PLAN: "version: [", DOC: DOC_TEXT, SPEC: _spec("done")})
+    health = FakeHealth()
+    health.add("blueprint:drift", "3-1 stale", NOW)
+    records = FakeRecords()
+    target = _target(mock_git, records=records, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert health.open["blueprint:drift"].message == "3-1 stale"
+    assert records.paths.get(inbox_log("delivery-manager"), []) == []
+
+
+def test_should_report_one_drift_per_story_when_two_stories_share_a_document():
+    # Arrange
+    plan = _plan_text(
+        [
+            ("3-1", [(DOC, "login", "a" * 64)]),
+            ("3-2", [(DOC, "signup", "b" * 64)]),
+        ]
+    )
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    health = FakeHealth()
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    message = health.open["blueprint:drift"].message
+    assert message == f"3-1 {DOC}#login; 3-2 {DOC}#signup"
+
+
+def test_should_wake_the_delivery_manager_when_an_affected_story_is_done():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = FakeRecords()
+    woken = []
+    target = _target(mock_git, records=records, woken=woken)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [item] = records.paths[inbox_log("delivery-manager")]
+    assert item.request_id.startswith("runner:blueprint-drift:3-1:")
+    assert item.fields["ref"] == DOC
+    assert woken == [WakeAgentCommand("delivery-manager", "notice")]
+
+
+def test_should_not_wake_the_delivery_manager_when_an_affected_story_is_not_done():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("in-progress")})
+    records = FakeRecords()
+    woken = []
+    target = _target(mock_git, records=records, woken=woken)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert records.paths.get(inbox_log("delivery-manager"), []) == []
+    assert woken == []
+
+
+def test_should_write_one_dm_item_when_the_sync_repeats_at_the_same_tip(tmp_path):
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = _real_records(tmp_path)
+    woken = []
+    target = _target(mock_git, records=records, woken=woken)
+
+    # Act
+    target.execute(SyncStagingCommand())
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert len(records.records(inbox_log("delivery-manager"))) == 1
+    assert woken == [WakeAgentCommand("delivery-manager", "notice")]
+
+
+def test_should_not_wake_anyone_when_no_story_drifted():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", section_hash(DOC_TEXT, "login"))])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = FakeRecords()
+    woken = []
+    target = _target(mock_git, records=records, woken=woken)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert records.paths.get(inbox_log("delivery-manager"), []) == []
+    assert woken == []
+
+
+def test_should_tell_the_delivery_manager_to_ask_the_po_for_a_recheck_story():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = FakeRecords()
+    target = _target(mock_git, records=records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [item] = records.paths[inbox_log("delivery-manager")]
+    summary_text = item.fields["summary"]
+    assert "3-1" in summary_text
+    assert f"{DOC}#login" in summary_text
+    assert "PO" in summary_text and "re-check" in summary_text
+
+
+SPEC_TWO = ".ai-aftifacts/implementation-artifacts/spec-3-2-second.md"
+
+
+def test_should_write_no_drift_when_the_plan_at_the_tip_is_empty():
+    # Arrange
+    mock_git = _tip_git({PLAN: "", DOC: DOC_TEXT, SPEC: _spec("done")})
+    health = FakeHealth()
+    health.add("blueprint:drift", "3-1 stale", NOW)
+    records = FakeRecords()
+    target = _target(mock_git, records=records, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert health.open["blueprint:drift"].message == "3-1 stale"
+    assert records.paths.get(inbox_log("delivery-manager"), []) == []
+
+
+class BrokenSpecGit(FakeGit):
+    """A git the test makes fail on one file read, as a torn worktree does."""
+
+    def __init__(self, broken, **kwargs):
+        super().__init__(**kwargs)
+        self.broken = broken
+
+    def file_at(self, path, ref, file):
+        if file == self.broken:
+            self._call("file_at", ref, file)
+            raise OSError(f"{file} did not read")
+        return super().file_at(path, ref, file)
+
+
+def test_should_still_wake_the_delivery_manager_for_the_other_stories_when_one_spec_does_not_read():
+    # Arrange
+    plan = _plan_text(
+        [
+            ("3-1", [(DOC, "login", "a" * 64)]),
+            ("3-2", [(DOC, "login", "b" * 64)]),
+        ]
+    )
+    files = {
+        PLAN: plan,
+        DOC: DOC_TEXT,
+        SPEC: _spec("done"),
+        SPEC_TWO: _spec("done"),
+    }
+    mock_git = BrokenSpecGit(
+        SPEC_TWO,
+        repositories={GATE, MERGE},
+        refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"},
+        files={f"HEAD:{path}": text for path, text in files.items()},
+    )
+    records = FakeRecords()
+    target = _target(mock_git, records=records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [item] = records.paths[inbox_log("delivery-manager")]
+    assert item.request_id.startswith("runner:blueprint-drift:3-1:")
+    assert "3-1" in item.fields["summary"]
+
+
+def test_should_write_one_dm_item_when_the_drift_survives_a_later_main_move(tmp_path):
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = _real_records(tmp_path)
+    woken = []
+    target = _target(
+        mock_git,
+        records=records,
+        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+        woken=woken,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+    mock_git.refs[MAIN_REF] = "m2"
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert len(records.records(inbox_log("delivery-manager"))) == 1
+    assert len([command for command in woken if command.agent_id == "delivery-manager"]) == 1
+
+
+def test_should_name_every_drifted_section_in_the_dm_item():
+    # Arrange
+    plan = _plan_text(
+        [
+            ("3-1", [(DOC, "login", "a" * 64), (DOC, "signup", "b" * 64)]),
+        ]
+    )
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = FakeRecords()
+    target = _target(mock_git, records=records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [item] = records.paths[inbox_log("delivery-manager")]
+    assert f"{DOC}#login" in item.fields["summary"]
+    assert f"{DOC}#signup" in item.fields["summary"]
+
+
+def test_should_write_one_po_notice_when_the_same_sync_runs_twice_with_the_same_drift(tmp_path):
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = _real_records(tmp_path)
+    target = _target(
+        mock_git,
+        records=records,
+        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [notice_item] = [entry for entry in records.records(inbox_log("po")) if entry.fields["item"] == "notice"]
+    assert notice_item.request_id == (
+        f"runner:notice:main:{PREVIOUS}:{HEAD}:{sections_digest((f'{DOC}#login',))}"
+    )
+
+
+def test_should_write_a_second_po_notice_when_a_retry_finds_drift_the_first_run_missed(tmp_path):
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    mock_git.failures["file_at"] = [OSError("the plan did not read")]
+    records = _real_records(tmp_path)
+    target = _target(
+        mock_git,
+        records=records,
+        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [first, second] = [
+        entry for entry in records.records(inbox_log("po")) if entry.fields["item"] == "notice"
+    ]
+    assert first.request_id == f"runner:notice:main:{PREVIOUS}:{HEAD}"
+    assert second.request_id.endswith(f":{sections_digest((f'{DOC}#login',))}")
+
+
+def test_should_write_the_drift_problem_to_the_health_file_on_a_real_sync(tmp_path):
+    # Arrange
+    origin = make_origin(tmp_path)
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    push_change(origin, "main", PLAN, plan, tmp_path / "sync-plan")
+    push_change(origin, "main", DOC, DOC_TEXT, tmp_path / "sync-doc")
+    push_change(origin, "main", SPEC, _spec("done"), tmp_path / "sync-spec")
+    health = JsonHealthProblemRepository(tmp_path / "health.json", lambda: NOW)
+    target = _target(GitCliApi(), origin_url=str(origin), gate=tmp_path / "gate", health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [problem] = health.problems()
+    assert problem.key == "blueprint:drift"
+    assert f"3-1 {DOC}#login" in problem.message
+
+
+def test_should_write_one_dm_item_when_the_refs_reorder_without_a_new_change(tmp_path):
+    # Arrange
+    first = _plan_text([("3-1", [(DOC, "login", "a" * 64), (DOC, "signup", "b" * 64)])])
+    second = _plan_text([("3-1", [(DOC, "signup", "b" * 64), (DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: first, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = _real_records(tmp_path)
+    woken = []
+    target = _target(mock_git, records=records, woken=woken)
+    target.execute(SyncStagingCommand())
+
+    # Act
+    mock_git.files[f"HEAD:{PLAN}"] = second
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [item] = records.records(inbox_log("delivery-manager"))
+    assert f"{DOC}#login" in item.fields["summary"]
+    assert f"{DOC}#signup" in item.fields["summary"]
+    assert len([command for command in woken if command.agent_id == "delivery-manager"]) == 1
+
+
+def test_should_write_a_second_dm_item_when_the_same_section_drifts_again(tmp_path):
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = _real_records(tmp_path)
+    woken = []
+    target = _target(mock_git, records=records, woken=woken)
+    target.execute(SyncStagingCommand())
+
+    # Act
+    mock_git.files[f"HEAD:{DOC}"] = "## Login\n\nThe Blueprint changed again.\n"
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert len(records.records(inbox_log("delivery-manager"))) == 2
+    assert len([command for command in woken if command.agent_id == "delivery-manager"]) == 2
+
+
+def test_should_treat_a_document_missing_from_the_tree_as_drift():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: plan, SPEC: _spec("done")})
+    health = FakeHealth()
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert f"3-1 {DOC}#login" in health.open["blueprint:drift"].message
+
+
+def test_should_write_no_drift_when_a_present_document_cannot_be_read():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = BrokenSpecGit(
+        DOC,
+        repositories={GATE, MERGE},
+        refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"},
+        files={
+            f"HEAD:{path}": text for path, text in {PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")}.items()
+        },
+    )
+    health = FakeHealth()
+    health.add("blueprint:drift", "3-1 stale", NOW)
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert health.open["blueprint:drift"].message == "3-1 stale"
+
+
+def test_should_write_no_drift_when_a_present_plan_cannot_be_read():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = BrokenSpecGit(
+        PLAN,
+        repositories={GATE, MERGE},
+        refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"},
+        files={
+            f"HEAD:{path}": text for path, text in {PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")}.items()
+        },
+    )
+    health = FakeHealth()
+    health.add("blueprint:drift", "3-1 stale", NOW)
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert health.open["blueprint:drift"].message == "3-1 stale"
+
+
+def test_should_keep_the_plain_po_notice_id_when_the_sync_finds_no_drift():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", section_hash(DOC_TEXT, "login"))])])
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = FakeRecords()
+    target = _target(
+        mock_git,
+        records=records,
+        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [item] = records.paths[inbox_log("po")]
+    assert item.request_id == f"runner:notice:main:{PREVIOUS}:{HEAD}"
+
+
+class ListedUnreadableGit(FakeGit):
+    """A tree that lists one path while its read answers None, as `git show` does on failure."""
+
+    def __init__(self, unreadable, **kwargs):
+        super().__init__(**kwargs)
+        self.unreadable = unreadable
+
+    def file_at(self, path, ref, file):
+        if file == self.unreadable:
+            self._call("file_at", ref, file)
+            return None
+        return super().file_at(path, ref, file)
+
+
+def test_should_write_no_drift_when_the_plan_is_listed_but_unreadable():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = ListedUnreadableGit(
+        PLAN,
+        repositories={GATE, MERGE},
+        refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"},
+        files={
+            f"HEAD:{path}": text for path, text in {PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")}.items()
+        },
+    )
+    health = FakeHealth()
+    health.add("blueprint:drift", "3-1 stale", NOW)
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert health.open["blueprint:drift"].message == "3-1 stale"
+    assert "blueprint:drift:unreadable" in health.open
+
+
+def test_should_write_no_drift_when_a_listed_document_is_unreadable():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = ListedUnreadableGit(
+        DOC,
+        repositories={GATE, MERGE},
+        refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"},
+        files={
+            f"HEAD:{path}": text for path, text in {PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")}.items()
+        },
+    )
+    health = FakeHealth()
+    health.add("blueprint:drift", "3-1 stale", NOW)
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert health.open["blueprint:drift"].message == "3-1 stale"
+    assert "blueprint:drift:unreadable" in health.open
+
+
+def test_should_open_one_unreadable_key_when_the_plan_cannot_be_read_and_close_it_on_the_next_clean_sync():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    mock_git = BrokenSpecGit(
+        PLAN,
+        repositories={GATE, MERGE},
+        refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"},
+        files={
+            f"HEAD:{path}": text for path, text in {PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done")}.items()
+        },
+    )
+    health = FakeHealth()
+    target = _target(mock_git, health=health)
+    target.execute(SyncStagingCommand())
+
+    # Act
+    mock_git.broken = "nothing"
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "blueprint:drift:unreadable" not in health.open
+
+
+def test_should_write_no_dm_item_when_a_drifted_story_has_two_spec_files():
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    second = ".ai-aftifacts/implementation-artifacts/spec-3-1-second.md"
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done"), second: _spec("done")})
+    records = FakeRecords()
+    target = _target(mock_git, records=records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert records.paths.get(inbox_log("delivery-manager"), []) == []
+
+
+def test_should_warn_with_both_paths_when_a_story_has_two_spec_files(caplog):
+    # Arrange
+    plan = _plan_text([("3-1", [(DOC, "login", "a" * 64)])])
+    second = ".ai-aftifacts/implementation-artifacts/spec-3-1-second.md"
+    mock_git = _tip_git({PLAN: plan, DOC: DOC_TEXT, SPEC: _spec("done"), second: _spec("done")})
+    target = _target(mock_git)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        target.execute(SyncStagingCommand())
+
+    # Assert
+    assert SPEC in caplog.text and second in caplog.text and "3-1" in caplog.text
+
+
+def test_should_close_the_unreadable_key_when_the_plan_is_absent():
+    # Arrange
+    mock_git = FakeGit(
+        repositories={GATE, MERGE},
+        refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"},
+    )
+    health = FakeHealth()
+    health.add("blueprint:drift:unreadable", "the plan did not read", NOW)
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "blueprint:drift:unreadable" not in health.open
+
+
+def test_should_close_the_drift_when_the_plan_is_absent():
+    # Arrange
+    mock_git = FakeGit(
+        repositories={GATE, MERGE},
+        refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"},
+    )
+    health = FakeHealth()
+    health.add("blueprint:drift", "3-1 stale", NOW)
+    target = _target(mock_git, health=health)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "blueprint:drift" not in health.open
+
+
+def test_should_answer_the_same_notice_id_when_the_drifted_sections_reorder(tmp_path):
+    # Arrange
+    first = _plan_text([("3-1", [(DOC, "login", "a" * 64), (DOC, "signup", "b" * 64)])])
+    second = _plan_text([("3-1", [(DOC, "signup", "b" * 64), (DOC, "login", "a" * 64)])])
+    mock_git = _tip_git({PLAN: first, DOC: DOC_TEXT, SPEC: _spec("done")})
+    records = _real_records(tmp_path)
+    target = _target(
+        mock_git,
+        records=records,
+        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+    )
+    target.execute(SyncStagingCommand())
+
+    # Act
+    mock_git.files[f"HEAD:{PLAN}"] = second
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [item] = [entry for entry in records.records(inbox_log("po")) if entry.fields["item"] == "notice"]
+    assert item.request_id == f"runner:notice:main:{PREVIOUS}:{HEAD}:c77e2454533d"

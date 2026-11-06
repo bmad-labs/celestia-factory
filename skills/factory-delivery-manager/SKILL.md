@@ -380,6 +380,12 @@ and never drives the fix (FR-14).
 
 The issue stays open until the User closes it: the comment is the report, not the end.
 
+## Blueprint drift
+
+A `notice` whose summary names a `done` Story and a changed Blueprint section means the Blueprint moved
+under a Story that already shipped. Its `ref` is the document. Read the changed section at that document,
+then `SendMessage` the PO Agent one re-check Story request that cites that section. Do not fix it yourself.
+
 ## Park a waiting Story
 
 An Escalation on a Story in `claimed`, `building`, `validating`, `reviewing` or `grading` stops that Story,
@@ -406,7 +412,7 @@ the digest it names with `celestia records show` `--record health` `--id <ref>`,
 `celestia records tail --record health --n 1`.
 
 Each problem names its `check`, its `subject` and a `detail` in plain words. The checks are `stuck-lab`,
-`stale-claim`, `staging-failing` and `health-problem`; `dependency-changed` answers empty until Story 6.6.
+`stale-claim`, `staging-failing`, `dependency-changed` and `health-problem`.
 
 Give each problem one of three answers:
 

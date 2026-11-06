@@ -467,3 +467,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/epic-5-retro-2026-11-06.md`
   summary: Story 5.4's reply intake is half-built: no watch turns a review-thread reply into a DM inbox item, so AC 2 and AC 4 of 5.4 are only half-served.
   evidence: high. `spec-5-4:322-323`; the approved design now carries `review-reply` (C26) and the `review.thread` kind (C28), but no code writes either. Blocker: a Story that owns the watch and the thread record; RETRO-5-06.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-6-6-blueprint-drift.md`
+  summary: The same drift content that diverges again after a heal reuses one DM ask, because the item key is the Story and the section-content digest.
+  evidence: low. `blueprint_drift.py:70` keys `Drift.digest` on the sorted section hashes, so a section that returns to a previously reported content answers the earlier item id and the real append returns the old record. The next new content writes a new ask, so the Story still hears of every distinct drift. Blocker: a drift identity that includes the heal and re-divergence, or an ack marker.

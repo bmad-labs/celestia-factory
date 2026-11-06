@@ -760,6 +760,7 @@ def _command_handlers(
     | StopSessionHandler
 ]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
+    merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
     built = {
         SyncStagingHandler: SyncStagingHandler(
             outside.git,
@@ -770,6 +771,7 @@ def _command_handlers(
             snapshots,
             health,
             bus,
+            merge_plan,
         ),
         DispatchStoryHandler: DispatchStoryHandler(
             DispatchStoryUseCase(

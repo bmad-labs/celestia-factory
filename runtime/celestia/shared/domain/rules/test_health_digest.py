@@ -14,6 +14,8 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.health_digest import (
     DELIVERY_MANAGER,
+    DEPENDENCY_CHANGED,
+    DEPENDENCY_KEY,
     HEALTH_PROBLEM,
     STAGING_FAILING,
     STALE_CLAIM,
@@ -259,15 +261,56 @@ def test_should_report_every_health_problem_with_its_key_as_the_subject():
     assert found == (Problem(HEALTH_PROBLEM, "sync:main-staging", "main does not merge into staging"),)
 
 
-def test_should_answer_empty_when_the_blueprint_drift_list_is_not_built():
+def test_should_report_dependency_changed_when_a_plan_dependency_problem_is_open():
     # Arrange
-    target = dependency_changed
+    open_problems = [HealthProblem(f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa", "Story 6-6 depends_on changed", NOW)]
 
     # Act
-    found = target()
+    found = dependency_changed(open_problems)
 
     # Assert
-    assert found == ()
+    assert found == (Problem(DEPENDENCY_CHANGED, "6-6", "Story 6-6 depends_on changed"),)
+
+
+def test_should_not_report_a_plan_dependency_problem_as_a_health_problem():
+    # Arrange
+    open_problems = [
+        HealthProblem(f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa", "Story 6-6 depends_on changed", NOW),
+        HealthProblem("sync:main-staging", "main does not merge into staging", NOW),
+    ]
+
+    # Act
+    found = recorded_problems(open_problems)
+
+    # Assert
+    assert found == (Problem(HEALTH_PROBLEM, "sync:main-staging", "main does not merge into staging"),)
+
+
+def test_should_report_a_story_id_that_contains_a_colon():
+    # Arrange
+    open_problems = [
+        HealthProblem(f"{DEPENDENCY_KEY}spec:login:aaaaaaaaaaaa", "Story spec:login changed", NOW)
+    ]
+
+    # Act
+    found = dependency_changed(open_problems)
+
+    # Assert
+    assert found == (Problem(DEPENDENCY_CHANGED, "spec:login", "Story spec:login changed"),)
+
+
+def test_should_not_report_the_unreadable_key_as_a_dependency_change():
+    # Arrange
+    open_problems = [
+        HealthProblem("plan:depends-on-unreadable:6-6", "the report did not write", NOW),
+    ]
+
+    # Act
+    found = recorded_problems(open_problems)
+    changes = dependency_changed(open_problems)
+
+    # Assert
+    assert (found, changes) == ((), ())
 
 
 def test_should_keep_one_problem_per_check_and_subject_when_two_checks_name_it():
