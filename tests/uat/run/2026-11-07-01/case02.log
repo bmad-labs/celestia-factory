@@ -1,0 +1,57 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2752
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=dff2b5fde58a04edabb34814cb7711210f0ca558
+case02.sh: line 77: /tmp/cfuat-37/scratch-6602/src/drift/two.py: No such file or directory
+fatal: pathspec 'src/drift/two.py' did not match any files
+On branch story/6-7-match
+nothing to commit, working tree clean
+seeded fcd03bcb345facea0df29e06fa7fda167a4a5b7d b0c717719c4d2d199ffb9fa8a2f4677c70432cc0
+fcd03bcb345facea0df29e06fa7fda167a4a5b7d
+b0c717719c4d2d199ffb9fa8a2f4677c70432cc0
+b966f56b9fc4e032d74ed36c405849c1ca959c628ccf5afc48f14e0be874459f
+block_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git diff --name-only staging story/6-6-drift
+src/drift/one.py
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml | grep -c 'sha256: aaaa'
+1
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml | grep -c sha256: b966f56b9fc4e032d74ed36c405849c1ca959c628ccf5afc48f14e0be874459f
+1
+verify_exit=0
+VERIFY: grep -c 'socket_exit=0' /Users/admin/uat-6607/tc-6602/evidence/tc-6602-restart.txt
+1
+verify_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b1e3-1d38-7463-8167-ad007cdba717", "state": "accepted", "outcome": "PR 51 graded bronze at fcd03bcb345f"}}
+grade bronze
+failed ['stale-blueprint']
+flags []
+block_exit=0
+VERIFY: grep -c '^grade bronze$' /Users/admin/uat-6607/tc-6602/evidence/tc-6602-facts-1.txt
+1
+verify_exit=0
+VERIFY: grep -c ^failed [stale-blueprint] /Users/admin/uat-6607/tc-6602/evidence/tc-6602-facts-1.txt
+1
+verify_exit=0
+VERIFY: grep -c '^flags \[\]$' /Users/admin/uat-6607/tc-6602/evidence/tc-6602-facts-1.txt
+1
+verify_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b1e3-1e61-70d8-9f44-e3605d5a98f5", "state": "accepted", "outcome": "PR 52 graded bronze at b0c717719c4d"}}
+grade bronze
+failed ['review']
+block_exit=0
+VERIFY: grep -c '^grade gold$' /Users/admin/uat-6607/tc-6602/evidence/tc-6602-facts-2.txt
+0
+verify_exit=1
+VERIFY: grep -c '^failed \[\]$' /Users/admin/uat-6607/tc-6602/evidence/tc-6602-facts-2.txt
+0
+verify_exit=1
+tmux_stopped=0
+home_removed=0
+block_exit=0

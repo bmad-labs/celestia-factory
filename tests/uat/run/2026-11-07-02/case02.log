@@ -1,0 +1,57 @@
+no_scratch_home_exit=0
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2743
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=669fa85865d1bed5326ec9ca5ae476defd4969d7
+seeded dc6a2aaac040197226f3ba5ea41e898394007330 aaa44f078fa5a325cd44989a16c78d9e717f31cf
+dc6a2aaac040197226f3ba5ea41e898394007330
+aaa44f078fa5a325cd44989a16c78d9e717f31cf
+b966f56b9fc4e032d74ed36c405849c1ca959c628ccf5afc48f14e0be874459f
+block_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git diff --name-only staging story/6-6-drift
+src/drift/one.py
+verify_exit=0
+VERIFY: git --git-dir "/tmp/cfuat-37/origin.git" diff --name-only staging story/6-7-match
+src/drift/two.py
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml | grep -c 'sha256: aaaa'
+1
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml | grep -c sha256: b966f56b9fc4e032d74ed36c405849c1ca959c628ccf5afc48f14e0be874459f
+1
+verify_exit=0
+VERIFY: grep -c 'socket_exit=0' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-restart.txt
+1
+verify_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b1fb-833f-73e2-a6b8-9243117cad3b", "state": "accepted", "outcome": "PR 51 graded bronze at dc6a2aaac040"}}
+grade bronze
+failed ['stale-blueprint']
+flags []
+block_exit=0
+VERIFY: grep -c '^grade bronze$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-1.txt
+1
+verify_exit=0
+VERIFY: grep -c ^failed [stale-blueprint] /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-1.txt
+1
+verify_exit=0
+VERIFY: grep -c '^flags \[\]$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-1.txt
+1
+verify_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b1fb-844b-75f9-830a-b8bd6976a3c7", "state": "accepted", "outcome": "PR 52 graded gold at aaa44f078fa5"}}
+grade gold
+failed []
+block_exit=0
+VERIFY: grep -c '^grade gold$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-2.txt
+1
+verify_exit=0
+VERIFY: grep -c '^failed \[\]$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6602/evidence/tc-6602-facts-2.txt
+1
+verify_exit=0
+tmux_stopped=0
+home_removed=0
+block_exit=0

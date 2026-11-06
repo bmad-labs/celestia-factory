@@ -24,6 +24,7 @@ BRONZE = "bronze"
 HOLDOUTS_FAILED = "holdouts"
 REVIEW_NOT_APPROVED = "review"
 PROTECTED_PATHS = "protected-paths"
+STALE_BLUEPRINT = "stale-blueprint"
 PASS = "pass"
 
 
@@ -44,14 +45,15 @@ def pr_grade(
     flags: Iterable[RiskFlag],
     protected_paths: Iterable[str],
     changed_paths: Iterable[str] | None = None,
+    drifted: tuple[str, ...] = (),
 ) -> Grade:
     """The grade of one SHA: Bronze on any failed evidence, else Silver on a flag, else Gold.
 
     Bronze keeps no risk flag and Silver keeps no failed check, so each grade carries one reason list.
     `changed_paths` is the PR's diff from its merge base; an empty one is Bronze, because there is nothing
-    to review.
+    to review. `drifted` names the recorded Blueprint sections that moved, and any one makes Bronze.
     """
-    failed = _failed(checks, holdouts, sha, verdict, protected_paths, changed_paths)
+    failed = _failed(checks, holdouts, sha, verdict, protected_paths, changed_paths, drifted)
     if failed:
         return Grade(BRONZE, tuple(sorted(failed)))
     ranked = tuple(sorted(set(flags), key=lambda flag: (flag.flag, flag.path)))
@@ -67,6 +69,7 @@ def _failed(
     verdict: str,
     protected_paths: Iterable[str],
     changed_paths: Iterable[str] | None,
+    drifted: tuple[str, ...],
 ) -> list[str]:
     """Every Bronze cause, so one answer names all of them instead of hiding the second behind the first."""
     checked = tuple(checks)
@@ -86,6 +89,8 @@ def _failed(
         failed.append(REVIEW_NOT_APPROVED)
     if tuple(protected_paths):
         failed.append(PROTECTED_PATHS)
+    if drifted:
+        failed.append(STALE_BLUEPRINT)
     return failed
 
 

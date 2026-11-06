@@ -1,0 +1,133 @@
+no_scratch_home_exit=0
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=927
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=525c783ccfe88e93aec8620c3353c3f0fd629678
+acceptance dd9f346627f3a0585a0036f5b47297122fa31bf97cb11a0decd38761d5466ca1
+story-6-6 b966f56b9fc4e032d74ed36c405849c1ca959c628ccf5afc48f14e0be874459f
+the stand-in answers 7b63471d838a1b73ed70807522028c6587904a03 for commits/main
+registered delivery-manager delivery-manager Domain Keeper 862
+block_exit=0
+VERIFY: grep -c 'socket_exit=0' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-harness.txt
+1
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show --stat --oneline 7b63471d838a1b73ed70807522028c6587904a03 | grep -c 'factory-plan.yaml'
+1
+verify_exit=0
+VERIFY: grep -c '^story-6-6 [0-9a-f]\{64\}$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-hashes.txt
+1
+verify_exit=0
+VERIFY: grep -c '^acceptance [0-9a-f]\{64\}$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-hashes.txt
+1
+verify_exit=0
+VERIFY: grep -c 'registered delivery-manager' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-dm-session.txt
+1
+verify_exit=0
+VERIFY: cat /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-bell-before.txt
+bell_empty_exit=0
+verify_exit=0
+problem-ok True
+problem 6-6 .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#acceptance, .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#story-6-6
+items 1
+release-items 0
+to-ok True
+key-ok True
+key runner:blueprint-drift:6-6:c96fc3bec3d7
+ref-ok True
+summary-ok True
+summary 6-6: .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#acceptance, .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md#story-6-6 changed in the Blueprint. Ask the PO for a re-check Story.
+po-notices 1
+po-id-ok True
+po-id runner:notice:main:525c783ccfe88e93aec8620c3353c3f0fd629678:7b63471d838a1b73ed70807522028c6587904a03:8ca06bf839eb
+po-summary-ok True
+wakes 1
+block_exit=0
+VERIFY: grep -c '^problem-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^items 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^to-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^release-items 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^key-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^ref-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^summary-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^wakes 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^po-notices 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^po-id-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+VERIFY: grep -c '^po-summary-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-facts.txt
+1
+verify_exit=0
+cursor-ok True
+cursor adba9ca39b84bf8fffc999519550b04f426b0720 head adba9ca39b84bf8fffc999519550b04f426b0720
+items 1
+release-items 0
+wakes 1
+block_exit=0
+VERIFY: grep -c '^cursor-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-reorder.txt
+1
+verify_exit=0
+VERIFY: grep -c '^items 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-reorder.txt
+1
+verify_exit=0
+VERIFY: grep -c '^wakes 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-reorder.txt
+1
+verify_exit=0
+VERIFY: grep -c '^release-items 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-reorder.txt
+1
+verify_exit=0
+cursor-ok True
+items 2
+release-items 0
+wakes 2
+changed True
+new-key-ok True
+new-key runner:blueprint-drift:6-6:b4d621a2cba1
+drift-still-open True
+block_exit=0
+VERIFY: grep -c '^cursor-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+VERIFY: grep -c '^changed True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+VERIFY: grep -c '^items 2$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+VERIFY: grep -c '^new-key-ok True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+VERIFY: grep -c '^wakes 2$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+VERIFY: grep -c '^release-items 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+VERIFY: grep -c '^drift-still-open True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-02/tc-6601/evidence/tc-6601-new.txt
+1
+verify_exit=0
+tmux_stopped=0
+home_removed=0
+block_exit=0

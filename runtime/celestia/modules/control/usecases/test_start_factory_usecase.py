@@ -37,6 +37,7 @@ from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
+from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.constants.branches import MERGE_WORKTREE
 from celestia.shared.domain.entities.fakes import make_session
@@ -52,6 +53,7 @@ from celestia.shared.files.repositories.json_health_problem_repository import (
 )
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -417,6 +419,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         JsonSnapshotRepository(FactoryHome(home).factory_root, journal),
         JsonHealthProblemRepository(FactoryHome(home).health_file),
         bus,
+        YamlPlanRepository(home / "gate" / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator()),
     )
     bus.register(handler.command_type, handler.execute)
     # The readiness grade reads the tree the sync just pushed, so this start writes a real record.

@@ -1,0 +1,96 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3430
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a4ec98bbf6193446a538401c8ba99c7404a75381
+depends_on True
+seeded efeb21731e5ebea90057ca04ae73f9964c5cbb95
+runner_pid=3799
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a4ec98bbf6193446a538401c8ba99c7404a75381
+block_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git diff --name-only staging plan/epic-6
+.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show plan/epic-6:.ai-aftifacts/implementation-artifacts/factory-plan.yaml | grep -c '      - 6-5'
+1
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show plan/epic-6:.ai-aftifacts/implementation-artifacts/factory-plan.yaml | grep -c sha256: b966f56b9fc4e032d74ed36c405849c1ca959c628ccf5afc48f14e0be874459f
+2
+verify_exit=0
+VERIFY: git --git-dir /tmp/cfuat-37/origin.git show staging:.ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md | head -1
+## Story 6-6
+verify_exit=0
+VERIFY: grep -c 'socket_exit=0' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-restart.txt
+1
+verify_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b1e4-c067-7792-a921-0545f630a8bd", "state": "accepted", "outcome": "PR 51 squash-merged to staging with epic-6 reviewed by the Review Lead"}}
+key-ok True
+key plan:depends-on:6-6:140bedbf9c3f
+message-ok True
+message Story 6-6 depends_on changed from none to 6-5
+block_exit=0
+VERIFY: grep -c 'status: ok' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-merge.json
+1
+verify_exit=0
+VERIFY: grep -c '^key-ok True$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-problem.txt
+1
+verify_exit=0
+VERIFY: grep -c '^key plan:depends-on:6-6:140bedbf9c3f$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-problem.txt
+1
+verify_exit=0
+VERIFY: grep -c '^message-ok True$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-problem.txt
+1
+verify_exit=0
+runner_pid=3882
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a4ec98bbf6193446a538401c8ba99c7404a75381
+digests 2
+ok False
+problem dependency-changed 6-6
+dup-health-problem False
+health-items 1
+health-to-ok True
+health-summary-ok True
+health-summary Health digest found dependency-changed 6-6
+remaining 0
+removed-ok True
+block_exit=0
+VERIFY: grep -c 'socket_exit=0' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-restart-2.txt
+1
+verify_exit=0
+VERIFY: grep -c '^digests 2$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-digest.txt
+1
+verify_exit=0
+VERIFY: grep -c '^problem dependency-changed 6-6$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-digest.txt
+1
+verify_exit=0
+VERIFY: grep -c '^dup-health-problem False$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-digest.txt
+1
+verify_exit=0
+VERIFY: grep -c '^health-items 1$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-digest.txt
+1
+verify_exit=0
+VERIFY: grep -c '^health-to-ok True$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-digest.txt
+1
+verify_exit=0
+VERIFY: grep -c '^health-summary-ok True$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-digest.txt
+1
+verify_exit=0
+VERIFY: grep -c '^remaining 0$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-digest.txt
+1
+verify_exit=0
+VERIFY: grep -c '^removed-ok True$' /Users/admin/uat-6607/tc-6603/evidence/tc-6603-digest.txt
+1
+verify_exit=0
+tmux_stopped=0
+home_removed=0
+block_exit=0
