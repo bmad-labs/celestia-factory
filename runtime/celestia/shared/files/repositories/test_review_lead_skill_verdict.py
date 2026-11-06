@@ -46,6 +46,8 @@ def _prose(text: str) -> str:
         "A blank `cites` is refused",
         "every finding says which rule it answers",
         "The answer's `review_url` is the review it posted",
+        "A `retro/*` PR is the same: leave `story_id` out",
+        "its verdict is the Retro PR's whole approval",
         "A `CF304` means the PR is not ready for a verdict",
         "tell the Delivery Manager what the message names",
         "A `CF101` is fixed and called again with the same `request_id`",

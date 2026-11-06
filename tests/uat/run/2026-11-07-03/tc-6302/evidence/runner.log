@@ -1,0 +1,7 @@
+2026-11-06 20:24:20,647 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-06 20:24:22,910 WARNING celestia.modules.delivery.usecases.execute_request_usecase: Story 5-7: the board cache holds no item; the merge continues
+2026-11-06 20:24:22,910 WARNING celestia.modules.delivery.usecases.announce_retro_usecase: 5-7: the plan holds no such Story, so no retrospective notice was written
+2026-11-06 20:24:25,787 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-06 20:24:30,834 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-06 20:24:33,088 WARNING celestia.modules.delivery.usecases.announce_retro_usecase: 5-7: the plan holds no such Story, so no retrospective notice was written
+2026-11-06 20:24:35,908 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)

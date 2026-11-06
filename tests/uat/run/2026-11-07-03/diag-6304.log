@@ -1,0 +1,5 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b291-33e6-714f-8f44-e0098c244c80", "state": "accepted", "code": "CF402"}}
+request.refused CF402 `staging` moved since this Retro PR's branch point 94bd9b1, with more than `done` status lines; re-run `bmad-retrospective` on the new `staging` and ask at the new head
+merges 0
+tmux_stopped=0
+home_removed=0

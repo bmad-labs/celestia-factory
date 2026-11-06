@@ -1,0 +1,85 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1602
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a9e1277f8fcab3267fcbd041bb63ee1605099fc6
+case02.sh: line 33: /tmp/cfuat-37/home/gate/merge/.ai-aftifacts/implementation-artifacts/factory-plan.yaml: No such file or directory
+seeded b632d411625202807baa1487c0ed654c7e7c4f2f
+runner_pid=1938
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a9e1277f8fcab3267fcbd041bb63ee1605099fc6
+registered delivery-manager delivery-manager Domain Keeper 1540
+block_exit=0
+--- verify 1, case line 117
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6302/evidence/tc-6302-restart.txt
+1
+verify_exit=0
+--- verify 2, case line 118
++ echo verify_exit=0
++ set +x
++ test '!' -s /tmp/cfuat-37/home/gate/state/.factory/agents/delivery-manager/inbox.jsonl
+0
+verify_exit=0
++ echo 0
++ echo verify_exit=0
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b288-a377-772a-979d-52f4d69de6b8", "state": "accepted", "outcome": "PR 51 squash-merged to staging at b632d4116252"}}
+items 0
+block_exit=0
+--- verify 3, case line 145
++ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["data"]["outcome"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6302/evidence/tc-6302-merge.json
+++ cut -c1-12 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6302/evidence/tc-6302-sha.txt
++ grep -qx 'PR 51 squash-merged to staging at b632d4116252'
+0
+verify_exit=0
+--- verify 4, case line 146
++ echo 0
++ echo verify_exit=0
++ set +x
++ grep -c '^items 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6302/evidence/tc-6302-facts.txt
+0
+verify_exit=1
+--- verify 5, case line 147
++ echo verify_exit=1
++ set +x
++ grep -c '^id True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6302/evidence/tc-6302-facts.txt
+0
+verify_exit=1
+--- verify 6, case line 148
++ echo verify_exit=1
++ set +x
++ grep -c '^summary The last Story of epic-5 is merged; run `bmad-retrospective -H 5`, with no previous retrospective\.$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6302/evidence/tc-6302-facts.txt
+0
+verify_exit=1
+--- verify 7, case line 149
++ echo verify_exit=1
++ set +x
++ grep -c '^ref .ai-aftifacts/planning-artifacts/epics\.md$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6302/evidence/tc-6302-facts.txt
+0
+verify_exit=1
++ echo verify_exit=1
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b288-d02e-744f-bf0d-473f690533a1", "state": "accepted", "outcome": "PR 51 was already merged"}}
+items 0
+block_exit=0
+--- verify 8, case line 170
++ grep -c '"outcome": "PR 51 was already merged"' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6302/evidence/tc-6302-replay.json
+1
+verify_exit=0
+--- verify 9, case line 171
++ echo verify_exit=0
++ set +x
++ grep -c '^items 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6302/evidence/tc-6302-replay-facts.txt
+0
+verify_exit=1
++ echo verify_exit=1
++ set +x
+tmux_stopped=0
+home_removed=0
+block_exit=0

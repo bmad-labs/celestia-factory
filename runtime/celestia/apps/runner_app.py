@@ -47,12 +47,14 @@ from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUs
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.delivery import delivery_module
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
+from celestia.modules.delivery.commands.handlers.announce_retro_handler import AnnounceRetroHandler
 from celestia.modules.delivery.commands.handlers.dispatch_story_handler import DispatchStoryHandler
 from celestia.modules.delivery.commands.handlers.grade_readiness_handler import GradeReadinessHandler
 from celestia.modules.delivery.commands.handlers.park_story_handler import ParkStoryHandler
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.delivery_controller import DeliveryController
 from celestia.modules.delivery.usecases.announce_release_usecase import AnnounceReleaseUseCase
+from celestia.modules.delivery.usecases.announce_retro_usecase import AnnounceRetroUseCase
 from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
@@ -749,6 +751,7 @@ def _command_handlers(
     | DispatchStoryHandler
     | GradeReadinessHandler
     | ParkStoryHandler
+    | AnnounceRetroHandler
     | SyncBoardHandler
     | LaunchSessionHandler
     | WakeAgentHandler
@@ -789,6 +792,9 @@ def _command_handlers(
         ),
         GradeReadinessHandler: GradeReadinessHandler(grade_readiness),
         ParkStoryHandler: ParkStoryHandler(ParkStoryUseCase(snapshots, sessions.registry, bus)),
+        AnnounceRetroHandler: AnnounceRetroHandler(
+            AnnounceRetroUseCase(records, merge_plan, home.gate / MERGE_WORKTREE, outside.git, bus)
+        ),
         SyncBoardHandler: SyncBoardHandler(
             outside.git,
             app_token,

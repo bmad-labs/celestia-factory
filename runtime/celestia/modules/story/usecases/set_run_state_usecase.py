@@ -4,6 +4,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from celestia.modules.delivery.commands.announce_retro_command import (
+    RETRO_EDGE_FAILURES,
+    AnnounceRetroCommand,
+)
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
@@ -115,8 +119,10 @@ class SetRunStateUseCase:
         if request.to is CLAIM:
             self._look_ahead(request.story_id)
             self._dispatch(request)
-        elif request.to is PARKED and after.lab_id is not None:
-            self._park(request.story_id, after.lab_id)
+        elif request.to is PARKED:
+            if after.lab_id is not None:
+                self._park(request.story_id, after.lab_id)
+            self._retro(request.story_id, str(PARKED))
         return RunStatePresenter(record.id, record.fields.get("from"), str(record.fields["to"]), packet)
 
     def _look_ahead(self, story_id: str) -> None:
@@ -187,6 +193,18 @@ class SetRunStateUseCase:
             self._bus.execute(ParkStoryCommand(story_id, lab_id))
         except (FactoryError, OSError, LookupError) as error:
             logger.warning("%s: the park after the record was refused: %s", story_id, error)
+
+    def _retro(self, story_id: str, ending: str) -> None:
+        """Ring the DM when this Story ends its work unit, so the retrospective runs (FR-31).
+
+        The notice is the delivery module's to write, and it decides whether the Story ends its unit: the
+        story module sends no plan read of its own. The move is already a fact, so a refusal here is logged
+        and never raised.
+        """
+        try:
+            self._bus.execute(AnnounceRetroCommand(story_id, ending))
+        except RETRO_EDGE_FAILURES as error:
+            logger.warning("%s: the retrospective notice after the move was refused: %s", story_id, error)
 
     def _check_inputs(self, request: SetRunStateRequest) -> None:
         """A claim names the Lab that holds the Story; a review names the SHA it is about."""
