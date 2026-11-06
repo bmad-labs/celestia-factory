@@ -9,45 +9,43 @@ file says where a new session picks up and how the work is run.
 - Epic 4: all eleven Stories done and merged on `main`; retrospective at
   `epic-4-retro-2026-11-04.md`, actions `RETRO-4-01`, `-02` applied, `-03`, `-04`, `-05` open.
 - Epic 5: all ten Stories done and merged, and the approved 42-clause design batch landed at
-  `d4bdd32`. The Epic is ready for its retrospective.
+  `d4bdd32`. Retrospective at `epic-5-retro-2026-11-06.md`.
+- Epic 6: 6.1, 6.2, 6.5 and 6.6 done and merged. 6.3 (retrospective at each unit's end) and 6.4
+  (Delivery Manager and Review Lead restart at an Epic edge) remain, then the Epic retrospective.
 
 ## How a Story is built here
 
 One branch per Story, `<type>/<story-slug>`. Planner, builder, verifier and three reviewers run in
 separate subagent sessions; the leader approves the plan, triages findings, runs the UAT on the Tart
 VM, commits and merges. Each Story's spec is `spec-<n>-<slug>.md` in this folder, with `## Verification`
-holding the gate counts and the UAT table.
+holding the gate counts, the UAT table and the `## Review Triage Log`.
 
 ## Next Story
 
-Epic 6 Story 6.6, "Blueprint changes flag the Stories they affect". 6.1, 6.2 and 6.5 are merged;
-6.3 and 6.4 (the retrospective and the Epic restart) remain after it. The Epic 5 retrospective is at
-`epic-5-retro-2026-11-06.md` with six actions, three carried from Epic 4.
+Epic 6 Story 6.3, "Retrospective at the end of each Epic". Then 6.4.
 
-Facts gathered for 6.6 that save a planning pass:
+Facts that save a planning pass for 6.3:
 
-- A `blueprint_refs` entry is `{doc, anchor, sha256}` and the PO's rule (`skills/factory-po/SKILL.md:147-148`)
-  fixes the hash: "anchor is the heading's GitHub slug, without the `#`. `sha256` is 64 lowercase hex
-  characters over that section's text." The section text runs from the heading through the line before the
-  next heading of the same or higher level; that is the rule a pure `blueprint_drift` must implement.
-- The sync hook is `modules/delivery/commands/handlers/sync_staging_handler.py`: after a clean merge it
-  already writes one `notice` to the PO (`:132-155`). The drift list belongs on that path, against the new
-  `staging` tip.
-- `shared/domain/rules/health_digest.py:139` `dependency_changed()` answers `()`; the `depends_on` half of
-  AC 4 needs a stored "last plan" to compare against, and no file holds one yet.
-- The Bronze `stale-blueprint` grade is an override in the Story grade path, not a risk flag: AC says
-  Bronze, and a flag would only reach Silver.
-
-Remaining Epic 6 Stories, in build order: 6.6, then 6.3 (retrospective on the last Story's merge or park,
-Retro PR with only the retro files, merges on the Review Lead's verdict), then 6.4 (Epic restart: the DM
-and the Review Lead write `scope: epic` Handover Notes, final save, `end_reason: epic-restart`, new
-sessions read their own note; the runner already sends `EpicRestartCommand`).
+- BMAD's retro is `bmad-retrospective`, run headless with an explicit target: `-H <N>` for a
+  project-flow Epic, `-H <spec folder path>` for a quick unit (AD-6). The previous unit's retro
+  document, from `factory-plan.yaml` order, is extra context.
+- `_bmad/custom/bmad-retrospective.toml` carries the persistent fact that the retro matches commits by
+  Factory Story id; the gate's squash-merge subject starts with that id, so the match is exact.
+- The trigger is the unit's end: the last Story of the unit merged or parked. The existing claim path
+  already rings the PO for the next unit's plan (Story 6.5,
+  `modules/delivery/usecases/execute_request_usecase.py`); the retro trigger belongs on the same edge.
+- The Retro PR holds only `epic-<N>-retro-*.md`, `specs/*/RETROSPECTIVE.md` and the retro keys in
+  `sprint-status.yaml` (AD-23 Retro row, AD-11). It merges on the Review Lead's verdict, one at a time
+  with Plan PRs.
+- Story 6.4 consumes this: the restart happens after the last Story of the unit is merged or parked and
+  before the DM claims the first Story of the next unit.
 
 ## Gates
 
 `uv run --no-project --with ruff==0.17.3 ruff format --check`, the same with `ruff check`,
 `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest`,
-`node --test "installer/**/test_*.mjs"`. Current baseline: 4934 passed, 36 installer tests.
+`source ~/.nvm/nvm.sh && nvm use 26 && node --test "installer/**/test_*.mjs"`. Current baseline after
+Story 6.6: 5109 passed, 36 installer tests.
 
 ## UAT
 
