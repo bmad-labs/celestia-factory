@@ -101,6 +101,10 @@ test("should copy the 4 trees, write config and print the iTerm2 advice when ins
     read(inTarget("_bmad", "custom", "bmad-build-auto.toml")),
     read(PACKAGE_ROOT, "bmad-custom", "bmad-build-auto.toml"),
   );
+  assert.equal(
+    read(inTarget("_bmad", "custom", "bmad-retrospective.toml")),
+    read(PACKAGE_ROOT, "bmad-custom", "bmad-retrospective.toml"),
+  );
   const config = inTarget(".factory-runtime", "config");
   assert.ok(fs.existsSync(path.join(config, "factory.toml")));
   assert.ok(fs.existsSync(path.join(config, "quality.toml")));

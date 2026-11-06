@@ -1,0 +1,6 @@
+items 1
+id True
+to delivery-manager notice
+summary The last Story of epic-6 is parked; run `bmad-retrospective -H 6` and pass the previous retrospective.
+ref .ai-aftifacts/implementation-artifacts/epic-5-retro-2026-11-06.md
+wakes 1

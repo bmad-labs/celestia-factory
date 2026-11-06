@@ -1,0 +1,97 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1706
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=ffd6e91bc327d631964cd900f4359f2556f773de
+seeded 9ffda00a928ea21ae36d815e2952be597106a5be
+runner_pid=2043
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=ffd6e91bc327d631964cd900f4359f2556f773de
+block_exit=0
+--- verify 1, case line 88
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6303/evidence/tc-6303-restart.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b29e-0104-712c-9377-f5e710f8038b", "state": "accepted", "outcome": "PR 51 squash-merged to staging with the epic-6 retrospective reviewed by the Review Lead"}}
+merges 1
+check factory/graded merge:51:9ffda00a928ea21ae36d815e2952be597106a5be epic-6 retrospective
+head 9ffda00a928ea21ae36d815e2952be597106a5be
+block_exit=0
+--- verify 2, case line 109
++ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"]["outcome"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6303/evidence/tc-6303-merge.json
+ok PR 51 squash-merged to staging with the epic-6 retrospective reviewed by the Review Lead
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 3, case line 110
++ grep -qx 'head 9ffda00a928ea21ae36d815e2952be597106a5be' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6303/evidence/tc-6303-facts.txt
++ echo 0
+0
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 4, case line 111
++ grep -c '^check factory/graded merge:51:' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6303/evidence/tc-6303-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ grep -q 'epic-6 retrospective$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6303/evidence/tc-6303-facts.txt
++ echo 0
+0
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 5, case line 112
++ grep -c '^merges 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6303/evidence/tc-6303-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 6, case line 113
++ git --git-dir /tmp/cfuat-37/origin.git cat-file -e staging:.ai-aftifacts/implementation-artifacts/epic-6-retro-2026-11-07.md
++ echo 0
+0
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 7, case line 114
++ test '!' -s /tmp/cfuat-37/home/gate/state/.factory/decisions.jsonl
++ echo 0
+0
++ echo verify_exit=0
+verify_exit=0
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b29e-06ad-714a-8192-cb64c0a4ab25", "state": "accepted", "code": "CF412"}}
+code CF412
+names True
+merges 0
+block_exit=0
+--- verify 8, case line 173
++ grep -c '"code": "CF412"' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6303/evidence/tc-6303-bad.json
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 9, case line 174
++ grep -c '^names True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6303/evidence/tc-6303-bad-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 10, case line 175
++ grep -c '^merges 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-04/tc-6303/evidence/tc-6303-bad-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+tmux_stopped=0
+home_removed=0
+block_exit=0

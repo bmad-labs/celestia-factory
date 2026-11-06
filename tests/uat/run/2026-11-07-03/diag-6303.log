@@ -1,0 +1,18 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3966
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=ab8a5dc472241c2457c9539671f6be1fdc453f08
+staging_records=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b28e-60b6-76cb-a826-733ae80ab4dc", "state": "accepted", "code": "CF412"}}
+request.refused CF412 PR 61 changes .ai-aftifacts/implementation-artifacts/sprint-status.yaml; a Retro PR keeps `sprint-status.yaml`, adds or updates at least one retrospective document (`epic-*-retro-*.md` or `RETROSPECTIVE.md`), and carries nothing else. Keep that change out of the Retro PR
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b28e-6def-72e5-98ec-64a0f58ad981", "state": "accepted", "outcome": "PR 62 squash-merged to staging with the epic-6 retrospective reviewed by the Review Lead"}}
+request.refused CF412 PR 61 changes .ai-aftifacts/implementation-artifacts/sprint-status.yaml; a Retro PR keeps `sprint-status.yaml`, adds or updates at least one retrospective document (`epic-*-retro-*.md` or `RETROSPECTIVE.md`), and carries nothing else. Keep that change out of the Retro PR
+merges 1
+check factory/graded
+tmux_stopped=0
+home_removed=0

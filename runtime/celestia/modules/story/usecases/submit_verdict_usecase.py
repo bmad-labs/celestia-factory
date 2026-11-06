@@ -8,7 +8,7 @@ from celestia.modules.story.models.presenters.verdict_presenter import VerdictPr
 from celestia.modules.story.models.requests.submit_verdict_request import SubmitVerdictRequest
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi, ReviewLineRefused
-from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
+from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX, RETRO_BRANCH_PREFIX
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.enums.role import Role
@@ -37,7 +37,7 @@ from celestia.shared.domain.rules.review_verdict import (
     verdict_line,
     verdict_path,
 )
-from celestia.shared.domain.types.github_objects import NewReview, Review, ReviewComment
+from celestia.shared.domain.types.github_objects import NewReview, PullRequestState, Review, ReviewComment
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -56,12 +56,13 @@ class SubmitVerdictUseCase:
 
     The two content rules come first, because a call the runner cannot accept touches no file and no
     GitHub. A retried call answers its file, or adopts the review whose `commit_id` and body are this
-    call's, without reading CI, so a repair still works after CI turns red. The recorded `validating` SHA
-    is compared first, before any `gh` read, so `CF304` is refused even when GitHub is down; CI and the
-    holdouts are read only for a call that will post. The review is posted before the verdict file, because
-    `review_url` is a required field of the document. The review's own comments are read next, so the file
-    names each finding's thread; then the DM is rung once, and the PR comments come last and are best
-    effort, so a post that fails leaves the file and the item behind for the next call.
+    call's, without reading CI, so a repair still works after CI turns red. A Story verdict compares the
+    recorded `validating` SHA first, before any `gh` read, so `CF304` is refused even when GitHub is down;
+    a plan/retro verdict has no run, so it reads its PR first and the branch kind answers `CF101`. CI and
+    the holdouts are read only for a call that will post. The review is posted before the verdict file,
+    because `review_url` is a required field of the document. The review's own comments are read next, so
+    the file names each finding's thread; then the DM is rung once, and the PR comments come last and are
+    best effort, so a post that fails leaves the file and the item behind for the next call.
 
     Every PR comment carries the canon marker of `github.md:21`, whose key names this PR, the short SHA,
     the Story and the finding: it is stable across retries with any `request_id`, so the completion step
@@ -98,11 +99,16 @@ class SubmitVerdictUseCase:
             # verdict with no finding is a fact, and it is repaired by deleting the file and calling again.
             return self._answer_file(path, document, request, numbered)
         self._check_contents(request)
-        # The local SHA compare comes before any `gh` read: `CF304` is refused even when GitHub is down.
-        # A `plan/*` PR has no run and no grade, so its verdict is the whole evidence and nothing is asked
-        # of CI (`CF304` is the Story PR's gate only).
-        before = self._validated(request) if request.story_id is not None else None
-        self._check_head(request)
+        # A Story verdict proves the run locally before any `gh` read, so `CF304` is refused even when
+        # GitHub is down. A verdict with no Story is the plan/retro path: it has no run, so its PR is read
+        # first, and the branch kind refuses `CF101` before the review write.
+        if request.story_id is None:
+            state = self._check_kind(request)
+            before = None
+        else:
+            before = self._validated(request)
+            state = self._check_kind(request)
+        self._check_head(request, state)
         posted = self._github.find_review(request.pr, request.sha, _review_body(request))
         if posted is not None:
             # A cut between the review and the file, or inside the comment loop, is repaired here: the
@@ -204,20 +210,34 @@ class SubmitVerdictUseCase:
         if refusal is not None:
             raise FactoryError(ErrorCode.REVIEW_NOT_READY, refusal)
 
-    def _check_head(self, request: SubmitVerdictRequest) -> None:
-        """The PR this verdict names: a `plan/*` PR when it has no Story, and its head SHA.
+    def _check_kind(self, request: SubmitVerdictRequest) -> PullRequestState:
+        """The PR's branch kind against the Story id: `CF101` when the two disagree.
 
-        A verdict with no `story_id` skips the run and CI checks, so it may only name a `plan/*` PR: a
-        Story PR that sent none would otherwise skip `CF304` and the holdouts. `CF414` then proves the
-        SHA is the head, because the verdict is the approval and a stale SHA approves nothing.
+        A verdict with no `story_id` skips the run and CI checks, so it may only name a `plan/*` or
+        `retro/*` PR: a Story PR that sent none would otherwise skip `CF304` and the holdouts. A Story id
+        on one of those PR kinds would skip them the other way, so it is refused too.
         """
         state = self._github.read_pr(request.pr)
-        if request.story_id is None and not state.head_branch.startswith(PLAN_BRANCH_PREFIX):
+        prefixes = (PLAN_BRANCH_PREFIX, RETRO_BRANCH_PREFIX)
+        if request.story_id is None and not state.head_branch.startswith(prefixes):
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                f"story_id: PR {request.pr} comes from {state.head_branch}; only a `plan/<slug>` PR may "
-                "carry a verdict with no Story id",
+                f"story_id: PR {request.pr} comes from {state.head_branch}; only a `plan/<slug>` or "
+                "`retro/<slug>` PR may carry a verdict with no Story id",
             )
+        if request.story_id is not None and state.head_branch.startswith(prefixes):
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"story_id: PR {request.pr} comes from {state.head_branch}; a `plan/<slug>` or "
+                "`retro/<slug>` PR carries no Story id",
+            )
+        return state
+
+    def _check_head(self, request: SubmitVerdictRequest, state: PullRequestState) -> None:
+        """The PR stands at the reviewed SHA; `CF414` otherwise.
+
+        The verdict is the approval and a stale SHA approves nothing.
+        """
         if state.head_sha != request.sha:
             raise FactoryError(
                 ErrorCode.VERDICT_SHA_NOT_HEAD,

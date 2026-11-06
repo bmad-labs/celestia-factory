@@ -297,6 +297,42 @@ Read the answer in the inbox item:
 - `CF402`: `staging` moved past the branch point, or the head moved. The PO rebases and asks again at the
   new head.
 
+## Run the retrospective
+
+A `notice` inbox item whose summary says the last Story of a work unit is merged or parked means that
+work unit has reached its end. The retrospective is due, and you write nothing in it yourself: BMAD's
+skill does.
+
+A `parked` item is a heads-up, not the start on its own: wait for the `merged` item for that unit. A
+parked Story can be resumed and merged later, and that merge rings again. When the User decides the Story
+stays parked, run the retrospective then, record the unfinished Story in it, and expect BMAD's verdict to
+be rejected: Phase 4's machine verdict is rejected when any story remained unfinished.
+
+1. Run `bmad-retrospective` headless, with `-H` and the target the item's summary names: the Epic number
+   for a project unit, the spec folder path for a quick unit. For example `bmad-retrospective -H 6` or
+   `bmad-retrospective -H .ai-aftifacts/specs/<unit>`. Headless mode skips every confirmation.
+2. When the summary names a previous retrospective, pass that document from the item's `ref`, so the run
+   checks whether the last unit's actions landed. The first unit of the plan has none, and its `ref` is the
+   unit's own path in the Blueprint. A summary that says the previous unit has no retrospective means
+   there is no document to pass.
+3. Change nothing else. The skill writes `epic-<N>-retro-*.md` in the implementation artifacts folder for a
+   project unit, or `RETROSPECTIVE.md` in the spec folder for a quick one, and moves that unit's retro key
+   in `sprint-status.yaml`.
+
+Open one Retro PR from a `retro/<slug>` branch into `staging`. It carries only those outputs:
+`epic-*-retro-*.md`, `specs/*/RETROSPECTIVE.md` and the retro keys in `sprint-status.yaml`, and at least
+one of the two documents. Any other path, or the status line alone, is `CF412`, so a product fix that the
+retrospective found belongs in its own Story PR.
+
+Ask the Review Lead to review the head, then ask the runner with `celestia request`, `action: merge`, the
+`pr`, that `sha` and the `work_unit`, and no `story_id`. The Retro PR merges on the Review Lead's `approve`
+verdict at the head SHA: no Decision Record, no grade, no `approved_by` commit and no Report. It merges one
+at a time with Plan PRs.
+
+A Retro PR whose branch point is behind `staging` answers `CF402`. Re-run `bmad-retrospective` on the new
+`staging`, open the PR again and ask at its new head. Do not rebase the document and do not edit it by hand
+to make the merge land.
+
 ## Readiness drop
 
 A `notice` inbox item whose summary says readiness dropped means the runner graded `staging` below the

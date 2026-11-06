@@ -1,0 +1,88 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3416
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=6d86278c163717e0ee034021d1b7300d2c3015a6
+runner_pid=3735
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=6d86278c163717e0ee034021d1b7300d2c3015a6
+registered delivery-manager delivery-manager Domain Keeper 3357
+block_exit=0
+--- verify 1, case line 114
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6305/evidence/tc-6305-restart.txt
+1
+verify_exit=0
+--- verify 2, case line 115
++ echo verify_exit=0
++ set +x
++ grep -c 'registered delivery-manager' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6305/evidence/tc-6305-dm-session.txt
+1
+verify_exit=0
+--- verify 3, case line 116
+0
+verify_exit=0
++ echo verify_exit=0
++ set +x
++ test '!' -s /tmp/cfuat-37/home/gate/state/.factory/agents/delivery-manager/inbox.jsonl
++ echo 0
++ echo verify_exit=0
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b28c-cd7f-7269-b44d-b3b6efa5e3ce", "from": "building", "to": "parked"}}
+items 1
+id True
+to delivery-manager notice
+summary The last Story of spec-reset is parked; run `bmad-retrospective -H .ai-aftifacts/specs/spec-reset`, and the previous unit, epic-5, has no retrospective.
+ref .ai-aftifacts/planning-artifacts/epics.md
+wakes 1
+block_exit=0
+--- verify 4, case line 154
++ grep -c '"status": "ok"' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6305/evidence/tc-6305-park.json
+1
+verify_exit=0
+--- verify 5, case line 155
++ echo verify_exit=0
++ set +x
++ grep -c '^items 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6305/evidence/tc-6305-facts.txt
+1
+verify_exit=0
+--- verify 6, case line 156
++ echo verify_exit=0
++ set +x
++ grep -c '^id True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6305/evidence/tc-6305-facts.txt
+1
+verify_exit=0
+--- verify 7, case line 157
++ echo verify_exit=0
++ set +x
++ grep -c '^to delivery-manager notice$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6305/evidence/tc-6305-facts.txt
+1
+verify_exit=0
+--- verify 8, case line 158
++ echo verify_exit=0
++ set +x
++ grep -c '^summary The last Story of spec-reset is parked; run `bmad-retrospective -H \.ai-aftifacts/specs/spec-reset`, and the previous unit, epic-5, has no retrospective\.$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6305/evidence/tc-6305-facts.txt
+1
+verify_exit=0
+--- verify 9, case line 159
++ echo verify_exit=0
++ set +x
++ grep -c '^ref .ai-aftifacts/planning-artifacts/epics\.md$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6305/evidence/tc-6305-facts.txt
+1
+verify_exit=0
+--- verify 10, case line 160
++ echo verify_exit=0
++ set +x
++ grep -c '^wakes 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-03/tc-6305/evidence/tc-6305-facts.txt
+1
+verify_exit=0
++ echo verify_exit=0
++ set +x
+tmux_stopped=0
+home_removed=0
+block_exit=0

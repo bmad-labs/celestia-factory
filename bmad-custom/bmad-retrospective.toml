@@ -1,0 +1,11 @@
+# Celestia Factory override for bmad-retrospective (BMAD 6.12.4), AD-23's Retro row.
+# Team layer: committed and copied to `_bmad/custom/` by the installer. The renderer appends it to the
+# skill's own `customize.toml` (`_bmad/scripts/config_utils.py`): scalars replace, lists append.
+
+[workflow]
+
+# Appended to the default empty list. A Factory Epic's commits are squashed per Story, and each subject
+# starts with the Factory Story id, so the id is the only stable way to tie a commit to a Story.
+persistent_facts = [
+  "Celestia Factory retro run. Match each commit to the Story that produced it by the Factory Story id, never by the commit's prose title. A Story's squash merge subject starts with its id and a colon: `6-3: retrospectives run at the end of each work unit (#412)`. The quick flow uses the same shape with a dotted id, `3.2: add the reset form (#87)`. The Story ids are the keys the story files and `sprint-status.yaml` name.",
+]
