@@ -1,0 +1,12 @@
+{
+  "id": "0199a6f0-0633-7000-8000-000000000001",
+  "time": "2026-11-07T09:30:00Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:51:6303",
+  "pr": 51,
+  "sha": "9ffda00a928ea21ae36d815e2952be597106a5be",
+  "verdict": "approve",
+  "review_url": "https://github.com/acme/uat37/pull/51#pullrequestreview-6303",
+  "findings": []
+}

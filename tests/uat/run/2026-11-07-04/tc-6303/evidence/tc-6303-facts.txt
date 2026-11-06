@@ -1,0 +1,3 @@
+merges 1
+check factory/graded merge:51:9ffda00a928ea21ae36d815e2952be597106a5be epic-6 retrospective
+head 9ffda00a928ea21ae36d815e2952be597106a5be

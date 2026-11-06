@@ -1,10 +1,12 @@
 import json
+import logging
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 import pytest
 
 from celestia.modules.control.usecases.fakes import FakeBus
+from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.publishing.usecases.fakes import FakeGit
@@ -404,7 +406,7 @@ def test_should_send_the_park_when_the_parked_move_is_written(tmp_path):
     # Assert
     [record] = _state_records(world)[-1:]
     assert (presented.to_data()["to"], record.fields["lab_loop"]) == ("parked", 0)
-    assert world.bus.commands == [ParkStoryCommand(STORY, LAB)]
+    assert world.bus.commands == [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")]
 
 
 def test_should_park_a_silver_grade_and_spend_no_review_cycle_when_the_dm_waits_for_the_user(tmp_path):
@@ -426,7 +428,7 @@ def test_should_park_a_silver_grade_and_spend_no_review_cycle_when_the_dm_waits_
     [record] = _state_records(world)[-1:]
     assert presented.to_data()["to"] == "parked"
     assert (record.fields["review_cycle"], record.fields["lab_loop"]) == (2, 0)
-    assert world.bus.commands == [ParkStoryCommand(STORY, LAB)]
+    assert world.bus.commands == [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")]
 
 
 @pytest.mark.parametrize("state", ["claimed", "reviewing"])
@@ -445,7 +447,10 @@ def test_should_send_the_park_when_an_earlier_state_moves_to_parked(tmp_path, st
     # Assert
     [record] = _state_records(world)[-1:]
     assert presented.to_data()["to"] == "parked"
-    assert (record.fields["lab_loop"], world.bus.commands) == (0, [ParkStoryCommand(STORY, LAB)])
+    assert (record.fields["lab_loop"], world.bus.commands) == (
+        0,
+        [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")],
+    )
 
 
 def test_should_park_a_third_story_when_the_lab_already_holds_two(tmp_path):
@@ -462,7 +467,10 @@ def test_should_park_a_third_story_when_the_lab_already_holds_two(tmp_path):
     )
 
     # Assert
-    assert (presented.to_data()["to"], world.bus.commands) == ("parked", [ParkStoryCommand(STORY, LAB)])
+    assert (presented.to_data()["to"], world.bus.commands) == (
+        "parked",
+        [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")],
+    )
 
 
 def test_should_send_no_park_when_the_run_names_no_lab(tmp_path):
@@ -476,7 +484,10 @@ def test_should_send_no_park_when_the_run_names_no_lab(tmp_path):
     )
 
     # Assert
-    assert (presented.to_data()["to"], world.bus.commands) == ("parked", [])
+    assert (presented.to_data()["to"], world.bus.commands) == (
+        "parked",
+        [AnnounceRetroCommand(STORY, "parked")],
+    )
 
 
 def test_should_send_the_park_with_the_runs_lab_when_the_request_names_no_lab(tmp_path):
@@ -491,7 +502,23 @@ def test_should_send_the_park_with_the_runs_lab_when_the_request_names_no_lab(tm
     )
 
     # Assert
-    assert (presented.to_data()["to"], world.bus.commands) == ("parked", [ParkStoryCommand(STORY, LAB)])
+    assert (presented.to_data()["to"], world.bus.commands) == (
+        "parked",
+        [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")],
+    )
+
+
+def test_should_send_the_retro_command_after_the_park_when_the_story_is_parked(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "building", LAB)
+
+    # Act
+    world.target.execute(_request(request_id="delivery-manager:run:4-2:parked:retro", to="parked"))
+
+    # Assert
+    assert world.bus.commands == [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")]
 
 
 def test_should_keep_the_parked_record_and_not_raise_when_the_park_is_refused(tmp_path, caplog):
@@ -507,6 +534,24 @@ def test_should_keep_the_parked_record_and_not_raise_when_the_park_is_refused(tm
     # Assert
     assert (presented.to_data()["to"], len(_state_records(world))) == ("parked", 3)
     assert "the worktrees file cannot be written" in caplog.text
+
+
+def test_should_keep_the_parked_record_and_log_when_the_retro_command_is_refused(tmp_path, caplog):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "building", LAB)
+    world.bus.failures = [None, FactoryError(ErrorCode.UNKNOWN, "the notice bus is closed")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        presented = world.target.execute(
+            _request(request_id="delivery-manager:run:4-2:parked:retro-refused", to="parked")
+        )
+
+    # Assert
+    assert (presented.to_data()["to"], len(_state_records(world))) == ("parked", 3)
+    assert "the notice bus is closed" in caplog.text
 
 
 def test_should_refuse_cf411_and_write_nothing_when_the_plan_lacks_the_story(tmp_path):  # Arrange

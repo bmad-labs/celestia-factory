@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from celestia.modules.control.usecases.fakes import FakeLocks
+from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
@@ -46,6 +47,7 @@ from celestia.shared.domain.entities.shutdown import (
     ShutdownPhase,
 )
 from celestia.shared.domain.entities.story import Story
+from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG
@@ -252,6 +254,7 @@ class World:
     git: GitSpy | None = None
     health: FakeHealth | None = None
     worktrees: FakeWorktrees | None = None
+    bus: CommandBus | None = None
 
 
 @dataclass
@@ -371,6 +374,9 @@ def _world(
     fail_launch_with: Exception | None = None,
     plan=None,
     config=None,
+    head_branch="plan/epic-3",
+    head_files=None,
+    records_wrapper=None,
 ) -> World:
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
@@ -384,18 +390,23 @@ def _world(
     )
     for index, (path, text) in enumerate(seeds):
         push_change(origin, "staging", path, text, tmp_path / f"seeded-{index}")
-    head = push_change(origin, "plan/epic-3", PLAN_INDEX, plan_text, tmp_path / "po", start="staging")
+    changes = list(head_files if head_files is not None else [(PLAN_INDEX, plan_text)])
+    head = ""
+    for index, (path, text) in enumerate(changes):
+        head = push_change(origin, head_branch, path, text, tmp_path / f"po-{index}", start="staging")
     gate = tmp_path / "gate"
     git = GitSpy(GitCliApi())
     git.clone(str(origin), gate, TOKEN)
     git.fetch(gate, TOKEN)
     records = JsonlRecordRepository(tmp_path / "factory", _Journal(), JsonschemaValidator(), lambda: NOW)
+    if records_wrapper is not None:
+        records = records_wrapper(records)
     snapshots = FakeSnapshots({"control.json": {"paused": True}} if paused else {})
     state = PullRequestState(
         PR,
         "https://github.com/acme/shop/pull/51",
         head,
-        "plan/epic-3",
+        head_branch,
         "staging",
         "OPEN",
         None,
@@ -408,6 +419,9 @@ def _world(
     commands = []
     bus = CommandBus()
     bus.register(WakeAgentCommand, lambda command: woken.append(command))
+    # Every Story merge asks for the retrospective declaration; a test that proves the item registers the
+    # real handler over it with `_retro_notice`.
+    bus.register(AnnounceRetroCommand, lambda command: None)
     bus.register(SyncBoardCommand, lambda command: synced.append(command))
     bus.register(EnsureLabChannelCommand, EnsureLabChannelHandler(EnsureLabChannelUseCase(records)).execute)
 
@@ -483,6 +497,7 @@ def _world(
         git,
         health,
         worktrees,
+        bus,
     )
 
 
@@ -4071,10 +4086,18 @@ def _story_merge_world(
     files=None,
     seed_staging=None,
     make_github=None,
+    plan=None,
+    records_wrapper=None,
     **graded,
 ):
     """A Story PR from `staging` that holds its spec, its run at `grading`, and the grade of that SHA."""
-    world = _world(tmp_path, make_github=make_github, seed_staging=seed_staging)
+    world = _world(
+        tmp_path,
+        make_github=make_github,
+        seed_staging=seed_staging,
+        plan=plan,
+        records_wrapper=records_wrapper,
+    )
     _story_head(world, tmp_path)
     pushed = {} if spec is None else {MERGE_SPEC: spec}
     if sprint is not None:
@@ -4828,3 +4851,393 @@ def test_should_merge_the_parked_silver_pr_when_five_review_cycles_were_spent(tm
 
     # Assert
     assert len(_events(world.github, "merge")) == 1
+
+
+RETRO_DOC = ".ai-aftifacts/implementation-artifacts/epic-6-retro-2026-11-07.md"
+RETRO_UNIT = WorkUnit("epic-6", "project", ".ai-aftifacts/planning-artifacts/epics.md", "The Epic.")
+RETRO_STORY = GRADE_STORY
+
+
+@dataclass
+class RetroPlan:
+    """The plan the retrospective read needs: one unit, its Stories, or the read that refused."""
+
+    units: tuple = ()
+    stories: tuple = ()
+    error: Exception | None = None
+
+    def index(self):
+        if self.error is not None:
+            raise self.error
+        return list(self.units), list(self.stories)
+
+
+def _retro_story(story_id: str, order: int) -> Story:
+    return Story(
+        id=story_id,
+        unit=RETRO_UNIT.id,
+        title=f"Story {story_id}",
+        kind="feature",
+        depends_on=(),
+        touches=(),
+        blueprint_refs=(),
+        order=order,
+        spec_file=None,
+    )
+
+
+class BrokenDmInbox:
+    """The record store whose retrospective notice never lands, as a full disk leaves it."""
+
+    def __init__(self, inner) -> None:
+        self.inner = inner
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def append(self, path, record):
+        if path == "agents/delivery-manager/inbox.jsonl" and record.request_id.startswith("runner:retro:"):
+            raise OSError("the disk is full")
+        return self.inner.append(path, record)
+
+
+def _retro_notice(world, plan=None) -> None:
+    """Register the real notice chain over the world's records, so a merge edge writes its item."""
+    from celestia.modules.delivery.commands.handlers.announce_retro_handler import AnnounceRetroHandler
+    from celestia.modules.delivery.usecases.announce_retro_usecase import AnnounceRetroUseCase
+
+    announce = AnnounceRetroUseCase(
+        world.records, plan or RetroPlan(), world.gate, world.git, world.bus, lambda: NOW
+    )
+    # `_world` registers a no-op for the merge edge; this test replaces it with the real chain.
+    world.bus._handlers[AnnounceRetroCommand] = AnnounceRetroHandler(announce).execute
+
+
+def _dm_notices(world):
+    return [
+        record
+        for record in world.records.records("agents/delivery-manager/inbox.jsonl")
+        if record.fields.get("item") == "notice"
+    ]
+
+
+def _retro_world(tmp_path, *, files=None):
+    """A Retro PR from `staging` that carries only retrospective outputs."""
+    return _world(
+        tmp_path,
+        head_branch="retro/epic-6",
+        seed_staging=[(PLAN_INDEX, STAGING_PLAN), (SPRINT, "epic-6: review\n")],
+        head_files=files or [(RETRO_DOC, "# Epic 6 Context: the retrospective\n")],
+    )
+
+
+def _retro_request(sha, **changes) -> ExecuteRequestRequest:
+    params = {
+        "request_id": f"delivery-manager:request:merge:{PR}:{sha[:12]}:retro",
+        "action": "merge",
+        "pr": PR,
+        "sha": sha,
+        "work_unit": RETRO_UNIT.id,
+    }
+    params.update(changes)
+    return ExecuteRequestRequest.from_params(params, DM)
+
+
+def test_should_write_one_dm_notice_when_the_last_story_merge_lands(tmp_path):
+    # Arrange
+    plan = RetroPlan(units=(RETRO_UNIT,), stories=(_retro_story(RETRO_STORY, 1),))
+    world = _story_merge_world(tmp_path)
+    _retro_notice(world, plan)
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    [item] = _dm_notices(world)
+    assert item.fields["to"] == "delivery-manager"
+
+
+def test_should_write_no_second_notice_when_the_merge_is_replayed(tmp_path):
+    # Arrange
+    plan = RetroPlan(units=(RETRO_UNIT,), stories=(_retro_story(RETRO_STORY, 1),))
+    world = _story_merge_world(tmp_path, state="merging")
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T08:59:00Z")
+    _retro_notice(world, plan)
+    world.target.execute(_merge_request(world.head, request_id="replay:first"))
+
+    # Act
+    world.target.execute(_merge_request(world.head, request_id="replay:second"))
+
+    # Assert
+    assert len(_dm_notices(world)) == 1
+
+
+def test_should_write_the_notice_when_a_merged_run_is_replayed(tmp_path):
+    # Arrange
+    plan = RetroPlan(units=(RETRO_UNIT,), stories=(_retro_story(RETRO_STORY, 1),))
+    world = _story_merge_world(tmp_path, state="merged")
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T08:59:00Z")
+    _retro_notice(world, plan)
+
+    # Act
+    world.target.execute(_merge_request(world.head, request_id="merged:first"))
+    world.target.execute(_merge_request(world.head, request_id="merged:second"))
+
+    # Assert
+    [item] = _dm_notices(world)
+    assert item.fields["summary"].startswith("The last Story of epic-6 is merged")
+
+
+def test_should_refuse_cf101_when_a_merged_pr_belongs_to_another_story(tmp_path):
+    # Arrange
+    plan = RetroPlan(units=(RETRO_UNIT,), stories=(_retro_story(RETRO_STORY, 1),))
+    world = _story_merge_world(tmp_path, state="merged")
+    world.github.state = replace(
+        world.github.state,
+        state="MERGED",
+        merged_at="2026-11-02T08:59:00Z",
+        head_branch="story/5-7-another-story",
+    )
+    _retro_notice(world, plan)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert (result.to_data()["code"], _dm_notices(world)) == ("CF101", [])
+
+
+JOIN_PLAN = (
+    "version: 1\n"
+    "work_units:\n"
+    "  - id: epic-5\n"
+    "    flow: project\n"
+    "    path: .ai-aftifacts/planning-artifacts/epics.md\n"
+    "    reason: The unit that ends.\n"
+    "stories:\n"
+    "  - id: '5-6'\n"
+    "    unit: epic-5\n"
+    "    title: The last Story\n"
+    "    kind: feature\n"
+    "    depends_on: []\n"
+    "    touches:\n"
+    "      - src/**\n"
+    "    blueprint_refs:\n"
+    "      - doc: .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md\n"
+    "        anchor: story-5-6\n"
+    "        sha256: 9f2c1b7e4a6d8c0b3e5f7a9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e\n"
+)
+
+
+def test_should_write_the_retro_notice_when_the_real_plan_reads_the_gate_tree(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    plan_file = world.gate / PLAN_INDEX
+    plan_file.parent.mkdir(parents=True, exist_ok=True)
+    plan_file.write_text(JOIN_PLAN, encoding="utf-8")
+    plan = YamlPlanRepository(world.gate, PyYamlParser(), JsonschemaValidator())
+    _retro_notice(world, plan)
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    [item] = _dm_notices(world)
+    assert item.fields["summary"] == (
+        "The last Story of epic-5 is merged; run `bmad-retrospective -H 5`, with no previous retrospective."
+    )
+
+
+def test_should_log_and_leave_the_merge_done_when_the_retro_notice_cannot_be_written(tmp_path, caplog):
+    # Arrange
+    plan = RetroPlan(units=(RETRO_UNIT,), stories=(_retro_story(RETRO_STORY, 1),))
+    world = _story_merge_world(tmp_path, records_wrapper=BrokenDmInbox)
+    _retro_notice(world, plan)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert "the disk is full" in caplog.text
+
+
+def test_should_merge_on_the_verdict_when_the_retro_pr_is_open_at_the_head(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    [check], [merge] = _story_merge_events(world)
+    assert result.to_data()["outcome"] == (
+        f"PR {PR} squash-merged to staging with the epic-6 retrospective reviewed by the Review Lead"
+    )
+    assert (check[4], check[5]) == (
+        "epic-6 retrospective",
+        f"Review Lead approved {world.head[:12]}; every path is a Retro output",
+    )
+    assert merge[2] == world.head
+    assert run_git("rev-list", "--count", f"{world.head}..retro/epic-6", cwd=world.origin).strip() == "0"
+
+
+def test_should_refuse_cf304_when_the_retro_pr_has_no_approve_verdict(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path)
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert (result.to_data()["code"], _events(world.github, "merge")) == ("CF304", [])
+
+
+def test_should_refuse_cf304_when_the_retro_pr_verdict_sends_it_back(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path)
+    _seed_plan_verdict(world, world.head, verdict="send-back")
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert (result.to_data()["code"], _events(world.github, "merge")) == ("CF304", [])
+
+
+def test_should_refuse_cf412_naming_the_path_when_the_retro_pr_changes_a_non_retro_file(tmp_path):
+    # Arrange
+    world = _retro_world(
+        tmp_path,
+        files=[(RETRO_DOC, "# The retrospective\n"), ("src/app.py", "APP = True\n")],
+    )
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert (result.to_data()["code"], "src/app.py" in refused.fields["message"]) == ("CF412", True)
+
+
+@pytest.mark.parametrize(
+    ("state", "base"),
+    [("CLOSED", "staging"), ("OPEN", "main")],
+)
+def test_should_refuse_cf101_when_the_retro_pr_is_closed_or_names_another_base(tmp_path, state, base):
+    # Arrange
+    world = _retro_world(tmp_path)
+    world.github.state = replace(world.github.state, state=state, base_branch=base)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert (result.to_data()["code"], _events(world.github, "merge")) == ("CF101", [])
+
+
+def test_should_refuse_when_a_retro_pr_changes_only_sprint_status(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path, files=[(SPRINT, "epic-6: retrospective\n")])
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF412"
+    assert "retrospective document" in refused.fields["message"]
+    assert _events(world.github, "merge") == []
+
+
+def test_should_accept_when_a_retro_pr_changes_a_retro_document_and_sprint_status(tmp_path):
+    # Arrange
+    world = _retro_world(
+        tmp_path,
+        files=[(RETRO_DOC, "# The retrospective\n"), (SPRINT, "epic-6: retrospective\n")],
+    )
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"] == (
+        f"PR {PR} squash-merged to staging with the epic-6 retrospective reviewed by the Review Lead"
+    )
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_answer_cf402_before_cf304_when_the_retro_pr_is_stale_and_unapproved(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path)
+    push_change(world.origin, "staging", PLAN_INDEX, APPROVED_PLAN, tmp_path / "later", start="staging")
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert (result.to_data()["code"], _events(world.github, "merge")) == ("CF402", [])
+
+
+def test_should_refuse_cf101_when_a_merge_names_neither_a_story_nor_a_retro_branch(tmp_path):
+    # Arrange
+    world = _world(tmp_path, head_branch="feature/not-a-pr", head_files=[(PLAN_INDEX, PLAN_TEXT)])
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert (result.to_data()["code"], _events(world.github, "merge")) == ("CF101", [])
+
+
+def test_should_answer_cf402_with_the_rerun_remedy_when_the_retro_pr_conflicts(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path)
+    _seed_plan_verdict(world, world.head)
+    world.github.error = FactoryError(ErrorCode.GITHUB_REJECTED, "the branch has a merge conflict")
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF402"
+    assert "re-run `bmad-retrospective` on the new `staging`" in refused.fields["message"]
+
+
+def test_should_answer_done_without_a_second_merge_when_the_retro_pr_is_already_merged(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path)
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T08:59:00Z")
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert (result.to_data()["outcome"], _events(world.github, "merge")) == (
+        f"PR {PR} was already merged",
+        [],
+    )
+
+
+def test_should_refuse_cf402_naming_the_rerun_when_staging_moved_since_the_retro_branch_point(
+    tmp_path,
+):
+    # Arrange
+    world = _retro_world(tmp_path)
+    _seed_plan_verdict(world, world.head)
+    push_change(world.origin, "staging", PLAN_INDEX, APPROVED_PLAN, tmp_path / "later", start="staging")
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF402"
+    assert "re-run `bmad-retrospective` on the new `staging`" in refused.fields["message"]

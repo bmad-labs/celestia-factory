@@ -98,6 +98,7 @@ class FakeReviewGitHub:
     review_reads: list = field(default_factory=list)
     comment_reads: list = field(default_factory=list)
     check_reads: list = field(default_factory=list)
+    pr_reads: list = field(default_factory=list)
     refusals: int = 0
     reviews: list = field(default_factory=list)
     attempts: list = field(default_factory=list)
@@ -110,6 +111,7 @@ class FakeReviewGitHub:
         return self.checks
 
     def read_pr(self, number):
+        self.pr_reads.append(number)
         return PullRequestState(
             number,
             f"https://github.com/acme/shop/pull/{number}",
@@ -474,6 +476,21 @@ def test_should_refuse_cf304_and_post_nothing_when_the_review_is_not_ready(tmp_p
     assert raised.value.error_code is ErrorCode.REVIEW_NOT_READY
     assert _nothing_posted(world)
     assert not (world.root / _file_path(request)).exists()
+
+
+def test_should_refuse_cf304_before_reading_github_when_a_story_verdict_is_not_ready(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    request = _request()
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.REVIEW_NOT_READY
+    assert world.github.pr_reads == []
 
 
 def test_should_refuse_cf304_before_any_github_read_when_no_move_validated_the_sha(tmp_path):
@@ -1358,3 +1375,52 @@ def test_should_refuse_cf101_when_a_verdict_with_no_story_names_a_story_pr(tmp_p
     assert "plan/<slug>" in raised.value.message
     assert _nothing_posted(world)
     assert world.snapshots.read(_file_path(request)) is None
+
+
+def test_should_refuse_cf101_when_a_retro_verdict_names_a_story_id(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path, github=FakeReviewGitHub(head_branch="retro/epic-5"))
+    request = _request(story_id=STORY, verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "retro/<slug>" in raised.value.message
+    assert _nothing_posted(world)
+    assert world.snapshots.read(_file_path(request)) is None
+
+
+def test_should_refuse_cf101_when_a_plan_verdict_names_a_story_id(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path, github=FakeReviewGitHub(head_branch="plan/epic-5"))
+    request = _request(story_id=STORY, verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "plan/<slug>" in raised.value.message
+    assert _nothing_posted(world)
+    assert world.snapshots.read(_file_path(request)) is None
+
+
+def test_should_accept_a_verdict_with_no_story_id_when_the_pr_is_a_retro_branch(tmp_path):
+    # Arrange
+    world = _world(tmp_path, github=FakeReviewGitHub(head_branch="retro/epic-5"))
+    request = _request(story_id=None, verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    result = world.target.execute(request)
+
+    # Assert
+    document = world.snapshots.read(_file_path(request))
+    assert result.to_data()["verdict_path"] == _file_path(request)
+    assert (document["verdict"], "story_id" in document) == ("approve", False)
+    assert world.github.check_reads == []

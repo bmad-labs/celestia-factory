@@ -1,0 +1,38 @@
+{
+  "next_pr": 42,
+  "next_issue": 60,
+  "next_comment": 3001,
+  "main_sha": "ffd6e91bc327d631964cd900f4359f2556f773de",
+  "prs": [],
+  "issues": [],
+  "comments": {},
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [],
+  "check_runs": [
+    {
+      "name": "factory/graded",
+      "head_sha": "9ffda00a928ea21ae36d815e2952be597106a5be",
+      "status": "completed",
+      "conclusion": "success",
+      "external_id": "merge:51:9ffda00a928ea21ae36d815e2952be597106a5be",
+      "output": {
+        "title": "epic-6 retrospective",
+        "summary": "Review Lead approved 9ffda00a928e; every path is a Retro output"
+      }
+    }
+  ],
+  "checks": {},
+  "commit_pulls": {},
+  "pr": {
+    "number": 52,
+    "url": "https://github.com/acme/uat37/pull/52",
+    "headRefOid": "27c4f0052de4ac19a6af5f81ff994cd95cd60637",
+    "headRefName": "retro/epic-6-code",
+    "baseRefName": "staging",
+    "state": "OPEN",
+    "mergedAt": null,
+    "title": "Epic 6 retrospective with a fix"
+  }
+}

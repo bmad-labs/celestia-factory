@@ -8,6 +8,10 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from celestia.modules.delivery.commands.announce_retro_command import (
+    RETRO_EDGE_FAILURES,
+    AnnounceRetroCommand,
+)
 from celestia.modules.delivery.models.presenters.request_presenter import ACCEPTED, RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases.blueprint_drift_report import (
@@ -33,6 +37,7 @@ from celestia.shared.domain.constants.branches import (
     PLAN_BRANCH_PREFIX,
     PLANNING_ARTIFACTS,
     REMOTE_STAGING_BRANCH,
+    RETRO_BRANCH_PREFIX,
     STAGING_BRANCH,
 )
 from celestia.shared.domain.constants.requests import (
@@ -100,6 +105,7 @@ from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, Grade, pr_grade
 from celestia.shared.domain.rules.protected_path import story_pr_offenders
 from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contract_of, is_test_file
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.retro_pr_only import retro_pr_only
 from celestia.shared.domain.rules.review_packet import COMPLETED
 from celestia.shared.domain.rules.review_verdict import APPROVE, verdict_path
 from celestia.shared.domain.rules.risk_flags import (
@@ -184,6 +190,13 @@ STORY_REMEDY = Remedy(
     since="the grade",
     no_history="rebase the branch on `staging`, grade the new head and ask again",
     moved="the Lab rebases and the PR is validated, reviewed and graded again",
+)
+RETRO_REMEDY = Remedy(
+    since="this Retro PR's branch point",
+    no_history=(
+        "re-run `bmad-retrospective` on the new `staging`, open the PR again and ask at its new head"
+    ),
+    moved="re-run `bmad-retrospective` on the new `staging` and ask at the new head",
 )
 
 
@@ -676,7 +689,7 @@ class ExecuteRequestUseCase:
         return texts
 
     def _merge_plan(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
-        """AD-16's Plan branch: the User's Decision Record, or the Review Lead's verdict inside a unit.
+        """AD-16's Plan branch, or AD-23's Retro row when the head branch says `retro/`.
 
         FR-5 makes the User approve the first split and each new work unit. A change that stays inside
         one approved unit merges on the verdict at the head SHA: no Decision Record, no `approved_by`
@@ -687,10 +700,12 @@ class ExecuteRequestUseCase:
         pr, sha = request.pr, request.sha
         if pr is None or sha is None:
             raise FactoryError(ErrorCode.INPUT_INVALID, "pr: a merge names the PR and the SHA it approved")
+        state = self._github.read_pr(pr)
+        if state.head_branch.startswith(RETRO_BRANCH_PREFIX):
+            return self._merge_retro(request, submitted, now, state)
         unit = request.work_unit
         if unit is None:
             raise FactoryError(ErrorCode.INPUT_INVALID, "work_unit: a Plan merge names the unit it changes")
-        state = self._github.read_pr(pr)
         # AD-16's lookup: a PR that already merged answers done, so a replay never merges twice.
         if state.merged_at is not None:
             # A crash after the merge and before these writes loses both reports, so a replay rebuilds
@@ -732,6 +747,51 @@ class ExecuteRequestUseCase:
             submitted,
             now,
             f"PR {pr} squash-merged to {STAGING_BRANCH} with {unit} approved by {decision.id}",
+            f"merge:{pr}:{sha}",
+        )
+
+    def _merge_retro(
+        self, request: ExecuteRequestRequest, submitted: Record, now: datetime, state: PullRequestState
+    ) -> Record:
+        """AD-23's Retro row: the verdict at the head, then the squash merge at that head.
+
+        A Retro PR carries no Ticket Tree change, so it needs no Decision Record, no `approved_by` commit,
+        no grade and no dependency report: the Review Lead's `approve` verdict at the head SHA is the whole
+        approval. `_check_harmless` runs before the verdict, so a stale PR answers `CF402`, not `CF304`,
+        and it is also the one-at-a-time rule: a Plan PR or another Retro PR merged since the branch point
+        is not a `done` status line.
+        """
+        pr, sha = request.pr, request.sha
+        if state.merged_at is not None:
+            return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
+        self._check_retro_pr(state)
+        self._check_pr(state, sha)
+        self._git.fetch(self._gate, self._app_token.current())
+        base = self._merge_base(sha, RETRO_REMEDY)
+        self._check_retro_paths(pr, base, sha)
+        self._check_harmless(base, RETRO_REMEDY)
+        self._verdict(state.number, sha, "this Retro PR merges")
+        unit = request.work_unit or "the work unit"
+        try:
+            self._merge_pr(
+                pr,
+                sha,
+                f"{unit} retrospective",
+                f"Review Lead approved {sha[:GRADE_SHORT_SHA]}; every path is a Retro output",
+            )
+        except FactoryError as error:
+            if error.error_code is not ErrorCode.GRADE_BLOCKS_MERGE:
+                raise
+            raise FactoryError(
+                ErrorCode.STALE_BASE,
+                f"PR {pr} did not merge: {error.message}; {RETRO_REMEDY.moved}",
+            ) from error
+        return self._done(
+            request,
+            submitted,
+            now,
+            f"PR {pr} squash-merged to {STAGING_BRANCH} with the {unit} retrospective reviewed by the "
+            "Review Lead",
             f"merge:{pr}:{sha}",
         )
 
@@ -943,6 +1003,9 @@ class ExecuteRequestUseCase:
             )
         state = self._github.read_pr(pr)
         run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
+        # The branch proves the PR is this Story's before the merged short-circuit, so another Story's
+        # merged PR answers `CF101` and writes no retrospective item.
+        self._story_branch(state, story_id)
         # AD-16's lookup: a PR that already merged answers done, and the last two steps a crash took with it
         # are written first, so the run never sits at `merging` with its worktree still on disk.
         if state.merged_at is not None:
@@ -961,6 +1024,7 @@ class ExecuteRequestUseCase:
         self._merge_story_pr(pr, head, grade, state, story_id, merging, sha, now)
         if self._merged(merging, story_id, pr, sha, now):
             self._board_merged(story_id)
+            self._retro(story_id, "merged")
         self._remove_story_worktree(story_id, merging)
         return self._done(
             request,
@@ -980,7 +1044,11 @@ class ExecuteRequestUseCase:
         pr: int,
         sha: str,
     ) -> Record:
-        """A merged PR answers done, after the `merged` record and the worktree removal a crash may have lost."""
+        """A merged PR answers done, after the `merged` record and the worktree removal a crash may have lost.
+
+        The retrospective command is sent whenever the answer is `merged`: a run already at `MERGED` wrote
+        its record on the first call, and the item key makes this call write no second notice.
+        """
         if run.state is RunState.MERGING:
             merging = run
         elif run.state is RunState.MERGED:
@@ -989,6 +1057,7 @@ class ExecuteRequestUseCase:
             merging = self._merging(run, story_id, pr, sha, now)
         if merging is not None and self._merged(merging, story_id, pr, sha, now):
             self._board_merged(story_id)
+        self._retro(story_id, "merged")
         self._remove_story_worktree(story_id, run)
         return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
 
@@ -1012,17 +1081,26 @@ class ExecuteRequestUseCase:
             return False
 
     def _story_pr(self, state: PullRequestState, story_id: str) -> None:
-        """The PR's own shape: open, into `staging`, from this Story's `story/<id>-` branch (`CF101`)."""
-        if (
-            state.state != "OPEN"
-            or state.base_branch != STAGING_BRANCH
-            or not branch_is_ours(story_id, state.head_branch)
-        ):
+        """The PR's own shape: open and into `staging` (`CF101`); the branch is already proved."""
+        if state.state != "OPEN" or state.base_branch != STAGING_BRANCH:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 f"PR {state.number} is {state.state.lower()} from {state.head_branch} into "
                 f"{state.base_branch}; a Story PR is open, from `story/{story_id}-…`, into "
                 f"`{STAGING_BRANCH}`",
+            )
+
+    def _story_branch(self, state: PullRequestState, story_id: str) -> None:
+        """The head branch is this Story's own `story/<id>-` branch, or `CF101`.
+
+        A merged PR skips the rest of the shape check, so this runs first: a PR merged for another Story
+        must not ring that Story's retrospective.
+        """
+        if not branch_is_ours(story_id, state.head_branch):
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {state.number} comes from {state.head_branch}, not from `story/{story_id}-…`; a "
+                "Story PR merges the Story it names",
             )
 
     def _merge_grade(self, story_id: str, pr: int, sha: str) -> Record:
@@ -1096,6 +1174,17 @@ class ExecuteRequestUseCase:
             ),
         )
         return True
+
+    def _retro(self, story_id: str, ending: str) -> None:
+        """Ring the DM when this Story ends its work unit, so the retrospective runs (FR-31).
+
+        The notice is the delivery module's to write, and it decides whether the Story ends its unit. The
+        merge already landed, so a refusal here is logged and never raised.
+        """
+        try:
+            self._bus.execute(AnnounceRetroCommand(story_id, ending))
+        except RETRO_EDGE_FAILURES as error:
+            logger.warning("%s: the retrospective notice after the merge was refused: %s", story_id, error)
 
     def _board_merged(self, story_id: str) -> None:
         """AC 1's board move: the Story's column becomes `Merged` once, and never fails the merge."""
@@ -1632,6 +1721,18 @@ class ExecuteRequestUseCase:
                 f"PR {state.number} comes from {state.head_branch}, not from a `plan/<slug>` branch",
             )
 
+    def _check_retro_pr(self, state: PullRequestState) -> None:
+        """AD-23's Retro row: the PR is open and targets `staging`.
+
+        The `retro/*` head is the route `_merge_plan` already took, so testing it again would be dead code.
+        """
+        if state.state != "OPEN" or state.base_branch != STAGING_BRANCH:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {state.number} is {state.state.lower()} from {state.head_branch} into "
+                f"{state.base_branch}; a Retro PR is open, from `retro/<slug>`, into `{STAGING_BRANCH}`",
+            )
+
     def _check_pr(self, state: PullRequestState, sha: str) -> None:
         """Step 1's last clause: the PR stands at the SHA the request names, before any git or plan read."""
         if state.head_sha != sha:
@@ -1691,6 +1792,19 @@ class ExecuteRequestUseCase:
                 ErrorCode.PLAN_PATH_REFUSED,
                 f"PR {pr} changes {offender}, which is not a Ticket Tree file; "
                 "move that change to a Story PR",
+            )
+        return changed
+
+    def _check_retro_paths(self, pr: int, base: str, sha: str) -> tuple[str, ...]:
+        """AD-23's Retro row: every changed path is a Retro output, with a document the head still holds."""
+        changed = self._git.changed_paths(self._gate, base, sha)
+        offender = retro_pr_only(changed, self._git.ls_tree(self._gate, sha))
+        if offender is not None:
+            raise FactoryError(
+                ErrorCode.PLAN_PATH_REFUSED,
+                f"PR {pr} changes {offender}; a Retro PR keeps `sprint-status.yaml`, adds or updates at "
+                "least one retrospective document (`epic-*-retro-*.md` or `RETROSPECTIVE.md`), and carries "
+                "nothing else. Keep that change out of the Retro PR",
             )
         return changed
 

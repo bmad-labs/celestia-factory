@@ -64,16 +64,20 @@ TICKET_TREE = (
     f"{IMPLEMENTATION}/factory-plan.yaml",
 )
 
+# AD-23 Retro row: the three outputs a Retro PR carries, and the two of them that are the document itself.
+DM_RETRO_DOCUMENTS = (
+    f"{IMPLEMENTATION}/epic-*-retro-*.md",
+    ".ai-aftifacts/specs/*/RETROSPECTIVE.md",
+)
+DM_SPRINT_STATUS = f"{IMPLEMENTATION}/sprint-status.yaml"
+DM_RETRO_OUTPUTS = (*DM_RETRO_DOCUMENTS, DM_SPRINT_STATUS)
+
 # AD-23 rows; only the Protected globs above change an answer. The Ticket Tree entries are not Protected,
 # so every Role reaches them with the second half of `may_write`.
 WRITABLE: dict[Role, tuple[str, ...]] = {
     Role.PO: (*TICKET_TREE, *PO_SCOPE),
     Role.ARCHITECT: ARCHITECT_BLUEPRINT,
-    Role.DELIVERY_MANAGER: (
-        f"{IMPLEMENTATION}/epic-*-retro-*.md",
-        ".ai-aftifacts/specs/*/RETROSPECTIVE.md",
-        f"{IMPLEMENTATION}/sprint-status.yaml",
-    ),
+    Role.DELIVERY_MANAGER: DM_RETRO_OUTPUTS,
     Role.REVIEW_LEAD: (),
     Role.VALIDATOR: (),
     Role.OPERATIONS_DIRECTOR: (

@@ -1,0 +1,6 @@
+items 1
+id True
+to delivery-manager notice
+summary The last Story of spec-reset is parked; run `bmad-retrospective -H .ai-aftifacts/specs/spec-reset`, and the previous unit, epic-5, has no retrospective.
+ref .ai-aftifacts/planning-artifacts/epics.md
+wakes 1
