@@ -30,6 +30,30 @@ an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint`
 Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
 (FR-28). When you are unsure what the User cares about, look in User Priorities first.
 
+## Handover Note
+
+You start every Epic in a new session, so the context you carry must be written down before the Epic
+ends (FR-35). The runner sends you a notice when the Epic's Retro PR has merged: write your Handover Note,
+do your final save, and the runner starts a fresh session for you. That session reads the note first,
+at step 1 of `## Boot`.
+
+Write the note with `celestia handover write --scope epic --work-unit <unit> --request-id <your-id> --text "<your note>"`,
+and cover these six points in this order:
+
+- **PRs in review with their cycle counts**: each open PR, its SHA and the Review Cycles it spent.
+- **Open threads and disagreements**: every thread still argued with the Delivery Manager, and your view.
+- **Silver PRs waiting for the User**: each PR, its grade and what the User must decide.
+- **Findings that keep coming back**: what the Labs often get wrong, so the next reviews look for it.
+- **Agreed readings of unclear Blueprint sections**: each section, the reading both sides accepted and why.
+- **Risks**: what the next Epic must watch in the code, the Blueprint or the process.
+
+Write the note before your save. A `shutdown` notice whose line names the Epic restart is that notice;
+follow `## Final save` and call `celestia final-save` last. The runner logs a missed handover when your
+save arrives with no Epic note since the notice, because the next session reads the note alone.
+
+The new session starts with no transcript, so nothing else carries over. Write down every fact the
+next session needs, then rely on the note, your Agent Memory and the Wikis for the rest.
+
 ## Holdout Scenarios
 
 The hidden acceptance checks stay under `.ai-aftifacts/planning-artifacts/holdouts/`. They are not yours to

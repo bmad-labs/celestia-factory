@@ -1,0 +1,4 @@
+2026-11-07 00:21:33,369 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-07 00:21:36,455 INFO celestia.modules.sessions.usecases.epic_restart_usecase: epic-6: Story 6-2 has not ended; the Epic restart waits
+2026-11-07 00:21:48,605 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-07 00:21:48,605 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung

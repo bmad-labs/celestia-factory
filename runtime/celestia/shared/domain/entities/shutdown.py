@@ -37,6 +37,8 @@ class Relaunch:
     # The entry's holdout flag: a transcript that read the hidden checks starts fresh for every Role but
     # the App Validator (AD-10).
     holdout_read: bool = False
+    # FR-35: an Epic restart keeps no transcript, so the next session starts with no stale context.
+    fresh: bool = False
 
 
 @dataclass(frozen=True)
@@ -127,6 +129,7 @@ class Shutdown:
                                 "role": str(session.relaunch.role),
                                 "session_id": session.relaunch.session_id,
                                 **({"holdout_read": True} if session.relaunch.holdout_read else {}),
+                                **({"fresh": True} if session.relaunch.fresh else {}),
                             }
                         }
                         if session.relaunch is not None
@@ -189,7 +192,12 @@ def _relaunch(value: Any) -> Relaunch | None:
     if not isinstance(session_id, str) or not session_id:
         return None
     try:
-        return Relaunch(Role(role), session_id, value.get("holdout_read") is True)
+        return Relaunch(
+            Role(role),
+            session_id,
+            value.get("holdout_read") is True,
+            value.get("fresh") is True,
+        )
     except ValueError:
         return None
 

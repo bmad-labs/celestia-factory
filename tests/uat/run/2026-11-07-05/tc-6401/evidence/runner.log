@@ -1,0 +1,2 @@
+2026-11-06 23:36:58,932 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-06 23:37:02,038 INFO celestia.modules.sessions.usecases.epic_restart_usecase: epic-6: the Epic restart ends delivery-manager, review-lead

@@ -1,0 +1,7 @@
+2026-11-07 00:40:19,292 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-07 00:40:22,426 INFO celestia.modules.sessions.usecases.epic_restart_usecase: epic-6: Story 6-2 has not ended; the Epic restart waits
+2026-11-07 00:40:24,435 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-07 00:40:29,488 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-07 00:40:34,532 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-windows failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-11-07 00:40:34,551 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux list-clients failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-11-07 00:40:34,551 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung

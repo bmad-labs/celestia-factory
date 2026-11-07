@@ -1,0 +1,18 @@
+mode restart
+steps 2
+step delivery-manager notice epic-restart True delivery-manager
+step review-lead notice epic-restart True review-lead
+notices delivery-manager 1
+outcomes delivery-manager 1
+key runner:notice:epic-restart:epic-6:6-3:delivery-manager
+order True
+unit True
+request True
+wakes delivery-manager 2
+notices review-lead 1
+outcomes review-lead 0
+key runner:notice:epic-restart:epic-6:6-3:review-lead
+order True
+unit True
+request True
+wakes review-lead 1

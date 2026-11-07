@@ -1,0 +1,52 @@
+{
+  "next_pr": 42,
+  "next_issue": 60,
+  "next_comment": 3001,
+  "main_sha": "60a2157824da817c686e1719cbe3a5556f46728d",
+  "prs": [],
+  "issues": [],
+  "comments": {},
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [
+    {
+      "number": 51,
+      "argv": [
+        "merge",
+        "51",
+        "--squash",
+        "--match-head-commit",
+        "92a6ba10b1fecce2d8d3af7d33abb9168d664183",
+        "--repo",
+        "acme/uat37"
+      ]
+    }
+  ],
+  "check_runs": [
+    {
+      "name": "factory/graded",
+      "head_sha": "92a6ba10b1fecce2d8d3af7d33abb9168d664183",
+      "status": "completed",
+      "conclusion": "success",
+      "external_id": "merge:51:92a6ba10b1fecce2d8d3af7d33abb9168d664183",
+      "output": {
+        "title": "epic-6 retrospective",
+        "summary": "Review Lead approved 92a6ba10b1fe; every path is a Retro output"
+      }
+    }
+  ],
+  "checks": {},
+  "commit_pulls": {},
+  "pr": {
+    "number": 51,
+    "url": "https://github.com/acme/uat37/pull/51",
+    "headRefOid": "92a6ba10b1fecce2d8d3af7d33abb9168d664183",
+    "headRefName": "retro/epic-6",
+    "baseRefName": "staging",
+    "state": "MERGED",
+    "mergedAt": "2026-11-07T00:18:54Z",
+    "title": "Epic 6 retrospective",
+    "reviews": []
+  }
+}

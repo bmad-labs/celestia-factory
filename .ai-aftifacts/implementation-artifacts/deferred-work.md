@@ -62,8 +62,8 @@ A Story that fixes an item removes it here and from the spec it came from. The E
   summary: A pause asks for no final save: its notice still says "finish your current step, then wait", because a pause stops no process and the design's pause notice names no save.
   evidence: medium. PRD FR-36 names pause among the four ends, while `designs/01-project-structure/modules.md` line 43 gives `PauseFactoryUseCase` a plain `notice` item and `pause_factory_usecase.py:20` holds the design wording. `shared/domain/rules/shutdown_notice.py` leaves pause out on purpose. A `bmad-correct-course` pass must say which document wins before a pause asks for a save; the fix is one entry in `CAUSES` and one test.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-2-7-final-save-before-every-shutdown.md`
-  summary: The Epic restart and the daily run have a notice text but no sender, because `EpicRestartCommand` and the daily run's stop are not built.
-  evidence: medium. The Story end now sends its own line (`StopSessionUseCase._notify` reads `notice_for(end_reason)`); `epics.md` Stories 3.x and 7.3 own the other two ends, and `shared/domain/rules/shutdown_notice.py` holds their lines with a table test, so the path that starts a step sends the same line and Story 2.7's "no second notice" rule holds when it lands.
+  summary: The daily run has a notice text but no sender, because the run's own session end is not built.
+  evidence: medium. The Story end sends its own line (`StopSessionUseCase._notify` reads `notice_for(end_reason)`), and Story 6.4 added the Epic restart's sender. `shared/domain/rules/shutdown_notice.py` already holds the `daily-run` line with its table test, so Story 7.3's sender passes that line and Story 2.7's "no second notice" rule holds when it lands.
 
 - source_spec: `tests/uat/run/2026-11-03-01/summary.md`
   summary: `claude agents --json` appeared to list only the User's own session, not the five Factory sessions, while the tick still wrote their statuses.

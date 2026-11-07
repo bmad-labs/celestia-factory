@@ -226,6 +226,26 @@ class FakeRecords:
         return self._first.get((path, request_id))
 
 
+class FakeEpicRestarts:
+    """`registry/epic-restart.json` in memory; `saves` holds each list written, oldest first."""
+
+    def __init__(self, asks=(), error: Exception | None = None):
+        self.asks = list(asks)
+        self.saves = []
+        self.error = error
+
+    def read(self):
+        if self.error is not None:
+            raise self.error
+        return tuple(self.asks)
+
+    def save(self, asks):
+        if self.error is not None:
+            raise self.error
+        self.saves.append(tuple(asks))
+        self.asks = list(asks)
+
+
 class FakeHealth:
     """`messages` holds the open problems by key."""
 

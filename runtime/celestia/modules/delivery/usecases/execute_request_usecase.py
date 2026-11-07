@@ -2,7 +2,7 @@ import hashlib
 import logging
 import shutil
 import tomllib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -22,6 +22,7 @@ from celestia.modules.delivery.usecases.blueprint_drift_report import (
 )
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
+from celestia.modules.sessions.commands.epic_restart_command import EpicRestartCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
@@ -105,7 +106,7 @@ from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, Grade, pr_grade
 from celestia.shared.domain.rules.protected_path import story_pr_offenders
 from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contract_of, is_test_file
 from celestia.shared.domain.rules.record_files import record_source
-from celestia.shared.domain.rules.retro_pr_only import retro_pr_only
+from celestia.shared.domain.rules.retro_pr_only import retro_pr_only, retro_unit
 from celestia.shared.domain.rules.review_packet import COMPLETED
 from celestia.shared.domain.rules.review_verdict import APPROVE, verdict_path
 from celestia.shared.domain.rules.risk_flags import (
@@ -763,15 +764,16 @@ class ExecuteRequestUseCase:
         """
         pr, sha = request.pr, request.sha
         if state.merged_at is not None:
+            self._epic_restart(request.work_unit or retro_unit(state.head_branch, ()))
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_retro_pr(state)
         self._check_pr(state, sha)
         self._git.fetch(self._gate, self._app_token.current())
         base = self._merge_base(sha, RETRO_REMEDY)
-        self._check_retro_paths(pr, base, sha)
+        changed = self._check_retro_paths(pr, base, sha)
+        unit = self._retro_unit(pr, request, state, changed)
         self._check_harmless(base, RETRO_REMEDY)
         self._verdict(state.number, sha, "this Retro PR merges")
-        unit = request.work_unit or "the work unit"
         try:
             self._merge_pr(
                 pr,
@@ -786,6 +788,7 @@ class ExecuteRequestUseCase:
                 ErrorCode.STALE_BASE,
                 f"PR {pr} did not merge: {error.message}; {RETRO_REMEDY.moved}",
             ) from error
+        self._epic_restart(unit)
         return self._done(
             request,
             submitted,
@@ -794,6 +797,29 @@ class ExecuteRequestUseCase:
             "Review Lead",
             f"merge:{pr}:{sha}",
         )
+
+    def _retro_unit(
+        self,
+        pr: int,
+        request: ExecuteRequestRequest,
+        state: PullRequestState,
+        changed: Sequence[str],
+    ) -> str:
+        """AD-23: the work unit this Retro PR ends, from the request, its branch, or its document.
+
+        The request schema lets a Retro merge name no unit when it names a story, so the runner derives
+        it: a merge that ends a unit without naming it could not start the Epic restart the edge owes,
+        and the sessions would carry their context into the next Epic. That PR is refused before the
+        merge, so nothing lands that the edge cannot follow.
+        """
+        unit = request.work_unit or retro_unit(state.head_branch, changed)
+        if unit is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {pr} names no work unit: neither its branch `{state.head_branch}` nor its "
+                "retrospective document names one; name `work_unit` in the request",
+            )
+        return unit
 
     def _merge_inside(
         self,
@@ -1174,6 +1200,23 @@ class ExecuteRequestUseCase:
             ),
         )
         return True
+
+    def _epic_restart(self, work_unit: str | None) -> None:
+        """Start the Epic restart once the ending unit's Retro PR merged (FR-35).
+
+        The merge is a fact, so a refusal here is logged and never raised: a replay of the merged request
+        sends the command again, and the restart's own key keeps the repeated ask from writing twice. The
+        guard's own refusals are not lost either: `EpicRestartUseCase` keeps the ask and the `loop` entry
+        retries it. A request that names no unit still merges the Retro PR; the restart then waits for a
+        replay that names the unit its guard reads.
+        """
+        if work_unit is None:
+            logger.warning("the Retro PR merged with no work_unit; the Epic restart was not sent")
+            return
+        try:
+            self._bus.execute(EpicRestartCommand(work_unit))
+        except Exception as error:  # noqa: BLE001 -- the merge is a fact
+            logger.warning("the Epic restart after the %s retrospective was refused: %s", work_unit, error)
 
     def _retro(self, story_id: str, ending: str) -> None:
         """Ring the DM when this Story ends its work unit, so the retrospective runs (FR-31).
