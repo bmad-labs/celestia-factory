@@ -237,15 +237,16 @@ only, with no `designs/` edit:
 - `designs/README.md` names no `runner:retro:<unit>:<story>:<ending>` item key. The look-ahead key
   `runner:next-unit` is absent there too.
 
-**UAT.** Five cases. Run `tests/uat/run/2026-11-07-03` drove two to PASS. The other three stopped before
-their merge or notice leg because of an incomplete seed and are fixed; their rerun is pending.
+**UAT.** Five cases, all PASS. Run `tests/uat/run/2026-11-07-03` passed two. The other three stopped
+before their merge or notice leg because of an incomplete seed; run `tests/uat/run/2026-11-07-04` passed
+them after the case fix.
 
 | Case | Proves | Status |
 | --- | --- | --- |
 | `TC-6.3-01` | AC 1: parking the last Story of a project unit writes one DM `notice` keyed `runner:retro:epic-6:6-2:parked`, with the newest `epic-5-retro-*.md` that `origin/staging` holds in `ref` and one wake; a mid-unit Story writes nothing | PASS 2026-11-07-03 |
-| `TC-6.3-02` | AC 1: merging the last Story writes one `runner:retro:epic-5:5-7:merged` notice, the first unit's summary says there is no previous retrospective, `ref` is the unit path, and a replayed merge writes no second item | BLOCKED 2026-11-07-03 (the plan write lacked `mkdir -p`, so the merge never read a plan); fixed, rerun pending |
-| `TC-6.3-03` | AC 2: a `retro/*` PR merges on the `approve` verdict with no Decision Record and no approval commit, and a product path answers `CF412` | BLOCKED 2026-11-07-03 (the Retro PR seed omitted `sprint-status.yaml`, so `CF412` refused it); fixed, rerun pending |
-| `TC-6.3-04` | AC 1 and 2: the override lands byte for byte and resolves into the `workflow` block, and a Retro PR behind a moved `staging` answers `CF402` naming the re-run | BLOCKED 2026-11-07-03 (the same missing `sprint-status.yaml` seed stopped the conflict leg); fixed, rerun pending |
+| `TC-6.3-02` | AC 1: merging the last Story writes one `runner:retro:epic-5:5-7:merged` notice, the first unit's summary says there is no previous retrospective, `ref` is the unit path, and a replayed merge writes no second item | PASS 2026-11-07-04, 9/9 |
+| `TC-6.3-03` | AC 2: a `retro/*` PR merges on the `approve` verdict with no Decision Record and no approval commit, and a product path answers `CF412` | PASS 2026-11-07-04, 10/10 |
+| `TC-6.3-04` | AC 1 and 2: the override lands byte for byte and resolves into the `workflow` block, and a Retro PR behind a moved `staging` answers `CF402` naming the re-run | PASS 2026-11-07-04, 11/11 |
 | `TC-6.3-05` | AC 1, quick unit: the notice names `bmad-retrospective -H .ai-aftifacts/specs/<unit>`, the key is `runner:retro:<unit>:<story>:parked`, and a previous unit that `origin/staging` holds no retrospective for leaves that unit's path in `ref` with a summary that says so | PASS 2026-11-07-03 |
 
 Case mechanics checked by hand: all four plan documents validate against `factory-plan.schema.json` and

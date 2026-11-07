@@ -2,7 +2,7 @@
 title: '6.2 Problems the User files become Stories'
 type: 'feature'
 created: '2026-11-06'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'dc1e91d'
