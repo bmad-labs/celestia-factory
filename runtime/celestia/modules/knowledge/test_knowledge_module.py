@@ -3,6 +3,9 @@ import pytest
 from celestia.modules.knowledge.knowledge_controller import KnowledgeController
 from celestia.modules.knowledge.knowledge_module import rpc_methods, timer_entries
 from celestia.modules.knowledge.models.requests.lint_wikis_request import LintWikisRequest
+from celestia.modules.knowledge.usecases.announce_daily_review_usecase import (
+    AnnounceDailyReviewUseCase,
+)
 from celestia.modules.knowledge.usecases.decline_wiki_proposal_usecase import (
     DeclineWikiProposalUseCase,
 )
@@ -62,6 +65,11 @@ def _lint(tmp_path):
     return LintWikisUseCase(store, files, FakeDays(), FakeBus(), lambda: NOW)
 
 
+def _daily_review(tmp_path):
+    store = records(tmp_path, NOW)
+    return AnnounceDailyReviewUseCase(store, FakeBus(), lambda: NOW)
+
+
 def test_should_hold_the_three_wiki_methods_when_the_module_is_read(tmp_path):
     # Arrange
     target = _controller(tmp_path)
@@ -73,26 +81,28 @@ def test_should_hold_the_three_wiki_methods_when_the_module_is_read(tmp_path):
     assert list(methods) == ["agent.wiki.propose", "agent.wiki.write", "agent.wiki.decline"]
 
 
-def test_should_run_the_wiki_lint_on_the_loop_when_the_timers_are_read(tmp_path):
+def test_should_run_the_wiki_lint_and_the_daily_review_on_the_loop_when_the_timers_are_read(tmp_path):
     # Arrange
     lint = _lint(tmp_path)
+    daily_review = _daily_review(tmp_path)
 
     # Act
-    entries = timer_entries(lint)
+    entries = timer_entries(lint, daily_review)
 
     # Assert
     assert list(entries) == ["loop"]
-    assert list(entries["loop"]) == ["knowledge.wiki-lint"]
+    assert list(entries["loop"]) == ["knowledge.wiki-lint", "knowledge.daily-review"]
 
 
 def test_should_lint_the_wikis_when_the_loop_entry_runs(tmp_path, monkeypatch):
     # Arrange
     lint = _lint(tmp_path)
+    daily_review = _daily_review(tmp_path)
     seen = []
     monkeypatch.setattr(LintWikisUseCase, "execute", lambda self, request: seen.append(request) or 0)
 
     # Act
-    timer_entries(lint)["loop"]["knowledge.wiki-lint"]()
+    timer_entries(lint, daily_review)["loop"]["knowledge.wiki-lint"]()
 
     # Assert
     assert seen == [LintWikisRequest()]

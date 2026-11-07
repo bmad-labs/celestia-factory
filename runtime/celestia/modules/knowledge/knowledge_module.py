@@ -3,6 +3,9 @@ from typing import Any
 
 from celestia.modules.knowledge.knowledge_controller import KnowledgeController
 from celestia.modules.knowledge.models.requests.lint_wikis_request import LintWikisRequest
+from celestia.modules.knowledge.usecases.announce_daily_review_usecase import (
+    AnnounceDailyReviewUseCase,
+)
 from celestia.modules.knowledge.usecases.lint_wikis_usecase import LintWikisUseCase
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.response import Response
@@ -18,6 +21,13 @@ def rpc_methods(
     }
 
 
-def timer_entries(lint: LintWikisUseCase) -> dict[str, dict[str, Callable[[], object]]]:
+def timer_entries(
+    lint: LintWikisUseCase, daily_review: AnnounceDailyReviewUseCase
+) -> dict[str, dict[str, Callable[[], object]]]:
     """Entries per runner timer, each named `<module>.<timer>`."""
-    return {"loop": {"knowledge.wiki-lint": lambda: lint.execute(LintWikisRequest())}}
+    return {
+        "loop": {
+            "knowledge.wiki-lint": lambda: lint.execute(LintWikisRequest()),
+            "knowledge.daily-review": daily_review.execute,
+        }
+    }
