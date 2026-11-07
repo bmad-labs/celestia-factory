@@ -1,0 +1,105 @@
+===== block 1 (case line 40) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2262
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=1ae3ea0a46c3dd8d68d437f0392f28c3d4576cdc
+quiet-before {"escalations": 0, "messages": 0, "channel-posts": 0, "github-writes": 0, "daily-review-items": 1, "github-calls": 5}
+day 2026-11-07
+{"status": "invalid", "code": "CF101", "message": "text: the lesson \"Daily review lesson\" has no evidence; link a Decision Record id, an issue the User filed, or a merged PR that passed all checks"}
+registered operations-director operations-director Librarian 2643
+--- verify case line 198: Then** the Operations Director is registered from its own sh
+  out: 1
+  rc: 0
+VERIFY 198 PASS expected=1
+--- verify case line 199: And** the lesson write is refused CF101
+  out: 1
+  rc: 0
+VERIFY 199 PASS expected=1
+--- verify case line 200: And** the refusal names the evidence kinds
+  out: 1
+  rc: 0
+VERIFY 200 PASS expected=1
+--- verify case line 201: And** the refused page does not exist
+  out: 0
+  rc: 0
+VERIFY 201 PASS expected=0
+snap 7302-after-1
+===== block 2 (case line 205) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "wiki/reports/2026-11-07.md"}}
+quiet-escalations True
+quiet-messages True
+quiet-channel-posts True
+quiet-github-writes True
+quiet-controls True
+page True
+parts-ok True
+index-ok True
+log-ok True
+log-lines 1
+--- verify case line 286: Then** the command answers ok and names the page
+  out: 1
+  rc: 0
+VERIFY 286 PASS expected=1
+--- verify case line 286: Then** the command answers ok and names the page
+  out: 1
+  rc: 0
+VERIFY 286 PASS expected=1
+--- verify case line 287: And** the page is on disk with every part the report holds
+  out: 1
+  rc: 0
+VERIFY 287 PASS expected=1
+--- verify case line 287: And** the page is on disk with every part the report holds
+  out: 1
+  rc: 0
+VERIFY 287 PASS expected=1
+--- verify case line 288: And** index.md lists the page
+  out: 1
+  rc: 0
+VERIFY 288 PASS expected=1
+--- verify case line 289: And** log.md ends with one line for the write
+  out: 1
+  rc: 0
+VERIFY 289 PASS expected=1
+--- verify case line 289: And** log.md ends with one line for the write
+  out: 1
+  rc: 0
+VERIFY 289 PASS expected=1
+--- verify case line 290: And** the report opened no Escalation
+  out: 1
+  rc: 0
+VERIFY 290 PASS expected=1
+--- verify case line 291: And** it sent the User no message
+  out: 1
+  rc: 0
+VERIFY 291 PASS expected=1
+--- verify case line 292: And** it posted to no Channel
+  out: 1
+  rc: 0
+VERIFY 292 PASS expected=1
+--- verify case line 293: And** it made no GitHub write
+  out: 1
+  rc: 0
+VERIFY 293 PASS expected=1
+--- verify case line 294: And** those four counts are real, because the same readers s
+  out: 1
+  rc: 0
+VERIFY 294 PASS expected=1
+--- verify case line 294: And** those four counts are real, because the same readers s
+  out: 0
+  rc: 0
+VERIFY 294 PASS expected=0
+snap 7302-after-2
+===== block 3 (case line 299) =====
+tmux_stopped=0
+home_removed=0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-13/case-7302.sh: line 387:  2643 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7302-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7302-refused.json" > "$RUN_DIR/evidence/tc-7302-refused-out.json" 2>&1; : > "$RUN_DIR/evidence/tc-7302-go-2"; while [ ! -e "$RUN_DIR/evidence/tc-7302-go-3" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7302-report.json" > "$RUN_DIR/evidence/tc-7302-report-out.json" 2>&1; sleep 3600 )
+CASE_EXIT=0

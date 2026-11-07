@@ -80,6 +80,9 @@ from celestia.modules.help.usecases.record_decision_usecase import RecordDecisio
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.modules.knowledge import knowledge_module
 from celestia.modules.knowledge.knowledge_controller import KnowledgeController
+from celestia.modules.knowledge.usecases.announce_daily_review_usecase import (
+    AnnounceDailyReviewUseCase,
+)
 from celestia.modules.knowledge.usecases.decline_wiki_proposal_usecase import (
     DeclineWikiProposalUseCase,
 )
@@ -725,7 +728,8 @@ def build_runner(
         JsonWikiLintDayRepository(home.wiki_lint_file),
         bus,
     )
-    for timer, named in knowledge_module.timer_entries(lint_wikis).items():
+    daily_review = AnnounceDailyReviewUseCase(records, bus)
+    for timer, named in knowledge_module.timer_entries(lint_wikis, daily_review).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     reading = ReadingController(
         TailRecordsUseCase(records),
