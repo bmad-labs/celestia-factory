@@ -233,13 +233,15 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 
 | Item | Value |
 | --- | --- |
-| Controller | `KnowledgeController`: JSON-RPC `agent.wiki.propose`, `agent.wiki.write` |
-| Writes | `wiki.proposed`, `wiki.proposal-closed`; Wiki pages and `log.md` (Curator, Librarian) |
+| Controller | `KnowledgeController`: JSON-RPC `agent.wiki.propose`, `agent.wiki.write`, `agent.wiki.decline`; timer `loop` |
+| Writes | `wiki.proposed`, `wiki.proposal-closed`; `inbox.item` (lint notices); Wiki pages and `log.md` (Curator, Librarian); `registry/wiki-lint.json` (the lint day) |
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
 | `ProposeWikiChangeUseCase` | `agent.wiki.propose` | Writes the proposal file and `wiki.proposed`; refuses holdout refs (`CF103`) | `RecordWrittenResponse` |
-| `WriteWikiPageUseCase` | `agent.wiki.write` | Factory Wiki: Librarian only; a Lab Wiki: that Lab's Agents and the DM (`CF201` otherwise): replaces a page, keeps the old one in `archive/`, appends to `log.md`, closes the linked proposals | `RecordWrittenResponse` |
+| `WriteWikiPageUseCase` | `agent.wiki.write` | Factory Wiki: Librarian only; a Lab Wiki: that Lab's Agents and the DM (`CF201` otherwise): replaces a page, keeps the old one in `archive/`, appends to `log.md`, closes each named proposal as `merged` with its page (`CF101` when it is unknown or closed already) | `RecordWrittenResponse` |
+| `DeclineWikiProposalUseCase` | `agent.wiki.decline` | Librarian only: writes one `wiki.proposal-closed` with `result: declined` and the reason, keyed `<agent>:wiki-close:<proposal id>`; `CF101` when the proposal is unknown or closed already | `RecordWrittenResponse` |
+| `LintWikisUseCase` | timer `loop` | Once a local day: lints the Factory Wiki and every Lab Wiki — `index.md` missing, extra or duplicate entries, a relative `.md` link with no page, two pages with the same first H1 case-folded; one `notice` per finding to the Operations Director for the Factory Wiki and to the Delivery Manager for a Lab Wiki, at most 10 per wiki per run; then records the day | `WikiLintPresenter` |
 
 ## `talk` — runner app
 

@@ -1,0 +1,1 @@
+{"id":"01a1b585-ca28-732e-82ad-53fb9bcee2cc","time":"2026-11-07T10:20:06.566Z","agent":"runner","kind":"inbox.item","request_id":"runner:wiki-lint:2026-11-07:wiki:0799da20fdd5","to":"operations-director","item":"notice","ref":"wiki/gone.md","summary":"index.md lists gone.md, which is not a page of this wiki"}

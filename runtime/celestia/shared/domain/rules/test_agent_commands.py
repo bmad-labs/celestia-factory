@@ -18,7 +18,7 @@ def test_should_read_every_agent_command_of_the_api_when_the_catalog_loads():
     count = len(COMMANDS)
 
     # Assert
-    assert count == 32
+    assert count == 33
     assert "agent.diary.add" in methods
     assert "control.start" not in methods
 
@@ -68,6 +68,8 @@ def test_should_find_no_command_when_the_words_start_no_agent_command(argv):
         (Role.DEV, "agent.holdout.result", False),
         (Role.OPERATIONS_DIRECTOR, "agent.session-log", True),
         (Role.REVIEW_LEAD, "agent.session-log", False),
+        (Role.OPERATIONS_DIRECTOR, "agent.wiki.decline", True),
+        (Role.DELIVERY_MANAGER, "agent.wiki.decline", False),
         (Role.PO, "agent.inbox", True),
     ],
 )

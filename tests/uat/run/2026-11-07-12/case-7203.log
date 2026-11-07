@@ -1,0 +1,141 @@
+===== block 1 (case line 32) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1571
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=cdbbbffbab6b06e7e46210191a0c1d6eb3220924
+runner_pid=1914
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=cdbbbffbab6b06e7e46210191a0c1d6eb3220924
+registered operations-director operations-director Librarian 1927
+registered lab-1-dev dev Ganyu 1928
+--- verify case line 105: Then** the runner restarted over the seeded home, and its wa
+  out: 3
+  rc: 0
+VERIFY 105 PASS expected=3
+--- verify case line 106: And** the proposal record and its file are in place
+  out: 0
+  rc: 0
+VERIFY 106 PASS expected=0
+--- verify case line 107: And** each Role is registered from its own shell
+  out: 1
+  rc: 0
+VERIFY 107 PASS expected=1
+--- verify case line 107: And** each Role is registered from its own shell
+  out: 1
+  rc: 0
+VERIFY 107 PASS expected=1
+--- verify case line 108: And** both stand-ins are live pids
+  out: 0
+  rc: 0
+VERIFY 108 PASS expected=0
+snap 7203-after-1
+===== block 2 (case line 112) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b59c-8f1a-713f-adf3-426900cd515b"}}
+closes 1
+result declined
+reason The lesson links no Decision Record, issue or merged PR, so it stands on nothing
+key True
+--- verify case line 134: Then** the decline answered ok with its record id
+  out: 1
+  rc: 0
+VERIFY 134 PASS expected=1
+--- verify case line 134: Then** the decline answered ok with its record id
+  out: 1
+  rc: 0
+VERIFY 134 PASS expected=1
+--- verify case line 135: And** one wiki.proposal-closed names it, declined, with 
+  out: 1
+  rc: 0
+VERIFY 135 PASS expected=1
+--- verify case line 135: And** one wiki.proposal-closed names it, declined, with 
+  out: 1
+  rc: 0
+VERIFY 135 PASS expected=1
+--- verify case line 135: And** one wiki.proposal-closed names it, declined, with 
+  out: 1
+  rc: 0
+VERIFY 135 PASS expected=1
+--- verify case line 136: And** its key is the derived <agent>:wiki-close:<proposal i
+  out: 1
+  rc: 0
+VERIFY 136 PASS expected=1
+snap 7203-after-2
+===== block 3 (case line 140) =====
+closed 1
+proposer_reads_reason True
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b59c-8f1a-713f-adf3-426900cd515b"}}
+{"status": "invalid", "code": "CF104", "message": "reason: this proposal was declined with another reason; use a new request id"}
+{"status": "invalid", "code": "CF101", "message": "closes: proposal 0199a6f0-0720-7000-8000-000000000720 is closed as declined by `operations-director:wiki-close:0199a6f0-0720-7000-8000-000000000720`; a declined or folded proposal does not fold a second time"}
+wiki/testing/refused.md=1
+wiki/log.md=1
+wiki/index.md=1
+same True
+closes 1
+--- verify case line 178: Then** the proposer's read shows the one close and its reaso
+  out: 1
+  rc: 0
+VERIFY 178 PASS expected=1
+--- verify case line 178: Then** the proposer's read shows the one close and its reaso
+  out: 1
+  rc: 0
+VERIFY 178 PASS expected=1
+--- verify case line 179: And** the retry with the same reason answered ok with the 
+  out: 1
+  rc: 0
+VERIFY 179 PASS expected=1
+--- verify case line 179: And** the retry with the same reason answered ok with the 
+  out: 1
+  rc: 0
+VERIFY 179 PASS expected=1
+--- verify case line 180: And** the retry with another reason is refused CF104
+  out: 1
+  rc: 0
+VERIFY 180 PASS expected=1
+--- verify case line 180: And** the retry with another reason is refused CF104
+  out: 1
+  rc: 0
+VERIFY 180 PASS expected=1
+--- verify case line 181: And** a fold of the declined proposal is refused CF101 bef
+  out: 1
+  rc: 0
+VERIFY 181 PASS expected=1
+--- verify case line 181: And** a fold of the declined proposal is refused CF101 bef
+  out: 1
+  rc: 0
+VERIFY 181 PASS expected=1
+--- verify case line 182: And** the refused fold wrote no page, no log line and no ind
+  out: 1
+  rc: 0
+VERIFY 182 PASS expected=1
+--- verify case line 182: And** the refused fold wrote no page, no log line and no ind
+  out: 1
+  rc: 0
+VERIFY 182 PASS expected=1
+--- verify case line 182: And** the refused fold wrote no page, no log line and no ind
+  out: 1
+  rc: 0
+VERIFY 182 PASS expected=1
+--- verify case line 183: And** the log still holds one close record
+  out: 1
+  rc: 0
+VERIFY 183 PASS expected=1
+snap 7203-after-3
+===== block 4 (case line 187) =====
+tmux_stopped=0
+home_removed=0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-12/case-7203.sh: line 326:  1927 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7203-od-go" ]; do
+    sleep 1;
+done; celestia wiki decline < "$RUN_DIR/evidence/tc-7203-decline-request.json" > "$RUN_DIR/evidence/tc-7203-decline.json" 2>&1; while [ ! -e "$RUN_DIR/evidence/tc-7203-retry-go" ]; do
+    sleep 1;
+done; celestia wiki decline < "$RUN_DIR/evidence/tc-7203-decline-request.json" > "$RUN_DIR/evidence/tc-7203-decline-retry.json" 2>&1; celestia wiki decline < "$RUN_DIR/evidence/tc-7203-decline-again-request.json" > "$RUN_DIR/evidence/tc-7203-decline-again.json" 2>&1; celestia wiki write < "$RUN_DIR/evidence/tc-7203-fold-request.json" > "$RUN_DIR/evidence/tc-7203-fold.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-12/case-7203.sh: line 326:  1928 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7203-dev-go" ]; do
+    sleep 1;
+done; celestia records tail --record wiki-proposals --n 200 > "$RUN_DIR/evidence/tc-7203-tail.json" 2>&1; sleep 3600 )
+CASE_EXIT=0

@@ -1,0 +1,5 @@
+{"request_id": "operations-director:wiki:testing-test-users", "wiki": "factory",
+ "page": "testing/test-users.md",
+ "text": "# Test users\n\nUse one seed user for the App Validator and the e2e tests.",
+ "log_line": "testing/test-users: new page from proposal test-users",
+ "closes": ["01a1b580-3ca1-74c0-93ba-7113859af547"]}

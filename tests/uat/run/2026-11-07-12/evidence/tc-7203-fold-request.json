@@ -1,0 +1,3 @@
+{"request_id": "operations-director:wiki:testing-refused", "wiki": "factory",
+ "page": "testing/refused.md", "text": "# Refused\n\nThis fold must not land.",
+ "log_line": "testing/refused: a declined proposal cannot fold", "closes": ["0199a6f0-0720-7000-8000-000000000720"]}

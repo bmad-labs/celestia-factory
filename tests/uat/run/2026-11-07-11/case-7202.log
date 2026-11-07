@@ -1,0 +1,191 @@
+===== block 1 (case line 32) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1563
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=1963b3d0aa3254c6ce81f122a6f27878d1514539
+registered delivery-manager delivery-manager Domain Keeper 1908
+registered lab-1-dev dev Ganyu 1909
+registered operations-director operations-director Librarian 1911
+--- verify case line 89: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 89 PASS expected=1
+--- verify case line 89: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 89 PASS expected=1
+--- verify case line 90: And** each Role is registered from its own shell
+  out: 1
+  rc: 0
+VERIFY 90 PASS expected=1
+--- verify case line 90: And** each Role is registered from its own shell
+  out: 1
+  rc: 0
+VERIFY 90 PASS expected=1
+--- verify case line 90: And** each Role is registered from its own shell
+  out: 1
+  rc: 0
+VERIFY 90 PASS expected=1
+--- verify case line 91: And** the three stand-ins are live pids
+  out: 0
+  rc: 0
+VERIFY 91 PASS expected=0
+snap 7202-after-1
+===== block 2 (case line 95) =====
+{"status": "refused", "code": "CF201", "message": "The Factory Wiki is the Librarian's; send a Wiki Proposal with `celestia wiki propose`"}
+wiki/notes.md=1
+wiki/log.md=1
+wiki/index.md=1
+--- verify case line 108: Then** the runner refused with CF201
+  out: 1
+  rc: 0
+VERIFY 108 PASS expected=1
+--- verify case line 108: Then** the runner refused with CF201
+  out: 1
+  rc: 0
+VERIFY 108 PASS expected=1
+--- verify case line 109: And** the message names the Librarian
+  out: 1
+  rc: 0
+VERIFY 109 PASS expected=1
+--- verify case line 110: And** the refusal wrote no page, no log line and no index
+  out: 1
+  rc: 0
+VERIFY 110 PASS expected=1
+--- verify case line 110: And** the refusal wrote no page, no log line and no index
+  out: 1
+  rc: 0
+VERIFY 110 PASS expected=1
+--- verify case line 110: And** the refusal wrote no page, no log line and no index
+  out: 1
+  rc: 0
+VERIFY 110 PASS expected=1
+snap 7202-after-2
+===== block 3 (case line 114) =====
+{"status": "refused", "code": "CF201", "message": "The Factory Wiki is the Librarian's; send a Wiki Proposal with `celestia wiki propose`"}
+{"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+wiki/notes.md=1
+wiki/log.md=1
+wiki/index.md=1
+--- verify case line 129: Then** the Factory write is refused with CF201
+  out: 1
+  rc: 0
+VERIFY 129 PASS expected=1
+--- verify case line 130: And** the decline is refused with CF201 before any proposa
+  out: 1
+  rc: 0
+VERIFY 130 PASS expected=1
+--- verify case line 131: And** the two refusals wrote no page, no log line and no ind
+  out: 1
+  rc: 0
+VERIFY 131 PASS expected=1
+--- verify case line 131: And** the two refusals wrote no page, no log line and no ind
+  out: 1
+  rc: 0
+VERIFY 131 PASS expected=1
+--- verify case line 131: And** the two refusals wrote no page, no log line and no ind
+  out: 1
+  rc: 0
+VERIFY 131 PASS expected=1
+snap 7202-after-3
+===== block 4 (case line 135) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "wiki/notes.md"}}
+celestia wiki decline — agent.wiki.decline
+
+Decline one open Wiki Proposal with a reason, so the proposer learns why the lesson does not enter the Factory Wiki. The Librarian only.
+
+Input: one JSON object on stdin, or these flags. Stdin wins when you give both.
+  --request-id  string
+  --proposal-id  string
+  --reason  string
+
+Input schema:
+{
+  "type": "object",
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9:._/-]+$",
+      "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+    },
+    "proposal_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "The `wiki.proposed` record id of the proposal"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Why the lesson does not enter the Factory Wiki, in plain words"
+    }
+  },
+  "required": [
+    "request_id",
+    "proposal_id",
+    "reason"
+  ],
+  "additionalProperties": false
+}
+
+Errors:
+  CF207  The caller is not inside a session the runner started
+  CF101  Input does not match the schema, or the proposal is unknown or already closed
+  CF104  Request id reused with other input
+  CF201  Your Role cannot use this command
+page # Notes
+log_lines 1
+listed True
+--- verify case line 154: Then** the Librarian's write answered ok with the page pat
+  out: 1
+  rc: 0
+VERIFY 154 PASS expected=1
+--- verify case line 154: Then** the Librarian's write answered ok with the page pat
+  out: 1
+  rc: 0
+VERIFY 154 PASS expected=1
+--- verify case line 155: And** the page holds the Librarian's text, one log line and 
+  out: 1
+  rc: 0
+VERIFY 155 PASS expected=1
+--- verify case line 155: And** the page holds the Librarian's text, one log line and 
+  out: 1
+  rc: 0
+VERIFY 155 PASS expected=1
+--- verify case line 155: And** the page holds the Librarian's text, one log line and 
+  out: 1
+  rc: 0
+VERIFY 155 PASS expected=1
+--- verify case line 156: And** the decline contract names its three fields and the er
+  out: 1
+  rc: 0
+VERIFY 156 PASS expected=1
+--- verify case line 156: And** the decline contract names its three fields and the er
+  out: 2
+  rc: 0
+VERIFY 156 FAIL expected=1 observed=2 rc=0
+--- verify case line 156: And** the decline contract names its three fields and the er
+  out: 1
+  rc: 0
+VERIFY 156 PASS expected=1
+snap 7202-after-4
+===== block 5 (case line 160) =====
+tmux_stopped=0
+home_removed=0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-11/case-7202.sh: line 313:  1908 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7202-dm-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7202-dm-write-request.json" > "$RUN_DIR/evidence/tc-7202-dm-write.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-11/case-7202.sh: line 313:  1909 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7202-dev-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7202-dev-write-request.json" > "$RUN_DIR/evidence/tc-7202-dev-write.json" 2>&1; celestia wiki decline < "$RUN_DIR/evidence/tc-7202-dev-decline-request.json" > "$RUN_DIR/evidence/tc-7202-dev-decline.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-11/case-7202.sh: line 313:  1911 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7202-od-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7202-od-write-request.json" > "$RUN_DIR/evidence/tc-7202-od-write.json" 2>&1; celestia wiki decline --help > "$RUN_DIR/evidence/tc-7202-decline-help.txt" 2>&1; sleep 3600 )
+CASE_EXIT=0

@@ -1966,7 +1966,7 @@
     "path": "wiki-proposals/index.jsonl",
     "class": "log",
     "schema": "P_WIKI_CLOSED",
-    "writer": "Librarian (`celestia wiki write`)",
+    "writer": "Librarian (`celestia wiki write`, `celestia wiki decline`)",
     "module": "knowledge",
     "when": "The Librarian merged or declined a Wiki Proposal.",
     "readers": "The proposer; the next Wiki publish (D17).",

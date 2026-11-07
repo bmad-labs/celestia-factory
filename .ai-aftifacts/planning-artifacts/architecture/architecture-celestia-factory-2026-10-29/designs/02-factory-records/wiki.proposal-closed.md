@@ -5,7 +5,7 @@
 | Kind | `wiki.proposal-closed` |
 | File | `.factory/wiki-proposals/index.jsonl` |
 | Class | log |
-| Writer | Librarian (`celestia wiki write`) |
+| Writer | Librarian (`celestia wiki write`, `celestia wiki decline`) |
 | Module | `knowledge` |
 | Schema | [`P_WIKI_CLOSED`](P_WIKI_CLOSED.schema.json); record schema [`wiki.proposal-closed.schema.json`](wiki.proposal-closed.schema.json) |
 | Written when | The Librarian merged or declined a Wiki Proposal. |
