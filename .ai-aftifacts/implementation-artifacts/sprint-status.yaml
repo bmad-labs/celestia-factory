@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-07-2026 19:43
+last_updated: 11-07-2026 22:10
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -123,7 +123,7 @@ development_status:
   7-1-cost-of-every-finished-story: done
   7-2-the-librarian-keeps-the-factory-wiki: done
   7-3-daily-review-report: done
-  7-4-agent-work-review-from-session-logs: backlog
+  7-4-agent-work-review-from-session-logs: done
   7-5-interview-agents: backlog
   7-6-proposals-the-user-approves: backlog
   7-7-publish-the-factory-wiki-to-staging: backlog

@@ -11,4 +11,5 @@ def rpc_methods(controller: ReadingController) -> dict[str, Callable[[Caller, di
         "agent.records.tail": controller.records_tail,
         "agent.records.search": controller.records_search,
         "agent.records.show": controller.records_show,
+        "agent.session-log": controller.session_log,
     }

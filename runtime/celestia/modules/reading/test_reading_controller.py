@@ -5,13 +5,15 @@ import pytest
 
 from celestia.modules.reading.models.requests.show_record_request import ShowRecordRequest
 from celestia.modules.reading.reading_controller import ReadingController
-from celestia.modules.reading.usecases.fakes import FakeRecords
+from celestia.modules.reading.usecases.fakes import FakeRecords, FakeTranscripts
+from celestia.modules.reading.usecases.read_session_log_usecase import ReadSessionLogUseCase
 from celestia.modules.reading.usecases.search_records_usecase import SearchRecordsUseCase
 from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
 from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUseCase
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.json_compaction_state_repository import (
     JsonCompactionStateRepository,
 )
@@ -39,6 +41,7 @@ def _controller(root: Path) -> ReadingController:
         TailRecordsUseCase(records),
         SearchRecordsUseCase(records),
         ShowRecordUseCase(records, root, JsonCompactionStateRepository(root / "meter")),
+        ReadSessionLogUseCase(records, FakeTranscripts(), FactoryHome(root)),
     )
 
 
