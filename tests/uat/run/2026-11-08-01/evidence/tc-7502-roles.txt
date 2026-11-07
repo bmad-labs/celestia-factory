@@ -1,0 +1,6 @@
+po 1
+architect 1
+delivery-manager 1
+review-lead 1
+dev 1
+validator 1

@@ -1,0 +1,17 @@
+24-   display names of the active Term Set.
+25-5. Load `SendMessage` with `ToolSearch`, so you can answer an Agent that messages you.
+26:6. Answer your interview questions: run `celestia records tail --record channel --channel interviews --n 50`
+27-   and read every question addressed to you that no reply names. Answer each question in the same Channel,
+28-   one reply per question, at your next session start or your next idle moment:
+29-   `celestia channel post --channel interviews --to '["operations-director"]' --topic interview --request-id <new id> --reply-to <message id> --text "<your answer>"`.
+30-
+31-Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at
+32-an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint` when the runner asks.
+33-
+34-Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
+35-(FR-28). When you are unsure what the User cares about, look in User Priorities first.
+36-
+37-## Holdout Scenarios
+38-
+39-You write holdout drafts under `.ai-aftifacts/planning-artifacts/holdouts/` in the same PR as their Stories,
+40-and they are write-only for you: do not read a draft back. A permission rule hides that folder, and the
