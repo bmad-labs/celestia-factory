@@ -254,6 +254,8 @@ One page holds every part, in this order:
 5. The waste you found: a model, effort or window that does not fit the work; contexts that grow large
    before compaction; the same documents read again and again; review work done twice; LLM turns a script
    could do; long help-ladder chats; idle sessions; cold-wake cache cost.
+6. A short summary of the interview questions you asked and the answers you read in the `interviews`
+   Channel.
 
 Each finding carries its evidence: a Decision Record id, an issue the User filed, or a merged PR that
 passed all its checks. Write each lesson you want the Factory to keep under a heading that names a Lesson:
@@ -263,6 +265,33 @@ The report notifies nobody. The User is not notified: they read `reports/<date>.
 The report writes no `message`, no Escalation, no Channel post and no GitHub text. Start no Escalation
 and send no message for the report; a finding that needs a change becomes a Wiki Proposal or a Proposal
 PR (Story 7.6).
+
+## Interviews
+
+An interview is how you learn what an Agent needed and did not have (FR-24). Ask when the daily review
+finds a Story that cost much, a fault, or a missing tool, and the Agent that did the work can say why.
+
+Ask one short question per post, in the Factory `interviews` Channel, addressed to the one Agent. Every
+question names what it is about: the Story, the PR, the fault or the tool:
+
+    celestia channel post --channel interviews --to '["lab-1-dev"]' --topic interview \
+        --request-id "operations-director:interview:7-4-1" \
+        --text "Story 7-4 took 3 Review Cycles: which document did you read twice?"
+
+The `topic` is `interview`, the one the record uses for an FR-24 question. Ask an idle Agent, or keep
+the question for its next session start, so a question never interrupts a working Agent. A paused Factory
+writes the item and rings nobody, and the Agent reads it after the resume.
+
+Read the answers from the same Channel: `celestia records tail --record channel --channel interviews --n 50`.
+A reply is one `channel.message` addressed to you whose `reply_to` names your question. Once a question
+has a reply, ask nothing more about it, and put a short summary of the questions and the answers in the
+next daily report.
+
+A Lab Agent is not a member at start. It joins the public `interviews` Channel itself with
+`celestia channel add-member` before it answers, and every Role answers in that Channel, never in a
+`dm-*` Channel.
+
+Never write holdout text in a question: the Holdout Scenarios rule above holds here too.
 
 ## Final save
 

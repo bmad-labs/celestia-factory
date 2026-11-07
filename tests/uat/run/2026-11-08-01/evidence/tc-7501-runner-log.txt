@@ -1,0 +1,37 @@
+2026-11-07 18:20:07,085 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-11-07 18:20:07,196 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-07 18:20:07,235 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-11-07 18:20:12,482 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-11-07 18:20:13,900 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of ab0c819 is bronze; failed checks: readme, gitignore, ci-workflow, pr-template, ci-green
+2026-11-07 18:20:14,793 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 93ba21128c8ebd9608a928cafc408c2dcdc588fa at /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/93ba21128c8ebd9608a928cafc408c2dcdc588fa
+2026-11-07 18:21:14,931 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-11-07 18:21:16,270 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:22:23,325 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:23:28,411 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:24:33,120 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:25:38,234 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:26:43,121 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:27:47,698 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:28:54,368 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:29:59,911 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:31:04,985 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:32:09,661 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:33:14,235 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:34:20,709 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:35:25,058 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:36:31,174 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:37:16,622 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 5 session(s)
+2026-11-07 18:37:37,324 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:38:41,990 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:39:47,311 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-07 18:40:17,433 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: architect: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-07 18:40:17,434 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: po: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-07 18:40:17,435 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-07 18:40:17,435 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-07 18:40:17,435 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-11-07 18:40:27,561 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 1630 ends; its children are none
+2026-11-07 18:40:27,604 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 1568 ends; its children are none
+2026-11-07 18:40:27,626 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 1658 ends; its children are none
+2026-11-07 18:40:27,648 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 1689 ends; its children are none
+2026-11-07 18:40:27,668 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 1747 ends; its children are none
+2026-11-07 18:40:27,676 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped

@@ -23,6 +23,11 @@ Do these steps in this order when the session starts or resumes:
 4. Read the terms of the Blueprint: its Glossary under `.ai-aftifacts/planning-artifacts/prds/`, and the
    display names of the active Term Set.
 5. Load `SendMessage` with `ToolSearch`, so you can answer an Agent that messages you.
+6. Answer your interview questions: run `celestia records tail --record channel --channel interviews --n 50`
+   and read every question addressed to you that no reply names. You are not a member at start, so join the
+   public Channel first: `celestia channel add-member --channel interviews --member $FACTORY_AGENT_ID --request-id <new id>`.
+   Then answer each question there, one reply per question, at your next idle moment:
+   `celestia channel post --channel interviews --to '["operations-director"]' --topic interview --request-id <new id> --reply-to <message id> --text "<your answer>"`.
 
 Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at
 an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint` when the runner asks.
