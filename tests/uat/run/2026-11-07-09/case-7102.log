@@ -1,0 +1,93 @@
+===== block 1 (case line 33) =====
+seeded 7eb257e09cfe7800488e8dfbdc8aa701e016dc4e
+runner_pid=1251
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=4eb7f3596f02ee1c2fb48814430e46e92333c355
+registered delivery-manager delivery-manager Domain Keeper 815
+--- verify case line 174: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 174 PASS expected=1
+--- verify case line 174: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 174 PASS expected=1
+--- verify case line 175: And** the runner restarted over the seeded home with the rec
+  out: 3
+  rc: 0
+VERIFY 175 PASS expected=3
+--- verify case line 176: And** the Story holds four readings and no summary yet
+  out: 4 0
+  rc: 0
+VERIFY 176 PASS expected=4 0
+snap 7102-after-1
+===== block 2 (case line 180) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b40a-c475-7052-86de-8a1b75606604", "state": "accepted", "outcome": "PR 51 squash-merged to staging at 7eb257e09cfe"}}
+summaries 1
+key runner:cost-summary:7-1 7-1
+roles dev=3.5,review-lead=1.0,validator=1.5
+overhead 0.0
+total 6.0
+rounds 0 0
+profiles claude-sonnet-5-5 / high / 500K | claude-opus-5-5 / high / 1M
+size True 3
+kind feature
+--- verify case line 207: Then** the merge landed
+  out: ok PR
+  rc: 0
+VERIFY 207 PASS expected=ok PR
+--- verify case line 208: And** the Story's cost log holds exactly one summary, keyed 
+  out: 1
+  rc: 0
+VERIFY 208 PASS expected=1
+--- verify case line 208: And** the Story's cost log holds exactly one summary, keyed 
+  out: 1
+  rc: 0
+VERIFY 208 PASS expected=1
+--- verify case line 209: And** the Dev Agent's cost is the two positive steps only, b
+  out: 1
+  rc: 0
+VERIFY 209 PASS expected=1
+--- verify case line 210: And** no day had shared cost, so the overhead is zero
+  out: 1
+  rc: 0
+VERIFY 210 PASS expected=1
+--- verify case line 211: And** the total adds the three Roles and the overhead
+  out: 1
+  rc: 0
+VERIFY 211 PASS expected=1
+--- verify case line 212: And** the summary names the rounds the run spent
+  out: 1
+  rc: 0
+VERIFY 212 PASS expected=1
+--- verify case line 213: And** each Role's Profile is the one its session launched wi
+  out: 1
+  rc: 0
+VERIFY 213 PASS expected=1
+--- verify case line 214: And** the change is measured against the branch point
+  out: 1
+  rc: 0
+VERIFY 214 PASS expected=1
+--- verify case line 215: And** the Story kind comes from the plan
+  out: 1
+  rc: 0
+VERIFY 215 PASS expected=1
+snap 7102-after-2
+===== block 3 (case line 219) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b40a-c475-7052-86de-8a1b75606604", "state": "accepted", "outcome": "PR 51 squash-merged to staging at 7eb257e09cfe"}}
+1
+--- verify case line 231: Then** the replay answers from the first outcome
+  out: 0
+  rc: 1
+VERIFY 231 FAIL expected=1 observed=0 rc=1
+--- verify case line 232: And** the Story still holds one summary
+  out: 1
+  rc: 0
+VERIFY 232 PASS expected=1
+snap 7102-after-3
+===== block 4 (case line 236) =====
+tmux_stopped=0
+home_removed=0
+CASE_EXIT=0

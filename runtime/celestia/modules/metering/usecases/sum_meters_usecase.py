@@ -1,7 +1,7 @@
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from celestia.modules.control.commands.resume_factory_command import ResumeFactoryCommand
 from celestia.modules.metering.models.requests.sum_meters_request import SumMetersRequest
@@ -9,7 +9,11 @@ from celestia.modules.metering.models.responses.meter_response import MeterRespo
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import REASON as RATE_LIMIT_REASON
 from celestia.modules.metering.usecases.notices import send_notice
 from celestia.shared.bus.command_bus import CommandBus
-from celestia.shared.domain.constants.limits import CLAIM_STOP_SHARE, METER_READING_MAX_AGE
+from celestia.shared.domain.constants.limits import (
+    CLAIM_STOP_SHARE,
+    COST_HISTORY_DAYS,
+    METER_READING_MAX_AGE,
+)
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.meter import MeterBaseline, MeterReading, MeterState, RateWindow
@@ -91,6 +95,7 @@ class SumMetersUseCase:
             seven_day=self._window(
                 readings, now, stored.seven_day if stored else None, lambda reading: reading.seven_day
             ),
+            history=self._history(stored, today, by_role),
         )
         guard, reason, until = self._guard(budget, stored, now)
         budget = replace(budget, guard=guard, guard_reason=reason, rate_limited_until=until)
@@ -120,6 +125,19 @@ class SumMetersUseCase:
         except (OSError, ValueError) as error:
             logger.warning("%s did not read, the day starts again: %r", BUDGET, error)
             return None
+
+    def _history(
+        self, stored: Budget | None, today: str, by_role: Mapping[str, float]
+    ) -> dict[str, dict[str, float]]:
+        """Today's spend per Role replaces its day; a day older than the retention is dropped (AD-13).
+
+        A Story merges a day or more after its first move, so the day totals it splits stay for a month.
+        """
+        kept = {day: dict(roles) for day, roles in (stored.history.items() if stored else ())}
+        oldest = (date.fromisoformat(today) - timedelta(days=COST_HISTORY_DAYS - 1)).isoformat()
+        history = {day: roles for day, roles in kept.items() if day >= oldest}
+        history[today] = dict(sorted(by_role.items()))
+        return dict(sorted(history.items()))
 
     def _day(
         self, state: MeterState | None, readings: Mapping[str, MeterReading], today: str

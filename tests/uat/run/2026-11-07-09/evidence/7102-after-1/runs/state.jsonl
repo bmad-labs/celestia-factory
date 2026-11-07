@@ -1,0 +1,1 @@
+{"id": "0199a6f0-0712-7000-8000-000000000001", "time": "2026-11-07T09:02:00Z", "agent": "runner", "kind": "run.state-changed", "request_id": "runner:grade-state:51:7eb257e09cfe", "story_id": "7-1", "from": "reviewing", "to": "grading", "lab_id": "lab-1", "sha": "7eb257e09cfe7800488e8dfbdc8aa701e016dc4e", "pr": 51, "lab_loop": 0, "review_cycle": 0}

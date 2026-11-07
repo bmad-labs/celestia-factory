@@ -1,0 +1,2 @@
+2026-11-07 03:11:43,613 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-07 03:11:44,613 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake

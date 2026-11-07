@@ -10,6 +10,7 @@ from celestia.modules.delivery.commands.announce_retro_command import (
 )
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
+from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.story.models.presenters.run_state_presenter import RunStatePresenter
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
@@ -119,6 +120,7 @@ class SetRunStateUseCase:
                 self._now(),
             ),
         )
+        self._cost(request, record)
         if request.to is CLAIM:
             self._look_ahead(request.story_id)
             self._dispatch(request)
@@ -173,6 +175,20 @@ class SetRunStateUseCase:
             self._bus.execute(WakeAgentCommand(PO, NOTICE))
         except Exception as error:  # noqa: BLE001 -- the item is written; the re-wake check rings again
             logger.warning("%s: the next-unit wake failed: %r", story_id, error)
+
+    def _cost(self, request: SetRunStateRequest, record: Record) -> None:
+        """AD-13: take the Story's cost reading after the move; a failed write never fails the move.
+
+        The reading is keyed by the move's own request id, so a replay of this move writes nothing. A
+        handler that is not registered counts as a failed write: the move already happened.
+        """
+        state = str(record.fields["to"])
+        try:
+            self._bus.execute(RecordRunCostCommand(request.story_id, state, record.request_id))
+        except (FactoryError, OSError, LookupError) as error:
+            logger.warning(
+                "%s: the cost reading after the %s move was not taken: %s", request.story_id, state, error
+            )
 
     def _dispatch(self, request: SetRunStateRequest) -> None:
         """Send the Story's dispatch after its claim record; a refusal is the loop's to retry (D2).

@@ -248,7 +248,8 @@ def test_should_record_the_story_a_dev_agent_builds_when_the_launch_names_one(tm
 
     # Assert
     [session] = launcher.registry.sessions()
-    assert session.story_id == STORY
+    [record] = launcher.records.tail(f"labs/{LAB}/agents/lab-1-dev/sessions.jsonl", 5)
+    assert (session.story_id, record.fields["story_id"]) == (STORY, STORY)
 
 
 def test_should_name_the_tmux_window_and_the_session_with_the_generated_name_when_one_is_given(
