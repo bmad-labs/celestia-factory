@@ -46,6 +46,11 @@ class FactoryHome:
         return self.registry / "health.json"
 
     @property
+    def epic_restart_file(self) -> Path:
+        """`registry/epic-restart.json`: the Epic restarts a refusal held back (FR-35)."""
+        return self.registry / "epic-restart.json"
+
+    @property
     def meter_state_file(self) -> Path:
         """`registry/meter.json`: the runner's per-session cost baselines (AD-13)."""
         return self.registry / "meter.json"

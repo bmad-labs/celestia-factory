@@ -1,0 +1,82 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2783
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=fbc67218878b9fb59a659e416f11eb5cd57cfe3d
+seeded 768b91606e9439cc5fbc3d32cdf2ac36c923f067
+runner_pid=3143
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=fbc67218878b9fb59a659e416f11eb5cd57cfe3d
+block_exit=0
+--- verify 1 (case line 108): runner restarted
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6402/evidence/tc-6402-restart.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 2 (case line 109): the two stand-ins are live pids
+++ awk '{print $1}' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6402/evidence/tc-6402-standins.txt
++ kill -0 3152
++ echo 0
+0
++ echo verify_exit=0
+verify_exit=0
++ set +x
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/case02.sh: line 109:  3152 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-6402-go" ]; do
+    sleep 1;
+done; celestia request < "$RUN_DIR/evidence/tc-6402-merge-request.json" > "$RUN_DIR/evidence/tc-6402-merge.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/case02.sh: line 109:  3153 Terminated: 15          sleep 3600
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b347-5b4b-7376-9c75-782078faae4c", "state": "accepted", "outcome": "PR 51 squash-merged to staging with the epic-6 retrospective reviewed by the Review Lead"}}
+ended delivery-manager 1 epic-restart False
+ended review-lead 1 epic-restart False
+standins_kept 0
+stop_present False
+block_exit=0
+--- verify 3 (case line 153): merge answered ok
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["status"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6402/evidence/tc-6402-merge.json
+ok
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 4 (case line 154): each Role has one session.ended for the Epic restart, no save
++ grep -c '^ended delivery-manager 1 epic-restart False$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6402/evidence/tc-6402-facts.txt
+1
++ grep -c '^ended review-lead 1 epic-restart False$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6402/evidence/tc-6402-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 5 (case line 155): neither ended session is left in the registry
++ grep -c '^standins_kept 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6402/evidence/tc-6402-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 6 (case line 156): the restart record is gone
++ grep -c '^stop_present False$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6402/evidence/tc-6402-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 7 (case line 157): the runner logged both missed saves
++ grep -c 'logged as missed' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6402/evidence/tc-6402-runner.log
+2
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 8 (case line 158): each missed-save line names the Epic restart reason
++ grep -c 'no final save within 180 s before epic-restart' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6402/evidence/tc-6402-runner.log
+2
++ echo verify_exit=0
+verify_exit=0
++ set +x
+tmux_stopped=0
+home_removed=0
+block_exit=0
+CASE_EXIT=0

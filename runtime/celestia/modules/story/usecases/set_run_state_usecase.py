@@ -25,6 +25,7 @@ from celestia.shared.domain.entities.run import Run, RunMoveRefused
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.enums.run_state import RunState
+from celestia.shared.domain.repositories.epic_restart_repository import EpicRestartRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
@@ -87,6 +88,7 @@ class SetRunStateUseCase:
         snapshots: SnapshotRepository,
         bus: CommandBus,
         github: GitHubApi,
+        pending: EpicRestartRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._git = git
@@ -96,6 +98,7 @@ class SetRunStateUseCase:
         self._snapshots = snapshots
         self._bus = bus
         self._github = github
+        self._pending = pending
         self._now = now
 
     def execute(self, request: SetRunStateRequest) -> RunStatePresenter:
@@ -266,6 +269,7 @@ class SetRunStateUseCase:
             self._escalations,
             self._budget,
             self._paused,
+            self._restart_pending,
             str(request.lab_id),
         )
         if refusal is not None:
@@ -335,6 +339,22 @@ class SetRunStateUseCase:
                 f"{BUDGET} holds no budget the guard can read; let the meter write it again, then claim",
             )
         return budget
+
+    def _restart_pending(self) -> tuple[str, ...]:
+        """The units an Epic restart ask still holds, read when the claim order reaches it.
+
+        A snapshot that does not read refuses the claim as `CF413` naming the restart, so a damaged store
+        never lets the Delivery Manager start the next unit while its own restart waits. The runner's own
+        `loop` entry has already opened `epic-restart:registry` for it.
+        """
+        try:
+            return tuple(ask.work_unit for ask in self._pending.read())
+        except (OSError, TypeError, ValueError) as error:
+            raise FactoryError(
+                ErrorCode.STORY_NOT_READY,
+                f"`epic-restart`: registry/epic-restart.json cannot be read ({error}); fix or delete it, "
+                "then claim",
+            ) from None
 
     def _paused(self) -> bool:
         """Whether the Factory is paused, read when the claim order reaches the pause.

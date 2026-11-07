@@ -15,6 +15,7 @@ from celestia.modules.sessions.usecases.fakes import (
 )
 from celestia.modules.sessions.usecases.relaunch import RelaunchSession
 from celestia.modules.sessions.usecases.restart_on_signal_usecase import (
+    RELAUNCH_ATTEMPTS,
     RESTART_PROBLEM,
     RestartOnSignalUseCase,
 )
@@ -475,3 +476,45 @@ def test_should_give_a_later_restart_its_own_attempts_when_an_earlier_one_was_gi
 
     # Assert
     assert [step.agent_id for step in target._stop.read().sessions] == ["po"]
+
+
+def _stuck():
+    return Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(
+            SessionShutdown(
+                "po",
+                ShutdownPhase.DONE,
+                NOW,
+                end_reason="signal-restart",
+                relaunch=Relaunch(Role.PO, SESSION),
+            ),
+        ),
+    )
+
+
+def test_should_keep_the_restart_record_when_the_deploy_read_fails_once():
+    # Arrange
+    target, _, health = _target([], shutdown=_stuck(), deployed=None)
+
+    # Act
+    result = target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert (target._stop.cleared, target._stop.read() == _stuck(), result.checked) == (0, True, 0)
+    assert health.problems() == []
+
+
+def test_should_clear_the_restart_record_when_the_deploy_cannot_be_read():
+    # Arrange
+    target, _, health = _target([], shutdown=_stuck(), deployed=None)
+
+    # Act
+    for _ in range(RELAUNCH_ATTEMPTS):
+        target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert (target._stop.cleared, target._stop.read()) == (1, None)
+    assert [problem.key for problem in health.problems()] == [RESTART_PROBLEM]

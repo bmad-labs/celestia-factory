@@ -1,6 +1,6 @@
 import pytest
 
-from celestia.shared.domain.rules.retro_pr_only import retro_pr_only
+from celestia.shared.domain.rules.retro_pr_only import retro_pr_only, retro_unit
 
 EPIC_RETRO = ".ai-aftifacts/implementation-artifacts/epic-6-retro-2026-11-07.md"
 QUICK_RETRO = ".ai-aftifacts/specs/spec-reset/RETROSPECTIVE.md"
@@ -86,3 +86,37 @@ def test_should_refuse_when_a_retro_pr_deletes_sprint_status():
 
     # Assert
     assert offender == SPRINT
+
+
+def test_should_name_the_unit_when_the_retro_branch_does():
+    # Arrange
+    branch = "retro/epic-6"
+
+    # Act
+    unit = retro_unit(branch, (EPIC_RETRO, SPRINT))
+
+    # Assert
+    assert unit == "epic-6"
+
+
+def test_should_name_the_unit_when_the_retro_document_does_and_the_branch_does_not():
+    # Arrange
+    branch = "retro/cleanup"
+
+    # Act
+    unit = retro_unit(branch, (QUICK_RETRO, SPRINT))
+
+    # Assert
+    assert unit == "spec-spec-reset"
+
+
+def test_should_answer_no_unit_when_neither_the_branch_nor_a_document_names_one():
+    # Arrange
+    branch = "retro/cleanup"
+    paths = [SPRINT]
+
+    # Act
+    unit = retro_unit(branch, paths)
+
+    # Assert
+    assert unit is None

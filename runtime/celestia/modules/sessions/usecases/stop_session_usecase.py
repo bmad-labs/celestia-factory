@@ -3,20 +3,17 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.modules.sessions.usecases.notices import send_notice
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownMode, ShutdownPhase
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
-from celestia.shared.domain.rules.inbox import inbox_log, notice
+from celestia.shared.domain.rules.inbox import notice
 from celestia.shared.domain.rules.record_files import lab_of
 from celestia.shared.domain.rules.shutdown_notice import SAVE, notice_for
 from celestia.shared.domain.types.session_verdict import EndReason
-from celestia.utils.factory_error import FactoryError
-
-NOTICE_ITEM = "notice"
 
 logger = logging.getLogger(__name__)
 
@@ -89,18 +86,16 @@ class StopSessionUseCase:
         """One item says why the session ends and rings it, so it saves before the signal (AD-1, D10)."""
         lab = lab_of(entry.agent_id) or entry.agent_id
         line = notice_for(end_reason) or f"{lab} is closing; this session ends ({end_reason})."
-        try:
-            self._records.append(
-                inbox_log(entry.agent_id),
-                notice(
-                    entry.agent_id,
-                    f"runner:notice:{end_reason}:{entry.session_id}",
-                    f"lab:{lab}",
-                    f"{line} {SAVE}",
-                    now,
-                ),
-            )
-            self._bus.execute(WakeAgentCommand(entry.agent_id, NOTICE_ITEM))
-        except (FactoryError, OSError) as error:
-            # The step still runs: the final-save timeout covers a notice that never arrived.
-            logger.warning("%s: the stop notice did not reach the session: %s", entry.agent_id, error)
+        send_notice(
+            self._records,
+            self._bus,
+            entry,
+            notice(
+                entry.agent_id,
+                f"runner:notice:{end_reason}:{entry.session_id}",
+                f"lab:{lab}",
+                f"{line} {SAVE}",
+                now,
+            ),
+            "stop",
+        )

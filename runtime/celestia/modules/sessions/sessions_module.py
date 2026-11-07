@@ -25,6 +25,10 @@ def timer_entries(controller: SessionsController) -> dict[str, dict[str, Callabl
     died (AD-1, AD-12). The compaction entry reads the status the refresh just saved. The restart entry
     runs last: it reads the steps the stop entry advanced, and its relaunch registers a session the
     refresh of the next tick then follows.
+
+    The `loop` entry retries an Epic restart a refusal held back. It runs on the slower timer because a
+    held restart waits for a Story or a review to end, and the tick's own stop entry is what advances the
+    steps once it lands.
     """
     return {
         "tick": {
@@ -33,5 +37,6 @@ def timer_entries(controller: SessionsController) -> dict[str, dict[str, Callabl
             "sessions.refresh-status": controller.refresh_status,
             "sessions.compact-sessions": controller.compact,
             "sessions.restart-on-signal": controller.restart_on_signal,
-        }
+        },
+        "loop": {"sessions.epic-restart": controller.epic_restart},
     }

@@ -1,0 +1,57 @@
+{
+  "sessions": [
+    {
+      "agent_id": "delivery-manager",
+      "role": "delivery-manager",
+      "session_id": "409ae3bc-e404-4cf8-a095-55a89712d29b",
+      "display_name": "Domain Keeper",
+      "pid": 1648,
+      "window_id": "@1",
+      "marker": "n-15360ff4b5b21c1d",
+      "runtime_sha": "a530ec4416efbe59e41e2cae5d939a5c59df86ee",
+      "started_at": "2026-11-07T00:19:47Z",
+      "status": "starting",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "profile": {
+        "model": "copilot-sonnet-5.5",
+        "effort": "medium",
+        "autocompact_window": 500000,
+        "active_compact_at": 0.75,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 3,
+        "max_rss_mb": 6144
+      }
+    },
+    {
+      "agent_id": "review-lead",
+      "role": "review-lead",
+      "session_id": "225edc34-8295-4cd4-877b-f26b3fbff77e",
+      "display_name": "Neuvillette",
+      "pid": 1678,
+      "window_id": "@2",
+      "marker": "n-d8e121dbba284b2b",
+      "runtime_sha": "a530ec4416efbe59e41e2cae5d939a5c59df86ee",
+      "started_at": "2026-11-07T00:19:47Z",
+      "status": "starting",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "profile": {
+        "model": "copilot-opus-5.5",
+        "effort": "high",
+        "autocompact_window": 1000000,
+        "active_compact_at": 0.7,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 3,
+        "max_rss_mb": 6144
+      }
+    }
+  ],
+  "updated_at": "2026-11-07T00:19:47Z"
+}

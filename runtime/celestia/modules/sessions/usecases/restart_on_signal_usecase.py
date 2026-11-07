@@ -2,9 +2,9 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.sessions.models.requests.restart_sessions_request import RestartSessionsRequest
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
+from celestia.modules.sessions.usecases.notices import send_notice
 from celestia.modules.sessions.usecases.relaunch import RelaunchSession
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.process_api import ProcessApi
@@ -23,7 +23,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.runtime_repository import RuntimeRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
-from celestia.shared.domain.rules.inbox import inbox_log, notice
+from celestia.shared.domain.rules.inbox import notice
 from celestia.shared.domain.rules.restart_limits import restart_reason
 from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
 from celestia.shared.domain.types.session_verdict import EndReason
@@ -70,12 +70,15 @@ class RestartOnSignalUseCase:
         self._health = health
         self._now = now
         self._attempts: dict[str, int] = {}
+        self._deploy_misses = 0
 
     def execute(self, request: RestartSessionsRequest) -> TickResponse:
         deployed = self._runtime.deployed()
-        if deployed is None:
-            return TickResponse()
         record = self._stop.read()
+        if deployed is None:
+            self._clear_stuck(record)
+            return TickResponse()
+        self._deploy_misses = 0
         if record is not None and record.mode is not ShutdownMode.RESTART:
             # A factory stop, or one Lab session ending, owns the record: no restart joins it.
             return TickResponse()
@@ -90,6 +93,34 @@ class RestartOnSignalUseCase:
             # A restart record no step is left in is deleted: `control.status` never reads it as a stop.
             self._stop.clear()
         return TickResponse()
+
+    def _clear_stuck(self, record: Shutdown | None) -> None:
+        """A record whose steps are all done needs a deploy to relaunch from, and one that does not read
+        would hold `registry/stop.json` for ever.
+
+        The read may fail once on a deploy the next tick reads, so the record is kept for
+        `RELAUNCH_ATTEMPTS` reads; then the health problem says so and the record is dropped.
+        """
+        if record is None or record.mode is not ShutdownMode.RESTART:
+            return
+        if any(step.phase is not ShutdownPhase.DONE for step in record.sessions):
+            return
+        self._deploy_misses += 1
+        if self._deploy_misses < RELAUNCH_ATTEMPTS:
+            logger.warning(
+                "the runtime deploy did not read; the %s restart waits for the next tick (%d of %d)",
+                record.mode,
+                self._deploy_misses,
+                RELAUNCH_ATTEMPTS,
+            )
+            return
+        if record.sessions:
+            message = (
+                "the runtime deploy did not read; the sessions a restart ended stay ended. "
+                "Run `celestia start` to launch them again."
+            )
+            self._write(lambda: self._health.add(RESTART_PROBLEM, message, self._now()))
+        self._stop.clear()
 
     def _add_due(self, record: Shutdown | None, deployed_sha: str) -> Shutdown | None:
         """One step per idle session whose cause is due; a session already in a step waits for it."""
@@ -179,15 +210,13 @@ class RestartOnSignalUseCase:
         self, entry: Session, request_id: str, deployed_sha: str, reason: EndReason, now: datetime
     ) -> None:
         """One item says what happens and rings the Agent, so it saves before the signal (AD-1, D10)."""
-        try:
-            self._records.append(
-                inbox_log(entry.agent_id),
-                notice(entry.agent_id, request_id, f"runtime/{deployed_sha}", shutdown_notice(reason), now),
-            )
-            self._bus.execute(WakeAgentCommand(entry.agent_id, "notice"))
-        except (FactoryError, OSError) as error:
-            # The step still runs: the final-save timeout covers a notice that never arrived.
-            logger.warning("%s: the restart notice did not reach the session: %s", entry.agent_id, error)
+        send_notice(
+            self._records,
+            self._bus,
+            entry,
+            notice(entry.agent_id, request_id, f"runtime/{deployed_sha}", shutdown_notice(reason), now),
+            "restart",
+        )
 
     def _write(self, write: Callable[[], None]) -> None:
         try:

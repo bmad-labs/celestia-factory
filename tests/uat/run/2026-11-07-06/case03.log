@@ -1,0 +1,106 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=975
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=60a2157824da817c686e1719cbe3a5556f46728d
+seeded 92a6ba10b1fecce2d8d3af7d33abb9168d664183
+registered delivery-manager delivery-manager Domain Keeper 1378
+registered review-lead review-lead Ashblade 1379
+block_exit=0
+--- verify 1 (case line 119): runner restarted
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-restart.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 2 (case line 120): both Role sessions registered
++ grep -c 'registered delivery-manager delivery-manager' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-dm-session.txt
+1
++ grep -c 'registered review-lead review-lead' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-lead-session.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 3 (case line 121): no relaunch has run yet
++ test '!' -e /tmp/cfuat-37/home/registry/claude-argv.jsonl
++ echo 0
+0
++ echo verify_exit=0
+verify_exit=0
++ set +x
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/case03.sh: line 127:  1378 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-6403-go" ]; do
+    sleep 1;
+done; celestia request < "$RUN_DIR/evidence/tc-6403-merge-request.json" > "$RUN_DIR/evidence/tc-6403-merge.json" 2>&1; sleep 40; celestia final-save --json > "$RUN_DIR/evidence/tc-6403-dm-save.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/case03.sh: line 127:  1379 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-6403-go" ]; do
+    sleep 1;
+done; sleep 42; celestia final-save --json > "$RUN_DIR/evidence/tc-6403-lead-save.json" 2>&1; sleep 3600 )
+launch Domain Keeper --session-id
+prompt Load the factory-delivery-manager skill and follow its boot read order.
+launch Neuvillette --session-id
+prompt Load the factory-review-lead skill and follow its boot read order.
+old_sessions 0
+stop_present False
+ended delivery-manager 1 epic-restart True
+ended review-lead 1 epic-restart True
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"acknowledged": true}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"acknowledged": true}}
+block_exit=0
+--- verify 4 (case line 165): each Role's save was acknowledged
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["acknowledged"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-dm-save.json
+True
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["acknowledged"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-lead-save.json
+True
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 5 (case line 166): each Role ended for the Epic restart with its save
++ grep -c '^ended delivery-manager 1 epic-restart True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-facts.txt
+1
++ grep -c '^ended review-lead 1 epic-restart True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 6 (case line 167): launched again with a new session id and no resume
++ grep -c '^launch Domain Keeper --session-id$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-facts.txt
+1
++ grep -c '^launch Neuvillette --session-id$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 7 (case line 168): neither launch resumed a transcript
++ grep -c -- --resume /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-facts.txt
+0
++ true
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 8 (case line 169): each first prompt names its Role skill
++ grep -c '^prompt Load the factory-delivery-manager skill and follow its boot read order.$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-facts.txt
+1
++ grep -c '^prompt Load the factory-review-lead skill and follow its boot read order.$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 9 (case line 170): no session id from before the restart is registered now
++ grep -c '^old_sessions 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 10 (case line 171): the restart record is gone once both relaunched
++ grep -c '^stop_present False$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-06/tc-6403/evidence/tc-6403-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+tmux_stopped=0
+home_removed=0
+block_exit=0
+CASE_EXIT=0

@@ -1,0 +1,145 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=962
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=83041d58479160e4e90b2a4b599d0e4afb0c4d4a
+seeded 4b6ece68fa08a3c00d812d82ab9614e8fd755aed
+runner_pid=1376
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=83041d58479160e4e90b2a4b599d0e4afb0c4d4a
+--- verify 1 (case line 155): the runner restarted over the seeded home
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-restart.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 2 (case line 156): Story 6-2's run reads building
++ grep -c '"to":"building"' /tmp/cfuat-37/home/gate/state/.factory/runs/6-2/state.jsonl
+0
++ echo verify_exit=1
+verify_exit=1
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b370-1769-7004-8172-6a316e853ff6", "state": "accepted", "outcome": "PR 51 squash-merged to staging with the epic-6 retrospective reviewed by the Review Lead"}}
+stop_present False
+asks 1
+ask epic-6 6-2
+notices delivery-manager 0
+outcomes delivery-manager 1
+notices review-lead 0
+outcomes review-lead 0
+{"status": "refused", "code": "CF413", "message": "`epic-restart`: the Delivery Manager restarts after epic-6; claim a Story of epic-6 or wait for the restart to land"}
+--- verify 3 (case line 190): the merge still answered ok
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["status"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-merge.json
+ok
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 4 (case line 191): no restart record was written
++ grep -c '^stop_present False$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 5 (case line 192): no Epic-restart notice in either inbox
++ grep -c '^notices delivery-manager 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ grep -c '^notices review-lead 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ grep -c '^outcomes delivery-manager 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ grep -c '^outcomes review-lead 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 6 (case line 193): the refusal kept the ask
++ grep -c '^asks 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ grep -c '^ask epic-6 6-2$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 7 (case line 194): the claim is refused while the ask holds
++ python3 -c 'import json,sys; answer=json.load(open(sys.argv[1])); print(answer["code"], "epic-restart" in answer["message"], "epic-6" in answer["message"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-claim.json
+CF413 True True
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 8 (case line 195): the runner logged why it waits
++ grep -c 'epic-6: Story 6-2 has not ended; the Epic restart waits' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-runner.log
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+=== held-state snapshots (out of band, before the park)
+[
+  {
+    "work_unit": "epic-6",
+    "requested_at": "2026-11-07T00:37:11Z",
+    "attempts": 1,
+    "story_id": "6-2"
+  }
+]
+ask_units -
+steps 2
+notices delivery-manager 1
+key runner:notice:epic-restart:epic-6:6-2:delivery-manager
+notices review-lead 1
+key runner:notice:epic-restart:epic-6:6-2:review-lead
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b370-4f6d-75d8-97e2-76619f02d46c", "from": "building", "to": "parked"}}
+--- verify 9 (case line 230): the park ran through the runner
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["status"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-park.json
+ok
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 10 (case line 231): Story 6-2 reads parked
++ grep -c '"to":"parked"' /tmp/cfuat-37/home/gate/state/.factory/runs/6-2/state.jsonl
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 11 (case line 232): the held ask became a real restart
++ grep -c '^steps 2$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 12 (case line 233): each Role holds one notice
++ grep -c '^notices delivery-manager 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ grep -c '^key runner:notice:epic-restart:epic-6:6-2:delivery-manager$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ grep -c '^key runner:notice:epic-restart:epic-6:6-2:review-lead$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 13 (case line 234): the pending ask is dropped
++ grep -c '^ask_units -$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+=== final snapshots (out of band, after the restart landed)
+no health.json (no health problem)
+ask file absent after the restart
+ask_after_absent=1
+health_absent=1
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/case04.sh: line 330:  1385 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-6404-go" ]; do
+    sleep 1;
+done; celestia request < "$RUN_DIR/evidence/tc-6404-merge-request.json" > "$RUN_DIR/evidence/tc-6404-merge.json" 2>&1; sleep 12; celestia run set < "$RUN_DIR/evidence/tc-6404-claim-request.json" > "$RUN_DIR/evidence/tc-6404-claim.json" 2>&1; while [ ! -e "$RUN_DIR/evidence/tc-6404-park-go" ]; do
+    sleep 1;
+done; celestia run set < "$RUN_DIR/evidence/tc-6404-park-request.json" > "$RUN_DIR/evidence/tc-6404-park.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/case04.sh: line 330:  1386 Terminated: 15          sleep 3600
+tmux_stopped=0
+home_removed=0
+CASE_DONE
+CASE_EXIT=0

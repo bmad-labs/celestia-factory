@@ -1,0 +1,2 @@
+{"id": "0199a6f0-0640-7000-8000-000000000644", "time": "2026-11-07T09:00:00Z", "agent": "lab-1-dev", "kind": "run.state-changed", "request_id": "lab-1-dev:run:6-2:6404", "story_id": "6-2", "from": "claimed", "to": "building", "lab_id": "lab-1"}
+{"id":"01a1b370-4f6d-75d8-97e2-76619f02d46c","time":"2026-11-07T00:37:24.461Z","agent":"delivery-manager","kind":"run.state-changed","request_id":"delivery-manager:run:6-2:park:6404","story_id":"6-2","from":"building","to":"parked","lab_loop":0,"review_cycle":0,"reason":"the last Story of the unit ends"}

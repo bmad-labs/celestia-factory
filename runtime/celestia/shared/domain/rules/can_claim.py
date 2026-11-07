@@ -4,9 +4,11 @@ The order is the acceptance criterion's (`epics.md:1256`): plan membership (`CF4
 checks (`CF413`), then the pause, the daily budget and the plan window `claim_refusal` answers
 (`CF410`, `CF408`, `CF409`). The Lab-loop cap, the Review Cycle cap and the parked-Stories cap join the
 readiness checks after the holder check, because each is a fact about the Story or its Lab, not about the
-Factory's money or its pause. The budget is a callable, so it is read only when the order reaches the
-guards: a `budget.json` that cannot be read refuses the claim, and that refusal may not jump a check that
-comes first. Codes travel as strings because `shared/domain/` owns no error-code type.
+Factory's money or its pause. An open Epic restart ask joins them: the Delivery Manager must not claim
+another unit's Story while it is about to end its session. The budget is a callable, so it is read only
+when the order reaches the guards: a `budget.json` that cannot be read refuses the claim, and that refusal
+may not jump a check that comes first. Codes travel as strings because `shared/domain/` owns no error-code
+type.
 """
 
 from collections.abc import Callable, Sequence
@@ -59,15 +61,18 @@ def can_claim(
     escalations: Callable[[], Sequence[Escalation]],
     budget: Callable[[], Budget | None],
     paused: Callable[[], bool],
+    restart_pending: Callable[[], Sequence[str]],
     lab_id: str,
 ) -> ClaimRefusal | None:
     """None when the Lab may claim the Story, else the refusing code in the criterion's order.
 
-    `paused`, `budget` and `escalations` are callables, so each is read only when the order reaches its
-    check: a `control.json`, a `budget.json` or an Escalation log that cannot be read refuses the claim,
-    and a refusal from any may not jump a check the criterion puts first. `budget` answers None until a
-    meter pass has written `budget.json`, which spends nothing. `escalations` is read only for a parked
-    Story at the Review Cycle cap, which is the one claim the log decides (FR-11).
+    `paused`, `budget`, `escalations` and `restart_pending` are callables, so each is read only when the
+    order reaches its check: a `control.json`, a `budget.json`, an Escalation log or the Epic restart
+    snapshot that cannot be read refuses the claim, and a refusal from any may not jump a check the
+    criterion puts first. `budget` answers None until a meter pass has written `budget.json`, which
+    spends nothing. `escalations` is read only for a parked Story at the Review Cycle cap, which is the
+    one claim the log decides (FR-11). `restart_pending` names the units an Epic restart ask still holds:
+    the Delivery Manager must not start the next unit while it is about to end its session (FR-35).
     """
     plan = {entry.id: entry for entry in stories}
     if story.id not in plan:
@@ -134,6 +139,13 @@ def can_claim(
             STORY_NOT_READY,
             f"`parked`: Lab {lab_id} holds {len(parked)} parked Stories, the cap of "
             f"{PARKED_STORIES_PER_LAB}; resume one of them with `to: claimed` before it claims another",
+        )
+    restarting = next((held for held in restart_pending() if held != story.unit), None)
+    if restarting is not None:
+        return ClaimRefusal(
+            STORY_NOT_READY,
+            f"`epic-restart`: the Delivery Manager restarts after {restarting}; claim a Story of "
+            f"{restarting} or wait for the restart to land",
         )
     if paused():
         return ClaimRefusal(PAUSED)
