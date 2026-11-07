@@ -1,0 +1,139 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=4151
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=044948766dc878617cd4d76d2bb9017dc3b26d8d
+seeded bdd2cb2fb60ea115891b1a309b949149ff16e7de
+registered delivery-manager delivery-manager Domain Keeper 4516
+registered review-lead review-lead Ashblade 4517
+block_exit=0
+--- verify 1 (case line 119): runner restarted
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-restart.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 2 (case line 120): both Role sessions registered
++ grep -c 'registered delivery-manager delivery-manager' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-dm-session.txt
+1
++ grep -c 'registered review-lead review-lead' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-lead-session.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 3 (case line 121): no relaunch has run yet
++ test '!' -e /tmp/cfuat-37/home/registry/claude-argv.jsonl
++ echo 0
+0
++ echo verify_exit=0
+verify_exit=0
++ set +x
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/case03.sh: line 127:  4516 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-6403-go" ]; do
+    sleep 1;
+done; celestia request < "$RUN_DIR/evidence/tc-6403-merge-request.json" > "$RUN_DIR/evidence/tc-6403-merge.json" 2>&1; sleep 40; celestia final-save > "$RUN_DIR/evidence/tc-6403-dm-save.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/case03.sh: line 127:  4517 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-6403-go" ]; do
+    sleep 1;
+done; sleep 42; celestia final-save > "$RUN_DIR/evidence/tc-6403-lead-save.json" 2>&1; sleep 3600 )
+launch Domain Keeper --session-id
+prompt Load the factory-delivery-manager skill and follow its boot read order.
+launch Neuvillette --session-id
+prompt Load the factory-review-lead skill and follow its boot read order.
+old_sessions 0
+stop_present False
+ended delivery-manager 1 epic-restart True
+ended review-lead 1 epic-restart True
+Done
+Done
+block_exit=0
+--- verify 4 (case line 165): each Role's save was acknowledged
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["acknowledged"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-dm-save.json
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(json.load(open(sys.argv[1]))["data"]["acknowledged"])
+                           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["acknowledged"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-lead-save.json
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(json.load(open(sys.argv[1]))["data"]["acknowledged"])
+                           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
++ echo verify_exit=1
+verify_exit=1
++ set +x
+--- verify 5 (case line 166): each Role ended for the Epic restart with its save
++ grep -c '^ended delivery-manager 1 epic-restart True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-facts.txt
+1
++ grep -c '^ended review-lead 1 epic-restart True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 6 (case line 167): launched again with a new session id and no resume
++ grep -c '^launch Domain Keeper --session-id$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-facts.txt
+1
++ grep -c '^launch Ashblade --session-id$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-facts.txt
+0
++ echo verify_exit=1
+verify_exit=1
++ set +x
+--- verify 7 (case line 168): neither launch resumed a transcript
++ grep -c -- --resume /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-facts.txt
+0
++ echo verify_exit=1
+verify_exit=1
++ set +x
+--- verify 8 (case line 169): each first prompt names its Role skill
++ grep -c '^prompt Load the factory-delivery-manager skill and follow its boot read order.$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-facts.txt
+1
++ grep -c '^prompt Load the factory-review-lead skill and follow its boot read order.$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 9 (case line 170): no session id from before the restart is registered now
++ grep -c '^old_sessions 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 10 (case line 171): the restart record is gone once both relaunched
++ grep -c '^stop_present False$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6403/evidence/tc-6403-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+tmux_stopped=0
+home_removed=0
+block_exit=0
+CASE_EXIT=0

@@ -1,0 +1,20 @@
+2026-11-07 00:21:33,369 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-11-07 00:21:36,455 INFO celestia.modules.sessions.usecases.epic_restart_usecase: epic-6: Story 6-2 has not ended; the Epic restart waits
+2026-11-07 00:21:48,605 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-07 00:21:48,605 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-11-07 00:22:03,858 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-07 00:22:03,858 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-07 00:22:08,910 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-07 00:22:08,910 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-07 00:22:13,997 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-07 00:22:13,997 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-07 00:22:19,051 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-07 00:22:19,051 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-07 00:22:24,129 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-07 00:22:24,129 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-07 00:22:29,187 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: the keys were not sent: FactoryError('tmux display failed: no server running on /private/tmp/tmux-501/celestia')
+2026-11-07 00:22:29,187 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-07 00:22:33,384 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-11-07 00:22:42,624 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/reviews/51/b9ca1c0815b717a56c91454d5ea03a364e449848.json (kept as .factory/archive/rejected/20261107T002242623539Z/.factory/reviews/51/b9ca1c0815b717a56c91454d5ea03a364e449848.json)
+2026-11-07 00:22:42,750 INFO celestia.modules.sessions.usecases.epic_restart_usecase: epic-6: the Epic restart ends delivery-manager, review-lead
+2026-11-07 00:22:42,946 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced

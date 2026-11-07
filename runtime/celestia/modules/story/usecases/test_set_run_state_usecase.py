@@ -11,10 +11,12 @@ from celestia.modules.delivery.commands.dispatch_story_command import DispatchSt
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.publishing.usecases.fakes import FakeGit
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.modules.sessions.usecases.fakes import FakeEpicRestarts
 from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
 from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
+from celestia.shared.domain.entities.epic_restart_ask import EpicRestartAsk
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.enums.role import Role
@@ -140,6 +142,7 @@ def _world(
     checks=(),
     plan_repository=None,
     records=None,
+    pending=None,
 ) -> World:
     staging_tree = tmp_path / "merge"
     path = staging_tree / PLAN_PATH
@@ -168,6 +171,7 @@ def _world(
         snapshots,
         bus,
         github,
+        pending if pending is not None else FakeEpicRestarts(),
         lambda: NOW,
     )
     return World(records, snapshots, git, bus, github, target)
@@ -578,6 +582,35 @@ def test_should_refuse_cf413_naming_approved_by_when_the_unit_has_none(tmp_path)
         act()
     assert refused.value.error_code is ErrorCode.STORY_NOT_READY
     assert "approved_by" in refused.value.message
+
+
+def test_should_refuse_a_claim_when_an_epic_restart_is_pending(tmp_path):
+    # Arrange
+    pending = FakeEpicRestarts([EpicRestartAsk("epic-3", "3-4", NOW, 1)])
+    world = _world(tmp_path, pending=pending)
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert (refused.value.error_code, "`epic-restart`" in refused.value.message) == (
+        ErrorCode.STORY_NOT_READY,
+        True,
+    )
+    assert _state_records(world, STORY) == []
+
+
+def test_should_claim_the_next_unit_when_the_restart_landed(tmp_path):
+    # Arrange
+    world = _world(tmp_path, pending=FakeEpicRestarts())
+
+    # Act
+    result = world.target.execute(_request())
+
+    # Assert
+    assert (result.to_data()["to"], len(_state_records(world, STORY))) == ("claimed", 1)
 
 
 def test_should_refuse_cf413_naming_the_dependency_when_it_is_not_done(tmp_path):

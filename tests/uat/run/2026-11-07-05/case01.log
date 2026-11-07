@@ -1,0 +1,125 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=907
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=ffe4b343d0aee87d30b3bf73fdb600dfe4b81bac
+seeded 11e21c090dad7a2ccdcc349f269af5c84821a7e1
+registered delivery-manager delivery-manager Domain Keeper 1258
+registered review-lead review-lead Ashblade 1259
+block_exit=0
+--- verify 1 (case line 127): runner restarted
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-restart.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 2 (case line 128): both Role shells registered
++ grep -c 'registered delivery-manager delivery-manager' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-dm-session.txt
+1
++ grep -c 'registered review-lead review-lead' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-lead-session.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 3 (case line 129): no restart record yet
++ test '!' -e /tmp/cfuat-37/home/registry/stop.json
++ echo 0
+0
++ echo verify_exit=0
+verify_exit=0
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b339-04d4-7218-8c94-ec271b1e2b8a", "state": "accepted", "outcome": "PR 51 squash-merged to staging with the epic-6 retrospective reviewed by the Review Lead"}}
+mode restart
+steps 2
+step delivery-manager notice epic-restart True delivery-manager
+step review-lead notice epic-restart True review-lead
+notices delivery-manager 1
+outcomes delivery-manager 1
+key runner:notice:epic-restart:epic-6:6-3:delivery-manager
+order True
+unit True
+request True
+wakes delivery-manager 2
+notices review-lead 1
+outcomes review-lead 0
+key runner:notice:epic-restart:epic-6:6-3:review-lead
+order True
+unit True
+request True
+wakes review-lead 1
+block_exit=0
+--- verify 4 (case line 176): merge answered ok
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["status"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-merge.json
+ok
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 5 (case line 177): one restart record with both steps
++ grep -c '^mode restart$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ grep -c '^steps 2$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 6 (case line 178): each step epic-restart with fresh relaunch of its Role
++ grep -c '^step delivery-manager notice epic-restart True delivery-manager$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ grep -c '^step review-lead notice epic-restart True review-lead$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 7 (case line 179): each Role's inbox holds one notice
++ grep -c '^notices delivery-manager 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ grep -c '^notices review-lead 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 8 (case line 180): outcome item beside the notice for the DM only
++ grep -c '^outcomes delivery-manager 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ grep -c '^outcomes review-lead 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 9 (case line 181): each notice keyed by unit, last Story and Role
++ grep -c '^key runner:notice:epic-restart:epic-6:6-3:delivery-manager$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ grep -c '^key runner:notice:epic-restart:epic-6:6-3:review-lead$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 10 (case line 182): handover before save, unit and request id named
++ grep -c '^order True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+2
++ grep -c '^unit True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+2
++ grep -c '^request True$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+2
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify 11 (case line 183): bells
++ grep -c '^wakes delivery-manager 2$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ grep -c '^wakes review-lead 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-05/tc-6401/evidence/tc-6401-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+tests/uat/run/2026-11-07-05/case01.sh: line 245:  1258 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-6401-go" ]; do
+    sleep 1;
+done; celestia request < "$RUN_DIR/evidence/tc-6401-merge-request.json" > "$RUN_DIR/evidence/tc-6401-merge.json" 2>&1; sleep 3600 )
+tests/uat/run/2026-11-07-05/case01.sh: line 245:  1259 Terminated: 15          sleep 3600
+tmux_stopped=0
+home_removed=0
+block_exit=0

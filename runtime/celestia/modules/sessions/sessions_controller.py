@@ -19,6 +19,7 @@ from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopU
 from celestia.modules.sessions.usecases.compact_session_usecase import CompactSessionUseCase
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
 from celestia.modules.sessions.usecases.count_compaction_usecase import CountCompactionUseCase
+from celestia.modules.sessions.usecases.epic_restart_usecase import EpicRestartUseCase
 from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RefreshSessionStatusUseCase,
@@ -32,8 +33,8 @@ from celestia.utils.response import Response
 
 
 class SessionsController:
-    """JSON-RPC `hook.session-start`, `hook.pre-compact` and `agent.final-save`, and the `tick` entries of the
-    `sessions` module (modules.md)."""
+    """JSON-RPC `hook.session-start`, `hook.pre-compact` and `agent.final-save`, and the `tick` and `loop`
+    entries of the `sessions` module (modules.md)."""
 
     def __init__(
         self,
@@ -45,6 +46,7 @@ class SessionsController:
         count_compaction: CountCompactionUseCase,
         restart_on_signal: RestartOnSignalUseCase,
         compact_session: CompactSessionUseCase,
+        epic_restart: EpicRestartUseCase,
     ) -> None:
         self._register_start = register_start
         self._refresh_status = refresh_status
@@ -54,6 +56,7 @@ class SessionsController:
         self._count_compaction = count_compaction
         self._restart_on_signal = restart_on_signal
         self._compact_session = compact_session
+        self._epic_restart = epic_restart
 
     def hook_session_start(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._register_start.execute(RegisterSessionStartRequest.from_params(params, caller))
@@ -81,3 +84,7 @@ class SessionsController:
 
     def compact(self) -> TickResponse:
         return self._compact_session.execute(CompactSessionRequest())
+
+    def epic_restart(self) -> None:
+        """`loop`: retry the Epic restarts a stop record or a running Story held back (FR-35)."""
+        self._epic_restart.retry()

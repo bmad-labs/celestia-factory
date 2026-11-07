@@ -1,0 +1,29 @@
+{
+  "stopping": true,
+  "mode": "restart",
+  "started_at": "2026-11-06T23:37:01Z",
+  "sessions": [
+    {
+      "agent_id": "delivery-manager",
+      "phase": "notice",
+      "noticed_at": "2026-11-06T23:37:01Z",
+      "end_reason": "epic-restart",
+      "relaunch": {
+        "role": "delivery-manager",
+        "session_id": "1b6fc6f5-db4d-5ef9-95df-a6ec0dcc5392",
+        "fresh": true
+      }
+    },
+    {
+      "agent_id": "review-lead",
+      "phase": "notice",
+      "noticed_at": "2026-11-06T23:37:01Z",
+      "end_reason": "epic-restart",
+      "relaunch": {
+        "role": "review-lead",
+        "session_id": "11cfb155-3691-5d00-a866-c1d31ee4eea6",
+        "fresh": true
+      }
+    }
+  ]
+}

@@ -108,3 +108,16 @@ def test_should_carry_the_flag_into_the_launch_when_a_flagged_session_relaunches
 
     # Assert
     assert bus.commands[0].resume_session_id is None
+
+
+def test_should_relaunch_without_a_resume_when_the_epic_restart_is_fresh():
+    # Arrange
+    bus = FakeBus()
+    target = RelaunchSession(bus, HOME, FakeClaudeConfig(transcripts={SESSION}))
+
+    # Act
+    target.execute("delivery-manager", Relaunch(Role.DELIVERY_MANAGER, SESSION, fresh=True))
+
+    # Assert
+    [command] = bus.commands
+    assert (command.resume_session_id, command.agent_id) == (None, "delivery-manager")

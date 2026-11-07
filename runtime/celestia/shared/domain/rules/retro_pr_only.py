@@ -4,11 +4,16 @@ A path outside this list is refused `CF412`, and the message names it, because i
 change out of the Retro PR. A Retro PR also changes at least one retrospective document that is still in
 its head tree, and it never deletes `sprint-status.yaml`: the status line alone does not make a
 retrospective, and a deleted document is not a retrospective either.
+
+The PR also names the work unit it ends: its branch does, and the document it carries does, so a merge
+request that leaves `work_unit` out still starts the Epic restart.
 """
 
+import re
 from collections.abc import Sequence
 from pathlib import PurePosixPath
 
+from celestia.shared.domain.constants.branches import RETRO_BRANCH_PREFIX
 from celestia.shared.domain.rules.protected_path import (
     DM_RETRO_DOCUMENTS,
     DM_RETRO_OUTPUTS,
@@ -18,6 +23,11 @@ from celestia.shared.domain.rules.protected_path import (
 RETRO_OUTPUTS = DM_RETRO_OUTPUTS
 RETRO_DOCUMENTS = DM_RETRO_DOCUMENTS
 NO_RETRO_DOCUMENT = "no retrospective document"
+# The unit id the plan and the restart use: `epic-<N>` or `spec-<slug>` (AD-6).
+UNIT = re.compile(r"^(epic-[1-9][0-9]*|spec-[a-z0-9][a-z0-9-]*)$")
+# A project-flow document is `epic-<N>-retro-<date>.md`; a quick unit keeps `RETROSPECTIVE.md` in its folder.
+EPIC_DOCUMENT = re.compile(r"^\.ai-aftifacts/implementation-artifacts/epic-([1-9][0-9]*)-retro-[^/]+\.md$")
+SPEC_DOCUMENT = re.compile(r"^\.ai-aftifacts/specs/([a-z0-9][a-z0-9-]*)/RETROSPECTIVE\.md$")
 
 
 def retro_pr_only(paths: Sequence[str], tree: Sequence[str]) -> str | None:
@@ -35,6 +45,22 @@ def retro_pr_only(paths: Sequence[str], tree: Sequence[str]) -> str | None:
         return documents[0] if documents else next(iter(paths), NO_RETRO_DOCUMENT)
     if DM_SPRINT_STATUS not in tree:
         return DM_SPRINT_STATUS
+    return None
+
+
+def retro_unit(branch: str, paths: Sequence[str]) -> str | None:
+    """The work unit a Retro PR ends: its branch name, else the retrospective document it carries.
+
+    None when neither names a unit the plan can hold, so the merge path can refuse before it merges.
+    """
+    named = branch.removeprefix(RETRO_BRANCH_PREFIX) if branch.startswith(RETRO_BRANCH_PREFIX) else ""
+    if UNIT.fullmatch(named):
+        return named
+    for path in paths:
+        if match := EPIC_DOCUMENT.fullmatch(path):
+            return f"epic-{match.group(1)}"
+        if match := SPEC_DOCUMENT.fullmatch(path):
+            return f"spec-{match.group(1)}"
     return None
 
 
