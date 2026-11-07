@@ -1,0 +1,10 @@
+quiet-escalations True
+quiet-messages True
+quiet-channel-posts True
+quiet-github-writes True
+quiet-controls True
+page True
+parts-ok True
+index-ok True
+log-ok True
+log-lines 1

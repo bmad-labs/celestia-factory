@@ -1,0 +1,8 @@
+items 1
+key runner:daily-review:2026-11-07
+key-ok True
+to-ok True
+ref-ok True
+summary Daily review for 2026-11-07: write reports/2026-11-07.md from the day's records.
+summary-ok True
+wake-rung True

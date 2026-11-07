@@ -297,7 +297,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [7, 13, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [7, 14, 0]
     assert git.calls == []
 
 
@@ -326,8 +326,11 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
     assert len(git.commits) == 1
     assert not (home.factory_root / "stray.json").exists()
     assert len(list((home.factory_root / "archive" / "rejected").rglob("stray.json"))) == 1
-    # The commit cleared the journal; the digest and the watch write after it, so both wait for the next one.
-    assert home.write_journal.read_text() == "health.jsonl\ngithub-watch.json\n"
+    # The commit cleared the journal; the digest, the watch and the daily review write after it, so they
+    # wait for the next one.
+    assert home.write_journal.read_text() == (
+        "health.jsonl\ngithub-watch.json\nagents/operations-director/inbox.jsonl\n"
+    )
 
 
 @pytest.mark.parametrize(
@@ -350,6 +353,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
                 "delivery.readiness",
                 "delivery.release",
                 "knowledge.wiki-lint",
+                "knowledge.daily-review",
             ],
         ),
         ("token", ["publishing.token"]),
@@ -459,6 +463,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "delivery.readiness",
         "delivery.release",
         "knowledge.wiki-lint",
+        "knowledge.daily-review",
         "publishing.loop",
         "publishing.token",
     ]

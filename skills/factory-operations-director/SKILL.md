@@ -147,6 +147,63 @@ proposal is refused with `CF101`.
 Once a local day the runner lints the Factory Wiki and every Lab Wiki. Its `notice` names the page and the
 fault: fix the Factory page it names. A Lab Wiki problem reaches the Delivery Manager, not you.
 
+## Daily review
+
+The runner puts one `daily-review` item in your inbox on the first loop of each local day, and rings you
+once. Answer it when you read it: nobody else waits for it.
+
+Read the day's evidence before you write a word:
+
+- Every finished Story's run and `cost.summary`: cost per Role, total cost, Lab loops, Review Cycles, the
+  Profile each Role used, changed lines and files, and the Story kind.
+- Help Requests, Escalations, grades and Readiness grades.
+- Health digests, guard alerts and unplanned compactions.
+- The Diaries, the Channels, and the latest Retrospective.
+- When a finding needs outside practice, research it with `bmad-deep-recon` before you state a rule.
+
+Write the report as one Factory Wiki page:
+
+    celestia wiki write --request_id "operations-director:report:<date>" --wiki factory \
+        --page reports/<date>.md --text "<the whole page>" --log_line "<date>: daily report"
+
+One page holds every part, in this order:
+
+1. SM-1 to SM-10, each with its target and the day's value:
+   - SM-1, user interruptions: Escalations and Silver PR review requests per week. Target: ≤ 10 a week
+     after the first Feature.
+   - SM-2, Blueprint accuracy: passed acceptance criteria and Holdout Scenarios ÷ the total. Target:
+     ≥ 90 %.
+   - SM-3, product quality: issues the User files per Release, plus defects and reverts found within 14
+     days. Target: falling, Feature over Feature.
+   - SM-4, hands-off merges: share of merged PRs graded Gold. Target: ≥ 80 %.
+   - SM-5, first-pass approval: share of PRs approved with no Review Cycle, and the share that reaches the
+     five-cycle cap. Target: none fixed; compare Feature over Feature.
+   - SM-6, cost per merged PR: tokens and list-price USD per merged PR, per Role. Target: falling, Feature
+     over Feature, while SM-2, SM-3, SM-5 and SM-8 hold.
+   - SM-7, Proposal impact: Proposals opened and merged per week, and the metric change after each.
+     Target: none fixed.
+   - SM-8, holdout pass rate: share of Holdout Scenario runs that pass at PR time. Target: none fixed.
+   - SM-9, planned User work: Release reports and split approvals per week. Target: none fixed; read it
+     with SM-1.
+   - SM-10, merges that keep Gold: share of merges to staging after which the Readiness Grade stays Gold,
+     and the time from a drop to the fix. Target: none fixed.
+2. What went well.
+3. What went wrong.
+4. Cost per merged PR and cost per Story, by Role, with the rounds and the Profile of each Role; compare
+   Stories of similar size and kind.
+5. The waste you found: a model, effort or window that does not fit the work; contexts that grow large
+   before compaction; the same documents read again and again; review work done twice; LLM turns a script
+   could do; long help-ladder chats; idle sessions; cold-wake cache cost.
+
+Each finding carries its evidence: a Decision Record id, an issue the User filed, or a merged PR that
+passed all its checks. Write each lesson you want the Factory to keep under a heading that names a Lesson:
+`celestia wiki write` refuses such a section with `CF101` when it has no evidence link.
+
+The report notifies nobody. The User is not notified: they read `reports/<date>.md` when they want it.
+The report writes no `message`, no Escalation, no Channel post and no GitHub text. Start no Escalation
+and send no message for the report; a finding that needs a change becomes a Wiki Proposal or a Proposal
+PR (Story 7.6).
+
 ## Final save
 
 A `shutdown` notice means your session ends. Write what the next session needs before it stops:
