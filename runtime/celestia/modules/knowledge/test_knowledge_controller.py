@@ -1,4 +1,7 @@
 from celestia.modules.knowledge.knowledge_controller import KnowledgeController
+from celestia.modules.knowledge.usecases.decline_wiki_proposal_usecase import (
+    DeclineWikiProposalUseCase,
+)
 from celestia.modules.knowledge.usecases.fakes import NOW, FakeConfig, FakeGitHub, records, wiki
 from celestia.modules.knowledge.usecases.lesson_evidence import LessonEvidence
 from celestia.modules.knowledge.usecases.propose_wiki_change_usecase import ProposeWikiChangeUseCase
@@ -30,7 +33,8 @@ def _controller(tmp_path):
     evidence = LessonEvidence(store, FakeGitHub(), FakeConfig(), REPO)
     return KnowledgeController(
         ProposeWikiChangeUseCase(store, files, evidence, lambda: NOW),
-        WriteWikiPageUseCase(files, evidence, lambda: NOW),
+        WriteWikiPageUseCase(store, files, evidence, lambda: NOW),
+        DeclineWikiProposalUseCase(store, lambda: NOW),
     )
 
 
@@ -57,3 +61,21 @@ def test_should_answer_the_page_path_when_the_write_method_runs(tmp_path):
     # Assert
     assert response.to_dict()["status"] == "ok"
     assert response.data == {"path": "labs/lab-1/wiki/testing/seed-user.md"}
+
+
+def test_should_answer_the_close_record_when_the_decline_method_runs(tmp_path):
+    # Arrange
+    target = _controller(tmp_path)
+    proposed = target.agent_wiki_propose(DEV, PROPOSAL).data["record_id"]
+    decline = {
+        "request_id": "operations-director:wiki-decline:seed-user",
+        "proposal_id": proposed,
+        "reason": "The lesson links no evidence",
+    }
+
+    # Act
+    response = target.agent_wiki_decline(Caller("operations-director", Role.OPERATIONS_DIRECTOR), decline)
+
+    # Assert
+    assert response.to_dict()["status"] == "ok"
+    assert response.data["record_id"]

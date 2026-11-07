@@ -1,0 +1,6 @@
+page # Test users
+listed True
+log_lines 1
+closes 1
+result merged testing/test-users.md
+key True

@@ -10,6 +10,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.record_files import lab_of
 
@@ -21,6 +22,8 @@ LOG_PAGE = "log.md"
 ARCHIVE_FOLDER = "archive"
 PROPOSAL_FOLDER = "wiki-proposals"
 PROPOSAL_INDEX = "wiki-proposals/index.jsonl"
+PROPOSED = "wiki.proposed"
+CLOSED = "wiki.proposal-closed"
 LAB_WIKI = re.compile(r"^lab-[1-9][0-9]*$")
 # The `_api.json` proposal pattern: the file name of one proposal.
 PROPOSAL_SLUG = re.compile(r"^[a-z0-9-]+$")
@@ -75,9 +78,11 @@ def write_refusal(agent_id: str, role: Role, wiki: str) -> str | None:
     """Why this caller may not write this Wiki, or None when it may (FR-22).
 
     A Lab Wiki takes that Lab's Agents and the Delivery Manager. The Factory Wiki's one writer is the
-    Librarian, and the runner refuses it here until that path exists.
+    Librarian: the Operations Director. Every other Role is refused, and sends a Wiki Proposal instead.
     """
     if wiki == FACTORY_WIKI:
+        if role is Role.OPERATIONS_DIRECTOR:
+            return None
         return "The Factory Wiki is the Librarian's; send a Wiki Proposal with `celestia wiki propose`"
     if role is Role.DELIVERY_MANAGER:
         return None
@@ -89,6 +94,40 @@ def write_refusal(agent_id: str, role: Role, wiki: str) -> str | None:
 def proposal_path(slug: str) -> str:
     """`wiki-proposals/<slug>.md`: where one proposal waits for the Librarian (FR-22)."""
     return f"{PROPOSAL_FOLDER}/{slug}.md"
+
+
+def close_request_id(agent_id: str, proposal_id: str) -> str:
+    """`<agent>:wiki-close:<proposal id>`: the key of the one record that closes a proposal (FR-22).
+
+    The key is derived, so a retried write appends no second close: the store answers the first record.
+    """
+    return f"{agent_id}:wiki-close:{proposal_id}"
+
+
+def close_problem(records: Sequence[Record], proposal_id: str) -> str | None:
+    """Why this proposal cannot be closed now, or None when it is open.
+
+    A proposal closes once. A close under any key refuses a second one; the caller that retries its own
+    close is answered from the store's first record before this check runs.
+    """
+    if not any(record.kind == PROPOSED and record.id == proposal_id for record in records):
+        return (
+            f"proposal_id: {proposal_id} is not a Wiki Proposal; "
+            "list them with `celestia records tail --record wiki-proposals`"
+        )
+    closing = next(
+        (
+            record
+            for record in records
+            if record.kind == CLOSED and record.fields.get("proposal_id") == proposal_id
+        ),
+        None,
+    )
+    if closing is None:
+        return None
+    return (
+        f"proposal_id: {proposal_id} is closed already by `{closing.request_id}`; a Wiki Proposal closes once"
+    )
 
 
 def slug_problem(slug: str) -> str | None:

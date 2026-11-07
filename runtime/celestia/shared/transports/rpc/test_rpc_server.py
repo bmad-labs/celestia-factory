@@ -464,3 +464,20 @@ def test_should_refuse_second_server_and_keep_first_socket_when_lock_is_held():
         with pytest.raises(RunnerAlreadyRunningError):
             act()
         assert RunnerRpcApi(SOCKET).call("control.status", {})["status"] == "ok"
+
+
+def test_should_refuse_with_cf201_when_a_lab_agent_declines_a_wiki_proposal():
+    # Arrange
+    with serving(_agent):
+        target = RunnerRpcApi(SOCKET)
+        params = {
+            "request_id": "lab-1-dev:wiki-decline:x",
+            "proposal_id": "0199a6f0-0600-7000-8000-000000000600",
+            "reason": "the Dev Agent is not the Librarian",
+        }
+
+        # Act
+        result = target.call("agent.wiki.decline", params)
+
+    # Assert
+    assert result == {"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}

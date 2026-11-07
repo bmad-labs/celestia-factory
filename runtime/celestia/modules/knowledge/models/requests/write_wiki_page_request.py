@@ -11,7 +11,7 @@ from celestia.utils.factory_error import FactoryError
 
 @dataclass(frozen=True)
 class WriteWikiPageRequest:
-    """`agent.wiki.write`: one page of a Lab Wiki, and the one line its log gains (FR-22)."""
+    """`agent.wiki.write`: one page of the Factory Wiki or a Lab Wiki, and its one log line (FR-22)."""
 
     agent_id: str
     role: Role

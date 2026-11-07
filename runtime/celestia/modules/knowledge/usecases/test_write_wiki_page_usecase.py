@@ -1,12 +1,19 @@
 import pytest
 
+from celestia.modules.knowledge.models.requests.decline_wiki_proposal_request import (
+    DeclineWikiProposalRequest,
+)
 from celestia.modules.knowledge.models.requests.write_wiki_page_request import WriteWikiPageRequest
+from celestia.modules.knowledge.usecases.decline_wiki_proposal_usecase import (
+    DeclineWikiProposalUseCase,
+)
 from celestia.modules.knowledge.usecases.fakes import NOW, FakeConfig, FakeGitHub, records, wiki
 from celestia.modules.knowledge.usecases.lesson_evidence import LessonEvidence
 from celestia.modules.knowledge.usecases.write_wiki_page_usecase import WriteWikiPageUseCase
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.decision import DECISIONS_LOG
+from celestia.shared.domain.rules.wiki import CLOSED, PROPOSAL_INDEX, PROPOSED
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import CheckRun, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
@@ -18,6 +25,7 @@ DEV = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 VALIDATOR = Caller("lab-1-validator", Role.VALIDATOR, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 OTHER_DEV = Caller("lab-2-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+OD = Caller("operations-director", Role.OPERATIONS_DIRECTOR, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 DECISION_ID = "0199a6f0-0300-7000-8000-000000000300"
 PAGE = {
     "request_id": "lab-1-dev:wiki:seed-user",
@@ -26,12 +34,20 @@ PAGE = {
     "text": "# Seed user\n\nOne seed user serves every test.\n",
     "log_line": "testing/seed-user: why tests share one seed user",
 }
+FACTORY = {
+    "request_id": "operations-director:wiki:testing-test-users",
+    "wiki": "factory",
+    "page": "testing/test-users.md",
+    "text": "# Test users\n\nShare one seed user.\n",
+    "log_line": "testing/test-users: new page from proposal seed-user",
+}
 
 
 def _target(tmp_path, github=None, login="phanes"):
     store = records(tmp_path, NOW)
     return (
         WriteWikiPageUseCase(
+            store,
             wiki(tmp_path, NOW),
             LessonEvidence(store, github or FakeGitHub(), FakeConfig(login), REPO),
             lambda: NOW,
@@ -42,6 +58,20 @@ def _target(tmp_path, github=None, login="phanes"):
 
 def _request(caller=DEV, **changes):
     return WriteWikiPageRequest.from_params(PAGE | changes, caller)
+
+
+def _proposal(store, agent_id="lab-1-dev"):
+    """One `wiki.proposed` waiting for the Librarian."""
+    return store.append(
+        PROPOSAL_INDEX,
+        Record.create(
+            agent_id,
+            PROPOSED,
+            f"{agent_id}:wiki-propose:seed-user",
+            {"proposal_path": "wiki-proposals/seed-user.md", "topic": "one seed user"},
+            NOW,
+        ),
+    )
 
 
 def _decision(store):
@@ -345,3 +375,200 @@ def test_should_refuse_the_write_when_the_method_runs_outside_a_session():
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.SESSION_NOT_FACTORY
+
+
+def test_should_write_the_factory_page_and_close_the_proposal_when_the_librarian_folds_one(tmp_path):
+    # Arrange
+    target, store = _target(tmp_path)
+    proposal = _proposal(store)
+    request = _request(OD, **FACTORY | {"closes": [proposal.id]})
+
+    # Act
+    result = target.execute(request)
+
+    # Assert
+    folder = tmp_path / "wiki"
+    assert (folder / "testing/test-users.md").read_text() == FACTORY["text"]
+    assert (folder / "log.md").read_text() == (
+        "- 2026-11-02T09:00:00Z testing/test-users: new page from proposal seed-user\n"
+    )
+    assert (folder / "index.md").read_text() == (
+        "# Index\n\n- [testing/test-users.md](testing/test-users.md)\n"
+    )
+    [closed] = [record for record in store.records(PROPOSAL_INDEX) if record.kind == CLOSED]
+    assert closed.request_id == f"operations-director:wiki-close:{proposal.id}"
+    assert closed.fields == {
+        "proposal_id": proposal.id,
+        "result": "merged",
+        "page": "testing/test-users.md",
+    }
+    assert result.to_data() == {"path": "wiki/testing/test-users.md"}
+
+
+def test_should_write_one_close_record_when_the_same_write_is_retried(tmp_path):
+    # Arrange
+    target, store = _target(tmp_path)
+    proposal = _proposal(store)
+    request = _request(OD, **FACTORY | {"closes": [proposal.id]})
+
+    # Act
+    target.execute(request)
+    target.execute(request)
+
+    # Assert
+    closes = [record for record in store.records(PROPOSAL_INDEX) if record.kind == CLOSED]
+    assert len(closes) == 1
+
+
+def test_should_refuse_a_fold_when_the_proposal_was_declined(tmp_path):
+    # Arrange
+    target, store = _target(tmp_path)
+    proposal = _proposal(store)
+    DeclineWikiProposalUseCase(store, lambda: NOW).execute(
+        DeclineWikiProposalRequest.from_params(
+            {
+                "request_id": "operations-director:wiki-decline:seed-user",
+                "proposal_id": proposal.id,
+                "reason": "The lesson links no evidence",
+            },
+            OD,
+        )
+    )
+    request = _request(
+        OD,
+        **FACTORY
+        | {
+            "request_id": "operations-director:wiki:testing-test-users:2",
+            "page": "testing/other.md",
+            "text": "# Other\n\nAnother page.\n",
+            "log_line": "testing/other: second fold",
+            "closes": [proposal.id],
+        },
+    )
+
+    # Act
+    act = lambda: target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "closed as declined" in raised.value.message
+    assert not (tmp_path / "wiki/testing/other.md").exists()
+    assert not (tmp_path / "wiki/index.md").exists()
+
+
+def test_should_write_no_page_and_no_log_line_when_a_fold_is_refused(tmp_path):
+    # Arrange
+    target, _ = _target(tmp_path)
+    request = _request(OD, **FACTORY | {"closes": ["0199a6f0-0600-7000-8000-0000000006ff"]})
+
+    # Act
+    act = lambda: target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "is not a Wiki Proposal" in raised.value.message
+    assert not (tmp_path / "wiki").exists()
+
+
+def test_should_write_one_log_line_when_the_same_write_is_retried(tmp_path):
+    # Arrange
+    target, store = _target(tmp_path)
+    proposal = _proposal(store)
+    request = _request(OD, **FACTORY | {"closes": [proposal.id]})
+
+    # Act
+    target.execute(request)
+    target.execute(request)
+
+    # Assert
+    assert (tmp_path / "wiki/log.md").read_text().splitlines() == [
+        "- 2026-11-02T09:00:00Z testing/test-users: new page from proposal seed-user"
+    ]
+    assert not (tmp_path / "wiki/archive").exists()
+
+
+@pytest.mark.parametrize("role", [role for role in Role if role is not Role.OPERATIONS_DIRECTOR], ids=str)
+def test_should_refuse_every_role_but_the_operations_director_when_a_factory_wiki_write_is_asked(
+    tmp_path, role
+):
+    # Arrange
+    target, _ = _target(tmp_path)
+    caller = Caller("lab-1-dev", role, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+    request = _request(caller, **FACTORY | {"closes": []})
+
+    # Act
+    act = lambda: target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.ROLE_NOT_ALLOWED
+    assert "Librarian" in raised.value.message
+    assert not (tmp_path / "wiki").exists()
+
+
+def test_should_serve_agent_wiki_write_as_the_librarian_when_the_od_session_calls_it(tmp_path):
+    # Arrange
+    target, _ = _target(tmp_path)
+    request = _request(OD, **FACTORY | {"closes": []})
+
+    # Act
+    result = target.execute(request)
+
+    # Assert
+    assert result.to_data() == {"path": "wiki/testing/test-users.md"}
+    assert (tmp_path / "wiki/testing/test-users.md").read_text() == FACTORY["text"]
+
+
+def test_should_close_each_proposal_when_one_write_folds_two(tmp_path):
+    # Arrange
+    target, store = _target(tmp_path)
+    first = _proposal(store, "lab-1-dev")
+    second = _proposal(store, "lab-2-dev")
+    request = _request(
+        OD,
+        **FACTORY
+        | {"request_id": "operations-director:wiki:testing-test-users:two", "closes": [first.id, second.id]},
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    closes = [record for record in store.records(PROPOSAL_INDEX) if record.kind == CLOSED]
+    assert [record.fields["proposal_id"] for record in closes] == [first.id, second.id]
+
+
+def test_should_refuse_a_fold_when_the_proposal_was_folded_into_another_page(tmp_path):
+    # Arrange
+    target, store = _target(tmp_path)
+    proposal = _proposal(store)
+    target.execute(_request(OD, **FACTORY | {"closes": [proposal.id]}))
+    second = _request(
+        OD,
+        **FACTORY
+        | {
+            "request_id": "operations-director:wiki:testing-other",
+            "page": "testing/other.md",
+            "text": "# Other\n\nAnother page.\n",
+            "log_line": "testing/other: second fold",
+            "closes": [proposal.id],
+        },
+    )
+
+    # Act
+    act = lambda: target.execute(second)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "closed as merged into testing/test-users.md" in raised.value.message
+    assert not (tmp_path / "wiki/testing/other.md").exists()
+    assert (tmp_path / "wiki/log.md").read_text().splitlines() == [
+        "- 2026-11-02T09:00:00Z testing/test-users: new page from proposal seed-user"
+    ]

@@ -1,0 +1,2 @@
+{"id":"01a1b580-3ca1-74c0-93ba-7113859af547","time":"2026-11-07T10:14:02.657Z","agent":"lab-1-dev","kind":"wiki.proposed","request_id":"lab-1-dev:wiki-propose:test-users","proposal_path":"wiki-proposals/test-users.md","topic":"test users"}
+{"id":"01a1b580-44b2-7533-b214-3c300be77286","time":"2026-11-07T10:14:04.722Z","agent":"operations-director","kind":"wiki.proposal-closed","request_id":"operations-director:wiki-close:01a1b580-3ca1-74c0-93ba-7113859af547","proposal_id":"01a1b580-3ca1-74c0-93ba-7113859af547","result":"merged","page":"testing/test-users.md"}

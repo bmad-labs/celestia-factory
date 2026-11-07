@@ -292,6 +292,41 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
     },
     {
+        "command": "celestia wiki decline",
+        "method": "agent.wiki.decline",
+        "description": "Decline one open Wiki Proposal with a reason, so the proposer learns why the lesson does not enter the Factory Wiki. The Librarian only.",
+        "roles": (
+            "operations-director",
+        ),
+        "schema": (
+            {'type': 'object',
+             'properties': {'request_id': {'type': 'string',
+                                           'minLength': 8,
+                                           'maxLength': 128,
+                                           'pattern': '^[A-Za-z0-9:._/-]+$',
+                                           'description': 'Idempotency key you choose, unique per '
+                                                          'call. Retry with the same key after a '
+                                                          'cut call'},
+                            'proposal_id': {'type': 'string',
+                                            'pattern': '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+                                            'description': 'The `wiki.proposed` record id of the '
+                                                           'proposal'},
+                            'reason': {'type': 'string',
+                                       'minLength': 1,
+                                       'maxLength': 200,
+                                       'description': 'Why the lesson does not enter the Factory '
+                                                      'Wiki, in plain words'}},
+             'required': ['request_id', 'proposal_id', 'reason'],
+             'additionalProperties': False}
+        ),
+        "errors": (
+            ("CF207", "The caller is not inside a session the runner started"),
+            ("CF101", "Input does not match the schema, or the proposal is unknown or already closed"),
+            ("CF104", "Request id reused with other input"),
+            ("CF201", "Your Role cannot use this command"),
+        ),
+    },
+    {
         "command": "celestia channel create",
         "method": "agent.channel.create",
         "description": "Open a group Channel with its members; you become its owner.",
@@ -1368,6 +1403,7 @@ CONTRACT_METHODS: frozenset[str] = frozenset({
     "agent.final-save",
     "agent.wiki.propose",
     "agent.wiki.write",
+    "agent.wiki.decline",
     "agent.channel.create",
     "agent.channel.add-member",
     "agent.channel.post",

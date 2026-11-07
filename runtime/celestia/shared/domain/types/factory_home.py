@@ -51,6 +51,11 @@ class FactoryHome:
         return self.registry / "epic-restart.json"
 
     @property
+    def wiki_lint_file(self) -> Path:
+        """`registry/wiki-lint.json`: the local day the Wikis were last linted (FR-22)."""
+        return self.registry / "wiki-lint.json"
+
+    @property
     def meter_state_file(self) -> Path:
         """`registry/meter.json`: the runner's per-session cost baselines (AD-13)."""
         return self.registry / "meter.json"

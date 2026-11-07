@@ -1,0 +1,2 @@
+{"request_id": "lab-1-dev:wiki:lab-seed", "wiki": "lab-1", "page": "testing/seed-user.md",
+ "text": "# Seed user\n\nOne seed user serves every test.", "log_line": "testing/seed-user: first page"}

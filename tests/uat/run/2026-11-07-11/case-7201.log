@@ -1,0 +1,118 @@
+===== block 1 (case line 32) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=939
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=bf8a609b8b16cac18fcdbc6440dd604d9cd52a70
+proposal 01a1b580-3ca1-74c0-93ba-7113859af547
+path wiki-proposals/test-users.md
+open 1
+page # Test users
+listed True
+log_lines 1
+closes 1
+result merged testing/test-users.md
+key True
+--- verify case line 120: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 120 PASS expected=1
+--- verify case line 120: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 120 PASS expected=1
+--- verify case line 121: And** each Role is registered from its own shell
+  out: 1
+  rc: 0
+VERIFY 121 PASS expected=1
+--- verify case line 121: And** each Role is registered from its own shell
+  out: 1
+  rc: 0
+VERIFY 121 PASS expected=1
+--- verify case line 122: And** both stand-ins are live pids
+  out: 0
+  rc: 0
+VERIFY 122 PASS expected=0
+--- verify case line 123: And** the Dev Agent's proposal landed ok with its record i
+  out: 1
+  rc: 0
+VERIFY 123 PASS expected=1
+--- verify case line 123: And** the Dev Agent's proposal landed ok with its record i
+  out: 1
+  rc: 0
+VERIFY 123 PASS expected=1
+--- verify case line 124: And** the proposal log holds one open proposal before the fo
+  out: 1
+  rc: 0
+VERIFY 124 PASS expected=1
+--- verify case line 125: And** the fold answered ok with the page path
+  out: 1
+  rc: 0
+VERIFY 125 PASS expected=1
+--- verify case line 125: And** the fold answered ok with the page path
+  out: 1
+  rc: 0
+VERIFY 125 PASS expected=1
+--- verify case line 126: And** the page holds the learned text, index.md lists it, 
+  out: 1
+  rc: 0
+VERIFY 126 PASS expected=1
+--- verify case line 126: And** the page holds the learned text, index.md lists it, 
+  out: 1
+  rc: 0
+VERIFY 126 PASS expected=1
+--- verify case line 126: And** the page holds the learned text, index.md lists it, 
+  out: 1
+  rc: 0
+VERIFY 126 PASS expected=1
+--- verify case line 127: And** one wiki.proposal-closed names the proposal with me
+  out: 1
+  rc: 0
+VERIFY 127 PASS expected=1
+--- verify case line 127: And** one wiki.proposal-closed names the proposal with me
+  out: 1
+  rc: 0
+VERIFY 127 PASS expected=1
+--- verify case line 127: And** one wiki.proposal-closed names the proposal with me
+  out: 1
+  rc: 0
+VERIFY 127 PASS expected=1
+snap 7201-after-1
+===== block 2 (case line 131) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "wiki/testing/test-users.md"}}
+closes 1
+log_lines 1
+archive False
+--- verify case line 149: Then** the retry still answered ok
+  out: 1
+  rc: 0
+VERIFY 149 PASS expected=1
+--- verify case line 150: And** the proposal still has exactly one close record
+  out: 1
+  rc: 0
+VERIFY 150 PASS expected=1
+--- verify case line 151: And** the retry added no log line and no archive copy
+  out: 1
+  rc: 0
+VERIFY 151 PASS expected=1
+--- verify case line 151: And** the retry added no log line and no archive copy
+  out: 1
+  rc: 0
+VERIFY 151 PASS expected=1
+snap 7201-after-2
+===== block 3 (case line 155) =====
+tmux_stopped=0
+home_removed=0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-11/case-7201.sh: line 277:  1293 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7201-dev-go" ]; do
+    sleep 1;
+done; celestia wiki propose < "$RUN_DIR/evidence/tc-7201-proposal-request.json" > "$RUN_DIR/evidence/tc-7201-proposal.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-11/case-7201.sh: line 277:  1294 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7201-od-go" ]; do
+    sleep 1;
+done; celestia records tail --record wiki-proposals --n 200 > "$RUN_DIR/evidence/tc-7201-proposals-tail.json" 2>&1; PROPOSAL=$(awk '$1 == "proposal" {print $2}' "$RUN_DIR/evidence/tc-7201-proposal-id.txt"); celestia wiki write < "$RUN_DIR/evidence/tc-7201-write-request.json" > "$RUN_DIR/evidence/tc-7201-write.json" 2>&1; while [ ! -e "$RUN_DIR/evidence/tc-7201-retry-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7201-write-request.json" > "$RUN_DIR/evidence/tc-7201-write-2.json" 2>&1; sleep 3600 )
+CASE_EXIT=0

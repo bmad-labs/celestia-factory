@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from celestia.shared.domain.repositories.write_journal import WriteJournal
+from celestia.shared.domain.rules.wiki import FACTORY_FOLDER, LAB_WIKI, LABS_ROOT
 from celestia.shared.files.repositories.factory_files import (
     ARCHIVE_STAMP_FORMAT,
     fsync_directory,
@@ -45,6 +46,28 @@ class WikiFileRepository:
             for path in sorted(root.rglob(f"*{MARKDOWN_SUFFIX}"))
             if _is_page(root, path)
         )
+
+    def page_text(self, folder: str, name: str) -> str | None:
+        """The text of one page of the folder; None when the folder or the page is not there."""
+        if not (self._factory_root / folder).is_dir():
+            return None
+        relative = relative_path(f"{folder}/{name}", MARKDOWN_SUFFIX)
+        try:
+            return (self._factory_root / relative).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+
+    def folders(self) -> tuple[str, ...]:
+        """Every Wiki folder that exists, sorted: `wiki`, then each `labs/<lab-id>/wiki`."""
+        folders = [FACTORY_FOLDER] if (self._factory_root / FACTORY_FOLDER).is_dir() else []
+        labs = self._factory_root / LABS_ROOT
+        if labs.is_dir():
+            folders += [
+                f"{LABS_ROOT}/{lab.name}/{FACTORY_FOLDER}"
+                for lab in sorted(labs.iterdir())
+                if LAB_WIKI.fullmatch(lab.name) and (lab / FACTORY_FOLDER).is_dir()
+            ]
+        return tuple(folders)
 
     def replace_page(self, folder: str, page: str, text: str) -> str:
         relative = relative_path(f"{folder}/{page}", MARKDOWN_SUFFIX)

@@ -1,0 +1,3 @@
+wiki/testing/refused.md=1
+wiki/log.md=1
+wiki/index.md=1

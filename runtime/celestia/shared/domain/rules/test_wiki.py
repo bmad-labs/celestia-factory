@@ -2,9 +2,14 @@ from datetime import UTC, datetime
 
 import pytest
 
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.wiki import (
+    CLOSED,
     EVIDENCE_MAX_LENGTH,
+    PROPOSED,
+    close_problem,
+    close_request_id,
     evidence_problem,
     index_text,
     is_lab_wiki,
@@ -18,6 +23,29 @@ from celestia.shared.domain.rules.wiki import (
 )
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+PROPOSAL_ID = "0199a6f0-0600-7000-8000-000000000600"
+
+
+def _proposed(record_id=PROPOSAL_ID, agent_id="lab-1-dev"):
+    return Record(
+        record_id,
+        "2026-11-02T09:00:00Z",
+        agent_id,
+        PROPOSED,
+        f"{agent_id}:wiki-propose:seed-user",
+        {"proposal_path": "wiki-proposals/seed-user.md", "topic": "one seed user"},
+    )
+
+
+def _closed(proposal_id=PROPOSAL_ID, agent_id="operations-director", request_id=None):
+    return Record(
+        "0199a6f0-002d-7000-8000-00000000002d",
+        "2026-11-02T09:30:00Z",
+        agent_id,
+        CLOSED,
+        request_id or close_request_id(agent_id, proposal_id),
+        {"proposal_id": proposal_id, "result": "declined", "reason": "no evidence"},
+    )
 
 
 @pytest.mark.parametrize(
@@ -88,7 +116,8 @@ def test_should_refuse_any_path_that_is_not_a_page_name_when_the_page_is_checked
         ("lab-2-dev", Role.DEV, "lab-1", False),
         ("lab-1-dev", Role.DEV, "lab-11", False),
         ("po", Role.PO, "lab-1", False),
-        ("operations-director", Role.OPERATIONS_DIRECTOR, "factory", False),
+        ("operations-director", Role.OPERATIONS_DIRECTOR, "factory", True),
+        ("operations-director", Role.OPERATIONS_DIRECTOR, "lab-1", False),
         ("delivery-manager", Role.DELIVERY_MANAGER, "factory", False),
     ],
 )
@@ -233,3 +262,48 @@ def test_should_refuse_a_pasted_body_as_a_ref_when_the_evidence_is_checked(evide
         assert problem is None
     else:
         assert expected in problem
+
+
+def test_should_key_the_close_with_the_agent_and_the_proposal_when_the_key_is_built():
+    # Arrange
+    target = ("operations-director", PROPOSAL_ID)
+
+    # Act
+    key = close_request_id(*target)
+
+    # Assert
+    assert key == f"operations-director:wiki-close:{PROPOSAL_ID}"
+
+
+def test_should_answer_none_when_the_named_proposal_is_open():
+    # Arrange
+    target = ([_proposed()], PROPOSAL_ID)
+
+    # Act
+    problem = close_problem(*target)
+
+    # Assert
+    assert problem is None
+
+
+def test_should_refuse_an_unknown_proposal_when_the_named_one_is_closed():
+    # Arrange
+    target = ([_proposed()], "0199a6f0-0600-7000-8000-0000000006ff")
+
+    # Act
+    problem = close_problem(*target)
+
+    # Assert
+    assert "is not a Wiki Proposal" in problem
+
+
+def test_should_name_the_key_that_closed_it_when_the_proposal_is_closed_again():
+    # Arrange
+    target = ([_proposed(), _closed()], PROPOSAL_ID)
+
+    # Act
+    problem = close_problem(*target)
+
+    # Assert
+    assert "is closed already" in problem
+    assert f"operations-director:wiki-close:{PROPOSAL_ID}" in problem
