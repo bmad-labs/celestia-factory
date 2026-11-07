@@ -1,0 +1,9 @@
+summaries 1
+key runner:cost-summary:7-1 7-1
+roles dev=3.5,review-lead=1.0,validator=1.5
+overhead 0.0
+total 6.0
+rounds 0 0
+profiles claude-sonnet-5-5 / high / 500K | claude-opus-5-5 / high / 1M
+size True 3
+kind feature

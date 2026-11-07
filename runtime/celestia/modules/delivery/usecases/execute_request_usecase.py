@@ -22,6 +22,10 @@ from celestia.modules.delivery.usecases.blueprint_drift_report import (
 )
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
+from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
+from celestia.modules.metering.commands.summarize_story_cost_command import (
+    SummarizeStoryCostCommand,
+)
 from celestia.modules.sessions.commands.epic_restart_command import EpicRestartCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
@@ -151,6 +155,7 @@ HOLDOUTS = "holdouts"
 GRADES = "grades"
 GRADE_PR = "grade.pr"
 STATE_CHANGED = "run.state-changed"
+COST = "cost"
 GRADE_SHORT_SHA = 12
 MOVE_CODES = {"CF302": ErrorCode.STATE_MOVE_INVALID, "CF303": ErrorCode.NOT_OWNER}
 MERGE_STATE = "runner:merge-state:{pr}:{sha}"
@@ -164,6 +169,8 @@ DEV_AGENT = "dev"
 # AD-6, `git.md:31`: the `done` commit's message and the trailer that names who wrote it.
 DONE_MESSAGE = "{story_id}: done"
 DONE_TRAILER = (("Factory-Agent", "runner"),)
+# Both cost edges log these: a reading or a summary that fails never fails the move or the merge.
+COST_EDGE_FAILURES = (FactoryError, OSError, LookupError)
 
 logger = logging.getLogger(__name__)
 
@@ -404,6 +411,9 @@ class ExecuteRequestUseCase:
         existing = self._existing_grade(story_id, pr, sha)
         if existing is not None:
             self._converge(story_id, pr, sha, now)
+            self._ensure_reading(
+                story_id, RunState.GRADING, f"runner:grade-state:{pr}:{sha[:GRADE_SHORT_SHA]}"
+            )
             return self._done(
                 request,
                 submitted,
@@ -480,6 +490,7 @@ class ExecuteRequestUseCase:
                 now,
             ),
         )
+        self._cost(story_id, RunState.GRADING, f"runner:grade-state:{pr}:{sha[:GRADE_SHORT_SHA]}")
         return self._done(
             request,
             submitted,
@@ -1051,6 +1062,7 @@ class ExecuteRequestUseCase:
         if self._merged(merging, story_id, pr, sha, now):
             self._board_merged(story_id)
             self._retro(story_id, "merged")
+        self._summarize(story_id)
         self._remove_story_worktree(story_id, merging)
         return self._done(
             request,
@@ -1084,6 +1096,7 @@ class ExecuteRequestUseCase:
         if merging is not None and self._merged(merging, story_id, pr, sha, now):
             self._board_merged(story_id)
         self._retro(story_id, "merged")
+        self._summarize(story_id)
         self._remove_story_worktree(story_id, run)
         return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
 
@@ -1161,6 +1174,9 @@ class ExecuteRequestUseCase:
     def _merging(self, run: Run, story_id: str, pr: int, sha: str, now: datetime) -> Run:
         """`grading → merging`, or the `merging` a crash left; any other state is `CF302`."""
         if run.state is RunState.MERGING:
+            self._ensure_reading(
+                story_id, RunState.MERGING, MERGE_STATE.format(pr=pr, sha=sha[:GRADE_SHORT_SHA])
+            )
             return run
         try:
             moved = run.move(RunState.MERGING, RUNNER)
@@ -1176,6 +1192,7 @@ class ExecuteRequestUseCase:
                 now,
             ),
         )
+        self._cost(story_id, RunState.MERGING, MERGE_STATE.format(pr=pr, sha=sha[:GRADE_SHORT_SHA]))
         return moved
 
     def _merged(self, run: Run, story_id: str, pr: int, sha: str, now: datetime) -> bool:
@@ -1184,6 +1201,9 @@ class ExecuteRequestUseCase:
         True when this call appended the record, which is the key the board write and a replay share.
         """
         if run.state is RunState.MERGED:
+            self._ensure_reading(
+                story_id, RunState.MERGED, MERGED_STATE.format(pr=pr, sha=sha[:GRADE_SHORT_SHA])
+            )
             return False
         try:
             moved = run.move(RunState.MERGED, RUNNER)
@@ -1199,6 +1219,7 @@ class ExecuteRequestUseCase:
                 now,
             ),
         )
+        self._cost(story_id, RunState.MERGED, MERGED_STATE.format(pr=pr, sha=sha[:GRADE_SHORT_SHA]))
         return True
 
     def _epic_restart(self, work_unit: str | None) -> None:
@@ -1228,6 +1249,38 @@ class ExecuteRequestUseCase:
             self._bus.execute(AnnounceRetroCommand(story_id, ending))
         except RETRO_EDGE_FAILURES as error:
             logger.warning("%s: the retrospective notice after the merge was refused: %s", story_id, error)
+
+    def _cost(self, story_id: str, state: RunState, request_id: str) -> None:
+        """AD-13: take the Story's cost reading after a runner-written move, keyed by that move.
+
+        The move is already a fact, so a failed write is logged and never raised; a replay of the move
+        finds the reading it wrote and writes no second one.
+        """
+        try:
+            self._bus.execute(RecordRunCostCommand(story_id, str(state), request_id))
+        except COST_EDGE_FAILURES as error:
+            logger.warning("%s: the cost reading after the %s move was not taken: %s", story_id, state, error)
+
+    def _ensure_reading(self, story_id: str, state: RunState, request_id: str) -> None:
+        """Take a reading a crash lost: a replay finds no record for that move, so it writes one.
+
+        The record store answers whether the move already wrote its reading; a store that cannot answer
+        is a write the metering module retries or refuses, and its own health problem names it.
+        """
+        path = record_source(COST, story_id=story_id) or ""
+        try:
+            if self._records.find_by_request_id(path, f"runner:cost:{request_id}") is not None:
+                return
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the cost log did not answer for %s: %s", story_id, request_id, error)
+        self._cost(story_id, state, request_id)
+
+    def _summarize(self, story_id: str) -> None:
+        """AD-13, FR-23: write the merged Story's cost summary; a failure never fails the merge."""
+        try:
+            self._bus.execute(SummarizeStoryCostCommand(story_id))
+        except COST_EDGE_FAILURES as error:
+            logger.warning("%s: the cost summary after the merge was not written: %s", story_id, error)
 
     def _board_merged(self, story_id: str) -> None:
         """AC 1's board move: the Story's column becomes `Merged` once, and never fails the merge."""
@@ -1413,6 +1466,7 @@ class ExecuteRequestUseCase:
                 now,
             ),
         )
+        self._cost(story_id, RunState.CLAIMED, MERGE_CLAIM.format(pr=pr, sha=sha[:GRADE_SHORT_SHA]))
 
     def _remove_story_worktree(self, story_id: str, run: Run) -> None:
         """AD-8: drop the Story worktree when no work is in it and no live session holds it.

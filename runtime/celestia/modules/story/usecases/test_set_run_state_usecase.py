@@ -9,6 +9,11 @@ from celestia.modules.control.usecases.fakes import FakeBus
 from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
+from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
+from celestia.modules.metering.models.requests.record_run_cost_request import RecordRunCostRequest
+from celestia.modules.metering.usecases.fakes import FakeMeters
+from celestia.modules.metering.usecases.record_run_cost_usecase import RecordRunCostUseCase
+from celestia.modules.observing.usecases.fakes import FakeHealth
 from celestia.modules.publishing.usecases.fakes import FakeGit
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.sessions.usecases.fakes import FakeEpicRestarts
@@ -17,6 +22,7 @@ from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUse
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.entities.epic_restart_ask import EpicRestartAsk
+from celestia.shared.domain.entities.meter import MeterReading
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.enums.role import Role
@@ -188,6 +194,11 @@ def _request(**changes) -> SetRunStateRequest:
     return SetRunStateRequest.from_params(params, DM)
 
 
+def _cost(state, request_id) -> RecordRunCostCommand:
+    """The reading each move asks for, keyed by the move's own request id."""
+    return RecordRunCostCommand(STORY, state, request_id)
+
+
 def _dev(to, request_id) -> SetRunStateRequest:
     """A Dev Agent's own move of the Story it builds."""
     return SetRunStateRequest.from_params({"request_id": request_id, "story_id": STORY, "to": to}, DEV)
@@ -345,7 +356,10 @@ def test_should_send_the_dispatch_when_the_claim_is_written(tmp_path):
     world.target.execute(_request())
 
     # Assert
-    assert world.bus.commands == [DispatchStoryCommand(STORY, LAB)]
+    assert world.bus.commands == [
+        _cost("claimed", "delivery-manager:run:4-2:claimed:1"),
+        DispatchStoryCommand(STORY, LAB),
+    ]
 
 
 def test_should_complete_the_dispatch_before_the_claim_answers(tmp_path):
@@ -365,7 +379,10 @@ def test_should_complete_the_dispatch_before_the_claim_answers(tmp_path):
 
     # Assert
     assert presented.to_data()["to"] == "claimed"
-    assert finished == [DispatchStoryCommand(STORY, LAB)]
+    assert finished == [
+        _cost("claimed", "delivery-manager:run:4-2:claimed:1"),
+        DispatchStoryCommand(STORY, LAB),
+    ]
 
 
 def test_should_keep_the_claim_and_not_raise_when_the_dispatch_is_refused(tmp_path, caplog):
@@ -393,7 +410,11 @@ def test_should_send_no_dispatch_when_a_later_move_follows_the_claim(tmp_path):
     world.target.execute(building)
 
     # Assert
-    assert [type(command) for command in world.bus.commands] == [DispatchStoryCommand]
+    assert [type(command) for command in world.bus.commands] == [
+        RecordRunCostCommand,
+        DispatchStoryCommand,
+        RecordRunCostCommand,
+    ]
 
 
 def test_should_send_the_park_when_the_parked_move_is_written(tmp_path):
@@ -410,7 +431,11 @@ def test_should_send_the_park_when_the_parked_move_is_written(tmp_path):
     # Assert
     [record] = _state_records(world)[-1:]
     assert (presented.to_data()["to"], record.fields["lab_loop"]) == ("parked", 0)
-    assert world.bus.commands == [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")]
+    assert world.bus.commands == [
+        _cost("parked", "delivery-manager:run:4-2:parked"),
+        ParkStoryCommand(STORY, LAB),
+        AnnounceRetroCommand(STORY, "parked"),
+    ]
 
 
 def test_should_park_a_silver_grade_and_spend_no_review_cycle_when_the_dm_waits_for_the_user(tmp_path):
@@ -432,7 +457,11 @@ def test_should_park_a_silver_grade_and_spend_no_review_cycle_when_the_dm_waits_
     [record] = _state_records(world)[-1:]
     assert presented.to_data()["to"] == "parked"
     assert (record.fields["review_cycle"], record.fields["lab_loop"]) == (2, 0)
-    assert world.bus.commands == [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")]
+    assert world.bus.commands == [
+        _cost("parked", "delivery-manager:run:4-2:parked:silver"),
+        ParkStoryCommand(STORY, LAB),
+        AnnounceRetroCommand(STORY, "parked"),
+    ]
 
 
 @pytest.mark.parametrize("state", ["claimed", "reviewing"])
@@ -453,7 +482,11 @@ def test_should_send_the_park_when_an_earlier_state_moves_to_parked(tmp_path, st
     assert presented.to_data()["to"] == "parked"
     assert (record.fields["lab_loop"], world.bus.commands) == (
         0,
-        [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")],
+        [
+            _cost("parked", f"delivery-manager:run:4-2:parked:{state}"),
+            ParkStoryCommand(STORY, LAB),
+            AnnounceRetroCommand(STORY, "parked"),
+        ],
     )
 
 
@@ -473,7 +506,11 @@ def test_should_park_a_third_story_when_the_lab_already_holds_two(tmp_path):
     # Assert
     assert (presented.to_data()["to"], world.bus.commands) == (
         "parked",
-        [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")],
+        [
+            _cost("parked", "delivery-manager:run:4-2:parked:third"),
+            ParkStoryCommand(STORY, LAB),
+            AnnounceRetroCommand(STORY, "parked"),
+        ],
     )
 
 
@@ -490,7 +527,10 @@ def test_should_send_no_park_when_the_run_names_no_lab(tmp_path):
     # Assert
     assert (presented.to_data()["to"], world.bus.commands) == (
         "parked",
-        [AnnounceRetroCommand(STORY, "parked")],
+        [
+            _cost("parked", "delivery-manager:run:4-2:parked"),
+            AnnounceRetroCommand(STORY, "parked"),
+        ],
     )
 
 
@@ -508,7 +548,11 @@ def test_should_send_the_park_with_the_runs_lab_when_the_request_names_no_lab(tm
     # Assert
     assert (presented.to_data()["to"], world.bus.commands) == (
         "parked",
-        [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")],
+        [
+            _cost("parked", "delivery-manager:run:4-2:parked:no-lab"),
+            ParkStoryCommand(STORY, LAB),
+            AnnounceRetroCommand(STORY, "parked"),
+        ],
     )
 
 
@@ -522,7 +566,11 @@ def test_should_send_the_retro_command_after_the_park_when_the_story_is_parked(t
     world.target.execute(_request(request_id="delivery-manager:run:4-2:parked:retro", to="parked"))
 
     # Assert
-    assert world.bus.commands == [ParkStoryCommand(STORY, LAB), AnnounceRetroCommand(STORY, "parked")]
+    assert world.bus.commands == [
+        _cost("parked", "delivery-manager:run:4-2:parked:retro"),
+        ParkStoryCommand(STORY, LAB),
+        AnnounceRetroCommand(STORY, "parked"),
+    ]
 
 
 def test_should_keep_the_parked_record_and_not_raise_when_the_park_is_refused(tmp_path, caplog):
@@ -1992,3 +2040,57 @@ def test_should_warn_that_the_notice_was_not_written_when_the_inbox_refuses(tmp_
     warnings = [record.getMessage() for record in caplog.records if record.levelname == "WARNING"]
     assert (len(_state_records(world, OTHER)), len(warnings)) == (1, 1)
     assert ("was not written" in warnings[0], _key() in warnings[0]) == (True, True)
+
+
+class CostBus(FakeBus):
+    """The bus a claim uses when the metering module's reading handler is registered."""
+
+    def __init__(self, cost):
+        super().__init__()
+        self._cost = cost
+
+    def execute(self, command):
+        answer = super().execute(command)
+        if isinstance(command, RecordRunCostCommand):
+            self._cost.execute(RecordRunCostRequest(command.story_id, command.state, command.request_id))
+        return answer
+
+
+def _started(session_id, story_id=STORY):
+    fields = {
+        "agent_id": f"{LAB}-dev",
+        "session_id": session_id,
+        "resumed": False,
+        "display_name": "Ganyu",
+        "cwd": "/home/work/lab-1/story-4-2",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "autocompact_window": 500000,
+        "runtime_sha": STAGING,
+        "transcript": f"/home/claude/projects/x/{session_id}.jsonl",
+        "story_id": story_id,
+    }
+    return Record.create("runner", "session.started", f"runner:start:{session_id}", fields, NOW)
+
+
+def test_should_write_no_second_reading_when_the_state_move_replays(tmp_path):
+    # Arrange
+    records = JsonlRecordRepository(
+        tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
+    )
+    session_id = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+    records.append(f"labs/{LAB}/agents/{LAB}-dev/sessions.jsonl", _started(session_id))
+    cost = RecordRunCostUseCase(
+        FakeMeters([MeterReading(session_id=session_id, cost_usd=1.5, written_at=NOW)]),
+        records,
+        FakeHealth(),
+        lambda: NOW,
+    )
+    world = _world(tmp_path, records=records, bus=CostBus(cost))
+
+    # Act
+    world.target.execute(_request())
+    world.target.execute(_request())
+
+    # Assert
+    assert [record.kind for record in records.records(f"runs/{STORY}/cost.jsonl")] == ["cost.reading"]

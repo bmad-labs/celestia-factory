@@ -91,9 +91,18 @@ from celestia.modules.memory.usecases.list_memory_usecase import ListMemoryUseCa
 from celestia.modules.memory.usecases.retire_memory_usecase import RetireMemoryUseCase
 from celestia.modules.memory.usecases.write_handover_usecase import WriteHandoverUseCase
 from celestia.modules.metering import metering_module
+from celestia.modules.metering.commands import COMMAND_HANDLERS as METERING_COMMAND_HANDLERS
+from celestia.modules.metering.commands.handlers.record_run_cost_handler import RecordRunCostHandler
+from celestia.modules.metering.commands.handlers.summarize_story_cost_handler import (
+    SummarizeStoryCostHandler,
+)
 from celestia.modules.metering.metering_controller import MeteringController
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import HandleRateLimitUseCase
+from celestia.modules.metering.usecases.record_run_cost_usecase import RecordRunCostUseCase
 from celestia.modules.metering.usecases.sum_meters_usecase import SumMetersUseCase
+from celestia.modules.metering.usecases.summarize_story_cost_usecase import (
+    SummarizeStoryCostUseCase,
+)
 from celestia.modules.observing import observing_module
 from celestia.modules.observing.observing_controller import ObservingController
 from celestia.modules.observing.usecases.drain_spool_usecase import DrainSpoolUseCase
@@ -161,6 +170,7 @@ from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
 from celestia.shared.api.impl.claude_smoke_process_api import ClaudeSmokeProcessApi
 from celestia.shared.api.impl.claude_smoke_test_api import ClaudeSmokeTestApi
+from celestia.shared.api.impl.claude_transcript_api import ClaudeTranscriptApi
 from celestia.shared.api.impl.flock_session_lock_api import FlockSessionLockApi
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.github_app_token_api import GitHubAppTokenApi
@@ -383,6 +393,8 @@ def build_runner(
     wiki_files = WikiFileRepository(home.factory_root, journal)
     health = JsonHealthProblemRepository(home.health_file)
     registry = JsonRegistryRepository(home.sessions_file)
+    # One meter store for the tick, the compaction count and every Story's cost reading (AD-13).
+    meters = FileMeterRepository(home.meter)
     # The stop's steps live outside `.factory/`: they are runner state, not committed Factory records.
     stop = JsonStopRepository(home.stop_file)
     sessions = _SessionStores(
@@ -493,6 +505,7 @@ def build_runner(
         bus,
         grade_readiness,
         epic_restart,
+        meters,
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -526,7 +539,7 @@ def build_runner(
     compaction_states = JsonCompactionStateRepository(home.meter)
     compact_session = CompactSessionUseCase(
         sessions.registry,
-        FileMeterRepository(home.meter),
+        meters,
         compaction_states,
         records,
         snapshots,
@@ -592,7 +605,9 @@ def build_runner(
     )
     for timer, named in control_module.timer_entries(control).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
-    metering = _metering_controller(home, outside, config_repository, sessions, records, snapshots, bus)
+    metering = _metering_controller(
+        home, outside, config_repository, sessions, records, snapshots, bus, meters
+    )
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     observing = _observing_controller(home, records, config_repository, health, sessions.registry, bus)
@@ -765,6 +780,7 @@ def _command_handlers(
     bus: CommandBus,
     grade_readiness: GradeReadinessUseCase,
     epic_restart: EpicRestartUseCase,
+    meters: FileMeterRepository,
 ) -> list[
     SyncStagingHandler
     | DispatchStoryHandler
@@ -781,6 +797,8 @@ def _command_handlers(
     | OpenEscalationHandler
     | StopSessionHandler
     | EpicRestartHandler
+    | RecordRunCostHandler
+    | SummarizeStoryCostHandler
 ]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
@@ -846,6 +864,17 @@ def _command_handlers(
         ),
         StopSessionHandler: StopSessionHandler(StopSessionUseCase(stop, sessions.registry, records, bus)),
         EpicRestartHandler: EpicRestartHandler(epic_restart),
+        RecordRunCostHandler: RecordRunCostHandler(RecordRunCostUseCase(meters, records, health)),
+        SummarizeStoryCostHandler: SummarizeStoryCostHandler(
+            SummarizeStoryCostUseCase(
+                records,
+                snapshots,
+                outside.git,
+                home.gate,
+                merge_plan,
+                ClaudeTranscriptApi(),
+            )
+        ),
     }
     return [
         built[handler]
@@ -856,6 +885,7 @@ def _command_handlers(
             *SESSIONS_COMMAND_HANDLERS,
             *CONTROL_COMMAND_HANDLERS,
             *HELP_COMMAND_HANDLERS,
+            *METERING_COMMAND_HANDLERS,
         ]
     ]
 
@@ -954,9 +984,9 @@ def _metering_controller(
     records: RecordRepository,
     snapshots: JsonSnapshotRepository,
     bus: CommandBus,
+    meters: FileMeterRepository,
 ) -> MeteringController:
     """The `tick` meter pass and `hook.stop-failure` (AD-13)."""
-    meters = FileMeterRepository(home.meter)
     return MeteringController(
         SumMetersUseCase(
             meters,

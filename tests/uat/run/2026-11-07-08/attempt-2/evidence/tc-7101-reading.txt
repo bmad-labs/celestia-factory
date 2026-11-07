@@ -1,0 +1,5 @@
+records 1
+move 7-1 claimed runner:cost:delivery-manager:claim:7-1:1
+agents lab-1-dev,lab-1-validator,review-lead
+costs lab-1-dev=3.41,lab-1-validator=1.2,review-lead=0.5
+cache lab-1-dev=1200/900,lab-1-validator=0/0,review-lead=0/0

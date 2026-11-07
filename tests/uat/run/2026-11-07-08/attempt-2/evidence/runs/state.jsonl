@@ -1,0 +1,2 @@
+{"id":"01a1b3ff-2714-72a5-9cb4-8e44a122209c","time":"2026-11-07T03:13:25.780Z","agent":"delivery-manager","kind":"run.state-changed","request_id":"delivery-manager:claim:7-1:1","story_id":"7-1","from":null,"to":"claimed","lab_loop":0,"review_cycle":0,"lab_id":"lab-1","sha":"3ee0ee763f090bb72cb756efbded8ae312812984"}
+{"id":"01a1b3ff-57c5-74bf-9a96-522815207457","time":"2026-11-07T03:13:38.245Z","agent":"lab-1-dev","kind":"run.state-changed","request_id":"lab-1-dev:run:7-1:building:1","story_id":"7-1","from":"claimed","to":"building","lab_loop":0,"review_cycle":0}
