@@ -469,6 +469,8 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-7.2-04 | The `loop` lint writes one Factory notice to the Operations Director for a stale index and one Lab notice to the Delivery Manager for a broken link, keys each `runner:wiki-lint:<day>:<folder>:<12 hex>` (the hex is `sha256("\x1f".join((page, kind, target)))[:12]` and the key fits 128 characters), records the day so a second loop writes nothing, and caps the next run at ten distinct notices for twelve findings | Critical | BLOCKED 2026-11-07-11, 15/18: block 4's index edit was rejected as stray (no journal line); journal plus restart fixed, rerun pending | `TC-7.2-04-the-daily-run-lints-the-factory-and-lab-wikis.md` |
 | TC-7.3-01 | The first `loop` of a day with no `daily-review` item appends one item keyed `runner:daily-review:<day>` addressed to the Operations Director, its `ref` is the Factory Wiki folder `wiki` and its summary names the day and `reports/<date>.md`, the doorbell rings while it waits, and two more loops of the same day add no second item and ring no second bell | Critical | NOT RUN | `TC-7.3-01-the-first-loop-of-a-day-writes-one-daily-review-item.md` |
 | TC-7.3-02 | The Operations Director writes the day's report as the Factory Wiki page `reports/<date>.md` through `celestia wiki write`: the command answers ok with `wiki/reports/<date>.md`, the page holds SM-1 to SM-10, what went well, what went wrong, cost per merged PR and by Role, and the eight waste kinds, `index.md` lists it and `log.md` gains one line; a section whose heading names a Lesson and carries no evidence is refused `CF101` with no page written, and the write adds no Escalation, no `message` item, no Channel post and no GitHub write | Critical | NOT RUN; the analysis prose is BLOCKED — no harness runs a live Operations Director turn | `TC-7.3-02-the-day-s-report-page-lands-in-the-factory-wiki.md` |
+| TC-7.4-01 | The Operations Director's `celestia session-log --agent-id lab-1-dev --story-id 7-4` answers one slice file under the runner home's `slices/7-4/`: the file holds the six turns inside the Story's run-state windows — the `attachment` entry and the turn after the merge are gone — plus the subagent file a kept tool call started and the compaction summary, and it is flagged `compacted: true`; a Dev Agent asking the same question is refused `CF201` with no slice path | Critical | NOT RUN | `TC-7.4-01-a-story-session-log-becomes-slice-files.md` |
+| TC-7.4-02 | The Operations Director reads a slice through a Haiku helper subagent in chunks under 100K tokens, reads raw turns only where the digest points, picks the Story by one of the five daily criteria, and lands the finding in the report, a Lesson, a Wiki Proposal, an interview question or a Proposal PR | Critical | BLOCKED — no harness runs a live Operations Director turn; the skill tests cover the text it follows | `TC-7.4-02-the-operations-director-digests-a-slice.md` |
 
 ## 6. Test Data
 
@@ -885,3 +887,18 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   day back once more. The Operations Director's own turn — reading the proposals, sorting them into
   categories and deciding what to fold — is a live model turn the harness does not run: that leg is
   BLOCKED and the two skill tests in `test_operations_director_skill_wiki.py` cover the text it follows.
+- The 7.4 cases reuse the same harness and need no model turn and no `cua-vm` for the runnable one. Each
+  seeds one `run.state-changed` log for Story `7-4`, one `session.started` record for the reviewed Dev
+  Agent and one for the Operations Director, because `celestia session-log` reads both the transcript path
+  and the caller's worktree from `sessions.jsonl`, never from the live registry; the slice itself lands
+  under the runner home at `slices/7-4/`, outside every repo. TC-7.4-01 writes a
+  transcript under the scratch home's `claude/projects/`, with one `attachment` entry, one assistant
+  `tool_use`, a `compact_boundary` with its summary and one turn after the merge, plus a
+  `subagents/agent-a1.jsonl` beside an `agent-a1.meta.json` that names the kept call, so the slice's
+  six entries, its `compacted: true` flag and its missing `attachment` line are the runner's own cut.
+  Its refusal leg registers a Dev Agent shell and asks the same question, so `CF201` is the transport's
+  rule and not the use case's. The Operations Director's digest turn — the Haiku helper, the 100K
+  chunking, the raw-turn reads and the finding's destination — is a live model turn the harness does not
+  run: TC-7.4-02 is BLOCKED and the skill tests cover the text it follows. TC-7.4-02's **Given** writes
+  its own 116K-token slice and journals the path before the write, because the cut is TC-7.4-01's subject;
+  the digest turn alone is blocked.

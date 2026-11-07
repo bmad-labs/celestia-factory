@@ -1,0 +1,94 @@
+===== block 1 (case line 39) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1660
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=ba2894df2cbe09881895513ea2e0c1bd9212d553
+seeded /tmp/cfuat-37/home/gate/state/.factory/runs/7-4/state.jsonl /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/sessions.jsonl /tmp/cfuat-37/home/gate/state/.factory/agents/operations-director/sessions.jsonl /tmp/cfuat-37/home/claude/projects/-tmp-cfuat-37-work-lab-1-story-7-4/6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5.jsonl
+runner_pid=2029
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=ba2894df2cbe09881895513ea2e0c1bd9212d553
+--- verify case line 120: Then** the runner restarted with the seeds journalled
+  out: 3
+  rc: 0
+VERIFY 120 PASS expected=3
+--- verify case line 121: And** the transcript, its subagent and the three logs exist
+  out: 1
+  rc: 0
+VERIFY 121 PASS expected=1
+snap 7401-after-1
+===== block 2 (case line 125) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"slices": [{"session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", "path": "/tmp/cfuat-37/home/slices/7-4/lab-1-dev-7-4-0.jsonl", "entries": 6, "compacted": true}]}}
+status ok
+slices 1
+session 6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5
+entries 6
+compacted True
+path-ok True
+lines 7
+has-attachment False
+has-marker True
+has-summary True
+--- verify case line 162: Then** the call answered ok with one slice
+  out: 1
+  rc: 0
+VERIFY 162 PASS expected=1
+--- verify case line 162: Then** the call answered ok with one slice
+  out: 1
+  rc: 0
+VERIFY 162 PASS expected=1
+--- verify case line 163: And** the slice names the Dev Agent's session and holds its 
+  out: 1
+  rc: 0
+VERIFY 163 PASS expected=1
+--- verify case line 163: And** the slice names the Dev Agent's session and holds its 
+  out: 1
+  rc: 0
+VERIFY 163 PASS expected=1
+--- verify case line 164: And** it is flagged as crossing a compaction, and the summar
+  out: 1
+  rc: 0
+VERIFY 164 PASS expected=1
+--- verify case line 164: And** it is flagged as crossing a compaction, and the summar
+  out: 1
+  rc: 0
+VERIFY 164 PASS expected=1
+--- verify case line 165: And** the file sits under the runner home's slices/7-4/ an
+  out: 1
+  rc: 0
+VERIFY 165 PASS expected=1
+--- verify case line 166: And** the dropped kinds and the turn after the merge are abs
+  out: 1
+  rc: 0
+VERIFY 166 PASS expected=1
+--- verify case line 166: And** the dropped kinds and the turn after the merge are abs
+  out: 1
+  rc: 0
+VERIFY 166 PASS expected=1
+--- verify case line 166: And** the dropped kinds and the turn after the merge are abs
+  out: 1
+  rc: 0
+VERIFY 166 PASS expected=1
+snap 7401-after-2
+===== block 3 (case line 170) =====
+{"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+1
+--- verify case line 184: Then** the Dev Agent is refused CF201
+  out: 1
+  rc: 0
+VERIFY 184 PASS expected=1
+--- verify case line 185: And** the refusal names no slice path
+  out: 0
+  rc: 1
+VERIFY 185 PASS expected=0
+snap 7401-after-3
+===== block 4 (case line 189) =====
+tmux_stopped=0
+home_removed=0
+CASE_EXIT=0

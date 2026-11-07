@@ -26,6 +26,7 @@ LOCK = Path("registry/runner.lock")
 AGENT = Caller("lab-1-dev", Role.DEV, "s-dev")
 PO = Caller("po", Role.PO, "s-po")
 DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "s-dm")
+OD = Caller("operations-director", Role.OPERATIONS_DIRECTOR, "s-od")
 CHANNEL_POST = {
     "request_id": "po:channel:0001",
     "channel": "general",
@@ -58,7 +59,7 @@ METHODS = {
     "agent.inbox": _echo,
     "agent.records.tail": _echo,
     "agent.channel.post": _echo,
-    "agent.session-log": _never,
+    "agent.session-log": _echo,
     "agent.worktree.list": _never,
 }
 
@@ -216,6 +217,26 @@ def test_should_refuse_with_cf201_when_a_role_calls_a_command_of_another_role():
 
     # Assert
     assert result == {"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+
+
+def test_should_reach_the_handler_when_the_operations_director_calls_the_session_log():
+    # Arrange
+    with serving(lambda peer_pid: OD):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.session-log", {"agent_id": "lab-1-dev", "story_id": "1-2"})
+
+    # Assert
+    assert result == {
+        "status": "ok",
+        "code": "CF000",
+        "message": "Done",
+        "data": {
+            "agent_id": "operations-director",
+            "params": {"agent_id": "lab-1-dev", "story_id": "1-2"},
+        },
+    }
 
 
 def test_should_refuse_with_cf201_when_a_lab_agent_lists_the_worktrees():

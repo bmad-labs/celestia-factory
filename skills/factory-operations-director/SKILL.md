@@ -60,6 +60,43 @@ this rule forbids it too: do not run one.
 
 The holdout rules above still apply inside every Lab worktree.
 
+## Session logs
+
+A Story's real work is in the Agent's transcript, not only in its Diary. Read it with
+`celestia session-log`:
+
+    celestia session-log <<'JSON'
+    {"agent_id": "lab-1-dev", "story_id": "1-2"}
+    JSON
+
+Name `story_id` to cut each of that Agent's sessions to the Story's run-state windows: the stretches the
+Story held a Lab, from `claimed` to `parked` or `merged`, selected by entry `timestamp`. Name
+`session_id` to read one session whole. The runner writes one JSONL slice file per session under its
+own home, `~/.celestia/<repo>/slices/<story>/` — `~/.celestia/<repo>/slices/<session>/` when you name no
+Story — and answers their absolute paths, each with the session id, the entry count and `compacted`. A
+slice holds only `user`, `assistant` and `system` entries, plus the subagent files a kept tool call
+started.
+
+Slices live in the runner home, outside every repository and every worktree, so delete them after you
+read them.
+
+Digest a slice before you read it:
+
+1. Give one slice file to a helper subagent on Haiku, in chunks under 100K tokens. A bigger chunk steps
+   the Haiku price up many times, so split a large slice by line range and digest each part.
+2. Ask the helper for the turns that matter: the Story's requirement and plan, each tool call that
+   failed, each repeated read, each loop that did not converge, each help request and its answer.
+3. Read the raw turns yourself only where the digest points, by `grep` or a line range. Never read a
+   whole slice into your own context.
+
+A slice with `compacted: true` crossed a compaction, so the summary at the boundary is kept. Read the
+summary first: the turns before it exist only as raw entries around the boundary.
+
+Claude Code deletes a transcript 30 days after its last write (`cleanupPeriodDays: 30`, AD-1). After
+that `celestia session-log` answers `CF102`, and `sessions.jsonl` still names the session, its Agent,
+its Story, its model and its end reason. Review a costly Story inside those 30 days, then write down
+what you learned: the raw turns do not stay.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run
@@ -160,6 +197,29 @@ Read the day's evidence before you write a word:
 - Health digests, guard alerts and unplanned compactions.
 - The Diaries, the Channels, and the latest Retrospective.
 - When a finding needs outside practice, research it with `bmad-deep-recon` before you state a rule.
+
+Pick the Stories whose session logs you read:
+
+- a Story that cost much more, or took many more rounds, than Stories of similar size and kind;
+- a Story that hit the rescue path or the five-Review-Cycle cap;
+- any Story that moved a metric down;
+- the first Stories after a merged Proposal;
+- one sampled finished Story per Lab.
+
+In those session logs, look for:
+
+- wasted steps;
+- the same document read again and again;
+- a wrong tool;
+- a loop that does not converge;
+- a Story or a Blueprint section read wrong;
+- a skill step that was skipped;
+- help asked too late or too early;
+- good practice the other Agents should copy.
+
+Every finding goes into the report first. Then it becomes a Lesson in the report, a Wiki Proposal with
+`celestia wiki propose`, an interview question for the Agent that did the work (Story 7.5), or a Proposal
+PR for a Factory change (Story 7.6).
 
 Write the report as one Factory Wiki page:
 

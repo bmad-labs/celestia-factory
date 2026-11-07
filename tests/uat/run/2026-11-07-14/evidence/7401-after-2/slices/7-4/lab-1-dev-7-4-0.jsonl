@@ -1,0 +1,7 @@
+{"type":"user","timestamp":"2026-11-07T09:05:00Z","message":{"content":"build Story 7-4"}}
+{"type":"assistant","timestamp":"2026-11-07T11:00:00Z","message":{"content":[{"type":"tool_use","id":"toolu_keep","name":"Read"}]}}
+{"type":"system","timestamp":"2026-11-07T11:30:00Z","subtype":"compact_boundary","content":"Conversation compacted"}
+{"type":"user","timestamp":"2026-11-07T11:30:00Z","isCompactSummary":true,"message":{"content":"The summary"}}
+{"type":"subagent","tool_use_id":"toolu_keep","file":"agent-a1.jsonl"}
+{"type":"user","timestamp":"2026-11-07T11:01:00Z","message":{"content":"check the diff"}}
+{"type":"assistant","timestamp":"2026-11-07T11:02:00Z"}
