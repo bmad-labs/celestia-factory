@@ -237,6 +237,8 @@ class LaunchSessionHandler:
             "runtime_sha": runtime_sha,
             "transcript": str(transcript_path(self._home.claude_config, command.cwd, launch.session_id)),
         }
+        if command.story_id is not None:
+            fields["story_id"] = command.story_id
         request_id = f"runner:session:{launch.session_id}:{suffix}"
         record = Record.create(RUNNER, "session.started", request_id, fields, started)
         self._records.append(f"{agent_dir(command.agent_id)}/sessions.jsonl", record)

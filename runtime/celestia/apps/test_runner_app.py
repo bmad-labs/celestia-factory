@@ -23,6 +23,7 @@ from celestia.modules.delivery.commands.dispatch_story_command import DispatchSt
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.help.commands import COMMAND_HANDLERS as HELP_COMMAND_HANDLERS
+from celestia.modules.metering.commands import COMMAND_HANDLERS as METERING_COMMAND_HANDLERS
 from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
@@ -265,6 +266,7 @@ def test_should_register_a_handler_for_every_module_handler_when_the_runner_is_b
         *SESSIONS_COMMAND_HANDLERS,
         *CONTROL_COMMAND_HANDLERS,
         *HELP_COMMAND_HANDLERS,
+        *METERING_COMMAND_HANDLERS,
     ]
 
     # Act

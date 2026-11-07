@@ -1,0 +1,58 @@
+TC-7.1-02 facts (run 2026-11-07-10, VM factory-lab, guest /Users/admin/celestia-factory)
+
+Case generated from
+  tests/uat/testcases/TC-7.1-02-the-merge-writes-one-summary-after-a-drop.md
+  case line 225 carries the ":replay" suffix on the second merge request id.
+
+Cost log before the merge (7102-after-1/runs/cost.jsonl)
+  rows=4 summaries=0
+  kinds: cost.reading x4 (building, validating, reviewing, grading)
+
+Cost log after the merge (7102-after-2/runs/cost.jsonl)
+  rows=5 summaries=1
+  kind=      cost.summary
+  id=        01a1b413-e28f-7429-bae6-3cd5a2df13ee
+  time=      2026-11-07T03:36:04.495Z
+  agent=     runner
+  request_id=runner:cost-summary:7-1
+  story_id=  7-1
+  by_role=   dev=3.5 review-lead=1.0 validator=1.5
+  total_usd= 6.0
+  shared_overhead_usd=0.0
+  lab_loops=0 review_cycles=0
+  profiles=  dev "claude-sonnet-5-5 / high / 500K"
+             review-lead "claude-opus-5-5 / high / 1M"
+             validator "claude-sonnet-5-5 / high / 500K"
+  changed_lines=12 changed_files=3
+  story_kind=feature
+
+Baseline restart
+  seeded dev readings: building 3.0, validating 5.0, reviewing 1.0, grading 2.5
+  max-minus-min after the drop restarts the baseline, so dev reads 3.5 (3.0 + ... only the two
+  positive steps), not 11.5. Recorded value 3.5.
+
+Cost log after the replay (7102-after-3/runs/cost.jsonl)
+  rows=5 summaries=1
+
+Merge answers
+  first   {"status": "ok", "code": "CF000", "message": "Done",
+           "data": {"request_record_id": "01a1b413-dd5f-77e8-93db-7427f282be23",
+                    "state": "accepted",
+                    "outcome": "PR 51 squash-merged to staging at d8d509fa3a3c"}}
+  replay  {"status": "ok", "code": "CF000", "message": "Done",
+           "data": {"request_record_id": "01a1b413-e35a-73e3-9b36-c4090f4cb293",
+                    "state": "accepted",
+                    "outcome": "PR 51 was already merged"}}
+
+Recorded gh calls (evidence/gh-calls.jsonl)
+  pr merge count = 1  (pr merge 51 --squash --match-head-commit 5e21265af07d)
+  pr view 51 count = 3 (first merge, replay, graded check)
+  The replay merged nothing a second time.
+
+Budget (7102-after-3/budget.json)
+  day=2026-11-07 budget_usd=25.0 spent_usd=0.0 by_role={} guard=normal
+  history: {"2026-11-07": {}}   -> no shared cost, so overhead 0.0
+
+Registry after the run (7102-after-3/registry/)
+  health.json absent (no cost:7-1 problem opened); sessions.json and write-journal.txt present
+  write-journal: runs/7-1/state.jsonl, runs/7-1/grades.jsonl, runs/7-1/cost.jsonl among others

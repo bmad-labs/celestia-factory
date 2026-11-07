@@ -513,3 +513,41 @@ def test_should_give_the_dm_no_notice_when_the_guard_is_off():
     assert result.guard == str(BudgetGuard.NORMAL)
     assert records.records("agents/delivery-manager/inbox.jsonl") == []
     assert bus.commands == []
+
+
+def test_should_keep_the_day_total_when_the_meter_pass_runs_again():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target([_reading(cost_usd=3.41)], snapshots=snapshots)
+
+    # Act
+    target.execute(SumMetersRequest())
+    target.execute(SumMetersRequest())
+
+    # Assert
+    assert snapshots.documents[BUDGET]["history"] == {"2026-11-02": {"dev": 3.41}}
+
+
+def test_should_drop_a_day_older_than_the_retention_when_the_meter_pass_writes_history():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            BUDGET: _budget_document(
+                day="2026-11-02",
+                history={
+                    "2026-09-30": {"dev": 1.0},
+                    "2026-11-01": {"dev": 2.0},
+                },
+            )
+        }
+    )
+    target = _target([_reading(cost_usd=3.41)], snapshots=snapshots)
+
+    # Act
+    target.execute(SumMetersRequest())
+
+    # Assert
+    assert snapshots.documents[BUDGET]["history"] == {
+        "2026-11-01": {"dev": 2.0},
+        "2026-11-02": {"dev": 3.41},
+    }

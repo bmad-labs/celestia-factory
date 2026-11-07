@@ -1,0 +1,12 @@
+{
+  "day": "2026-11-07",
+  "budget_usd": 25.0,
+  "spent_usd": 6.73,
+  "by_role": {},
+  "guard": "normal",
+  "guard_reason": null,
+  "updated_at": "2026-11-07T03:13:50Z",
+  "history": {
+    "2026-11-07": {}
+  }
+}

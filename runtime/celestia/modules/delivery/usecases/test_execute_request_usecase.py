@@ -16,6 +16,10 @@ from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRe
 from celestia.modules.help.commands.handlers.open_escalation_handler import OpenEscalationHandler
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
+from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
+from celestia.modules.metering.commands.summarize_story_cost_command import (
+    SummarizeStoryCostCommand,
+)
 from celestia.modules.observing.usecases.fakes import FakeHealth
 from celestia.modules.publishing.commands.sync_board_command import SyncBoardCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken
@@ -5318,3 +5322,121 @@ def test_should_land_the_done_when_the_restart_raises_an_unexpected_error(tmp_pa
     assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
     assert len(_records_of(world.records, "request.done")) == 1
     assert "was refused" in caplog.text
+
+
+def test_should_write_a_reading_for_grading_merging_and_merged_when_the_runner_moves_the_state(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _story_head(world, tmp_path)
+    world.head = _push(world, tmp_path, MERGE_SPEC, MERGE_SPEC_TEXT, "spec")
+    _seed_reviewing(world.records, world.head)
+    _seed_holdout(world.records, world.head)
+    _seed_verdict(world.snapshots, world.head)
+    world.github.checks = GREEN_CHECKS
+    asked = []
+    world.bus.register(RecordRunCostCommand, asked.append)
+    sha = world.head
+
+    # Act
+    world.target.execute(_grade_request(sha))
+    world.target.execute(_merge_request(sha))
+
+    # Assert
+    assert [(command.story_id, command.state) for command in asked] == [
+        (GRADE_STORY, "grading"),
+        (GRADE_STORY, "merging"),
+        (GRADE_STORY, "merged"),
+    ]
+    assert [command.request_id for command in asked] == [
+        f"runner:grade-state:{PR}:{sha[:12]}",
+        f"runner:merge-state:{PR}:{sha[:12]}",
+        f"runner:merged-state:{PR}:{sha[:12]}",
+    ]
+
+
+def test_should_write_one_cost_summary_when_the_story_merges(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    summarized = []
+    world.bus.register(SummarizeStoryCostCommand, summarized.append)
+    sha = world.head
+
+    # Act
+    world.target.execute(_merge_request(sha))
+
+    # Assert
+    assert summarized == [SummarizeStoryCostCommand(GRADE_STORY)]
+
+
+class RefusingGitHub(FakeGitHub):
+    """The stand-in `gh` whose merge answers an error, so the Story goes back to its Lab."""
+
+    def merge_pr(self, number, sha, subject=None):
+        self.state = replace(self.state, head_sha=sha)
+        raise FactoryError(ErrorCode.GITHUB_REJECTED, "gh pr merge: HTTP 405")
+
+
+def test_should_write_a_reading_when_the_story_hands_back_to_the_lab(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, make_github=RefusingGitHub)
+    asked = []
+    world.bus.register(RecordRunCostCommand, asked.append)
+    sha = world.head
+
+    # Act
+    world.target.execute(_merge_request(sha))
+
+    # Assert
+    assert [(command.state, command.request_id) for command in asked] == [
+        ("merging", f"runner:merge-state:{PR}:{sha[:12]}"),
+        ("claimed", f"runner:merge-claim:{PR}:{sha[:12]}"),
+    ]
+
+
+def test_should_retake_the_grading_reading_when_the_replay_finds_it_missing(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    asked = []
+    world.bus.register(RecordRunCostCommand, asked.append)
+    world.target.execute(_grade_request(world.head))
+
+    # Act
+    world.target.execute(_grade_request(world.head, request_id="delivery-manager:request:grade:again"))
+
+    # Assert
+    assert [command.state for command in asked] == ["grading", "grading"]
+
+
+def test_should_leave_a_grading_reading_alone_when_the_replay_finds_it(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    asked = []
+    world.bus.register(RecordRunCostCommand, asked.append)
+    world.target.execute(_grade_request(world.head))
+    sha = world.head
+    world.records.append(
+        record_source("cost", story_id=GRADE_STORY),
+        Record.create(
+            "runner",
+            "cost.reading",
+            f"runner:cost:runner:grade-state:{PR}:{sha[:12]}",
+            {
+                "story_id": GRADE_STORY,
+                "state": "grading",
+                "readings": [
+                    {
+                        "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+                        "agent_id": "lab-1-dev",
+                        "cost_usd": 1.0,
+                    }
+                ],
+            },
+            NOW,
+        ),
+    )
+
+    # Act
+    world.target.execute(_grade_request(sha, request_id="delivery-manager:request:grade:again"))
+
+    # Assert
+    assert [command.state for command in asked] == ["grading"]

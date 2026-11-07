@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-07-2026 07:55
+last_updated: 11-07-2026 15:40
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -119,8 +119,8 @@ development_status:
   6-6-blueprint-changes-flag-the-stories-they-affect: done
   epic-6-retrospective: done
 
-  epic-7: backlog
-  7-1-cost-of-every-finished-story: backlog
+  epic-7: in-progress
+  7-1-cost-of-every-finished-story: done
   7-2-the-librarian-keeps-the-factory-wiki: backlog
   7-3-daily-review-report: backlog
   7-4-agent-work-review-from-session-logs: backlog

@@ -1,0 +1,109 @@
+===== block 1 (case line 33) =====
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+TypeError: 'PosixPath' object is not subscriptable
+runner_pid=3741
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=fe9691ce2febcee8d07c0e9084cfad3c484b34a0
+registered delivery-manager delivery-manager Domain Keeper 3309
+--- verify case line 171: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 171 PASS expected=1
+--- verify case line 171: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 171 PASS expected=1
+--- verify case line 172: And** the runner restarted over the seeded home with the rec
+  out: 3
+  rc: 0
+VERIFY 172 PASS expected=3
+--- verify case line 173: And** the Story holds four readings and no summary yet
+  out: Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; print(len(rows), sum(1 for r in rows if r["kind"] == "cost.summary"))
+                                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/runs/7-1/cost.jsonl'
+  rc: 1
+VERIFY 173 FAIL expected=4 0 observed=Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; print(len(rows), sum(1 for r in rows if r["kind"] == "cost.summary"))
+                                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/runs/7-1/cost.jsonl' rc=1
+snap tc-7102-after-1
+===== block 2 (case line 177) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b403-00ad-7478-b750-76f19d94e62d", "state": "accepted", "code": "CF502"}}
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/runs/7-1/cost.jsonl'
+--- verify case line 204: Then** the merge landed
+  out: Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"].get("outcome", "").split()[0])
+                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+IndexError: list index out of range
+  rc: 1
+VERIFY 204 FAIL expected=ok PR observed=Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(open(sys.argv[1])); print(d["status"], d["data"].get("outcome", "").split()[0])
+                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+IndexError: list index out of range rc=1
+--- verify case line 205: And** the Story's cost log holds exactly one summary, keyed 
+  out: 0
+  rc: 1
+VERIFY 205 FAIL expected=1 observed=0 rc=1
+--- verify case line 205: And** the Story's cost log holds exactly one summary, keyed 
+  out: 0
+  rc: 1
+VERIFY 205 FAIL expected=1 observed=0 rc=1
+--- verify case line 206: And** the Dev Agent's cost is the two positive steps only, b
+  out: 0
+  rc: 1
+VERIFY 206 FAIL expected=1 observed=0 rc=1
+--- verify case line 207: And** no day had shared cost, so the overhead is zero
+  out: 0
+  rc: 1
+VERIFY 207 FAIL expected=1 observed=0 rc=1
+--- verify case line 208: And** the total adds the three Roles and the overhead
+  out: 0
+  rc: 1
+VERIFY 208 FAIL expected=1 observed=0 rc=1
+--- verify case line 209: And** the summary names the rounds the run spent
+  out: 0
+  rc: 1
+VERIFY 209 FAIL expected=1 observed=0 rc=1
+--- verify case line 210: And** each Role's Profile is the one its session launched wi
+  out: 0
+  rc: 1
+VERIFY 210 FAIL expected=1 observed=0 rc=1
+--- verify case line 211: And** the change is measured against the branch point
+  out: 0
+  rc: 1
+VERIFY 211 FAIL expected=1 observed=0 rc=1
+--- verify case line 212: And** the Story kind comes from the plan
+  out: 0
+  rc: 1
+VERIFY 212 FAIL expected=1 observed=0 rc=1
+snap tc-7102-after-2
+===== block 3 (case line 216) =====
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; print(len([r for r in rows if r["kind"] == "cost.summary"]))
+                                                  ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/runs/7-1/cost.jsonl'
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b403-00ad-7478-b750-76f19d94e62d", "state": "accepted", "code": "CF502"}}
+--- verify case line 228: Then** the replay answers from the first outcome
+  out: 0
+  rc: 1
+VERIFY 228 FAIL expected=1 observed=0 rc=1
+--- verify case line 229: And** the Story still holds one summary
+  out: 0
+  rc: 1
+VERIFY 229 FAIL expected=1 observed=0 rc=1
+snap tc-7102-after-3
+===== block 4 (case line 233) =====
+tmux_stopped=0
+home_removed=0
+CASE_EXIT=0

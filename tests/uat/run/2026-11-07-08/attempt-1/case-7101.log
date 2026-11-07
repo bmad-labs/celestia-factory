@@ -1,0 +1,43 @@
+===== block 1 (case line 32) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=985
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=74c2de5f351fdb20d237aeee18e4e31e0d23ff26
+runner_pid=1361
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=74c2de5f351fdb20d237aeee18e4e31e0d23ff26
+registered delivery-manager delivery-manager Domain Keeper 920
+--- verify case line 120: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 120 PASS expected=1
+--- verify case line 120: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 120 PASS expected=1
+--- verify case line 121: And** the runner restarted over the seeded home with the ses
+  out: 3
+  rc: 0
+VERIFY 121 PASS expected=3
+--- verify case line 122: And** the three session logs and three meter files exist
+  out: 6
+  rc: 0
+VERIFY 122 PASS expected=6
+snap tc-7101-after-1
+===== block 2 (case line 126) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b3fd-9bdf-754f-a466-f6ed1f9f1bb6", "from": null, "to": "claimed"}}
+records 1
+move 7-1 claimed runner:cost:delivery-manager:claim:7-1:1
+agents lab-1-dev,lab-1-validator,review-lead
+costs lab-1-dev=3.41,lab-1-validator=1.2,review-lead=0.5
+cache lab-1-dev=1200/900,lab-1-validator=0/0,review-lead=0/0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-08/case-7101.sh: line 174: unexpected EOF while looking for matching ``'
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-08/case-7101.sh: line 282: syntax error: unexpected end of file
+CASE_EXIT=2

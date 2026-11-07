@@ -5,7 +5,7 @@ config change during the day never moves the line the guard compares against.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
@@ -28,6 +28,8 @@ class Budget:
     seven_day: RateWindow | None = None
     rate_limited_until: datetime | None = None
     guard_reason: BudgetGuardReason | None = None
+    # AD-13: each kept day's spend per Role, so a Story merging later can take its overhead share.
+    history: Mapping[str, Mapping[str, float]] = field(default_factory=dict)
 
     def to_document(self) -> dict[str, Any]:
         """The whole file. `rate_limited_until` is written only while the guard waits for a reset."""
@@ -40,6 +42,10 @@ class Budget:
             "guard_reason": str(self.guard_reason) if self.guard_reason is not None else None,
             "updated_at": _date(self.updated_at),
         }
+        if self.history:
+            document["history"] = {
+                day: dict(sorted(by_role.items())) for day, by_role in sorted(self.history.items())
+            }
         if self.five_hour is not None:
             document["five_hour"] = self.five_hour.to_document()
         if self.seven_day is not None:
@@ -75,6 +81,7 @@ class Budget:
             five_hour=RateWindow.from_document(document.get("five_hour")),
             seven_day=RateWindow.from_document(document.get("seven_day")),
             rate_limited_until=_moment(document.get("rate_limited_until")),
+            history=_history(document.get("history")),
         )
 
     def spend_share(self) -> float:
@@ -82,6 +89,24 @@ class Budget:
         if self.budget_usd <= 0:
             return 1.0
         return self.spent_usd / self.budget_usd
+
+
+def _history(value: Any) -> dict[str, dict[str, float]]:
+    """Each kept day's spend per Role; a day or a Role this build cannot read is dropped, never raised."""
+    if not isinstance(value, Mapping):
+        return {}
+    history: dict[str, dict[str, float]] = {}
+    for day, roles in value.items():
+        if not isinstance(day, str) or not isinstance(roles, Mapping):
+            continue
+        kept = {
+            str(role): float(spent)
+            for role, spent in roles.items()
+            if isinstance(role, str) and _number(spent) is not None
+        }
+        if kept:
+            history[day] = kept
+    return history
 
 
 def _guard(value: Any) -> BudgetGuard:
