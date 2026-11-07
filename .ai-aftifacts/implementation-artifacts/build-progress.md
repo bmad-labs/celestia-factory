@@ -10,7 +10,7 @@ file says where a new session picks up and how the work is run.
   `epic-4-retro-2026-11-04.md`, actions `RETRO-4-01`, `-02` applied, `-03`, `-04`, `-05` open.
 - Epic 5: all ten Stories done and merged, and the approved 42-clause design batch landed at
   `d4bdd32`. Retrospective at `epic-5-retro-2026-11-06.md`.
-- Epic 7: 7.1–7.4 done and merged; 7.5–7.7 remain.
+- Epic 7: 7.1–7.5 done; 7.6–7.7 remain. TC-7.5-01 live leg BLOCKED: guest LiteLLM key over budget.
 - Epic 6: all six Stories done and merged at `931d1a8`. Retrospective at
   `epic-6-retro-2026-11-07.md`, verdict `accepted-with-open-items`, actions `RETRO-6-01` … `-08`
   open. `RETRO-6-01` (record reconciliation) is applied on `main`; the plan and the specs read

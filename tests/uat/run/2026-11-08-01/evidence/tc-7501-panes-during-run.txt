@@ -1,0 +1,39 @@
+Read from the guest while the case was running, with the Factory's private tmux server.
+The commands are quoted as they ran, and the output is what each printed at that moment.
+
+$ tmux -L celestia list-windows -t factory
+0: runner-log* (1 panes) [80x24] [layout b25d,80x24,0,0,0] @0 (active)
+1: Nahida (1 panes) [80x24] [layout b25e,80x24,0,0,1] @1
+2: Zhongli (1 panes) [80x24] [layout b25f,80x24,0,0,2] @2
+3: Domain Keeper (1 panes) [80x24] [layout b260,80x24,0,0,3] @3
+4: Neuvillette (1 panes) [80x24] [layout b261,80x24,0,0,4] @4
+5: Asmoday (1 panes) [80x24] [layout b262,80x24,0,0,5] @5
+
+$ tmux -L celestia capture-pane -p -S -80 -t "factory:Nahida" | tail -25
+ ▐▛███▛█   Claude Code v2.1.308
+▝▜██████▀  copilot-opus-5.5 with high effort · API Usage Billing
+ ▝▝   ▝▝   ~/.celestia/bmad-labs-celestia-factory-test/work/po
+
+❯ Load the factory-po skill and follow its boot read order.
+
+✻ 429 Budget has been exceeded! Key=factory-… · Retrying in 5s · attempt 9/300
+
+─────────────────────────────────────────────────────────────────────── Nahida ─
+❯
+  Nahida · $0.00 · ctx — · 5h —
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
+
+$ tmux -L celestia capture-pane -p -S -40 -t "factory:Asmoday" | tail -12
+  ctrl+x ctrl+s to send now
+
+✻ 429 Budget has been exceeded! Key=fac… · Retrying in 3m 24s · attempt 10/300
+
+─────────────────────────────────────────────────────────────────────── Asmoday ─
+❯ Press up to edit queued messages
+  Asmoday · $0.00 · ctx — · 5h —
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
+
+Read with the case's own fact printers and verify commands: the boot prompt never left the retry
+line, so no Agent turn ran. The queued text in Asmoday's pane is the case's `!sh ...channel post`
+line, queued and never executed. `registry/sessions.json` read every Agent `busy`
+(evidence/tc-7501-po-idle-wait.txt: 60 polls, every one `po-status busy`).

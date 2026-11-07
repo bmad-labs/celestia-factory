@@ -16,6 +16,9 @@ from celestia.modules.delivery.commands.grade_readiness_command import GradeRead
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.talk.commands.ensure_general_channel_command import EnsureGeneralChannelCommand
+from celestia.modules.talk.commands.ensure_interviews_channel_command import (
+    EnsureInterviewsChannelCommand,
+)
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
@@ -128,6 +131,8 @@ class StartFactoryUseCase:
             self._stop.clear()
         # Every shared Agent joins `general` before the first session starts (Story 2.8).
         self._bus.execute(EnsureGeneralChannelCommand())
+        # The Operations Director's interview Channel exists before it can ask a question (Story 7.5).
+        self._bus.execute(EnsureInterviewsChannelCommand())
         # The three labels exist before an Agent opens its first issue; a refusal is not a start refusal.
         self._create_labels()
         running = self._launch_shared_agents(pin)

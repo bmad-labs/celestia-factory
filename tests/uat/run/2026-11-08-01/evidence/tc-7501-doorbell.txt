@@ -1,0 +1,8 @@
+total 40
+drwxr-xr-x   7 admin  staff  224  1 Nov 11:14 .
+drwx------  13 admin  staff  416  7 Nov 18:40 ..
+-rw-r--r--   1 admin  staff  285  1 Nov 11:14 architect.bell
+-rw-r--r--   1 admin  staff  190  1 Nov 11:15 delivery-manager.bell
+-rw-r--r--   1 admin  staff  190  1 Nov 11:15 operations-director.bell
+-rw-r--r--   1 admin  staff  190  1 Nov 11:15 po.bell
+-rw-r--r--   1 admin  staff  285  1 Nov 11:14 review-lead.bell

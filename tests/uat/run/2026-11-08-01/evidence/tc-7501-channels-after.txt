@@ -1,0 +1,7 @@
+total 32
+drwxr-xr-x   6 admin  staff   192  7 Nov 18:40 .
+drwxr-xr-x  16 admin  staff   512  7 Nov 18:37 ..
+-rw-r--r--   1 admin  staff   855  1 Nov 11:59 dm-architect-delivery-manager.jsonl
+-rw-r--r--   1 admin  staff  3427  1 Nov 13:26 dm-architect-po.jsonl
+-rw-r--r--   1 admin  staff   460  1 Nov 11:13 dm-delivery-manager-review-lead.jsonl
+-rw-r--r--   1 admin  staff  1031  1 Nov 12:54 general.jsonl

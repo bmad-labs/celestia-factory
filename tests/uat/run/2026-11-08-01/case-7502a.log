@@ -1,0 +1,55 @@
+===== block 1 (case line 36) =====
+1
+1
+1
+1
+po 1
+architect 1
+delivery-manager 1
+review-lead 1
+dev 1
+validator 1
+--- verify case line 54: the installed OD skill holds the interview section
+  out: 1
+  rc: 0
+VERIFY 54 PASS expected=1
+--- verify case line 55: the OD skill names the post, the Channel read and the report summary
+  out: 1 1 1 
+  rc: 0
+VERIFY 55 PASS expected=1 1 1
+--- verify case line 56: all six other installed skills tell their Role to answer
+  out: 6
+  rc: 0
+VERIFY 56 PASS expected=6
+--- the installed text itself ---
+269:## Interviews
+270-
+271-An interview is how you learn what an Agent needed and did not have (FR-24). Ask when the daily review
+272-finds a Story that cost much, a fault, or a missing tool, and the Agent that did the work can say why.
+273-
+274-Ask one short question per post, in the Factory `interviews` Channel, addressed to the one Agent. Every
+275-question names what it is about: the Story, the PR, the fault or the tool:
+276-
+277-    celestia channel post --channel interviews --to '["lab-1-dev"]' --topic interview \
+278-        --request-id "operations-director:interview:7-4-1" \
+279-        --text "Story 7-4 took 3 Review Cycles: which document did you read twice?"
+280-
+281-The `topic` is `interview`, the one the record uses for an FR-24 question. Ask an idle Agent, or keep
+24-   display names of the active Term Set.
+25-5. Load `SendMessage` with `ToolSearch`, so you can answer an Agent that messages you.
+26:6. Answer your interview questions: run `celestia records tail --record channel --channel interviews --n 50`
+27-   and read every question addressed to you that no reply names. Answer each question in the same Channel,
+28-   one reply per question, at your next session start or your next idle moment:
+29-   `celestia channel post --channel interviews --to '["operations-director"]' --topic interview --request-id <new id> --reply-to <message id> --text "<your answer>"`.
+30-
+31-Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at
+32-an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint` when the runner asks.
+33-
+34-Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
+35-(FR-28). When you are unsure what the User cares about, look in User Priorities first.
+36-
+37-## Holdout Scenarios
+38-
+39-You write holdout drafts under `.ai-aftifacts/planning-artifacts/holdouts/` in the same PR as their Stories,
+40-and they are write-only for you: do not read a draft back. A permission rule hides that folder, and the
+CASE_EXIT=0

@@ -33,6 +33,9 @@ from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.usecases.fakes import FakeStops
 from celestia.modules.talk.commands.ensure_general_channel_command import EnsureGeneralChannelCommand
+from celestia.modules.talk.commands.ensure_interviews_channel_command import (
+    EnsureInterviewsChannelCommand,
+)
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
@@ -160,6 +163,7 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
         SyncStagingCommand(),
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
+        EnsureInterviewsChannelCommand(),
         *[_launch(role) for role in ROLES],
     ]
     assert mock_git.calls == [
@@ -438,6 +442,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
     bus.register(grade.command_type, grade.execute)
     bus.register(LaunchSessionCommand, lambda command: command.agent_id)
     bus.register(EnsureGeneralChannelCommand, lambda command: None)
+    bus.register(EnsureInterviewsChannelCommand, lambda command: None)
     return StartFactoryUseCase(
         FileBlueprintRepository(),
         FakeConfig(config),
@@ -590,6 +595,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
         SyncStagingCommand(),
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
+        EnsureInterviewsChannelCommand(),
         _launch("architect", resume_session_id="s-architect"),
         _launch("review-lead"),
         _launch("operations-director"),
@@ -619,6 +625,7 @@ def test_should_start_a_flagged_non_validator_fresh_when_it_is_registered(config
         SyncStagingCommand(),
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
+        EnsureInterviewsChannelCommand(),
         _launch("po"),
         _launch("architect"),
         _launch("delivery-manager"),
@@ -631,6 +638,7 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
     # Arrange
     mock_bus = FakeBus()
     mock_bus.failures += [
+        None,
         None,
         None,
         None,
@@ -651,6 +659,7 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
         SyncStagingCommand(),
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
+        EnsureInterviewsChannelCommand(),
         _launch("po"),
         _launch("architect"),
     ]
@@ -660,7 +669,7 @@ def test_should_pass_the_refusal_on_unchanged_when_the_first_launch_is_refused(c
     # Arrange
     mock_bus = FakeBus()
     taken = FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Nahida")
-    mock_bus.failures += [None, None, None, taken]
+    mock_bus.failures += [None, None, None, None, taken]
     target = _target(config, bus=mock_bus)
 
     # Act
