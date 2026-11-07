@@ -1,0 +1,100 @@
+===== block 1 (case line 37) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=960
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=5c0cf562a083145d62559c239307f949ee344bba
+kept 0
+runner_pid=1337
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=5c0cf562a083145d62559c239307f949ee344bba
+registered operations-director operations-director Librarian 1325
+--- verify case line 66: Then** the day's inbox holds no daily-review item at the r
+  out: 0
+  rc: 1
+VERIFY 66 PASS expected=0
+--- verify case line 67: And** the Operations Director is registered from a live shel
+  out: 1
+  rc: 0
+VERIFY 67 PASS expected=1
+--- verify case line 68: And** the runner restarted and warmed
+  out: 3
+  rc: 0
+VERIFY 68 PASS expected=3
+snap 7301-after-1
+===== block 2 (case line 72) =====
+items 1
+key runner:daily-review:2026-11-07
+key-ok True
+to-ok True
+ref-ok True
+summary Daily review for 2026-11-07: write reports/2026-11-07.md from the day's records.
+summary-ok True
+wake-rung True
+--- verify case line 104: Then** the Operations Director holds exactly one daily-revi
+  out: 1
+  rc: 0
+VERIFY 104 PASS expected=1
+--- verify case line 105: And** its key is the day's own
+  out: 1
+  rc: 0
+VERIFY 105 PASS expected=1
+--- verify case line 105: And** its key is the day's own
+  out: 1
+  rc: 0
+VERIFY 105 PASS expected=1
+--- verify case line 106: And** it is addressed to the Operations Director and points 
+  out: 1
+  rc: 0
+VERIFY 106 PASS expected=1
+--- verify case line 106: And** it is addressed to the Operations Director and points 
+  out: 1
+  rc: 0
+VERIFY 106 PASS expected=1
+--- verify case line 107: And** its summary names the day and reports/<date>.md
+  out: 1
+  rc: 0
+VERIFY 107 PASS expected=1
+--- verify case line 108: And** the runner rang the Operations Director's doorbell whi
+  out: 1
+  rc: 0
+VERIFY 108 PASS expected=1
+snap 7301-after-2
+===== block 3 (case line 112) =====
+items 1
+same True
+bell-before 1
+bell-after 1
+bell-still True
+--- verify case line 140: Then** the same day still holds one daily-review item
+  out: 1
+  rc: 0
+VERIFY 140 PASS expected=1
+--- verify case line 141: And** it is the same record, so no second item
+  out: 1
+  rc: 0
+VERIFY 141 PASS expected=1
+--- verify case line 142: And** the first notice had rung the bell, so the count below
+  out: 1
+  rc: 0
+VERIFY 142 PASS expected=1
+--- verify case line 143: And** the two later loops rang no second bell
+  out: 1
+  rc: 0
+VERIFY 143 PASS expected=1
+--- verify case line 143: And** the two later loops rang no second bell
+  out: 1
+  rc: 0
+VERIFY 143 PASS expected=1
+snap 7301-after-3
+===== block 4 (case line 147) =====
+tmux_stopped=0
+home_removed=0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-13/case-7301.sh: line 224:  1325 Terminated: 15          sleep 3600
+CASE_EXIT=0

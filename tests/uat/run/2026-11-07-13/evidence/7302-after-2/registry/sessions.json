@@ -1,0 +1,19 @@
+{
+  "sessions": [
+    {
+      "agent_id": "operations-director",
+      "role": "operations-director",
+      "session_id": "19158193-5870-5927-a07c-58ded10a2699",
+      "display_name": "Librarian",
+      "pid": 2643,
+      "window_id": "@1",
+      "marker": "n-uat37",
+      "runtime_sha": "d0e1a1d74b9a0f38e396c49554b83199cec994f5",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0
+    }
+  ],
+  "updated_at": "2026-11-02T09:00:00Z"
+}
