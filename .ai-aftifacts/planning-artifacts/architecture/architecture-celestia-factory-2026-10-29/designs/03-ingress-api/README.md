@@ -38,6 +38,7 @@ Socket rules for every caller: [`runner-socket.md`](runner-socket.md).
 | `celestia final-save` | `agent.final-save` | memory | every Role | `ConfirmFinalSaveUseCase` | [doc](rpc/agent.final-save.md) |
 | `celestia wiki propose` | `agent.wiki.propose` | wiki | every Role | `ProposeWikiChangeUseCase` | [doc](rpc/agent.wiki.propose.md) |
 | `celestia wiki write` | `agent.wiki.write` | wiki | `operations-director`, `delivery-manager`, `dev`, `validator` | `WriteWikiPageUseCase` | [doc](rpc/agent.wiki.write.md) |
+| `celestia wiki decline` | `agent.wiki.decline` | wiki | `operations-director` | `DeclineWikiProposalUseCase` | [doc](rpc/agent.wiki.decline.md) |
 | `celestia channel create` | `agent.channel.create` | talk | every Role | `CreateChannelUseCase` | [doc](rpc/agent.channel.create.md) |
 | `celestia channel add-member` | `agent.channel.add-member` | talk | every Role | `AddChannelMemberUseCase` | [doc](rpc/agent.channel.add-member.md) |
 | `celestia channel post` | `agent.channel.post` | talk | every Role | `PostToChannelUseCase` | [doc](rpc/agent.channel.post.md) |

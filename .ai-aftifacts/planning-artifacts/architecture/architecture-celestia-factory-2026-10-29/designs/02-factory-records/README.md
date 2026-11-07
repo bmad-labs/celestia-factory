@@ -46,7 +46,7 @@ call returns (AD-5). A reader ignores kinds and fields it does not know.
 | `lab.created` | Lab Created | `labs.jsonl` | runner, on the DM's `lab-create` | `P_LAB_CREATED` | [lab.created](lab.created.md) |
 | `lab.destroyed` | Lab Destroyed | `labs.jsonl` | runner, on the DM's `lab-destroy` | `P_LAB_DESTROYED` | [lab.destroyed](lab.destroyed.md) |
 | `wiki.proposed` | Wiki Proposed | `wiki-proposals/index.jsonl` | any Agent (`celestia wiki propose`) | `P_WIKI_PROPOSED` | [wiki.proposed](wiki.proposed.md) |
-| `wiki.proposal-closed` | Wiki Proposal Closed | `wiki-proposals/index.jsonl` | Librarian (`celestia wiki write`) | `P_WIKI_CLOSED` | [wiki.proposal-closed](wiki.proposal-closed.md) |
+| `wiki.proposal-closed` | Wiki Proposal Closed | `wiki-proposals/index.jsonl` | Librarian (`celestia wiki write`, `celestia wiki decline`) | `P_WIKI_CLOSED` | [wiki.proposal-closed](wiki.proposal-closed.md) |
 | `health.digest` | Health Digest | `health.jsonl` | runner | `P_HEALTH` | [health.digest](health.digest.md) |
 | `guard.alert` | Guard Alert | `alerts.jsonl` | runner, from a hook report | `P_ALERT` | [guard.alert](guard.alert.md) |
 | `runner.sleep` | Runner Sleep | `runner/sleeps.jsonl` | runner | `P_SLEEP` | [runner.sleep](runner.sleep.md) |

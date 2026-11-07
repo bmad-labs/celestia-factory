@@ -1,0 +1,17 @@
+[
+  {
+    "request": {
+      "request_id": "operations-director:wiki-decline:test-users",
+      "proposal_id": "0199a6f0-0600-7000-8000-000000000600",
+      "reason": "The lesson links no Decision Record, issue or merged PR, so it stands on nothing"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-002e-7000-8000-00000000002e"
+      }
+    }
+  }
+]

@@ -907,6 +907,93 @@
     "command": "celestia wiki write"
   },
   {
+    "name": "agent.wiki.decline",
+    "transport": "rpc",
+    "group": "wiki",
+    "module": "knowledge",
+    "controller": "KnowledgeController",
+    "useCase": "DeclineWikiProposalUseCase",
+    "callers": [
+      "operations-director"
+    ],
+    "requirements": "FR-22",
+    "description": "Decline one open Wiki Proposal with a reason, so the proposer learns why the lesson does not enter the Factory Wiki. The Librarian only.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "proposal_id": {
+          "$ref": "common:uuid7",
+          "description": "The `wiki.proposed` record id of the proposal"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Why the lesson does not enter the Factory Wiki, in plain words"
+        }
+      },
+      "required": [
+        "request_id",
+        "proposal_id",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema, or the proposal is unknown or already closed"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "Your Role cannot use this command"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Decline a lesson without evidence",
+        "request": {
+          "request_id": "operations-director:wiki-decline:test-users",
+          "proposal_id": "0199a6f0-0600-7000-8000-000000000600",
+          "reason": "The lesson links no Decision Record, issue or merged PR, so it stands on nothing"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-002e-7000-8000-00000000002e"
+          }
+        }
+      }
+    ],
+    "command": "celestia wiki decline"
+  },
+  {
     "name": "agent.channel.create",
     "transport": "rpc",
     "group": "talk",

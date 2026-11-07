@@ -80,7 +80,11 @@ from celestia.modules.help.usecases.record_decision_usecase import RecordDecisio
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.modules.knowledge import knowledge_module
 from celestia.modules.knowledge.knowledge_controller import KnowledgeController
+from celestia.modules.knowledge.usecases.decline_wiki_proposal_usecase import (
+    DeclineWikiProposalUseCase,
+)
 from celestia.modules.knowledge.usecases.lesson_evidence import LessonEvidence
+from celestia.modules.knowledge.usecases.lint_wikis_usecase import LintWikisUseCase
 from celestia.modules.knowledge.usecases.propose_wiki_change_usecase import ProposeWikiChangeUseCase
 from celestia.modules.knowledge.usecases.write_wiki_page_usecase import WriteWikiPageUseCase
 from celestia.modules.memory import memory_module
@@ -242,6 +246,9 @@ from celestia.shared.files.repositories.json_meter_state_repository import (
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
+from celestia.shared.files.repositories.json_wiki_lint_day_repository import (
+    JsonWikiLintDayRepository,
+)
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.rejected_change_file_repository import RejectedChangeFileRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
@@ -709,8 +716,17 @@ def build_runner(
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)
     knowledge = KnowledgeController(
         ProposeWikiChangeUseCase(records, wiki_files, lesson_evidence),
-        WriteWikiPageUseCase(wiki_files, lesson_evidence),
+        WriteWikiPageUseCase(records, wiki_files, lesson_evidence),
+        DeclineWikiProposalUseCase(records),
     )
+    lint_wikis = LintWikisUseCase(
+        records,
+        wiki_files,
+        JsonWikiLintDayRepository(home.wiki_lint_file),
+        bus,
+    )
+    for timer, named in knowledge_module.timer_entries(lint_wikis).items():
+        entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     reading = ReadingController(
         TailRecordsUseCase(records),
         SearchRecordsUseCase(records),

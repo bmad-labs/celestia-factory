@@ -662,6 +662,79 @@
       }
     },
     {
+      "name": "agent.wiki.decline",
+      "summary": "Decline one open Wiki Proposal with a reason, so the proposer learns why the lesson does not enter the Factory Wiki. The Librarian only.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "proposal_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/uuid7",
+            "description": "The `wiki.proposed` record id of the proposal"
+          }
+        },
+        {
+          "name": "reason",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Why the lesson does not enter the Factory Wiki, in plain words"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/uuid7"
+                }
+              },
+              "required": [
+                "record_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "agent.channel.create",
       "summary": "Open a group Channel with its members; you become its owner.",
       "paramStructure": "by-name",

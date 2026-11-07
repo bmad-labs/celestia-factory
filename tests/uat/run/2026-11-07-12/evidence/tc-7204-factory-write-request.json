@@ -1,0 +1,3 @@
+{"request_id": "operations-director:wiki:factory-page", "wiki": "factory",
+ "page": "testing/test-users.md",
+ "text": "# Test users\n\nOne seed user serves the e2e tests.", "log_line": "testing/test-users: first page"}

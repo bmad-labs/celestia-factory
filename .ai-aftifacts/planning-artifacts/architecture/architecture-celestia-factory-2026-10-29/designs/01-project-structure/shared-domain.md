@@ -114,6 +114,8 @@ Implemented in `shared/files/repositories/`; wired by the process app (guide §1
 | `RejectedChangeRepository` | `RejectedChangeFileRepository` | `keep(path, now) -> str`: moves a stray file to `.factory/archive/rejected/<time>/<path>` |
 | `BlueprintRepository` | `FileBlueprintRepository` | `files(blueprint) -> list[str] \| None`: every file below the folder, relative with `/`; None when it is not a folder. Names only; skips hidden entries and `node_modules/`; never writes |
 | `ConfigRepository` | `TomlConfigRepository` (`shared/config/`) | `load() -> Config`: reads every config file again; `CF604` empty required setting, `CF608` any other problem |
+| `WikiRepository` | `WikiFileRepository` | `page_names(folder) -> tuple[str, ...]`, `page_text(folder, name) -> str \| None` (None when the page is not there), `folders() -> tuple[str, ...]` (`wiki`, then every `labs/<lab-id>/wiki`, sorted), `replace_page(folder, page, text) -> str`, `append_line(folder, name, line)`, `write_file(path, text)`. A page is a name inside the folder; a refusal raises `CF101` |
+| `WikiLintDayRepository` | `JsonWikiLintDayRepository` (`registry/wiki-lint.json`) | `day() -> str \| None` (the local day the Wikis were last linted), `save(day)`. A file that does not parse answers None, so the next `loop` lints again |
 
 ## API interfaces (`apis/`)
 

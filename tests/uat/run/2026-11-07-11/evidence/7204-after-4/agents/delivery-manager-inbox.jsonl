@@ -1,0 +1,1 @@
+{"id":"01a1b585-ca2b-759b-91a9-41bc7201ff01","time":"2026-11-07T10:20:06.566Z","agent":"runner","kind":"inbox.item","request_id":"runner:wiki-lint:2026-11-07:labs/lab-1/wiki:5d0c2d45118d","to":"delivery-manager","item":"notice","ref":"labs/lab-1/wiki/testing/seed-user.md","summary":"testing/seed-user.md links to testing/notes/gone.md, which is not a page of this wiki"}

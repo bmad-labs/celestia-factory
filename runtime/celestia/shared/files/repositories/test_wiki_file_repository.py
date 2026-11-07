@@ -131,3 +131,54 @@ def test_should_refuse_a_path_that_leaves_the_factory_folder_when_a_page_is_writ
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert not (tmp_path / "outside.md").exists()
+
+
+def test_should_answer_the_text_of_a_page_when_the_page_is_read(tmp_path):
+    # Arrange
+    target = _target(tmp_path)
+    target.replace_page(FOLDER, "testing/seed-user.md", "# Seed user\n")
+
+    # Act
+    text = target.page_text(FOLDER, "testing/seed-user.md")
+
+    # Assert
+    assert text == "# Seed user\n"
+
+
+@pytest.mark.parametrize(("folder", "name"), [(FOLDER, "notes.md"), ("labs/lab-1/wiki", "index.md")])
+def test_should_answer_no_page_when_the_page_is_not_there(tmp_path, folder, name):
+    # Arrange
+    target = _target(tmp_path)
+    target.replace_page(FOLDER, "testing/seed-user.md", "# Seed user\n")
+
+    # Act
+    text = target.page_text(folder, name)
+
+    # Assert
+    assert text is None
+
+
+def test_should_list_the_factory_wiki_then_each_lab_wiki_when_the_folders_are_read(tmp_path):
+    # Arrange
+    target = _target(tmp_path)
+    target.replace_page("labs/lab-2/wiki", "b.md", "# B\n")
+    target.replace_page("wiki", "factory.md", "# Factory\n")
+    target.replace_page("labs/lab-1/wiki", "a.md", "# A\n")
+    (tmp_path / "labs/lab-3").mkdir()
+
+    # Act
+    folders = target.folders()
+
+    # Assert
+    assert folders == ("wiki", "labs/lab-1/wiki", "labs/lab-2/wiki")
+
+
+def test_should_list_no_folder_when_no_wiki_exists(tmp_path):
+    # Arrange
+    target = _target(tmp_path)
+
+    # Act
+    folders = target.folders()
+
+    # Assert
+    assert folders == ()

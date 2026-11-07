@@ -1,0 +1,2 @@
+{"request_id": "lab-1-dev:wiki-propose:test-users", "slug": "test-users", "topic": "test users",
+ "text": "Use one seed user for the App Validator and the e2e tests."}

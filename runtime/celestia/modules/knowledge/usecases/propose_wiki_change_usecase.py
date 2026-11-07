@@ -10,11 +10,9 @@ from celestia.modules.knowledge.usecases.lesson_evidence import LessonEvidence
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.wiki_repository import WikiRepository
-from celestia.shared.domain.rules.wiki import PROPOSAL_INDEX, proposal_path
+from celestia.shared.domain.rules.wiki import PROPOSAL_INDEX, PROPOSED, proposal_path
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
-
-PROPOSED = "wiki.proposed"
 
 
 class ProposeWikiChangeUseCase:

@@ -1,0 +1,45 @@
+celestia wiki decline — agent.wiki.decline
+
+Decline one open Wiki Proposal with a reason, so the proposer learns why the lesson does not enter the Factory Wiki. The Librarian only.
+
+Input: one JSON object on stdin, or these flags. Stdin wins when you give both.
+  --request-id  string
+  --proposal-id  string
+  --reason  string
+
+Input schema:
+{
+  "type": "object",
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9:._/-]+$",
+      "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+    },
+    "proposal_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "The `wiki.proposed` record id of the proposal"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Why the lesson does not enter the Factory Wiki, in plain words"
+    }
+  },
+  "required": [
+    "request_id",
+    "proposal_id",
+    "reason"
+  ],
+  "additionalProperties": false
+}
+
+Errors:
+  CF207  The caller is not inside a session the runner started
+  CF101  Input does not match the schema, or the proposal is unknown or already closed
+  CF104  Request id reused with other input
+  CF201  Your Role cannot use this command
