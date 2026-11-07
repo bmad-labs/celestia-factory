@@ -2,7 +2,7 @@
 title: '6.1 Release report when a Feature is done'
 type: 'feature'
 created: '2026-11-06'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: '62c6385'

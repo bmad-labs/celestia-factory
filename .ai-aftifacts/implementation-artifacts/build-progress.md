@@ -10,8 +10,10 @@ file says where a new session picks up and how the work is run.
   `epic-4-retro-2026-11-04.md`, actions `RETRO-4-01`, `-02` applied, `-03`, `-04`, `-05` open.
 - Epic 5: all ten Stories done and merged, and the approved 42-clause design batch landed at
   `d4bdd32`. Retrospective at `epic-5-retro-2026-11-06.md`.
-- Epic 6: 6.1, 6.2, 6.3, 6.5 and 6.6 done and merged. 6.4 (Delivery Manager and Review Lead restart
-  at an Epic edge) is built and in review, then the Epic retrospective.
+- Epic 6: all six Stories done and merged at `931d1a8`. Retrospective at
+  `epic-6-retro-2026-11-07.md`, verdict `accepted-with-open-items`, actions `RETRO-6-01` … `-08`
+  open. `RETRO-6-01` (record reconciliation) is applied on `main`; the plan and the specs read
+  their real runs.
 
 ## How a Story is built here
 
@@ -22,24 +24,27 @@ holding the gate counts, the UAT table and the `## Review Triage Log`.
 
 ## Next Story
 
-Epic 6's retrospective, once Story 6.4 is merged. Story 6.4 is built and awaits review.
+Epic 7, "The Factory gets better every day", in order `7.1` … `7.7`:
 
-Facts that save a planning pass for 6.4:
+| Story | Title |
+| --- | --- |
+| 7.1 | Cost of every finished Story |
+| 7.2 | The Librarian keeps the Factory Wiki |
+| 7.3 | Daily review report |
+| 7.4 | Agent work review from session logs |
+| 7.5 | Interview Agents |
+| 7.6 | Proposals the User approves |
+| 7.7 | Publish the Factory Wiki to `staging` |
 
-- The restart hangs off the Retro PR merge: `ExecuteRequestUseCase._merge_retro` sends
-  `EpicRestartCommand` after `_merge_pr` and on the merged short-circuit, so a replayed merge restarts.
-- Both Roles end through the one shutdown order: one `restart` record with two `NOTICE` steps,
-  `end_reason: epic-restart`, and `Relaunch.fresh` so the new session keeps no transcript.
-- The guard reads the plan and every run state from one call; a Story of the unit that still runs holds
-  the restart back, and the next merged replay asks again.
-- The notice is keyed `runner:notice:epic-restart:<unit>:<role>`, so a repeated ask writes no second item.
+Start with 7.1. `RETRO-6-06` (split `ExecuteRequestUseCase`) may go first if the leader takes it as a
+refactor Story; `RETRO-6-08` (reply intake) belongs to a Story before the first real review loop.
 
 ## Gates
 
 `uv run --no-project --with ruff==0.17.3 ruff format --check`, the same with `ruff check`,
 `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest`,
 `source ~/.nvm/nvm.sh && nvm use 26 && node --test "installer/**/test_*.mjs"`. Current baseline after
-Story 6.6: 5109 passed, 36 installer tests.
+Story 6.4: 5310 passed, 36 installer tests.
 
 ## UAT
 

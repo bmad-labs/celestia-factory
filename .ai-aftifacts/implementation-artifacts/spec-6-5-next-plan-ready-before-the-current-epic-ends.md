@@ -2,7 +2,7 @@
 title: '6.5 Next plan ready before the current Epic ends'
 type: 'feature'
 created: '2026-11-06'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'b13e1bc'

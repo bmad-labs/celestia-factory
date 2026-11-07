@@ -225,8 +225,8 @@ insertions(+), 90 deletions(-)` and `git status --short` 51 entries, two of them
 - AC 2 and AC 3 have no UAT case. They live in skill text, which a run cannot observe, so the unit tests are the
   only proof; say so if a case is expected.
 - No unit test lands a restart through `retry()` after a *running Story* ends: `:394` retries after a stop
-  record, and `:411` lands after the Story ends but calls `execute`. The composition is proven only in
-  `TC-6.4-04`'s second leg, which is NOT RUN.
+  record, and `:411` lands after the Story ends but calls `execute`. The composition is proven only by
+  `TC-6.4-04`'s second leg in `tests/uat/run/2026-11-07-07/`.
 - `TC-6.4-01` asserts the Delivery Manager's bell holds two wake lines (the notice and the merge's own
   outcome). That count comes from `WakeAgentHandler`'s re-arm rule, read by hand; no run has observed it.
 
@@ -237,7 +237,7 @@ insertions(+), 90 deletions(-)` and `git status --short` 51 entries, two of them
 | `TC-6.4-01` | AC 1: the merged Retro PR writes one `restart` record for both Roles; each notice is keyed `runner:notice:epic-restart:epic-6:6-3:<role>`, gives the Handover command first with `--work-unit epic-6` and `--request-id <id>`, then the save; the merge's own `request-outcome` item is told apart; each bell rings for the notice | plan valid for the real `YamlPlanRepository`; ids, two-space endings, `bash -n` on 3 blocks | **PASS** 2026-11-07-05, twice (`tc-6401`, `tc-6401b`): 11/11 lines |
 | `TC-6.4-02` | AC 1: with no save, the 180 s timeout ends both sessions with `end_reason: epic-restart` and logs both misses | same | **PASS** 2026-11-07-05: 8/8 lines |
 | `TC-6.4-03` | AC 1: both come back with a new session id, no `--resume`, a first prompt naming the Role skill, and the Term Set names; each save answers `data.acknowledged` | same | **PASS** 2026-11-07-06: 10/10 lines |
-| `TC-6.4-04` | AC 4: a Story of the unit still `building` holds the restart back, sends no notice, keeps `registry/epic-restart.json`, refuses a claim of Story `7-1` with `CF413` and reason `epic-restart`, and logs the wait; once the Delivery Manager parks Story `6-2` through `celestia run set`, the `loop` entry lands the restart with keys on `6-2` and drops the ask | same | **BLOCKED** 2026-11-07-06 (case defect, fixed, rerun pending) |
+| `TC-6.4-04` | AC 4: a Story of the unit still `building` holds the restart back, sends no notice, keeps `registry/epic-restart.json`, refuses a claim of Story `7-1` with `CF413` and reason `epic-restart`, and logs the wait; once the Delivery Manager parks Story `6-2` through `celestia run set`, the `loop` entry lands the restart with keys on `6-2` and drops the ask | same | **PASS** 2026-11-07-07: 13/13 lines |
 
 **UAT run 2026-11-07-05.** The VM `factory-lab`, headless; evidence in `tests/uat/run/2026-11-07-05/`.
 `TC-6.4-01` proved the whole AC 1 record path end to end: one `restart` record, both steps `epic-restart`
@@ -267,8 +267,10 @@ while the runner writes records with `separators=(",", ":")`
 
 The fix is case-only: the state log is seeded in the runner's compact shape and both state assertions
 use the compact pattern. Every other pattern in the four cases reads a fact file the case's own Python
-prints, a harness line or the runner's text log, so no other pattern can meet this defect. One rerun of
-`TC-6.4-04` must show 13/13.
+prints, a harness line or the runner's text log, so no other pattern can meet this defect. `TC-6.4-04`
+then passed 13/13 in run `tests/uat/run/2026-11-07-07`: the merge answered `ok` with no restart record,
+the ask survived as `epic-6/6-2`, the claim was refused `CF413`, and the park landed both steps and both
+notices.
 
 AC 2 and AC 3 remain BLOCKED: the two Handover Note sections live in skill text, which no run observes,
 so the unit tests are their only proof; a UAT case would need a rendered note, not a text match.
