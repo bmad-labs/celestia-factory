@@ -1,0 +1,1 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"slices": [{"session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", "path": "/tmp/cfuat-37/home/slices/7-4/lab-1-dev-7-4-0.jsonl", "entries": 6, "compacted": true}]}}
