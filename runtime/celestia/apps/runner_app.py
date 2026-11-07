@@ -115,6 +115,7 @@ from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseC
 from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUseCase
 from celestia.modules.sessions import sessions_module
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
+from celestia.modules.sessions.commands.handlers.epic_restart_handler import EpicRestartHandler
 from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
 from celestia.modules.sessions.commands.handlers.stop_session_handler import StopSessionHandler
 from celestia.modules.sessions.commands.handlers.wake_agent_handler import WakeAgentHandler
@@ -123,6 +124,7 @@ from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopU
 from celestia.modules.sessions.usecases.compact_session_usecase import CompactSessionUseCase
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
 from celestia.modules.sessions.usecases.count_compaction_usecase import CountCompactionUseCase
+from celestia.modules.sessions.usecases.epic_restart_usecase import EpicRestartUseCase
 from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RefreshSessionStatusUseCase,
@@ -222,6 +224,7 @@ from celestia.shared.files.repositories.file_write_journal import FileWriteJourn
 from celestia.shared.files.repositories.json_compaction_state_repository import (
     JsonCompactionStateRepository,
 )
+from celestia.shared.files.repositories.json_epic_restart_repository import JsonEpicRestartRepository
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_meter_state_repository import (
     JsonMeterStateRepository,
@@ -457,6 +460,21 @@ def build_runner(
         home.gate / READINESS_WORKTREE,
         bus,
     )
+    # The plan and `origin/staging` come from the gate's merge tree, the tree the board sync resets, so a
+    # Story merged less than one loop ago can answer `CF411` until that sync runs.
+    merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
+    # The Epic restart the merge asks for, and the loop entry that retries one a refusal held back.
+    # One repository for the use case and the claim gate: both read `registry/epic-restart.json`.
+    epic_restart_pending = JsonEpicRestartRepository(home.epic_restart_file)
+    epic_restart = EpicRestartUseCase(
+        stop,
+        sessions.registry,
+        records,
+        merge_plan,
+        epic_restart_pending,
+        bus,
+        health,
+    )
     handlers = _command_handlers(
         home,
         repo,
@@ -474,6 +492,7 @@ def build_runner(
         runtime,
         bus,
         grade_readiness,
+        epic_restart,
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -522,10 +541,11 @@ def build_runner(
         refresh_status,
         recover_after_sleep,
         advance_stop,
-        ConfirmFinalSaveUseCase(stop),
+        ConfirmFinalSaveUseCase(stop, records),
         CountCompactionUseCase(sessions.registry, compaction_states),
         restart_on_signal,
         compact_session,
+        epic_restart,
     )
     for timer, named in sessions_module.timer_entries(sessions_controller).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -607,9 +627,6 @@ def build_runner(
         RetireMemoryUseCase(records, home.factory_root),
         WriteHandoverUseCase(records),
     )
-    # The plan and `origin/staging` come from the gate's merge tree, the tree the board sync resets, so a
-    # Story merged less than one loop ago can answer `CF411` until that sync runs.
-    merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
     # The one writer of `worktrees.json` on the loop, and the Lab create's writer for the Validator entry.
     refresh_worktrees = RefreshWorktreesUseCase(outside.git, snapshots, records)
     execute_request = ExecuteRequestUseCase(
@@ -668,6 +685,7 @@ def build_runner(
             snapshots,
             bus,
             github,
+            epic_restart_pending,
         ),
         RecordHoldoutResultUseCase(records),
         SubmitVerdictUseCase(github, records, snapshots, sessions.registry, bus),
@@ -746,6 +764,7 @@ def _command_handlers(
     runtime: FileRuntimeRepository,
     bus: CommandBus,
     grade_readiness: GradeReadinessUseCase,
+    epic_restart: EpicRestartUseCase,
 ) -> list[
     SyncStagingHandler
     | DispatchStoryHandler
@@ -761,6 +780,7 @@ def _command_handlers(
     | EnsureLabChannelHandler
     | OpenEscalationHandler
     | StopSessionHandler
+    | EpicRestartHandler
 ]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
     merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
@@ -825,6 +845,7 @@ def _command_handlers(
             OpenEscalationUseCase(github, records, sessions.registry, config, repo)
         ),
         StopSessionHandler: StopSessionHandler(StopSessionUseCase(stop, sessions.registry, records, bus)),
+        EpicRestartHandler: EpicRestartHandler(epic_restart),
     }
     return [
         built[handler]

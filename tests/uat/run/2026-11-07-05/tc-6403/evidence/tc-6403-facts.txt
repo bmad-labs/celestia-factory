@@ -1,0 +1,8 @@
+launch Domain Keeper --session-id
+prompt Load the factory-delivery-manager skill and follow its boot read order.
+launch Neuvillette --session-id
+prompt Load the factory-review-lead skill and follow its boot read order.
+old_sessions 0
+stop_present False
+ended delivery-manager 1 epic-restart True
+ended review-lead 1 epic-restart True

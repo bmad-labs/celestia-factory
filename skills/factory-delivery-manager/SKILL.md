@@ -30,6 +30,30 @@ an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint`
 Use the Blueprint's terms the same way everywhere: in code, Stories, Channels and messages to the User
 (FR-28). When you are unsure what the User cares about, look in User Priorities first.
 
+## Handover Note
+
+You start every Epic in a new session, so the context you carry must be written down before the Epic
+ends (FR-35). The runner sends you a notice when the Epic's Retro PR has merged: write your Handover Note,
+do your final save, and the runner starts a fresh session for you. That session reads the note first,
+at step 1 of `## Boot`.
+
+Write the note with `celestia handover write --scope epic --work-unit <unit> --request-id <your-id> --text "<your note>"`,
+and cover these six points in this order:
+
+- **Stories still in progress and their status**: each Story, its run state and the Lab that holds it.
+- **Open Help Requests and Escalations**: each one, who owes the answer and the deadline.
+- **Answers owed to or by the User**: what the User must still decide, and what you still owe them.
+- **Decisions with reasons**: what the Epic decided and why, so the next Epic does not decide it again.
+- **Lessons and risks**: what went wrong, what worked, and what the next Epic must watch.
+- **Where the next Epic starts in the Ticket Tree**: the next work unit and its first Story.
+
+Write the note before your save. A `shutdown` notice whose line names the Epic restart is that notice;
+follow `## Final save` and call `celestia final-save` last. The runner logs a missed handover when your
+save arrives with no Epic note since the notice, because the next session reads the note alone.
+
+The new session starts with no transcript, so nothing else carries over. Write down every fact the
+next session needs, then rely on the note, your Agent Memory and the Wikis for the rest.
+
 ## Holdout Scenarios
 
 The hidden acceptance checks stay under `.ai-aftifacts/planning-artifacts/holdouts/`. They are not yours to
@@ -81,6 +105,11 @@ When the Story you claim is the last of its work unit, the runner rings the PO A
 unit's Plan PR: do not wait for it and do not open the plan yourself. Claim the next ready Story.
 
 The runner writes the Lab record and the Lab `general` Channel; you never write them.
+
+When your session starts after an Epic restart, the previous Epic is closed. Open the next unit's Labs
+with new names (above), promote the lasting parts of your Handover Note to those Lab Wikis with
+`celestia wiki write`, and send the Factory-wide lessons as one Wiki Proposal with
+`celestia wiki propose` (FR-35).
 
 ## Validate a Story
 

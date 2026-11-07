@@ -238,3 +238,41 @@ def test_should_drop_one_step_and_keep_the_rest_when_a_relaunched_session_leaves
 
     # Assert
     assert [step.agent_id for step in result.sessions] == ["architect"]
+
+
+def test_should_keep_the_fresh_flag_of_an_epic_restart_when_the_record_round_trips():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(
+            _step(
+                end_reason="epic-restart",
+                relaunch=Relaunch(Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5", fresh=True),
+            ),
+        ),
+    )
+
+    # Act
+    result = Shutdown.from_document(shutdown.to_document())
+
+    # Assert
+    assert result == shutdown
+    assert result.session("po").relaunch.fresh is True
+
+
+def test_should_keep_the_fresh_key_absent_when_the_step_is_not_fresh():
+    # Arrange
+    shutdown = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        mode=ShutdownMode.RESTART,
+        sessions=(_step(end_reason="signal-restart", relaunch=Relaunch(Role.PO, "s-1")),),
+    )
+
+    # Act
+    document = shutdown.to_document()
+
+    # Assert
+    assert "fresh" not in document["sessions"][0]["relaunch"]

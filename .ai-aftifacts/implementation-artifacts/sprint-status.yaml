@@ -114,7 +114,7 @@ development_status:
   6-1-release-report-when-a-feature-is-done: done
   6-2-problems-the-user-files-become-stories: done
   6-3-retrospective-at-the-end-of-each-epic: done
-  6-4-delivery-manager-and-review-lead-restart-fresh-each-epic: backlog
+  6-4-delivery-manager-and-review-lead-restart-fresh-each-epic: done
   6-5-next-plan-ready-before-the-current-epic-ends: done
   6-6-blueprint-changes-flag-the-stories-they-affect: done
   epic-6-retrospective: optional

@@ -1,0 +1,134 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2197
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=c78376287a6bf479bd27c45135eab26188eb1082
+seeded 443f9f296900e4638b6ed4d182d9edfd19c91ee2
+runner_pid=2600
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=c78376287a6bf479bd27c45135eab26188eb1082
+--- verify: the runner restarted over the seeded home
++ grep -c socket_exit=0 /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-restart.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: Story 6-2's run reads building
++ grep -c '"to":"building"' /tmp/cfuat-37/home/gate/state/.factory/runs/6-2/state.jsonl
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a1b373-021e-769e-b56f-d58099260b58", "state": "accepted", "outcome": "PR 51 squash-merged to staging with the epic-6 retrospective reviewed by the Review Lead"}}
+stop_present False
+asks 1
+ask epic-6 6-2
+notices delivery-manager 0
+outcomes delivery-manager 1
+notices review-lead 0
+outcomes review-lead 0
+{"status": "refused", "code": "CF413", "message": "`epic-restart`: the Delivery Manager restarts after epic-6; claim a Story of epic-6 or wait for the restart to land"}
+--- verify: the merge still answered ok
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["status"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-merge.json
+ok
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: no restart record was written
++ grep -c '^stop_present False$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: no Epic-restart notice in either inbox, one outcome item for the merge alone
++ grep -c '^notices delivery-manager 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ grep -c '^notices review-lead 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ grep -c '^outcomes delivery-manager 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ grep -c '^outcomes review-lead 0$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: the refusal kept the ask, marked by the unit and its last Story
++ grep -c '^asks 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ grep -c '^ask epic-6 6-2$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-facts.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: the claim is refused while the ask holds
++ python3 -c 'import json,sys; answer=json.load(open(sys.argv[1])); print(answer["code"], "epic-restart" in answer["message"], "epic-6" in answer["message"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-claim.json
+CF413 True True
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: the runner logged why it waits
++ grep -c 'epic-6: Story 6-2 has not ended; the Epic restart waits' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-runner.log
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+ask_units -
+steps 2
+notices delivery-manager 1
+key runner:notice:epic-restart:epic-6:6-2:delivery-manager
+notices review-lead 1
+key runner:notice:epic-restart:epic-6:6-2:review-lead
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b373-3a33-72f1-bff5-03598a33a0c2", "from": "building", "to": "parked"}}
+--- verify: the park ran through the runner
++ python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["status"])' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-park.json
+ok
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: Story 6-2 reads parked, so the unit has no Story left that runs
++ grep -c '"to":"parked"' /tmp/cfuat-37/home/gate/state/.factory/runs/6-2/state.jsonl
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: the held ask became a real restart, one record with both steps
++ grep -c '^steps 2$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: each Role holds one notice keyed by the unit, Story 6-2 and the Role
++ grep -c '^notices delivery-manager 1$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ grep -c '^key runner:notice:epic-restart:epic-6:6-2:delivery-manager$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ grep -c '^key runner:notice:epic-restart:epic-6:6-2:review-lead$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+--- verify: the pending ask is dropped once the steps land
++ grep -c '^ask_units -$' /Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/evidence/tc-6404-retry.txt
+1
++ echo verify_exit=0
+verify_exit=0
++ set +x
+no health.json (no health problem)
+ask_after_absent=0
+health_absent=0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/case04.sh: line 331:  2609 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-6404-go" ]; do
+    sleep 1;
+done; celestia request < "$RUN_DIR/evidence/tc-6404-merge-request.json" > "$RUN_DIR/evidence/tc-6404-merge.json" 2>&1; sleep 12; celestia run set < "$RUN_DIR/evidence/tc-6404-claim-request.json" > "$RUN_DIR/evidence/tc-6404-claim.json" 2>&1; while [ ! -e "$RUN_DIR/evidence/tc-6404-park-go" ]; do
+    sleep 1;
+done; celestia run set < "$RUN_DIR/evidence/tc-6404-park-request.json" > "$RUN_DIR/evidence/tc-6404-park.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-07/case04.sh: line 331:  2610 Terminated: 15          sleep 3600
+tmux_stopped=0
+home_removed=0
+CASE_DONE
+CASE_EXIT=0

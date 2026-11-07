@@ -1,0 +1,33 @@
+{
+  "sessions": [
+    {
+      "agent_id": "delivery-manager",
+      "role": "delivery-manager",
+      "session_id": "1b6fc6f5-db4d-5ef9-95df-a6ec0dcc5392",
+      "display_name": "Domain Keeper",
+      "pid": 5481,
+      "window_id": "@1",
+      "marker": "n-uat37",
+      "runtime_sha": "a530ec4416efbe59e41e2cae5d939a5c59df86ee",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0
+    },
+    {
+      "agent_id": "review-lead",
+      "role": "review-lead",
+      "session_id": "11cfb155-3691-5d00-a866-c1d31ee4eea6",
+      "display_name": "Ashblade",
+      "pid": 5483,
+      "window_id": "@1",
+      "marker": "n-uat37",
+      "runtime_sha": "a530ec4416efbe59e41e2cae5d939a5c59df86ee",
+      "started_at": "2026-11-02T09:00:00Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0
+    }
+  ],
+  "updated_at": "2026-11-02T09:00:00Z"
+}

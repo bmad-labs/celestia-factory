@@ -73,6 +73,7 @@ def _claim(**changes):
         "escalations": lambda: (),
         "budget": lambda: _budget(),
         "paused": lambda: False,
+        "restart_pending": lambda: (),
         "lab_id": LAB,
     }
     arguments.update(changes)

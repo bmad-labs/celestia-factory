@@ -10,8 +10,8 @@ file says where a new session picks up and how the work is run.
   `epic-4-retro-2026-11-04.md`, actions `RETRO-4-01`, `-02` applied, `-03`, `-04`, `-05` open.
 - Epic 5: all ten Stories done and merged, and the approved 42-clause design batch landed at
   `d4bdd32`. Retrospective at `epic-5-retro-2026-11-06.md`.
-- Epic 6: 6.1, 6.2, 6.5 and 6.6 done and merged. 6.3 (retrospective at each unit's end) and 6.4
-  (Delivery Manager and Review Lead restart at an Epic edge) remain, then the Epic retrospective.
+- Epic 6: 6.1, 6.2, 6.3, 6.5 and 6.6 done and merged. 6.4 (Delivery Manager and Review Lead restart
+  at an Epic edge) is built and in review, then the Epic retrospective.
 
 ## How a Story is built here
 
@@ -22,23 +22,17 @@ holding the gate counts, the UAT table and the `## Review Triage Log`.
 
 ## Next Story
 
-Epic 6 Story 6.3, "Retrospective at the end of each Epic". Then 6.4.
+Epic 6's retrospective, once Story 6.4 is merged. Story 6.4 is built and awaits review.
 
-Facts that save a planning pass for 6.3:
+Facts that save a planning pass for 6.4:
 
-- BMAD's retro is `bmad-retrospective`, run headless with an explicit target: `-H <N>` for a
-  project-flow Epic, `-H <spec folder path>` for a quick unit (AD-6). The previous unit's retro
-  document, from `factory-plan.yaml` order, is extra context.
-- `_bmad/custom/bmad-retrospective.toml` carries the persistent fact that the retro matches commits by
-  Factory Story id; the gate's squash-merge subject starts with that id, so the match is exact.
-- The trigger is the unit's end: the last Story of the unit merged or parked. The existing claim path
-  already rings the PO for the next unit's plan (Story 6.5,
-  `modules/delivery/usecases/execute_request_usecase.py`); the retro trigger belongs on the same edge.
-- The Retro PR holds only `epic-<N>-retro-*.md`, `specs/*/RETROSPECTIVE.md` and the retro keys in
-  `sprint-status.yaml` (AD-23 Retro row, AD-11). It merges on the Review Lead's verdict, one at a time
-  with Plan PRs.
-- Story 6.4 consumes this: the restart happens after the last Story of the unit is merged or parked and
-  before the DM claims the first Story of the next unit.
+- The restart hangs off the Retro PR merge: `ExecuteRequestUseCase._merge_retro` sends
+  `EpicRestartCommand` after `_merge_pr` and on the merged short-circuit, so a replayed merge restarts.
+- Both Roles end through the one shutdown order: one `restart` record with two `NOTICE` steps,
+  `end_reason: epic-restart`, and `Relaunch.fresh` so the new session keeps no transcript.
+- The guard reads the plan and every run state from one call; a Story of the unit that still runs holds
+  the restart back, and the next merged replay asks again.
+- The notice is keyed `runner:notice:epic-restart:<unit>:<role>`, so a repeated ask writes no second item.
 
 ## Gates
 

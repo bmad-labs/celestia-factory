@@ -1,0 +1,73 @@
+{
+  "next_pr": 42,
+  "next_issue": 62,
+  "next_comment": 3001,
+  "main_sha": "f8a841156d279810f70eb9529d5ada233468865c",
+  "prs": [],
+  "issues": [
+    {
+      "number": 60,
+      "url": "https://github.com/acme/uat37/issues/60",
+      "title": "6-2: Problems the User files become Stories",
+      "body": "Epic: epic-6\nOrder: 1\nKind: feature\n\n<!-- factory-agent=runner; key=board:story:6-2 -->",
+      "labels": [
+        "factory:story"
+      ],
+      "assignee": null
+    },
+    {
+      "number": 61,
+      "url": "https://github.com/acme/uat37/issues/61",
+      "title": "7-1: The next Epic starts here",
+      "body": "Epic: epic-7\nOrder: 2\nKind: feature\n\n<!-- factory-agent=runner; key=board:story:7-1 -->",
+      "labels": [
+        "factory:story"
+      ],
+      "assignee": null
+    }
+  ],
+  "comments": {},
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [
+    {
+      "number": 51,
+      "argv": [
+        "merge",
+        "51",
+        "--squash",
+        "--match-head-commit",
+        "18033f8a44054838be50d152057d9bd93cd2cf7e",
+        "--repo",
+        "acme/uat37"
+      ]
+    }
+  ],
+  "check_runs": [
+    {
+      "name": "factory/graded",
+      "head_sha": "18033f8a44054838be50d152057d9bd93cd2cf7e",
+      "status": "completed",
+      "conclusion": "success",
+      "external_id": "merge:51:18033f8a44054838be50d152057d9bd93cd2cf7e",
+      "output": {
+        "title": "epic-6 retrospective",
+        "summary": "Review Lead approved 18033f8a4405; every path is a Retro output"
+      }
+    }
+  ],
+  "checks": {},
+  "commit_pulls": {},
+  "pr": {
+    "number": 51,
+    "url": "https://github.com/acme/uat37/pull/51",
+    "headRefOid": "18033f8a44054838be50d152057d9bd93cd2cf7e",
+    "headRefName": "retro/epic-6",
+    "baseRefName": "staging",
+    "state": "MERGED",
+    "mergedAt": "2026-11-07T00:24:38Z",
+    "title": "Epic 6 retrospective",
+    "reviews": []
+  }
+}
