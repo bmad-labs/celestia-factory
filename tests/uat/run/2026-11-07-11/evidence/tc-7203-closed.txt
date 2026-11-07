@@ -1,0 +1,4 @@
+closes 1
+result declined
+reason The lesson links no Decision Record, issue or merged PR, so it stands on nothing
+key False

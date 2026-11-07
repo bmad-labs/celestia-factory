@@ -135,7 +135,7 @@ is the response object on stdout.
 | Group | Agent commands (method) |
 | --- | --- |
 | memory | `celestia diary add`, `celestia memory add`, `celestia memory retire`, `celestia handover write`, `celestia final-save` |
-| wiki | `celestia wiki propose`, `celestia wiki write` (Factory Wiki: Librarian; Lab Wiki: that Lab's Agents and the DM) |
+| wiki | `celestia wiki propose`, `celestia wiki write`, `celestia wiki decline` (Factory Wiki: the Librarian writes and declines; Lab Wiki: that Lab's Agents and the DM) |
 | talk | `celestia channel create`, `celestia channel add-member`, `celestia channel post`, `celestia inbox`, `celestia contacts set` (DM) |
 | help and User | `celestia help-request open`, `celestia help-request reply`, `celestia help-request move-up`, `celestia escalation open`, `celestia decision record` |
 | story | `celestia run set`, `celestia holdout result` (App Validator), `celestia review verdict` (Review Lead), `celestia worktree list`, `celestia board status` (DM) |
@@ -146,7 +146,7 @@ is the response object on stdout.
 | Group | Names |
 | --- | --- |
 | Runner socket — control | `control.status`, `control.start`, `control.pause`, `control.resume`, `control.stop`, `control.hold` |
-| Runner socket — Agent commands | `agent.*`, one per command above (31) |
+| Runner socket — Agent commands | `agent.*`, one per command above (33) |
 | Runner socket — hooks | `hook.session-start`, `hook.message-sent`, `hook.alert`, `hook.stop`, `hook.pre-compact`, `hook.stop-failure` |
 | User CLI | `celestia install-check`, `celestia start`, `celestia open`, `celestia status`, `celestia pause`, `celestia resume`, `celestia stop`, `celestia hold`, `celestia smoke-test` |
 | User skill | `factory start <blueprint path>`, `factory open`, `factory status`, `factory pause`, `factory resume`, `factory stop`, `factory hold <agent>` |

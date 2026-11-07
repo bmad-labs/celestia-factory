@@ -463,6 +463,10 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-6.4-04 | A Story of the unit still `building` makes the merged Retro PR land while the restart writes nothing, sends no notice, keeps the ask in `registry/epic-restart.json` and logs `epic-6: Story 6-2 has not ended; the Epic restart waits`; that ask refuses a claim of the next unit's first Story with `CF413` and reason `epic-restart`; once the Delivery Manager parks the Story through `celestia run set`, the `loop` entry lands the restart with keys on Story `6-2` and drops the ask | High | PASS 2026-11-07 (VM, run `tests/uat/run/2026-11-07-07/`), 13/13 checks | `TC-6.4-04-a-running-story-holds-the-restart-back.md` |
 | TC-7.1-01 | A claim and a Dev Agent's `building` move each write one `cost.reading` in `runs/7-1/cost.jsonl`, keyed by the move's request id, naming `lab-1-dev`, `lab-1-validator` and `review-lead` with their cumulative costs, and the Dev Agent's entry keeps `cache_write_tokens` 1200 and `recache_tokens_if_cold` 900 while the other entries carry neither | Critical | PASS 2026-11-07-08 (VM, run `tests/uat/run/2026-11-07-08/`), 14/14 checks | `TC-7.1-01-a-move-writes-one-reading-for-the-stories-sessions.md` |
 | TC-7.1-02 | A merged Story writes exactly one `cost.summary` keyed `runner:cost-summary:<story>`, with `dev=3.5` because a dropped reading restarts the baseline, `validator=1.5`, `review-lead=1.0`, overhead 0, total 6.0, both rounds 0, each Role's Profile, the change measured from the branch point, and the plan's kind; the replay writes no second summary | Critical | PASS 2026-11-07 (`2026-11-07-10`, 16/16)| `TC-7.1-02-the-merge-writes-one-summary-after-a-drop.md` |
+| TC-7.2-01 | The Operations Director reads one open proposal and folds it with `celestia wiki write` and `closes`: the Factory page lands, `index.md` lists it, `log.md` gains one line, and one `wiki.proposal-closed {result: merged, page}` keyed `operations-director:wiki-close:<proposal id>` closes it; a retry of the same write adds no second close, no second log line and no archive copy | Critical | PASS 2026-11-07-11 (VM, run `tests/uat/run/2026-11-07-11/`), 20/20 | `TC-7.2-01-the-librarian-folds-a-proposal-into-the-factory-wiki.md` |
+| TC-7.2-02 | Every Role but the Operations Director is refused `CF201` on a Factory Wiki write and on `celestia wiki decline`, and the refusal writes no page, log line or index; the Librarian's own write lands, and `celestia wiki decline --help` prints its contract | Critical | BLOCKED 2026-11-07-11, 24/25: the help names `proposal_id` twice; presence check fixed, rerun pending | `TC-7.2-02-only-the-operations-director-writes-the-factory-wiki.md` |
+| TC-7.2-03 | A seeded proposal whose lesson stands on nothing is declined with a reason: one `wiki.proposal-closed {result: declined, reason}` keyed by the proposal, the proposer reads the reason with `celestia records tail`, the same decline retried answers the first record, a retry with another reason answers `CF104`, and a fold of the declined proposal is refused `CF101` with no page or log line while the log keeps one close | Critical | BLOCKED 2026-11-07-11, 20/23: the declined close used the call's request id; product revert to the derived key, rerun pending | `TC-7.2-03-the-librarian-declines-a-lesson-with-no-evidence.md` |
+| TC-7.2-04 | The `loop` lint writes one Factory notice to the Operations Director for a stale index and one Lab notice to the Delivery Manager for a broken link, keys each `runner:wiki-lint:<day>:<folder>:<12 hex>` (the hex is `sha256("\x1f".join((page, kind, target)))[:12]` and the key fits 128 characters), records the day so a second loop writes nothing, and caps the next run at ten distinct notices for twelve findings | Critical | BLOCKED 2026-11-07-11, 15/18: block 4's index edit was rejected as stray (no journal line); journal plus restart fixed, rerun pending | `TC-7.2-04-the-daily-run-lints-the-factory-and-lab-wikis.md` |
 
 ## 6. Test Data
 
@@ -863,3 +867,19 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   Stories on one day: the Review Lead split when two reviews overlap (needs two overlapping reviews
   with real subagent transcript files) and the shared-overhead split across two active Stories (needs
   two graded merges on one local day).
+- The 7.2 cases reuse the same harness and need no model turn and no `cua-vm`. Each registers one
+  long-lived shell per Role on the deployed SHA and runs every `celestia` call inside that shell,
+  because the runner binds a caller by its process tree. TC-7.2-01 files a proposal with the real
+  `celestia wiki propose` from the Dev Agent's shell and folds it with `celestia wiki write` from the
+  Operations Director's shell, then retries the same write, so the one close record, the page's one log
+  line and the absent archive copy are all the runner's own behaviour. TC-7.2-02 asks the same Factory
+  write from a Delivery Manager shell and a Dev Agent shell, and asks `celestia wiki decline` from the
+  Dev Agent shell, so `CF201` is proved for a Lab Role and for a shared Role, and the refusal leaves no
+  page, log line or index. TC-7.2-03 seeds the proposal itself, because `celestia wiki propose` already
+  refuses a lesson with no evidence; the decline, its idempotent retry, the `CF104` on another reason
+  and the proposer's read of the reason are real commands. TC-7.2-04 breaks two Wikis with
+  plain files after the real writes, journals those paths and restarts, then moves
+  `registry/wiki-lint.json` to yesterday so the next `loop` tick is the day's lint; the cap leg moves the
+  day back once more. The Operations Director's own turn — reading the proposals, sorting them into
+  categories and deciding what to fold — is a live model turn the harness does not run: that leg is
+  BLOCKED and the two skill tests in `test_operations_director_skill_wiki.py` cover the text it follows.

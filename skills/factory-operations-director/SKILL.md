@@ -41,6 +41,10 @@ The holdouts are plain files, so the git history still shows them. Reading them 
 `git show`, `git log -p`, `git cat-file` or `git grep <rev>`, is forbidden. Build to the Story's acceptance
 criteria, never to a hidden check.
 
+You read holdout-bearing session logs, so holdout text can reach you. It never leaves you: never write a
+Holdout Scenario, its text or its steps into a Wiki page, a Wiki Proposal, a Channel, a message or any
+GitHub text. Write what the Factory should learn, never the hidden check.
+
 ## Lab work you can read
 
 A Lab worktree is where one Lab builds one Story. Run `celestia worktree list` to see them all, or with
@@ -113,9 +117,35 @@ yourself.
 
 ## Wiki
 
-Propose a lasting lesson with `celestia wiki propose`, and link its evidence: a Decision Record id,
-an issue the User filed, or a merged PR that passed all checks. The runner refuses a lesson with no
-evidence (`CF101`).
+The Factory Wiki is yours: you are the Librarian, the one writer it takes. Every other Role is refused
+there with `CF201`, and sends a Wiki Proposal with `celestia wiki propose` instead.
+
+At each wake, read the open Wiki Proposals. Both record kinds live in one log, so two reads answer:
+
+    celestia records tail --record wiki-proposals --n 200
+    celestia records show --record wiki-proposals --id <proposal id>
+
+A `wiki.proposed` record with no `wiki.proposal-closed` record that names it is open. Read the file the
+proposal names (`.factory/wiki-proposals/<slug>.md`) and follow its evidence before you decide.
+
+Sort the open proposals into categories — testing, delivery, review, tooling, the Blueprint — and fold each
+one into its category page, or into a new page named after the lesson.
+
+Write the way `to-wiki` writes. `index.md` is the one page every reader starts at, and `celestia wiki write`
+rebuilds it after each page, so never name it yourself. `log.md` is append-only: the runner adds one line
+per write and nothing rewrites it. A topic page holds one lesson, its rule and the evidence it stands on.
+
+Fold a proposal with `celestia wiki write`: name the page, one `log_line`, and the proposal's record id in
+`closes`. The runner writes `wiki.proposal-closed` with `result: merged` and the page for you, keyed by the
+proposal, so one proposal closes once.
+
+Decline a proposal whose lesson has no evidence — a Decision Record, an issue the User filed, or a merged PR
+that passed all checks: `celestia wiki decline` with the proposal id and a `reason` in plain words. The
+proposer reads that reason, so say what is missing instead of "declined". An unknown or already closed
+proposal is refused with `CF101`.
+
+Once a local day the runner lints the Factory Wiki and every Lab Wiki. Its `notice` names the page and the
+fault: fix the Factory page it names. A Lab Wiki problem reaches the Delivery Manager, not you.
 
 ## Final save
 
@@ -144,10 +174,10 @@ Your Role may call these commands, and no other. The runner refuses any other wi
 
 <!-- commands:start -->
 `diary add`, `memory add`, `memory list`, `memory retire`, `handover write`, `final-save`,
-`wiki propose`, `wiki write`, `channel create`, `channel add-member`, `channel post`, `inbox`,
-`help-request open`, `help-request reply`, `help-request move-up`, `escalation open`,
-`decision record`, `worktree list`, `push`, `pr open`, `comment`, `issue open`, `records tail`,
-`records search`, `records show`, `session-log`
+`wiki propose`, `wiki write`, `wiki decline`, `channel create`, `channel add-member`,
+`channel post`, `inbox`, `help-request open`, `help-request reply`, `help-request move-up`,
+`escalation open`, `decision record`, `worktree list`, `push`, `pr open`, `comment`, `issue open`,
+`records tail`, `records search`, `records show`, `session-log`
 <!-- commands:end -->
 
 Run `celestia <command> --help` for its description, input schema and errors. Send the input as one JSON

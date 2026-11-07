@@ -1,0 +1,120 @@
+===== block 1 (case line 36) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=2946
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=b92c39552c7ba646b652cac50062f3664bfdcf7d
+runner_pid=3364
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=b92c39552c7ba646b652cac50062f3664bfdcf7d
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "labs/lab-1/wiki/testing/seed-user.md"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "wiki/testing/test-users.md"}}
+--- verify case line 101: Then** both wikis were written by the real command
+  out: 1
+  rc: 0
+VERIFY 101 PASS expected=1
+--- verify case line 101: Then** both wikis were written by the real command
+  out: 1
+  rc: 0
+VERIFY 101 PASS expected=1
+--- verify case line 102: And** each Role is registered from its own shell
+  out: 1
+  rc: 0
+VERIFY 102 PASS expected=1
+--- verify case line 102: And** each Role is registered from its own shell
+  out: 1
+  rc: 0
+VERIFY 102 PASS expected=1
+--- verify case line 103: And** the runner restarted over the edited trees, and its wa
+  out: 3
+  rc: 0
+VERIFY 103 PASS expected=3
+snap 7204-after-1
+===== block 2 (case line 107) =====
+yesterday 2026-11-06
+agent operations-director 1
+ref wiki/gone.md
+key runner:wiki-lint:2026-11-07:wiki:0799da20fdd5
+agent delivery-manager 1
+ref labs/lab-1/wiki/testing/seed-user.md
+key runner:wiki-lint:2026-11-07:labs/lab-1/wiki:5d0c2d45118d
+lint_keys 2
+lengths_ok True
+day 2026-11-07
+--- verify case line 144: Then** the Operations Director holds one Factory notice that
+  out: 1
+  rc: 0
+VERIFY 144 PASS expected=1
+--- verify case line 144: Then** the Operations Director holds one Factory notice that
+  out: 1
+  rc: 0
+VERIFY 144 PASS expected=1
+--- verify case line 145: And** its key is the exact runner:wiki-lint:<day>:<folder>:
+  out: 1
+  rc: 0
+VERIFY 145 PASS expected=1
+--- verify case line 146: And** the Delivery Manager holds one Lab notice that names t
+  out: 1
+  rc: 0
+VERIFY 146 PASS expected=1
+--- verify case line 146: And** the Delivery Manager holds one Lab notice that names t
+  out: 1
+  rc: 0
+VERIFY 146 PASS expected=1
+--- verify case line 146: And** the Delivery Manager holds one Lab notice that names t
+  out: 1
+  rc: 0
+VERIFY 146 PASS expected=1
+--- verify case line 147: And** both keys fit the record schema's 128-character limit
+  out: 1
+  rc: 0
+VERIFY 147 PASS expected=1
+--- verify case line 147: And** both keys fit the record schema's 128-character limit
+  out: 1
+  rc: 0
+VERIFY 147 PASS expected=1
+--- verify case line 148: And** the lint recorded today
+  out: 1
+  rc: 0
+VERIFY 148 PASS expected=1
+snap 7204-after-2
+===== block 3 (case line 152) =====
+notices 1
+--- verify case line 166: Then** the second loop wrote no notice
+  out: 1
+  rc: 0
+VERIFY 166 PASS expected=1
+snap 7204-after-3
+===== block 4 (case line 170) =====
+capped 0
+distinct 0
+total 1
+--- verify case line 196: Then** the cap held at ten notices for the twelve findings
+  out: 0
+  rc: 1
+VERIFY 196 FAIL expected=1 observed=0 rc=1
+--- verify case line 197: And** each of the ten carries its own finding key
+  out: 0
+  rc: 1
+VERIFY 197 FAIL expected=1 observed=0 rc=1
+--- verify case line 198: And** the day's earlier Factory notice is still there
+  out: 0
+  rc: 1
+VERIFY 198 FAIL expected=1 observed=0 rc=1
+snap 7204-after-4
+===== block 5 (case line 202) =====
+tmux_stopped=0
+home_removed=0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-11/case-7204.sh: line 301:  3317 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7204-dev-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7204-lab-write-request.json" > "$RUN_DIR/evidence/tc-7204-lab-write.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-07-11/case-7204.sh: line 301:  3318 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7204-od-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7204-factory-write-request.json" > "$RUN_DIR/evidence/tc-7204-factory-write.json" 2>&1; sleep 3600 )
+CASE_EXIT=0

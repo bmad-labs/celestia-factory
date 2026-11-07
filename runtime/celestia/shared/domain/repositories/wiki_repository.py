@@ -12,6 +12,14 @@ class WikiRepository(Protocol):
         """Every page of the folder, sorted, without `index.md`, `log.md` and anything under `archive/`."""
         ...
 
+    def page_text(self, folder: str, name: str) -> str | None:
+        """The text of one page of the folder; None when the folder or the page is not there."""
+        ...
+
+    def folders(self) -> tuple[str, ...]:
+        """Every Wiki folder that exists, sorted: `wiki`, then each `labs/<lab-id>/wiki`."""
+        ...
+
     def replace_page(self, folder: str, page: str, text: str) -> str:
         """Archive the page that is there, then write the new text whole; answer the page's path."""
         ...
