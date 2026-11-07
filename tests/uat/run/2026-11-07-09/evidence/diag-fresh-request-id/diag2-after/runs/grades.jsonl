@@ -1,0 +1,1 @@
+{"id": "0199a6f0-0712-7000-8000-000000000010", "time": "2026-11-07T09:02:00Z", "agent": "runner", "kind": "grade.pr", "request_id": "runner:grade:51:5234b3196a51", "story_id": "7-1", "pr": 51, "sha": "5234b3196a51ab9223deff975b55eb8919d2be85", "base_sha": "542065edee798d19169740cf5171ff8777296e36", "grade": "gold", "failed_checks": [], "risk_flags": []}

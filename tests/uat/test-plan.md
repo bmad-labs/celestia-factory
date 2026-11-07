@@ -461,6 +461,8 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-6.4-02 | With no final save, both steps pass the 180 s timeout, each Role writes one `session.ended` with `end_reason: epic-restart` and `final_save: false`, the registry loses both entries, and the runner logs both missed saves naming the reason | Critical | PASS 2026-11-07-05 (VM, run `tests/uat/run/2026-11-07-05/`) | `TC-6.4-02-with-no-save-both-sessions-end-and-the-miss-is-logged.md` |
 | TC-6.4-03 | Each Role's save reaches the step at once, and both come back with a new session id, no `--resume` and a first prompt that names its Role skill | Critical | PASS 2026-11-07-06 (VM, run `tests/uat/run/2026-11-07-06/`): 10/10 lines; both saves answered `data.acknowledged`, both relaunches carried the Term Set names and the Role skill prompt, no `--resume` | `TC-6.4-03-both-sessions-come-back-fresh.md` |
 | TC-6.4-04 | A Story of the unit still `building` makes the merged Retro PR land while the restart writes nothing, sends no notice, keeps the ask in `registry/epic-restart.json` and logs `epic-6: Story 6-2 has not ended; the Epic restart waits`; that ask refuses a claim of the next unit's first Story with `CF413` and reason `epic-restart`; once the Delivery Manager parks the Story through `celestia run set`, the `loop` entry lands the restart with keys on Story `6-2` and drops the ask | High | PASS 2026-11-07 (VM, run `tests/uat/run/2026-11-07-07/`), 13/13 checks | `TC-6.4-04-a-running-story-holds-the-restart-back.md` |
+| TC-7.1-01 | A claim and a Dev Agent's `building` move each write one `cost.reading` in `runs/7-1/cost.jsonl`, keyed by the move's request id, naming `lab-1-dev`, `lab-1-validator` and `review-lead` with their cumulative costs, and the Dev Agent's entry keeps `cache_write_tokens` 1200 and `recache_tokens_if_cold` 900 while the other entries carry neither | Critical | PASS 2026-11-07-08 (VM, run `tests/uat/run/2026-11-07-08/`), 14/14 checks | `TC-7.1-01-a-move-writes-one-reading-for-the-stories-sessions.md` |
+| TC-7.1-02 | A merged Story writes exactly one `cost.summary` keyed `runner:cost-summary:<story>`, with `dev=3.5` because a dropped reading restarts the baseline, `validator=1.5`, `review-lead=1.0`, overhead 0, total 6.0, both rounds 0, each Role's Profile, the change measured from the branch point, and the plan's kind; the replay writes no second summary | Critical | PASS 2026-11-07 (`2026-11-07-10`, 16/16)| `TC-7.1-02-the-merge-writes-one-summary-after-a-drop.md` |
 
 ## 6. Test Data
 
@@ -846,3 +848,18 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   plan schema requires at least one; TC-6.6-04's first plan is the deliberate unreadable fixture. The DM's
   real `SendMessage` ask to the PO and the re-check Story it opens need a live DM turn, which the harness
   does not run: that leg is BLOCKED and the skill text covers it.
+- The 7.1 cases reuse the same harness and need no model turn and no `cua-vm`. Each seeds
+  `session.started` records under `.factory/labs/lab-1/agents/<agent-id>/sessions.jsonl` and
+  `.factory/agents/review-lead/sessions.jsonl`, because the reading maps a session to its Role from
+  those records and never from the live registry. TC-7.1-01 seeds three meter files under
+  `$FACTORY_HOME/meter/`, so the claim's reading has three entries; its second leg writes a higher
+  Dev reading and moves the Story with the real `celestia run set` from a shell registered as
+  `lab-1-dev`. TC-7.1-02 seeds four `cost.reading` records for the Dev Agent — 3.0, 5.0, a drop to 1.0,
+  then 2.5 — and seeds no meter file at all, so the `merging` and `merged` moves write no reading and
+  the summary reads exactly the four seeded ones; its first reading is a baseline, the drop adds
+  nothing, and the last step adds 1.5, which is the 3.5 the case asserts. The same case copies
+  TC-5.7-01's graded-merge seed, so the summary is written by the real merge path. Two legs of Story
+  7.1 are BLOCKED, because the stand-in `gh` cannot run two reviewer subagents at once nor two graded
+  Stories on one day: the Review Lead split when two reviews overlap (needs two overlapping reviews
+  with real subagent transcript files) and the shared-overhead split across two active Stories (needs
+  two graded merges on one local day).

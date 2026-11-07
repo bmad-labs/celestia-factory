@@ -1,0 +1,91 @@
+===== block 1 (case line 32) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1704
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=3ee0ee763f090bb72cb756efbded8ae312812984
+runner_pid=2051
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=3ee0ee763f090bb72cb756efbded8ae312812984
+registered delivery-manager delivery-manager Domain Keeper 1640
+--- verify case line 120: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 120 PASS expected=1
+--- verify case line 120: Then** the runner answered and the deploy finished
+  out: 1
+  rc: 0
+VERIFY 120 PASS expected=1
+--- verify case line 121: And** the runner restarted over the seeded home with the ses
+  out: 3
+  rc: 0
+VERIFY 121 PASS expected=3
+--- verify case line 122: And** the three session logs and three meter files exist
+  out: 6
+  rc: 0
+VERIFY 122 PASS expected=6
+snap tc-7101-after-1
+===== block 2 (case line 126) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b3ff-2714-72a5-9cb4-8e44a122209c", "from": null, "to": "claimed"}}
+records 1
+move 7-1 claimed runner:cost:delivery-manager:claim:7-1:1
+agents lab-1-dev,lab-1-validator,review-lead
+costs lab-1-dev=3.41,lab-1-validator=1.2,review-lead=0.5
+cache lab-1-dev=1200/900,lab-1-validator=0/0,review-lead=0/0
+--- verify case line 156: Then** the claim answered ok and moved the run to claimed
+  out: 1
+  rc: 0
+VERIFY 156 PASS expected=1
+--- verify case line 157: And** the Story's cost log holds one reading for that move
+  out: 1
+  rc: 0
+VERIFY 157 PASS expected=1
+--- verify case line 158: And** it is keyed by the move's request id and names the new
+  out: 1
+  rc: 0
+VERIFY 158 PASS expected=1
+--- verify case line 159: And** it names the Dev Agent, the App Validator and the Revi
+  out: 1
+  rc: 0
+VERIFY 159 PASS expected=1
+--- verify case line 160: And** each session's cumulative cost is stored
+  out: 1
+  rc: 0
+VERIFY 160 PASS expected=1
+--- verify case line 161: And** the Dev Agent's entry keeps both cache counts and the 
+  out: 1
+  rc: 0
+VERIFY 161 PASS expected=1
+snap tc-7101-after-2
+===== block 3 (case line 165) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1b3ff-57c5-74bf-9a96-522815207457", "from": "claimed", "to": "building"}}
+records 2
+states claimed,building
+last runner:cost:lab-1-dev:run:7-1:building:1 5.03
+--- verify case line 199: Then** the Dev Agent's own move landed
+  out: 1
+  rc: 0
+VERIFY 199 PASS expected=1
+--- verify case line 200: And** the cost log now holds two readings, in move order
+  out: 1
+  rc: 0
+VERIFY 200 PASS expected=1
+--- verify case line 200: And** the cost log now holds two readings, in move order
+  out: 1
+  rc: 0
+VERIFY 200 PASS expected=1
+--- verify case line 201: And** the second reading is keyed by that move and stores th
+  out: 1
+  rc: 0
+VERIFY 201 PASS expected=1
+snap tc-7101-after-3
+===== block 4 (case line 205) =====
+tmux_stopped=0
+home_removed=0
+CASE_EXIT=0
