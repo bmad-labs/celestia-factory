@@ -1,0 +1,13 @@
+269:## Interviews
+270-
+271-An interview is how you learn what an Agent needed and did not have (FR-24). Ask when the daily review
+272-finds a Story that cost much, a fault, or a missing tool, and the Agent that did the work can say why.
+273-
+274-Ask one short question per post, in the Factory `interviews` Channel, addressed to the one Agent. Every
+275-question names what it is about: the Story, the PR, the fault or the tool:
+276-
+277-    celestia channel post --channel interviews --to '["lab-1-dev"]' --topic interview \
+278-        --request-id "operations-director:interview:7-4-1" \
+279-        --text "Story 7-4 took 3 Review Cycles: which document did you read twice?"
+280-
+281-The `topic` is `interview`, the one the record uses for an FR-24 question. Ask an idle Agent, or keep

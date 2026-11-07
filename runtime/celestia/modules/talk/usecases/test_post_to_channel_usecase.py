@@ -4,6 +4,9 @@ import pytest
 
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.talk.models.requests.post_to_channel_request import PostToChannelRequest
+from celestia.modules.talk.usecases.ensure_interviews_channel_usecase import (
+    EnsureInterviewsChannelUseCase,
+)
 from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.bus.command_bus import CommandBus
@@ -19,6 +22,7 @@ from celestia.utils.factory_error import FactoryError
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 DEV = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+OD = Caller("operations-director", Role.OPERATIONS_DIRECTOR, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 
 
 class FakeJournal:
@@ -106,6 +110,41 @@ def test_should_write_the_message_then_one_item_per_receiver_then_wake_each_when
     }
     assert [command.agent_id for command, _ in woken] == ["lab-1-dev", "lab-1-validator"]
     assert all(count == 1 for _, count in woken)
+
+
+def test_should_put_an_interview_item_in_the_agents_inbox_when_the_od_asks(tmp_path):
+    # Arrange
+    records = _repository(tmp_path)
+    EnsureInterviewsChannelUseCase(records, lambda: NOW).execute()
+    woken = []
+    target = PostToChannelUseCase(records, _bus(records, woken), lambda: NOW)
+    params = _params(
+        request_id="operations-director:interview:7-2-1",
+        channel="interviews",
+        to=["po"],
+        topic="interview",
+        text="Story 7-2 took 3 Review Cycles: which document did you read twice?",
+    )
+
+    # Act
+    result = target.execute(PostToChannelRequest.from_params(params, OD))
+
+    # Assert
+    message = records.records(channel_file("interviews"))[-1]
+    assert (message.kind, message.agent, message.fields["topic"]) == (
+        "channel.message",
+        "operations-director",
+        "interview",
+    )
+    [item] = records.records(inbox_log("po"))
+    assert (item.kind, item.fields["item"], item.fields["ref"]) == (
+        "inbox.item",
+        "message",
+        message.id,
+    )
+    assert item.fields["summary"] == ("New message in interviews from operations-director: interview")
+    assert [command.agent_id for command, _ in woken] == ["po"]
+    assert result.to_data()["delivered_to"] == ["po"]
 
 
 def test_should_write_the_lab_receivers_item_in_its_lab_folder_when_the_message_arrives(tmp_path):

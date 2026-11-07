@@ -163,6 +163,9 @@ from celestia.modules.talk.commands import COMMAND_HANDLERS as TALK_COMMAND_HAND
 from celestia.modules.talk.commands.handlers.ensure_general_channel_handler import (
     EnsureGeneralChannelHandler,
 )
+from celestia.modules.talk.commands.handlers.ensure_interviews_channel_handler import (
+    EnsureInterviewsChannelHandler,
+)
 from celestia.modules.talk.commands.handlers.ensure_lab_channel_handler import (
     EnsureLabChannelHandler,
 )
@@ -170,6 +173,9 @@ from celestia.modules.talk.talk_controller import TalkController
 from celestia.modules.talk.usecases.add_channel_member_usecase import AddChannelMemberUseCase
 from celestia.modules.talk.usecases.create_channel_usecase import CreateChannelUseCase
 from celestia.modules.talk.usecases.ensure_general_channel_usecase import EnsureGeneralChannelUseCase
+from celestia.modules.talk.usecases.ensure_interviews_channel_usecase import (
+    EnsureInterviewsChannelUseCase,
+)
 from celestia.modules.talk.usecases.ensure_lab_channel_usecase import EnsureLabChannelUseCase
 from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
@@ -818,6 +824,7 @@ def _command_handlers(
     | PauseFactoryHandler
     | ResumeFactoryHandler
     | EnsureGeneralChannelHandler
+    | EnsureInterviewsChannelHandler
     | EnsureLabChannelHandler
     | OpenEscalationHandler
     | StopSessionHandler
@@ -883,6 +890,9 @@ def _command_handlers(
         PauseFactoryHandler: PauseFactoryHandler(pause),
         ResumeFactoryHandler: ResumeFactoryHandler(resume),
         EnsureGeneralChannelHandler: EnsureGeneralChannelHandler(EnsureGeneralChannelUseCase(records)),
+        EnsureInterviewsChannelHandler: EnsureInterviewsChannelHandler(
+            EnsureInterviewsChannelUseCase(records)
+        ),
         EnsureLabChannelHandler: EnsureLabChannelHandler(EnsureLabChannelUseCase(records)),
         OpenEscalationHandler: OpenEscalationHandler(
             OpenEscalationUseCase(github, records, sessions.registry, config, repo)
