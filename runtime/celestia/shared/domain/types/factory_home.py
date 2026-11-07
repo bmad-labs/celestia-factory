@@ -76,6 +76,15 @@ class FactoryHome:
         return self.root / "meter"
 
     @property
+    def slices(self) -> Path:
+        """`slices/`: the transcript slices the Operations Director reads (AD-5).
+
+        Outside `gate/state` and outside every worktree, so a slice of the App Validator's transcript
+        never reaches a commit (AD-10).
+        """
+        return self.root / "slices"
+
+    @property
     def doorbells(self) -> Path:
         """`registry/doorbell/`: one bell file per Agent, watched by its `FileChanged` hook (AD-12)."""
         return self.registry / "doorbell"

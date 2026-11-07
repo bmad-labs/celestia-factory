@@ -126,6 +126,7 @@ from celestia.modules.publishing.usecases.renew_app_token_usecase import RenewAp
 from celestia.modules.publishing.usecases.sync_board_usecase import SyncBoardUseCase
 from celestia.modules.reading import reading_module
 from celestia.modules.reading.reading_controller import ReadingController
+from celestia.modules.reading.usecases.read_session_log_usecase import ReadSessionLogUseCase
 from celestia.modules.reading.usecases.search_records_usecase import SearchRecordsUseCase
 from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
 from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUseCase
@@ -229,6 +230,9 @@ from celestia.shared.domain.rules.bind_caller import bind_caller
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.files.repositories.claude_transcript_repository import (
+    ClaudeTranscriptRepository,
+)
 from celestia.shared.files.repositories.file_app_env_repository import FileAppEnvRepository
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
@@ -735,6 +739,7 @@ def build_runner(
         TailRecordsUseCase(records),
         SearchRecordsUseCase(records),
         ShowRecordUseCase(records, home.factory_root, compaction_states),
+        ReadSessionLogUseCase(records, ClaudeTranscriptRepository(home.claude_config), home),
     )
     _drain_spool(home, observing)
 
