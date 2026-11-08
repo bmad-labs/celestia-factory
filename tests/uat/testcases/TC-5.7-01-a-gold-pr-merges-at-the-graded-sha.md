@@ -58,9 +58,11 @@ git -C "$SCRATCH" add --all
 git -C "$SCRATCH" -c user.name=UAT -c user.email=uat@example.com commit -q -m "5-7: the merge proof"
 git -C "$SCRATCH" push -q origin story/5-7-merge-proof
 PR_SHA=$(git -C "$SCRATCH" rev-parse HEAD)
-python3 - "$FACTORY" "$UAT_GH_STATE" "$PR_SHA" <<'PY'
+BASE_SHA=$(git -C "$SCRATCH" rev-parse origin/staging)
+python3 - "$FACTORY" "$UAT_GH_STATE" "$PR_SHA" "$BASE_SHA" <<'PY'
 import json, pathlib, sys
-factory, gh_state, sha = (pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3])
+factory, gh_state = (pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]))
+sha, base_sha = sys.argv[3], sys.argv[4]
 (factory / "runs/5-7").mkdir(parents=True, exist_ok=True)
 (factory / "runs/5-7/state.jsonl").write_text(json.dumps({
     "id": "0199a6f0-0571-7000-8000-000000000001", "time": "2026-11-05T09:02:00Z",
@@ -71,7 +73,8 @@ factory, gh_state, sha = (pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), 
 (factory / "runs/5-7/grades.jsonl").write_text(json.dumps({
     "id": "0199a6f0-0571-7000-8000-000000000010", "time": "2026-11-05T09:02:00Z",
     "agent": "runner", "kind": "grade.pr", "request_id": f"runner:grade:51:{sha[:12]}",
-    "story_id": "5-7", "pr": 51, "sha": sha, "grade": "gold", "failed_checks": [], "risk_flags": [],
+    "story_id": "5-7", "pr": 51, "sha": sha, "base_sha": base_sha, "grade": "gold",
+    "failed_checks": [], "risk_flags": [],
 }) + "\n", encoding="utf-8")
 state = json.loads(gh_state.read_text(encoding="utf-8"))
 state["pr"] = {"number": 51, "url": "https://github.com/acme/uat37/pull/51", "headRefOid": sha,
