@@ -1,0 +1,57 @@
+===== GIVEN (fresh harness) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3398
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=d2964b43755b5b1d59e1da528c2515152756a221
+===== BLOCK A (one publish lands) =====
+{
+  "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}
+0
+===== THEN (unchanged Wiki writes nothing) =====
+state_unchanged False
+creates_before 0
+creates_after 1
+===== BLOCK B (a Lab Agent writes only the Lab Wiki) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "labs/lab-1/wiki/testing/lab-note.md"}}
+===== THEN (Lab page on factory/state, no publish) =====
+creates 1
+digest_unchanged False
+lab_page_exit=0
+1
+===== BLOCK C (a day branch already carries a path outside the prefix) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=4251
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=254387879f175dbf0e11dd7a1f0fbefdf8a1c706
+stray_branch_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "wiki/testing/stray-trigger.md"}}
+===== THEN (CF412, nothing changed) =====
+refusal_naming 2
+pr_create 0
+check_posts 0
+merges 0
+pending False
+day_head_unchanged True
+docs_wiki_on_day_branch 0
+===== CLEANUP =====
+/Users/admin/celestia-factory/tests/uat/run/2026-11-08-03/case-7702.sh: line 194:  3711 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7702-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7702-write-request.json" > "$RUN_DIR/evidence/tc-7702-write.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-08-03/case-7702.sh: line 195:  3953 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7702-lab-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7702-lab-request.json" > "$RUN_DIR/evidence/tc-7702-lab-write.json" 2>&1; sleep 3600 )
+/Users/admin/celestia-factory/tests/uat/run/2026-11-08-03/case-7702.sh: line 195:  4579 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7702-stray-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7702-stray-write-request.json" > "$RUN_DIR/evidence/tc-7702-stray-write.json" 2>&1; sleep 3600 )
+cleanup_done

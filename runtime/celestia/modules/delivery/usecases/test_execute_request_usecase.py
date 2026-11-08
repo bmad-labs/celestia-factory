@@ -21,6 +21,7 @@ from celestia.modules.metering.commands.summarize_story_cost_command import (
     SummarizeStoryCostCommand,
 )
 from celestia.modules.observing.usecases.fakes import FakeHealth
+from celestia.modules.publishing.commands.publish_wiki_command import PublishWikiCommand
 from celestia.modules.publishing.commands.sync_board_command import SyncBoardCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken
 from celestia.modules.sessions.commands.epic_restart_command import EpicRestartCommand
@@ -449,6 +450,7 @@ def _world(
 
     bus.register(StopSessionCommand, stop_session)
     bus.register(EpicRestartCommand, lambda command: commands.append(command))
+    bus.register(PublishWikiCommand, lambda command: commands.append(command))
     home = FactoryHome(tmp_path / "home")
     registry = JsonRegistryRepository(home.sessions_file)
     bus.register(
@@ -5251,6 +5253,52 @@ def test_should_refuse_cf402_naming_the_rerun_when_staging_moved_since_the_retro
 
 def _epic_restarts(world):
     return [command for command in world.commands if isinstance(command, EpicRestartCommand)]
+
+
+def _wiki_publishes(world):
+    return [command for command in world.commands if isinstance(command, PublishWikiCommand)]
+
+
+def test_should_send_the_wiki_publish_when_the_retro_pr_merges(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert _wiki_publishes(world) == [PublishWikiCommand("retro")]
+
+
+def test_should_send_the_wiki_publish_when_a_merged_retro_pr_is_replayed(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path)
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T08:59:00Z")
+
+    # Act
+    world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert _wiki_publishes(world) == [PublishWikiCommand("retro")]
+
+
+def test_should_leave_the_retro_merge_done_when_the_wiki_publish_is_refused(tmp_path, caplog):
+    # Arrange
+    world = _retro_world(tmp_path)
+    _seed_plan_verdict(world, world.head)
+
+    def refused(command):
+        raise FactoryError(ErrorCode.UNKNOWN, "the gate tree is missing")
+
+    world.bus._handlers[PublishWikiCommand] = refused
+
+    # Act
+    result = world.target.execute(_retro_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged to staging")
+    assert "the Wiki publish after the Retro PR merge was refused" in caplog.text
 
 
 def test_should_send_the_epic_restart_when_the_retro_pr_merges(tmp_path):

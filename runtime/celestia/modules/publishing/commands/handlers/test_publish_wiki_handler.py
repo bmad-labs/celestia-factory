@@ -1,0 +1,414 @@
+from datetime import UTC, datetime
+
+import pytest
+
+from celestia.modules.publishing.commands.handlers.publish_wiki_handler import PublishWikiHandler
+from celestia.modules.publishing.commands.publish_wiki_command import PublishWikiCommand
+from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.modules.publishing.usecases.wiki_pages import factory_wiki_pages
+from celestia.shared.domain.constants.branches import MERGE_WORKTREE, REMOTE_STAGING_BRANCH
+from celestia.shared.domain.rules.github_writes import agent_marker
+from celestia.shared.domain.rules.inbox import RUNNER
+from celestia.shared.domain.rules.wiki_publish import wiki_branch, wiki_digest, wiki_key
+from celestia.shared.domain.types.github_objects import (
+    NewPullRequest,
+    PullRequest,
+    PullRequestState,
+)
+from celestia.shared.domain.types.wiki_publish import WikiPublishPending, WikiPublishState
+from celestia.shared.files.repositories.wiki_file_repository import WikiFileRepository
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+DAY = "2026-11-08"
+PREFIX = "docs/wiki/"
+HEAD = "c1"
+GATE = "gate"
+PENDING = "save-pending"
+DIGEST = "save-digest"
+
+
+class FakeJournal:
+    def note(self, path):
+        pass
+
+
+class FakeConfig:
+    def __init__(self, prefix=PREFIX):
+        self._prefix = prefix
+
+    def load(self):
+        factory = type("Settings", (), {"factory_wiki_path": self._prefix})()
+        return type("Config", (), {"factory": factory})()
+
+
+class FakeStates:
+    def __init__(self, state=None, events=None):
+        self.state = state or WikiPublishState()
+        self.saved = []
+        self._events = events
+
+    def read(self):
+        return self.state
+
+    def save(self, state):
+        self.saved.append(state)
+        self.state = state
+        if self._events is not None:
+            self._events.append(PENDING if state.pending is not None else DIGEST)
+
+
+class FakeGitHub:
+    def __init__(self, open_prs=None, state=None, events=None, refuse_merge=False):
+        self.open_prs = dict(open_prs or {})
+        self.state = state
+        self.refuse = refuse_merge
+        self.opened = []
+        self.checks = []
+        self.merges = []
+        self._events = events
+
+    def find_pr(self, branch):
+        return self.open_prs.get(branch)
+
+    def open_pr(self, request: NewPullRequest):
+        self.opened.append(request)
+        pr = PullRequest(len(self.open_prs) + 7, "https://github.com/acme/shop/pull/7")
+        self.open_prs[request.branch] = pr
+        return pr
+
+    def read_pr(self, number):
+        return self.state
+
+    def post_check_run(self, name, sha, external_id, title, summary):
+        self.checks.append((name, sha, external_id, title, summary))
+        if self._events is not None:
+            self._events.append("check")
+
+    def merge_pr(self, number, sha, subject=None):
+        if self._events is not None:
+            self._events.append("merge")
+        if self.refuse:
+            raise FactoryError(ErrorCode.GITHUB_REJECTED, "the merge is refused")
+        self.merges.append((number, sha, subject))
+
+
+class OrderedGit(FakeGit):
+    """`FakeGit` that writes its push into the case's one event list, beside the saves and the calls."""
+
+    def __init__(self, events=None, **arguments):
+        super().__init__(**arguments)
+        self._events = events if events is not None else []
+
+    def push(self, worktree, branch, token):
+        self._events.append("push")
+        super().push(worktree, branch, token)
+
+
+def _wiki(tmp_path, pages):
+    wiki = WikiFileRepository(tmp_path / ".factory", FakeJournal())
+    for name, text in pages.items():
+        wiki.write_file(f"wiki/{name}", text)
+    return wiki
+
+
+def _target(tmp_path, pages, *, state=None, github=None, changed=None, events=None, prefix=PREFIX):
+    git = OrderedGit(events, repositories={tmp_path / GATE})
+    git.refs[f"refs/remotes/{REMOTE_STAGING_BRANCH}"] = "staging1"
+    git.changed = list(changed or ())
+    target = PublishWikiHandler(
+        git,
+        FakeAppToken(),
+        github or FakeGitHub(events=events),
+        FakeConfig(prefix),
+        _wiki(tmp_path, pages),
+        FakeStates(state, events),
+        "https://github.com/acme/shop",
+        tmp_path / GATE,
+        lambda: datetime(2026, 11, 8, 9, tzinfo=UTC),
+    )
+    return target, git, target._states
+
+
+def _run(target):
+    target.execute(PublishWikiCommand("changed"))
+
+
+def _files(worktree):
+    return {path.relative_to(worktree).as_posix() for path in worktree.rglob("*") if path.is_file()}
+
+
+def test_should_copy_only_the_factory_wiki_path_when_a_publish_is_cut(tmp_path):
+    # Arrange
+    pages = {"index.md": "# Index\n", "testing/a.md": "# A\n"}
+    target, _, _ = _target(tmp_path, pages, changed=[f"{PREFIX}index.md", f"{PREFIX}testing/a.md"])
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert _files(tmp_path / GATE / MERGE_WORKTREE) == {
+        "docs/wiki/index.md",
+        "docs/wiki/testing/a.md",
+    }
+
+
+def test_should_copy_no_lab_wiki_page_when_a_lab_wiki_has_pages(tmp_path):
+    # Arrange
+    wiki = _wiki(tmp_path, {"index.md": "# Index\n"})
+    wiki.write_file("labs/lab-1/wiki/notes.md", "# Lab notes\n")
+    target, _, _ = _target(tmp_path, {}, changed=[f"{PREFIX}index.md"])
+    target._wiki = wiki
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert _files(tmp_path / GATE / MERGE_WORKTREE) == {"docs/wiki/index.md"}
+
+
+def test_should_push_the_day_branch_and_open_one_pr_to_staging_when_a_publish_is_cut(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target, git, _ = _target(
+        tmp_path, {"index.md": "# Index\n"}, github=github, changed=[f"{PREFIX}index.md"]
+    )
+
+    # Act
+    _run(target)
+
+    # Assert
+    [request] = github.opened
+    assert (request.branch, request.base, request.title) == (
+        wiki_branch(DAY),
+        "staging",
+        f"wiki: publish {DAY}",
+    )
+    assert agent_marker(RUNNER, wiki_key(DAY, HEAD)) in request.body
+    assert [call[1] for call in _pushed(git)] == [wiki_branch(DAY)]
+
+
+def test_should_post_factory_graded_and_squash_merge_at_the_head_when_the_publish_lands(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target, _, states = _target(
+        tmp_path, {"index.md": "# Index\n"}, github=github, changed=[f"{PREFIX}index.md"]
+    )
+
+    # Act
+    _run(target)
+
+    # Assert
+    [(name, sha, external_id, title, _summary)] = github.checks
+    assert (name, sha, external_id, title) == (
+        "factory/graded",
+        HEAD,
+        wiki_key(DAY, HEAD),
+        f"wiki: publish {DAY}",
+    )
+    assert github.merges == [(7, HEAD, f"wiki: publish {DAY}")]
+    assert states.saved == [
+        WikiPublishState(
+            pending=WikiPublishPending(DAY, wiki_digest({"index.md": "# Index\n"}), wiki_key(DAY, HEAD))
+        ),
+        WikiPublishState(digest=wiki_digest({"index.md": "# Index\n"})),
+    ]
+
+
+def test_should_save_the_pending_publish_before_the_first_network_call_when_the_wiki_changed(tmp_path):
+    # Arrange
+    events = []
+    pages = {"index.md": "# Index\n"}
+    github = FakeGitHub(events=events)
+    target, _, states = _target(tmp_path, pages, github=github, changed=[f"{PREFIX}index.md"], events=events)
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert events == [PENDING, "push", "check", "merge", DIGEST]
+    assert states.saved == [
+        WikiPublishState(pending=WikiPublishPending(DAY, wiki_digest(pages), wiki_key(DAY, HEAD))),
+        WikiPublishState(digest=wiki_digest(pages)),
+    ]
+    assert github.checks[0][1] == github.merges[0][1] == HEAD
+
+
+def test_should_keep_the_digest_when_the_merge_is_refused(tmp_path):
+    # Arrange
+    pages = {"index.md": "# Index\n"}
+    digest = wiki_digest(pages)
+    github = FakeGitHub(refuse_merge=True)
+    github.state = PullRequestState(
+        7, "url", HEAD, wiki_branch(DAY), "staging", "OPEN", None, f"wiki: publish {DAY}"
+    )
+    target, _, states = _target(tmp_path, pages, github=github, changed=[f"{PREFIX}index.md"])
+
+    # Act
+    act = lambda: _run(target)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GRADE_BLOCKS_MERGE
+    assert states.saved == [WikiPublishState(pending=WikiPublishPending(DAY, digest, wiki_key(DAY, HEAD)))]
+
+    # Act: the next trigger finishes the cut publish at the same head.
+    github.refuse = False
+    _run(target)
+
+    # Assert
+    assert states.saved[-1] == WikiPublishState(digest=digest)
+    assert github.merges == [(7, HEAD, f"wiki: publish {DAY}")]
+
+
+def test_should_refuse_cf604_when_the_wiki_path_is_empty(tmp_path):
+    # Arrange
+    target, git, states = _target(tmp_path, {"index.md": "# Index\n"}, prefix="")
+
+    # Act
+    act = lambda: _run(target)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.CONFIG_MISSING
+    assert (git.calls, git.commits, states.saved) == ([], [], [])
+
+
+def test_should_finish_the_open_pr_when_a_cut_publish_was_left_pending(tmp_path):
+    # Arrange
+    pending = WikiPublishPending(DAY, "the copied digest", wiki_key(DAY, "abc1234"))
+    github = FakeGitHub(
+        open_prs={wiki_branch(DAY): PullRequest(7, "https://github.com/acme/shop/pull/7")},
+        state=PullRequestState(
+            7, "url", "abc1234", wiki_branch(DAY), "staging", "OPEN", None, "wiki: publish 2026-11-08"
+        ),
+    )
+    target, git, states = _target(
+        tmp_path,
+        {"index.md": "# Index\n"},
+        state=WikiPublishState(digest="old", pending=pending),
+        github=github,
+        changed=[f"{PREFIX}index.md"],
+    )
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert (github.opened, _pushed(git)) == ([], [])
+    assert [check[2] for check in github.checks] == [pending.key]
+    assert github.merges == [(7, "abc1234", f"wiki: publish {DAY}")]
+    assert states.saved == [WikiPublishState(digest="the copied digest")]
+
+
+def test_should_record_the_digest_without_a_merge_when_the_pending_pr_merged_already(tmp_path):
+    # Arrange
+    pending = WikiPublishPending(DAY, "the copied digest", wiki_key(DAY, "abc1234"))
+    github = FakeGitHub(
+        open_prs={wiki_branch(DAY): PullRequest(7, "https://github.com/acme/shop/pull/7")},
+        state=PullRequestState(
+            7, "url", "abc1234", wiki_branch(DAY), "staging", "MERGED", "2026-11-08T09:00:00Z", "title"
+        ),
+    )
+    target, _, states = _target(
+        tmp_path,
+        {"index.md": "# Index\n"},
+        state=WikiPublishState(digest="old", pending=pending),
+        github=github,
+    )
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert (github.opened, github.checks, github.merges) == ([], [], [])
+    assert states.saved == [WikiPublishState(digest="the copied digest")]
+
+
+def test_should_clear_the_pending_cut_when_no_open_pr_names_it(tmp_path):
+    # Arrange
+    pending = WikiPublishPending(DAY, "the copied digest", wiki_key(DAY, "abc1234"))
+    github = FakeGitHub()
+    target, _, states = _target(
+        tmp_path, {"index.md": "# Index\n"}, state=WikiPublishState(digest="old", pending=pending)
+    )
+    target._github = github
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert states.saved == [WikiPublishState(digest="old")]
+
+
+def test_should_refuse_cf412_naming_the_first_path_outside_the_prefix_when_the_publish_changes_one(
+    tmp_path,
+):
+    # Arrange
+    target, git, states = _target(
+        tmp_path,
+        {"index.md": "# Index\n"},
+        changed=[f"{PREFIX}index.md", "src/auth/login.py"],
+    )
+
+    # Act
+    act = lambda: _run(target)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_PATH_REFUSED
+    assert "src/auth/login.py" in raised.value.message
+    assert (_pushed(git), states.saved) == ([], [])
+
+
+def test_should_write_nothing_when_the_digest_is_the_published_one(tmp_path):
+    # Arrange
+    wiki = _wiki(tmp_path, {"index.md": "# Index\n"})
+    github = FakeGitHub()
+    target, git, states = _target(
+        tmp_path, {}, state=WikiPublishState(digest=wiki_digest(factory_wiki_pages(wiki))), github=github
+    )
+    target._wiki = wiki
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert (github.opened, github.checks, github.merges, states.saved) == ([], [], [], [])
+    assert (git.commits, _pushed(git)) == ([], [])
+
+
+def test_should_record_the_empty_digest_without_a_branch_when_the_factory_wiki_has_no_page(tmp_path):
+    # Arrange
+    target, _, states = _target(tmp_path, {})
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert states.saved == [WikiPublishState(digest=wiki_digest({}))]
+    assert not (tmp_path / GATE / MERGE_WORKTREE).exists()
+
+
+def test_should_start_the_second_publish_of_a_day_on_the_day_branch_when_it_published_already(tmp_path):
+    # Arrange
+    target, git, _ = _target(tmp_path, {"index.md": "# Index 2\n"})
+    git.refs[f"refs/remotes/origin/{wiki_branch(DAY)}"] = "published1"
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert (
+        "worktree_add_detached",
+        tmp_path / GATE,
+        tmp_path / GATE / MERGE_WORKTREE,
+        f"origin/{wiki_branch(DAY)}",
+    ) in git.calls
+
+
+def _pushed(git):
+    return [call for call in git.calls if call[0] == "push"]

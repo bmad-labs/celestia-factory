@@ -1,0 +1,22 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=6101
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=17d4556468a1e88ac112bd1e4d7ae60d6205ffd8
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "wiki/testing/diag-stray.md"}}
+celestia.utils.factory_error.FactoryError: the Wiki publish changes src/stray.py, which is outside `docs/wiki/`; nothing was pushed
+1
+day_head_unchanged True
+docs_wiki_on_day_branch 0
+pr_create 0
+check_posts 0
+merges 0
+pending False
+/Users/admin/celestia-factory/tests/uat/run/2026-11-08-03/diag-refusal.sh: line 71:  6432 Terminated: 15          ( while [ ! -e /tmp/diag-refusal-go ]; do
+    sleep 1;
+done; celestia wiki write < /tmp/diag-refusal-request.json > "$RUN_DIR/evidence/diag-refusal-write.json" 2>&1; sleep 3600 )
+cleanup_done
