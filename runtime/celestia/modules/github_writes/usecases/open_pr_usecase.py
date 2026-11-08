@@ -18,12 +18,14 @@ from celestia.shared.domain.rules.github_writes import (
     outside_action_key,
     pr_base,
 )
+from celestia.shared.domain.rules.proposal import cost_proposal, proposal_problem
 from celestia.shared.domain.rules.read_back import read_back
 from celestia.shared.domain.types.github_objects import NewPullRequest
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 PLAN = "plan"
+PROPOSAL = "proposal"
 
 
 class OpenPrUseCase:
@@ -34,6 +36,8 @@ class OpenPrUseCase:
     asks for: the Agent writes what it understood and the gaps, and the always-review areas come from the
     config, so the User always sees the list the grade will use. A Story PR names its Factory Story id
     first in the title and links the Story's issue, which the board cache is the only source of (D6).
+    A Proposal PR is checked before GitHub: its body must carry the parts FR-25 asks for, and a change to
+    what a Story costs must carry the cost section.
     """
 
     def __init__(
@@ -57,8 +61,12 @@ class OpenPrUseCase:
             raise FactoryError(
                 ErrorCode.ROLE_NOT_ALLOWED, f"Your Role cannot open a {request.kind} PR (AD-23)"
             )
-        own_worktree_for_branch(self._git, self._work, request.agent_id, request.role, request.branch)
+        worktree = own_worktree_for_branch(
+            self._git, self._work, request.agent_id, request.role, request.branch
+        )
         base = pr_base(request.kind)
+        if request.kind == PROPOSAL:
+            self._refuse_thin_proposal(worktree, base, request)
         existing = self._github.find_pr(request.branch)
         if existing is not None:
             return PullRequestPresenter(existing.number, existing.url, base)
@@ -75,6 +83,14 @@ class OpenPrUseCase:
             NewPullRequest(branch=request.branch, base=base, title=self._title(request), body=body)
         )
         return PullRequestPresenter(pr.number, pr.url, base)
+
+    def _refuse_thin_proposal(self, worktree: Path, base: str, request: OpenPullRequestRequest) -> None:
+        """`CF101` before the GitHub call when the body misses a part the User must read (FR-25)."""
+        body = f"{request.summary}\n\n{request.body}"
+        files = self._git.changed_paths(worktree, f"origin/{base}", "HEAD")
+        problem = proposal_problem(body, cost=cost_proposal(files, body))
+        if problem is not None:
+            raise FactoryError(ErrorCode.INPUT_INVALID, problem)
 
     def _title(self, request: OpenPullRequestRequest) -> str:
         """`<Story id>: <title>`: a Story and a Setup PR start with the Factory Story id (`github.md:55`)."""
