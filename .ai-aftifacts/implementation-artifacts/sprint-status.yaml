@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-07-2026 22:10
+last_updated: 11-08-2026 21:21
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -119,15 +119,15 @@ development_status:
   6-6-blueprint-changes-flag-the-stories-they-affect: done
   epic-6-retrospective: done
 
-  epic-7: in-progress
+  epic-7: done
   7-1-cost-of-every-finished-story: done
   7-2-the-librarian-keeps-the-factory-wiki: done
   7-3-daily-review-report: done
   7-4-agent-work-review-from-session-logs: done
   7-5-interview-agents: done
   7-6-proposals-the-user-approves: done
-  7-7-publish-the-factory-wiki-to-staging: backlog
-  epic-7-retrospective: optional
+  7-7-publish-the-factory-wiki-to-staging: done
+  epic-7-retrospective: done
 action_items:
   - id: RETRO-1-01
     summary: A wake's socket rung needed the auth line; the spine, context and 
@@ -300,3 +300,66 @@ action_items:
     owner: "User, with bmad-correct-course"
     status: open
     ref: ".ai-aftifacts/implementation-artifacts/epic-4-retro-2026-11-04.md"
+  - id: "RETRO-7-01"
+    epic: 7
+    action: "Reconcile the record: set sprint-status epic-7 and 7-7 to done, correct
+      the eleven NOT RUN / rerun pending rows at tests/uat/test-plan.md:470-483 and
+      the Epic 7 gate rows at :102-103, and set each spec's review_loop_iteration
+      to its real round count"
+    owner: "Epic 7 close-out"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-7-retro-2026-11-08.md"
+  - id: "RETRO-7-02"
+    epic: 7
+    action: "Build tests/uat/harness/preflight.py with one fixture per case-defect
+      class: schema-valid seed ids, the writer's compact separator and flat record,
+      plain vs --json answers, caller binding, and a wait that names the empty value
+      it must skip"
+    owner: "Next Story touching tests/uat/harness"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-7-retro-2026-11-08.md"
+  - id: "RETRO-7-03"
+    epic: 7
+    action: "Apply the 13 open Epic 7 design clauses before this retro merges, plus
+      the three Epic 6 proposals and the registry/health.json key lifecycle (RETRO-6-03,
+      -04); then gate it: a Story whose spec records a deviation ships its proposal
+      approved and applied in its own branch"
+    owner: "Design batch owner and Story spec template"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-7-retro-2026-11-08.md"
+  - id: "RETRO-7-04"
+    epic: 7
+    action: "Make the review record a gate: every spec fills the Review Triage Log
+      and sets review_loop_iteration to its highest round; a round later than the
+      value fails the Story"
+    owner: "Story spec template and leader approval"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-7-retro-2026-11-08.md"
+  - id: "RETRO-7-05"
+    epic: 7
+    action: "Split ExecuteRequestUseCase into one use case per action behind the existing
+      dispatch, with the retro, publish and restart hooks in their own units"
+    owner: "Story 8.1, or a refactor Story first"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-7-retro-2026-11-08.md"
+  - id: "RETRO-7-06"
+    epic: 7
+    action: "Enforce the deferred register mirror with a test: every deferred: entry
+      has a deferred-work.md row whose source_spec and summary match"
+    owner: "Build step that writes deferred-work.md"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-7-retro-2026-11-08.md"
+  - id: "RETRO-7-07"
+    epic: 7
+    action: "Build the Story 5.4 reply intake deferred: a watch turns a review-thread
+      reply into a review-reply item keyed on review.thread"
+    owner: "Story 8.x, before the first real review loop"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-7-retro-2026-11-08.md"
+  - id: "RETRO-7-08"
+    epic: 7
+    action: "Fund the guest model key and run the live UAT legs: TC-7.5-01, the TC-7.3-02
+      prose leg, TC-7.4-02, TC-7.5-02 Part B and TC-7.6-02 Part B"
+    owner: "User"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-7-retro-2026-11-08.md"
