@@ -99,12 +99,25 @@ def test_should_know_the_40_catalog_kinds_when_the_record_schemas_are_read():
     assert {"session.started", "runner.sleep", "inbox.item"} <= kinds
 
 
-def test_should_read_every_pending_correction_block_as_json_when_one_is_declared():
+def test_should_read_the_corrected_document_as_json_when_a_pending_correction_is_declared():
     # Arrange
     pending = PENDING_DESIGN_CORRECTIONS
 
     # Act
-    documents = {relative: (DESIGNS / relative).read_text(encoding="utf-8") for relative in pending}
+    # A block is a verbatim slice of a document, not a document: no wrapper parses it alone. Each block
+    # must sit in its own file exactly once, and the body the pair splices must read as JSON.
+    splices = {
+        relative: (
+            (DESIGNS / relative).read_text(encoding="utf-8"),
+            (SCHEMAS / relative).read_text(encoding="utf-8"),
+        )
+        for relative in pending
+    }
 
     # Assert
-    assert all(json.loads(document) for document in documents.values())
+    for relative, (design, shipped) in splices.items():
+        design_block, shipped_block = pending[relative]
+        assert design.count(design_block) == 1
+        assert shipped.count(shipped_block) == 1
+        assert isinstance(json.loads(design.replace(design_block, shipped_block)), dict)
+        assert isinstance(json.loads(shipped), dict)
