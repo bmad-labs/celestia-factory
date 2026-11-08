@@ -184,6 +184,11 @@ proposal is refused with `CF101`.
 Once a local day the runner lints the Factory Wiki and every Lab Wiki. Its `notice` names the page and the
 fault: fix the Factory page it names. A Lab Wiki problem reaches the Delivery Manager, not you.
 
+You never publish the Wiki. The runner copies `.factory/wiki/` to the product repo at `factory_wiki_path`
+(default `docs/wiki/`) on a `wiki/<date>` branch and merges that PR to `staging` by itself: once a day
+before your daily review, and after each merged Retro PR, only when the Wiki changed. A Lab Wiki is
+never published.
+
 ## Daily review
 
 The runner puts one `daily-review` item in your inbox on the first loop of each local day, and rings you

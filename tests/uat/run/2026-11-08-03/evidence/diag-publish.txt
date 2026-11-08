@@ -1,0 +1,19 @@
+digest 0e951015b49920ef195943c0bc8a386a6c072a56a0ea92ea7b804b0eb8e838be
+digest_len 64
+pending False
+creates 1
+head wiki/2026-11-08
+base staging
+title wiki: publish 2026-11-08
+body Publish the Factory Wiki to `docs/wiki/` from `.factory/wiki/`.\n\n<!-- factory-agent=runner; key=wiki:2026-11-08:cc5d4385ccdd1071bab823dbcf1283e84d60857f -->
+checks 1
+check_name factory/graded
+check_conclusion success
+check_external_id wiki:2026-11-08:cc5d4385ccdd1071bab823dbcf1283e84d60857f
+check_head_len 40
+key_sha_matches_head True
+merges 1
+squash True
+match_head True
+subject wiki: publish 2026-11-08
+merged_state MERGED

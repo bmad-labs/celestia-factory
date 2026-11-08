@@ -1,0 +1,224 @@
+import logging
+import shutil
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import ClassVar
+
+from celestia.modules.publishing.commands.publish_wiki_command import PublishWikiCommand
+from celestia.modules.publishing.usecases.wiki_pages import factory_wiki_pages
+from celestia.shared.common.utils.with_token import with_token
+from celestia.shared.domain.apis.app_token_api import AppTokenApi
+from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.github_api import GitHubApi
+from celestia.shared.domain.constants.branches import (
+    MERGE_WORKTREE,
+    REMOTE_STAGING_BRANCH,
+    STAGING_BRANCH,
+)
+from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.wiki_publish_repository import WikiPublishRepository
+from celestia.shared.domain.repositories.wiki_repository import WikiRepository
+from celestia.shared.domain.rules.github_writes import agent_marker
+from celestia.shared.domain.rules.inbox import RUNNER
+from celestia.shared.domain.rules.wiki_publish import (
+    wiki_branch,
+    wiki_digest,
+    wiki_key,
+    wiki_publish_only,
+)
+from celestia.shared.domain.types.github_objects import NewPullRequest, PullRequest
+from celestia.shared.domain.types.wiki_publish import (
+    WikiPublishPending,
+    WikiPublishState,
+)
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
+
+# The one check run that lets the merge gate accept a Wiki publish PR (AD-16, `github.md`).
+CHECK_RUN = "factory/graded"
+TITLE = "wiki: publish {day}"
+logger = logging.getLogger(__name__)
+
+
+class PublishWikiHandler:
+    """`PublishWikiCommand`: copy `.factory/wiki/` to `factory_wiki_path` and merge it to `staging` (D17).
+
+    The copy is committed on `wiki/<date>` in the gate's `merge/` worktree, checked path by path with
+    `wiki_publish_only`, pushed, opened as one PR to `staging`, given the `factory/graded` check and
+    squash-merged. The outside key is `wiki:<date>:<head sha>`: a publish a crash cut in half is finished
+    by the next trigger from the open PR, not closed a second time. A Lab Wiki is a different folder and
+    is never read here.
+    """
+
+    command_type: ClassVar[type[PublishWikiCommand]] = PublishWikiCommand
+
+    def __init__(
+        self,
+        git: GitApi,
+        app_token: AppTokenApi,
+        github: GitHubApi,
+        config: ConfigRepository,
+        wiki: WikiRepository,
+        states: WikiPublishRepository,
+        origin_url: str,
+        gate: Path,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._git = git
+        self._app_token = app_token
+        self._github = github
+        self._config = config
+        self._wiki = wiki
+        self._states = states
+        self._origin_url = origin_url
+        self._gate = gate
+        self._now = now
+
+    def execute(self, command: PublishWikiCommand) -> None:
+        logger.info("publishing the Factory Wiki (%s)", command.reason)
+        prefix = self._config.load().factory.factory_wiki_path
+        if not prefix.strip("/"):
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING,
+                "`factory_wiki_path` is empty; name the folder the Factory Wiki is published to",
+            )
+        state = self._states.read()
+        if state.pending is not None:
+            self._finish(state.pending, state, prefix)
+            return
+        self._cut(state, prefix)
+
+    def _cut(self, state: WikiPublishState, prefix: str) -> None:
+        """One publish from the Wiki as it reads now; nothing is written when the digest is unchanged."""
+        pages = factory_wiki_pages(self._wiki)
+        digest = wiki_digest(pages)
+        if digest == state.digest:
+            return
+        if not pages:
+            # A Wiki nobody wrote yet: record the empty digest so the gate stops asking (AD-4).
+            self._states.save(WikiPublishState(digest=digest))
+            return
+        day = self._now().astimezone().date().isoformat()
+        worktree = self._worktree(day)
+        self._copy(worktree, prefix, pages)
+        head = self._git.commit_all(worktree, TITLE.format(day=day), self._app_token.identity())
+        self._check_paths(head, prefix)
+        pending = WikiPublishPending(day, digest, wiki_key(day, head))
+        # Written before the push: a crash after it leaves the key the next trigger finds the PR by.
+        self._states.save(WikiPublishState(digest=state.digest, pending=pending))
+        with_token(self._app_token, lambda token: self._git.push(worktree, wiki_branch(day), token))
+        pr = self._github.find_pr(wiki_branch(day)) or self._open(pending, prefix)
+        self._merge(pr.number, head, pending, prefix)
+        self._states.save(WikiPublishState(digest=digest))
+
+    def _finish(self, pending: WikiPublishPending, state: WikiPublishState, prefix: str) -> None:
+        """Finish a cut publish: the open PR at its head, or a cleared state when the cut never landed."""
+        found = self._github.find_pr(wiki_branch(pending.day))
+        if found is None:
+            logger.warning(
+                "the %s Wiki publish left no open PR; the next trigger cuts a fresh one", pending.day
+            )
+            self._states.save(WikiPublishState(digest=state.digest))
+            return
+        pr = self._github.read_pr(found.number)
+        if pr.merged_at is not None:
+            self._states.save(WikiPublishState(digest=pending.digest))
+            return
+        self._merge(found.number, pr.head_sha, pending, prefix)
+        self._states.save(WikiPublishState(digest=pending.digest))
+
+    def _open(self, pending: WikiPublishPending, prefix: str) -> PullRequest:
+        """The one PR to `staging`, its body carrying the marker with the outside key (AD-16)."""
+        body = (
+            f"Publish the Factory Wiki to `{prefix}` from `.factory/wiki/`.\n\n"
+            f"{agent_marker(RUNNER, pending.key)}"
+        )
+        pr = self._github.open_pr(
+            NewPullRequest(
+                branch=wiki_branch(pending.day),
+                base=STAGING_BRANCH,
+                title=TITLE.format(day=pending.day),
+                body=body,
+            )
+        )
+        logger.info("Wiki publish PR %s opened", pr.number)
+        return pr
+
+    def _merge(self, pr: int, head: str, pending: WikiPublishPending, prefix: str) -> None:
+        """Check every path of the PR, post `factory/graded` on its head, then squash-merge at that head."""
+        base = self._git.merge_base(self._gate, REMOTE_STAGING_BRANCH, head)
+        if base is None:
+            raise FactoryError(
+                ErrorCode.STALE_BASE,
+                f"Wiki publish PR {pr} shares no history with `{STAGING_BRANCH}`; rebase "
+                f"`{wiki_branch(pending.day)}` on `{STAGING_BRANCH}` and start again",
+            )
+        changed = self._git.changed_paths(self._gate, base, head)
+        offender = wiki_publish_only(changed, prefix)
+        if offender is not None:
+            raise FactoryError(
+                ErrorCode.PLAN_PATH_REFUSED,
+                f"Wiki publish PR {pr} changes {offender}, which is outside `{prefix}`; a Wiki publish "
+                "carries the Factory Wiki and nothing else. Keep that change out of the publish",
+            )
+        self._github.post_check_run(
+            CHECK_RUN, head, pending.key, TITLE.format(day=pending.day), f"every path is under `{prefix}`"
+        )
+        try:
+            self._github.merge_pr(pr, head, TITLE.format(day=pending.day))
+        except FactoryError as error:
+            state = self._github.read_pr(pr)
+            if state.merged_at is not None:
+                return
+            raise FactoryError(
+                ErrorCode.GRADE_BLOCKS_MERGE,
+                f"GitHub did not merge Wiki publish PR {pr}: {error.message}",
+            ) from error
+
+    def _check_paths(self, head: str, prefix: str) -> None:
+        """The commit's own paths, before the push: a page name outside the prefix refuses the publish."""
+        changed = self._git.changed_paths(self._gate, REMOTE_STAGING_BRANCH, head)
+        offender = wiki_publish_only(changed, prefix)
+        if offender is not None:
+            raise FactoryError(
+                ErrorCode.PLAN_PATH_REFUSED,
+                f"the Wiki publish changes {offender}, which is outside `{prefix}`; nothing was pushed",
+            )
+
+    def _copy(self, worktree: Path, prefix: str, pages: Mapping[str, str]) -> None:
+        """Replace the published folder with the Wiki pages, so a removed page leaves the repo too."""
+        root = prefix.strip("/")
+        target = worktree / root
+        if target.exists():
+            shutil.rmtree(target)
+        for name, text in pages.items():
+            path = target / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+
+    def _worktree(self, day: str) -> Path:
+        """The gate's `merge/` worktree, detached at `origin/staging` (D17, `git.md:33`).
+
+        A day that already published starts its second publish on the day's own branch, so the push is a
+        fast-forward and the PR shows only what changed since: `wiki/<date>` is one branch per day, not one
+        publish per day (AD-7).
+        """
+        if not self._git.is_repository(self._gate):
+            with_token(self._app_token, lambda token: self._git.clone(self._origin_url, self._gate, token))
+        with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
+        if self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_STAGING_BRANCH}") is None:
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING,
+                "origin has no `staging` branch; push `staging` and start again",
+            )
+        published = self._git.ref_sha(self._gate, f"refs/remotes/origin/{wiki_branch(day)}")
+        base = REMOTE_STAGING_BRANCH if published is None else f"origin/{wiki_branch(day)}"
+        merge = self._gate / MERGE_WORKTREE
+        if self._git.is_repository(merge):
+            self._git.worktree_detach(merge)
+            self._git.reset_hard(merge, base)
+        else:
+            self._git.worktree_prune(self._gate)
+            self._git.worktree_add_detached(self._gate, merge, base)
+        return merge

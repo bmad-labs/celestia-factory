@@ -118,10 +118,12 @@ from celestia.modules.observing.usecases.record_sent_message_usecase import Reco
 from celestia.modules.observing.usecases.watch_github_usecase import WatchGitHubUseCase
 from celestia.modules.publishing import publishing_module
 from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
+from celestia.modules.publishing.commands.handlers.publish_wiki_handler import PublishWikiHandler
 from celestia.modules.publishing.commands.handlers.sync_board_handler import SyncBoardHandler
 from celestia.modules.publishing.publishing_controller import PublishingController
 from celestia.modules.publishing.usecases.commit_state_usecase import CommitStateUseCase
 from celestia.modules.publishing.usecases.prepare_state_usecase import PrepareStateUseCase
+from celestia.modules.publishing.usecases.publish_wiki_usecase import PublishWikiUseCase
 from celestia.modules.publishing.usecases.renew_app_token_usecase import RenewAppTokenUseCase
 from celestia.modules.publishing.usecases.sync_board_usecase import SyncBoardUseCase
 from celestia.modules.reading import reading_module
@@ -231,6 +233,7 @@ from celestia.shared.domain.entities.config import Config
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
+from celestia.shared.domain.repositories.wiki_repository import WikiRepository
 from celestia.shared.domain.repositories.write_journal import WriteJournal
 from celestia.shared.domain.rules.bind_caller import bind_caller
 from celestia.shared.domain.types.caller import Caller
@@ -261,6 +264,9 @@ from celestia.shared.files.repositories.json_snapshot_repository import JsonSnap
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.json_wiki_lint_day_repository import (
     JsonWikiLintDayRepository,
+)
+from celestia.shared.files.repositories.json_wiki_publish_repository import (
+    JsonWikiPublishRepository,
 )
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.rejected_change_file_repository import RejectedChangeFileRepository
@@ -459,7 +465,18 @@ def build_runner(
         if any(entry.name.startswith(PUBLISHING_PREFIX) for named in entries.values() for entry in named):
             return
         publishing = _publishing_controller(
-            home, repo, outside, app_token, journal, renew_token, records, snapshots, config_repository, bus
+            home,
+            repo,
+            outside,
+            app_token,
+            journal,
+            renew_token,
+            records,
+            snapshots,
+            config_repository,
+            github,
+            wiki_files,
+            bus,
         )
         for timer, named in publishing_module.timer_entries(publishing).items():
             entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -526,6 +543,7 @@ def build_runner(
         grade_readiness,
         epic_restart,
         meters,
+        wiki_files,
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -812,6 +830,7 @@ def _command_handlers(
     grade_readiness: GradeReadinessUseCase,
     epic_restart: EpicRestartUseCase,
     meters: FileMeterRepository,
+    wiki: WikiRepository,
 ) -> list[
     SyncStagingHandler
     | DispatchStoryHandler
@@ -819,6 +838,7 @@ def _command_handlers(
     | ParkStoryHandler
     | AnnounceRetroHandler
     | SyncBoardHandler
+    | PublishWikiHandler
     | LaunchSessionHandler
     | WakeAgentHandler
     | PauseFactoryHandler
@@ -875,6 +895,16 @@ def _command_handlers(
             snapshots,
             health,
             PyYamlParser(),
+        ),
+        PublishWikiHandler: PublishWikiHandler(
+            outside.git,
+            app_token,
+            github,
+            config,
+            wiki,
+            JsonWikiPublishRepository(home.wiki_publish_file),
+            repo.url,
+            home.gate,
         ),
         LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, records, runtime),
         WakeAgentHandler: WakeAgentHandler(
@@ -1088,10 +1118,13 @@ def _publishing_controller(
     records: RecordRepository,
     snapshots: JsonSnapshotRepository,
     config: ConfigRepository,
+    github: GitHubApi,
+    wiki: WikiRepository,
     bus: CommandBus,
 ) -> PublishingController:
     return PublishingController(
         PrepareStateUseCase(outside.git, app_token, repo, home.gate),
+        PublishWikiUseCase(wiki, JsonWikiPublishRepository(home.wiki_publish_file), bus),
         SyncBoardUseCase(records, snapshots, config, bus),
         CommitStateUseCase(
             outside.git,

@@ -1,0 +1,30 @@
+===== GIVEN (fresh harness) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=1083
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=a506e0a57882e418c8bca17f5dfbc8f182e575db
+===== WHEN (Operations Director writes one Factory Wiki page) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "wiki/testing/publish.md"}}
+===== THEN (digest and one PR to staging) =====
+digest_len 64
+pending False
+creates 0
+pr_head none
+pr_base none
+===== THEN (factory/graded at the head) =====
+checks 0
+head none
+===== THEN (squash merge and the page on staging) =====
+merges 0
+merged_state none
+0
+0
+===== THEN (a second loop opens no second PR) =====
+creates_before=0 creates_after=1
+===== CLEANUP =====
+cleanup_done

@@ -1,0 +1,6 @@
+day_head_unchanged True
+docs_wiki_on_day_branch 0
+pr_create 0
+check_posts 0
+merges 0
+pending False
