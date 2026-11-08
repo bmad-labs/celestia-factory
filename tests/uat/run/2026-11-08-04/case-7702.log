@@ -1,0 +1,63 @@
+===== PRECONDITION =====
+harness_exit=0
+no_scratch_exit=0
+===== GIVEN (fresh harness) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3276
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=db30c47e7c8391e9c5a9a316a5e66bae78a25643
+===== WHEN (Operations Director writes one Factory Wiki page and the publish lands) =====
+{
+  "digest": "6917a7e432ab4a5163259284d60e529e5551eb6c093f616c1f9ea630755ef60d"
+}
+1
+===== THEN (the next loop opens no PR and changes no state) =====
+state_unchanged True
+creates_before 1
+creates_after 1
+===== WHEN (a Lab Agent writes only the Lab Wiki) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "labs/lab-1/wiki/testing/lab-note.md"}}
+===== THEN (the Lab page is on factory/state and no publish happened) =====
+creates 1
+digest_unchanged True
+lab_page_exit=0
+1
+===== WHEN (a day branch already carries a path outside factory_wiki_path) =====
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=4465
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=19be505b1e8b4834f4669615984ca62945f54c70
+stray_branch_exit=0
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "wiki/testing/stray-trigger.md"}}
+===== THEN (the publish refuses with CF412, naming src/stray.py, and changes nothing) =====
+refusal_naming 2
+pr_create 0
+check_posts 0
+merges 0
+pending False
+day_head_unchanged True
+docs_wiki_on_day_branch 0
+===== REFUSAL LINE =====
+celestia.utils.factory_error.FactoryError: the Wiki publish changes src/stray.py, which is outside `docs/wiki/`; nothing was pushed
+celestia.utils.factory_error.FactoryError: the Wiki publish changes src/stray.py, which is outside `docs/wiki/`; nothing was pushed
+===== CLEANUP =====
+tests/uat/run/2026-11-08-04/case-7702.sh: line 208:  3587 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7702-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7702-write-request.json" > "$RUN_DIR/evidence/tc-7702-write.json" 2>&1; sleep 3600 )
+tests/uat/run/2026-11-08-04/case-7702.sh: line 208:  4172 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7702-lab-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7702-lab-request.json" > "$RUN_DIR/evidence/tc-7702-lab-write.json" 2>&1; sleep 3600 )
+tests/uat/run/2026-11-08-04/case-7702.sh: line 208:  4793 Terminated: 15          ( while [ ! -e "$RUN_DIR/evidence/tc-7702-stray-go" ]; do
+    sleep 1;
+done; celestia wiki write < "$RUN_DIR/evidence/tc-7702-stray-write-request.json" > "$RUN_DIR/evidence/tc-7702-stray-write.json" 2>&1; sleep 3600 )
+cleanup_done
