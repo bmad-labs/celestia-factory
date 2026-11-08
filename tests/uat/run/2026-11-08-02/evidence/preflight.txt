@@ -1,0 +1,30 @@
+== TC-7.6-01 preconditions
+socket:
+  present
+origin-main:
+c02d8ba2c4d1aec55442744d220f5ed80857e440
+od-worktree:
+  absent
+gh-log:
+  log-ok 7
+evidence-dir:
+  writable
+worktrees:
+/private/tmp/cfuat-37/home/work     19241f4 [staging]
+/private/tmp/cfuat-37/home/work/po  19241f4 [plan/epic-3]
+== TC-7.6-02 Part A preconditions
+product-root:
+  present
+installed-skills:
+factory
+factory-architect
+factory-delivery-manager
+factory-dev
+factory-operations-director
+factory-po
+factory-review-lead
+factory-validator
+proposals-in-installed:
+0
+product-git:
+ab0c819 chore: install the Story 7.5 runtime and skills for the interviews UAT

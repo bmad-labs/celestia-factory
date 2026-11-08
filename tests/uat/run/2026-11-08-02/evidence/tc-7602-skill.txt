@@ -1,0 +1,19 @@
+section 1
+section-lines 43
+one small change 1
+proposal/<slug> 1
+The PR base is `main` 1
+plain summary 1
+## Evidence 1
+## Metric 1
+and the amount 1
+## Past cases 2
+## Cost 2
+per finished Story 1
+SM-2, SM-3, SM-5 or SM-8 2
+Blueprint Change PR 1
+locked deploy 1
+next daily reports 1
+rollback Proposal 1
+You never merge one 1
+missing 0
