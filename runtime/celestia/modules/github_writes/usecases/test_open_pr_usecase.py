@@ -19,6 +19,7 @@ from celestia.utils.factory_error import FactoryError
 PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 DEV = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 ARCHITECT = Caller("architect", Role.ARCHITECT, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+OD = Caller("operations-director", Role.OPERATIONS_DIRECTOR, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 PARAMS = {
     "request_id": "po:pr:epic-2",
     "kind": "plan",
@@ -330,3 +331,77 @@ def test_should_open_the_pr_without_the_link_when_the_cache_names_another_board(
 
     # Assert
     assert "Closes #" not in github.pulled[0].body
+
+
+PROPOSAL_PARAMS = {
+    "request_id": "operations-director:pr:cheaper-review",
+    "kind": "proposal",
+    "branch": "proposal/cheaper-review",
+    "title": "Move the Review Lead to Sonnet",
+    "summary": "One review costs about 10 % less, and the grade does not move.",
+    "body": (
+        "## Evidence\n- `reports/2026-11-07.md`\n\n"
+        "## Metric\nSM-6: lower by about 10 %.\n\n"
+        "## Past cases\n- Stories 4-2 and 4-5 replayed: both merged Gold."
+    ),
+}
+
+
+def _proposal_target(tmp_path, github=None, changed=()):
+    worktree = tmp_path / "operations-director"
+    git = FakeGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/proposal/cheaper-review": "c9"},
+        changed=changed,
+    )
+    sessions = FakeSessions((make_session("operations-director", Role.OPERATIONS_DIRECTOR, "sid", 4321),))
+    return OpenPrUseCase(github or FakeGitHub(), sessions, git, tmp_path, FakeConfig(), FakeSnapshots())
+
+
+def test_should_refuse_the_open_when_a_proposal_body_lacks_evidence(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _proposal_target(tmp_path, github)
+    params = {**PROPOSAL_PARAMS, "body": "## Metric\nSM-6: lower.\n\n## Past cases\n- Two Stories."}
+
+    # Act
+    act = lambda: target.execute(OpenPullRequestRequest.from_params(params, OD))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "## Evidence" in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_refuse_the_open_when_a_cost_proposal_names_no_cost(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _proposal_target(
+        tmp_path, github, changed=(".factory-runtime/config/profiles/review-lead.toml",)
+    )
+
+    # Act
+    act = lambda: target.execute(OpenPullRequestRequest.from_params(PROPOSAL_PARAMS, OD))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "## Cost" in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_open_a_proposal_pr_on_main_when_the_operations_director_asks(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _proposal_target(tmp_path, github)
+
+    # Act
+    result = target.execute(OpenPullRequestRequest.from_params(PROPOSAL_PARAMS, OD))
+
+    # Assert
+    [opened] = github.pulled
+    assert (result.base, opened.base) == ("main", "main")
+    assert (opened.branch, opened.title) == ("proposal/cheaper-review", "Move the Review Lead to Sonnet")
