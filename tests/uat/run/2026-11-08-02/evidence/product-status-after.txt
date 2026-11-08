@@ -1,0 +1,5 @@
+ M .claude/skills/factory-operations-director/SKILL.md
+ M .factory-runtime/celestia/modules/github_writes/usecases/open_pr_usecase.py
+?? .factory-runtime/celestia/shared/domain/rules/proposal.py
+?? .github/
+?? _bmad/

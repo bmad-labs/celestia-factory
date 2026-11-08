@@ -1,0 +1,18 @@
+argv: ['pr', 'create', '--head', 'proposal/cheaper-review', '--base', 'main', '--title', 'Move the Review Lead to Sonnet', '--body-file', '-', '--repo', 'acme/uat37']
+token: uat-token-1 config_dir: /tmp/cfuat-37/home/gh
+stdin:
+**[Asmoday · Operations Director]**
+
+One review costs about 10 % less, and the grade does not move.
+
+## Evidence
+- `reports/2026-11-07.md`
+- https://github.com/acme/uat211/pull/41
+
+## Metric
+SM-6: lower by about 10 %.
+
+## Past cases
+- Stories 4-2 and 4-5 replayed: both merged Gold.
+
+<!-- factory-agent=operations-director; key=pr:proposal/cheaper-review:efdb948db513 -->
