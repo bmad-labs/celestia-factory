@@ -1,7 +1,7 @@
 # Epic 7 Context: The Factory gets better every day
 
-<!-- Compiled from planning artifacts at commit 2f2750a (2026-11-07): `epics.md` Epic 7 (Stories 7.1–7.7),
-     `sprint-status.yaml` (7.1–7.7 backlog, Epic 6 done), the design package and the code tree at that
+<!-- Compiled from planning artifacts at commit 571c78a (2026-11-08): `epics.md` Epic 7 (Stories 7.1–7.7),
+     `sprint-status.yaml` (7.1–7.6 done, 7.7 backlog), the design package and the code tree at that
      commit. Regenerate if the planning docs change. -->
 
 ## Goal
@@ -48,6 +48,10 @@ can be rolled back (FR-22, FR-23, FR-24, FR-25, FR-26; SM-6, SM-7; AD-13).
 - The daily report is a Factory Wiki page `reports/<date>.md`. It notifies nobody.
 - A Proposal reaches the User as a PR with its evidence; nothing changes until the User merges, and a
   merged change can be rolled back.
+- The Factory Wiki is shared knowledge of the product repo: the runner publishes `.factory/wiki/` to
+  `factory_wiki_path` (default `docs/wiki/`) on `staging`, once a day before the Operations Director's
+  run and after each merged Retro PR, only when the wiki content changed. Lab Wikis are not published,
+  and no Agent writes the published copy.
 
 ## Technical Decisions
 
@@ -66,6 +70,11 @@ can be rolled back (FR-22, FR-23, FR-24, FR-25, FR-26; SM-6, SM-7; AD-13).
   still worked on its Story. Records carry the agent id, session id, transcript path and Profile.
 - Cost ties to the Story through the run state log: readings are keyed by the state-change
   request id, so a replay of one move writes no second reading, and the summary is keyed by the Story.
+- Daily timers are `loop` entries keyed by the day, not cron-style `daily` timers: the daily review is
+  `knowledge.daily-review`, and a lost tick is retried by the next loop of the same day.
+- The Wiki publish is a third merge path beside the Story and Plan paths: branch `wiki/<date>`, PR to
+  `staging`, `factory/graded` at the head, squash merge, outside key `wiki:<date>:<sha>`. Its PR may
+  only change `factory_wiki_path`; a `staging` move that touches only that path is not `stale-base`.
 
 ## Cross-Story Dependencies
 
@@ -78,3 +87,5 @@ can be rolled back (FR-22, FR-23, FR-24, FR-25, FR-26; SM-6, SM-7; AD-13).
   Lessons and interview questions in the `interviews` Channel.
 - 7.6 turns a Proposal into a PR the User merges; a merged Proposal is what 7.3 checks on the first
   Stories after it.
+- 7.7 publishes what 7.2 writes and what 7.3's reports add, and its publish runs before 7.3's daily
+  review on the same `loop` tick.

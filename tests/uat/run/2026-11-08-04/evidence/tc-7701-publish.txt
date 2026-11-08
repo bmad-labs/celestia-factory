@@ -1,0 +1,9 @@
+digest_len 64
+pending False
+creates 1
+head wiki/2026-11-08
+base staging
+title wiki: publish 2026-11-08
+body Publish the Factory Wiki to `docs/wiki/` from `.factory/wiki/`.\n\n<!-- factory-agent=runner; key=wiki:2026-11-08:1b829fcdeb52f5f0d515224d70d4c132f42a9467 -->
+pr_head wiki/2026-11-08
+pr_base staging

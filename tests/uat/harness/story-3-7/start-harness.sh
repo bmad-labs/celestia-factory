@@ -25,8 +25,14 @@ if [ "${1:-}" = "fresh" ]; then
   uv run --no-project "$HARNESS_DIR/setup.py" || exit 1
 fi
 
+# A second start in one RUN_DIR keeps the first start's log as evidence, so a case that restarts the
+# harness over a fresh home can still read what the first run printed.
+RUNNER_LOG="$RUN_DIR/evidence/runner.log"
+if [ -s "$RUNNER_LOG" ]; then
+  mv "$RUNNER_LOG" "$RUNNER_LOG.$(date -u +%Y%m%dT%H%M%SZ).prev"
+fi
 nohup uv run --no-project /tmp/cfuat-37/runtime/celestia/apps/runner_app.py \
-  --home /tmp/cfuat-37/home --repo acme/uat37 > "$RUN_DIR/evidence/runner.log" 2>&1 &
+  --home /tmp/cfuat-37/home --repo acme/uat37 > "$RUNNER_LOG" 2>&1 &
 echo "runner_pid=$!"
 
 for _ in $(seq 1 60); do

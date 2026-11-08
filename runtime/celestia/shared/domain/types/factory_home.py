@@ -56,6 +56,11 @@ class FactoryHome:
         return self.registry / "wiki-lint.json"
 
     @property
+    def wiki_publish_file(self) -> Path:
+        """`registry/wiki-publish.json`: the Factory Wiki digest last published (D17)."""
+        return self.registry / "wiki-publish.json"
+
+    @property
     def meter_state_file(self) -> Path:
         """`registry/meter.json`: the runner's per-session cost baselines (AD-13)."""
         return self.registry / "meter.json"

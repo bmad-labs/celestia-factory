@@ -26,6 +26,7 @@ from celestia.modules.metering.commands.record_run_cost_command import RecordRun
 from celestia.modules.metering.commands.summarize_story_cost_command import (
     SummarizeStoryCostCommand,
 )
+from celestia.modules.publishing.commands.publish_wiki_command import PublishWikiCommand
 from celestia.modules.sessions.commands.epic_restart_command import EpicRestartCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
@@ -776,6 +777,7 @@ class ExecuteRequestUseCase:
         pr, sha = request.pr, request.sha
         if state.merged_at is not None:
             self._epic_restart(request.work_unit or retro_unit(state.head_branch, ()))
+            self._publish_wiki()
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_retro_pr(state)
         self._check_pr(state, sha)
@@ -800,6 +802,7 @@ class ExecuteRequestUseCase:
                 f"PR {pr} did not merge: {error.message}; {RETRO_REMEDY.moved}",
             ) from error
         self._epic_restart(unit)
+        self._publish_wiki()
         return self._done(
             request,
             submitted,
@@ -1238,6 +1241,18 @@ class ExecuteRequestUseCase:
             self._bus.execute(EpicRestartCommand(work_unit))
         except Exception as error:  # noqa: BLE001 -- the merge is a fact
             logger.warning("the Epic restart after the %s retrospective was refused: %s", work_unit, error)
+
+    def _publish_wiki(self) -> None:
+        """Publish the Factory Wiki after a merged Retro PR (AD-4, D17).
+
+        The retrospective can change `.factory/wiki/`, and the day's publish has already run. The merge is
+        a fact, so a refusal here is logged and never raised: the publish gate compares the content digest
+        on the next `loop` and sends the command again, and the outside key finds a publish already cut.
+        """
+        try:
+            self._bus.execute(PublishWikiCommand("retro"))
+        except Exception as error:  # noqa: BLE001 -- the merge is a fact
+            logger.warning("the Wiki publish after the Retro PR merge was refused: %s", error)
 
     def _retro(self, story_id: str, ending: str) -> None:
         """Ring the DM when this Story ends its work unit, so the retrospective runs (FR-31).
