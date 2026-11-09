@@ -99,7 +99,7 @@ development_status:
   4-11-delivery-manager-health-check-every-15-minutes: done
   epic-4-retrospective: done
 
-  epic-5: in-progress
+  epic-5: done
   5-1-quality-contract-runs-in-ci-on-every-pr: done
   5-2-the-review-lead-reviews-each-pr-with-fresh-eyes: done
   5-3-one-verdict-one-inline-comment-per-finding: done

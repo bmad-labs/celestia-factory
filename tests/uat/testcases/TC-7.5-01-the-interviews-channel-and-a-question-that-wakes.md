@@ -242,10 +242,17 @@ for row in Path(sys.argv[1]).read_text().splitlines():
     wakes.extend((moment(entry["timestamp"]), wake_id) for wake_id in DOORBELL.findall(text_of(entry)))
 wakes.sort()
 
-questions = [
-    row for row in channel
-    if row["kind"] == "channel.message" and row["topic"] == "interview" and row["to"] == ["po"]
-]
+# Match by the case's own request id: the Channel also carries the OD's answer to a stale item, and
+# position would count that row instead of this case's question.
+def asked(suffix):
+    return next(
+        (
+            row for row in channel
+            if row["kind"] == "channel.message"
+            and row["request_id"] == f"operations-director:uat:tc-7-5-01{suffix}"
+        ),
+        None,
+    )
 items = [row for row in inbox if row["kind"] == "inbox.item"]
 acks = [row for row in inbox if row["kind"] == "inbox.acked"]
 
@@ -265,7 +272,7 @@ def between(start, end):
     return sorted({wake_id for when, wake_id in wakes if start <= when <= end})
 
 
-first = questions[0] if questions else None
+first = asked("")
 first_item = item_of(first) if first else None
 question_wakes = (
     between(moment(first_item["time"]), acked_at(first_item)) if first_item else []
@@ -277,7 +284,7 @@ pause = (
     else None
 )
 pause_wakes = between(moment(pause["time"]), acked_at(pause)) if pause else []
-second = questions[1] if len(questions) > 1 else None
+second = asked("b")
 second_item = item_of(second) if second else None
 resume = (
     next((row for row in notices if moment(row["time"]) > moment(second_item["time"])), None)
@@ -445,6 +452,7 @@ sleep 2
 rm -f "$FACTORY_HOME/gate/state/.factory/channels/interviews.jsonl"
 # A deleted Channel leaves inbox items that point at its messages; the PO would read one and answer
 # a conversation that no longer exists. Prune them, keeping every live message and every notice.
+HARNESS="${HARNESS:-$(git -C "$RUN_DIR" rev-parse --show-toplevel)/tests/uat/harness/story-3-7}"
 python3 "$HARNESS/prune-orphan-items.py" "$FACTORY_HOME/gate/state/.factory"
 ```
 

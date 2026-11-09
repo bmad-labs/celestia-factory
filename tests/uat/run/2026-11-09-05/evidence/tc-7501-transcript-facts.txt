@@ -1,0 +1,4 @@
+transcript-rows 186
+assistant-model-rows {'claude-opus-5-5': 33}
+error-rows 0
+user-wake-rows ['2026-11-09T16:13:09.302Z', '2026-11-09T16:13:11.301Z', '2026-11-09T16:13:57.365Z', '2026-11-09T16:14:17.922Z', '2026-11-09T16:15:04.693Z']

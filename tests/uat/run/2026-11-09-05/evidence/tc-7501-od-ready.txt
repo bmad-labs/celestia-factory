@@ -1,0 +1,3 @@
+od-ready True
+od-idle True
+od-turn-done True
