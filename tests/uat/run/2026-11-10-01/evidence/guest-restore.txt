@@ -1,0 +1,39 @@
+### leftovers before the clean-up
+619 /opt/homebrew/bin/uv run --no-project /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+671 /Users/admin/.cache/uv/environments-v2/runner-app-51514471f8dc35bf/bin/python /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+no login child
+no server running on /private/tmp/tmux-501/celestia
+### clean-up of the scratch homes
+uat_cf19_gone_exit=0
+cfuat19_gone_exit=0
+### the Factory tools folder still holds the pinned install
+2.1.308
+2.1.308 (Claude Code)
+### the guest's own Claude Code login (unchanged)
+{
+  "loggedIn": false,
+  "authMethod": "none",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": true,
+  "projectsDirectory": "/Users/admin/.claude/projects",
+  "configDirectory": "/Users/admin/.claude"
+}
+guest_own_exit=1
+### the Factory config folder of the guest's real product repo
+{
+  "loggedIn": false,
+  "authMethod": "none",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": false,
+  "projectsDirectory": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/claude/projects",
+  "configDirectory": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/claude"
+}
+factory_config_exit=1
+### keychain items now
+factory_macos_vm_litellm_exit=44 (44 = not found)
+factory_app_key_exit=0 (0 = still there)
+### nothing of the run left running
+619 /opt/homebrew/bin/uv run --no-project /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+671 /Users/admin/.cache/uv/environments-v2/runner-app-51514471f8dc35bf/bin/python /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+no cfuat-19 process
+no server running on /private/tmp/tmux-501/celestia

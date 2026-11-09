@@ -223,6 +223,11 @@ class ErrorCode(Enum):
         Status.FAILED,
         "That command is not built yet; the message names the command, and a later Story adds it",
     )
+    LOGIN_REQUIRED = (
+        "CF612",
+        Status.REFUSED,
+        "Claude Code is not logged in; open the printed sign-in URL, then run `celestia login --code <code>`",
+    )
     UNKNOWN = ("CF999", Status.FAILED, "Unexpected error; the runner log has the detail")
 
     def __init__(self, code: str, status: Status, message: str) -> None:

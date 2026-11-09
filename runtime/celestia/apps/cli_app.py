@@ -54,6 +54,12 @@ from celestia.shared.transports.cli.install_check import (
     run_install_check,
 )
 from celestia.shared.transports.cli.iterm_view import open_iterm_on_start, open_view
+from celestia.shared.transports.cli.login_command import (
+    auth_summary,
+    login_summary,
+    open_browser,
+    open_url,
+)
 from celestia.shared.transports.cli.runner_commands import (
     blueprint_relative_path,
     call_runner,
@@ -97,6 +103,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     open_command = commands.add_parser("open", help="open the Factory view in iTerm2, one tab per Agent")
     status = commands.add_parser("status", help="what the Factory is doing, in plain words")
+    auth = commands.add_parser("auth", help="say whether Claude Code is logged in for the Factory")
+    login = commands.add_parser(
+        "login",
+        help=(
+            "start the Claude Code login and print its URL; --code <code> feeds the code the page "
+            "showed; --cancel stops the waiting login"
+        ),
+    )
+    login.add_argument("--code", help="the code the login page showed")
+    login.add_argument("--cancel", action="store_true", help="stop the waiting login and clear it")
     pause = commands.add_parser("pause", help="finish the current step, start no new Story, and wait")
     resume = commands.add_parser("resume", help="carry on from the last recorded state")
     stop_command = commands.add_parser("stop", help="save every Agent's work, then stop the Factory")
@@ -135,6 +151,8 @@ def _build_parser() -> argparse.ArgumentParser:
         start_command,
         open_command,
         status,
+        auth,
+        login,
         pause,
         resume,
         stop_command,
@@ -234,6 +252,42 @@ def _final_save(environment: Mapping[str, str], source: TextIO) -> Response:
     return call_runner(_runner_for(environment), "agent.final-save", params)
 
 
+def _auth_command(
+    arguments: argparse.Namespace, environment: Mapping[str, str], config_directory: Path
+) -> tuple[Response, str]:
+    """`celestia auth` and `celestia login`: the User's two calls on the login protocol (FR-39, AD-25).
+
+    `login` opens the URL only when `open_browser` is true; a VM leaves it false and the User opens the
+    printed URL on the host.
+    """
+    runner = _runner_for(environment)
+    if arguments.command == "auth":
+        response = call_runner(runner, "control.auth", {})
+        return response, auth_summary(response)
+    if arguments.code and arguments.cancel:
+        raise InputError("--code and --cancel cannot be used together")
+    if arguments.cancel:
+        action = "cancel"
+        params = {"action": action}
+    elif arguments.code:
+        action = "code"
+        params = {"action": action, "code": arguments.code}
+    else:
+        action = "start"
+        params = {"action": action}
+    response = call_runner(runner, "control.login", params)
+    url = (response.data or {}).get("url")
+    if (
+        response.status is Status.OK
+        and action == "start"
+        and isinstance(url, str)
+        and url
+        and open_browser(config_directory)
+    ):
+        open_url(url)
+    return response, login_summary(response, action)
+
+
 def _runner_for(environment: Mapping[str, str]) -> RunnerRpcApi:
     """The socket of the Factory home this process belongs to."""
     git = GitCliApi()
@@ -296,6 +350,8 @@ def main(
         elif arguments.command == "final-save":
             response = _final_save(environment, source or sys.stdin)
             summary = plain_summary(response)
+        elif arguments.command in ("auth", "login"):
+            response, summary = _auth_command(arguments, environment, config_directory)
         else:
             response = _runner_command(arguments, environment, launchd)
             if (

@@ -23,6 +23,8 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `app_start_command` | string | from the stack preset; `""` = not set (D28) | How the App Validator starts the app in a Lab worktree (FR-1) |
 | `app_env_keys` | list of strings | `[]` | Keychain items the runner loads into `secrets/` for the app under test (AD-22) |
 | `claude_code_version` | string | `2.1.308` | Pinned Claude Code; start refuses on drift (`CF605`) |
+| `login_timeout_min` | integer | `10` | How long a pending Claude Code login waits before its child is stopped and its state cleared (FR-39, AD-25) |
+| `open_browser` | boolean | `true` | `celestia login` opens the printed authorize URL in the User's browser; `false` leaves it for the User, as on a VM or container host (FR-39) |
 | `allow_main_merge`, `allow_production_deploy` | boolean | `false` | [POST-MVP] AD-24 switches; the MVP refuses `true` |
 | `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
 
@@ -98,6 +100,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | git command timeout | 120 s | `04-egress-api/git.md`; a hung call counts as `CF501` |
 | `claude --version` timeout | 10 s | `[ASSUMPTION]`: the first run after an install can wait for the macOS Gatekeeper scan; a timeout gives `CF605` |
 | `claude agents --json` timeout | 2 s | R28: it answers in about 0.19 s; a launch refuses when it fails |
+| `claude auth status --json` timeout | 10 s | `[ASSUMPTION]`: it reads the local credential store, which can wait for the macOS keychain |
 | Launch crash window | 10 s (`LAUNCH_CRASH_WINDOW`) | AD-1 `[ASSUMPTION]`: a `claude` that ends this soon after its launch failed to start; one retry, then a health problem |
 | `claude agents` failures before a health problem | 2 in a row (`AGENTS_FAILURES_BEFORE_PROBLEM`) | AD-1: one missed call changes nothing; two in a row is a lasting problem |
 | Login env capture timeout | 10 s | `[ASSUMPTION]`: profile scripts of an interactive login shell |

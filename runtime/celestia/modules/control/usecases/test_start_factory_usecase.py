@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from celestia.modules.auth.commands.require_login_command import RequireLoginCommand
 from celestia.modules.control.models.requests.start_factory_request import StartFactoryRequest
 from celestia.modules.control.usecases.fakes import (
     FakeBlueprints,
@@ -173,6 +174,7 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
         "operations-director. No health problem."
     )
     assert mock_bus.commands == [
+        RequireLoginCommand(),
         SyncStagingCommand(),
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
@@ -235,7 +237,7 @@ def test_should_load_the_app_environment_before_the_shared_agents_when_every_che
     target.execute(_request())
 
     # Assert
-    assert (load_app_env.calls, mock_bus.commands.index("app-env")) == (1, 2)
+    assert (load_app_env.calls, mock_bus.commands.index("app-env")) == (1, 3)
     assert mock_bus.commands.index("app-env") < mock_bus.commands.index(_launch(ROLES[0]))
 
 
@@ -255,7 +257,7 @@ def test_should_refuse_cf604_and_launch_nothing_when_the_app_secrets_cannot_be_l
         act()
     assert (refused.value.error_code, mock_bus.commands) == (
         ErrorCode.CONFIG_MISSING,
-        [SyncStagingCommand(), GradeReadinessCommand("start", RELATIVE)],
+        [RequireLoginCommand(), SyncStagingCommand(), GradeReadinessCommand("start", RELATIVE)],
     )
     assert [command for command in mock_bus.commands if isinstance(command, LaunchSessionCommand)] == []
 
@@ -397,7 +399,7 @@ def test_should_pass_the_conflict_on_and_build_no_work_clone_when_sync_staging_f
     mock_git = FakeGit()
     mock_bus = FakeBus()
     conflict = FactoryError(ErrorCode.STAGING_CONFLICT, "main does not merge into staging")
-    mock_bus.failures.append(conflict)
+    mock_bus.failures += [None, conflict]
     target = _target(config, git=mock_git, bus=mock_bus)
 
     # Act
@@ -456,6 +458,7 @@ def _real_target(config, home: Path, origin: Path, health=None) -> StartFactoryU
         )
     )
     bus.register(grade.command_type, grade.execute)
+    bus.register(RequireLoginCommand, lambda command: None)
     bus.register(LaunchSessionCommand, lambda command: command.agent_id)
     bus.register(EnsureGeneralChannelCommand, lambda command: None)
     bus.register(EnsureInterviewsChannelCommand, lambda command: None)
@@ -608,6 +611,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
 
     # Assert
     assert mock_bus.commands == [
+        RequireLoginCommand(),
         SyncStagingCommand(),
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
@@ -638,6 +642,7 @@ def test_should_start_a_flagged_non_validator_fresh_when_it_is_registered(config
 
     # Assert
     assert mock_bus.commands == [
+        RequireLoginCommand(),
         SyncStagingCommand(),
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
@@ -659,6 +664,7 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
         None,
         None,
         None,
+        None,
         FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Zhongli"),
     ]
     target = _target(config, bus=mock_bus)
@@ -672,6 +678,7 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
         "Another live session is named Zhongli. Agents running: po",
     )
     assert mock_bus.commands == [
+        RequireLoginCommand(),
         SyncStagingCommand(),
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
@@ -685,7 +692,7 @@ def test_should_pass_the_refusal_on_unchanged_when_the_first_launch_is_refused(c
     # Arrange
     mock_bus = FakeBus()
     taken = FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Nahida")
-    mock_bus.failures += [None, None, None, None, taken]
+    mock_bus.failures += [None, None, None, None, None, taken]
     target = _target(config, bus=mock_bus)
 
     # Act
@@ -708,7 +715,11 @@ def test_should_refuse_with_cf604_when_a_blueprint_part_exists_only_in_the_user_
     assert error.error_code is ErrorCode.CONFIG_MISSING
     assert "is not pushed" in error.message
     assert "no PRD" in error.message
-    assert mock_bus.commands == [SyncStagingCommand(), GradeReadinessCommand("start", RELATIVE)]
+    assert mock_bus.commands == [
+        RequireLoginCommand(),
+        SyncStagingCommand(),
+        GradeReadinessCommand("start", RELATIVE),
+    ]
 
 
 def test_should_refuse_with_cf604_when_the_blueprint_is_outside_the_product_repo(config):
@@ -884,3 +895,24 @@ def test_should_create_a_missing_role_worktree_on_staging_when_the_start_runs(tm
     # Assert
     assert run_git("rev-parse", "HEAD", cwd=home / "work/po") == run_git("rev-parse", "staging", cwd=origin)
     assert health.problems() == []
+
+
+def test_should_refuse_cf612_and_send_no_other_command_when_claude_code_is_not_logged_in(config):
+    # Arrange
+    bus = FakeBus()
+    bus.failures = [
+        FactoryError(
+            ErrorCode.LOGIN_REQUIRED,
+            "Claude Code is not logged in. Sign in at https://claude.com/cai/oauth/authorize?state=x, "
+            "then run `celestia login --code <code>`. No session was launched.",
+        )
+    ]
+    target = _target(config, bus=bus)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert error.error_code is ErrorCode.LOGIN_REQUIRED
+    assert "claude.com/cai/oauth/authorize" in error.message
+    assert bus.commands == [RequireLoginCommand()]

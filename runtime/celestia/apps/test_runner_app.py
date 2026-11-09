@@ -10,6 +10,8 @@ import pytest
 
 from celestia.apps import runner_app
 from celestia.apps.runner_app import OutsideCalls, build_runner, real_outside_calls
+from celestia.modules.auth.commands import COMMAND_HANDLERS as AUTH_COMMAND_HANDLERS
+from celestia.modules.auth.usecases.fakes import FakeAuth
 from celestia.modules.control import control_module
 from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
 from celestia.modules.control.usecases.fakes import (
@@ -189,6 +191,7 @@ def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, p
         lambda config: FakeAppToken(),
         lambda token, renew, board_token: github or FakeGitHub(),
         ClaudeCliProcessApi(tools, Path("/claude"), run),
+        FakeAuth(),
         TmuxCliApi(lambda: "", run),
         FakeLoginEnv(),
         power or FakePower(),
@@ -260,6 +263,7 @@ def test_should_register_a_handler_for_every_module_handler_when_the_runner_is_b
     monkeypatch.setattr(runner_app, "CommandBus", RecordingBus)
     home = FactoryHome(Path("h"))
     modules = [
+        *AUTH_COMMAND_HANDLERS,
         *DELIVERY_COMMAND_HANDLERS,
         *PUBLISHING_COMMAND_HANDLERS,
         *TALK_COMMAND_HANDLERS,

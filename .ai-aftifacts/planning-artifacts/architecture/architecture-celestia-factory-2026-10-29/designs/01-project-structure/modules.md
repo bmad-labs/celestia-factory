@@ -48,8 +48,31 @@ Start, stop and steer the whole Factory for the User.
 
 | Command | Owner | When |
 | --- | --- | --- |
+| `RequireLoginCommand` | `auth` | start, before the staging sync |
 | `LaunchSessionCommand`, `StopSessionCommand`, `WakeAgentCommand` | `sessions` | start, stop, pause, resume |
 | `SyncStagingCommand` | `delivery` | start |
+
+## `auth` — runner app
+
+Tell the User whether Claude Code is logged in, and run the one login of the Factory config folder (FR-39,
+AD-25). The User's shell is the only caller: an Agent gets `CF201`.
+
+| Item | Value |
+| --- | --- |
+| Controller | `AuthController`: JSON-RPC `control.auth`, `control.login` |
+| Writes | `registry/login.json` (runner only, mode `0600`); no Factory record |
+
+### Use cases
+
+| Use case | Called by | Does | Returns |
+| --- | --- | --- | --- |
+| `LoginCoordinator` | `control.auth`, `control.login`, `RequireLoginHandler`, every launch | Reads `claude auth status --json`; keeps at most one supervised `claude auth login` child with a PTY and the Factory config folder; parses the first `https://claude.com/cai/oauth/authorize` line; writes `registry/login.json`; feeds the pasted code to the child; verifies with `auth status` and clears the state on success; stops the child and clears the state at `login_timeout_min` or on `cancel`. No URL, code or token reaches a log or a record | `LoginPresenter` (`state`, `url?`) |
+
+### Commands handled
+
+| Command | Sender | Does |
+| --- | --- | --- |
+| `RequireLoginCommand` | `control` (start) | Delegates to `LoginCoordinator.require_login`: refuses `CF612` with the pending URL, or starts one login and names its URL |
 
 ## `sessions` — runner app
 

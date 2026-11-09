@@ -1,0 +1,4 @@
+auth status loggedIn=false
+auth login start
+auth login code=example-code
+auth status loggedIn=true

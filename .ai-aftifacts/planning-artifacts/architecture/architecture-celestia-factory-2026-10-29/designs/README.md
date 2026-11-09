@@ -145,10 +145,10 @@ is the response object on stdout.
 
 | Group | Names |
 | --- | --- |
-| Runner socket — control | `control.status`, `control.start`, `control.pause`, `control.resume`, `control.stop`, `control.hold` |
+| Runner socket — control | `control.status`, `control.start`, `control.pause`, `control.resume`, `control.stop`, `control.hold`, `control.auth`, `control.login` |
 | Runner socket — Agent commands | `agent.*`, one per command above (33) |
 | Runner socket — hooks | `hook.session-start`, `hook.message-sent`, `hook.alert`, `hook.stop`, `hook.pre-compact`, `hook.stop-failure` |
-| User CLI | `celestia install-check`, `celestia start`, `celestia open`, `celestia status`, `celestia pause`, `celestia resume`, `celestia stop`, `celestia hold`, `celestia smoke-test` |
+| User CLI | `celestia install-check`, `celestia start`, `celestia open`, `celestia status`, `celestia pause`, `celestia resume`, `celestia stop`, `celestia hold`, `celestia smoke-test`, `celestia auth`, `celestia login [--code <code>] [--cancel]` |
 | User skill | `factory start <blueprint path>`, `factory open`, `factory status`, `factory pause`, `factory resume`, `factory stop`, `factory hold <agent>` |
 | Hooks (Claude Code → hook script) | `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`, `PreCompact`, `StopFailure`, `FileChanged`, `CwdChanged` |
 

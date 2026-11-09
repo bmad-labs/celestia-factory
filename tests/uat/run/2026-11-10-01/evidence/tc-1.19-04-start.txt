@@ -1,0 +1,1 @@
+{"status": "refused", "code": "CF612", "message": "Claude Code is not logged in. Sign in at https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin, then run `celestia login --code <code>`. No session was launched."}
