@@ -90,6 +90,9 @@ TIMER_FAILURES_BEFORE_HEALTH_PROBLEM = 3
 CLAUDE_VERSION_TIMEOUT = timedelta(seconds=10)
 # `claude agents --json` answers in about 0.19 s.
 CLAUDE_AGENTS_TIMEOUT = timedelta(seconds=2)
+# `claude auth status --json` reads the local credential store and may wait for the keychain.
+# [ASSUMPTION], to tune with a real macOS keychain prompt.
+CLAUDE_AUTH_STATUS_TIMEOUT = timedelta(seconds=10)
 # A `claude` that ends this soon after its launch failed to start rather than finished a turn: one retry,
 # then a health problem (AD-1). [ASSUMPTION], to tune with real crashes.
 LAUNCH_CRASH_WINDOW = timedelta(seconds=10)
@@ -97,6 +100,11 @@ LAUNCH_CRASH_WINDOW = timedelta(seconds=10)
 AGENTS_FAILURES_BEFORE_PROBLEM = 2
 # A login shell that runs the User's profile scripts; a hung one must not stop a launch.
 LOGIN_ENV_TIMEOUT = timedelta(seconds=10)
+# `claude auth login` prints its authorize URL before it waits for the code; a slow first start can take
+# a few seconds longer. [ASSUMPTION], to tune with a real login on the VM.
+LOGIN_URL_TIMEOUT = timedelta(seconds=20)
+# A stopped `claude auth login` ends on SIGTERM at once; this only keeps a cancel from waiting on it.
+LOGIN_STOP_TIMEOUT = timedelta(seconds=5)
 # tmux answers in milliseconds; this only guards against a hung server. [ASSUMPTION]
 TMUX_COMMAND_TIMEOUT = timedelta(seconds=10)
 # `pmset -g batt` answers in milliseconds; this only guards against a hung call. [ASSUMPTION]

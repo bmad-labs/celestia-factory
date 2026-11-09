@@ -12,6 +12,8 @@ board_project_number = ""                     # required; the Projects v2 board 
 app_start_command = ""                        # from the stack preset; "" = not set (D28); how the App Validator starts the app (FR-1)
 app_env_keys = []                             # keychain items loaded for the app under test only (AD-22)
 claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
+login_timeout_min = 10                        # a pending Claude Code login stops after this (FR-39, AD-25)
+open_browser = true                           # celestia login opens the sign-in URL; set false on a VM (FR-39)
 factory_wiki_path = "docs/wiki/"              # where the Factory Wiki is published on staging (D17)
 open_iterm_on_start = true                    # D26: celestia start opens the iTerm2 view (tmux -CC)
 allow_main_merge = false                      # [POST-MVP] AD-24; the MVP refuses true

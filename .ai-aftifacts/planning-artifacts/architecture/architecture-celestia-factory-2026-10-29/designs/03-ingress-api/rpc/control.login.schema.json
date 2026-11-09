@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "control.login.schema.json",
+  "title": "control.login — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "enum": [
+              "start",
+              "code",
+              "status",
+              "cancel"
+            ],
+            "description": "`start`: run `claude auth login` and answer its URL; `code`: write the pasted code to the waiting login; `status`: read the state; `cancel`: stop the login and clear its state. Values: `start`, `code`, `status`, `cancel`"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The code the login page shows; required with action `code`"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "enum": [
+                        "verified",
+                        "pending",
+                        "none"
+                      ],
+                      "description": "`verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: no login waits. Values: `verified`, `pending`, `none`"
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The authorize URL while a login waits; the User opens it in a browser"
+                    }
+                  },
+                  "required": [
+                    "state"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF201",
+                    "CF101",
+                    "CF612",
+                    "CF999"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from celestia.modules.auth.usecases.fakes import FakeLoginGate
 from celestia.modules.control.usecases.fakes import FakeConfig, FakeLocks
 from celestia.modules.sessions.commands.handlers.launch_session_handler import LaunchSessionHandler
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
@@ -17,7 +18,11 @@ from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.render_settings import holdout_deny_rules, secrets_deny_rule
+from celestia.shared.domain.rules.render_settings import (
+    holdout_deny_rules,
+    login_deny_rule,
+    secrets_deny_rule,
+)
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
@@ -79,6 +84,7 @@ class Launcher:
         dead_panes=(),
         lock_error=None,
         registry=None,
+        login=None,
     ):
         self.home = FactoryHome(tmp_path / "home")
         self.run = FakeRun(self._answer)
@@ -97,6 +103,7 @@ class Launcher:
         )
         self.target = LaunchSessionHandler(
             FakeConfig(config),
+            login or FakeLoginGate(),
             ClaudeCliProcessApi(tmp_path / "tools", self.home.claude_config, self.run, own_environment={}),
             TmuxCliApi(lambda: "", self.run),
             FakeLoginEnv(),
@@ -368,10 +375,11 @@ def test_should_render_the_holdout_and_secrets_deny_rules_when_a_non_validator_s
     assert settings["permissions"]["deny"] == [
         *holdout_deny_rules(launcher.home.root),
         secrets_deny_rule(launcher.home.root),
+        login_deny_rule(launcher.home.root),
     ]
 
 
-def test_should_render_no_holdout_deny_rule_when_the_validator_session_launches(tmp_path, config):
+def test_should_hide_only_the_pending_login_when_the_validator_session_launches(tmp_path, config):
     # Arrange
     launcher = Launcher(tmp_path, config)
     command = LaunchSessionCommand(
@@ -383,7 +391,7 @@ def test_should_render_no_holdout_deny_rule_when_the_validator_session_launches(
 
     # Assert
     settings = json.loads((launcher.home.settings / "lab-1-validator.json").read_text())
-    assert "deny" not in settings["permissions"]
+    assert settings["permissions"]["deny"] == [login_deny_rule(launcher.home.root)]
 
 
 def test_should_refuse_with_cf608_when_the_template_carries_no_holdout_deny_rule(tmp_path, config):
@@ -402,7 +410,7 @@ def test_should_refuse_with_cf608_when_the_template_carries_no_holdout_deny_rule
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.CONFIG_INVALID
-    assert raised.value.message.count("permissions.deny must hold Read(//") == 2
+    assert raised.value.message.count("permissions.deny must hold Read(//") == 3
 
 
 def test_should_start_fresh_when_a_flagged_session_is_resumed(tmp_path, config):
@@ -698,3 +706,22 @@ def test_should_not_retry_when_the_pane_is_alive(tmp_path, config):
     windows = [argv for argv in launcher.run.argvs if "new-window" in argv]
     assert len(windows) == 1
     assert not [argv for argv in launcher.run.argvs if "kill-window" in argv]
+
+
+def test_should_refuse_cf612_and_open_no_window_when_claude_code_is_not_logged_in(tmp_path, config):
+    # Arrange
+    launcher = Launcher(
+        tmp_path,
+        config,
+        login=FakeLoginGate(error=FactoryError(ErrorCode.LOGIN_REQUIRED, "Claude Code is not logged in.")),
+    )
+
+    # Act
+    act = lambda: launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.LOGIN_REQUIRED
+    assert launcher.opened == []
+    assert launcher.run.argvs == []

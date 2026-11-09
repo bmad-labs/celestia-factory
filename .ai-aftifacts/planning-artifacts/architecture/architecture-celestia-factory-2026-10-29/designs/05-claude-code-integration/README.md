@@ -26,7 +26,7 @@ the worked example ([`settings/dev.settings.json`](settings/dev.settings.json));
 | --- | --- |
 | App Validator | no holdout `Read` deny; `Stop` hook absent (no Lab run result to read) |
 | PO, Architect, DM, Review Lead, Operations Director | `Read(//<home>/.celestia/<repo>/work/lab-*/**)` allowed (AD-8); `Stop` hook absent |
-| every Role | its own `FACTORY_SETTINGS_MARKER` (launch nonce), `FACTORY_AGENT_ID`, `FACTORY_ROLE` |
+| every Role | its own `FACTORY_SETTINGS_MARKER` (launch nonce), `FACTORY_AGENT_ID`, `FACTORY_ROLE`; the pending-login `Read` deny of `registry/login.json` (AD-25) |
 
 Pinned in every file (AD-1, AD-9, AD-13): `disableAllHooks: false`, `crossSessionInbound: accept`,
 `cleanupPeriodDays: 30`, the status line with `refreshInterval: 30`, the 8 hooks, never `bypassPermissions`. Full list

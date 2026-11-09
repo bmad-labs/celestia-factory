@@ -13,6 +13,8 @@ STATUS_LINE_REFRESH_SECONDS = 30
 HOLDOUT_FOLDER = ".ai-aftifacts/planning-artifacts/holdouts"
 # The runner's secrets for the app under test, which only the App Validator sources (AD-22).
 SECRETS_FOLDER = "secrets"
+# The one pending login: its URL is a secret, so every Role's settings deny it (AD-25).
+LOGIN_FILE = "registry/login.json"
 # The worktree depths the code makes: `work/<role>`, and `work/<lab>/<story-…>` or `work/<lab>/validator`
 # (AD-8). A settings file is written once, at launch, and a Lab or Story worktree appears after it, so
 # each rule names a pattern and not one absolute path.
@@ -65,6 +67,15 @@ def secrets_deny_rule(home: Path) -> str:
     path needs the double slash, as the holdout rules do.
     """
     return f"Read(/{home}/{SECRETS_FOLDER}/**)"
+
+
+def login_deny_rule(home: Path) -> str:
+    """The `Read` deny rule that hides the pending login from every session (AD-25).
+
+    `registry/login.json` holds the authorize URL, which carries `state` and `code_challenge`. The path
+    needs the double slash, as the holdout rules do.
+    """
+    return f"Read(/{home}/{LOGIN_FILE})"
 
 
 def broken_pins(settings: Mapping[str, Any], marker: str, required_deny: Iterable[str] = ()) -> list[str]:

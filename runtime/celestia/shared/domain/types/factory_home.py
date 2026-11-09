@@ -46,6 +46,11 @@ class FactoryHome:
         return self.registry / "health.json"
 
     @property
+    def login_file(self) -> Path:
+        """`registry/login.json`: the one pending Claude Code login, deny-read to every session (AD-25)."""
+        return self.registry / "login.json"
+
+    @property
     def epic_restart_file(self) -> Path:
         """`registry/epic-restart.json`: the Epic restarts a refusal held back (FR-35)."""
         return self.registry / "epic-restart.json"

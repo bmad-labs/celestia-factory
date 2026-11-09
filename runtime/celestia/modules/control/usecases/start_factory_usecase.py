@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from celestia.modules.auth.commands.require_login_command import RequireLoginCommand
 from celestia.modules.control.models.presenters.factory_status_presenter import FactoryStatusPresenter
 from celestia.modules.control.models.requests.prepare_claude_code_request import (
     PrepareClaudeCodeRequest,
@@ -121,6 +122,9 @@ class StartFactoryUseCase:
         warning = self._check_blueprint(request.blueprint_path)
         # The pinned install is proved before anything launches: a failed test refuses `CF606` (AD-22).
         pin = self._prepare_claude_code.execute(PrepareClaudeCodeRequest())
+        # An unauthenticated Claude Code refuses before any window exists, naming the sign-in URL
+        # (FR-39, AD-25). The auth module owns the check.
+        self._bus.execute(RequireLoginCommand())
         self._bus.execute(SyncStagingCommand())
         # The readiness grade of `staging`, now that the sync has brought it up to `main` (FR-32); it reads
         # the Blueprint at the path this start named.

@@ -3849,6 +3849,146 @@
       }
     },
     {
+      "name": "control.auth",
+      "summary": "Say whether Claude Code is logged in in the Factory config folder, and name a login that waits.",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "verified",
+                    "pending",
+                    "none"
+                  ],
+                  "description": "`verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: it is not logged in and no login waits. Values: `verified`, `pending`, `none`"
+                },
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The authorize URL while a login waits; the User opens it in a browser"
+                },
+                "method": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "How Claude Code says it is authenticated, such as `oauth`, `apiKey` or `none`"
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "control.login",
+      "summary": "Start, answer or cancel the Claude Code login; the User pastes the code the page shows.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "action",
+          "required": true,
+          "schema": {
+            "enum": [
+              "start",
+              "code",
+              "status",
+              "cancel"
+            ],
+            "description": "`start`: run `claude auth login` and answer its URL; `code`: write the pasted code to the waiting login; `status`: read the state; `cancel`: stop the login and clear its state. Values: `start`, `code`, `status`, `cancel`"
+          }
+        },
+        {
+          "name": "code",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The code the login page shows; required with action `code`"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "verified",
+                    "pending",
+                    "none"
+                  ],
+                  "description": "`verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: no login waits. Values: `verified`, `pending`, `none`"
+                },
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The authorize URL while a login waits; the User opens it in a browser"
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "hook.session-start",
       "summary": "A session started, resumed or compacted. The runner checks the marker and pid, and saves the messaging socket.",
       "paramStructure": "by-name",
