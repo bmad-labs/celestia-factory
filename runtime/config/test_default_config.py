@@ -30,6 +30,8 @@ OPTIONAL_DEFAULTS = {
     "claude_code_version": "2.1.308",
     "factory_wiki_path": "docs/wiki/",
     "open_iterm_on_start": True,
+    "login_timeout_min": 10,
+    "open_browser": True,
     "allow_main_merge": False,
     "allow_production_deploy": False,
 }

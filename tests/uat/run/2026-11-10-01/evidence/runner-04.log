@@ -1,0 +1,96 @@
+2026-11-09 18:22:06,208 INFO celestia.runner: spool kept until /tmp/cfuat-19/home/gate/state exists
+2026-11-09 18:22:06,208 INFO celestia.runner: runner for acme/uat serving /tmp/cfuat-19/home/registry/runner.sock
+2026-11-09 18:22:07,271 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code
+2026-11-09 18:22:11,260 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:22:16,316 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:22:21,364 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:22:26,409 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:22:31,457 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:22:36,491 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:22:41,549 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:22:46,612 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:22:51,671 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:22:56,738 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:23:01,773 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:23:06,224 WARNING celestia.modules.publishing.usecases.prepare_state_usecase: /tmp/cfuat-19/home/gate is not a git clone; it moves to /tmp/cfuat-19/home/gate.not-a-clone so the clone can be made
+2026-11-09 18:23:06,257 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/modules/publishing/publishing_controller.py", line 29, in loop
+    self._prepare_state.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/modules/publishing/usecases/prepare_state_usecase.py", line 36, in execute
+    with_token(self._app_token, lambda token: self._git.clone(self._repo.url, self._gate, token))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/common/utils/with_token.py", line 11, in with_token
+    return call(app_token.current())
+                ~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat.app-key is missing
+2026-11-09 18:23:06,285 WARNING celestia.modules.clocks.usecases.run_health_digest_usecase: origin/staging did not read: keychain item celestia.acme-uat.app-key is missing
+2026-11-09 18:23:06,293 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-11-09 18:23:06,332 WARNING celestia.modules.observing.usecases.watch_github_usecase: the open pull requests did not read: keychain item celestia.acme-uat.app-key is missing
+2026-11-09 18:23:06,348 WARNING celestia.modules.observing.usecases.watch_github_usecase: the issues of the User did not read: keychain item celestia.acme-uat.app-key is missing
+2026-11-09 18:23:06,364 WARNING celestia.modules.observing.usecases.watch_github_usecase: the head of main did not read: keychain item celestia.acme-uat.app-key is missing
+2026-11-09 18:23:06,364 ERROR celestia.shared.transports.timers.timers: timer entry observing.watch-github failed
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/modules/observing/observing_module.py", line 24, in <lambda>
+    return {"loop": {"observing.watch-github": lambda: watch_github.execute(WatchGitHubRequest())}}
+                                                       ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/modules/observing/usecases/watch_github_usecase.py", line 104, in execute
+    main = self._main_sha(stored)
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/modules/observing/usecases/watch_github_usecase.py", line 325, in _main_sha
+    return self._github.main_sha()
+           ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_gh_api.py", line 256, in main_sha
+    return _text(self._json(["api", f"repos/{self._repo}/commits/main"]), "sha")
+                 ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_gh_api.py", line 501, in _json
+    output = self._call(arguments, body, write=write, board=board)
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_gh_api.py", line 531, in _call
+    completed = self._attempt(arguments, body, write, pat)
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_gh_api.py", line 557, in _attempt
+    return self._spawn(arguments, body, token)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_gh_api.py", line 584, in _spawn
+    env=self._environment(token),
+        ~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_gh_api.py", line 597, in _environment
+    "GH_TOKEN": self._token.current() if token is None else token,
+                ~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/app_token_on_first_use.py", line 32, in current
+    return self._api().current()
+           ~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_app_token_api.py", line 63, in current
+    return self.renew()
+           ~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_app_token_api.py", line 71, in renew
+    token = self._call("POST", path, self._jwt(), "token", str)
+                                     ~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/github_app_token_api.py", line 106, in _jwt
+    raise FactoryError(ErrorCode.CONFIG_MISSING, f"keychain item {service} is missing")
+celestia.utils.factory_error.FactoryError: keychain item celestia.acme-uat.app-key is missing
+2026-11-09 18:23:06,368 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: readiness: the gate has no clone at /tmp/cfuat-19/home/gate
+2026-11-09 18:23:06,368 WARNING celestia.modules.delivery.usecases.announce_release_usecase: release report: /tmp/cfuat-19/home/gate/readiness is not a repository; nothing announced
+2026-11-09 18:23:06,371 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-11-09 18:23:06,815 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:23:11,902 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON
+2026-11-09 18:23:14,046 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-09 18:23:14,058 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/product19/blueprint: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-11-09 18:23:14,118 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code
+2026-11-09 18:23:14,336 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code

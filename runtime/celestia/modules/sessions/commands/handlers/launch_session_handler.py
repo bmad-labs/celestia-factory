@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
 
+from celestia.modules.auth.usecases.login_coordinator import LoginCoordinator
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.login_env_api import LoginEnvApi
@@ -28,6 +29,7 @@ from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.shared.domain.rules.render_settings import (
     broken_pins,
     holdout_deny_rules,
+    login_deny_rule,
     permission_mode,
     render_settings,
 )
@@ -68,6 +70,7 @@ class LaunchSessionHandler:
     def __init__(
         self,
         config: ConfigRepository,
+        login: LoginCoordinator,
         claude: ClaudeCliApi,
         tmux: TmuxApi,
         login_env: LoginEnvApi,
@@ -84,6 +87,7 @@ class LaunchSessionHandler:
         new_marker: Callable[[], str] = _new_marker,
     ) -> None:
         self._config = config
+        self._login = login
         self._claude = claude
         self._tmux = tmux
         self._login_env = login_env
@@ -101,6 +105,8 @@ class LaunchSessionHandler:
 
     def execute(self, command: LaunchSessionCommand) -> str:
         config = self._config.load()
+        # Every launch refuses before tmux when Claude Code is not logged in (FR-39, AD-25).
+        self._login.require_login()
         pin = config.factory.claude_code_version
         provider = self._user_claude.provider()
         profile = replace(
@@ -275,7 +281,9 @@ class LaunchSessionHandler:
             settings = render_settings(template, self._home.root, marker, command.agent_id, str(command.role))
         except (ValueError, TypeError) as error:
             raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {error}") from None
-        broken = broken_pins(settings, marker, self._holdout_deny(command.role))
+        broken = broken_pins(
+            settings, marker, (*self._holdout_deny(command.role), login_deny_rule(self._home.root))
+        )
         if broken:
             raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {'; '.join(broken)}")
         inherited = provider.environment()

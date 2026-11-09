@@ -1,0 +1,1 @@
+{"status": "ok", "code": "CF000", "message": "Claude Code is logged in.", "data": {"state": "verified", "method": "oauth"}}

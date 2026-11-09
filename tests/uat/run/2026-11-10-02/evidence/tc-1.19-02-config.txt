@@ -1,0 +1,4 @@
+budget_usd_per_day = 20                       # required; list-price USD (NFR-3, AD-13)
+claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
+login_timeout_min = 10                        # a pending Claude Code login stops after this (FR-39, AD-25)
+open_browser = false                           # celestia login opens the sign-in URL; set false on a VM (FR-39)

@@ -17,6 +17,9 @@
       "Read",
       "Grep",
       "Glob"
+    ],
+    "deny": [
+      "Read(/{{home}}/registry/login.json)"
     ]
   },
   "env": {

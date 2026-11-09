@@ -74,6 +74,8 @@ Socket rules for every caller: [`runner-socket.md`](runner-socket.md).
 | `control.resume` | user | `ResumeFactoryUseCase` | [doc](rpc/control.resume.md) |
 | `control.stop` | user | `StopFactoryUseCase` | [doc](rpc/control.stop.md) |
 | `control.hold` | user | `SetHoldUseCase` | [doc](rpc/control.hold.md) |
+| `control.auth` | user | `LoginCoordinator` | [doc](rpc/control.auth.md) |
+| `control.login` | user | `LoginCoordinator` | [doc](rpc/control.login.md) |
 
 ### Hook reports (`hook.*`)
 

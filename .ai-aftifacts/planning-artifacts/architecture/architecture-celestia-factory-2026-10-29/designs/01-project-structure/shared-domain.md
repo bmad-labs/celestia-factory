@@ -21,6 +21,7 @@ catalog. An entity holds its own state rules as methods; it never loads or saves
 | `Grade` | `runs/<story-id>/grades.jsonl`, `grades/readiness.jsonl` | Computed by the runner only, from results keyed by SHA |
 | `Config` | `factory.toml`, `profiles/`, `term-sets/`, `quality.toml` | Read-only; validated at boot by `shared/config/` |
 | `EpicRestartAsk` | `registry/epic-restart.json` | One waiting Epic restart: `work_unit`, `story_id` (the unit's last Story; absent while the plan has not read), `requested_at`, `attempts`. Runner only |
+| `LoginSession` | `registry/login.json` | One pending `claude auth login` of the Factory config folder: `url`, `started_at`, `deadline`, `state` (`pending`, `expired`, `verified`). Runner only; `expired(now)` decides the deadline |
 
 ## Value objects (`types/`)
 
@@ -64,6 +65,7 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `runner_wrote` | changed state-worktree path, write journal → bool (`.factory/<p>`, `.factory/<p>.tmp`, `.factory/archive/<p minus suffix>/<time><suffix of p>` for a journaled `<p>`; and `.factory/archive/rejected/**`) | AD-5 |
 | `bind_caller` | peer pid chain, registered sessions → nearest session's `Caller`, the User, or none for an empty chain | AD-2 |
 | `blueprint_parts` | file paths under the Blueprint folder → required parts missing (`CF604`), optional parts missing (one warning). A part is present when one path matches one glob: intent `intent/**`; PRD `prds/**`; architecture `architecture/**`; technical design `design/**` or `architecture/**/designs/**`; spec `**/SPEC.md` (optional); Holdout Scenarios `holdouts/<story-id>-<scenario>.md` for a Story and `holdouts/staging-<scenario>.md` for `staging` (optional; any other file under `holdouts/`, such as `README.md`, is not a scenario) | FR-1, AD-9 |
+| `login_state` | `auth status` answer, the pending login and now → `verified`, `pending`, `expired`, or `none` when no login waits | FR-39, AD-25 |
 
 ### Blueprint section hash
 

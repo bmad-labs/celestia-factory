@@ -17,6 +17,7 @@ import pytest
 from celestia.apps import cli_app, runner_app
 from celestia.apps.cli_app import main
 from celestia.apps.runner_app import OutsideCalls, build_runner
+from celestia.modules.auth.usecases.fakes import FakeAuth
 from celestia.modules.control.usecases.fakes import (
     FakeClaude,
     FakeClaudeInstall,
@@ -34,6 +35,7 @@ from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
+from celestia.shared.config.fakes import install_config, set_key
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
@@ -196,18 +198,19 @@ class FakeProcessTree:
 
 
 @contextmanager
-def running_runner():
-    """The runner app built with fake outside calls and no config, served on its own thread."""
+def running_runner(config_directory=None, auth=None):
+    """The runner app built with fake outside calls and a config, served on its own thread."""
     runner = build_runner(
         HOME,
         GitHubRepo("acme", "shop"),
-        Path("no-config"),
+        config_directory or Path("no-config"),
         OutsideCalls(
             FakeGit(),
             FakeProcessTree(),
             lambda config: FakeAppToken(),
             lambda token, renew, board_token: FakeGitHub(),
             FakeClaude(),
+            auth or FakeAuth(),
             TmuxCliApi(lambda: "", FakeRun(lambda argv: (0, "", ""))),
             LoginShellEnvApi({}, FakeRun(lambda argv: (1, "", ""))),
             FakePower(),
@@ -1032,3 +1035,97 @@ def test_should_exit_one_with_cf606_naming_the_check_when_the_smoke_test_fails(c
     assert exit_code == 1
     assert printed["code"] == "CF606"
     assert "failed at file-changed-wake" in printed["message"]
+
+
+def _login_config(tmp_path):
+    """A valid config whose `open_browser` is false, so a test never opens a real browser."""
+    config = install_config(tmp_path / "config", "node")
+    set_key(config, "open_browser", "false")
+    return config
+
+
+def test_should_print_the_login_state_when_the_user_runs_auth(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = _login_config(tmp_path)
+    auth = FakeAuth(logged_in=False)
+
+    # Act
+    with running_runner(config, auth):
+        exit_code = main(["auth"], environment=ENVIRONMENT, config_directory=config)
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out == "Claude Code is not logged in; run `celestia login`.\n"
+
+
+def test_should_print_the_url_when_the_user_starts_a_login(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = _login_config(tmp_path)
+    auth = FakeAuth(logged_in=False)
+
+    # Act
+    with running_runner(config, auth):
+        exit_code = main(["login"], environment=ENVIRONMENT, config_directory=config)
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out == (f"Sign in at {auth.url}, then run: celestia login --code <code>\n")
+
+
+def test_should_verify_and_clear_the_login_when_the_user_pastes_the_code(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = _login_config(tmp_path)
+    auth = FakeAuth(logged_in=False)
+    with running_runner(config, auth):
+        main(["login"], environment=ENVIRONMENT, config_directory=config)
+        capsys.readouterr()
+        auth.logged_in = True
+
+        # Act
+        exit_code = main(
+            ["login", "--code", "example-code"], environment=ENVIRONMENT, config_directory=config
+        )
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out == "Claude Code is logged in.\n"
+    assert auth.child is not None
+    assert auth.child.written == ["example-code"]
+
+
+def test_should_clear_the_login_when_the_user_cancels(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = _login_config(tmp_path)
+    auth = FakeAuth(logged_in=False)
+
+    # Act
+    with running_runner(config, auth):
+        main(["login"], environment=ENVIRONMENT, config_directory=config)
+        capsys.readouterr()
+        exit_code = main(["login", "--cancel"], environment=ENVIRONMENT, config_directory=config)
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out == "The login was cancelled.\n"
+
+
+def test_should_refuse_cf101_when_the_user_names_a_code_and_a_cancel(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = _login_config(tmp_path)
+
+    # Act
+    with running_runner(config, FakeAuth(logged_in=False)):
+        exit_code = main(
+            ["login", "--code", "x", "--cancel", "--json"],
+            environment=ENVIRONMENT,
+            config_directory=config,
+        )
+
+    # Assert
+    assert exit_code == 2
+    assert json.loads(capsys.readouterr().out)["code"] == "CF101"

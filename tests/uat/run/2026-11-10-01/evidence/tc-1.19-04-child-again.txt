@@ -1,0 +1,1 @@
+2266 python3 /tmp/cfuat-19/tools/claude/2.1.308/claude auth login

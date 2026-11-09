@@ -131,6 +131,9 @@ def main(argv):
     if argv == ["agents", "--json"]:
         print(json.dumps(live_agents()))
         return 0
+    if argv == ["auth", "status", "--json"]:
+        print(json.dumps({{"loggedIn": True, "authMethod": "oauth"}}))
+        return 0
     return act_as_agent(argv)
 
 

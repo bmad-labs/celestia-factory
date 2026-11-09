@@ -1,0 +1,31 @@
+### scratch tree
+scratch_gone_exit=0
+no cfuat process
+### tmux
+no celestia tmux server
+### real tools pin and login state
+-rwxr-xr-x  4 admin  staff  274675680  1 Nov 09:27 /Users/admin/.celestia/tools/claude/2.1.308/claude
+2.1.308 (Claude Code)
+{
+  "loggedIn": false,
+  "authMethod": "none",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": true,
+  "projectsDirectory": "/Users/admin/.claude/projects",
+  "configDirectory": "/Users/admin/.claude"
+}
+guest_auth_exit=1
+{
+  "loggedIn": false,
+  "authMethod": "none",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": true,
+  "projectsDirectory": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/claude/projects",
+  "configDirectory": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/claude"
+}
+factory_home_auth_exit=1
+### keychain
+app_key_present_exit=0
+### guest runner
+568 /opt/homebrew/bin/uv run --no-project /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+641 /Users/admin/.cache/uv/environments-v2/runner-app-51514471f8dc35bf/bin/python /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test

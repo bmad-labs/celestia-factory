@@ -1,0 +1,6 @@
+old_\S*: length=191 copies=2 control_bytes=['0x7', '0x1b', '0x7']
+old_\S*_equals_clean_url=False
+new_control_stop: length=92 copies=1 control_bytes=[]
+new_control_stop_equals_clean_url=True
+expected_url='https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin'
+pty_output_contains_esc=True pty_output_contains_bel=True

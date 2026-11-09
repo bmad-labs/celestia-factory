@@ -7,6 +7,7 @@ from celestia.shared.domain.enums.role import SHARED_ROLES, Role
 from celestia.shared.domain.rules.render_settings import (
     broken_pins,
     holdout_deny_rules,
+    login_deny_rule,
     permission_mode,
     render_settings,
     secrets_deny_rule,
@@ -198,7 +199,7 @@ def test_should_name_the_two_worktree_depths_when_the_holdout_rules_are_rendered
 def test_should_carry_the_holdout_and_secrets_deny_rules_when_a_non_validator_template_is_rendered(role):
     # Arrange
     template = (TEMPLATES / f"{role}.json").read_text()
-    required = (*holdout_deny_rules(HOME), secrets_deny_rule(HOME))
+    required = (*holdout_deny_rules(HOME), secrets_deny_rule(HOME), login_deny_rule(HOME))
 
     # Act
     result = render_settings(template, HOME, "n-1", str(role), str(role))
@@ -208,7 +209,7 @@ def test_should_carry_the_holdout_and_secrets_deny_rules_when_a_non_validator_te
     assert broken_pins(result, "n-1", required) == []
 
 
-def test_should_carry_no_holdout_or_secrets_deny_rule_when_the_validator_template_is_rendered():
+def test_should_hide_only_the_pending_login_when_the_validator_template_is_rendered():
     # Arrange
     template = (TEMPLATES / "validator.json").read_text()
 
@@ -216,7 +217,7 @@ def test_should_carry_no_holdout_or_secrets_deny_rule_when_the_validator_templat
     result = render_settings(template, HOME, "n-1", "validator", "validator")
 
     # Assert
-    assert "deny" not in result["permissions"]
+    assert result["permissions"]["deny"] == [login_deny_rule(HOME)]
 
 
 def test_should_name_the_secrets_folder_when_the_secrets_deny_rule_is_rendered():
@@ -228,6 +229,17 @@ def test_should_name_the_secrets_folder_when_the_secrets_deny_rule_is_rendered()
 
     # Assert
     assert rule == f"Read(/{HOME}/secrets/**)"
+
+
+def test_should_name_the_pending_login_when_the_login_deny_rule_is_rendered():
+    # Arrange
+    home = HOME
+
+    # Act
+    rule = login_deny_rule(home)
+
+    # Assert
+    assert rule == f"Read(/{HOME}/registry/login.json)"
 
 
 @pytest.mark.parametrize(
