@@ -1,0 +1,9 @@
+2026-11-09T06:09:55.860Z inbox.acked items=['01a19774-cd73-70d7-9e5f-fd789115880e', '01a19775-90df-722d-97df-7f6d3ca7be8a', '01a199fe-1d34-7480-b5c6-8a75e888f580', '01a19a14-25cd-7738-9fc9-f137f0b8dce3', '01a1b744-ffbe-7627-913d-18801ac82b53', '01a1b74a-1de4-70d9-a54f-04cb6c0ac652', '01a1b74c-ea0c-778f-9347-a5025189576a', '01a1b74c-f452-736d-b587-50b8df725f3a', '01a1be86-caed-7223-b6bd-68197382e464', '01a1be86-d9bd-7289-a5d4-0e2cfdd1e20f', '01a1bee4-7faa-704b-8432-f739b510e982', '01a1bee9-2029-7302-8e2e-7368f67c866f']
+2026-11-09T06:10:17.414Z inbox.item message ref=01a1beed-cac3-71bc-afbe-1386aac6075c summary='New message in interviews from operations-director: interview' text-key=False
+2026-11-09T06:10:31.481Z inbox.acked items=['01a1beed-cac6-7208-bec1-b6a58f50a3ac']
+2026-11-09T06:10:33.741Z inbox.item notice ref=control.json summary='The Factory is pausing: finish your current step, then wait.' text-key=False
+2026-11-09T06:10:59.132Z inbox.acked items=['01a1beee-14f4-7694-9a7a-010b4936bf5c']
+2026-11-09T06:11:13.419Z inbox.item message ref=01a1beee-a588-71bf-a69a-2bac9b12b58e summary='New message in interviews from operations-director: interview' text-key=False
+2026-11-09T06:11:43.521Z inbox.item notice ref=control.json summary='The Factory is running again: carry on from your last recorded state.' text-key=False
+2026-11-09T06:11:48.204Z inbox.acked items=['01a1beee-a58b-7624-8693-a2f636f09a24', '01a1beef-1cf4-73c4-8cc4-a2fa518d7ef4']
+2026-11-09T06:11:52.764Z inbox.item notice ref=control.json summary='The Factory is stopping. Write your Diary, Agent Memory and a Wiki Proposal, then run `celestia final-save`.' text-key=False

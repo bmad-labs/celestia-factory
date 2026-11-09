@@ -6,11 +6,11 @@ when the header exists; the Operations Director posts one interview question in 
 inbox gains one `message` item and one wake. A question posted while the Factory is paused writes its item
 and rings nobody.
 
-**Status**: BLOCKED, run `tests/uat/run/2026-11-08-01`: 7 of 22 checks PASS and 1 FAILS on a case defect
-that is now fixed; 14 could not run. The guest's LiteLLM key is over budget (`429 Budget has been
-exceeded!`), so no Agent turn ran, the Operations Director's queued post never executed, and the live legs
-never happened. The header, the pause record and the resume answer are correct. A rerun needs a funded key.
-See that run's `summary.md` and the round in `spec-7-5-interviews.md`.
+**Status**: BLOCKED, run `tests/uat/run/2026-11-09-02`: 17 of 24 checks PASS and 7 FAIL, all from two
+defects in this case's own tooling, now fixed. Every product leg held on live turns: the header, the
+question's `message` item, one wake, the paused item with no wake, and the resume ack. A rerun confirms the
+fixes. The earlier run `2026-11-08-01` was blocked by the guest's LiteLLM budget; see each run's
+`summary.md` and the rounds in `spec-7-5-interviews.md`.
 
 **Host / environment**: the product repo `bmad-labs/celestia-factory-test` and its Factory home
 `~/.celestia/bmad-labs-celestia-factory-test`, five live sessions in the Factory's private tmux server
@@ -18,10 +18,19 @@ See that run's `summary.md` and the round in `spec-7-5-interviews.md`.
 real Claude Code turns on the Agents the pause and the question wake. No scratch home: `control.start`
 reads the Blueprint, the Claude Code pin and the deploy.
 
+**Model mapping (test bed, not a product change)**: the profiles shipped on that product home name the
+LiteLLM proxy ids `copilot-opus-5.5` and `copilot-sonnet-5.5` (`config/profiles/*.toml` in the installed
+runtime and in the deployed copy), so a guest signed in to a Claude subscription answers
+`model_not_found` on every turn. Before the run, add
+`ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-5` and `ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5-5`
+to the `env` block of the guest's `~/.claude/settings.json`, so the families resolve to real models; back
+the file up first and restore it after the run. The product repo, the deployed runtime and every profile
+file stay untouched (run `2026-11-09-02`, attempt 1 and its repair).
+
 **Harness gate**: Control YES — the case runs the real `celestia start`, the real `celestia channel post`
 inside the Operations Director's own pane, and the real `celestia pause`/`resume`. Observation YES — the
-Channel file, the target's inbox file and the wake line are read from disk and from the pane, never from
-the product's own report.
+Channel file, the target's inbox file and the PO's Claude Code transcript are read from disk, never from
+the product's own report and never from a pane's scrollback, which keeps no wake line.
 
 ## Preconditions
 
@@ -71,7 +80,7 @@ cat "$RUN_DIR/evidence/tc-7501-channel.txt"
 **And** the line names `interviews`, owner `operations-director`, `public`, and the five shared Agents (verify: `grep -c '^channel interviews$' "$RUN_DIR/evidence/tc-7501-channel.txt"` prints `1`, `grep -c '^owner operations-director$' "$RUN_DIR/evidence/tc-7501-channel.txt"` prints `1`, `grep -c '^visibility public$' "$RUN_DIR/evidence/tc-7501-channel.txt"` prints `1`, `grep -c '^members po,architect,delivery-manager,review-lead,operations-director$' "$RUN_DIR/evidence/tc-7501-channel.txt"` prints `1`)  
 **And** the writer is the runner, not an Agent (verify: `grep -c '^writer runner$' "$RUN_DIR/evidence/tc-7501-channel.txt"` prints `1`)  
 
-**Given** the PO Agent is idle and its wake line count is recorded  
+**Given** the PO Agent is idle  
 ```bash
 export RUN_DIR FACTORY_HOME
 # `celestia start` answers before the sessions finish booting, so the idle premise is waited for, not
@@ -92,9 +101,6 @@ python3 "$RUN_DIR/evidence/tc-7501-po-idle.py" "$FACTORY_HOME/registry/sessions.
 cat "$RUN_DIR/evidence/tc-7501-po-idle.txt"
 python3 -c 'import json,sys; print([(s["agent_id"], s["status"]) for s in json.load(open(sys.argv[1]))["sessions"]])' \
   "$FACTORY_HOME/registry/sessions.json"
-tmux -L celestia capture-pane -p -S -300 -t "factory:Nahida" | grep -c 'factory-wake' \
-  > "$RUN_DIR/evidence/tc-7501-po-wakes-before.txt"
-cat "$RUN_DIR/evidence/tc-7501-po-wakes-before.txt"
 ```  
 **Then** the registry names the PO as `idle` (verify: `grep -c '^po-idle True$' "$RUN_DIR/evidence/tc-7501-po-idle.txt"` prints `1`, and the block's registry line holds `('po', 'idle')`)  
 
@@ -110,12 +116,52 @@ cat > "$RUN_DIR/evidence/tc-7501-post.sh" <<'SH'
 "$FACTORY_HOME/bin/celestia" channel post < "$1" | tee "$2"
 SH
 chmod +x "$RUN_DIR/evidence/tc-7501-post.sh"
+# The OD's boot turn still runs when `celestia start` answers, and a line typed during a turn is queued
+# and executed minutes later. Wait for the session to be `idle` and for its transcript to end on an
+# assistant turn, so the line is typed into a prompt that takes it now.
+cat > "$RUN_DIR/evidence/tc-7501-od-ready.py" <<'PY'
+import json, sys
+from pathlib import Path
+
+sessions = json.load(open(sys.argv[1]))["sessions"]
+status = next(
+    (session["status"] for session in sessions if session["agent_id"] == "operations-director"),
+    "absent",
+)
+folder = Path(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2] else None
+files = (
+    sorted(folder.glob("*.jsonl"), key=lambda path: path.stat().st_mtime, reverse=True)
+    if folder is not None and folder.is_dir()
+    else []
+)
+rows = [json.loads(row) for row in open(files[0]) if row.strip()] if files else []
+turns = [row for row in rows if row.get("type") in ("user", "assistant")]
+idle = status == "idle"
+done = bool(turns) and turns[-1].get("type") == "assistant"
+print("od-ready", idle and done)
+print("od-idle", idle)
+print("od-turn-done", done)
+PY
+for _ in $(seq 1 60); do
+  python3 "$RUN_DIR/evidence/tc-7501-od-ready.py" "$FACTORY_HOME/registry/sessions.json" \
+    "$(ls -td "$FACTORY_HOME"/claude/projects/*-work-operations-director 2>/dev/null | head -1)" \
+    | grep -qx 'od-ready True' && break
+  sleep 5
+done
+python3 "$RUN_DIR/evidence/tc-7501-od-ready.py" "$FACTORY_HOME/registry/sessions.json" \
+  "$(ls -td "$FACTORY_HOME"/claude/projects/*-work-operations-director 2>/dev/null | head -1)" \
+  > "$RUN_DIR/evidence/tc-7501-od-ready.txt"
+cat "$RUN_DIR/evidence/tc-7501-od-ready.txt"
 # In the Operations Director's own pane, so the caller is a bound session (AD-2).
 tmux -L celestia send-keys -t "factory:Asmoday" \
   "!sh $RUN_DIR/evidence/tc-7501-post.sh $RUN_DIR/evidence/tc-7501-question.json $RUN_DIR/evidence/tc-7501-answer.json"
 sleep 1
 tmux -L celestia send-keys -t "factory:Asmoday" Enter
-sleep 5
+# The answer file is what the facts below read: wait for it, up to 300 s, instead of guessing a delay.
+for _ in $(seq 1 60); do
+  test -s "$RUN_DIR/evidence/tc-7501-answer.json" && break
+  sleep 5
+done
 cat "$RUN_DIR/evidence/tc-7501-answer.json"
 python3 - "$FACTORY_HOME/gate/state/.factory/channels/interviews.jsonl" \
   "$FACTORY_HOME/gate/state/.factory/agents/po/inbox.jsonl" \
@@ -158,11 +204,112 @@ python3 "$RUN_DIR/evidence/tc-7501-po-acked.py" \
   "$FACTORY_HOME/gate/state/.factory/channels/interviews.jsonl" \
   "$FACTORY_HOME/gate/state/.factory/agents/po/inbox.jsonl" > "$RUN_DIR/evidence/tc-7501-ack.txt"
 cat "$RUN_DIR/evidence/tc-7501-ack.txt"
+# The wake is proven from the PO's own transcript: its TUI keeps no doorbell line in scrollback, so the
+# pane cannot show one. Each wake is a `[factory-wake id=w-<n>]` user row. The question's wake is the one
+# distinct id between the item and its ack; the pause notice and the paused question are counted later
+# from the same reader.
+cat > "$RUN_DIR/evidence/tc-7501-wakes.py" <<'PY'
+import json, re, sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+DOORBELL = re.compile(r"\[factory-wake id=([a-z0-9-]+)\]")
+
+
+def moment(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def text_of(entry):
+    message = entry.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return " ".join(block.get("text", "") for block in content if isinstance(block, dict))
+    return ""
+
+
+channel = [json.loads(row) for row in Path(sys.argv[2]).read_text().splitlines() if row]
+inbox = [json.loads(row) for row in Path(sys.argv[3]).read_text().splitlines() if row]
+wakes = []
+for row in Path(sys.argv[1]).read_text().splitlines():
+    if not row.strip():
+        continue
+    entry = json.loads(row)
+    if entry.get("type") != "user" or not isinstance(entry.get("timestamp"), str):
+        continue
+    wakes.extend((moment(entry["timestamp"]), wake_id) for wake_id in DOORBELL.findall(text_of(entry)))
+wakes.sort()
+
+questions = [
+    row for row in channel
+    if row["kind"] == "channel.message" and row["topic"] == "interview" and row["to"] == ["po"]
+]
+items = [row for row in inbox if row["kind"] == "inbox.item"]
+acks = [row for row in inbox if row["kind"] == "inbox.acked"]
+
+
+def item_of(message):
+    return next((row for row in items if row["ref"] == message["id"]), None)
+
+
+def acked_at(item):
+    return next(
+        (moment(row["time"]) for row in acks if item["id"] in row["items"]),
+        datetime.now(UTC),
+    )
+
+
+def between(start, end):
+    return sorted({wake_id for when, wake_id in wakes if start <= when <= end})
+
+
+first = questions[0] if questions else None
+first_item = item_of(first) if first else None
+question_wakes = (
+    between(moment(first_item["time"]), acked_at(first_item)) if first_item else []
+)
+notices = sorted((row for row in items if row["item"] == "notice"), key=lambda row: row["time"])
+pause = (
+    next((row for row in notices if moment(row["time"]) > moment(first["time"])), None)
+    if first
+    else None
+)
+pause_wakes = between(moment(pause["time"]), acked_at(pause)) if pause else []
+second = questions[1] if len(questions) > 1 else None
+second_item = item_of(second) if second else None
+resume = (
+    next((row for row in notices if moment(row["time"]) > moment(second_item["time"])), None)
+    if second_item
+    else None
+)
+paused_wakes = (
+    between(
+        moment(second_item["time"]),
+        moment(resume["time"]) if resume else datetime.now(UTC),
+    )
+    if second_item
+    else []
+)
+print("wakes", len({wake_id for _, wake_id in wakes}))
+print("question-wake-id", ",".join(question_wakes))
+print("question-wakes", len(question_wakes))
+print("pause-wakes", len(pause_wakes))
+print("paused-wakes", len(paused_wakes))
+PY
+PO_TRANSCRIPT=$(ls -t "$FACTORY_HOME"/claude/projects/*-work-po/*.jsonl 2>/dev/null | head -1)
+python3 "$RUN_DIR/evidence/tc-7501-wakes.py" "$PO_TRANSCRIPT" \
+  "$FACTORY_HOME/gate/state/.factory/channels/interviews.jsonl" \
+  "$FACTORY_HOME/gate/state/.factory/agents/po/inbox.jsonl" \
+  > "$RUN_DIR/evidence/tc-7501-wakes-question.txt"
+cat "$RUN_DIR/evidence/tc-7501-wakes-question.txt"
 ```  
-**Then** the post answered one receiver, the PO (verify: `grep -c "^delivered \['po'\]$" "$RUN_DIR/evidence/tc-7501-facts.txt"` prints `1`)  
+**Then** the Operations Director was idle with a finished turn before the line was typed (verify: `grep -c '^od-ready True$' "$RUN_DIR/evidence/tc-7501-od-ready.txt"` prints `1`; the file's `od-idle` and `od-turn-done` lines name which half failed when it is `False`)  
+**And** the post answered one receiver, the PO (verify: `grep -c "^delivered \['po'\]$" "$RUN_DIR/evidence/tc-7501-facts.txt"` prints `1`)  
 **And** the Channel holds one `channel.message` with `topic` `interview`, addressed to the PO (verify: `grep -c '^topic interview$' "$RUN_DIR/evidence/tc-7501-facts.txt"` prints `1`, `grep -c '^to po$' "$RUN_DIR/evidence/tc-7501-facts.txt"` prints `1`, `grep -c '^message-id True$' "$RUN_DIR/evidence/tc-7501-facts.txt"` prints `1`)  
 **And** the PO's inbox holds one `message` item for that message, and it copies no text (verify: `grep -c '^items 1$' "$RUN_DIR/evidence/tc-7501-facts.txt"` prints `1`, `grep -c '^item-kind message$' "$RUN_DIR/evidence/tc-7501-facts.txt"` prints `1`, `grep -c '^item-copies-no-text True$' "$RUN_DIR/evidence/tc-7501-facts.txt"` prints `1`)  
-**And** one wake reaches the PO's tab (verify: `tmux -L celestia capture-pane -p -S -300 -t "factory:Nahida" | grep -c 'factory-wake'` prints one more than `cat "$RUN_DIR/evidence/tc-7501-po-wakes-before.txt"`)  
+**And** one wake reaches the PO between the item and its ack, and no other wake does (verify: `grep -c '^question-wake-id w-' "$RUN_DIR/evidence/tc-7501-wakes-question.txt"` prints `1`, `grep -c '^question-wakes 1$' "$RUN_DIR/evidence/tc-7501-wakes-question.txt"` prints `1`. The wake is the transcript's `[factory-wake id=w-<n>]` row; the pane keeps no such line)  
 **And** the PO works and acks that item, so the live wake path held (verify: `grep -c '^item-acked 1$' "$RUN_DIR/evidence/tc-7501-ack.txt"` prints `1`. The count names this item's id, so an ack from an earlier session does not count)  
 
 **When** the Factory pauses, the PO settles, and a second question is posted to the same Agent  
@@ -209,23 +356,31 @@ python3 "$RUN_DIR/evidence/tc-7501-po-settled.py" \
   "$FACTORY_HOME/registry/sessions.json" \
   "$RUN_DIR/evidence/tc-7501-control-paused.json" > "$RUN_DIR/evidence/tc-7501-settle.txt"
 cat "$RUN_DIR/evidence/tc-7501-settle.txt"
-tmux -L celestia capture-pane -p -S -300 -t "factory:Nahida" | grep -c 'factory-wake' \
-  > "$RUN_DIR/evidence/tc-7501-po-wakes-paused.txt"
+PO_TRANSCRIPT=$(ls -t "$FACTORY_HOME"/claude/projects/*-work-po/*.jsonl 2>/dev/null | head -1)
 cat > "$RUN_DIR/evidence/tc-7501-question-2.json" <<'JSON'
 {"request_id": "operations-director:uat:tc-7-5-01b", "channel": "interviews", "to": ["po"],
  "topic": "interview", "text": "UAT TC-7.5-01: this question waits while the Factory is paused."}
 JSON
+# The pause notice starts a turn in the OD's pane too, so the same readiness gate holds before this line.
+for _ in $(seq 1 60); do
+  python3 "$RUN_DIR/evidence/tc-7501-od-ready.py" "$FACTORY_HOME/registry/sessions.json" \
+    "$(ls -td "$FACTORY_HOME"/claude/projects/*-work-operations-director 2>/dev/null | head -1)" \
+    | grep -qx 'od-ready True' && break
+  sleep 5
+done
 tmux -L celestia send-keys -t "factory:Asmoday" \
   "!sh $RUN_DIR/evidence/tc-7501-post.sh $RUN_DIR/evidence/tc-7501-question-2.json $RUN_DIR/evidence/tc-7501-answer-2.json"
 sleep 1
 tmux -L celestia send-keys -t "factory:Asmoday" Enter
+for _ in $(seq 1 60); do
+  test -s "$RUN_DIR/evidence/tc-7501-answer-2.json" && break
+  sleep 5
+done
+cat "$RUN_DIR/evidence/tc-7501-answer-2.json"
+# The item now waits: give it 30 s to stay unacked and un-rung while the Factory is paused.
 sleep 30
-tmux -L celestia capture-pane -p -S -300 -t "factory:Nahida" | grep -c 'factory-wake' \
-  > "$RUN_DIR/evidence/tc-7501-po-wakes-after-paused.txt"
 python3 - "$FACTORY_HOME/gate/state/.factory/channels/interviews.jsonl" \
   "$FACTORY_HOME/gate/state/.factory/agents/po/inbox.jsonl" \
-  "$RUN_DIR/evidence/tc-7501-po-wakes-paused.txt" \
-  "$RUN_DIR/evidence/tc-7501-po-wakes-after-paused.txt" \
   > "$RUN_DIR/evidence/tc-7501-paused-facts.txt" <<'PY'
 import json, pathlib, sys
 channel = [json.loads(line) for line in pathlib.Path(sys.argv[1]).read_text().splitlines() if line]
@@ -235,15 +390,22 @@ items = [line for line in inbox if line["kind"] == "inbox.item" and line["ref"] 
 acked = {item for line in inbox if line["kind"] == "inbox.acked" for item in line["items"]}
 print("second-items", len(items))
 print("second-unacked", all(item["id"] not in acked for item in items))
-print("wake-delta", int(pathlib.Path(sys.argv[4]).read_text()) - int(pathlib.Path(sys.argv[3]).read_text()))
 PY
 cat "$RUN_DIR/evidence/tc-7501-paused-facts.txt"
+# The same transcript reader as the question leg: no wake may follow the second item while the Factory is
+# paused, and the pause notice's own wake must still be there, so the zero is not a reader that sees none.
+python3 "$RUN_DIR/evidence/tc-7501-wakes.py" "$PO_TRANSCRIPT" \
+  "$FACTORY_HOME/gate/state/.factory/channels/interviews.jsonl" \
+  "$FACTORY_HOME/gate/state/.factory/agents/po/inbox.jsonl" \
+  > "$RUN_DIR/evidence/tc-7501-wakes-paused.txt"
+cat "$RUN_DIR/evidence/tc-7501-wakes-paused.txt"
 ```  
 **Then** the paused state is recorded (verify: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["paused"])' "$FACTORY_HOME/gate/state/.factory/control.json"` prints `True`)  
-**And** the PO took the pause notice and settled before the baseline (verify: `grep -c '^settled True$' "$RUN_DIR/evidence/tc-7501-settle.txt"` prints `1`)  
+**And** the PO took the pause notice and settled before the second question (verify: `grep -c '^settled True$' "$RUN_DIR/evidence/tc-7501-settle.txt"` prints `1`)  
 **And** the second question wrote its item (verify: `grep -c '^second-items 1$' "$RUN_DIR/evidence/tc-7501-paused-facts.txt"` prints `1`)  
 **And** the item waits unacked while the Factory is paused (verify: `grep -c '^second-unacked True$' "$RUN_DIR/evidence/tc-7501-paused-facts.txt"` prints `1`)  
-**And** no wake reaches the PO's tab (verify: `grep -c '^wake-delta 0$' "$RUN_DIR/evidence/tc-7501-paused-facts.txt"` prints `1`)  
+**And** no wake reaches the PO after the second item (verify: `grep -c '^paused-wakes 0$' "$RUN_DIR/evidence/tc-7501-wakes-paused.txt"` prints `1`)  
+**And** the same transcript reader saw the pause notice's own wake, so the zero is not a reader that sees nothing (verify: `grep -c '^pause-wakes 1$' "$RUN_DIR/evidence/tc-7501-wakes-paused.txt"` prints `1`)  
 
 **When** the Factory resumes  
 ```bash
@@ -302,3 +464,10 @@ rm -f "$FACTORY_HOME/gate/state/.factory/channels/interviews.jsonl"
   settle predicate counts only the pause's own notice, the ack counts only the ack naming this message's
   item, and the resume flag is computed after the wait. Every count now names the one item or the one pause
   it is about, because the live inbox carries the history of earlier runs.
+- Run `2026-11-09-02` fixed how the wake is observed. A pane capture cannot prove a wake: the TUI redraws
+  and keeps no `[factory-wake …]` line, so the old counter read `0` while the PO had woken and acked. The
+  wake is now read from the PO's transcript, where each doorbell is a user row with a `w-<n>` id, and the
+  paused leg keeps the pause notice's own wake as its positive control.
+- The same run fixed when the post is typed. `celestia start` answers while the sessions still boot, and a
+  line typed during a turn is queued: wait for the OD to be `idle` with a finished turn, then wait for the
+  answer file, and let the records carry the timing.

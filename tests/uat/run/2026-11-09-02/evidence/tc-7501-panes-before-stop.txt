@@ -1,0 +1,12 @@
+### sessions
+no server running on /private/tmp/tmux-501/celestia
+### Nahida
+no server running on /private/tmp/tmux-501/celestia
+### Zhongli
+no server running on /private/tmp/tmux-501/celestia
+### Domain Keeper
+no server running on /private/tmp/tmux-501/celestia
+### Neuvillette
+no server running on /private/tmp/tmux-501/celestia
+### Asmoday
+no server running on /private/tmp/tmux-501/celestia

@@ -189,7 +189,7 @@ run was made for this Story.
 
 | Case | Proves | Status |
 | --- | --- | --- |
-| `TC-7.5-01` | AC 1 through the real `celestia start`, the real `celestia channel post` from the Operations Director's pane, and the pause gate: the header, the `interview` message, one `message` item, one wake, and no wake while paused | BLOCKED, run `2026-11-08-01`: 7 of 22 checks PASS, 1 failed on a case defect now fixed. The guest's LiteLLM key is over budget (`429`), so no Agent turn ran and the Operations Director's queued post never executed. The header, the pause record and the resume answer are correct. Five case defects are fixed; a rerun needs a funded key |
+| `TC-7.5-01` | AC 1 through the real `celestia start`, the real `celestia channel post` from the Operations Director's pane, and the pause gate: the header, the `interview` message, one `message` item, one wake, and no wake while paused | BLOCKED, run `2026-11-09-02`: 17 of 24 checks PASS, 7 FAIL, all 7 from this case's own tooling. Every product leg held on live turns: the header, the message item that copies no text, one wake, the paused item with no wake, and the resume ack. Four case defects (C6–C9) are fixed; a rerun confirms them. Run `2026-11-08-01` was blocked earlier by the guest's LiteLLM budget |
 | `TC-7.5-02` | AC 2 and 3 through the installed skills: the OD section and all six Role steps in the product's `.claude/skills/`, then a live answer and report summary | Part A PASS, run `2026-11-08-01` (3 of 3). Part B BLOCKED on a live Agent turn and a live report |
 
 **Not verified.** No VM run; no live Agent answer and no live report. `sprint-status.yaml` still reads
@@ -358,5 +358,53 @@ is what C2, C3 and C4 were.
 
 No product code changed this round: the diff is the two cases, `tests/uat/test-plan.md` and this spec.
 
-**Not verified.** `TC-7.5-01` stays BLOCKED until a funded run reaches the live legs. `TC-7.5-02` Part B
-stays BLOCKED on a live Agent turn and a live report. The self-check is a replay, not a product run.
+**Not verified.** `TC-7.5-01` stays BLOCKED until a rerun passes the fixed checks. `TC-7.5-02` Part B stays
+BLOCKED on a live Agent turn and a live report. The self-check is a replay, not a product run.
+
+### Run round, `2026-11-09-02`
+
+The third VM run, and the first with live turns on every leg: a Claude subscription login in the Factory's
+config dir, after the model mapping below. 17 of 24 checks PASS and 7 FAIL. No product defect: the header is
+exact, the question wrote one `message` item whose `ref` is the message id and which copies no text, the PO
+woke once and acked in 14 s, the paused question wrote its item and rang nobody, and the resume made the PO
+ack it. All 7 failures come from two defects in the case's own tooling; two more defects are the weak
+paused-leg check and the missing test-bed note. `tests/uat/run/2026-11-09-02/summary.md` holds the evidence.
+
+| Id | Defect | Fix |
+| --- | --- | --- |
+| C6 | The post was typed into the Operations Director's pane after a fixed `sleep 5`, while its boot turn still ran; Claude Code queued the line and ran it about 25 s later, so the facts script read a missing `tc-7501-answer.json` and six checks read `0` | A new `tc-7501-od-ready.py` waits until the OD is `idle` **and** its transcript ends on an assistant turn, and the block then waits for the answer file to be non-empty, up to 300 s |
+| C7 | The pane counter — `tmux capture-pane …` piped into `grep -c 'factory-wake'` — can never rise: the TUI keeps no doorbell line in scrollback, so the wake check read `0` before and after | The wake is proven from the PO's transcript: `tc-7501-wakes.py` counts the distinct `[factory-wake id=w-<n>]` user rows between the item and its ack, and the **Then** asserts one id and one wake |
+| C8 | The paused leg used the same pane counter, so `wake-delta 0` held even if a wake had rung | The same reader counts wakes between the second item and the resume, asserting `paused-wakes 0`, and the pause notice's own wake is the positive control (`pause-wakes 1`), so a reader that sees nothing cannot pass |
+| C9 | The case named no model mapping, and the profiles shipped on that product home name LiteLLM ids (`copilot-opus-5.5`, `copilot-sonnet-5.5`), so attempt 1 answered `model_not_found` on every turn | The preamble records the test-bed step: `ANTHROPIC_DEFAULT_{OPUS,SONNET}_MODEL` in the guest's `~/.claude/settings.json`, backed up and restored. No profile or product file changes |
+
+**RETRO-5-04 self-check, by hand, four gates.** The check built the records the case reads with the real
+`Record.create()` and the writer's compact serialisation, wrote a transcript fixture in the shape the run's
+evidence shows (`type: user`, `timestamp`, `message.content`), validated every record through
+`JsonschemaValidator().first_violation()` over `bundled_schema()`, ran the case's own Python bodies over
+that state, and replayed every numeric `verify:` command.
+
+| Gate | Check | Result |
+| --- | --- | --- |
+| A seeded id no schema accepts | 11 records (one `channel.created`, two `channel.message`, five `inbox.item` — two for the messages and three notices — and three `inbox.acked`) through the Factory's schema gate | 11/11 accepted |
+| A `grep` that cannot match the writer's separator | all 27 numeric `verify:` commands of `TC-7.5-01` replayed on the files its own printers wrote, plus a start line in the presenter's shape and a `--json` resume answer | 27/27 hit their stated count. `TC-7.5-02` adds 3: 2 need the installed product copy, 1 is an inline heredoc replayed by its body |
+| An answer field read outside `data` | the post answer is read at `answer["data"]["delivered_to"]` and `["record_id"]` | pass |
+| A seed written after the runner loaded its journal | the case seeds no record: the Channel comes from `control.start`, the message from `celestia channel post` | pass |
+
+Every new check also ran on the state that must make it fail: `od-ready False` while the OD's last row is a
+user turn; `question-wakes 0` when the wake row is removed; `paused-wakes 1` when a spurious wake sits after
+the second item; `pause-wakes 0` when the pause notice's own wake is removed. A retried rung of the same
+`w-<n>` counts once, so a retry is not read as a second wake.
+
+**Gates, this round.**
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1084 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 5743 passed, 1 failed: `test_should_match_the_api_when_the_catalog_and_the_role_skills_are_rendered_again`, a stale `agent_command_catalog.py` against the in-flight `designs/03-ingress-api/_api.json` edit on this branch. Not this Story and not this round: neither file is in this round's diff |
+| `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+No product code changed this round: the diff is `TC-7.5-01`, `tests/uat/test-plan.md` and this spec.
+
+**Not verified.** `TC-7.5-01` stays BLOCKED until a rerun passes the fixed checks; the self-check is a
+replay over synthetic records and a transcript fixture, not a product run.

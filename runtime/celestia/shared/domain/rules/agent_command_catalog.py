@@ -1435,6 +1435,8 @@ CONTRACT_METHODS: frozenset[str] = frozenset({
     "control.resume",
     "control.stop",
     "control.hold",
+    "control.auth",
+    "control.login",
     "hook.session-start",
     "hook.message-sent",
     "hook.alert",
