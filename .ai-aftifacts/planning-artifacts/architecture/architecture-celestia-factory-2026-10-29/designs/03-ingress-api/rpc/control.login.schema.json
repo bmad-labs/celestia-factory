@@ -38,7 +38,7 @@
               "status",
               "cancel"
             ],
-            "description": "`start`: run `claude auth login` and answer its URL; `code`: write the pasted code to the waiting login; `status`: read the state; `cancel`: stop the login and clear its state. Values: `start`, `code`, `status`, `cancel`"
+            "description": "`start`: run `claude auth login` and answer its URL; `code`: write the pasted code to the waiting login; `status`: read the state; `cancel`: stop the login and clear its state"
           },
           "code": {
             "type": "string",
@@ -76,7 +76,7 @@
                         "pending",
                         "none"
                       ],
-                      "description": "`verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: no login waits. Values: `verified`, `pending`, `none`"
+                      "description": "`verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: no login waits"
                     },
                     "url": {
                       "type": "string",

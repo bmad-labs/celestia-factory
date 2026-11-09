@@ -1,0 +1,19 @@
+# TC-1.19-04, attempt 1 — not evidence, kept for honesty
+
+The wait loop used `/usr/bin/python3` (3.9) and called `datetime.UTC`, which does not exist there, so it
+raised `AttributeError` before waiting. The deadline never passed, `login --code cafe` reached the live
+child, and the stand-in never read the code.
+
+Observed in that attempt (so the product's code-refused branch, not the timeout branch):
+
+| Command | Answer |
+| --- | --- |
+| `celestia login --json` | `ok CF000`, `state: pending`, URL, deadline `2026-11-09T18:22:44Z` |
+| `celestia login --code cafe --json` (before the deadline) | `refused CF612`, `Claude Code did not accept the code; check the code the page showed and run again` |
+| `pgrep -f "claude auth login"` | `1843 …/tools/claude/2.1.308/claude auth login` (still alive, as the design says for a code it did not accept) |
+| `test ! -e registry/login.json` | exit 1: the pending state stays, as the I/O matrix says |
+| `celestia start … --json` | `refused CF612`, the pending URL named, `No session was launched.`; windows `runner-log` only; no `sessions.json`, no `.factory/` |
+| `celestia login --cancel --json` (pending login) | `ok CF000`, `state: none` |
+| `celestia login --json` then `--cancel --json` | `pending` then `ok CF000 state: none`; child gone; `login.json` gone |
+
+The case was re-run with the wait fixed; that run is the evidence (`tc-1.19-04-*.txt`).

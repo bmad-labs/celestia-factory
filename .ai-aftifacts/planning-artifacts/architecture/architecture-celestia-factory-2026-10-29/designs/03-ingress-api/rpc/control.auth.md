@@ -21,7 +21,7 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `state` | string | Yes | `verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: it is not logged in and no login waits. Values: `verified`, `pending`, `none`. Values: `verified`, `pending`, `none` |
+| `state` | string | Yes | `verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: it is not logged in and no login waits. Values: `verified`, `pending`, `none` |
 | `url` | string | No | The authorize URL while a login waits; the User opens it in a browser |
 | `method` | string | No | How Claude Code says it is authenticated, such as `oauth`, `apiKey` or `none` |
 

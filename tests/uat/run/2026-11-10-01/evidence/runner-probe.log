@@ -1,0 +1,28 @@
+2026-11-09 18:21:34,024 INFO celestia.runner: spool kept until /tmp/cfuat-19/home/gate/state exists
+2026-11-09 18:21:34,024 INFO celestia.runner: runner for acme/uat serving /tmp/cfuat-19/home/registry/runner.sock
+2026-11-09 18:21:35,244 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code
+2026-11-09 18:21:35,335 ERROR celestia.shared.transports.rpc.rpc_server: runner method control.login failed
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/transports/rpc/rpc_server.py", line 171, in _dispatch
+    return handler(caller, params)
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/modules/auth/auth_controller.py", line 20, in login
+    presenter = self._login.execute(LoginRequest.from_params(params))
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/modules/auth/usecases/login_coordinator.py", line 70, in execute
+    return self._code(config, request.code or "")
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/modules/auth/usecases/login_coordinator.py", line 132, in _code
+    self._clear()
+    ~~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/modules/auth/usecases/login_coordinator.py", line 184, in _clear
+    self._auth.stop(attempt)
+    ~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/claude_auth_api.py", line 123, in stop
+    attempt.child.stop()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/claude_auth_api.py", line 148, in stop
+    _signal(self._process, signal.SIGTERM)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-10-01/runtime-login/celestia/shared/api/impl/claude_auth_api.py", line 160, in _signal
+    os.killpg(process.pid, number)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 1] Operation not permitted

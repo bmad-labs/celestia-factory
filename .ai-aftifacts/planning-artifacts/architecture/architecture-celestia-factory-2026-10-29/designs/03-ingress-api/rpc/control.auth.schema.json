@@ -59,7 +59,7 @@
                         "pending",
                         "none"
                       ],
-                      "description": "`verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: it is not logged in and no login waits. Values: `verified`, `pending`, `none`"
+                      "description": "`verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: it is not logged in and no login waits"
                     },
                     "url": {
                       "type": "string",

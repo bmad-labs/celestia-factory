@@ -1,0 +1,3 @@
+status='ok' code='CF000'
+state='verified' message='Claude Code is logged in.'
+answer_ok_verified=True

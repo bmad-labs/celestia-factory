@@ -24,8 +24,10 @@ from celestia.utils.factory_error import FactoryError
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 type Spawn = Callable[..., subprocess.Popen[bytes]]
 
-# The paste-code login prints one line holding the authorize URL (FR-39, AD-25).
-AUTHORIZE_URL = re.compile(r"https://claude\.com/cai/oauth/authorize\S*")
+# The paste-code login prints one line holding the authorize URL (FR-39, AD-25). Claude Code 2.1.308
+# prints it as an OSC-8 hyperlink, `ESC]8;;<url>BEL<url>ESC]8;;BEL`, so the class stops at every control
+# character and never runs into the duplicate or the BEL/ESC that follows it.
+AUTHORIZE_URL = re.compile(r"https://claude\.com/cai/oauth/authorize[^\s\x00-\x1f]*")
 # The URL ends a sentence, so a trailing full stop is not part of it.
 URL_TRAILING = ".,;)"
 READ_POLL_SECONDS = 0.2
@@ -155,8 +157,12 @@ class PtyLoginChild:
 
 
 def _signal(process: subprocess.Popen[bytes], number: int) -> None:
-    """Signal the child's group, so a helper it started ends with it; a gone child is not an error."""
-    with contextlib.suppress(ProcessLookupError):
+    """Signal the child's group, so a helper it started ends with it.
+
+    A gone child is not an error: its group answers `ProcessLookupError`, and a child on its exit path,
+    not yet reaped, answers `PermissionError` (macOS, errno 1). Both mean "already stopped".
+    """
+    with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(process.pid, number)
 
 

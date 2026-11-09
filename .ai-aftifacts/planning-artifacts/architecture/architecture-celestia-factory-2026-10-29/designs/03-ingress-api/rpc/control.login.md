@@ -15,7 +15,7 @@
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `action` | string | Yes | `start`: run `claude auth login` and answer its URL; `code`: write the pasted code to the waiting login; `status`: read the state; `cancel`: stop the login and clear its state. Values: `start`, `code`, `status`, `cancel`. Values: `start`, `code`, `status`, `cancel` |
+| `action` | string | Yes | `start`: run `claude auth login` and answer its URL; `code`: write the pasted code to the waiting login; `status`: read the state; `cancel`: stop the login and clear its state. Values: `start`, `code`, `status`, `cancel` |
 | `code` | string | No | The code the login page shows; required with action `code` |
 
 ## Result
@@ -24,7 +24,7 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `state` | string | Yes | `verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: no login waits. Values: `verified`, `pending`, `none`. Values: `verified`, `pending`, `none` |
+| `state` | string | Yes | `verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: no login waits. Values: `verified`, `pending`, `none` |
 | `url` | string | No | The authorize URL while a login waits; the User opens it in a browser |
 
 ## Errors
