@@ -1,0 +1,7 @@
+delivered ['po']
+topic interview
+to po
+message-id True
+items 1
+item-kind message
+item-copies-no-text True

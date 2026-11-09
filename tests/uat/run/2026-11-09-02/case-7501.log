@@ -1,0 +1,190 @@
+===== block 1 (case line 46) =====
+created 1
+channel interviews
+owner operations-director
+visibility public
+members po,architect,delivery-manager,review-lead,operations-director
+writer runner
+--- verify case line 69: Then** the start answered with its success line
+  out: 1
+  rc: 0
+VERIFY 69 PASS expected=1
+--- verify case line 70: And** channels/interviews.jsonl holds one channel.created
+  out: 1
+  rc: 0
+VERIFY 70 PASS expected=1
+--- verify case line 71: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 71 PASS expected=1
+--- verify case line 71: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 71 PASS expected=1
+--- verify case line 71: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 71 PASS expected=1
+--- verify case line 71: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 71 PASS expected=1
+--- verify case line 72: And** the writer is the runner, not an Agent
+  out: 1
+  rc: 0
+VERIFY 72 PASS expected=1
+--- given-state wait: the PO Agent is idle (max 300 s) ---
+  po-status starting
+  po-status idle
+===== block 2 (case line 76) =====
+po-idle True
+[('po', 'idle'), ('architect', 'idle'), ('delivery-manager', 'starting'), ('review-lead', 'starting'), ('operations-director', 'starting')]
+0
+--- verify case line 99: Then** the registry names the PO as idle
+  out: 1
+  rc: 0
+VERIFY 99 PASS expected=1
+===== block 3 (case line 103) =====
+cat: /Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-answer.json: No such file or directory
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/pathlib/__init__.py", line 787, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.8/Frameworks/Python.framework/Versions/3.14/lib/python3.14/pathlib/__init__.py", line 771, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-answer.json'
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-po-acked.py", line 4, in <module>
+    message = [line for line in channel if line["kind"] == "channel.message"][-1]
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
+item-acked 1
+--- verify case line 162: Then** the post answered one receiver, the PO
+  out: 0
+  rc: 1
+VERIFY 162 FAIL expected=1 observed=0 rc=1
+--- verify case line 163: And** the Channel holds one channel.message with topic 
+  out: 0
+  rc: 1
+VERIFY 163 FAIL expected=1 observed=0 rc=1
+--- verify case line 163: And** the Channel holds one channel.message with topic 
+  out: 0
+  rc: 1
+VERIFY 163 FAIL expected=1 observed=0 rc=1
+--- verify case line 163: And** the Channel holds one channel.message with topic 
+  out: 0
+  rc: 1
+VERIFY 163 FAIL expected=1 observed=0 rc=1
+--- verify case line 164: And** the PO's inbox holds one message item for that messa
+  out: 0
+  rc: 1
+VERIFY 164 FAIL expected=1 observed=0 rc=1
+--- verify case line 164: And** the PO's inbox holds one message item for that messa
+  out: 0
+  rc: 1
+VERIFY 164 FAIL expected=1 observed=0 rc=1
+--- verify case line 164: And** the PO's inbox holds one message item for that messa
+  out: 0
+  rc: 1
+VERIFY 164 FAIL expected=1 observed=0 rc=1
+--- verify case line 165: And** one wake reaches the PO's tab
+  out: 0
+  rc: 1
+VERIFY 165 FAIL expected=one-more-than-baseline want=1 observed=0 rc=1
+--- verify case line 166: And** the PO works and acks that item, so the live wake path
+  out: 1
+  rc: 0
+VERIFY 166 PASS expected=1
+--- verify case line 125: the PO works and acks the item (within 180 s) ---
+  acks-before 36
+  message 01a1beed-cac3-71bc-afbe-1386aac6075c
+item 01a1beed-cac3-71bc-afbe-1386aac6075c acked 1
+acks-before 36
+acks-after 36
+VERIFY 125 PASS item-acked
+===== block 4 (case line 170) =====
+settled True
+second-items 1
+second-unacked True
+wake-delta 0
+--- verify case line 242: Then** the paused state is recorded
+  out: True
+  rc: 0
+VERIFY 242 PASS expected=True
+--- verify case line 243: And** the PO took the pause notice and settled before the ba
+  out: 1
+  rc: 0
+VERIFY 243 PASS expected=1
+--- verify case line 244: And** the second question wrote its item
+  out: 1
+  rc: 0
+VERIFY 244 PASS expected=1
+--- verify case line 245: And** the item waits unacked while the Factory is paused
+  out: 1
+  rc: 0
+VERIFY 245 PASS expected=1
+--- verify case line 246: And** no wake reaches the PO's tab
+  out: 1
+  rc: 0
+VERIFY 246 PASS expected=1
+--- observe case line 211: the resume answer and the waiting item acked ---
+paused True
+second-acked False
+===== block 5 (case line 250) =====
+resumed True
+--- verify case line 273: Then** the resume answered running
+  out: 1
+  rc: 0
+VERIFY 273 PASS expected=1
+--- verify case line 274: And** the PO acks the waiting item on the next tick
+  out: 1
+  rc: 0
+VERIFY 274 PASS expected=1
+===== block 6 (case line 278) =====

@@ -1,0 +1,2 @@
+{"request_id": "operations-director:uat:tc-7-5-01b", "channel": "interviews", "to": ["po"],
+ "topic": "interview", "text": "UAT TC-7.5-01: this question waits while the Factory is paused."}

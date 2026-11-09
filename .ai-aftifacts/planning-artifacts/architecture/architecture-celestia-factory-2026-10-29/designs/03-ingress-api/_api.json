@@ -5209,6 +5209,225 @@
     ]
   },
   {
+    "name": "control.auth",
+    "transport": "rpc",
+    "group": "control",
+    "module": "auth",
+    "controller": "AuthController",
+    "useCase": "LoginCoordinator",
+    "callers": [
+      "user"
+    ],
+    "requirements": "FR-39, AD-25",
+    "description": "Say whether Claude Code is logged in in the Factory config folder, and name a login that waits.",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "verified",
+            "pending",
+            "none"
+          ],
+          "description": "`verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: it is not logged in and no login waits. Values: `verified`, `pending`, `none`"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The authorize URL while a login waits; the User opens it in a browser"
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How Claude Code says it is authenticated, such as `oauth`, `apiKey` or `none`"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF201",
+        "Called from inside an Agent session: only the User controls the Factory"
+      ],
+      [
+        "CF999",
+        "`claude auth status` did not answer; the runner log has the detail"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Logged in",
+        "request": {},
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Claude Code is logged in.",
+          "data": {
+            "state": "verified",
+            "method": "oauth"
+          }
+        }
+      },
+      {
+        "title": "A login waits",
+        "request": {},
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Claude Code is not logged in. A login waits.",
+          "data": {
+            "state": "pending",
+            "url": "https://claude.com/cai/oauth/authorize?state=example",
+            "method": "none"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "control.login",
+    "transport": "rpc",
+    "group": "control",
+    "module": "auth",
+    "controller": "AuthController",
+    "useCase": "LoginCoordinator",
+    "callers": [
+      "user"
+    ],
+    "requirements": "FR-39, AD-25",
+    "description": "Start, answer or cancel the Claude Code login; the User pastes the code the page shows.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "start",
+            "code",
+            "status",
+            "cancel"
+          ],
+          "description": "`start`: run `claude auth login` and answer its URL; `code`: write the pasted code to the waiting login; `status`: read the state; `cancel`: stop the login and clear its state. Values: `start`, `code`, `status`, `cancel`"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The code the login page shows; required with action `code`"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "verified",
+            "pending",
+            "none"
+          ],
+          "description": "`verified`: Claude Code is logged in; `pending`: a login waits for a code; `none`: no login waits. Values: `verified`, `pending`, `none`"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The authorize URL while a login waits; the User opens it in a browser"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF201",
+        "Called from inside an Agent session: only the User controls the Factory"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema, or action `code` carries no code"
+      ],
+      [
+        "CF612",
+        "No login waits, the login expired, or Claude Code did not accept the code"
+      ],
+      [
+        "CF999",
+        "`claude auth login` did not start; the runner log has the detail"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Start a login",
+        "request": {
+          "action": "start"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Sign in at the URL, then run: celestia login --code <code>",
+          "data": {
+            "state": "pending",
+            "url": "https://claude.com/cai/oauth/authorize?state=example"
+          }
+        }
+      },
+      {
+        "title": "Paste the code",
+        "request": {
+          "action": "code",
+          "code": "example-code"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Claude Code is logged in.",
+          "data": {
+            "state": "verified"
+          }
+        }
+      },
+      {
+        "title": "Cancel the login",
+        "request": {
+          "action": "cancel"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "The login was cancelled.",
+          "data": {
+            "state": "none"
+          }
+        }
+      },
+      {
+        "title": "No login waits",
+        "request": {
+          "action": "code",
+          "code": "example-code"
+        },
+        "response": {
+          "status": "refused",
+          "code": "CF612",
+          "message": "No login waits; run `celestia login` first"
+        }
+      }
+    ]
+  },
+  {
     "name": "hook.session-start",
     "transport": "rpc",
     "group": "hook",

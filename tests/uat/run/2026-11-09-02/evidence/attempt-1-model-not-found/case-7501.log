@@ -1,0 +1,55 @@
+===== block 1 (case line 46) =====
+created 1
+channel interviews
+owner operations-director
+visibility public
+members po,architect,delivery-manager,review-lead,operations-director
+writer runner
+--- verify case line 69: Then** the start answered with its success line
+  out: 1
+  rc: 0
+VERIFY 69 PASS expected=1
+--- verify case line 70: And** channels/interviews.jsonl holds one channel.created
+  out: 1
+  rc: 0
+VERIFY 70 PASS expected=1
+--- verify case line 71: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 71 PASS expected=1
+--- verify case line 71: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 71 PASS expected=1
+--- verify case line 71: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 71 PASS expected=1
+--- verify case line 71: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 71 PASS expected=1
+--- verify case line 72: And** the writer is the runner, not an Agent
+  out: 1
+  rc: 0
+VERIFY 72 PASS expected=1
+--- given-state wait: the PO Agent is idle (max 300 s) ---
+  po-status busy
+  po-status idle
+===== block 2 (case line 76) =====
+po-idle True
+[('po', 'idle'), ('architect', 'idle'), ('delivery-manager', 'idle'), ('review-lead', 'idle'), ('operations-director', 'idle')]
+1
+--- verify case line 99: Then** the registry names the PO as idle
+  out: 1
+  rc: 0
+VERIFY 99 PASS expected=1
+===== block 3 (case line 103) =====
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1bee4-7fa4-76fe-889a-2b56da656c7f", "delivered_to": ["po"]}}
+delivered ['po']
+topic interview
+to po
+message-id True
+items 1
+item-kind message
+item-copies-no-text True

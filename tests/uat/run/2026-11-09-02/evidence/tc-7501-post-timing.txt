@@ -1,0 +1,8 @@
+start-txt:
+-rw-r--r--  1 admin  staff  492  9 Nov 06:09 /Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-start.txt
+answer-1:
+-rw-r--r--  1 admin  staff  140  9 Nov 06:10 /Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-answer.json
+answer-2:
+-rw-r--r--  1 admin  staff  140  9 Nov 06:11 /Users/admin/celestia-factory/tests/uat/run/2026-11-09-02/evidence/tc-7501-answer-2.json
+facts-1-bytes:
+       0
