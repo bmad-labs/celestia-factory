@@ -54,6 +54,7 @@ development_status:
   1-16-status-in-plain-words: done
   1-17-locked-runtime-deploy-and-profile-restart-limits: done
   1-18-claude-code-pin-and-smoke-test: done
+  1-19-claude-login-before-the-factory-starts: backlog
   epic-1-retrospective: done
 
   epic-2: done

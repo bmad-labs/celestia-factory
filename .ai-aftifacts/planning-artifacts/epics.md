@@ -735,6 +735,29 @@ So that a Claude Code update can never silently break wakes or guards.
 **Given** the smoke test fails on a new version
 **Then** the start or upgrade fails with `CF606` and Agents stay on the old version
 
+### Story 1.19: Log in to Claude Code before the Factory starts
+
+As the User,
+I want the Factory to tell me when Claude Code is not logged in, and to hand me the login link,
+So that start fails with one clear step instead of a dead session, on my Mac or in a VM (FR-39, NFR-2).
+
+**Acceptance Criteria:**
+
+**Given** `celestia start` and Claude Code is not logged in
+**Then** no session is launched, the answer is `CF612`, and the message names the authorize URL and `celestia login --code <code>`
+
+**Given** a pending login
+**Then** `celestia login` prints the URL and `celestia login --code <code>` feeds the code to the waiting process, checks `claude auth status`, and clears the pending state when it answers logged in
+
+**Given** a VM or container
+**Then** the URL travels to the host and the code travels back through `celestia login --code`; no port is forwarded and no token crosses the boundary
+
+**Given** a login that is not finished within the timeout, or `celestia login --cancel`
+**Then** the process is stopped, the state is cleared, and `start` still answers `CF612`
+
+**Given** any Factory record, log or `.factory/` file
+**Then** it holds no URL, code or token, and `registry/login.json` is denied to every session
+
 ## Epic 2: Agents work as a team and ask the User only when needed
 
 Agents talk in Channels, keep Diaries and Memory, help each other up the help ladder, and save their state before every compaction and shutdown. When the team is stuck, the User gets one clear GitHub issue and answers it there or in an Agent's tab; that answer becomes a Decision Record. Every conversation is readable.
