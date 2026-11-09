@@ -1,0 +1,35 @@
+run-dir:
+  writable
+roots:
+  exit 0
+status:
+The Factory runner is not running; run the command again in a minute
+launchctl:
+Bad request.
+Could not find service "dev.celestia.bmad-labs-celestia-factory-test.runner" in domain for user gui: 501
+socket:
+no-socket
+interviews:
+no-interviews
+sessions:
+{
+  "sessions": [],
+  "updated_at": "2026-11-07T18:40:27Z"
+}
+control:
+{
+  "paused": false,
+  "holds": [],
+  "updated_at": "2026-11-07T18:37:13Z"
+}
+po-inbox-lines:
+      49
+po-notices-unacked:
+  8 of 28
+channels:
+dm-architect-delivery-manager.jsonl
+dm-architect-po.jsonl
+dm-delivery-manager-review-lead.jsonl
+general.jsonl
+git:
+ab0c819 chore: install the Story 7.5 runtime and skills for the interviews UAT
