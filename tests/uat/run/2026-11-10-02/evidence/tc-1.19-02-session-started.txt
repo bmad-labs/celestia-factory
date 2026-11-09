@@ -1,0 +1,1 @@
+grep: /tmp/cfuat-19/home/gate/state/.factory: No such file or directory

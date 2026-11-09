@@ -1,0 +1,5 @@
+2026-11-09 18:36:20,441 INFO celestia.runner: spool kept until /tmp/cfuat-19/home/gate/state exists
+2026-11-09 18:36:20,441 INFO celestia.runner: runner for acme/uat serving /tmp/cfuat-19/home/registry/runner.sock
+2026-11-09 18:36:21,478 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code
+2026-11-09 18:36:21,758 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-11-09 18:36:21,768 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /tmp/cfuat-19/product/blueprint: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.

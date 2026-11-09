@@ -2,7 +2,7 @@
 title: 'Log in to Claude Code before the Factory starts'
 type: 'feature'
 created: '2026-11-09'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 baseline_commit: 'c6f365c'
 review_loop_iteration: 0
@@ -130,5 +130,70 @@ child runs from the Factory config folder with the pinned binary.
 - A real PTY run of `ClaudeAuthProcessApi` against a stand-in `claude` read the URL, fed the code,
   turned `auth status` to logged in, and stopped the child.
 
-**UAT:** TC-1.19-01 NOT RUN; TC-1.19-02 NOT RUN; TC-1.19-03 BLOCKED (the User's own sign-in);
+**UAT:** TC-1.19-01 NOT RUN (needs the guest's real Factory-owned Claude Code 2.1.308 with its passing
+smoke record, and a seeded Blueprint); TC-1.19-02 NOT RUN; TC-1.19-03 BLOCKED (the User's own sign-in);
 TC-1.19-04 NOT RUN. No VM run was made for this Story.
+
+## Verification (independent, 2026-11-10, commit `961b447`)
+
+**Gates, re-run on a clean tree:**
+- `ruff format --check`: 1115 files already formatted. `ruff check`: all checks passed.
+- `pytest`: 5801 passed (baseline 5751: +50). `node --test "installer/**/test_*.mjs"`: 36 passed.
+- `designs/`: `check_api.py` 47 methods, 281 negative cases, 0 problems; `check_data.py` 12 examples,
+  67 negative cases, 0 problems; `check_settings.py` 2 files, 0 problems; `render_api.py --check` and
+  `render_records.py --check` change nothing. `check_data.py` and `check_settings.py` need
+  `--with jsonschema==4.26.0 --with ruamel.yaml` under `uv run --no-project`.
+- Re-run after the three code and design fixes below: format/check clean, `pytest` 5801 passed,
+  `check_api.py` 47/281/0, both renderers idempotent.
+
+**Falsification (mutation, then `git checkout` restore; tree clean after each):**
+
+| Mutation | Caught by |
+| --- | --- |
+| start gate line removed | 9 failures, incl. `test_should_refuse_cf612_and_send_no_other_command_when_claude_code_is_not_logged_in` |
+| launch gate line removed | `test_should_refuse_cf612_and_open_no_window_when_claude_code_is_not_logged_in` |
+| authorize-URL pattern narrowed | `test_should_read_the_first_authorize_url_when_the_child_prints_it` |
+| code not written to the child | `test_should_feed_the_code_and_clear_the_state_when_the_status_verifies` |
+| `_clear` does not stop the child | the deadline and cancel tests (3 failures) |
+| `control.*` opened to Agents | `test_should_refuse_cf201_when_an_agent_calls_the_login` |
+| login deny no longer required at launch | `test_should_refuse_with_cf608_when_the_template_carries_no_holdout_deny_rule` |
+| login deny removed from `po.json` | `test_should_carry_the_holdout_and_secrets_deny_rules_when_a_non_validator_template_is_rendered[po]` |
+| **URL added to the start-time `logger.info` line** | SURVIVED on the first pass; **caught after the fix** (`test_should_not_put_the_url_the_code_or_a_token_in_a_log_or_a_record`) |
+
+**Findings, in triage order:**
+
+1. **Blocker for AC 6 (`no secret in logs`), FIXED and re-checked.** The URL/`code` scan in
+   `test_should_not_put_the_url_the_code_or_a_token_in_a_log_or_a_record` ran
+   `target.execute(LoginRequest("start"))` outside `caplog.at_level`, so the root logger's default
+   `WARNING` level dropped the `INFO` line: the URL in that line passed the whole file. The test now wraps
+   `start`, `status`, the expired `status`, a second `start` and `code` in `caplog.at_level(logging.INFO)`;
+   the same mutation now fails that test.
+2. **Wrong design row, FIXED.** `modules.md:69` said `LoginPresenter` returns (`state`, `url?`,
+   `method?`); the code (`login_presenter.py:12`) and `_api.json` `control.login.output` return `state`
+   and `url` only. The row now says `state`, `url?`.
+3. **Duplicated enum clause in the generated RPC docs, FIXED.** The three `_api.json` descriptions for
+   `control.auth.state`, `control.login.action` and `control.login.state` repeated their own `Values: …`
+   sentence that `render_api.py` already appends. The descriptions are trimmed, the files re-rendered, and
+   `grep "Values:.*Values:" rpc/` finds nothing.
+4. **UAT `TC-1.19-04` asserted a message the code never prints** (`"the message says the login expired"`;
+   the code answers `No login waits; run celestia login first`). Corrected in the case.
+5. **UAT paths did not match the plan's harness.** `--home` is `~/.celestia/<repo>` itself, so
+   `login.json` is `$FACTORY_HOME/registry/login.json`, the factory root is
+   `$FACTORY_HOME/gate/state/.factory`, and the pinned tool is
+   `$CELESTIA_ROOT/tools/claude/<pin>/claude`. The cases used `$RUN_DIR/home/.celestia/acme-shop/…` and
+   `$RUN_DIR/tools/…`. Corrected in the four cases, and `$CELESTIA_ROOT` / `$RUNTIME_DIR` are now in the
+   plan's variable table.
+6. **`TC-1.19-01` was rewritten to run on the real install, and its safety leg is settled.** The case
+   now starts from the guest's real Factory-owned Claude Code 2.1.308 (`$CELESTIA_ROOT` is the real
+   `~/.celestia`, so the pin check and the passing smoke record of Story 1.18 satisfy `CF606` without a
+   stand-in and without a new smoke turn) and a seeded Blueprint at `$PRODUCT_ROOT/blueprint` with
+   `intent/`, `prds/`, `architecture/` and `architecture/designs/`, so `CF604` passes. It runs the real
+   runner, CLI and `claude auth login` with `CLAUDE_CONFIG_DIR=$FACTORY_HOME/claude`, a fresh folder with
+   no credential: the guest's own `~/.claude` login is never read or changed, and the gate answers
+   `CF612` with the URL. The case asserts no tmux window and no `session.started`. It is NOT RUN: no VM
+   run was made, and no AC is marked done.
+
+**Seam note:** the start gate has no integration test through the real `CommandBus`; `test_runner_app.py`
+proves `RequireLoginHandler` is registered, and the use-case test proves its position with a fake bus.
+Acceptable, but the seam is only covered by two halves.
+

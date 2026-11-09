@@ -66,7 +66,7 @@ AD-25). The User's shell is the only caller: an Agent gets `CF201`.
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
-| `LoginCoordinator` | `control.auth`, `control.login`, `RequireLoginHandler`, every launch | Reads `claude auth status --json`; keeps at most one supervised `claude auth login` child with a PTY and the Factory config folder; parses the first `https://claude.com/cai/oauth/authorize` line; writes `registry/login.json`; feeds the pasted code to the child; verifies with `auth status` and clears the state on success; stops the child and clears the state at `login_timeout_min` or on `cancel`. No URL, code or token reaches a log or a record | `LoginPresenter` (`state`, `url?`, `method?`) |
+| `LoginCoordinator` | `control.auth`, `control.login`, `RequireLoginHandler`, every launch | Reads `claude auth status --json`; keeps at most one supervised `claude auth login` child with a PTY and the Factory config folder; parses the first `https://claude.com/cai/oauth/authorize` line; writes `registry/login.json`; feeds the pasted code to the child; verifies with `auth status` and clears the state on success; stops the child and clears the state at `login_timeout_min` or on `cancel`. No URL, code or token reaches a log or a record | `LoginPresenter` (`state`, `url?`) |
 
 ### Commands handled
 

@@ -15,8 +15,9 @@ The real pinned Claude Code 2.1.308 in the guest, the real runner, the real `cel
 
 - [ ] The VM runs with its window (verify: `tart-box gui`; `cua-vm` lists the guest desktop)
 - [ ] The guest has no Claude login (verify: `tart-box ssh claude auth status --json` prints `"loggedIn": false`)
-- [ ] `open_browser = false` in `.factory-runtime/config/factory.toml`, so nothing tries to open a guest browser
-  — verify: `grep "^open_browser = false" "$PROJECT_ROOT/.factory-runtime/config/factory.toml"`
+- [ ] `open_browser = false` in the guest product's `.factory-runtime/config/factory.toml`, so nothing tries
+  to open a guest browser
+  — verify: `tart-box ssh 'grep "^open_browser = false" /Users/admin/uat/celestia-factory-test/.factory-runtime/config/factory.toml'`
 
 ---
 
@@ -28,13 +29,13 @@ The real pinned Claude Code 2.1.308 in the guest, the real runner, the real `cel
 **Given** the guest runs the Factory and Claude Code is not logged in  
 **When** the User runs `celestia login` in the guest  
 ```bash
-tart-box ssh 'cd /Users/admin/uat/celestia-factory-test && celestia login --json'
+tart-box ssh 'cd /Users/admin/uat/celestia-factory-test && ~/.celestia/bmad-labs-celestia-factory-test/bin/celestia login --json'
 ```  
 **Then** it prints the authorize URL and does not try to open a browser in the guest  
 **When** the User opens that URL on the host and signs in  
 **Then** the page shows a code, and the User pastes it back through the guest  
 ```bash
-tart-box ssh 'cd /Users/admin/uat/celestia-factory-test && celestia login --code <code> --json'
+tart-box ssh 'cd /Users/admin/uat/celestia-factory-test && ~/.celestia/bmad-labs-celestia-factory-test/bin/celestia login --code <code> --json'
 ```  
 **Then** the answer is `state: verified` and `registry/login.json` is gone  
   — verify: `tart-box ssh 'test ! -e ~/.celestia/bmad-labs-celestia-factory-test/registry/login.json'`  

@@ -1,0 +1,10 @@
+keys=['deadline', 'started_at', 'state', 'url']
+state='pending'
+started_at='2026-11-09T18:36:21Z' deadline='2026-11-09T18:46:21Z'
+url='https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin'
+url_length=92
+url_copies=1
+url_control_bytes=[]
+file_control_bytes=[]
+url_matches_answer=True
+one_clean_url=True

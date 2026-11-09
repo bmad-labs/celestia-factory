@@ -1,0 +1,80 @@
+### setup
+budget_usd_per_day = 20                       # required; list-price USD (NFR-3, AD-13)
+claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
+login_timeout_min = 10                        # a pending Claude Code login stops after this (FR-39, AD-25)
+open_browser = false                           # celestia login opens the sign-in URL; set false on a VM (FR-39)
+2.1.308 (Claude Code)
+runner_pid=1098
+### precondition: the runner answers
+Running. No Agent runs yet.
+Budget used today: 0 %. No health problem.
+No question for you.
+status_exit=0
+### precondition: no login waits
+no_login_json_exit=0
+### when: celestia login --json
+login_exit=0
+{"status": "ok", "code": "CF000", "message": "Sign in at the URL, then run: celestia login --code <code>", "data": {"state": "pending", "url": "https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin"}}
+### then: the answer holds state pending and the authorize URL
+status='ok' code='CF000'
+state='pending'
+url='https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin'
+url_length=92
+url_copies=1
+url_control_bytes=[]
+message='Sign in at the URL, then run: celestia login --code <code>'
+message_copies=0
+answer_state_pending=True
+answer_url_is_authorize=True
+### then: registry/login.json, mode 0600, one clean URL
+login_json_mode=600
+keys=['deadline', 'started_at', 'state', 'url']
+state='pending'
+started_at='2026-11-09T18:36:21Z' deadline='2026-11-09T18:46:21Z'
+url='https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin'
+url_length=92
+url_copies=1
+url_control_bytes=[]
+file_control_bytes=[]
+url_matches_answer=True
+one_clean_url=True
+calls after the start:
+auth status loggedIn=false
+auth login start
+child before the code:
+1183 python3 /tmp/cfuat-19/tools/claude/2.1.308/claude auth login
+### when: celestia login --code example-code --json
+code_exit=0
+{"status": "ok", "code": "CF000", "message": "Claude Code is logged in.", "data": {"state": "verified"}}
+### then: the answer is ok with state verified
+status='ok' code='CF000'
+state='verified' message='Claude Code is logged in.'
+answer_ok_verified=True
+### then: the stand-in's call log shows the code and the second status
+auth status loggedIn=false
+auth login start
+auth login code=example-code
+auth status loggedIn=true
+statuses=['auth status loggedIn=false', 'auth status loggedIn=true'] code_lines=['auth login code=example-code']
+code_fed=True
+second_status_after_code=True
+last_status_logged_in=True
+### then: login.json is gone and the child ended
+login_json_gone_exit=0
+pgrep_exit=1 (1 = no child)
+### then: the runner log holds no failure on the login path
+runner_error_lines=0
+3:2026-11-09 18:36:21,478 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code
+### when: celestia start (past the login gate)
+start_exit=3
+{"status": "refused", "code": "CF604", "message": "keychain item celestia.acme-uat.app-key is missing"}
+start_status='refused' start_code='CF604'
+start_message=keychain item celestia.acme-uat.app-key is missing
+start_past_login_gate=True
+tmux windows:
+runner-log
+sessions: absent
+factory root: absent
+session_started_grep_exit=2
+### cleanup
+cleanup done

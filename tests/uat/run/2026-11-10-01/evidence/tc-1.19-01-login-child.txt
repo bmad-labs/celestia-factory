@@ -1,0 +1,1 @@
+1182 /Users/admin/.celestia/tools/claude/2.1.308/claude auth login

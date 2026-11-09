@@ -1,0 +1,4 @@
+statuses=['auth status loggedIn=false', 'auth status loggedIn=true'] code_lines=['auth login code=example-code']
+code_fed=True
+second_status_after_code=True
+last_status_logged_in=True

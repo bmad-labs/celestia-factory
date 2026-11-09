@@ -1,0 +1,10 @@
+status='ok' code='CF000'
+state='pending'
+url='https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin'
+url_length=92
+url_copies=1
+url_control_bytes=[]
+message='Sign in at the URL, then run: celestia login --code <code>'
+message_copies=0
+answer_state_pending=True
+answer_url_is_authorize=True
