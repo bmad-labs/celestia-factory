@@ -1,0 +1,242 @@
+=== sessions ===
+{
+  "sessions": [
+    {
+      "agent_id": "po",
+      "role": "po",
+      "session_id": "e307cc41-ddc9-4dce-ad70-e14070571755",
+      "display_name": "Nahida",
+      "pid": 1109,
+      "window_id": "@1",
+      "marker": "n-5424abe8c8ad7255",
+      "runtime_sha": "93ba21128c8ebd9608a928cafc408c2dcdc588fa",
+      "started_at": "2026-11-09T04:16:08Z",
+      "status": "busy",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "profile": {
+        "model": "copilot-opus-5.5",
+        "effort": "high",
+        "autocompact_window": 1000000,
+        "active_compact_at": 0.7,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 2,
+        "max_rss_mb": 6144,
+        "max_age_hours": 168
+      }
+    },
+    {
+      "agent_id": "architect",
+      "role": "architect",
+      "session_id": "9e2c37ca-d5ae-4f3e-a931-6e51115d0dd3",
+      "display_name": "Zhongli",
+      "pid": 1171,
+      "window_id": "@2",
+      "marker": "n-c638d2331ce0192c",
+      "runtime_sha": "93ba21128c8ebd9608a928cafc408c2dcdc588fa",
+      "started_at": "2026-11-09T04:16:08Z",
+      "status": "busy",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "profile": {
+        "model": "copilot-opus-5.5",
+        "effort": "high",
+        "autocompact_window": 1000000,
+        "active_compact_at": 0.7,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 2,
+        "max_rss_mb": 6144,
+        "max_age_hours": 168
+      }
+    },
+    {
+      "agent_id": "delivery-manager",
+      "role": "delivery-manager",
+      "session_id": "70a5cc71-9a45-4665-93c7-60a9dc28687d",
+      "display_name": "Domain Keeper",
+      "pid": 1201,
+      "window_id": "@3",
+      "marker": "n-d6b83a36582dc02e",
+      "runtime_sha": "93ba21128c8ebd9608a928cafc408c2dcdc588fa",
+      "started_at": "2026-11-09T04:16:09Z",
+      "status": "busy",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "messaging_socket": "/tmp/cc-socks/1201.sock",
+      "messaging_token": "9662ec11a8214189227b970f3a29127c",
+      "profile": {
+        "model": "copilot-sonnet-5.5",
+        "effort": "medium",
+        "autocompact_window": 500000,
+        "active_compact_at": 0.75,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 3,
+        "max_rss_mb": 6144
+      }
+    },
+    {
+      "agent_id": "review-lead",
+      "role": "review-lead",
+      "session_id": "e7345e76-f7eb-443c-b0f5-e7d6e03ca12b",
+      "display_name": "Neuvillette",
+      "pid": 1249,
+      "window_id": "@4",
+      "marker": "n-d9a569ef70f22a60",
+      "runtime_sha": "93ba21128c8ebd9608a928cafc408c2dcdc588fa",
+      "started_at": "2026-11-09T04:16:09Z",
+      "status": "busy",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "messaging_socket": "/tmp/cc-socks/1249.sock",
+      "messaging_token": "6c6c00eaf0f24adaf44c0455e0e975c7",
+      "profile": {
+        "model": "copilot-opus-5.5",
+        "effort": "high",
+        "autocompact_window": 1000000,
+        "active_compact_at": 0.7,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 3,
+        "max_rss_mb": 6144
+      }
+    },
+    {
+      "agent_id": "operations-director",
+      "role": "operations-director",
+      "session_id": "5d5c4f36-d952-4edc-a04b-125d1b4c68c4",
+      "display_name": "Asmoday",
+      "pid": 1282,
+      "window_id": "@5",
+      "marker": "n-812a00fa9197356f",
+      "runtime_sha": "93ba21128c8ebd9608a928cafc408c2dcdc588fa",
+      "started_at": "2026-11-09T04:16:10Z",
+      "status": "busy",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "messaging_socket": "/tmp/cc-socks/1282.sock",
+      "messaging_token": "2f1d099725c935f88f486225b5b4e19d",
+      "profile": {
+        "model": "copilot-opus-5.5",
+        "effort": "high",
+        "autocompact_window": 1000000,
+        "active_compact_at": 0.7,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 2,
+        "max_rss_mb": 6144,
+        "max_age_hours": 168
+      }
+    }
+  ],
+  "updated_at": "2026-11-09T04:16:18Z"
+}
+=== tmux windows ===
+factory: 6 windows (created Mon Nov  9 04:16:08 2026)
+=== pane Nahida ===
+❯ Load the factory-po skill and follow its boot read order.
+
+
+
+
+
+
+
+
+
+
+✻ 429 Budget has been exceeded! Key=factory-… · Retrying in 4s · attempt 7/300
+
+─────────────────────────────────────────────────────────────────────── Nahida ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Nahida · $0.00 · ctx — · 5h —
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
+=== pane Zhongli ===
+❯ Load the factory-architect skill and follow its boot read order.
+
+
+
+
+
+
+
+
+
+
+✻ 429 Budget has been exceeded! Key=factory-… · Retrying in 6s · attempt 7/300
+
+────────────────────────────────────────────────────────────────────── Zhongli ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Zhongli · $0.00 · ctx — · 5h —
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
+=== pane Domain Keeper ===
+❯ Load the factory-delivery-manager skill and follow its boot read order.
+
+
+
+
+
+
+
+
+
+
+✻ 429 Budget has been exceeded! Key=factory-… · Retrying in 8s · attempt 7/300
+
+──────────────────────────────────────────────────────────────── Domain Keeper ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Domain Keeper · $0.00 · ctx — · 5h —
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
+=== pane Neuvillette ===
+❯ Load the factory-review-lead skill and follow its boot read order.
+
+
+
+
+
+
+
+
+
+
+✻ 429 Budget has been exceeded! Key=factory-… · Retrying in 2s · attempt 7/300
+
+────────────────────────────────────────────────────────────────── Neuvillette ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Neuvillette · $0.00 · ctx — · 5h —
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
+=== pane Asmoday ===
+❯ Load the factory-operations-director skill and follow its boot read order.
+
+
+
+
+
+
+
+
+
+
+✻ 429 Budget has been exceeded! Key=factory-… · Retrying in 2s · attempt 7/300
+
+────────────────────────────────────────────────────────────────────── Asmoday ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Asmoday · $0.00 · ctx — · 5h —
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
