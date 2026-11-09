@@ -4,7 +4,7 @@
 | --- | --- |
 | Method | `agent.review.verdict` |
 | Command | `celestia review verdict` (JSON on stdin; `celestia review verdict --help` prints this contract) |
-| Description | Review Lead only: approve or send back one PR SHA, a Story PR or a `plan/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict. |
+| Description | Review Lead only: approve or send back one PR SHA, a Story PR, a `plan/*` PR or a `retro/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict. |
 | Group | story |
 | Called by | `review-lead` |
 | Handled by | `story` · `StoryController` → `SubmitVerdictUseCase` |
@@ -17,7 +17,7 @@
 | Field | | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `request_id` |  | string (requestId) | Yes | Idempotency key you choose, unique per call. Retry with the same key after a cut call |
-| `story_id` |  | string (storyId) | No | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` PR, which is keyed by `pr` and `sha` |
+| `story_id` |  | string (storyId) | No | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` or `retro/*` PR, which is keyed by `pr` and `sha`; a Story id with either head answers `CF101` |
 | `pr` |  | integer (prNumber) | Yes | GitHub pull request number |
 | `sha` |  | string (sha) | Yes | Full git commit SHA |
 | `verdict` |  | string | Yes | Review Lead verdict. Values: `approve`, `send-back` |

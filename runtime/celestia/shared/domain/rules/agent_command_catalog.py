@@ -900,7 +900,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia review verdict",
         "method": "agent.review.verdict",
-        "description": "Review Lead only: approve or send back one PR SHA, a Story PR or a `plan/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict.",
+        "description": "Review Lead only: approve or send back one PR SHA, a Story PR, a `plan/*` PR or a `retro/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict.",
         "roles": (
             "review-lead",
         ),
@@ -918,8 +918,9 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                          'description': 'Factory Story id: project flow '
                                                         '<epic>-<story>, quick flow '
                                                         '<spec-slug>.<id> (AD-6). Absent for a '
-                                                        '`plan/*` PR, which is keyed by `pr` and '
-                                                        '`sha`'},
+                                                        '`plan/*` or `retro/*` PR, which is keyed '
+                                                        'by `pr` and `sha`; a Story id with either '
+                                                        'head answers `CF101`'},
                             'pr': {'type': 'integer',
                                    'minimum': 1,
                                    'description': 'GitHub pull request number'},

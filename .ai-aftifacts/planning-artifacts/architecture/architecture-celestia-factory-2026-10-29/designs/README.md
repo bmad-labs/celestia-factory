@@ -161,7 +161,7 @@ in each row writes the target state (AD-11). Every row writes one `run.state-cha
 
 | From | To | Trigger | Writer |
 | --- | --- | --- | --- |
-| — | `claimed` | DM picks the next ready Story, after `can_claim` answers yes in this order: the Story is in `factory-plan.yaml` (`CF411`); its work unit has `approved_by`, every `depends_on` Story is `done`, no running Story has overlapping `touches`, and no other Lab holds it (each `CF413`); the Story has spent fewer than 3 Lab loops, its Review Cycle count is under 5 or a `rescue` Escalation the User answered covers it, and the Lab holds fewer than 2 other parked Stories (each `CF413`); the Factory is not paused (`CF410`); budget and plan limits are under 90 % (`CF408`, `CF409`) | DM |
+| — | `claimed` | DM picks the next ready Story, after `can_claim` answers yes in this order: the Story is in `factory-plan.yaml` (`CF411`); its work unit has `approved_by`, every `depends_on` Story is `done`, no running Story has overlapping `touches`, and no other Lab holds it (each `CF413`); the Story has spent fewer than 3 Lab loops, its Review Cycle count is under 5 or a `rescue` Escalation the User answered covers it, and the Lab holds fewer than 2 other parked Stories (each `CF413`); no Epic restart ask is pending for another work unit (`CF413`); the Factory is not paused (`CF410`); budget and plan limits are under 90 % (`CF408`, `CF409`) | DM |
 | `claimed` | `building` | The new Dev Agent session boots on the Story | Dev Agent |
 | `building` | `validating` | The runner's `run.build-result` says `in-review`; the App Validator starts on that SHA | App Validator |
 | `building` | `parked` | `run.build-result` says `blocked` and the gap needs the User, or the Story is paused | DM |

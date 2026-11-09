@@ -20,6 +20,7 @@ catalog. An entity holds its own state rules as methods; it never loads or saves
 | `Verdict` | `reviews/<pr>/<sha>.json` | Written once per PR SHA by the Review Lead |
 | `Grade` | `runs/<story-id>/grades.jsonl`, `grades/readiness.jsonl` | Computed by the runner only, from results keyed by SHA |
 | `Config` | `factory.toml`, `profiles/`, `term-sets/`, `quality.toml` | Read-only; validated at boot by `shared/config/` |
+| `EpicRestartAsk` | `registry/epic-restart.json` | One waiting Epic restart: `work_unit`, `story_id` (the unit's last Story; absent while the plan has not read), `requested_at`, `attempts`. Runner only |
 
 ## Value objects (`types/`)
 
@@ -43,11 +44,11 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 
 | Rule | Input → output | Requirements |
 | --- | --- | --- |
-| `pr_grade` | CI results, App Validator results, verdict, risk flags at one SHA → `gold`, `silver` or `bronze` + reasons | FR-33, AD-16 |
+| `pr_grade` | CI results, App Validator results, verdict, risk flags and the Story's drifted Blueprint sections at one SHA → `gold`, `silver` or `bronze` + reasons; any drifted section is Bronze (`stale-blueprint`) | FR-33, AD-16 |
 | `risk_flags` | diff, `always_review` globs, Quality Contract diff → list of flags; an added dependency always raises `unplanned-dependency`, and the Delivery Manager states in the PR thread why a planned one is planned | FR-33, AD-18 |
 | `readiness_grade` | repo file checks, CI on `staging`, holdout results on the `staging` SHA → `bronze`, `silver` or `gold` | FR-32 |
 | `silver_review` | a Silver PR's reviews and comments, and the `github-watch.json` cursor → the new User reviews and comments, each with the PR number and the time | FR-33, D21 |
-| `can_claim` | Story, plan, running Stories, budget, plan limits, `paused` → `yes` or the refusing code | FR-7, AD-13, AD-20 |
+| `can_claim` | Story, plan, running Stories, budget, plan limits, `paused`, the units with a pending Epic restart → `yes` or the refusing code | FR-7, AD-13, AD-20 |
 | `touches_overlap` | two `touches` glob lists → bool | AD-20. `touches` holds at least one glob: a docs-only Story names the document it writes, never an empty list |
 | `protected_path` | Role, PR kind, path → `allow` or `deny` (AD-9, AD-23 write matrix; `factory_wiki_path` denied to every Agent) | NFR-2, D17 |
 | `holdout_path` | path or `Bash` command text → bool | AD-10 |
@@ -56,7 +57,9 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `staging_move_harmless` | diff of `staging` since the graded base → bool (only `done` status lines, or only `factory_wiki_path`), so not `stale-base` | AD-16, D17 |
 | `wiki_publish_only` | PR diff → bool (every path under `factory_wiki_path`) | AD-4, D17 |
 | `plan_pr_only` | changed paths of a PR diff, and the project's `planning_artifacts` and `implementation_artifacts` roots → `ok`, or the first path that is not a Plan path (AD-23 Plan row: `<planning_artifacts>/epics.md`, `.ai-aftifacts/specs/**`, `<implementation_artifacts>/sprint-status.yaml`, `<implementation_artifacts>/epic-*-context.md`, `<implementation_artifacts>/factory-plan.yaml`) | AD-23; caller `ExecuteRequestUseCase` merge, Plan branch |
-| `blueprint_drift` | `blueprint_refs` + current section hashes → affected Story ids (the hash rule is below) | AD-19 |
+| `retro_pr_only` | changed paths of a PR diff, and every path of its head tree → `ok`; else the first path that is not a Retro output; else, when no changed retrospective document stays in the head tree, that document, the first path, or `NO_RETRO_DOCUMENT`; else `sprint-status.yaml` when the head tree lacks it | AD-23 Retro row; caller `ExecuteRequestUseCase` merge, Retro branch |
+| `blueprint_drift` | `blueprint_refs` + current section hashes → one `Drift` per affected Story: its id, its changed `<doc>#<anchor>` sections, and their content digest (the hash rule is below) | AD-19 |
+| `epic_restart` | plan, run states, records → `EPIC_RESTART_ROLES` (Delivery Manager, Review Lead); `unit_last_story`; `unit_still_running` and `review_in_flight` (the blocker text, or None); `epic_restart_key` (`runner:notice:epic-restart:<unit>:<last story>:<role>`); `epic_restart_notice` (the notice line); `epic_handover_written` and `epic_session_ended` (bool, from the records since the notice) | FR-35, AD-1 |
 | `lab_name_free` | generated names + `labs.jsonl` history → bool | FR-37 |
 | `runner_wrote` | changed state-worktree path, write journal → bool (`.factory/<p>`, `.factory/<p>.tmp`, `.factory/archive/<p minus suffix>/<time><suffix of p>` for a journaled `<p>`; and `.factory/archive/rejected/**`) | AD-5 |
 | `bind_caller` | peer pid chain, registered sessions → nearest session's `Caller`, the User, or none for an empty chain | AD-2 |
@@ -116,6 +119,7 @@ Implemented in `shared/files/repositories/`; wired by the process app (guide §1
 | `ConfigRepository` | `TomlConfigRepository` (`shared/config/`) | `load() -> Config`: reads every config file again; `CF604` empty required setting, `CF608` any other problem |
 | `WikiRepository` | `WikiFileRepository` | `page_names(folder) -> tuple[str, ...]`, `page_text(folder, name) -> str \| None` (None when the page is not there), `folders() -> tuple[str, ...]` (`wiki`, then every `labs/<lab-id>/wiki`, sorted), `replace_page(folder, page, text) -> str`, `append_line(folder, name, line)`, `write_file(path, text)`. A page is a name inside the folder; a refusal raises `CF101` |
 | `WikiLintDayRepository` | `JsonWikiLintDayRepository` (`registry/wiki-lint.json`) | `day() -> str \| None` (the local day the Wikis were last linted), `save(day)`. A file that does not parse answers None, so the next `loop` lints again |
+| `EpicRestartRepository` | `JsonEpicRestartRepository` (`registry/epic-restart.json`) | `read() -> tuple[EpicRestartAsk, ...]`, `save(asks)`. Runner only, never committed |
 
 ## API interfaces (`apis/`)
 

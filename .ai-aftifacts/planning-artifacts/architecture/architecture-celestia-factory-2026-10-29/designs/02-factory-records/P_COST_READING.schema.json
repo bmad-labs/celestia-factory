@@ -35,6 +35,16 @@
           "cost_usd": {
             "$ref": "../06-data-modeling/_common.schema.json#/$defs/usd",
             "description": "Cumulative session cost at this moment"
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Prompt-cache tokens written, when the status line reported them (AD-13)"
+          },
+          "recache_tokens_if_cold": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tokens a cold wake would re-read, when the status line reported them (AD-13)"
           }
         },
         "additionalProperties": false

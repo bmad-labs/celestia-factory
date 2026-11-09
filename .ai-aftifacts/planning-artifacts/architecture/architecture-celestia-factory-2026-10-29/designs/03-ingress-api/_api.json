@@ -2724,7 +2724,7 @@
       "review-lead"
     ],
     "requirements": "FR-9, FR-10, AD-21, D5",
-    "description": "Review Lead only: approve or send back one PR SHA, a Story PR or a `plan/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict.",
+    "description": "Review Lead only: approve or send back one PR SHA, a Story PR, a `plan/*` PR or a `retro/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict.",
     "input": {
       "type": "object",
       "properties": {
@@ -2734,7 +2734,7 @@
         },
         "story_id": {
           "$ref": "common:storyId",
-          "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` PR, which is keyed by `pr` and `sha`"
+          "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` or `retro/*` PR, which is keyed by `pr` and `sha`; a Story id with either head answers `CF101`"
         },
         "pr": {
           "$ref": "common:prNumber"

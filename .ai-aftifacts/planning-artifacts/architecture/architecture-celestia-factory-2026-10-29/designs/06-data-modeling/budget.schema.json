@@ -33,6 +33,24 @@
         "$ref": "_common.schema.json#/$defs/usd"
       }
     },
+    "history": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "format": "date"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "$ref": "_common.schema.json#/$defs/Role"
+        },
+        "additionalProperties": {
+          "$ref": "_common.schema.json#/$defs/usd"
+        }
+      },
+      "maxProperties": 31,
+      "description": "Each kept local day's spend per Role, today included; COST_HISTORY_DAYS days kept (AD-13)"
+    },
     "guard": {
       "enum": [
         "normal",

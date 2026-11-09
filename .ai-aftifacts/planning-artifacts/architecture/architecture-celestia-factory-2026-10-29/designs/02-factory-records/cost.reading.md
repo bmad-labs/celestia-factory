@@ -29,6 +29,8 @@
 |  | `session_id` | string (sessionId) | Yes | Claude Code session id |
 |  | `agent_id` | string (agentId) | Yes | Fixed Agent id (AD-2). Never a display name |
 |  | `cost_usd` | number (usd) | Yes | Cumulative session cost at this moment |
+|  | `cache_write_tokens` | integer | No | Prompt-cache tokens written, when the status line reported them (AD-13) |
+|  | `recache_tokens_if_cold` | integer | No | Tokens a cold wake would re-read, when the status line reported them (AD-13) |
 
 ## Errors
 

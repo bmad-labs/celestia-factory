@@ -11,6 +11,26 @@
     "architect": 0.8,
     "operations-director": 3.2
   },
+  "history": {
+    "2026-11-01": {
+      "dev": 21.2,
+      "validator": 6.4,
+      "review-lead": 15.1,
+      "delivery-manager": 3.1,
+      "po": 2.2,
+      "architect": 0.6,
+      "operations-director": 2.8
+    },
+    "2026-11-02": {
+      "dev": 9.1,
+      "validator": 4.2,
+      "review-lead": 7.7,
+      "delivery-manager": 3.9,
+      "po": 2.5,
+      "architect": 0.8,
+      "operations-director": 3.2
+    }
+  },
   "guard": "normal",
   "five_hour": {
     "used_pct": 37.5,

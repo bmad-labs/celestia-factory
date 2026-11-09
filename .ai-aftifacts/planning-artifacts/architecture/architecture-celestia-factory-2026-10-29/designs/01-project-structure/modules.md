@@ -57,7 +57,7 @@ Every Claude Code session's life: launch, resume, wake, stop, restart (AD-1, AD-
 
 | Item | Value |
 | --- | --- |
-| Controller | `SessionsController`: JSON-RPC `hook.session-start`, `agent.final-save`; timer `tick` |
+| Controller | `SessionsController`: JSON-RPC `hook.session-start`, `agent.final-save`; timers `tick`, `loop` (`sessions.epic-restart`) |
 | Writes | `session.started`, `session.ended`, `inbox.item` (runner notices); registry |
 
 ### Use cases
@@ -65,20 +65,21 @@ Every Claude Code session's life: launch, resume, wake, stop, restart (AD-1, AD-
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
 | `RegisterSessionStartUseCase` | `hook.session-start` | Binds the `claude` pid from the socket's process tree and checks the settings marker; saves the messaging socket path; on source `compact`, moves the session's compaction to the restore step (D23). A `clear` report rebinds its Agent's session id | `SessionStartPresenter` (`{decision: "allow"}`, or `CF207`), because a use case does not depend on another module's model (D18) |
-| `ConfirmFinalSaveUseCase` | `agent.final-save` (`celestia final-save`) | Marks the shutdown step done, so the stop goes on before its timeout | `NotifyResponse` |
+| `ConfirmFinalSaveUseCase` | `agent.final-save` (`celestia final-save`) | Marks the shutdown step done, so the stop goes on before its timeout; on an `epic-restart` step with no `handover.written` of scope `epic` since its notice (`epic_handover_written`), logs the missed Epic Handover Note and never refuses the save | `NotifyResponse` |
 | `RefreshSessionStatusUseCase` | timer `tick` | Reads `claude agents --json`; marks `waiting` sessions `blocked`; resumes a closed window (`window-closed`) or a crashed one (`crash`) | `TickResponse` |
 | `RecoverAfterSleepUseCase` | timer `tick`, on a sleep gap | Writes `runner.sleep`; checks each `claude` pid and status; resumes sessions that died or hang (AD-12) | `TickResponse` |
-| `RestartOnSignalUseCase` | timer `tick` | At a safe point, restarts a session past its compaction, RSS or age limit (`signal-restart`) | `TickResponse` |
+| `RestartOnSignalUseCase` | timer `tick` | At a safe point, restarts a session past its compaction, RSS or age limit (`signal-restart`); relaunches each ended step of a `restart` record, with no `--resume` when the step's `relaunch.fresh` is true (Epic restart) | `TickResponse` |
 | `CompactSessionUseCase` | timer `tick` | Active compaction (D23): when a session passes `active_compact_at`, or its idle limit with at least `active_compact_idle_min_tokens` tokens and new activity since its last compaction (D27), and is `idle`, rings the checkpoint doorbell; when the checkpoint record arrives and the session is idle again, sends `/compact <focus note>`; after the `SessionStart` report with source `compact` (also after an unplanned one), sends the restore message: read the checkpoint and the recent Diary, then continue; saves `quiet_baseline_cost_usd` when the session first goes idle after a restore (D27); writes the session's `meter/<session_id>.state.json` (`checkpoint_due`) for the hooks. If lost: the next tick sees the same trigger and the same step | `TickResponse` |
+| `EpicRestartUseCase` | `EpicRestartHandler`; timer `loop` (`sessions.epic-restart`, retries each pending ask) | FR-35, AD-1. Waits while the unit still runs a Story (`unit_still_running`), a Story is in `validating` or `reviewing` (`review_in_flight`), a Role is not idle, the plan does not read, or another stop owns `registry/stop.json`; a waiting ask is saved to `registry/epic-restart.json`. Else sends one `notice` per Role (Delivery Manager, Review Lead) keyed `runner:notice:epic-restart:<unit>:<last story>:<role>` (`epic_restart_key`), whose text names `celestia handover write --scope epic` before the final save; then writes one `restart`-mode record with a `NOTICE` step per Role, `end_reason: epic-restart` and `relaunch.fresh: true`. The tick's stop order ends each session (AD-1) and `RestartOnSignalUseCase` relaunches it. Drops the ask when every Role shows a landed restart (`epic_session_ended`); after 20 tries (`ATTEMPT_CAP`) opens the health problem `epic-restart:<unit>` and drops the ask. If lost: the `loop` entry retries the ask | — |
 
 ### Commands owned (handled here)
 
 | Command | Sent by | Handler pattern | Payload |
 | --- | --- | --- | --- |
 | `LaunchSessionCommand` | `control`, `delivery`, this module's restarts | Logic in handler: one launch function for start and resume — AD-17 flags, `factory-exec` lock, pre-trust, display name, `--strict-mcp-config` with no server; registers the `claude` pid for caller binding; writes `session.started` | `{agent_id, role, cwd, resume_session_id?, first_prompt}` |
-| `StopSessionCommand` | `control`, `delivery`, `EpicRestartHandler` | Logic in handler: `shutdown` notice → final save or 180 s → SIGTERM → SIGKILL after 10 s; writes `session.ended` | `{agent_id, end_reason}` |
-| `WakeAgentCommand` | `control`, `clocks`, `delivery`, `metering`, `observing`, `talk`, `help`, `story`, this module | Logic in handler: doorbell order inbox socket → file doorbell → gated `send-keys` → resume (AD-12). No live session: nothing to wake (dispatch starts Dev Agents) | `{agent_id, item?}` |
-| `EpicRestartCommand` | `delivery` (Retro PR merged) | Logic in handler: `StopSessionCommand` (`epic-restart`) then `LaunchSessionCommand` for the DM and the Review Lead; each new session reads its Handover Note first (FR-35) | `{work_unit}` |
+| `StopSessionCommand` | `control`, `delivery` | Logic in handler: `shutdown` notice → final save or 180 s → SIGTERM → SIGKILL after 10 s; writes `session.ended` | `{agent_id, end_reason}` |
+| `WakeAgentCommand` | `control`, `clocks`, `delivery`, `metering`, `observing`, `knowledge`, `talk`, `help`, `story`, this module | Logic in handler: doorbell order inbox socket → file doorbell → gated `send-keys` → resume (AD-12). No live session: nothing to wake (dispatch starts Dev Agents) | `{agent_id, item?}` |
+| `EpicRestartCommand` | `delivery` (Retro PR merged, also on a replay) | Delegates to `EpicRestartUseCase`; each new session reads its Handover Note first (FR-35) | `{work_unit}` |
 
 ## `clocks` — runner app
 
@@ -86,7 +87,7 @@ Every timer of the Factory (AD-12). Agents keep no timers.
 
 | Item | Value |
 | --- | --- |
-| Controller | `ClocksController`: timers `loop` (60 s), `tick` (inbox re-wake part), `daily` |
+| Controller | `ClocksController`: timers `loop` (60 s), `tick` (inbox re-wake part) |
 | Writes | `help.moved-up` (clock moves), `escalation.default-used`, `health.digest` |
 
 ### Use cases
@@ -97,14 +98,12 @@ Every timer of the Factory (AD-12). Agents keep no timers.
 | `ApplyEscalationDeadlinesUseCase` | timer `loop` | Uses the safe default of each Escalation past its deadline; after commit `WakeAgentCommand` to the opener. If lost: next loop | `ClockResponse` |
 | `RewakeInboxesUseCase` | timer `tick` | Sends `WakeAgentCommand` for each idle Agent with an unacked `inbox.item` older than one tick (D16) | `ClockResponse` |
 | `RunHealthDigestUseCase` | timer `loop`, every 15 min | Runs the digest script; writes `health.digest`; on a problem `WakeAgentCommand` to the DM (FR-27). The checks are `stuck-lab`, `stale-claim`, `dependency-changed`, `staging-failing`, `health-problem` and `stuck-review`: a Story in `reviewing` whose `review_cycle` is at the cap and whose run has not moved for `HEALTH_STALL_WINDOW`. If lost: the next digest | `ClockResponse` |
-| `StartDailyReviewUseCase` | timer `daily` | Sends `PublishWikiCommand`, then `WakeAgentCommand` with a `daily-review` item to the Operations Director (FR-23). If lost: the first loop of a day with no `daily-review` item runs it | `ClockResponse` |
 
 ### Commands sent (owned elsewhere)
 
 | Command | Owner | When |
 | --- | --- | --- |
-| `WakeAgentCommand` | `sessions` | clock moves, deadlines, digests, daily review |
-| `PublishWikiCommand` | `publishing` | daily review |
+| `WakeAgentCommand` | `sessions` | clock moves, deadlines, digests |
 
 ## `metering` — runner app, status line app
 
@@ -129,7 +128,7 @@ Cost and limits (AD-13).
 
 | Command | Sent by | Handler pattern | Payload |
 | --- | --- | --- | --- |
-| `RecordRunCostCommand` | `story`, `delivery` | Delegates to `RecordRunCostUseCase` | `{story_id, state}` |
+| `RecordRunCostCommand` | `story`, `delivery` | Delegates to `RecordRunCostUseCase`; the reading's request id is `runner:cost:<request_id>`, so a replay of the move writes no second reading | `{story_id, state, request_id}` |
 | `SummarizeStoryCostCommand` | `delivery` | Delegates to `SummarizeStoryCostUseCase` | `{story_id}` |
 
 ## `delivery` — runner app
@@ -139,7 +138,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | Item | Value |
 | --- | --- |
 | Controller | `DeliveryController`: JSON-RPC `agent.request`, `agent.board.status`, `hook.stop`; timer `loop` |
-| Writes | `run.build-result`, `run.state-changed` (`grading`, `merging`, `merged`), `grade.pr`, `grade.readiness`, `request.done`, `request.refused`, `lab.created`, `lab.destroyed`, `worktrees.json`; `done` commits, and the `approved_by` commit of a Plan PR |
+| Writes | `run.build-result`, `run.state-changed` (`grading`, `merging`, `merged`), `grade.pr`, `grade.readiness`, `request.done`, `request.refused`, `lab.created`, `lab.destroyed`, `inbox.item` (PO and DM notices: `main` moved, Blueprint drift, retrospective due), `worktrees.json`; `done` commits, and the `approved_by` commit of a Plan PR |
 
 ### Use cases
 
@@ -147,7 +146,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | --- | --- | --- | --- |
 | `ExecuteRequestUseCase` | `agent.request` (`celestia request <action>`), `agent.board.status` | DM only (`CF201`); writes `request.submitted`, answers `accepted`, then checks preconditions itself (AD-16) and runs the action below; writes `request.done` or `request.refused`; after commit `WakeAgentCommand` to the DM. If lost: `ReconcileRunsUseCase` replays `request.submitted` records with no outcome | `RequestOutcomeResponse` |
 | — `grade` | inside `ExecuteRequestUseCase` | PR Grade from results keyed by SHA (`pr_grade`, `risk_flags`); writes `grade.pr` and `grading` | |
-| — `merge` | inside `ExecuteRequestUseCase` | Gold, or Silver + Decision Record, at the graded SHA; `stale-base` check (`staging_move_harmless`); `done` commit (`done_diff_only`); `factory/graded`; squash merge; writes `merging`, `merged`; removes the Story worktree. After commit: no other command from this path — `cost.summary` belongs to Story 7.1, the readiness grade to the `delivery` loop (Story 5.9), the Wiki publish to Story 7.7 and the Epic restart to Story 6.3, and each Story sends its own. If lost: `ReconcileRunsUseCase` replays from the last record; outside-action keys find done work. A Plan PR takes AD-16's Plan branch: a Decision Record at the head SHA instead of a grade (`CF401`), `plan_pr_only` (`CF412`), one `approved_by` commit, no `done` commit. The board sync is not sent from this path: `publishing`'s loop timer runs it when the board is behind the last Plan merge, so board writes never hold the DM's answer | |
+| — `merge` | inside `ExecuteRequestUseCase` | Gold, or Silver + Decision Record, at the graded SHA; `stale-base` check (`staging_move_harmless`); `done` commit (`done_diff_only`); `factory/graded`; squash merge; writes `merging`, `merged`; removes the Story worktree. After commit: `RecordRunCostCommand` for `merging` and `merged`, `AnnounceRetroCommand` `{story_id, ending: merged}` (also on a replayed merge; its key writes nothing twice) and `SummarizeStoryCostCommand`; a refused send is logged and never fails the merge. The readiness grade belongs to the `delivery` loop (Story 5.9). If lost: `ReconcileRunsUseCase` replays from the last record; outside-action keys find done work. A Plan PR takes AD-16's Plan branch: a Decision Record at the head SHA instead of a grade (`CF401`), `plan_pr_only` (`CF412`), one `approved_by` commit, no `done` commit; after the merge it reads the Blueprint drift at the fetched `origin/staging` tip (`blueprint_drift`). A `retro/*` PR takes AD-23's Retro row: `retro_pr_only` (`CF412`), `staging_move_harmless` (`CF402`), the Review Lead's `approve` verdict at the head SHA, and no Decision Record, grade, `approved_by` commit or `done` commit; after the merge, and again on a replay of a merged PR, it sends `EpicRestartCommand` `{work_unit}` and `PublishWikiCommand` `{reason: retro}`, and a refusal of either is logged, never raised. The board sync is not sent from this path: `publishing`'s loop timer runs it when the board is behind the last Plan merge, so board writes never hold the DM's answer | |
 | — `sync-staging` | inside `ExecuteRequestUseCase` | Runs `SyncStagingCommand` | |
 | — `lab-create`, `lab-destroy` | inside `ExecuteRequestUseCase` | Checks `max_labs`, name reuse (`lab_name_free`), active or parked Stories; writes `lab.*`; launches or stops the App Validator | |
 | — `board-status` | inside `ExecuteRequestUseCase` | Writes one Story's status on the Progress Board (D15) | |
@@ -155,6 +154,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | `ReconcileRunsUseCase` | timer `loop` | Re-dispatches a `claimed` Story with no live Dev Agent session; replays `request.submitted` records with no outcome | `ReconcileResponse` |
 | `DispatchStoryUseCase` | `DispatchStoryHandler` | Creates or reuses the Story worktree, touches epic context, sends `LaunchSessionCommand` for `lab-<n>-dev` with a first prompt of two lines: `Load the factory-dev skill and follow its boot read order.` (`first_prompt`), then AD-6's dispatch line — the flow form on a first run, the story spec path on a later run | `DispatchPresenter` |
 | `GradeReadinessUseCase` | `GradeReadinessHandler`; the `delivery` `loop` entry `readiness` on the fetched `origin/staging` tip | Grades `staging` (`readiness_grade`) after the check runs and the staging Holdout results settle, or after `READINESS_SETTLE_WINDOW`; writes `grade.readiness`; on a settled drop `WakeAgentCommand` to the DM | `GradePresenter` |
+| `AnnounceRetroUseCase` | `AnnounceRetroHandler` | FR-31: when the Story is its unit's last (`last_story_of_unit`), writes one `notice` to `delivery-manager` keyed `runner:retro:<unit>:<story-id>:<ending>`, naming `bmad-retrospective <target>` and the previous unit's retrospective that `origin/staging` holds; after commit one `WakeAgentCommand`, only when the item is new. A plan that does not read writes nothing | — |
 
 ### Commands owned (handled here)
 
@@ -162,7 +162,8 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | --- | --- | --- | --- |
 | `DispatchStoryCommand` | `story` (a `claimed` move) | Delegates to `DispatchStoryUseCase` | `{story_id, lab_id}` |
 | `GradeReadinessCommand` | `control` at start, after `SyncStagingCommand`; this module's `loop` entry `readiness` after a merge | Delegates to `GradeReadinessUseCase`; the handler names the SHA it graded from the merge tree's `HEAD`, and the loop entry fetches `origin` and grades each merge whose record is absent | `{trigger, blueprint?, previous?, merge_pr?}` |
-| `SyncStagingCommand` | `control`, `observing`, this module | Logic in handler: merges `main` into `staging`; after a clean merge sends `WakeAgentCommand` with a `notice` item to `po`, whose `summary` names the old and the new `main` SHA; on `CF609` opens the health problem `sync:main-staging` with the conflicting paths, and the next clean sync removes it. It writes no `done` commit and builds no drift list: a merged Setup Story's status-only `done` commit belongs to the Story merge path (Epic 5), and the Blueprint drift list is Story 6.6's (`epics.md`) | `{}` |
+| `SyncStagingCommand` | `control`, `observing`, this module | Logic in handler: merges `main` into `staging`; after a clean merge sends `WakeAgentCommand` with a `notice` item to `po`, whose `summary` names the old and the new `main` SHA; on `CF609` opens the health problem `sync:main-staging` with the conflicting paths, and the next clean sync removes it. It writes no `done` commit: a merged Setup Story's status-only `done` commit belongs to the Story merge path (Epic 5). After a clean merge it also reads the plan and every referenced Blueprint section at the merged tree and runs `blueprint_drift` (Story 6.6): the health problem `blueprint:drift` lists each affected Story with its changed `<doc>#<anchor>` sections; a `done` Story gets one `notice` to the Delivery Manager keyed `runner:blueprint-drift:<story-id>:<digest>`, the content digest of its drifted sections; with drift, the PO `notice` also names the affected Stories and its id adds that digest; a failed read opens the health problem `blueprint:drift:unreadable` instead of claiming no drift | `{}` |
+| `AnnounceRetroCommand` | `delivery` (merge path), `story` (a `parked` move) | Delegates to `AnnounceRetroUseCase` | `{story_id, ending}` |
 
 ### Commands sent (owned elsewhere)
 
@@ -188,12 +189,13 @@ What the runner pushes on its own schedule.
 | `CommitStateUseCase` | timer `loop` | Checks each diff against the runner's own write journal and the class rules; moves refused changes to `archive/rejected/`; commits and pushes `factory/state` (AD-5) | `PublishResponse` |
 | `RenewAppTokenUseCase` | timer `token`, a `401` | Mints an installation token with the key from the keychain; writes `secrets/app-token` | `PublishResponse` |
 | `PrepareStateUseCase` | timer `loop`, before `CommitStateUseCase` (a no-op once `gate/state/` exists; the first loop runs one minute after start) | Clones the repo to `gate/` when absent; excludes `*.tmp`; prunes stale worktrees; checks out `factory/state` in `gate/state/` (local branch, else from `origin`, else a new parentless branch) | `PublishResponse` |
+| `PublishWikiUseCase` | timer `loop`, after `PrepareStateUseCase` | Sends `PublishWikiCommand` when `registry/wiki-publish.json` holds a pending publish, or when the `.factory/wiki/` digest (`wiki_digest`) differs from the last published one; an unchanged Wiki writes nothing. It runs before `knowledge.daily-review` on the same loop (AD-4) | `PublishResponse` |
 
 ### Commands owned (handled here)
 
 | Command | Sent by | Handler pattern | Payload |
 | --- | --- | --- | --- |
-| `PublishWikiCommand` | `clocks`, `delivery` | Logic in handler: when `.factory/wiki/` changed since the last publish, Wiki publish PR on `wiki/<date>`, path check (`wiki_publish_only`), `factory/graded`, squash merge (D17). If lost: the next sender; key `wiki:<date>:<sha>` finds an open PR | `{reason}` |
+| `PublishWikiCommand` | `publishing` (timer `loop`), `delivery` (a Retro PR merged) | Logic in handler: when `.factory/wiki/` changed since the last publish, Wiki publish PR on `wiki/<date>`, path check (`wiki_publish_only`), `factory/graded`, squash merge (D17). If lost: the next sender; key `wiki:<date>:<sha>` finds an open PR | `{reason}` |
 | `SyncBoardCommand` | `publishing` (timer `loop`) | Logic in handler: only when `board.json` is absent or its `synced_at` is older than the last `request.done` of a `merge` (a board that is behind, which is how a failed sync retries); reads `factory-plan.yaml`, `epics.md`, `SPEC.md`, `stories.yaml`; one issue per Story (label `factory:story`), one board item, and the project fields `Epic` (text, `<unit id> · <unit title>`) and `Order` (number, the Story's 1-based index in `factory-plan.yaml`); takes the field id from `field-list` and creates the field when the board has none, then caches both ids in `board.json`; writes board text and structure, never status (AD-11) | `{}` |
 
 ## `observing` — runner app
@@ -234,7 +236,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | Item | Value |
 | --- | --- |
 | Controller | `KnowledgeController`: JSON-RPC `agent.wiki.propose`, `agent.wiki.write`, `agent.wiki.decline`; timer `loop` |
-| Writes | `wiki.proposed`, `wiki.proposal-closed`; `inbox.item` (lint notices); Wiki pages and `log.md` (Curator, Librarian); `registry/wiki-lint.json` (the lint day) |
+| Writes | `wiki.proposed`, `wiki.proposal-closed`; `inbox.item` (lint notices, the `daily-review` item); Wiki pages and `log.md` (Curator, Librarian); `registry/wiki-lint.json` (the lint day) |
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
@@ -242,6 +244,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | `WriteWikiPageUseCase` | `agent.wiki.write` | Factory Wiki: Librarian only; a Lab Wiki: that Lab's Agents and the DM (`CF201` otherwise): replaces a page, keeps the old one in `archive/`, appends to `log.md`, closes each named proposal as `merged` with its page (`CF101` when it is unknown or closed already) | `RecordWrittenResponse` |
 | `DeclineWikiProposalUseCase` | `agent.wiki.decline` | Librarian only: writes one `wiki.proposal-closed` with `result: declined` and the reason, keyed `<agent>:wiki-close:<proposal id>`; `CF101` when the proposal is unknown or closed already | `RecordWrittenResponse` |
 | `LintWikisUseCase` | timer `loop` | Once a local day: lints the Factory Wiki and every Lab Wiki — `index.md` missing, extra or duplicate entries, a relative `.md` link with no page, two pages with the same first H1 case-folded; one `notice` per finding to the Operations Director for the Factory Wiki and to the Delivery Manager for a Lab Wiki, at most 10 per wiki per run; then records the day | `WikiLintPresenter` |
+| `AnnounceDailyReviewUseCase` | timer `loop` (`knowledge.daily-review`) | FR-23: once a local day, appends one `inbox.item` `item: daily-review` to the Operations Director keyed `runner:daily-review:<local day>`, `ref` the Factory Wiki folder, its summary naming `reports/<day>.md`; after commit one `WakeAgentCommand`. If lost: the next loop finds no item for the day and writes it | — |
 
 ## `talk` — runner app
 
@@ -282,7 +285,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
-| `SetRunStateUseCase` | `agent.run.set` | `Run.move` checks the move and the writer; `claimed` also runs `can_claim`; `reviewing` also needs CI green and the App Validator passed at that SHA (`CF304`, read through `GitHubApi`); after commit `RecordRunCostCommand`, and on `claimed` `DispatchStoryCommand`. If lost: `ReconcileRunsUseCase` (delivery) | `RecordWrittenResponse` |
+| `SetRunStateUseCase` | `agent.run.set` | `Run.move` checks the move and the writer; `claimed` also runs `can_claim`, with the pending asks of `registry/epic-restart.json` (a file that does not read refuses `CF413` `epic-restart`); `reviewing` also needs CI green and the App Validator passed at that SHA (`CF304`, read through `GitHubApi`); after commit `RecordRunCostCommand`, on `claimed` `DispatchStoryCommand`, and on `parked` `AnnounceRetroCommand` `{story_id, ending: parked}` (a `FactoryError` or `OSError` from that send is logged and does not fail the park). If lost: `ReconcileRunsUseCase` (delivery) | `RecordWrittenResponse` |
 | `RecordHoldoutResultUseCase` | `agent.holdout.result` | App Validator only; `{scenario_id, sha, result}` | `RecordWrittenResponse` |
 | `SubmitVerdictUseCase` | `agent.review.verdict` | Review Lead only; refuses before CI and validation passed (`CF304`); posts one GitHub review with one inline comment per finding (a finding with no line, or a review GitHub refused with `HTTP 422`, becomes a PR comment), then writes the verdict file (D5) and one `inbox.item` of `item: verdict` to the DM whose `ref` is the verdict file. If lost: retry; the key finds the review | `VerdictResponse` |
 | `ListWorktreesUseCase` | `agent.worktree.list` | Reads `worktrees.json` | `WorktreeListPresenter` |
@@ -293,6 +296,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | --- | --- | --- |
 | `DispatchStoryCommand` | `delivery` | a `claimed` move |
 | `RecordRunCostCommand` | `metering` | every run-state move |
+| `AnnounceRetroCommand` | `delivery` | a `parked` move |
 | `WakeAgentCommand` | `sessions` | a move that hands work to another Agent (also sent by `talk` and `help` for new inbox items) |
 
 ## `github_writes` — runner app

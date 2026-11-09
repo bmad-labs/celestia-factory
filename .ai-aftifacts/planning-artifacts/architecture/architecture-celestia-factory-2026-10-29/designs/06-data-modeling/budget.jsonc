@@ -1,15 +1,21 @@
 // .factory/budget.json — one file, today. Spend and limits (AD-13, NFR-3).
 // Writer: runner, every meter pass (tick), and only when a value changes: `updated_at` is not a freshness stamp.
-// `archive/budget/` keeps one version per change. Readers: claim check (can_claim), status, daily review.
+// `archive/budget/` keeps one version per change. Readers: claim check (can_claim), status, daily review, merge (cost.summary overhead).
 {
   "day": "2026-11-02",                              // local date; resets at local midnight
   "budget_usd": 80,                                 // factory.toml budget_usd_per_day, copied at day start
   "spent_usd": 31.4,                                // sum of meter readings today, list-price USD
   "by_role": { "dev": 9.1, "validator": 4.2, "review-lead": 7.7, "delivery-manager": 3.9, "po": 2.5, "architect": 0.8, "operations-director": 3.2 },
+  "history": {                                      // one entry per local day, 31 kept, today included: the day's spend per Role
+    "2026-11-01": { "dev": 21.2, "validator": 6.4, "review-lead": 15.1, "delivery-manager": 3.1, "po": 2.2, "architect": 0.6, "operations-director": 2.8 },
+    "2026-11-02": { "dev": 9.1, "validator": 4.2, "review-lead": 7.7, "delivery-manager": 3.9, "po": 2.5, "architect": 0.8, "operations-director": 3.2 }
+  },
   "guard": "normal",                                // normal | claims-stopped (90 %) | steps-stopped (100 %) | rate-limited
   "five_hour": { "used_pct": 37.5, "resets_at": "2026-11-02T14:00:00Z" },   // plan limit from the status line, when present
   "seven_day": { "used_pct": 41.2, "resets_at": "2026-11-06T00:00:00Z" },
   // "rate_limited_until": "2026-11-02T14:00:00Z",  // present while guard = rate-limited
   "updated_at": "2026-11-02T09:12:35Z"
   // Not stored: per-Story cost. It lives in runs/<story-id>/cost.jsonl (cost.reading, cost.summary).
+  // history is the only copy of a past day's totals: a Story that merges a day later splits the shared
+  // Roles' cost of each day it was active from here. Each meter pass that changes a value replaces today's entry.
 }

@@ -1,6 +1,7 @@
 ---
 title: 'Design correction: the daily review trigger after Story 7.3'
-status: proposed
+status: superseded
+superseded_by: sprint-change-proposal-2026-11-09-epics-6-7-design-batch.md
 created: '2026-11-07'
 tier: detail
 owner_story: '7.3'

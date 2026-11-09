@@ -144,13 +144,13 @@ name `knowledge.daily-review` in the runner's loop list; the loop-firing test
 `test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_when_loop_runs` now reads the
 day's `inbox.jsonl` in the journal, which is the entry writing on a real tick.
 
-**UAT**, cases `TC-7.3-01` and `TC-7.3-02`, indexed in `tests/uat/test-plan.md`. Neither has run: no VM
-run was made for this Story. Both carry the harness gate line, so both are runnable.
+**UAT**, cases `TC-7.3-01` and `TC-7.3-02`, indexed in `tests/uat/test-plan.md`. Both ran on the VM in
+`tests/uat/run/2026-11-07-13/`. Both carry the harness gate line, so both are runnable.
 
 | Case | Proves | Status |
 | --- | --- | --- |
-| `TC-7.3-01` | AC 1 through the real runner and its real `loop`: one `daily-review` item keyed `runner:daily-review:<day>` with `ref: wiki` and the page in its summary, one bell ring, and two later loops of the same day that add no item and ring no second bell | NOT RUN |
-| `TC-7.3-02` | AC 2-4 through the real `celestia wiki write`: the page `reports/<date>.md` lands, `index.md` and `log.md` take it, a Lesson without evidence is refused `CF101` before any write, and the write adds no Escalation, no `message` item, no Channel post and no GitHub write | NOT RUN; the analysis prose is BLOCKED (no harness runs a live Operations Director turn) |
+| `TC-7.3-01` | AC 1 through the real runner and its real `loop`: one `daily-review` item keyed `runner:daily-review:<day>` with `ref: wiki` and the page in its summary, one bell ring, and two later loops of the same day that add no item and ring no second bell | PASS 2026-11-07 (run 2026-11-07-13), 15/15 |
+| `TC-7.3-02` | AC 2-4 through the real `celestia wiki write`: the page `reports/<date>.md` lands, `index.md` and `log.md` take it, a Lesson without evidence is refused `CF101` before any write, and the write adds no Escalation, no `message` item, no Channel post and no GitHub write | PASS 2026-11-07 (run 2026-11-07-13), 17/17 mechanical; the analysis prose is BLOCKED (no harness runs a live Operations Director turn) |
 
 **Case machinery, proven on a fixture.** The two new checks were run against a scratch home on the host,
 not the VM, so what is proven is the counting code, not the product:

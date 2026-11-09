@@ -70,7 +70,7 @@ celestia-factory/
 │   │   │   │   └── impl/                # API implementations: github_http, git_cli, claude_cli, tmux_cli, …
 │   │   │   ├── transports/              # drivers that route into module controllers   NEW
 │   │   │   │   ├── rpc/                 # Unix-socket JSON-RPC 2.0 server; resolves the caller by peer process tree
-│   │   │   │   ├── timers/              # tick 5 s, loop 60 s, daily, token 55 min
+│   │   │   │   ├── timers/              # tick 5 s, loop 60 s, token 55 min
 │   │   │   │   ├── hooks/               # hook stdin JSON → controller → stdout JSON / exit code
 │   │   │   │   └── cli/                 # celestia CLI: User commands and Agent commands → one JSON-RPC call each
 │   │   │   └── logger/
@@ -121,7 +121,7 @@ The runner owns every path below; the canon's Endpoints table names the ones oth
 ~/.celestia/<repo>/
 ├── runtime/<sha>/                  # locked deploy of .factory-runtime/ at a main SHA
 ├── bin/                            # shims on Agents' PATH: celestia, celestia-hook, celestia-statusline, gh read wrapper
-├── registry/                       # runner only: sessions.json, locks/, env/, doorbell/, runner.sock, runner.lock, write-journal.txt, app-identity.json, health.json, stop.json, meter.json, runtime.json
+├── registry/                       # runner only: sessions.json, locks/, env/, doorbell/, runner.sock, runner.lock, write-journal.txt, app-identity.json, health.json, stop.json, meter.json, runtime.json, epic-restart.json, wiki-lint.json, wiki-publish.json
 ├── secrets/                        # app-token (renewed every 55 min), app env for the app under test
 ├── spool/hooks.jsonl               # hook reports while the runner is down (D13)
 ├── meter/<session_id>.json         # status-line readings
@@ -145,14 +145,14 @@ The runner owns every path below; the canon's Endpoints table names the ones oth
 | Module | Kind | App | Controller entries | Talks to |
 | --- | --- | --- | --- | --- |
 | `control` | business | runner | JSON-RPC `control.*` | `sessions` by command |
-| `sessions` | business | runner | JSON-RPC `hook.session-start`, `agent.final-save`; timer `tick` | APIs `ClaudeCliApi`, `TmuxApi`, `MessagingApi`, `DoorbellApi` |
-| `clocks` | business | runner | timers `loop`, `daily` | `sessions`, `publishing` by command |
+| `sessions` | business | runner | JSON-RPC `hook.session-start`, `agent.final-save`; timers `tick`, `loop` | APIs `ClaudeCliApi`, `TmuxApi`, `MessagingApi`, `DoorbellApi` |
+| `clocks` | business | runner | timers `loop`, `tick` | `sessions` by command |
 | `metering` | business | runner, status line | timer `tick`; JSON-RPC `hook.stop-failure`; status line | `sessions` by command |
 | `delivery` | business | runner | JSON-RPC `agent.request`, `agent.board.status`, `hook.stop`; timer `loop` | `sessions`, `metering`, `publishing` by command; APIs `GitHubApi`, `GitApi` |
 | `publishing` | business | runner | timers `loop`, `token` | APIs `GitApi`, `GitHubApi`, `KeychainApi` |
 | `observing` | business | runner | JSON-RPC `hook.message-sent`, `hook.alert`, `hook.pre-compact`; timer `loop` | `sessions` by command; API `GitHubApi` (watch) |
 | `memory` | business | runner | JSON-RPC `agent.diary.add`, `agent.memory.*`, `agent.handover.write` | repositories only |
-| `knowledge` | business | runner | JSON-RPC `agent.wiki.*` | repositories only |
+| `knowledge` | business | runner | JSON-RPC `agent.wiki.*`; timer `loop` | `sessions` by command |
 | `talk` | business | runner | JSON-RPC `agent.channel.*`, `agent.inbox`, `agent.contacts.set` | `sessions` by command |
 | `help` | business | runner | JSON-RPC `agent.help-request.*`, `agent.escalation.open`, `agent.decision.record` | `GitHubApi`; `sessions` by command |
 | `story` | business | runner | JSON-RPC `agent.run.set`, `agent.holdout.result`, `agent.review.verdict`, `agent.worktree.list` | `GitHubApi`; `delivery`, `metering`, `sessions` by command |
