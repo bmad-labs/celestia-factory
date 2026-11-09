@@ -107,6 +107,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | `celestia start` answer wait | 14 min 52 s (6 × git command timeout + login env + 6 × `claude agents` + 15 × tmux) | `control.start` runs at most six network git calls before it answers (gate clone, gate fetch, `staging` push, one fetch and push again after a rejected push, work fetch), each ended by the 120 s git timeout; local git commands take seconds. Then it launches the five shared Agents: the login env once (10 s), its own `claude agents` call, and per Agent one `claude agents` call (2 s) and at most three tmux calls (10 s each). Other commands keep the 30 s answer wait |
 | GitHub call timeout | 30 s | `04-egress-api/github.md`; `gh` commands and the token mint |
 | Transcript keep | 30 days (`cleanupPeriodDays`) | AD-1 |
+| Cost history keep | 31 days (`COST_HISTORY_DAYS`) | AD-13, FR-23: a Story that merges up to a month after its first move still splits each active day's shared-Agent cost |
 | Runner tick | 5 s | D16 `[ASSUMPTION]`: `claude agents --json` takes about 0.19 s (R28); 5 s keeps a wake under the 5-min help clock with room |
 | Runner loop | 60 s | D16 `[ASSUMPTION]`: clocks run in minutes; one `factory/state` commit and push per minute at most |
 | Final save timeout | 180 s | D16 `[ASSUMPTION]`: a diary, memory and Wiki Proposal save is a few tool calls |

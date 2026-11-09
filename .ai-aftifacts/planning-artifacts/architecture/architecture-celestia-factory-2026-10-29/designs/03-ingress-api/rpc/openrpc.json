@@ -1972,7 +1972,7 @@
     },
     {
       "name": "agent.review.verdict",
-      "summary": "Review Lead only: approve or send back one PR SHA, a Story PR or a `plan/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict.",
+      "summary": "Review Lead only: approve or send back one PR SHA, a Story PR, a `plan/*` PR or a `retro/*` PR. Posts one GitHub review, one inline comment per finding, and records the verdict.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -1988,7 +1988,7 @@
           "required": false,
           "schema": {
             "$ref": "#/components/schemas/storyId",
-            "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` PR, which is keyed by `pr` and `sha`"
+            "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` or `retro/*` PR, which is keyed by `pr` and `sha`; a Story id with either head answers `CF101`"
           }
         },
         {

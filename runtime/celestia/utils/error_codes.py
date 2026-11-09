@@ -134,12 +134,12 @@ class ErrorCode(Enum):
     PLAN_PATH_REFUSED = (
         "CF412",
         Status.REFUSED,
-        "A Plan PR changes a path that is not a Ticket Tree file; move that change to a Story PR",
+        "A Plan, Retro or Wiki publish PR changes a path its kind may not carry, and the message names it: a Plan PR carries Ticket Tree files only, a Retro PR only retrospective outputs with one retrospective document and `sprint-status.yaml` kept, a Wiki publish PR only `factory_wiki_path`; move that change to its own PR",
     )
     STORY_NOT_READY = (
         "CF413",
         Status.REFUSED,
-        "This Story is not ready to start; the message names the failed check: `approved_by`, a dependency that is not `done`, an overlapping `touches` list, another Lab that holds it, the Lab loop cap, the Review Cycle cap, or the Lab's parked-Story cap",
+        "This Story is not ready to start; the message names the failed check: `approved_by`, a dependency that is not `done`, an overlapping `touches` list, another Lab that holds it, the Lab loop cap, the Review Cycle cap, the Lab's parked-Story cap, or a pending Epic restart of another work unit (`epic-restart`)",
     )
     VERDICT_SHA_NOT_HEAD = (
         "CF414",

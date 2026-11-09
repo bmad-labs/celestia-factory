@@ -37,7 +37,7 @@
           },
           "story_id": {
             "$ref": "../../06-data-modeling/_common.schema.json#/$defs/storyId",
-            "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` PR, which is keyed by `pr` and `sha`"
+            "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6). Absent for a `plan/*` or `retro/*` PR, which is keyed by `pr` and `sha`; a Story id with either head answers `CF101`"
           },
           "pr": {
             "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
