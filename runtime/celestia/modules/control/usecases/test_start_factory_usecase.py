@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import shutil
 import stat
 from datetime import UTC, datetime
 from pathlib import Path
@@ -49,6 +50,7 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import (
@@ -77,8 +79,19 @@ ROLES = ["po", "architect", "delivery-manager", "review-lead", "operations-direc
 
 
 class FakeHealth:
+    """The open problems by key, as `registry/health.json` holds them."""
+
+    def __init__(self, problems=()):
+        self.open = {problem.key: problem for problem in problems}
+
     def problems(self):
-        return []
+        return list(self.open.values())
+
+    def add(self, key, message, now):
+        self.open[key] = HealthProblem(key, message, now)
+
+    def remove(self, key):
+        self.open.pop(key, None)
 
 
 def _request(blueprint=BLUEPRINT, relative=RELATIVE) -> StartFactoryRequest:
@@ -274,7 +287,10 @@ def test_should_start_anyway_when_caffeinate_cannot_run(config):
 
 def test_should_move_staging_and_add_only_missing_role_worktrees_when_the_work_clone_exists(config):
     # Arrange
-    mock_git = FakeGit(repositories={WORK, WORK / "staging", WORK / "po", WORK / "architect"})
+    mock_git = FakeGit(
+        repositories={WORK, WORK / "staging", WORK / "po", WORK / "architect"},
+        refs={"HEAD": "sha1", "origin/staging": "sha1"},
+    )
     mock_permissions = FakePermissions()
     target = _target(config, git=mock_git, permissions=mock_permissions)
 
@@ -409,7 +425,7 @@ def _push_blueprint(origin: Path, scratch: Path) -> str:
     return run_git("rev-parse", "HEAD", cwd=scratch).strip()
 
 
-def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
+def _real_target(config, home: Path, origin: Path, health=None) -> StartFactoryUseCase:
     git = GitCliApi()
     app_token = FakeAppToken()
     bus = CommandBus()
@@ -454,7 +470,7 @@ def _real_target(config, home: Path, origin: Path) -> StartFactoryUseCase:
         FakeGitHub(),
         str(origin),
         FactoryHome(home),
-        FakeHealth(),
+        health or FakeHealth(),
         FakeRegistry(),
         FakeLocks(),
         FakeClaudeConfig(),
@@ -768,3 +784,103 @@ def test_should_clear_a_finished_stop_when_the_start_runs(config):
 
     # Assert
     assert (stops.cleared, stops.shutdown) == (1, None)
+
+
+def _started_home(tmp_path, config):
+    """A real start on `origin`, its checkout and its Factory home, for the Role worktree cases."""
+    origin = make_origin(tmp_path)
+    _push_blueprint(origin, tmp_path / "blueprint-seed")
+    checkout = tmp_path / "checkout"
+    run_git("clone", "--quiet", str(origin), str(checkout))
+    home = tmp_path / "home"
+    health = FakeHealth()
+    target = _real_target(config, home, origin, health)
+    target.execute(_request(checkout / RELATIVE))
+    return origin, checkout, home, health, target
+
+
+def test_should_reset_a_clean_role_worktree_to_staging_when_the_start_runs(tmp_path, config):
+    # Arrange
+    origin, checkout, home, health, target = _started_home(tmp_path, config)
+    first = run_git("rev-parse", "HEAD", cwd=home / "work/po")
+    push_change(origin, "main", "intent.md", "intent\n", tmp_path / "m")
+
+    # Act
+    target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    staging = run_git("rev-parse", "staging", cwd=origin)
+    assert staging != first
+    assert run_git("rev-parse", "HEAD", cwd=home / "work/po") == staging
+    assert health.problems() == []
+
+
+def test_should_leave_a_dirty_role_worktree_and_open_the_stale_problem_when_the_start_runs(tmp_path, config):
+    # Arrange
+    origin, checkout, home, health, target = _started_home(tmp_path, config)
+    (home / "work/po/plan.md").write_text("draft\n")
+    before = run_git("rev-parse", "HEAD", cwd=home / "work/po")
+    push_change(origin, "main", "intent.md", "intent\n", tmp_path / "m")
+
+    # Act
+    target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    assert run_git("rev-parse", "HEAD", cwd=home / "work/po") == before
+    assert (home / "work/po/plan.md").read_text() == "draft\n"
+    [problem] = health.problems()
+    assert problem.key == "worktree-stale:po"
+    assert str(home / "work/po") in problem.message
+    assert "uncommitted change" in problem.message
+
+
+def test_should_leave_a_worktree_with_an_unpushed_commit_when_the_start_runs(tmp_path, config):
+    # Arrange
+    origin, checkout, home, health, target = _started_home(tmp_path, config)
+    (home / "work/po/plan.md").write_text("draft\n")
+    run_git("add", "plan.md", cwd=home / "work/po")
+    run_git("commit", "--quiet", "-m", "the Agent's plan", cwd=home / "work/po")
+    committed = run_git("rev-parse", "HEAD", cwd=home / "work/po")
+    push_change(origin, "main", "intent.md", "intent\n", tmp_path / "m")
+
+    # Act
+    target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    assert run_git("rev-parse", "HEAD", cwd=home / "work/po") == committed
+    assert (home / "work/po/plan.md").read_text() == "draft\n"
+    [problem] = health.problems()
+    assert problem.key == "worktree-stale:po"
+    assert "commit" in problem.message
+    assert committed[:7] in problem.message
+
+
+def test_should_remove_the_stale_problem_when_a_later_start_resets_the_worktree(tmp_path, config):
+    # Arrange
+    origin, checkout, home, health, target = _started_home(tmp_path, config)
+    (home / "work/po/plan.md").write_text("draft\n")
+    push_change(origin, "main", "intent.md", "intent\n", tmp_path / "m")
+    target.execute(_request(checkout / RELATIVE))
+    assert [problem.key for problem in health.problems()] == ["worktree-stale:po"]
+    (home / "work/po/plan.md").unlink()
+
+    # Act
+    target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    assert health.problems() == []
+    assert run_git("rev-parse", "HEAD", cwd=home / "work/po") == run_git("rev-parse", "staging", cwd=origin)
+
+
+def test_should_create_a_missing_role_worktree_on_staging_when_the_start_runs(tmp_path, config):
+    # Arrange
+    origin, checkout, home, health, target = _started_home(tmp_path, config)
+    shutil.rmtree(home / "work/po")
+    push_change(origin, "main", "intent.md", "intent\n", tmp_path / "m")
+
+    # Act
+    target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    assert run_git("rev-parse", "HEAD", cwd=home / "work/po") == run_git("rev-parse", "staging", cwd=origin)
+    assert health.problems() == []

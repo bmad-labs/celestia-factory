@@ -1,5 +1,7 @@
 import logging
 import os
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.modules.control.models.presenters.factory_status_presenter import FactoryStatusPresenter
@@ -47,6 +49,10 @@ from celestia.utils.factory_error import FactoryError
 
 logger = logging.getLogger(__name__)
 
+# A Role worktree that keeps work of its own cannot follow `origin/staging`; `celestia status` counts it.
+STALE_WORKTREE_PROBLEM = "worktree-stale:{role}"
+HEAD = "HEAD"
+
 
 class StartFactoryUseCase:
     """`control.start`: refuse unless the Blueprint, the config and the Claude Code pin are ready (FR-1,
@@ -77,6 +83,7 @@ class StartFactoryUseCase:
         load_app_env: LoadAppEnvironmentUseCase,
         power: PowerApi,
         stop: StopRepository,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._blueprints = blueprints
         self._config = config
@@ -97,6 +104,7 @@ class StartFactoryUseCase:
         self._load_app_env = load_app_env
         self._power = power
         self._stop = stop
+        self._now = now
 
     def execute(self, request: StartFactoryRequest) -> FactoryStatusPresenter:
         # A stop or a restart owns the record and its sessions: the start waits before any side effect. A
@@ -206,7 +214,7 @@ class StartFactoryUseCase:
 
     def _prepare_work_clone(self) -> None:
         """`staging/` follows `origin/staging` with read-only files; a Role worktree is made once and then
-        left to its Agent.
+        follows `origin/staging` on every start unless its Agent left work there.
 
         The work clone is cloned from the gate clone, which the sync has just fetched, so only its fetch
         goes to GitHub. Every worktree is on a detached HEAD: an Agent commit then moves no shared branch,
@@ -229,6 +237,44 @@ class StartFactoryUseCase:
             worktree = work / role
             if not self._git.is_repository(worktree):
                 self._git.worktree_add_detached(work, worktree, REMOTE_STAGING_BRANCH)
+                continue
+            self._refresh_role_worktree(role, worktree)
+
+    def _refresh_role_worktree(self, role: Role, worktree: Path) -> None:
+        """Move a Role worktree to `origin/staging` when it holds nothing of its own (Story 1.20).
+
+        An uncommitted change or a commit `origin/staging` lacks is never dropped: the worktree stays as
+        it is, and the start opens health problem `worktree-stale:<role>` that names the path and the
+        blocker. The next start that finds the worktree clean and contained in `origin/staging` closes it.
+        """
+        problem = STALE_WORKTREE_PROBLEM.format(role=role)
+        changes = self._git.status(worktree)
+        if changes:
+            count = len(changes)
+            noun = "change" if count == 1 else "changes"
+            self._stale_worktree(problem, worktree, f"{count} uncommitted {noun}")
+            return
+        head = self._git.ref_sha(worktree, HEAD)
+        staging = self._git.ref_sha(worktree, REMOTE_STAGING_BRANCH)
+        if head is None or staging is None:
+            self._stale_worktree(problem, worktree, "a HEAD or origin/staging this start cannot read")
+            return
+        if head != staging:
+            # `HEAD` is contained in `origin/staging` only when it is the merge base of the two.
+            if self._git.merge_base(worktree, REMOTE_STAGING_BRANCH, HEAD) != head:
+                self._stale_worktree(problem, worktree, f"a commit that origin/staging lacks ({head[:7]})")
+                return
+            self._git.reset_hard(worktree, REMOTE_STAGING_BRANCH)
+        self._health.remove(problem)
+
+    def _stale_worktree(self, problem: str, worktree: Path, blocker: str) -> None:
+        """Keep the worktree and say why: an Agent's commit or dirty tree is never dropped."""
+        message = (
+            f"{worktree} was not reset to {REMOTE_STAGING_BRANCH}. It holds {blocker}. "
+            "The start left it alone. Push or discard its work, then start again."
+        )
+        logger.warning(message)
+        self._health.add(problem, message, self._now())
 
     def _launch_shared_agents(self, pin: str) -> list[str]:
         """Keep each shared Agent whose registered session is live, resume a registered one that is not,
