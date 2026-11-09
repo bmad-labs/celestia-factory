@@ -3,7 +3,7 @@
 ## 1. Overview
 
 User acceptance tests for Celestia Factory. Each case proves one user-visible behaviour of a Story
-(Epic 1: 1.1 to 1.18; Epic 2: 2.1 to 2.13; Epic 3: 3.2 onward) on a scratch Factory home, with real processes: the real `celestia`
+(Epic 1: 1.1 to 1.20; Epic 2: 2.1 to 2.13; Epic 3: 3.2 onward) on a scratch Factory home, with real processes: the real `celestia`
 CLI, the real `celestia-hook` script, the real runner socket, and the Factory's private tmux server
 `-L celestia`. Story 1.18's cases run a real Claude Code 2.1.308 session in a scratch home, at the User's
 provider's cost.
@@ -481,6 +481,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-7.6-02 | The installed Operations Director skill holds `## Proposals` with one small change, the `proposal/<slug>` branch and `main` base, the plain summary, `## Evidence`, `## Metric`, `## Past cases` and `## Cost`, the cost per finished Story and the four quality metrics, the Blueprint Change PR routing, the locked deploy, the next daily reports, the rollback and the no-merge rule; a live Proposal authored, merged, deployed and watched, with a rollback when a metric drops | Critical | NOT RUN (Part A) / BLOCKED (Part B: no harness runs a live Proposal, the User's merge or the next report) | `TC-7.6-02-the-proposal-rule-and-a-live-proposal.md` |
 | TC-7.7-01 | A changed `.factory/wiki/` is published once by the `publishing` `loop`: the digest lands in `registry/wiki-publish.json`, one `pr create` names `--head wiki/<date> --base staging` with `wiki: publish <date>` and the `<!-- factory-agent=runner; key=wiki:<date>:<sha> -->` marker, one `factory/graded` check carries that key as its `external_id` at the PR head, one squash merge names that head and sets `staging` on the local `origin`, `docs/wiki/testing/publish.md` is on `staging`, no `labs/` path is, and a second loop with no Wiki change opens no second PR | Critical | NOT RUN | `TC-7.7-01-a-changed-factory-wiki-is-published-to-staging.md` |
 | TC-7.7-02 | A second loop over an unchanged Factory Wiki changes no state and opens no PR; a Lab Agent's write of `labs/lab-1/wiki/testing/lab-note.md` lands on `factory/state` and changes no digest; and a publish commit carrying `src/stray.py` on `wiki/<date>` is refused by the runner with a message naming that path, with no `pr create` and no `docs/wiki/` path on the day branch | Critical | NOT RUN | `TC-7.7-02-unchanged-lab-and-out-of-prefix-publish-nothing.md` |
+| TC-1.20-01 | Part A: after one pushed `main` commit, a second `celestia start` moves the clean `work/po` to the current `origin/staging`, and no `worktree-stale` problem is open. Part B: with one uncommitted file in `work/po`, the same start keeps its `HEAD` and its file, `registry/health.json` holds `worktree-stale:po` naming the path, and the summary names it; removing the file and starting again closes the problem | Critical | PENDING | `TC-1.20-01-a-clean-worktree-follows-staging-and-a-dirty-one-stays.md` |
 
 ## 6. Test Data
 
@@ -927,3 +928,6 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
   `--head proposal/cheaper-review --base main`. TC-7.6-02 Part A reads the installed `.claude/skills/`
   copy; the live authoring, the User's merge, the locked deploy, the next report and the rollback are the
   legs no harness runs, so they stay BLOCKED and the skill test covers the text the model follows.
+- TC-1.20-01 needs the work clone an earlier start built, so it runs after a pass of TC-1.7-03 in the same
+  Factory home; it pushes its own two commits to `main` with the App token's clone and writes only its own
+  `work/po/uat-dirty.txt`. It has not run yet: no VM run was made for Story 1.20.

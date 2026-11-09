@@ -758,6 +758,26 @@ So that start fails with one clear step instead of a dead session, on my Mac or 
 **Given** any Factory record, log or `.factory/` file
 **Then** it holds no URL, code or token, and `registry/login.json` is denied to every session
 
+### Story 1.20: Shared Role worktrees follow the current staging
+
+As the User,
+I want each shared Agent's worktree to carry the current skills and project files at start,
+So that a skill or `CLAUDE.md` change reaches the PO, Architect, DM, Review Lead and Operations Director.
+
+**Acceptance Criteria:**
+
+**Given** a shared Role worktree with no uncommitted change and no commit that `origin/staging` lacks
+**Then** `celestia start` resets it to `origin/staging`, so its skills and project files match
+
+**Given** a shared Role worktree with an uncommitted change or a commit `origin/staging` lacks
+**Then** `celestia start` leaves it alone and opens the health problem `worktree-stale:<role>` naming the worktree
+
+**Given** a shared Role worktree that does not exist
+**Then** `celestia start` creates it on `origin/staging`, as today
+
+**Given** a later start after the Agent commits its work
+**Then** the worktree resets again and the health problem is removed
+
 ## Epic 2: Agents work as a team and ask the User only when needed
 
 Agents talk in Channels, keep Diaries and Memory, help each other up the help ladder, and save their state before every compaction and shutdown. When the team is stuck, the User gets one clear GitHub issue and answers it there or in an Agent's tab; that answer becomes a Decision Record. Every conversation is readable.
