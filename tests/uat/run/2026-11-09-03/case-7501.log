@@ -1,0 +1,105 @@
+===== block 1 (case line 55) =====
+created 1
+channel interviews
+owner operations-director
+visibility public
+members po,architect,delivery-manager,review-lead,operations-director
+writer runner
+--- verify case line 78: Then** the start answered with its success line
+  out: 1
+  rc: 0
+VERIFY 78 PASS expected=1
+--- verify case line 79: And** channels/interviews.jsonl holds one channel.created
+  out: 1
+  rc: 0
+VERIFY 79 PASS expected=1
+--- verify case line 80: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 80 PASS expected=1
+--- verify case line 80: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 80 PASS expected=1
+--- verify case line 80: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 80 PASS expected=1
+--- verify case line 80: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 80 PASS expected=1
+--- verify case line 81: And** the writer is the runner, not an Agent
+  out: 1
+  rc: 0
+VERIFY 81 PASS expected=1
+===== block 2 (case line 85) =====
+po-idle True
+[('po', 'idle'), ('architect', 'idle'), ('delivery-manager', 'idle'), ('review-lead', 'idle'), ('operations-director', 'idle')]
+--- verify case line 105: Then** the registry names the PO as idle
+  out: 1
+  rc: 0
+VERIFY 105 PASS expected=1
+===== block 3 (case line 109) =====
+od-ready True
+od-idle True
+od-turn-done True
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1bf2e-3ee7-7784-b643-ead957fd0ec0", "delivered_to": ["po"]}}
+delivered ['po']
+topic interview
+to po
+message-id True
+items 1
+item-kind message
+item-copies-no-text True
+item-acked 0
+wakes 3
+question-wake-id w-2,w-3
+question-wakes 2
+pause-wakes 0
+paused-wakes 0
+--- verify case line 308: Then** the Operations Director was idle with a finished turn
+  out: 1
+  rc: 0
+VERIFY 308 PASS expected=1
+--- verify case line 309: And** the post answered one receiver, the PO
+  out: 1
+  rc: 0
+VERIFY 309 PASS expected=1
+--- verify case line 310: And** the Channel holds one channel.message with topic 
+  out: 1
+  rc: 0
+VERIFY 310 PASS expected=1
+--- verify case line 310: And** the Channel holds one channel.message with topic 
+  out: 1
+  rc: 0
+VERIFY 310 PASS expected=1
+--- verify case line 310: And** the Channel holds one channel.message with topic 
+  out: 1
+  rc: 0
+VERIFY 310 PASS expected=1
+--- verify case line 311: And** the PO's inbox holds one message item for that messa
+  out: 1
+  rc: 0
+VERIFY 311 PASS expected=1
+--- verify case line 311: And** the PO's inbox holds one message item for that messa
+  out: 1
+  rc: 0
+VERIFY 311 PASS expected=1
+--- verify case line 311: And** the PO's inbox holds one message item for that messa
+  out: 1
+  rc: 0
+VERIFY 311 PASS expected=1
+--- verify case line 312: And** one wake reaches the PO between the item and its ack, 
+  out: 1
+  rc: 0
+VERIFY 312 PASS expected=1
+--- verify case line 312: And** one wake reaches the PO between the item and its ack, 
+  out: 0
+  rc: 1
+VERIFY 312 FAIL expected=1 observed=0 rc=1
+--- verify case line 313: And** the PO works and acks that item, so the live wake path
+  out: 0
+  rc: 1
+VERIFY 313 FAIL expected=1 observed=0 rc=1
+===== block 4 (case line 317) =====

@@ -1,0 +1,91 @@
+2026-11-09 07:20:36,067 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 1807b001-0028-4bba-8499-0a95ef7e6d8f: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:20:36,463 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 41bbd3d2-2f46-4a2a-a5e0-7a2ce7f58360: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:20:42,604 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 1807b001-0028-4bba-8499-0a95ef7e6d8f: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:20:43,292 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 41bbd3d2-2f46-4a2a-a5e0-7a2ce7f58360: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:20:47,601 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 1807b001-0028-4bba-8499-0a95ef7e6d8f: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:20:48,190 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 54bc2201-5f82-40a5-85ea-1d61b329441e: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:21:01,627 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 1807b001-0028-4bba-8499-0a95ef7e6d8f: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:21:05,266 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 stayed unproven after its last rung; the next tick starts again
+2026-11-09 07:21:11,148 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 stayed unproven after its last rung; the next tick starts again
+2026-11-09 07:21:12,664 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 41bbd3d2-2f46-4a2a-a5e0-7a2ce7f58360: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:21:22,654 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-09 07:21:23,273 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:21:23,584 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-2 stayed unproven after its last rung; the next tick starts again
+2026-11-09 07:21:24,375 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 54bc2201-5f82-40a5-85ea-1d61b329441e: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:21:29,176 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:21:30,338 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 1807b001-0028-4bba-8499-0a95ef7e6d8f: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:21:34,797 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:21:36,531 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 54bc2201-5f82-40a5-85ea-1d61b329441e: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:21:40,523 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:21:42,366 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 1807b001-0028-4bba-8499-0a95ef7e6d8f: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:21:46,245 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:21:46,394 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:21:52,160 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:21:52,304 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:21:52,435 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:21:58,045 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:21:58,341 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:21:58,612 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:04,324 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:04,468 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:04,601 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:09,986 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:10,116 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:10,244 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:15,811 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:15,947 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:16,075 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:21,572 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:21,708 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:21,849 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:27,936 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-09 07:22:28,279 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:28,416 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:28,560 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:34,010 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:34,184 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:34,325 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:39,731 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:39,868 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:39,995 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:45,576 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:45,795 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:45,998 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:51,542 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:51,722 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:51,947 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:22:57,426 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:22:57,558 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:22:57,703 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:23:03,751 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:23:04,092 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:23:04,372 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:23:09,860 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:23:10,028 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:23:10,174 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:23:15,691 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:23:15,818 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:23:15,960 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:23:21,634 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:23:21,817 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:23:22,021 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:23:27,591 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:23:27,718 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:23:27,859 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:23:32,549 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-11-09 07:23:33,429 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:23:33,576 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:23:33,770 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:23:39,508 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:23:39,694 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:23:39,954 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:23:46,319 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-3 reached no rung
+2026-11-09 07:23:46,515 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-2 reached no rung
+2026-11-09 07:23:46,945 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: wake w-3 reached no rung
+2026-11-09 07:23:51,260 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 9db7de1f-5af5-4917-b4f2-2f6e5e343b22: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:23:51,410 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 54bc2201-5f82-40a5-85ea-1d61b329441e: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:23:51,538 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: b6b70923-4609-4eef-ae97-0bc3e92eb7b0: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:23:51,579 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 41bbd3d2-2f46-4a2a-a5e0-7a2ce7f58360: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:23:52,672 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 1807b001-0028-4bba-8499-0a95ef7e6d8f: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses
+2026-11-09 07:24:05,174 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-4 reached no rung
+2026-11-09 07:24:06,899 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 9db7de1f-5af5-4917-b4f2-2f6e5e343b22: the turn failed with 'model_not_found'; not a plan limit, so nothing pauses

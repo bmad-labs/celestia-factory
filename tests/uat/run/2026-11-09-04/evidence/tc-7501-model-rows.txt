@@ -1,0 +1,3 @@
+== assistant model rows in the PO transcript (this run)
+assistant-model claude-opus-5-5 rows 57
+error-rows 0

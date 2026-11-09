@@ -1,0 +1,9 @@
+== sessions this run launched
+runtime_sha 8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14
+po transcript assistant rows by model:
+   claude-opus-5-5 57
+sessions.json after the case cleanup: { "sessions": [], "updated_at": "2026-11-09T07:54:43Z"}
+
+== the case log verify totals
+PASS 26
+VERIFY 407 FAIL expected=1 observed=0 rc=1
