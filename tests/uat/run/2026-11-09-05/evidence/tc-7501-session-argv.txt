@@ -1,0 +1,8 @@
+runtime-sha: 8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14
+po-transcript: /Users/admin/.celestia/bmad-labs-celestia-factory-test/claude/projects/-Users-admin--celestia-bmad-labs-celestia-factory-test-work-po/1844e06f-d5fc-4591-ab1a-ec1c69e4edb4.jsonl
+transcript-rows:      186
+model-rows:
+error-rows:
+0
+agents-running:
+no server running on /private/tmp/tmux-501/celestia

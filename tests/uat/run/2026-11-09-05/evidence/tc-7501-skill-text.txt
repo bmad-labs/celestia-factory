@@ -1,0 +1,21 @@
+po-worktree: 9446dbb4043ac59cb294591c3ab7d971bfd197e8
+product-main: 5f8b5841d8b048297febc5bfdaa59e2ea384254b
+product-origin-main: 5f8b5841d8b048297febc5bfdaa59e2ea384254b
+clone-main: 31b2d039de7901fef078a8beca3e97584d4ce012
+po-skill-interview-matches:
+0
+po-skill-sha:
+91af6921fad2a0fae2b97bf8eb890580a0c9ff67  /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po/.claude/skills/factory-po/SKILL.md
+product-skill-interview-matches:
+2
+product-skill-sha:
+e5e7e488a4da64a0744bd11c4ea4257a850702fc  /Users/admin/uat/celestia-factory-test/.claude/skills/factory-po/SKILL.md
+po-skill-steps:
+product-skill-step-6:
+26:6. Answer your interview questions: run `celestia records tail --record channel --channel interviews --n 50`
+27-   and read every question addressed to you that no reply names. Answer each question in the same Channel,
+28-   one reply per question, at your next session start or your next idle moment:
+29:   `celestia channel post --channel interviews --to '["operations-director"]' --topic interview --request-id <new id> --reply-to <message id> --text "<your answer>"`.
+30-
+31-Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at
+32-an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint` when the runner asks.
