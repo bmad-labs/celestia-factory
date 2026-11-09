@@ -1,0 +1,54 @@
+[
+  {
+    "request": {
+      "action": "start"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Sign in at the URL, then run: celestia login --code <code>",
+      "data": {
+        "state": "pending",
+        "url": "https://claude.com/cai/oauth/authorize?state=example"
+      }
+    }
+  },
+  {
+    "request": {
+      "action": "code",
+      "code": "example-code"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Claude Code is logged in.",
+      "data": {
+        "state": "verified"
+      }
+    }
+  },
+  {
+    "request": {
+      "action": "cancel"
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "The login was cancelled.",
+      "data": {
+        "state": "none"
+      }
+    }
+  },
+  {
+    "request": {
+      "action": "code",
+      "code": "example-code"
+    },
+    "response": {
+      "status": "refused",
+      "code": "CF612",
+      "message": "No login waits; run `celestia login` first"
+    }
+  }
+]

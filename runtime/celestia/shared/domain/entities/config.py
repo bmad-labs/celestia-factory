@@ -46,6 +46,8 @@ class FactorySettings:
     factory_wiki_path: str = "docs/wiki/"
     app_start_command: str | None = None
     app_env_keys: tuple[str, ...] = ()
+    login_timeout_min: int = 10
+    open_browser: bool = True
 
 
 @dataclass(frozen=True)

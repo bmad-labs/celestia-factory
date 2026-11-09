@@ -68,6 +68,13 @@
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
+    "login_timeout_min": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "open_browser": {
+      "type": "boolean"
+    },
     "factory_wiki_path": {
       "type": "string",
       "minLength": 1

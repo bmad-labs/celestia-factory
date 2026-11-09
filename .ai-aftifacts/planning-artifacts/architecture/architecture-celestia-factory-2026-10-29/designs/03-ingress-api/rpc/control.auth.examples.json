@@ -1,0 +1,27 @@
+[
+  {
+    "request": {},
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Claude Code is logged in.",
+      "data": {
+        "state": "verified",
+        "method": "oauth"
+      }
+    }
+  },
+  {
+    "request": {},
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Claude Code is not logged in. A login waits.",
+      "data": {
+        "state": "pending",
+        "url": "https://claude.com/cai/oauth/authorize?state=example",
+        "method": "none"
+      }
+    }
+  }
+]

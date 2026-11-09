@@ -121,7 +121,7 @@ The runner owns every path below; the canon's Endpoints table names the ones oth
 ~/.celestia/<repo>/
 ├── runtime/<sha>/                  # locked deploy of .factory-runtime/ at a main SHA
 ├── bin/                            # shims on Agents' PATH: celestia, celestia-hook, celestia-statusline, gh read wrapper
-├── registry/                       # runner only: sessions.json, locks/, env/, doorbell/, runner.sock, runner.lock, write-journal.txt, app-identity.json, health.json, stop.json, meter.json, runtime.json, epic-restart.json, wiki-lint.json, wiki-publish.json
+├── registry/                       # runner only: sessions.json, locks/, env/, doorbell/, runner.sock, runner.lock, write-journal.txt, app-identity.json, health.json, stop.json, meter.json, runtime.json, epic-restart.json, wiki-lint.json, wiki-publish.json, login.json
 ├── secrets/                        # app-token (renewed every 55 min), app env for the app under test
 ├── spool/hooks.jsonl               # hook reports while the runner is down (D13)
 ├── meter/<session_id>.json         # status-line readings
@@ -135,7 +135,7 @@ The runner owns every path below; the canon's Endpoints table names the ones oth
 
 | Process (container) | App | Started by | Registers modules |
 | --- | --- | --- | --- |
-| Runner | `apps/runner_app.py` | launchd `KeepAlive` | `control`, `sessions`, `clocks`, `metering`, `delivery`, `publishing`, `observing`, `memory`, `knowledge`, `talk`, `help`, `story`, `github_writes`, `reading` |
+| Runner | `apps/runner_app.py` | launchd `KeepAlive` | `auth`, `control`, `sessions`, `clocks`, `metering`, `delivery`, `publishing`, `observing`, `memory`, `knowledge`, `talk`, `help`, `story`, `github_writes`, `reading` |
 | Hook | `apps/hook_app.py <event>` | Claude Code, per hook event | `guarding` |
 | Status line | `apps/statusline_app.py` | Claude Code, every 30 s | `metering` (controller entry `statusline` and `WriteMeterReadingUseCase` only) |
 | CLI | `apps/cli_app.py` (`celestia`) | the User's `factory` skill; Agents in `Bash` (D20) | none: a thin client of the runner socket, one call per command; for the User it also opens the iTerm2 view (`start`, `open`, D26) |
@@ -144,7 +144,8 @@ The runner owns every path below; the canon's Endpoints table names the ones oth
 
 | Module | Kind | App | Controller entries | Talks to |
 | --- | --- | --- | --- | --- |
-| `control` | business | runner | JSON-RPC `control.*` | `sessions` by command |
+| `control` | business | runner | JSON-RPC `control.*` | `sessions`, `auth` by command |
+| `auth` | business | runner | JSON-RPC `control.auth`, `control.login`; command `RequireLoginCommand` | API `ClaudeAuthApi`; writes `registry/login.json` |
 | `sessions` | business | runner | JSON-RPC `hook.session-start`, `agent.final-save`; timers `tick`, `loop` | APIs `ClaudeCliApi`, `TmuxApi`, `MessagingApi`, `DoorbellApi` |
 | `clocks` | business | runner | timers `loop`, `tick` | `sessions` by command |
 | `metering` | business | runner, status line | timer `tick`; JSON-RPC `hook.stop-failure`; status line | `sessions` by command |

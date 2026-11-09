@@ -14,7 +14,8 @@
       "Glob"
     ],
     "deny": [
-      "Read(//Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2/.ai-aftifacts/planning-artifacts/holdouts/**)"
+      "Read(//Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2/.ai-aftifacts/planning-artifacts/holdouts/**)",
+      "Read(//Users/tannt/.celestia/tannt-shop/registry/login.json)"
     ]
   },
   "env": {

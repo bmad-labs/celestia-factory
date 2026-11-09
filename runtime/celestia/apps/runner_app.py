@@ -19,6 +19,11 @@ from pathlib import Path
 RUNTIME = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RUNTIME))
 
+from celestia.modules.auth import auth_module
+from celestia.modules.auth.auth_controller import AuthController
+from celestia.modules.auth.commands import COMMAND_HANDLERS as AUTH_COMMAND_HANDLERS
+from celestia.modules.auth.commands.handlers.require_login_handler import RequireLoginHandler
+from celestia.modules.auth.usecases.login_coordinator import LoginCoordinator
 from celestia.modules.clocks import clocks_module
 from celestia.modules.clocks.usecases.advance_help_clocks_usecase import AdvanceHelpClocksUseCase
 from celestia.modules.clocks.usecases.apply_escalation_deadlines_usecase import (
@@ -183,6 +188,7 @@ from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannel
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
 from celestia.modules.talk.usecases.set_contacts_usecase import SetContactsUseCase
 from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
+from celestia.shared.api.impl.claude_auth_api import ClaudeAuthProcessApi
 from celestia.shared.api.impl.claude_cli_process_api import ClaudeCliProcessApi
 from celestia.shared.api.impl.claude_smoke_process_api import ClaudeSmokeProcessApi
 from celestia.shared.api.impl.claude_smoke_test_api import ClaudeSmokeTestApi
@@ -207,6 +213,7 @@ from celestia.shared.api.impl.unix_socket_messaging_api import UnixSocketMessagi
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
+from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
 from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.claude_install_api import ClaudeInstallApi
 from celestia.shared.domain.apis.clock_api import ClockApi
@@ -297,6 +304,7 @@ class OutsideCalls:
     app_token: Callable[[Config], AppTokenApi]
     github: Callable[[AppTokenApi, Callable[[], None], Callable[[], str | None]], GitHubApi]
     claude: ClaudeCliApi
+    auth: ClaudeAuthApi
     tmux: TmuxApi
     login_env: LoginEnvApi
     power: PowerApi
@@ -358,6 +366,7 @@ def real_outside_calls(home: FactoryHome, repo: GitHubRepo, run: Run = subproces
             repo, home.gh_config, token, renew, run, board_token=board_token
         ),
         ClaudeCliProcessApi(home.claude_tools, home.claude_config, run),
+        ClaudeAuthProcessApi(home.claude_tools, home.claude_config, run),
         TmuxCliApi(lambda: login_env.environment().get("PATH", ""), run),
         login_env,
         MacosPowerApi(),
@@ -429,6 +438,8 @@ def build_runner(
         FileClaudeConfigRepository(home.claude_config, Path.home() / ".claude" / "skills"),
     )
     config_repository = TomlConfigRepository(config_directory, JsonschemaValidator())
+    # One pending Claude Code login for `control.login`, the start gate and every launch (FR-39, AD-25).
+    login = LoginCoordinator(config_repository, outside.auth, home.login_file)
     app_token = AppTokenOnFirstUse(config_repository, outside.app_token)
 
     def board_token() -> str | None:
@@ -544,6 +555,7 @@ def build_runner(
         epic_restart,
         meters,
         wiki_files,
+        login,
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -766,6 +778,8 @@ def build_runner(
         ReadSessionLogUseCase(records, ClaudeTranscriptRepository(home.claude_config), home),
     )
     _drain_spool(home, observing)
+    # `control.auth` and `control.login` share the one pending login of this runner (FR-39, AD-25).
+    auth = AuthController(login)
 
     def bind(peer_pid: int) -> Caller:
         return bind_caller(outside.process_tree.ancestors(peer_pid), registry.sessions())
@@ -774,6 +788,7 @@ def build_runner(
         socket,
         {
             **control_module.rpc_methods(control),
+            **auth_module.rpc_methods(auth),
             **observing_module.rpc_methods(observing),
             **reading_module.rpc_methods(reading),
             **memory_module.rpc_methods(memory),
@@ -831,6 +846,7 @@ def _command_handlers(
     epic_restart: EpicRestartUseCase,
     meters: FileMeterRepository,
     wiki: WikiRepository,
+    login: LoginCoordinator,
 ) -> list[
     SyncStagingHandler
     | DispatchStoryHandler
@@ -849,6 +865,7 @@ def _command_handlers(
     | OpenEscalationHandler
     | StopSessionHandler
     | EpicRestartHandler
+    | RequireLoginHandler
     | RecordRunCostHandler
     | SummarizeStoryCostHandler
 ]:
@@ -906,7 +923,9 @@ def _command_handlers(
             repo.url,
             home.gate,
         ),
-        LaunchSessionHandler: _launch_session_handler(home, outside, config, sessions, records, runtime),
+        LaunchSessionHandler: _launch_session_handler(
+            home, outside, config, sessions, records, runtime, login
+        ),
         WakeAgentHandler: WakeAgentHandler(
             config,
             outside.claude,
@@ -929,6 +948,7 @@ def _command_handlers(
         ),
         StopSessionHandler: StopSessionHandler(StopSessionUseCase(stop, sessions.registry, records, bus)),
         EpicRestartHandler: EpicRestartHandler(epic_restart),
+        RequireLoginHandler: RequireLoginHandler(login),
         RecordRunCostHandler: RecordRunCostHandler(RecordRunCostUseCase(meters, records, health)),
         SummarizeStoryCostHandler: SummarizeStoryCostHandler(
             SummarizeStoryCostUseCase(
@@ -944,6 +964,7 @@ def _command_handlers(
     return [
         built[handler]
         for handler in [
+            *AUTH_COMMAND_HANDLERS,
             *DELIVERY_COMMAND_HANDLERS,
             *PUBLISHING_COMMAND_HANDLERS,
             *TALK_COMMAND_HANDLERS,
@@ -962,6 +983,7 @@ def _launch_session_handler(
     sessions: _SessionStores,
     records: RecordRepository,
     runtime: FileRuntimeRepository,
+    login: LoginCoordinator,
 ) -> LaunchSessionHandler:
     def deploy() -> RuntimeDeploy:
         """The locked deploy of `main`; a launch without one is a runner that could not deploy."""
@@ -972,6 +994,7 @@ def _launch_session_handler(
 
     return LaunchSessionHandler(
         config,
+        login,
         outside.claude,
         outside.tmux,
         outside.login_env,
