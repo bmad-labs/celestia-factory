@@ -591,6 +591,19 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - **Deploy credentials.** With `deploy_mode = workflow`, `deploy_workflow` runs in the GitHub Environment `production`: deployment branch `main` only, environment secrets, admin bypass off. The gate dispatches it. The installer refuses `workflow` on a private repo without Pro or Team, where Environments are ignored. With `deploy_mode = local`, `deploy_command` runs on the Mac with credentials from the keychain, read only by the runner.
   - A failed deploy becomes an Escalation. The runner never retries a deploy without a new Decision Record.
 
+### AD-25 — Login is detected, relayed and verified by the runner [ADOPTED]
+
+- **Binds:** FR-1, FR-39, NFR-2, NFR-4
+- **Prevents:** a start that dies in a session; a browser that cannot be reached from a VM or container; a token in a Factory record; two logins at once; a login left running after the User gives up.
+- **Rule:**
+  - Detection: `claude auth status --json` in the Factory config folder, at `start` and before every launch. `loggedIn: false` refuses with `CF612` and names the URL when one exists.
+  - The runner starts `claude auth login` as a supervised child with that config folder and a PTY. It parses the first `https://claude.com/cai/oauth/authorize` line from the output, writes `registry/login.json` (`url`, `started_at`, `deadline`, `state: pending`) and answers the caller.
+  - The User's shell calls `control.auth` and `control.login` (`start`, `code`, `status`, `cancel`). Only the User's own process tree may call them: no Agent, no Role. The code is written to the child's stdin and never echoed.
+  - Verification: `claude auth status --json` again. On success the state clears and `start` continues; on failure the message names what the page said.
+  - Timeout `login_timeout_min` (default 10): the child is stopped and the state is cleared. `start` while a login is pending answers the same `CF612` with the pending URL and starts nothing.
+  - The credential stays Claude Code's: the Factory never reads or copies it.
+  - The flow crosses a VM or container boundary as text: the URL out, the code back. No port is forwarded.
+
 ## Consistency Conventions
 
 | Concern | Convention |

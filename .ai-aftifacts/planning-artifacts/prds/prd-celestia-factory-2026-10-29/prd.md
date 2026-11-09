@@ -82,6 +82,7 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **Librarian** — The owner of the Factory Wiki. Other Agents send it Wiki Proposals (files); only the Librarian adds them to the Factory Wiki. The Operations Director is the Librarian.
 - **Help Request** — An Agent's request for help inside the Factory: what is blocked, what it tried, where it looked, options, recommendation, status. It moves up the help ladder (FR-34).
 - **Escalation** — A structured question to the User: plain-words question, context, options, recommendation, default, deadline. The last step of the help ladder.
+- **Login Session** — One pending `claude auth login` run: its authorize URL, its start time and its deadline. The User alone completes it.
 - **Inbox** — The set of open Escalations and Release reports, delivered as GitHub issues assigned to the User.
 - **Decision Record** — A recorded answer from the User: the User's words (for example "yes"), where the User said them, and the Agent that recorded them. The only thing that counts as User approval (FR-18).
 - **Proposal** — An Operations Director PR that changes Factory rules, Agent Profiles or skills.
@@ -170,6 +171,14 @@ The User can pause, resume and ask for status in plain words.
 - Pause lets running Stories finish their current loop step; no new Story starts.
 - After a crash or restart, resume continues from the last recorded state with no Story lost or done twice.
 - The Factory keeps working after the User closes Claude Code, while the computer is on.
+
+#### FR-39: Claude Code login is a step of start
+The Factory can check whether Claude Code is logged in, and it can run the login itself.
+- `celestia start` checks `claude auth status` before it launches any session. When Claude Code is not logged in, it starts no session, answers `CF612`, and names the URL and the next command.
+- The runner runs `claude auth login` in the Factory config folder and keeps the process alive. It reads the authorize URL from the process output and answers it to the caller; it never copies the URL, the code or the token into a record, a log line or a file under `.factory/`.
+- The User opens the URL and signs in. The User pastes the code the page shows back through `celestia login --code <code>`; the runner writes it to the waiting process and checks `claude auth status` again. Only then does `start` continue.
+- The same flow serves one machine and a separate environment. On one machine the URL opens in the User's browser; on a VM or container the User opens it on the host and pastes the code through the wrapper that reaches the Factory. No port is forwarded.
+- A login that is not finished within the timeout is cancelled, its process is stopped and its state is cleared. A second `start` while a login is pending names the pending URL and changes nothing.
 
 #### FR-3: Per-Role Agent Profiles
 The User can set model, effort level and context compaction threshold per Role.
@@ -491,7 +500,7 @@ The PO Agent and Architect Agent can open a Blueprint Change PR when the Bluepri
 ## 8. Cross-Cutting Requirements
 
 - **NFR-1 Traceability:** Every decision can be traced from a Story to the Channel, PR or issue where it was made, and to the Blueprint section behind it.
-- **NFR-2 Safety:** No Agent writes to `main` or to secrets. When the User turns on FR-38, only the runner merges a Release to `main` or deploys, never an Agent. Protected Files (see §3) change only through a PR the User merges, such as a Proposal (FR-25) or a Blueprint Change PR (FR-26). Tool permissions, hooks, the OS sandbox and GitHub branch rules enforce this, not only instructions. `[POST-MVP]` In the v1 MVP only tool permissions and hooks enforce it; the OS sandbox and GitHub branch rules come after the MVP (User, 2026-10-30). In the v1 MVP, Agents run in the User's own Mac environment and can use every tool the User installed. Post-MVP, the whole Factory runs inside a VM or Linux container, which is the isolation boundary. Agents act on GitHub with their own bot identity, never with the User's account, so the User is notified and only the User's login can approve.
+- **NFR-2 Safety:** No Agent writes to `main` or to secrets. When the User turns on FR-38, only the runner merges a Release to `main` or deploys, never an Agent. Protected Files (see §3) change only through a PR the User merges, such as a Proposal (FR-25) or a Blueprint Change PR (FR-26). Tool permissions, hooks, the OS sandbox and GitHub branch rules enforce this, not only instructions. `[POST-MVP]` In the v1 MVP only tool permissions and hooks enforce it; the OS sandbox and GitHub branch rules come after the MVP (User, 2026-10-30). In the v1 MVP, Agents run in the User's own Mac environment and can use every tool the User installed. Post-MVP, the whole Factory runs inside a VM or Linux container, which is the isolation boundary. Agents act on GitHub with their own bot identity, never with the User's account, so the User is notified and only the User's login can approve. The login URL, the login code and every token are secrets: the Factory answers them to the User's own caller, writes them only to `registry/login.json`, and never logs them.
 - **NFR-3 Cost:** The User sets a daily money or token budget. The amount is a setting with no default; the Factory does not start until it is set. At 90 % of it, the Factory starts no new Story and tells the User. At 100 %, running Stories finish their current loop step and the Factory waits for the next day or the User.
 - **NFR-4 Recoverability:** All state lives in files and GitHub; any Agent session can restart and continue. All of `.factory/` is committed to git. Files that grow too big roll over into an archive; nothing in `.factory/` is ever deleted.
 - **NFR-5 Maintainability:** The Review Lead checks simplicity and maintainability, not only correctness, because agents are trained to pass tests, not to keep code healthy. Each product repo has a Quality Contract: deterministic checks (lint, types, coverage on changed lines, duplication, architecture rules) with thresholds. Grade scripts run it on every PR. Only the User can loosen a threshold.
