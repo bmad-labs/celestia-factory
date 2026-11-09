@@ -1,0 +1,83 @@
+run-dir:
+  writable
+roots:
+  exit 0
+status:
+The Factory runner is not running; run the command again in a minute
+launchctl:
+Bad request.
+Could not find service "dev.celestia.bmad-labs-celestia-factory-test.runner" in domain for user gui: 501
+socket:
+no-socket
+interviews:
+no-interviews
+sessions:
+{
+  "sessions": [],
+  "updated_at": "2026-11-09T07:31:01Z"
+}
+control:
+{
+  "paused": false,
+  "holds": [],
+  "updated_at": "2026-11-09T07:27:42Z"
+}
+po-inbox-lines:
+      67
+channels:
+dm-architect-delivery-manager.jsonl
+dm-architect-po.jsonl
+dm-delivery-manager-review-lead.jsonl
+general.jsonl
+git:
+5f8b584 config: use subscription model ids in Agent Profiles
+git-dirty:
+?? .github/
+?? _bmad/
+worktree-profiles:
+/Users/admin/uat/celestia-factory-test/.factory-runtime/config/profiles/architect.toml:model = "claude-opus-5-5"
+/Users/admin/uat/celestia-factory-test/.factory-runtime/config/profiles/delivery-manager.toml:model = "claude-sonnet-5-5"
+/Users/admin/uat/celestia-factory-test/.factory-runtime/config/profiles/dev.toml:model = "claude-sonnet-5-5"
+/Users/admin/uat/celestia-factory-test/.factory-runtime/config/profiles/operations-director.toml:model = "claude-opus-5-5"
+/Users/admin/uat/celestia-factory-test/.factory-runtime/config/profiles/po.toml:model = "claude-opus-5-5"
+/Users/admin/uat/celestia-factory-test/.factory-runtime/config/profiles/review-lead.toml:model = "claude-opus-5-5"
+/Users/admin/uat/celestia-factory-test/.factory-runtime/config/profiles/validator.toml:model = "claude-sonnet-5-5"
+deploy-record:
+{
+  "sha": "8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14",
+  "digest": "ddc276305b6e95d74f62112335a640cee042f2795fa79e18dba707bb3c5707a9",
+  "deployed_at": "2026-11-09T07:41:32Z"
+}
+deploy-profiles:
+  runtime/<sha> = 8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/architect.toml:model = "claude-opus-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/delivery-manager.toml:model = "claude-sonnet-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/dev.toml:model = "claude-sonnet-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/operations-director.toml:model = "claude-opus-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/po.toml:model = "claude-opus-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/review-lead.toml:model = "claude-opus-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/validator.toml:model = "claude-sonnet-5-5"
+gate-origin-main:
+5f8b5841d8b048297febc5bfdaa59e2ea384254b
+gate-tree-sha:
+8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14
+gate-profiles:
+model = "claude-opus-5-5"
+model = "claude-sonnet-5-5"
+guest-login:
+{
+  "loggedIn": true,
+  "authMethod": "claude.ai",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": false,
+  "projectsDirectory": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/claude/projects",
+  "configDirectory": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/claude",
+  "email": "tannt@example.com",
+  "orgId": "00000000-0000-0000-0000-000000000000",
+  "orgName": "Example Organization",
+  "subscriptionType": "team"
+}
+host-settings-env:
+{'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1'}
+tmux:
+error connecting to /private/tmp/tmux-501/celestia (No such file or directory)

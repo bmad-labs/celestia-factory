@@ -443,6 +443,9 @@ cd "$PRODUCT_ROOT"
 sleep 2
 "$FACTORY_HOME/bin/celestia" stop >/dev/null 2>&1 || true
 rm -f "$FACTORY_HOME/gate/state/.factory/channels/interviews.jsonl"
+# A deleted Channel leaves inbox items that point at its messages; the PO would read one and answer
+# a conversation that no longer exists. Prune them, keeping every live message and every notice.
+python3 "$HARNESS/prune-orphan-items.py" "$FACTORY_HOME/gate/state/.factory"
 ```
 
 ---

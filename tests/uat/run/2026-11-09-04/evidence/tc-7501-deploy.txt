@@ -1,0 +1,17 @@
+== deploy record
+{
+  "sha": "8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14",
+  "digest": "ddc276305b6e95d74f62112335a640cee042f2795fa79e18dba707bb3c5707a9",
+  "deployed_at": "2026-11-09T07:41:32Z"
+}
+== worktree HEAD
+5f8b584 config: use subscription model ids in Agent Profiles
+== deployed runtime profiles
+runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/architect.toml:model = "claude-opus-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/delivery-manager.toml:model = "claude-sonnet-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/dev.toml:model = "claude-sonnet-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/operations-director.toml:model = "claude-opus-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/po.toml:model = "claude-opus-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/review-lead.toml:model = "claude-opus-5-5"
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8e0dcd19c7b73eefa4a3e42c1fc66c5bc7134a14/config/profiles/validator.toml:model = "claude-sonnet-5-5"

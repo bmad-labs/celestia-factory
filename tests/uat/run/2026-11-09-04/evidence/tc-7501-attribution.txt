@@ -1,0 +1,8 @@
+transcript 54fca5ab-da3c-481d-bbdc-5d9ae66fdcd7.jsonl
+question 01a1bf48-aad1-77da-8a49-cd145c7f8dd9 2026-11-09T07:49:33.009Z item 01a1bf48-aad4-77c1-a977-4a7901c4eef9 acked 2026-11-09 07:49:35.112000+00:00 wakes ['w-1']
+question 01a1bf48-f36e-71a8-bb2c-b508ba8afc85 2026-11-09T07:49:51.598Z item 01a1bf48-f370-7509-a8fb-2b2bd7f3a145 acked 2026-11-09 07:50:08.848000+00:00 wakes ['w-2']
+question 01a1bf49-b7d8-7393-b6d5-479b19a4b201 2026-11-09T07:50:41.880Z item 01a1bf49-b7d9-76b4-b70a-4fd402c91510 acked 2026-11-09 07:51:19.557000+00:00 wakes ['w-4']
+pause-notice 2026-11-09T07:50:09.218Z wakes ['w-3']
+paused-item 2026-11-09T07:50:41.880Z acked-at 2026-11-09 07:51:19.557000+00:00 resume-notice 2026-11-09T07:51:17.173Z
+paused-wakes-before-resume []
+all-wakes [('2026-11-09T07:49:33.241000+00:00', 'w-1'), ('2026-11-09T07:50:01.563000+00:00', 'w-2'), ('2026-11-09T07:50:36.459000+00:00', 'w-3'), ('2026-11-09T07:51:17.770000+00:00', 'w-4')]

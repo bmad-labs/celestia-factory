@@ -1,0 +1,15 @@
+--- product worktree ---
+5f8b5841d8b048297febc5bfdaa59e2ea384254b
+## main...origin/main [ahead 1]
+?? .github/
+?? _bmad/
+--- gate clone origin/main ---
+ab0c81936d3f63ee021b71ae13abe353330a5695
+ab0c819 chore: install the Story 7.5 runtime and skills for the interviews UAT
+--- origin/main profile ---
+model = "copilot-opus-5.5"
+--- deployed profiles ---
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/93ba21128c8ebd9608a928cafc408c2dcdc588fa/config/profiles/po.toml:model = "copilot-opus-5.5"
+--- runtime dirs ---
+dr-xr-xr-x  6 admin  staff  192  2 Nov 07:11 /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/8eda3c9c8e02b400a87e7a0304b2f5942f682408
+dr-xr-xr-x  6 admin  staff  192  7 Nov 18:20 /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/93ba21128c8ebd9608a928cafc408c2dcdc588fa

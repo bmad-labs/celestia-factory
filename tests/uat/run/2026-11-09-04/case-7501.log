@@ -1,0 +1,150 @@
+===== block 1 (case line 55) =====
+created 1
+channel interviews
+owner operations-director
+visibility public
+members po,architect,delivery-manager,review-lead,operations-director
+writer runner
+--- verify case line 78: Then** the start answered with its success line
+  out: 1
+  rc: 0
+VERIFY 78 PASS expected=1
+--- verify case line 79: And** channels/interviews.jsonl holds one channel.created
+  out: 1
+  rc: 0
+VERIFY 79 PASS expected=1
+--- verify case line 80: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 80 PASS expected=1
+--- verify case line 80: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 80 PASS expected=1
+--- verify case line 80: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 80 PASS expected=1
+--- verify case line 80: And** the line names interviews, owner operations-directo
+  out: 1
+  rc: 0
+VERIFY 80 PASS expected=1
+--- verify case line 81: And** the writer is the runner, not an Agent
+  out: 1
+  rc: 0
+VERIFY 81 PASS expected=1
+===== block 2 (case line 85) =====
+po-idle True
+[('delivery-manager', 'idle'), ('architect', 'idle'), ('review-lead', 'idle'), ('operations-director', 'busy'), ('po', 'idle')]
+--- verify case line 105: Then** the registry names the PO as idle
+  out: 1
+  rc: 0
+VERIFY 105 PASS expected=1
+===== block 3 (case line 109) =====
+od-ready True
+od-idle True
+od-turn-done True
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1bf48-f36e-71a8-bb2c-b508ba8afc85", "delivered_to": ["po"]}}
+delivered ['po']
+topic interview
+to po
+message-id True
+items 1
+item-kind message
+item-copies-no-text True
+item-acked 1
+wakes 2
+question-wake-id w-1
+question-wakes 1
+pause-wakes 0
+paused-wakes 1
+--- verify case line 308: Then** the Operations Director was idle with a finished turn
+  out: 1
+  rc: 0
+VERIFY 308 PASS expected=1
+--- verify case line 309: And** the post answered one receiver, the PO
+  out: 1
+  rc: 0
+VERIFY 309 PASS expected=1
+--- verify case line 310: And** the Channel holds one channel.message with topic 
+  out: 1
+  rc: 0
+VERIFY 310 PASS expected=1
+--- verify case line 310: And** the Channel holds one channel.message with topic 
+  out: 1
+  rc: 0
+VERIFY 310 PASS expected=1
+--- verify case line 310: And** the Channel holds one channel.message with topic 
+  out: 1
+  rc: 0
+VERIFY 310 PASS expected=1
+--- verify case line 311: And** the PO's inbox holds one message item for that messa
+  out: 1
+  rc: 0
+VERIFY 311 PASS expected=1
+--- verify case line 311: And** the PO's inbox holds one message item for that messa
+  out: 1
+  rc: 0
+VERIFY 311 PASS expected=1
+--- verify case line 311: And** the PO's inbox holds one message item for that messa
+  out: 1
+  rc: 0
+VERIFY 311 PASS expected=1
+--- verify case line 312: And** one wake reaches the PO between the item and its ack, 
+  out: 1
+  rc: 0
+VERIFY 312 PASS expected=1
+--- verify case line 312: And** one wake reaches the PO between the item and its ack, 
+  out: 1
+  rc: 0
+VERIFY 312 PASS expected=1
+--- verify case line 313: And** the PO works and acks that item, so the live wake path
+  out: 1
+  rc: 0
+VERIFY 313 PASS expected=1
+===== block 4 (case line 317) =====
+settled True
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a1bf49-b7d8-7393-b6d5-479b19a4b201", "delivered_to": ["po"]}}
+second-items 1
+second-unacked True
+wakes 3
+question-wake-id w-1
+question-wakes 1
+pause-wakes 1
+paused-wakes 1
+--- verify case line 403: Then** the paused state is recorded
+  out: True
+  rc: 0
+VERIFY 403 PASS expected=True
+--- verify case line 404: And** the PO took the pause notice and settled before the se
+  out: 1
+  rc: 0
+VERIFY 404 PASS expected=1
+--- verify case line 405: And** the second question wrote its item
+  out: 1
+  rc: 0
+VERIFY 405 PASS expected=1
+--- verify case line 406: And** the item waits unacked while the Factory is paused
+  out: 1
+  rc: 0
+VERIFY 406 PASS expected=1
+--- verify case line 407: And** no wake reaches the PO after the second item
+  out: 0
+  rc: 1
+VERIFY 407 FAIL expected=1 observed=0 rc=1
+--- verify case line 408: And** the same transcript reader saw the pause notice's own 
+  out: 1
+  rc: 0
+VERIFY 408 PASS expected=1
+===== block 5 (case line 412) =====
+resumed True
+--- verify case line 435: Then** the resume answered running
+  out: 1
+  rc: 0
+VERIFY 435 PASS expected=1
+--- verify case line 436: And** the PO acks the waiting item on the next tick
+  out: 1
+  rc: 0
+VERIFY 436 PASS expected=1
+===== block 6 (case line 440) =====
+EXIT=0

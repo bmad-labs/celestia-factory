@@ -1,0 +1,18 @@
+== the Agents worktree clone
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/work                      9446dbb [main]
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/architect            9446dbb (detached HEAD)
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/delivery-manager     9446dbb (detached HEAD)
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/operations-director  9446dbb (detached HEAD)
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po                   9446dbb (detached HEAD)
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/review-lead          9446dbb (detached HEAD)
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/staging              5f8b584 (detached HEAD)
+
+== refs the clone holds
+9446dbb4043ac59cb294591c3ab7d971bfd197e8 commit	refs/heads/main
+5f8b5841d8b048297febc5bfdaa59e2ea384254b commit	refs/remotes/origin/HEAD
+4d5d5602a788d20c0196448a025348ca0f714849 commit	refs/remotes/origin/factory/state
+5f8b5841d8b048297febc5bfdaa59e2ea384254b commit	refs/remotes/origin/main
+5f8b5841d8b048297febc5bfdaa59e2ea384254b commit	refs/remotes/origin/staging
+
+== origin/main of the product repo
+5f8b5841d8b048297febc5bfdaa59e2ea384254b
