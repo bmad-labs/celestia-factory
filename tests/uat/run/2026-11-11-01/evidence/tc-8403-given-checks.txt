@@ -1,0 +1,18 @@
+=== preconditions ===
+precond-runner-app=0
+tc-8401-checks.txt
+tc-8401-exit.txt
+tc-8401-panes.txt
+tc-8401-runner-logs
+tc-8401-stop-out.txt
+tc-8401-stop-record-notice.json
+tc-8401-stop-record-saved.json
+tc-8401-stop.txt
+=== status ===
+Running. No Agent runs yet.
+Budget used today: 0 %. 1 health problem.
+No question for you.
+status-exit=0
+=== sessions ===
+[]
+notstop-exit=0

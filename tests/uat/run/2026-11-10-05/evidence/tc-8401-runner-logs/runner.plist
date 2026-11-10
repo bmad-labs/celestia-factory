@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>dev.celestia.cfuat-uat84.runner</string>
+  <key>ProgramArguments</key><array>
+    <string>/opt/homebrew/bin/uv</string><string>run</string><string>--no-project</string>
+    <string>/Users/admin/celestia-factory/runtime/celestia/apps/runner_app.py</string>
+    <string>--home</string><string>/Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/home</string>
+    <string>--repo</string><string>cfuat/uat84</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/home/logs/runner.out.log</string>
+  <key>StandardErrorPath</key><string>/Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/home/logs/runner.err.log</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>SSL_CERT_FILE</key><string>/etc/ssl/cert.pem</string>
+  </dict>
+</dict></plist>

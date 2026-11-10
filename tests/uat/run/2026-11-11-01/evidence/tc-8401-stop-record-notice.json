@@ -1,0 +1,37 @@
+{
+  "stopping": true,
+  "mode": "stop",
+  "started_at": "2026-11-10T17:02:06Z",
+  "sessions": [
+    {
+      "agent_id": "po",
+      "phase": "notice",
+      "noticed_at": "2026-11-10T17:02:06Z",
+      "end_reason": "stop"
+    },
+    {
+      "agent_id": "architect",
+      "phase": "notice",
+      "noticed_at": "2026-11-10T17:02:06Z",
+      "end_reason": "stop"
+    },
+    {
+      "agent_id": "delivery-manager",
+      "phase": "notice",
+      "noticed_at": "2026-11-10T17:02:06Z",
+      "end_reason": "stop"
+    },
+    {
+      "agent_id": "review-lead",
+      "phase": "notice",
+      "noticed_at": "2026-11-10T17:02:06Z",
+      "end_reason": "stop"
+    },
+    {
+      "agent_id": "operations-director",
+      "phase": "notice",
+      "noticed_at": "2026-11-10T17:02:06Z",
+      "end_reason": "stop"
+    }
+  ]
+}
