@@ -7,6 +7,7 @@ commands run in their own process. See `factory_scratch` for what is real and wh
 import json
 import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -124,6 +125,34 @@ def test_should_end_every_session_and_boot_the_job_out_when_the_cli_stops(factor
     # keeps stdout to the response object alone.
     assert "Stopping. Each Agent saves its work first." in target.last_cli.stderr
     assert "Waited" in target.last_cli.stderr
+
+
+def test_should_finish_the_stop_and_exit_zero_when_the_progress_stream_is_closed(factory):
+    # Arrange
+    target = factory
+    # A pipe that closes after the headline, and a stderr closed before the CLI starts.
+    shapes = [
+        f'"{sys.executable}" "{target.cli_app}" stop --json 2>&1 | head -1',
+        f'"{sys.executable}" "{target.cli_app}" stop --json 2>&-',
+    ]
+    results = []
+    for shape in shapes:
+        target.cli("start", str(target.blueprint))
+        before = len(target.launchd_calls())
+
+        # Act
+        finished = target.cli_in_shell(shape)
+        results.append((shape, finished, target.launchd_calls()[before:], target.sessions()))
+
+    # Assert
+    for shape, finished, calls, sessions in results:
+        # The response's exit code, not CPython's failed flush of the closed stream (exit 120).
+        assert finished.returncode == 0, (shape, finished.stderr)
+        # The stop itself ran to the end: every session ended and the job was booted out.
+        assert sessions == []
+        assert f"launchctl bootout gui/{os.getuid()}/dev.celestia.acme-shop.runner" in calls
+    # A closed stderr leaks no progress into the answer: the closed-descriptor shape still prints JSON.
+    assert json.loads(results[-1][1].stdout)["data"]["state"] == "stopped"
     # The stop is finished in the runner state the CLI read before it booted the job out.
     stop = json.loads((target.home.root / "registry" / "stop.json").read_text(encoding="utf-8"))
     assert (stop["stopping"], stop["finished_at"] is not None) == (False, True)

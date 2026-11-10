@@ -10,10 +10,10 @@ lands.
 
 **Host / environment**: the VM `factory-lab`; a scratch Factory home `$RUN_DIR/home` served by the real
 `runner_app.py` of this checkout under the scratch launchd label `dev.celestia.cfuat-uat84.runner`; the real
-`celestia` CLI; a tmux server of this run alone, `-L celestia-uat84`, with five panes whose pids are
-registered as the five shared Agents. No GitHub, keychain, product repo or Claude Code turn is used: the
-config is deliberately missing, so no wake reaches a pane. The five panes save nothing until the case sends
-`celestia final-save` to two of them.
+`celestia` CLI; the Factory's private tmux server `-L celestia`, which `TmuxCliApi` is fixed to, with five
+panes of this run's own session `uat84` whose pids are registered as the five shared Agents. No GitHub,
+keychain, product repo or Claude Code turn is used: the config is deliberately missing, so no wake reaches
+a pane. The five panes save nothing until the case sends `celestia final-save` to two of them.
 
 **Harness gate**: Control YES — the case drives the real runner, the real CLI and the real tmux panes.
 Observation YES — it reads the CLI's own timestamped progress lines and `registry/stop.json`, never the
@@ -84,13 +84,14 @@ launchctl bootstrap "gui/$(id -u)" "$FACTORY_HOME/runner.plist"
 . "$RUN_DIR/env84.sh"
 celestia status > /dev/null 2>&1 || true
 
-# Five panes, one per shared Agent, on this run's own tmux server; a pane's shell pid is its session pid.
-tmux -L celestia-uat84 kill-session -t uat84 2>/dev/null || true
-tmux -L celestia-uat84 new-session -d -s uat84 -n po -x 200 -y 50
+# Five panes, one per shared Agent, on the Factory's own tmux server: the runner closes a session's
+# window by the id it read here, so both must name one server. A pane's shell pid is its session pid.
+tmux -L celestia kill-session -t uat84 2>/dev/null || true
+tmux -L celestia new-session -d -s uat84 -n po -x 200 -y 50
 for agent in architect delivery-manager review-lead operations-director; do
-  tmux -L celestia-uat84 new-window -d -t uat84 -n "$agent"
+  tmux -L celestia new-window -d -t uat84 -n "$agent"
 done
-tmux -L celestia-uat84 list-panes -t uat84 -F '#{window_name} #{pane_pid} #{window_id}' \
+tmux -L celestia list-panes -t uat84 -F '#{window_name} #{pane_pid} #{window_id}' \
   > "$RUN_DIR/evidence/tc-8401-panes.txt"
 
 python3 - "$FACTORY_HOME" "$RUN_DIR/evidence/tc-8401-panes.txt" <<'PY'
@@ -153,22 +154,24 @@ READER=$!
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 30 1 -- grep -q 'Waited' "$RUN_DIR/evidence/tc-8401-stop.txt"
 cp "$FACTORY_HOME/registry/stop.json" "$RUN_DIR/evidence/tc-8401-stop-record-notice.json"
 
-tmux -L celestia-uat84 send-keys -t uat84:po \
+tmux -L celestia send-keys -t uat84:po \
   "FACTORY_HOME=$FACTORY_HOME uv run --no-project $PROJECT_ROOT/runtime/celestia/apps/cli_app.py final-save" Enter
-tmux -L celestia-uat84 send-keys -t uat84:architect \
+tmux -L celestia send-keys -t uat84:architect \
   "FACTORY_HOME=$FACTORY_HOME uv run --no-project $PROJECT_ROOT/runtime/celestia/apps/cli_app.py final-save" Enter
 
 # The two saves drop the count; one more progress line proves it before the record is read.
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 60 1 -- \
-  grep -Eq '[0-3] Agents? (is|are) still saving|No Agent is still saving' "$RUN_DIR/evidence/tc-8401-stop.txt"
+  grep -Eq '[0-3] Agents? (is|are) still saving|No Agent is saving now' "$RUN_DIR/evidence/tc-8401-stop.txt"
 cp "$FACTORY_HOME/registry/stop.json" "$RUN_DIR/evidence/tc-8401-stop-record-saved.json"
 
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 240 2 -- test -f "$RUN_DIR/evidence/tc-8401-exit.txt"
 wait "$READER"
 
-# Read the evidence: the timestamps, the gaps, the counts and the answer, all from the run's own files.
+# Read the evidence: the timestamps, the gaps, the counts, the saves and the answer, all from the run's
+# own files. The count may drop when a step ends as well as when a save lands (a killed Agent ends too),
+# so the drop is tied to the two `final-save` calls this case made, not to the number alone.
 python3 - "$RUN_DIR/evidence" > "$RUN_DIR/evidence/tc-8401-checks.txt" <<'PY'
-import re, sys
+import json, re, sys
 from pathlib import Path
 
 HEADLINE = "Stopping. Each Agent saves its work first."
@@ -185,10 +188,25 @@ for text in texts:
     match = re.match(r"(\d+) Agents? (?:is|are) still saving", text)
     if match:
         counts.append(int(match.group(1)))
-    elif text.startswith("No Agent is still saving"):
+    elif text.startswith("No Agent is saving now"):
         counts.append(0)
 gaps = [later - earlier for earlier, later in zip(stamps, stamps[1:])]
 headlines = sum(text.startswith(HEADLINE) for text in texts)
+record = json.loads((evidence / "tc-8401-stop-record-saved.json").read_text(encoding="utf-8"))
+steps = {step["agent_id"]: step for step in record["sessions"]}
+saved = all("final_save_at" in steps.get(agent, {}) for agent in ("po", "architect"))
+
+
+def count_line(text):
+    return bool(re.match(r"(\d+) Agents? (?:is|are) still saving", text)) or text.startswith(
+        "No Agent is saving now"
+    )
+
+
+count_lines = [index for index, text in enumerate(texts) if count_line(text)]
+drop_at = next((position for position, count in enumerate(counts) if count <= 3), None)
+# The stamp of the line that carried the drop, measured from the headline: the 180 s kill lands far later.
+drop_seconds = None if drop_at is None else stamps[count_lines[drop_at]] - stamps[0]
 summary = (evidence / "tc-8401-stop-out.txt").read_text(encoding="utf-8").splitlines()[0]
 exit_line = (evidence / "tc-8401-exit.txt").read_text(encoding="utf-8").strip()
 print("headline", texts[0].startswith(HEADLINE))
@@ -198,6 +216,9 @@ print("gaps", [round(gap, 2) for gap in gaps])
 print("gap-ok", all(gap <= 5.0 for gap in gaps))
 print("counts", counts)
 print("count-drops", bool(counts) and counts[0] == 5 and min(counts) <= 3)
+print("saved", saved)
+print("drop-seconds", drop_seconds)
+print("drop-inside-180", drop_seconds is not None and drop_seconds < 180.0)
 print("summary", summary)
 print("exit", exit_line)
 print(
@@ -208,6 +229,8 @@ print(
             headlines == 1,
             all(gap <= 5.0 for gap in gaps),
             bool(counts) and counts[0] == 5 and min(counts) <= 3,
+            saved,
+            drop_seconds is not None and drop_seconds < 180.0,
             summary.startswith("Stopped. No Agent runs."),
             exit_line == "exit=0",
         ]
@@ -220,8 +243,10 @@ cat "$RUN_DIR/evidence/tc-8401-checks.txt"
 (verify: `tc-8401-checks.txt` prints `headline True`, `headline-count 1`)  
 **And** the gap between lines is never more than 5 s, read from fractional stamps  
 (verify: `tc-8401-checks.txt` prints `gap-ok True` and no `gaps` entry above `5.0`)  
-**And** the first progress line counts five and a later line counts three or fewer  
-(verify: `tc-8401-checks.txt` prints `counts` with `5` first and `count-drops True`)  
+**And** the first progress line counts five and a later line counts three or fewer, after the two saves  
+this case sent  
+(verify: `tc-8401-checks.txt` prints `counts` with `5` first, `count-drops True`, `saved True` for `po`  
+and `architect`, and `drop-inside-180 True` — the drop cannot be the 180 s kill)  
 **And** the stop answers `Stopped. No Agent runs.` with exit 0  
 (verify: `tc-8401-checks.txt` prints `summary Stopped. No Agent runs.` and `exit exit=0`)  
 **And** every check holds at once  
@@ -230,8 +255,8 @@ cat "$RUN_DIR/evidence/tc-8401-checks.txt"
 **Cleanup**:
 ```bash
 launchctl bootout "gui/$(id -u)/dev.celestia.cfuat-uat84.runner" 2>/dev/null || true
-# Only the session this case opened: the server belongs to this run and ends with its last session.
-tmux -L celestia-uat84 kill-session -t uat84 2>/dev/null || true
+# Only the session this case opened: the server is the Factory's own, so it keeps its other sessions.
+tmux -L celestia kill-session -t uat84 2>/dev/null || true
 rm -f "$RUN_DIR/evidence/tc-8401-progress.fifo"
 rm -rf "$RUN_DIR/home" "$RUN_DIR/product"
 ```

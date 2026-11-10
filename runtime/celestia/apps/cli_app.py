@@ -31,7 +31,10 @@ from celestia.shared.domain.apis.iterm_api import ItermApi
 from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
 from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
-from celestia.shared.domain.constants.timings import RUNNER_START_ANSWER_TIMEOUT
+from celestia.shared.domain.constants.timings import (
+    RUNNER_START_ANSWER_TIMEOUT,
+    STOP_POLL_ANSWER_TIMEOUT,
+)
 from celestia.shared.domain.rules.agent_commands import AgentCommand, command_at
 from celestia.shared.domain.types.factory_home import FactoryHome, claude_tools
 from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository
@@ -71,6 +74,7 @@ from celestia.shared.transports.cli.runner_commands import (
     runner_label,
     start,
     stop,
+    write_line,
 )
 from celestia.shared.transports.cli.smoke_test import run_smoke_test
 from celestia.utils.error_codes import ErrorCode, Status
@@ -183,7 +187,14 @@ def _runner_command(
         return call_runner(runner, "control.hold", {"agent_id": arguments.agent, "hold": not arguments.off})
     if arguments.command == "stop":
         launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
-        return stop(runner, launchd, runner_label(repo()), saving=lambda: _saving(home))
+        return stop(
+            runner,
+            launchd,
+            runner_label(repo()),
+            saving=lambda: _saving(home),
+            # The wait reads status with a short bound of its own: a stalled poll must not empty the screen.
+            poll_runner=RunnerRpcApi(home.socket, answer_timeout=STOP_POLL_ANSWER_TIMEOUT),
+        )
 
     def job() -> LaunchdJob:
         uv = shutil.which("uv")
@@ -385,7 +396,7 @@ def main(
         traceback.print_exc()
         response = Response.failure(ErrorCode.UNKNOWN)
         summary = response.message
-    print(json.dumps(response.to_dict()) if as_object else summary)
+    write_line(sys.stdout, json.dumps(response.to_dict()) if as_object else summary)
     return response.exit_code
 
 

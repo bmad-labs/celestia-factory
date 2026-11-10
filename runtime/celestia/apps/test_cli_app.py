@@ -933,8 +933,10 @@ class ScriptedRunner:
 
 
 class StopClock:
+    """A monotonic clock that starts at a real Mac's uptime, so a printed wait must subtract the start."""
+
     def __init__(self):
-        self.now = 0.0
+        self.now = 1000.0
 
     def monotonic(self):
         return self.now
@@ -992,8 +994,10 @@ def _stop_with_fake_clock(monkeypatch):
         sleep=clock.sleep,
     )
 
-    def stop_with_watch(runner, launchd, label, *, saving):
-        return runner_commands.stop(runner, launchd, label, saving=saving, watch=watch)
+    def stop_with_watch(runner, launchd, label, *, saving, poll_runner=None):
+        return runner_commands.stop(
+            runner, launchd, label, saving=saving, poll_runner=poll_runner, watch=watch
+        )
 
     monkeypatch.setattr(cli_app, "stop", stop_with_watch)
 
@@ -1112,8 +1116,54 @@ def test_should_count_the_agents_from_stop_json_on_the_cli_progress_line(
     # Assert
     assert exit_code == 0
     assert "2 Agents are still saving" in captured.err
-    assert captured.out.startswith("Stopped.")
+    assert captured.out == "Stopped.\n"
+    assert "Waited" not in captured.out
     assert launchd.booted == ["dev.celestia.acme-shop.runner"]
+
+
+def test_should_print_only_the_response_object_when_a_stop_progresses_with_json(
+    product_checkout, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(product_checkout)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    runner = ScriptedRunner([STOP_OK, *[STILL_RUNNING] * 5, STOPPED])
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", lambda *arguments, **named: runner)
+    _stop_with_fake_clock(monkeypatch)
+    target = main
+
+    # Act
+    exit_code = target(["stop", "--json"], environment=ENVIRONMENT, launchd=RecordingLaunchd())
+    captured = capsys.readouterr()
+
+    # Assert
+    assert exit_code == 0
+    assert json.loads(captured.out)["data"]["state"] == "stopped"
+    assert captured.out.count("\n") == 1
+    assert "Waited" not in captured.out
+    assert "Waited" in captured.err
+
+
+def test_should_read_the_shutdown_state_without_claiming_no_agent_saves_when_the_record_does_not_read(
+    product_checkout, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(product_checkout)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    HOME.stop_file.write_text("{not a stop", encoding="utf-8")
+    runner = ScriptedRunner([STOP_OK, *[STILL_RUNNING] * 5, STOPPED])
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", lambda *arguments, **named: runner)
+    _stop_with_fake_clock(monkeypatch)
+    target = main
+
+    # Act
+    exit_code = target(["stop"], environment=ENVIRONMENT, launchd=RecordingLaunchd())
+    captured = capsys.readouterr()
+
+    # Assert
+    assert exit_code == 0
+    assert "Reading the shutdown state" in captured.err
+    assert "No Agent is saving now" not in captured.err
 
 
 def test_should_run_the_pinned_smoke_test_and_print_each_check_when_smoke_test_is_asked(capsys):
