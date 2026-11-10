@@ -41,6 +41,9 @@ export RUN_DIR PROJECT_ROOT
 export FACTORY_HOME="$RUN_DIR/home"
 LABEL="dev.celestia.cfuat-uat84.runner"
 mkdir -p "$FACTORY_HOME/registry" "$FACTORY_HOME/logs" "$RUN_DIR/evidence"
+# The cases of one run share this scratch home, and a failed case keeps its state: start from the state a
+# fresh home has, so the "no stop is recorded yet" assertion below is about this case.
+rm -f "$FACTORY_HOME/registry/sessions.json" "$FACTORY_HOME/registry/stop.json"
 
 # `celestia stop` boots out the label of the checkout it runs in, `<label> = dev.celestia.<origin slug>.runner`,
 # so the case runs in a scratch checkout whose origin slug is `cfuat-uat84`: the label above, never the
@@ -76,6 +79,11 @@ cat > "$FACTORY_HOME/runner.plist" <<PLIST
   </dict>
 </dict></plist>
 PLIST
+# Each case owns this label. A case that shares the scratch home may have left it loaded, and `bootstrap`
+# then answers `Bootstrap failed: 5` while the old job keeps serving; the stale socket would also satisfy
+# the wait below before the new runner binds. The runner unlinks a stale socket when it starts.
+launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+rm -f "$FACTORY_HOME/registry/runner.sock"
 launchctl bootstrap "gui/$(id -u)" "$FACTORY_HOME/runner.plist"
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 60 1 -- test -S "$FACTORY_HOME/registry/runner.sock"
 
@@ -91,7 +99,9 @@ tmux -L celestia new-session -d -s uat84 -n po -x 200 -y 50
 for agent in architect delivery-manager review-lead operations-director; do
   tmux -L celestia new-window -d -t uat84 -n "$agent"
 done
-tmux -L celestia list-panes -t uat84 -F '#{window_name} #{pane_pid} #{window_id}' \
+# `-s` is required: `list-panes -t <session>` lists the current window only, and the five `new-window`
+# calls leave `po` current, so the registry step below would see one pane.
+tmux -L celestia list-panes -s -t uat84 -F '#{window_name} #{pane_pid} #{window_id}' \
   > "$RUN_DIR/evidence/tc-8401-panes.txt"
 
 python3 - "$FACTORY_HOME" "$RUN_DIR/evidence/tc-8401-panes.txt" <<'PY'
@@ -105,6 +115,9 @@ windows = {
     name: (int(pid), window_id)
     for name, pid, window_id in (line.split() for line in panes.read_text().splitlines())
 }
+missing = [role for role in roles if role not in windows]
+if missing:
+    raise SystemExit(f"tc-8401: no pane for {missing}; list-panes printed {sorted(windows)}")
 now = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 document = {
     "sessions": [

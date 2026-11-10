@@ -1,0 +1,25 @@
+## head -1 stop-out
+Stopped. No Agent runs.
+## exit file
+exit=0
+## stop-out full
+Stopped. No Agent runs.
+Budget used today: 0 %. 1 health problem.
+No question for you.
+## stop-err full (byte count:        0)
+## progress counts
+/Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/evidence/tc-8403-stop-err.txt:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/evidence/tc-8403-stop-out.txt:0
+grep=1
+## launchctl print
+Bad request.
+Could not find service "dev.celestia.cfuat-uat84.runner" in domain for user gui: 501
+print-exit=113
+## stop.json
+{
+  "stopping": false,
+  "mode": "stop",
+  "started_at": "2026-11-10T16:57:25Z",
+  "sessions": [],
+  "finished_at": "2026-11-10T16:57:25Z"
+}

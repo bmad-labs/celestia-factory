@@ -35,6 +35,9 @@ export RUN_DIR PROJECT_ROOT
 export FACTORY_HOME="$RUN_DIR/home"
 LABEL="dev.celestia.cfuat-uat84.runner"
 mkdir -p "$FACTORY_HOME/registry" "$FACTORY_HOME/logs" "$RUN_DIR/evidence"
+# The cases of one run share this scratch home, and a failed case keeps its state: start from the state a
+# fresh home has, which is the Given this case asserts.
+rm -f "$FACTORY_HOME/registry/sessions.json" "$FACTORY_HOME/registry/stop.json"
 
 # `celestia stop` boots out the label of the checkout it runs in, so the case runs in a scratch
 # checkout whose origin slug is `cfuat-uat84`: the label above, never the Factory repo's own.
@@ -68,6 +71,11 @@ cat > "$FACTORY_HOME/runner.plist" <<PLIST
   </dict>
 </dict></plist>
 PLIST
+# Each case owns this label. A case that shares the scratch home may have left it loaded, and `bootstrap`
+# then answers `Bootstrap failed: 5` while the old job keeps serving; the stale socket would also satisfy
+# the wait below before the new runner binds. The runner unlinks a stale socket when it starts.
+launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+rm -f "$FACTORY_HOME/registry/runner.sock"
 launchctl bootstrap "gui/$(id -u)" "$FACTORY_HOME/runner.plist"
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 60 1 -- test -S "$FACTORY_HOME/registry/runner.sock"
 ```  

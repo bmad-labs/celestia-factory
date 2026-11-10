@@ -1,0 +1,57 @@
+# TC-8.4-01 setup capture — 2026-11-10T16:56:59Z
+
+## Case Given block 1, step: tmux list-panes -t uat84 -F ... > evidence/tc-8401-panes.txt
+Observed file content:
+po 1189 @0
+
+## Same tmux, list-panes WITH -s (all panes in session):
+po 1189 @0
+architect 1191 @1
+delivery-manager 1193 @2
+review-lead 1198 @3
+operations-director 1207 @4
+
+## tmux version:
+tmux 3.7c
+
+## The python3 registration step then raised:
+KeyError: rchitect\  (windows[role] missing for architect)
+
+## Registry state after the failed step:
+total 8
+-rw-------  1 admin  staff  345 Nov 10 16:56 health.json
+-rw-------  1 admin  staff    0 Nov 10 16:56 runner.lock
+srw-------  1 admin  staff    0 Nov 10 16:56 runner.sock
+
+## stop.json present? 
+no
+
+## runner.err.log tail:
+Installed 6 packages in 12ms
+2026-11-10 16:56:19,617 ERROR celestia.runner: config is invalid, nothing is published: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number
+2026-11-10 16:56:19,619 INFO celestia.runner: spool kept until /Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/home/gate/state exists
+2026-11-10 16:56:19,619 INFO celestia.runner: runner for cfuat/uat84 serving /Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/home/registry/runner.sock
+2026-11-10 16:56:24,627 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: every session status is kept: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number
+2026-11-10 16:56:24,633 WARNING celestia.modules.metering.usecases.sum_meters_usecase: the daily budget did not read; no meter pass this tick: FactoryError('factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number')
+2026-11-10 16:56:29,641 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: every session status is kept: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number
+2026-11-10 16:56:29,642 WARNING celestia.modules.metering.usecases.sum_meters_usecase: the daily budget did not read; no meter pass this tick: FactoryError('factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number')
+2026-11-10 16:56:34,657 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: every session status is kept: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number
+2026-11-10 16:56:34,662 WARNING celestia.modules.metering.usecases.sum_meters_usecase: the daily budget did not read; no meter pass this tick: FactoryError('factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number')
+2026-11-10 16:56:39,678 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: every session status is kept: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number
+2026-11-10 16:56:39,681 WARNING celestia.modules.metering.usecases.sum_meters_usecase: the daily budget did not read; no meter pass this tick: FactoryError('factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number')
+2026-11-10 16:56:44,715 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: every session status is kept: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number
+2026-11-10 16:56:44,721 WARNING celestia.modules.metering.usecases.sum_meters_usecase: the daily budget did not read; no meter pass this tick: FactoryError('factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number')
+2026-11-10 16:56:49,730 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: every session status is kept: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number
+2026-11-10 16:56:49,731 WARNING celestia.modules.metering.usecases.sum_meters_usecase: the daily budget did not read; no meter pass this tick: FactoryError('factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number')
+2026-11-10 16:56:54,755 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: every session status is kept: factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number
+2026-11-10 16:56:54,760 WARNING celestia.modules.metering.usecases.sum_meters_usecase: the daily budget did not read; no meter pass this tick: FactoryError('factory.toml: required settings are empty: budget_usd_per_day, user_priorities_path, user_github_login, github_app_id, github_installation_id, board_project_number')
+
+## launchd job:
+gui/501/dev.celestia.cfuat-uat84.runner = {
+	active count = 1
+	path = /Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/home/runner.plist
+	type = LaunchAgent
+	state = running
+
+	program = /opt/homebrew/bin/uv
+	arguments = {

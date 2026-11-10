@@ -1,0 +1,3 @@
+/Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/evidence/tc-8403-stop-err.txt:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-10-05/evidence/tc-8403-stop-out.txt:0
+grep=1

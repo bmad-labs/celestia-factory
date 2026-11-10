@@ -1,0 +1,20 @@
+=== then ===
+first-line:[Stopped. No Agent runs.]
+exit:[exit=0]
+stderr-bytes=       0
+=== progress probe file ===
+/Users/admin/celestia-factory/tests/uat/run/2026-11-11-01/evidence/tc-8403-stop-err.txt:0
+/Users/admin/celestia-factory/tests/uat/run/2026-11-11-01/evidence/tc-8403-stop-out.txt:0
+grep=1
+=== launchd ===
+Bad request.
+Could not find service "dev.celestia.cfuat-uat84.runner" in domain for user gui: 501
+print-exit=113
+=== stop record ===
+{
+  "stopping": false,
+  "mode": "stop",
+  "started_at": "2026-11-10T17:05:39Z",
+  "sessions": [],
+  "finished_at": "2026-11-10T17:05:39Z"
+}
