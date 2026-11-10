@@ -42,9 +42,11 @@ test -f "$STATE/.factory/contacts.json"
 ```  
 **When** the runner's `loop` commits the state worktree  
 ```bash
-# The loop runs every 60 s; wait on the commit itself, not on a guessed delay.
-"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 300 5 -- \
-  git -C "$STATE" log --format=%H -n 1 -- .factory/contacts.json
+# The loop runs every 60 s. `git log` exits 0 with no output when no commit names the path, so the wait
+# must ask for both facts: a commit that names the file, and a working copy equal to `HEAD`.
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 300 5 -- sh -c \
+  'git -C "$1" log --format=%H -n 1 -- .factory/contacts.json | grep -q . &&
+   test -z "$(git -C "$1" status --porcelain -- .factory/contacts.json)"' _ "$STATE"
 SHA="$(git -C "$STATE" log --format=%H -n 1 -- .factory/contacts.json)"
 git -C "$STATE" log --format='%H %s' -n 3 -- .factory/contacts.json \
   | tee "$RUN_DIR/evidence/tc-8103-state-log.txt"

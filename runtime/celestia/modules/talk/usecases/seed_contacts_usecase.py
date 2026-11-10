@@ -34,14 +34,25 @@ class SeedContactsUseCase:
         current = self._snapshots.read(CONTACTS) or {}
         existing = current.get("may_message")
         if not isinstance(existing, dict):
-            # A hand-edited file must not block a start: a body that is no map is no list at all.
+            # A body with no `may_message` map reads as no lists at all; a body that is not an object
+            # already refused in the store, before this branch.
             existing = {}
         seeded = seed_lists(self._config.load().term_set, SHARED_ROLES)
-        missing = {role: members for role, members in seeded.items() if role not in existing}
+        # A value for a Role is kept only when it is a list of ids some writer chose. Any other value is
+        # no list at all, so that Role is seeded and the start goes on instead of dying on a hand edit.
+        kept = {role: members for role, members in existing.items() if _is_id_list(members)}
+        missing = {role: members for role, members in seeded.items() if role not in kept}
         if not missing:
             return None
-        self._snapshots.replace(CONTACTS, _document(existing | missing, self._now()))
+        self._snapshots.replace(CONTACTS, _document(kept | missing, self._now()))
         return ContactsPresenter(CONTACTS)
+
+
+def _is_id_list(value: Any) -> bool:
+    """A `may_message` value the seed keeps: a list or tuple of fixed ids."""
+    if not isinstance(value, list | tuple):
+        return False
+    return all(isinstance(member, str) for member in value)
 
 
 def _document(may_message: Mapping[str, Sequence[str]], now: datetime) -> dict[str, Any]:

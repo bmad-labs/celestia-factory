@@ -47,11 +47,10 @@ export BLUEPRINT="$PRODUCT_ROOT/.ai-aftifacts/planning-artifacts"
 export STATE="$FACTORY_HOME/gate/state"
 export CELESTIA="$FACTORY_HOME/bin/celestia"
 mkdir -p "$RUN_DIR/evidence"
-celestia() { "$CELESTIA" "$@"; }
 
 # Reset the court as TC-E2E-01 does, so every count starts from zero: no runner, no `factory` session, no
 # state worktree, no `factory/state` branch on the clone or on `origin`.
-celestia stop >/dev/null 2>&1 || true
+"$CELESTIA" stop >/dev/null 2>&1 || true
 tmux -L celestia kill-session -t factory 2>/dev/null || true
 pkill -f "runner_app.py --home $FACTORY_HOME" 2>/dev/null || true
 git -C "$FACTORY_HOME/gate" worktree remove --force "$STATE" 2>/dev/null || rm -rf "$STATE"
@@ -65,13 +64,16 @@ test ! -e "$STATE/.factory/contacts.json"
 ```  
 **When** the Factory starts  
 ```bash
+export PROJECT_ROOT RUN_DIR PRODUCT_ROOT BLUEPRINT STATE CELESTIA
 cd "$PRODUCT_ROOT"
-celestia start "$BLUEPRINT" 2>&1 | tee "$RUN_DIR/evidence/tc-8101-start.txt"
+"$CELESTIA" start "$BLUEPRINT" 2>&1 | tee "$RUN_DIR/evidence/tc-8101-start.txt"
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 120 5 -- test -f "$STATE/.factory/contacts.json"
 cp "$STATE/.factory/contacts.json" "$RUN_DIR/evidence/tc-8101-contacts.json"
 
-# Read the file's mtime, then the `at` of each Agent's first `session.started`.
-python3 - "$STATE" "$RUN_DIR/evidence/tc-8101-contacts.json" > "$RUN_DIR/evidence/tc-8101-mtimes.txt" <<'PY'
+# The mtime is read from the state worktree's own file, never from the `cp` copy above: `cp` without `-p`
+# stamps the copy with the copy time, so the copy's mtime is not the seeded file's. Then the `time` of each
+# Agent's first `session.started` record.
+python3 - "$STATE" "$STATE/.factory/contacts.json" > "$RUN_DIR/evidence/tc-8101-mtimes.txt" <<'PY'
 import json, os, sys
 from datetime import datetime
 from pathlib import Path
@@ -84,10 +86,10 @@ for agent in ("po", "architect", "delivery-manager", "review-lead", "operations-
     log = state / ".factory" / "agents" / agent / "sessions.jsonl"
     rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
     started = next(row for row in rows if row["kind"] == "session.started")
-    at = datetime.fromisoformat(started["at"].replace("Z", "+00:00")).timestamp()
-    starts.append(at)
-    print("started", agent, started["at"], at)
-print("contacts-first", all(contact_mtime <= at for at in starts))
+    started_at = datetime.fromisoformat(started["time"].replace("Z", "+00:00")).timestamp()
+    starts.append(started_at)
+    print("started", agent, started["time"], started_at)
+print("contacts-first", all(contact_mtime <= started_at for started_at in starts))
 print("contact-before-first-turn", contact_mtime <= min(starts))
 PY
 
@@ -106,9 +108,15 @@ while read -r agent pane; do
   tmux -L celestia capture-pane -p -S -200 -t "$pane" >> "$RUN_DIR/evidence/tc-8101-panes.txt"
 done < "$RUN_DIR/evidence/tc-8101-windows.txt"
 
-# A pane that never mentions the file passes; `contacts.json` beside `missing` or `no such file` fails.
-grep -Eic 'contacts\.json.*(missing|no such file)|(missing|no such file).*contacts\.json' \
-  "$RUN_DIR/evidence/tc-8101-panes.txt" > "$RUN_DIR/evidence/tc-8101-missing-count.txt" || true
+# A pane that never mentions the file passes. A hit is a fail: the pane says, in the Agent's own words,
+# that `contacts` / `contacts.json` is `no`, `missing`, `absent`, `not found`, `cannot find`, `cannot be
+# found` or `no such file`, in either order. The matching lines are kept under
+# `tc-8101-missing-hits.txt`, so a reader can judge each hit; a boot instruction that names the file
+# without a failure word is not a hit.
+grep -Ein '(^|[^a-z])no (\.factory/)?contacts(\.json)?|contacts(\.json)?[^.;<]{0,30}(missing|absent|no such file|cannot find|cannot be found|not found)|(missing|absent|no such file|cannot find|cannot be found|not found)[^.;<]{0,20}(\.factory/)?contacts' \
+  "$RUN_DIR/evidence/tc-8101-panes.txt" > "$RUN_DIR/evidence/tc-8101-missing-hits.txt" || true
+wc -l < "$RUN_DIR/evidence/tc-8101-missing-hits.txt" | tr -d ' ' \
+  > "$RUN_DIR/evidence/tc-8101-missing-count.txt"
 
 # One verdict per check, from the run's own files.
 python3 - "$RUN_DIR/evidence" > "$RUN_DIR/evidence/tc-8101-checks.txt" <<'PY'
@@ -139,14 +147,14 @@ PY
 `tc-8101-mtimes.txt` prints `contact-before-first-turn True`)  
 **And** its `updated_by` is `runner`, because the runner seeded it  
 (verify: `tc-8101-checks.txt` prints `updated-by True`)  
-**And** no Agent's first turn reports the file missing  
-(verify: `tc-8101-checks.txt` prints `no-missing-report True` and `cat "$RUN_DIR/evidence/tc-8101-missing-count.txt"` prints `0`)  
+**And** no Agent's first turn reports the file missing, absent or not found  
+(verify: `tc-8101-checks.txt` prints `no-missing-report True`, `cat "$RUN_DIR/evidence/tc-8101-missing-count.txt"` prints `0`, and `wc -l < "$RUN_DIR/evidence/tc-8101-missing-hits.txt"` prints `0`)  
 **And** every check holds at once  
 (verify: `grep -c '^checks-ok True$' "$RUN_DIR/evidence/tc-8101-checks.txt"` prints `1`)  
 
 **Cleanup**:
 ```bash
-celestia stop >/dev/null 2>&1 || true
+"$FACTORY_HOME/bin/celestia" stop >/dev/null 2>&1 || true
 tmux -L celestia kill-session -t factory 2>/dev/null || true
 git -C "$FACTORY_HOME/gate" worktree remove --force "$STATE" 2>/dev/null || rm -rf "$STATE"
 git -C "$FACTORY_HOME/gate" branch -D factory/state 2>/dev/null || true

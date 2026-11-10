@@ -77,7 +77,7 @@ and `tc-8102-checks.txt` prints `dm-list-before True`)
 
 **When** the Factory stops and starts again  
 ```bash
-export RUN_DIR PROJECT_ROOT FACTORY_HOME BLUEPRINT STATE
+export RUN_DIR PROJECT_ROOT PRODUCT_ROOT FACTORY_HOME BLUEPRINT STATE CELESTIA
 cd "$PRODUCT_ROOT"
 "$CELESTIA" stop 2>&1 | tee "$RUN_DIR/evidence/tc-8102-stop.txt"
 cp "$STATE/.factory/contacts.json" "$RUN_DIR/evidence/tc-8102-after-stop.json"
