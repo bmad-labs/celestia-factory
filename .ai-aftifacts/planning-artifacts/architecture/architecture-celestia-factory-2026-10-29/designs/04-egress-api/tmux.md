@@ -1,26 +1,26 @@
 # Calls — tmux
 
-Port: `TmuxApi`, implementation `TmuxCliApi`. One private server `-L celestia`, one session `factory`, one window per
-Agent named by its display name (AD-1, R24). Version `>= 3.6b`.
+Port: `TmuxApi`, implementation `TmuxCliApi`. One private server `-L celestia`, one session `factory`, two windows
+— `Factory` and `Labs` — each holding one pane per Agent (AD-1, R24, D26). Version `>= 3.6b`.
 
 | Operation | Command (argv) | Called by | Reads |
 | --- | --- | --- | --- |
-| Start server and session | `tmux -L celestia new-session -d -s factory -n runner-log` | `StartFactoryUseCase` | exit code |
-| New Agent window | `tmux -L celestia new-window -d -P -F '#{window_id} #{pane_pid}' -t factory: -n <display name> -c <cwd> <launch argv>` | `LaunchSessionCommand` | window id, pane pid (= claude pid); other output: `CF999` |
-| List windows | `tmux -L celestia list-windows -t factory -F '#{window_id} #{pane_pid} #{pane_dead}'`; tmux's own "no server running" or "can't find session"/"no such session" answers mean `[]` | `RefreshSessionStatusUseCase` | a missing window (`window-closed`) or `pane_dead: 1` (`crash`); any other failure raises `CF999`. `#{window_name}` is dropped because the parser splits one line on whitespace and needs exactly three fields |
-| User activity | `tmux -L celestia list-clients -F '#{client_activity} #{client_control_mode}'` | `WakeAgentCommand` (`send-keys` gate) | last key press time of a human client |
-| Pane mode | `tmux -L celestia display -p -t <window> '#{pane_in_mode}'` | `WakeAgentCommand` | `1` = the User scrolls: no `send-keys` |
-| Draft check | `tmux -L celestia capture-pane -p -e -t <window> -S -3` | `WakeAgentCommand` | text after the prompt marker (ignore the grey hint, R27) |
-| Crash tail | `tmux -L celestia capture-pane -p -t <window> -S -20` | `RefreshSessionStatusUseCase`, before the dead window goes | the last 20 lines, kept in health problem `claude-agents` and never in a committed record |
-| Doorbell by keys | `tmux -L celestia send-keys -t <window> -l '<doorbell line>'` then `send-keys -t <window> Enter` | `WakeAgentCommand`, step 3 only | exit code |
-| Compact by keys | `tmux -L celestia send-keys -t <window> -l '/compact <focus note>'` then `send-keys -t <window> Enter`, same gates | `CompactSessionUseCase`, when the socket line did not start a compaction (R83) | a `PreCompact` report with `trigger: manual` within 30 s |
-| Stop window | `tmux -L celestia kill-window -t <window>` after the session ended, or after a launch that failed once its window opened | `StopSessionCommand`, `LaunchSessionCommand` | exit code |
+| Open an Agent pane | No session: `tmux -L celestia new-session -d -s factory -n <tab> -c <cwd> -P -F '#{pane_id} #{pane_pid}' <launch argv>`. Session, no `<tab>`: `new-window -d -P -F '#{pane_id} #{pane_pid}' -t factory: -n <tab> -c <cwd> <launch argv>`. `<tab>` exists: `split-window -d -P -F '#{pane_id} #{pane_pid}' -t factory:<tab> -c <cwd> <launch argv>`. Then `set-option -w -t factory:<tab> automatic-rename off` and `select-layout -t factory:<tab> tiled` | `LaunchSessionCommand` | pane id, pane pid (= claude pid); other output: `CF999` |
+| Empty tab | `tmux -L celestia new-window -d -P -F '#{pane_id} #{pane_pid}' -t factory: -n Labs -c <home> sh -c 'printf …; exec sleep 86400'` | `open_view`, before the window opens | the placeholder pane id; the first Lab Agent kills that pane |
+| List panes | `tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{pane_pid} #{pane_dead}'`; tmux's own "no server running" or "can't find session"/"no such session" answers mean `[]` | `RefreshSessionStatusUseCase` | a missing pane (`window-closed`) or `pane_dead: 1` (`crash`); any other failure raises `CF999`. `#{window_name}` is dropped because the parser splits one line on whitespace and needs exactly three fields |
+| User activity | `tmux -L celestia list-clients -F '#{client_activity} #{client_control_mode}'` | `WakeAgentCommand` (`send-keys` gate), `open_view` | last key press time of a human client; a `1` control mode means the view is already attached |
+| Pane mode | `tmux -L celestia display -p -t <pane> '#{pane_in_mode}'` | `WakeAgentCommand` | `1` = the User scrolls: no `send-keys` |
+| Draft check | `tmux -L celestia capture-pane -p -e -t <pane> -S -3` | `WakeAgentCommand` | text after the prompt marker (ignore the grey hint, R27) |
+| Crash tail | `tmux -L celestia capture-pane -p -t <pane> -S -20` | `RefreshSessionStatusUseCase`, before the dead window goes | the last 20 lines, kept in health problem `claude-agents` and never in a committed record |
+| Doorbell by keys | `tmux -L celestia send-keys -t <pane> -l '<doorbell line>'` then `send-keys -t <pane> Enter` | `WakeAgentCommand`, step 3 only | exit code |
+| Compact by keys | `tmux -L celestia send-keys -t <pane> -l '/compact <focus note>'` then `send-keys -t <pane> Enter`, same gates | `CompactSessionUseCase`, when the socket line did not start a compaction (R83) | a `PreCompact` report with `trigger: manual` within 30 s |
+| Close a pane | `tmux -L celestia kill-pane -t <pane>` after the session ended, or after a launch that failed once its pane opened | `StopSessionCommand`, `LaunchSessionCommand` | exit code |
 | End session | `tmux -L celestia kill-session -t factory` after the last stop step ended | `AdvanceStopUseCase` | exit code; a server that is already gone is not a failure |
 
 `client_control_mode` is read but is not a gate input: the User's iTerm2 view attaches with `-CC` and so is a
 control client. The gate uses the latest `client_activity` across every client.
 
-The tmux binary is looked up once on the User's login PATH; launchd gives the runner a bare one. Every tmux call has a 10 s timeout. A start runs has-session -t factory first and makes the session only when it fails.
+The tmux binary is looked up once on the User's login PATH; launchd gives the runner a bare one. Every tmux call has a 10 s timeout. The first Agent of the first tab makes the session; a later Agent of the same tab splits it, and a new tab is a new window.
 
 The User watches with `tmux -L celestia -CC attach -d -t factory` in iTerm2; `celestia start` and `celestia open` open that
 view (D26, [`macos-host.md`](macos-host.md)). The runner never attaches.
