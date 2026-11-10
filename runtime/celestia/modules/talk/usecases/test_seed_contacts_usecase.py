@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import UTC, datetime
 
 from celestia.modules.talk.usecases.fakes import FakeConfig, FakeSnapshots
@@ -93,7 +94,7 @@ def test_should_write_no_change_when_every_started_role_has_a_list(config):
         }
     }
     target, snapshots = _target(config, documents)
-    before = snapshots.documents[CONTACTS]
+    before = deepcopy(snapshots.documents[CONTACTS])
 
     # Act
     presenter = target.execute()
@@ -101,7 +102,77 @@ def test_should_write_no_change_when_every_started_role_has_a_list(config):
     # Assert
     assert presenter is None
     assert snapshots.replaced == []
-    assert snapshots.documents[CONTACTS] is before
+    assert snapshots.documents[CONTACTS] == before
+
+
+def test_should_seed_a_role_when_its_list_is_a_string(config):
+    # Arrange
+    documents = {
+        CONTACTS: {
+            "updated_at": "2026-11-01T08:00:00Z",
+            "updated_by": "delivery-manager",
+            "may_message": {
+                "po": "architect",
+                "delivery-manager": ["review-lead"],
+                "lab-1-dev": ["lab-1-validator"],
+            },
+        }
+    }
+    target, snapshots = _target(config, documents)
+
+    # Act
+    target.execute()
+
+    # Assert
+    written = snapshots.documents[CONTACTS]["may_message"]
+    assert written["po"] == ["architect", "delivery-manager", "review-lead", "operations-director"]
+    assert written["delivery-manager"] == ["review-lead"]
+    assert written["lab-1-dev"] == ["lab-1-validator"]
+
+
+def test_should_seed_a_role_when_its_list_is_a_number(config):
+    # Arrange
+    documents = {
+        CONTACTS: {
+            "updated_at": "2026-11-01T08:00:00Z",
+            "updated_by": "delivery-manager",
+            "may_message": {
+                "po": 5,
+                "delivery-manager": ["review-lead"],
+                "lab-1-dev": ["lab-1-validator"],
+            },
+        }
+    }
+    target, snapshots = _target(config, documents)
+
+    # Act
+    target.execute()
+
+    # Assert
+    written = snapshots.documents[CONTACTS]["may_message"]
+    assert written["po"] == ["architect", "delivery-manager", "review-lead", "operations-director"]
+    assert written["delivery-manager"] == ["review-lead"]
+    assert written["lab-1-dev"] == ["lab-1-validator"]
+
+
+def test_should_seed_every_role_when_the_may_message_body_is_no_map(config):
+    # Arrange
+    documents = {
+        CONTACTS: {
+            "updated_at": "2026-11-01T08:00:00Z",
+            "updated_by": "delivery-manager",
+            "may_message": [],
+        }
+    }
+    target, snapshots = _target(config, documents)
+
+    # Act
+    target.execute()
+
+    # Assert
+    written = snapshots.documents[CONTACTS]["may_message"]
+    assert sorted(written) == sorted(STARTED)
+    assert all(len(members) == len(STARTED) - 1 for members in written.values())
 
 
 def test_should_journal_the_contacts_file_when_the_seed_writes_it(config, tmp_path):

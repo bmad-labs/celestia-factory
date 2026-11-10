@@ -205,6 +205,7 @@ def test_should_seed_the_contacts_before_the_first_launch_when_the_factory_start
 
     # Assert
     seeded = mock_bus.commands.index(SeedContactsCommand())
+    assert mock_bus.commands.count(SeedContactsCommand()) == 1
     assert mock_bus.commands.index(EnsureInterviewsChannelCommand()) < seeded
     assert seeded < mock_bus.commands.index(_launch(ROLES[0]))
 
