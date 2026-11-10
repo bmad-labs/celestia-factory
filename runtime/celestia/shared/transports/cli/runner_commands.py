@@ -219,7 +219,6 @@ def stop(
     *,
     saving: Callable[[], tuple[str, ...] | None],
     poll_runner: RunnerApi | None = None,
-    forget_stop: Callable[[], None] | None = None,
     watch: StopWatch = DEFAULT_STOP_WATCH,
     report: Callable[[str], None] = _report_progress,
 ) -> Response:
@@ -227,29 +226,14 @@ def stop(
 
     `control.stop` answers at once, because the runner's one worker thread drives the shutdown from its
     tick. The wait is what makes an ordinary bootout safe: it unloads the job only after every session
-    ended. A runner whose socket is gone has no save left to wait for, so its job goes at once, and the
-    stop record goes too: no runner is left to finish it, and a `stopping` record would refuse `start`. The
-    wait reads `control.status` through `poll_runner`, whose short answer timeout keeps one stalled poll
-    from stretching the gap between progress lines.
+    ended. The wait reads `control.status` through `poll_runner`, whose short answer timeout keeps one
+    stalled poll from stretching the gap between progress lines; a runner that does not answer is a slow
+    poll, and the wait does not guess that it is gone.
     """
     started = call_runner(runner, "control.stop", {})
     if started.status is not Status.OK:
         return started
-    stopped, names, unreachable = _wait_until_stopped(
-        poll_runner or runner, watch, saving, report, plain_summary(started)
-    )
-    if stopped is None and unreachable:
-        # A socket nobody listens on means no Agent can still save, so the job goes rather than being left
-        # to look like a slow stop. A real timeout keeps it, because the shutdown may still finish.
-        try:
-            launchd.bootout(label)
-        except FactoryError:
-            # A job launchd no longer knows is already gone: the answer is the stop's own state, not a
-            # launchd fault the User cannot act on.
-            pass
-        if forget_stop is not None:
-            forget_stop()
-        return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, _unreachable_message())
+    stopped, names = _wait_until_stopped(poll_runner or runner, watch, saving, report, plain_summary(started))
     if stopped is None:
         return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, _limit_message(watch.limit, names))
     try:
@@ -260,7 +244,7 @@ def stop(
 
 
 def _status(runner: RunnerApi) -> Response | None:
-    """One `control.status`, or None when the call failed: a failed call is not proof the runner is gone."""
+    """One `control.status`, or None when the call failed: the wait says the runner is slow and polls on."""
     try:
         return Response.from_dict(runner.call("control.status", {}))
     except FactoryError:
@@ -273,16 +257,15 @@ def _wait_until_stopped(
     saving: Callable[[], tuple[str, ...] | None],
     report: Callable[[str], None],
     headline: str,
-) -> tuple[Response | None, tuple[str, ...] | None, bool]:
-    """Poll `control.status` until it answers `stopped`.
+) -> tuple[Response | None, tuple[str, ...] | None]:
+    """Poll `control.status` until it answers `stopped`, or the limit passes.
 
     The first answer that is not yet `stopped` proves work is being saved, so the headline goes out then;
     the 2 s answer bound keeps that first wait short. The line is due once one poll and one worst-case
     answer would pass `line_seconds`, because the line prints after the next call: budgeting the measured
-    cost of this call would let a cheap poll followed by a stalled one overshoot. A failed call is not
-    proof the runner is gone — the socket must also refuse a connection on two polls in a row — and until
-    then the last count stands and the line says the runner is slow. The last names come back with a failed
-    wait, so the limit message can say who is still saving; the flag says the socket is gone.
+    cost of this call would let a cheap poll followed by a stalled one overshoot. A failed call is a poll
+    that did not answer: the last count stands, the line says the runner is slow, and the wait goes on to
+    its limit. The last names come back, so the limit message can say who is still saving.
     """
     started = watch.monotonic()
     deadline = started + watch.limit.total_seconds()
@@ -290,21 +273,15 @@ def _wait_until_stopped(
     headline_sent = False
     last: tuple[str, ...] | None = None
     names: tuple[str, ...] | None = None
-    failures = 0
     while True:
         response = _status(runner)
         healthy = response is not None and response.status is Status.OK
         if healthy and (response.data or {}).get("state") == "stopped":
-            return response, names, False
+            return response, names
         if healthy:
             names = saving()
-            failures = 0
-        else:
-            failures += 1
         now = watch.monotonic()
         due = printed_at + watch.line_seconds - (watch.poll + STOP_POLL_ANSWER_TIMEOUT.total_seconds())
-        if failures >= 2 and not runner.is_running():
-            return None, names, True
         if not headline_sent:
             report(headline)
             printed_at = now
@@ -319,7 +296,7 @@ def _wait_until_stopped(
         if healthy:
             last = names
         if now >= deadline:
-            return None, names, False
+            return None, names
         # Never sleep past the moment the next line is due, and never past the limit.
         watch.sleep(min(watch.poll, max(0.0, due - now), max(0.0, deadline - now)))
 
@@ -357,14 +334,6 @@ def _limit_message(limit: timedelta, names: tuple[str, ...] | None) -> str:
     elif names:
         message += f" Still saving: {', '.join(names)}."
     return message + " The launchd job stays loaded; run `celestia status` and `celestia stop` again"
-
-
-def _unreachable_message() -> str:
-    """The runner vanished mid-wait: the session saves ended with it, so the job goes and Start resumes."""
-    return (
-        "The runner stopped answering before the stop finished. Its launchd job was unloaded; "
-        "run `celestia start` again"
-    )
 
 
 def _wait_until_running(
