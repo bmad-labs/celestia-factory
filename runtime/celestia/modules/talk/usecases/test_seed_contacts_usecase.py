@@ -155,6 +155,52 @@ def test_should_seed_a_role_when_its_list_is_a_number(config):
     assert written["lab-1-dev"] == ["lab-1-validator"]
 
 
+def test_should_keep_an_entry_the_seed_does_not_own_when_its_value_is_no_id_list(config):
+    # Arrange
+    documents = {
+        CONTACTS: {
+            "updated_at": "2026-11-01T08:00:00Z",
+            "updated_by": "delivery-manager",
+            "may_message": {
+                "lab-1-dev": "lab-1-validator",
+                "po": ["architect", "delivery-manager", "review-lead", "operations-director"],
+            },
+        }
+    }
+    target, snapshots = _target(config, documents)
+
+    # Act
+    target.execute()
+
+    # Assert
+    written = snapshots.documents[CONTACTS]["may_message"]
+    assert written["lab-1-dev"] == "lab-1-validator"
+    assert written["po"] == ["architect", "delivery-manager", "review-lead", "operations-director"]
+
+
+def test_should_seed_a_role_when_its_list_holds_a_value_that_is_no_id(config):
+    # Arrange
+    documents = {
+        CONTACTS: {
+            "updated_at": "2026-11-01T08:00:00Z",
+            "updated_by": "delivery-manager",
+            "may_message": {
+                "po": ["architect", 5],
+                "lab-1-dev": ["lab-1-validator"],
+            },
+        }
+    }
+    target, snapshots = _target(config, documents)
+
+    # Act
+    target.execute()
+
+    # Assert
+    written = snapshots.documents[CONTACTS]["may_message"]
+    assert written["po"] == ["architect", "delivery-manager", "review-lead", "operations-director"]
+    assert written["lab-1-dev"] == ["lab-1-validator"]
+
+
 def test_should_seed_every_role_when_the_may_message_body_is_no_map(config):
     # Arrange
     documents = {
@@ -162,6 +208,46 @@ def test_should_seed_every_role_when_the_may_message_body_is_no_map(config):
             "updated_at": "2026-11-01T08:00:00Z",
             "updated_by": "delivery-manager",
             "may_message": [],
+        }
+    }
+    target, snapshots = _target(config, documents)
+
+    # Act
+    target.execute()
+
+    # Assert
+    written = snapshots.documents[CONTACTS]["may_message"]
+    assert sorted(written) == sorted(STARTED)
+    assert all(len(members) == len(STARTED) - 1 for members in written.values())
+
+
+def test_should_seed_every_role_when_the_may_message_body_is_a_list(config):
+    # Arrange
+    documents = {
+        CONTACTS: {
+            "updated_at": "2026-11-01T08:00:00Z",
+            "updated_by": "delivery-manager",
+            "may_message": ["po"],
+        }
+    }
+    target, snapshots = _target(config, documents)
+
+    # Act
+    target.execute()
+
+    # Assert
+    written = snapshots.documents[CONTACTS]["may_message"]
+    assert sorted(written) == sorted(STARTED)
+    assert all(len(members) == len(STARTED) - 1 for members in written.values())
+
+
+def test_should_seed_every_role_when_the_may_message_body_is_a_string(config):
+    # Arrange
+    documents = {
+        CONTACTS: {
+            "updated_at": "2026-11-01T08:00:00Z",
+            "updated_by": "delivery-manager",
+            "may_message": "po",
         }
     }
     target, snapshots = _target(config, documents)

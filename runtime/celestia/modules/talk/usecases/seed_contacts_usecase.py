@@ -38,13 +38,15 @@ class SeedContactsUseCase:
             # already refused in the store, before this branch.
             existing = {}
         seeded = seed_lists(self._config.load().term_set, SHARED_ROLES)
-        # A value for a Role is kept only when it is a list of ids some writer chose. Any other value is
-        # no list at all, so that Role is seeded and the start goes on instead of dying on a hand edit.
-        kept = {role: members for role, members in existing.items() if _is_id_list(members)}
+        # The seed owns the Roles it seeds and replaces one of those only when its value is no id list.
+        # An entry for any other Role belongs to another writer and is copied through untouched.
+        kept = {
+            role: members for role, members in existing.items() if role not in seeded or _is_id_list(members)
+        }
         missing = {role: members for role, members in seeded.items() if role not in kept}
         if not missing:
             return None
-        self._snapshots.replace(CONTACTS, _document(kept | missing, self._now()))
+        self._snapshots.replace(CONTACTS, _document(kept | missing, seeded, self._now()))
         return ContactsPresenter(CONTACTS)
 
 
@@ -55,10 +57,19 @@ def _is_id_list(value: Any) -> bool:
     return all(isinstance(member, str) for member in value)
 
 
-def _document(may_message: Mapping[str, Sequence[str]], now: datetime) -> dict[str, Any]:
-    """`contacts.schema.json`: when, by whom, and the whole `may_message` map."""
+def _document(
+    may_message: Mapping[str, Any], seeded: Mapping[str, Sequence[str]], now: datetime
+) -> dict[str, Any]:
+    """`contacts.schema.json`: when, by whom, and the whole `may_message` map.
+
+    A Role the seed owns gets the list the seed chose; an entry another writer left is copied through
+    exactly as it is, so a top-up never deletes or reshapes a list the seed does not own (AD-3).
+    """
     return {
         "updated_at": now.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "updated_by": RUNNER,
-        "may_message": {agent: list(members) for agent, members in sorted(may_message.items())},
+        "may_message": {
+            agent: list(members) if agent in seeded else members
+            for agent, members in sorted(may_message.items())
+        },
     }

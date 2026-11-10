@@ -72,7 +72,8 @@ def test_should_start_and_report_the_shared_agents_when_the_cli_starts_the_facto
         len(members) == len(ROLES) - 1 and agent_id not in members
         for agent_id, members in contacts["may_message"].items()
     )
-    # ... written before the first Agent turn: its mtime is not later than any `session.started` time.
+    # ... written before the first launch: the file's mtime is not later than any `session.started`
+    # launch record. The precise order proof is the unit order test; this is the e2e cross-check.
     contacts_mtime = (target.home.factory_root / "contacts.json").stat().st_mtime
     started_times = [
         datetime.fromisoformat(target.records(agent_id)[0]["time"]).timestamp() for agent_id in ROLES
