@@ -12,15 +12,23 @@ import pytest
 SKILLS = Path(__file__).resolve().parents[5] / "skills"
 ROLES = ("po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator")
 RULE = "SendMessage` takes a display name only"
-FIXED_SOURCE = "active Term Set"
-LAB_RECORD = "lab.created"
-FIXED_IDS = "`.factory/contacts.json` lists fixed ids"
-CLAIMS_FILE_NAMES = (
-    "contacts.json` lists the name",
-    "contacts.json` lists a name",
-    "contacts.json` lists names",
-)
 LAB_ROLES = ("dev", "validator")
+OLD_CLAIM = "the name `.factory/contacts.json` lists"
+# The two classes read the same clause today; each may be reworded alone, so each owns its constant here.
+FIXED_CLAUSE = (
+    "`SendMessage` takes a display name only, never a fixed id: `.factory/contacts.json` lists fixed ids, "
+    "and the display name for one comes from the active Term Set that Boot step 4 tells you to read. "
+    "A Lab Agent's display name is generated per Lab instead: read it from that Lab's `lab.created` "
+    "record, where the Dev's is `dev_name` and the Validator's is `validator_name`. "
+    "`celestia channel post --to` takes fixed ids; `SendMessage` does not."
+)
+LAB_CLAUSE = (
+    "`SendMessage` takes a display name only, never a fixed id: `.factory/contacts.json` lists fixed ids, "
+    "and the display name for one comes from the active Term Set that Boot step 4 tells you to read. "
+    "A Lab Agent's display name is generated per Lab instead: read it from that Lab's `lab.created` "
+    "record, where the Dev's is `dev_name` and the Validator's is `validator_name`. "
+    "`celestia channel post --to` takes fixed ids; `SendMessage` does not."
+)
 
 
 def _prose(role: str) -> str:
@@ -42,20 +50,18 @@ def test_should_name_the_display_name_rule_when_a_role_skill_is_read(role):
     assert "`celestia channel post --to` takes fixed ids" in text
 
 
-def test_should_name_where_a_display_name_comes_from_when_every_role_skill_is_read():
+def test_should_contain_the_clause_for_its_class_when_every_role_skill_is_read():
     # Arrange
     prose = {role: _prose(role) for role in ROLES}
 
     # Act
-    without_fixed_source = [role for role, text in prose.items() if FIXED_SOURCE not in text]
-    without_lab_record = [role for role in LAB_ROLES if LAB_RECORD not in prose[role]]
-    without_fixed_ids = [role for role, text in prose.items() if FIXED_IDS not in text]
-    claiming_names = [
-        role for role, text in prose.items() if any(claim in text for claim in CLAIMS_FILE_NAMES)
+    without_clause = [
+        role
+        for role, text in prose.items()
+        if (LAB_CLAUSE if role in LAB_ROLES else FIXED_CLAUSE) not in text
     ]
+    with_old_claim = [role for role, text in prose.items() if OLD_CLAIM in text]
 
     # Assert
-    assert without_fixed_source == [], f"no active Term Set source: {without_fixed_source}"
-    assert without_lab_record == [], f"no lab.created source: {without_lab_record}"
-    assert without_fixed_ids == [], f"no fixed-id sentence: {without_fixed_ids}"
-    assert claiming_names == [], f"claims the contacts file lists names: {claiming_names}"
+    assert without_clause == [], f"clause does not match for: {without_clause}"
+    assert with_old_claim == [], f"old claim still present in: {with_old_claim}"
