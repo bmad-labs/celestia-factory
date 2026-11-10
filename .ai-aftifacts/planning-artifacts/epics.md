@@ -778,6 +778,26 @@ So that a skill or `CLAUDE.md` change reaches the PO, Architect, DM, Review Lead
 **Given** a later start after the Agent commits its work
 **Then** the worktree resets again and the health problem is removed
 
+### Story 1.21: The host helper completes the login without a file
+
+As the User,
+I want the host side of the login to open the page and take the code from my clipboard,
+So that I click Copy code once and the Factory continues, with no file to edit.
+
+**Acceptance Criteria:**
+
+**Given** a pending login and a configured `login_host_command`
+**Then** the helper reads the URL with `control.login`, opens it on the host, and waits
+
+**Given** the User clicks Copy code on the page
+**Then** the helper reads the clipboard once, sends a code-shaped value through `control.login code`, verifies `claude auth status`, and reports logged in
+
+**Given** a clipboard value that is not code-shaped, or a rejected code
+**Then** the helper sends nothing, keeps waiting, and says so in plain words
+
+**Given** no helper is configured, or `celestia login --code <code>` is used
+**Then** the flow works without a clipboard and without a file
+
 ## Epic 2: Agents work as a team and ask the User only when needed
 
 Agents talk in Channels, keep Diaries and Memory, help each other up the help ladder, and save their state before every compaction and shutdown. When the team is stuck, the User gets one clear GitHub issue and answers it there or in an Agent's tab; that answer becomes a Decision Record. Every conversation is readable.

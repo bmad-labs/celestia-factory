@@ -603,6 +603,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - Timeout `login_timeout_min` (default 10): the child is stopped and the state is cleared. `start` while a login is pending answers the same `CF612` with the pending URL and starts nothing.
   - The credential stays Claude Code's: the Factory never reads or copies it.
   - The flow crosses a VM or container boundary as text: the URL out, the code back. No port is forwarded.
+  - A host helper (`login_host_command`, default `tart-box` on this machine) gets the URL from `control.login`, opens it on the host, waits for the code the page offers to copy, and sends it through `control.login code`. The clipboard is read only while a login is pending and only for a code-shaped value; it is never logged or stored. `celestia login --code` is the fallback and needs no helper.
 
 ## Consistency Conventions
 
