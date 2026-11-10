@@ -22,6 +22,7 @@ from celestia.modules.talk.commands.ensure_general_channel_command import Ensure
 from celestia.modules.talk.commands.ensure_interviews_channel_command import (
     EnsureInterviewsChannelCommand,
 )
+from celestia.modules.talk.commands.seed_contacts_command import SeedContactsCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
@@ -145,6 +146,8 @@ class StartFactoryUseCase:
         self._bus.execute(EnsureGeneralChannelCommand())
         # The Operations Director's interview Channel exists before it can ask a question (Story 7.5).
         self._bus.execute(EnsureInterviewsChannelCommand())
+        # Every started Agent has its contacts before the first session starts (Story 8.1, FR-41).
+        self._bus.execute(SeedContactsCommand())
         # The three labels exist before an Agent opens its first issue; a refusal is not a start refusal.
         self._create_labels()
         running = self._launch_shared_agents(pin)

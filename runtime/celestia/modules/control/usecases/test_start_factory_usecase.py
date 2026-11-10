@@ -38,6 +38,9 @@ from celestia.modules.talk.commands.ensure_general_channel_command import Ensure
 from celestia.modules.talk.commands.ensure_interviews_channel_command import (
     EnsureInterviewsChannelCommand,
 )
+from celestia.modules.talk.commands.handlers.seed_contacts_handler import SeedContactsHandler
+from celestia.modules.talk.commands.seed_contacts_command import SeedContactsCommand
+from celestia.modules.talk.usecases.seed_contacts_usecase import SeedContactsUseCase
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
@@ -179,6 +182,7 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
         EnsureInterviewsChannelCommand(),
+        SeedContactsCommand(),
         *[_launch(role) for role in ROLES],
     ]
     assert mock_git.calls == [
@@ -189,6 +193,20 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
         *[("worktree_add_detached", WORK, WORK / role, "origin/staging") for role in ROLES],
     ]
     assert mock_permissions.changes == [(WORK / "staging", True)]
+
+
+def test_should_seed_the_contacts_before_the_first_launch_when_the_factory_starts(config):
+    # Arrange
+    mock_bus = FakeBus()
+    target = _target(config, bus=mock_bus)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    seeded = mock_bus.commands.index(SeedContactsCommand())
+    assert mock_bus.commands.index(EnsureInterviewsChannelCommand()) < seeded
+    assert seeded < mock_bus.commands.index(_launch(ROLES[0]))
 
 
 def test_should_create_the_three_factory_labels_when_every_check_passes(config):
@@ -432,13 +450,14 @@ def _real_target(config, home: Path, origin: Path, health=None) -> StartFactoryU
     app_token = FakeAppToken()
     bus = CommandBus()
     journal = FileWriteJournal(home / "registry" / "write-journal.txt")
+    snapshots = JsonSnapshotRepository(FactoryHome(home).factory_root, journal)
     handler = SyncStagingHandler(
         git,
         app_token,
         str(origin),
         home / "gate",
         JsonlRecordRepository(FactoryHome(home).factory_root, journal, JsonschemaValidator()),
-        JsonSnapshotRepository(FactoryHome(home).factory_root, journal),
+        snapshots,
         JsonHealthProblemRepository(FactoryHome(home).health_file),
         bus,
         YamlPlanRepository(home / "gate" / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator()),
@@ -462,6 +481,8 @@ def _real_target(config, home: Path, origin: Path, health=None) -> StartFactoryU
     bus.register(LaunchSessionCommand, lambda command: command.agent_id)
     bus.register(EnsureGeneralChannelCommand, lambda command: None)
     bus.register(EnsureInterviewsChannelCommand, lambda command: None)
+    seed = SeedContactsHandler(SeedContactsUseCase(snapshots, FakeConfig(config)))
+    bus.register(seed.command_type, seed.execute)
     return StartFactoryUseCase(
         FileBlueprintRepository(),
         FakeConfig(config),
@@ -616,6 +637,7 @@ def test_should_keep_live_agents_resume_registered_dead_ones_and_start_the_rest_
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
         EnsureInterviewsChannelCommand(),
+        SeedContactsCommand(),
         _launch("architect", resume_session_id="s-architect"),
         _launch("review-lead"),
         _launch("operations-director"),
@@ -647,6 +669,7 @@ def test_should_start_a_flagged_non_validator_fresh_when_it_is_registered(config
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
         EnsureInterviewsChannelCommand(),
+        SeedContactsCommand(),
         _launch("po"),
         _launch("architect"),
         _launch("delivery-manager"),
@@ -659,6 +682,7 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
     # Arrange
     mock_bus = FakeBus()
     mock_bus.failures += [
+        None,
         None,
         None,
         None,
@@ -683,6 +707,7 @@ def test_should_name_the_agents_already_running_when_a_later_launch_is_refused(c
         GradeReadinessCommand("start", RELATIVE),
         EnsureGeneralChannelCommand(),
         EnsureInterviewsChannelCommand(),
+        SeedContactsCommand(),
         _launch("po"),
         _launch("architect"),
     ]
@@ -692,7 +717,7 @@ def test_should_pass_the_refusal_on_unchanged_when_the_first_launch_is_refused(c
     # Arrange
     mock_bus = FakeBus()
     taken = FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Nahida")
-    mock_bus.failures += [None, None, None, None, None, taken]
+    mock_bus.failures += [None, None, None, None, None, None, taken]
     target = _target(config, bus=mock_bus)
 
     # Act
