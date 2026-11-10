@@ -377,8 +377,9 @@ read one source."
 "$CELESTIA" stop
 ```
 
-Expected: `Stopping. Each Agent saves its work first.` then `Stopped. No Agent runs.` This can take up to
-three minutes. Say that before you run it:
+Expected: `Stopping. Each Agent saves its work first.` with its health clause after it, then a progress
+line every 5 s that names how many Agents are still saving and how long the wait has run, then
+`Stopped. No Agent runs.` This can take up to three minutes. Say that before you run it:
 
 > Stop is not a kill. Each Agent writes a diary entry, saves its memory and reports. Then the session ends.
 

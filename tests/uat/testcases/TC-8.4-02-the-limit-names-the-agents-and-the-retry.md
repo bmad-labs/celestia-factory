@@ -24,6 +24,10 @@ sessions ended at 193 s, inside the limit.
 
 ## Scenario, for the User to run if a hung tick ever happens
 
+**Priority**: Medium  
+**Design Ref**: `epics.md:2123-2124` (Story 8.4, FR-43, NFR-7); `shared/transports/cli/runner_commands.py`
+`_limit_message`; `shared/domain/constants/timings.py` `STOP_WAIT`
+
 **Given** five registered sessions whose saves never arrive, and a runner whose tick stops advancing  
 **When** `celestia stop` runs past `STOP_WAIT` 205 s  
 **Then** it prints progress lines until the limit, then one message that names the Agents still saving  

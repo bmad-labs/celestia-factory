@@ -120,6 +120,10 @@ def test_should_end_every_session_and_boot_the_job_out_when_the_cli_stops(factor
     assert target.windows() == []
     # The CLI unloaded the launchd job after the shutdown, under its own label.
     assert target.launchd_calls()[0] == f"launchctl bootout gui/{os.getuid()}/dev.celestia.acme-shop.runner"
+    # The progress lines are the User's proof that a stop is working, and they go to stderr, so `--json`
+    # keeps stdout to the response object alone.
+    assert "Stopping. Each Agent saves its work first." in target.last_cli.stderr
+    assert "Waited" in target.last_cli.stderr
     # The stop is finished in the runner state the CLI read before it booted the job out.
     stop = json.loads((target.home.root / "registry" / "stop.json").read_text(encoding="utf-8"))
     assert (stop["stopping"], stop["finished_at"] is not None) == (False, True)

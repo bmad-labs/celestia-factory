@@ -1,3 +1,4 @@
+import contextlib
 import sys
 import time
 from collections.abc import Callable, Mapping
@@ -165,8 +166,12 @@ DEFAULT_STOP_WATCH = StopWatch()
 
 
 def _report_progress(line: str) -> None:
-    """A stop's progress is not the command's answer: stdout keeps one response, so the lines go to stderr."""
-    print(line, file=sys.stderr)
+    """A stop's progress is not the command's answer: stdout keeps one response, so the lines go to stderr.
+
+    A closed stream (`celestia stop | head -1`) must never end the wait or skip the bootout.
+    """
+    with contextlib.suppress(OSError):
+        print(line, file=sys.stderr)
 
 
 def stop(
@@ -174,7 +179,7 @@ def stop(
     launchd: LaunchdApi,
     label: str,
     *,
-    saving: Callable[[], tuple[str, ...]],
+    saving: Callable[[], tuple[str, ...] | None],
     watch: StopWatch = DEFAULT_STOP_WATCH,
     report: Callable[[str], None] = _report_progress,
 ) -> Response:
@@ -186,7 +191,15 @@ def stop(
     started = call_runner(runner, "control.stop", {})
     if started.status is not Status.OK:
         return started
-    stopped, names = _wait_until_stopped(runner, watch, saving, report, plain_summary(started))
+    stopped, names, unreachable = _wait_until_stopped(runner, watch, saving, report, plain_summary(started))
+    if stopped is None and unreachable:
+        # A runner that stopped answering cannot still be saving, so its job is unloaded rather than left
+        # to look like a slow stop. A real timeout keeps the job, because the shutdown may still finish.
+        try:
+            launchd.bootout(label)
+        except FactoryError as error:
+            return Response.failure(error.error_code, error.message)
+        return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, _unreachable_message())
     if stopped is None:
         return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, _limit_message(watch.limit, names))
     try:
@@ -199,44 +212,52 @@ def stop(
 def _wait_until_stopped(
     runner: RunnerApi,
     watch: StopWatch,
-    saving: Callable[[], tuple[str, ...]],
+    saving: Callable[[], tuple[str, ...] | None],
     report: Callable[[str], None],
     headline: str,
-) -> tuple[Response | None, tuple[str, ...]]:
+) -> tuple[Response | None, tuple[str, ...] | None, bool]:
     """Poll `control.status` until it answers `stopped`.
 
     An answer that is not yet `stopped` saves work, so the headline goes out once and the count follows:
-    one line every `line_seconds`, or sooner when the count changed. The last names come back with None,
-    so the limit message can say who is still saving.
+    one line per `line_seconds`, or sooner when the count changed. The line is due one poll early, because
+    the wait only looks at the clock between polls: with a 1 s poll a 5 s promise means a line every 4 s,
+    and the printed gap stays inside 5 s even when a poll costs a little. The last names come back with a
+    failed wait, so the limit message can say who is still saving; the flag says the runner stopped
+    answering rather than the wait running out.
     """
     started = watch.monotonic()
     deadline = started + watch.limit.total_seconds()
-    reported_at: float | None = None
+    next_line: float | None = None
     last: tuple[str, ...] | None = None
-    names: tuple[str, ...] = ()
+    names: tuple[str, ...] | None = ()
     while True:
         response = call_runner(runner, "control.status", {})
         if response.status is not Status.OK:
-            return None, names
+            return None, names, True
         if (response.data or {}).get("state") == "stopped":
-            return response, names
+            return response, names, False
         now = watch.monotonic()
         names = saving()
-        if reported_at is None:
+        if next_line is None:
             report(headline)
-            reported_at = now
-        elif now - reported_at >= watch.line_seconds or names != last:
+            next_line = now + watch.line_seconds
+        elif now + watch.poll >= next_line or names != last:
             report(_progress_line(names, int(now - started)))
-            reported_at = now
+            next_line = now + watch.line_seconds
         last = names
         if now >= deadline:
-            return None, names
+            return None, names, False
         watch.sleep(watch.poll)
 
 
-def _progress_line(names: tuple[str, ...], waited: int) -> str:
-    """One stop progress line: how many Agents still save, and how long the User has waited."""
-    if not names:
+def _progress_line(names: tuple[str, ...] | None, waited: int) -> str:
+    """One stop progress line: what the record says is saving, and how long the User has waited.
+
+    `None` is "the record did not read": a stop that cannot tell must not claim that nothing is saving.
+    """
+    if names is None:
+        count = "Reading the shutdown state"
+    elif not names:
         count = "No Agent is still saving"
     elif len(names) == 1:
         count = "1 Agent is still saving"
@@ -245,12 +266,20 @@ def _progress_line(names: tuple[str, ...], waited: int) -> str:
     return f"{count}. Waited {waited} s."
 
 
-def _limit_message(limit: timedelta, names: tuple[str, ...]) -> str:
+def _limit_message(limit: timedelta, names: tuple[str, ...] | None) -> str:
     """The timeout answer: the limit, the Agents still saving, and the command that retries the stop."""
     message = f"The Factory is still stopping after {int(limit.total_seconds())} s."
     if names:
         message += f" Still saving: {', '.join(names)}."
     return message + " The launchd job stays loaded; run `celestia status` and `celestia stop` again"
+
+
+def _unreachable_message() -> str:
+    """The runner vanished mid-wait: the session saves ended with it, so the job goes and Start resumes."""
+    return (
+        "The runner stopped answering before the stop finished. Its launchd job was unloaded; "
+        "run `celestia start` again"
+    )
 
 
 def _wait_until_running(

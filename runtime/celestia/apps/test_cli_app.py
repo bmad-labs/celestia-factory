@@ -982,6 +982,22 @@ def _stop_target(responses, saving=lambda: ()):
     return result, runner, launchd
 
 
+def _stop_with_fake_clock(monkeypatch):
+    """`cli_app.stop` with its real body and a scripted clock: the CLI keeps its wiring and its stream."""
+    clock = StopClock()
+    watch = runner_commands.StopWatch(
+        limit=timedelta(seconds=30),
+        poll=1.0,
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+    )
+
+    def stop_with_watch(runner, launchd, label, *, saving):
+        return runner_commands.stop(runner, launchd, label, saving=saving, watch=watch)
+
+    monkeypatch.setattr(cli_app, "stop", stop_with_watch)
+
+
 def test_should_boot_the_job_out_only_after_the_status_answers_stopped():
     # Arrange
     responses = [STOP_OK, STILL_RUNNING, STOPPED]
@@ -1053,6 +1069,51 @@ def test_should_read_the_saving_agents_from_stop_json_when_the_cli_builds_its_li
 
     # Assert
     assert result == ("po",)
+
+
+def test_should_read_no_state_when_the_stop_record_is_missing(tmp_path):
+    # Arrange
+    target = cli_app._saving
+
+    # Act
+    result = target(FactoryHome(tmp_path / "home"))
+
+    # Assert
+    assert result is None
+
+
+def test_should_count_the_agents_from_stop_json_on_the_cli_progress_line(
+    product_checkout, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(product_checkout)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    now = datetime.now(UTC)
+    JsonStopRepository(HOME.stop_file).save(
+        Shutdown(
+            stopping=True,
+            started_at=now,
+            sessions=(
+                SessionShutdown("po", ShutdownPhase.NOTICE, now),
+                SessionShutdown("architect", ShutdownPhase.NOTICE, now),
+            ),
+        )
+    )
+    runner = ScriptedRunner([STOP_OK, *[STILL_RUNNING] * 5, STOPPED])
+    launchd = RecordingLaunchd()
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", lambda *arguments, **named: runner)
+    _stop_with_fake_clock(monkeypatch)
+    target = main
+
+    # Act
+    exit_code = target(["stop"], environment=ENVIRONMENT, launchd=launchd)
+    captured = capsys.readouterr()
+
+    # Assert
+    assert exit_code == 0
+    assert "2 Agents are still saving" in captured.err
+    assert captured.out.startswith("Stopped.")
+    assert launchd.booted == ["dev.celestia.acme-shop.runner"]
 
 
 def test_should_run_the_pinned_smoke_test_and_print_each_check_when_smoke_test_is_asked(capsys):
