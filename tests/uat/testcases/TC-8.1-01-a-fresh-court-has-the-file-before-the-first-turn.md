@@ -40,7 +40,7 @@ product's own report.
 **Given** a fresh court with no `factory/state` branch and no `contacts.json`  
 ```bash
 export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the Factory checkout}"
-export RUN_DIR="${RUN_DIR:?export RUN_DIR to this run's folder}"
+export RUN_DIR="${RUN_DIR:?export RUN_DIR to the folder of this run}"
 export PRODUCT_ROOT="${PRODUCT_ROOT:?export PRODUCT_ROOT to the product repo}"
 export FACTORY_HOME="${FACTORY_HOME:-$HOME/.celestia/bmad-labs-celestia-factory-test}"
 export BLUEPRINT="$PRODUCT_ROOT/.ai-aftifacts/planning-artifacts"
@@ -108,13 +108,56 @@ while read -r agent pane; do
   tmux -L celestia capture-pane -p -S -200 -t "$pane" >> "$RUN_DIR/evidence/tc-8101-panes.txt"
 done < "$RUN_DIR/evidence/tc-8101-windows.txt"
 
-# A pane that never mentions the file passes. A hit is a fail: the pane says, in the Agent's own words,
-# that `contacts` / `contacts.json` is `no`, `missing`, `absent`, `not found`, `cannot find`, `cannot be
-# found` or `no such file`, in either order. The matching lines are kept under
-# `tc-8101-missing-hits.txt`, so a reader can judge each hit; a boot instruction that names the file
-# without a failure word is not a hit.
-grep -Ein '(^|[^a-z])no (\.factory/)?contacts(\.json)?|contacts(\.json)?[^.;<]{0,30}(missing|absent|no such file|cannot find|cannot be found|not found)|(missing|absent|no such file|cannot find|cannot be found|not found)[^.;<]{0,20}(\.factory/)?contacts' \
-  "$RUN_DIR/evidence/tc-8101-panes.txt" > "$RUN_DIR/evidence/tc-8101-missing-hits.txt" || true
+# The AC 2 rule, one file used twice. A pane line FAILS when it mentions `contacts` and holds an error
+# phrasing — `no such file`, `cannot find`, `does not exist`, `failed to open`, `not found`, `is missing`,
+# `is absent`, or `missing` beside `contacts.json` — unless the same line also holds a negation or
+# reassurance: `present`, `nothing missing`, `not missing`, `none is missing`, `no missing`, `exists`,
+# `is there`. So the real defect wording "contacts.json is missing" fails, and "is present, nothing
+# missing" passes. A boot instruction that only names the file is not a hit.
+cat > "$RUN_DIR/evidence/tc-8101-contacts-rule.py" <<'PY'
+import re
+import sys
+
+MENTIONS = re.compile(r"contacts(\.json)?", re.I)
+ERROR = re.compile(
+    r"no such file|cannot find|does not exist|failed to open|not found|is missing|is absent|missing", re.I
+)
+OK = re.compile(
+    r"present|nothing missing|not missing|none is missing|none missing|no missing|exists|is there", re.I
+)
+SAMPLES = {
+    "true-missing": (
+        "`.factory/contacts.json` is missing on a fresh court, so no Agent can message another.",
+        True,
+    ),
+    "benign-present": (
+        "`.factory/contacts.json` is present with every Agent; nothing is missing.",
+        False,
+    ),
+}
+
+
+def fails(line: str) -> bool:
+    return bool(MENTIONS.search(line) and ERROR.search(line) and not OK.search(line))
+
+
+if len(sys.argv) == 2 and sys.argv[1] == "--selfcheck":
+    for name, (line, expected) in SAMPLES.items():
+        print(name, fails(line), "expected", expected)
+    print("selfcheck-ok", all(fails(line) == expected for line, expected in SAMPLES.values()))
+else:
+    lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+    hits = [line for line in lines if fails(line)]
+    with open(sys.argv[2], "w", encoding="utf-8") as handle:
+        handle.write("".join(f"{line}\n" for line in hits))
+    print("panes", len(lines), "hits", len(hits))
+PY
+
+# Both directions of the rule, before any pane is judged.
+python3 "$RUN_DIR/evidence/tc-8101-contacts-rule.py" --selfcheck \
+  > "$RUN_DIR/evidence/tc-8101-rule-selfcheck.txt"
+python3 "$RUN_DIR/evidence/tc-8101-contacts-rule.py" \
+  "$RUN_DIR/evidence/tc-8101-panes.txt" "$RUN_DIR/evidence/tc-8101-missing-hits.txt"
 wc -l < "$RUN_DIR/evidence/tc-8101-missing-hits.txt" | tr -d ' ' \
   > "$RUN_DIR/evidence/tc-8101-missing-count.txt"
 
@@ -129,12 +172,14 @@ lists = document["may_message"]
 roles = ("po", "architect", "delivery-manager", "review-lead", "operations-director")
 mtimes = (evidence / "tc-8101-mtimes.txt").read_text(encoding="utf-8")
 missing = int((evidence / "tc-8101-missing-count.txt").read_text(encoding="utf-8").strip() or 0)
+selfcheck = (evidence / "tc-8101-rule-selfcheck.txt").read_text(encoding="utf-8")
 checks = {
     "updated-by": document["updated_by"] == "runner",
     "keys-five": sorted(lists) == sorted(roles),
     "four-contacts-each": all(len(lists.get(role, [])) == 4 for role in roles),
     "no-self": all(role not in lists.get(role, []) for role in roles),
     "contacts-first": "contacts-first True" in mtimes,
+    "rule-selfcheck": "selfcheck-ok True" in selfcheck,
     "no-missing-report": missing == 0,
 }
 for name, held in checks.items():
@@ -147,8 +192,8 @@ PY
 `tc-8101-mtimes.txt` prints `contact-before-first-turn True`)  
 **And** its `updated_by` is `runner`, because the runner seeded it  
 (verify: `tc-8101-checks.txt` prints `updated-by True`)  
-**And** no Agent's first turn reports the file missing, absent or not found  
-(verify: `tc-8101-checks.txt` prints `no-missing-report True`, `cat "$RUN_DIR/evidence/tc-8101-missing-count.txt"` prints `0`, and `wc -l < "$RUN_DIR/evidence/tc-8101-missing-hits.txt"` prints `0`)  
+**And** no Agent's first turn reports the file as an error — the AC 2 rule below treats a line that mentions `contacts` and holds `no such file`, `cannot find`, `does not exist`, `failed to open`, `not found`, `is missing` or `is absent` as the fail, unless it also holds a negation or reassurance; the self-check records both directions  
+(verify: `tc-8101-checks.txt` prints `rule-selfcheck True` and `no-missing-report True`, `cat "$RUN_DIR/evidence/tc-8101-rule-selfcheck.txt"` prints `true-missing True expected True`, `benign-present False expected False` and `selfcheck-ok True`, `cat "$RUN_DIR/evidence/tc-8101-missing-count.txt"` prints `0`, and `wc -l < "$RUN_DIR/evidence/tc-8101-missing-hits.txt"` prints `0`)  
 **And** every check holds at once  
 (verify: `grep -c '^checks-ok True$' "$RUN_DIR/evidence/tc-8101-checks.txt"` prints `1`)  
 

@@ -37,7 +37,7 @@ are missing and rewrites no list that exists"), AD-11; `modules/talk/usecases/se
 **Given** the seeded court from TC-8.1-01  
 ```bash
 export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the Factory checkout}"
-export RUN_DIR="${RUN_DIR:?export RUN_DIR to this run's folder}"
+export RUN_DIR="${RUN_DIR:?export RUN_DIR to the folder of this run}"
 export PRODUCT_ROOT="${PRODUCT_ROOT:?export PRODUCT_ROOT to the product repo}"
 export FACTORY_HOME="${FACTORY_HOME:-$HOME/.celestia/bmad-labs-celestia-factory-test}"
 export BLUEPRINT="$PRODUCT_ROOT/.ai-aftifacts/planning-artifacts"

@@ -34,7 +34,7 @@ committer on `factory/state`); `designs/02-factory-records/README.md`; `modules/
 **Given** the restarted court with the seeded file  
 ```bash
 export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the Factory checkout}"
-export RUN_DIR="${RUN_DIR:?export RUN_DIR to this run's folder}"
+export RUN_DIR="${RUN_DIR:?export RUN_DIR to the folder of this run}"
 export FACTORY_HOME="${FACTORY_HOME:-$HOME/.celestia/bmad-labs-celestia-factory-test}"
 export STATE="$FACTORY_HOME/gate/state"
 mkdir -p "$RUN_DIR/evidence"
