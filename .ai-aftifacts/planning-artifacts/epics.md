@@ -15,6 +15,7 @@ inputDocuments:
   - .ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/designs/06-data-modeling/README.md
   - .ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/designs/07-sequences/README.md
   - .ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/designs/09-story-pipeline/README.md
+  - tests/uat/run/2026-11-10-04/summary.md
 ---
 
 # celestia-factory - Epic Breakdown
@@ -94,6 +95,15 @@ Requirement ids keep the PRD numbering (`FR-1` … `FR-38`, `NFR-1` … `NFR-6`)
 - FR-25: The Operations Director opens Proposals (Factory rules, Agent Profiles, skills) as small PRs with evidence and an expected metric effect. For a Blueprint finding it asks the PO or Architect Agent. A cost Proposal states the expected cost per finished Story and quality effect and must not lower SM-2, SM-3, SM-5 or SM-8; a drop after merge triggers a rollback proposal. Proposals are checked on past finished cases first. Only the User merges. The next report shows whether the metric moved; every merged Proposal can be rolled back.
 - FR-26: The PO and Architect Agents open a Blueprint Change PR when the Blueprint is unclear, wrong or missing something. Blocked work waits; other work continues. After the User merges, the PO Agent re-checks planned Stories and updates the affected ones.
 
+**Fixes from a live run (2026-11-10)**
+
+- FR-40: The PO stops for the User's split approval before it opens the Plan PR, and records that answer as the Decision Record on that PR. No Plan PR opens without the question, and the User's answer is the only thing that lets it merge.
+- FR-41: A fresh court holds `.factory/contacts.json` before any Agent's first turn, filled from the Roles that started, so every Agent can message its contacts from its first minute.
+- FR-42: The plan names a spec path the PO can actually write. When BMAD is not installed in the product repo, the plan says so before the User approves it, and the Plan PR head does not change after the approval.
+- FR-43: `celestia stop` names the Agent it is waiting for and how long it has waited, at least every 5 s, so the User can tell a slow save from a hung stop.
+- FR-44: `celestia auth` answers before a runner exists, so the User can check the Claude Code sign-in before the first `start`.
+- FR-45: The two tmux windows open as two tabs on iTerm2 3.7.x, or the CLI names the setting that turns it on, so the User sees the court as one window.
+
 ### NonFunctional Requirements
 
 - NFR-1 Traceability: every decision traces from a Story to the Channel, PR or issue where it was made, and to the Blueprint section behind it.
@@ -102,6 +112,7 @@ Requirement ids keep the PRD numbering (`FR-1` … `FR-38`, `NFR-1` … `NFR-6`)
 - NFR-4 Recoverability: all state lives in files and GitHub; any session can restart and continue. All of `.factory/` is committed; oversize files roll into an archive; nothing is deleted.
 - NFR-5 Maintainability: the Review Lead checks simplicity and maintainability. Each product repo has a Protected Quality Contract of deterministic checks with thresholds, run on every PR; only the User loosens a threshold.
 - NFR-6 Clear thinking: every Agent says what it understood before it acts and records why it chose its approach.
+- NFR-7 Visible progress: no command leaves the User without a progress line for more than 5 s while it waits.
 
 Success metrics to instrument (PRD §7): SM-1 User interruptions, SM-2 Blueprint accuracy, SM-3 product quality, SM-4 hands-off merges, SM-5 first-pass approval, SM-6 cost per merged PR, SM-7 Proposal impact, SM-8 holdout pass rate, SM-9 planned User work, SM-10 merges that keep Gold; counter-metrics SM-C1 to SM-C3.
 
@@ -261,6 +272,16 @@ None. The Factory has no UI of its own: GitHub and Claude Code are the only surf
 | NFR-5 Maintainability | Epic 5 (Quality Contract in CI, review lens) |
 | NFR-6 Clear thinking | Epic 2 (Diary decisions); Epic 4 (Dev Agent states understanding) |
 
+### FR Coverage Map (Epic 8)
+
+FR-40: Epic 8, Story 8.2 - the split approval comes before the Plan PR
+FR-41: Epic 8, Story 8.1 - a fresh court has the contacts list
+FR-42: Epic 8, Story 8.3 - the plan names a spec the PO can write
+FR-43: Epic 8, Story 8.4 - stop reports the Agent it waits for
+FR-44: Epic 8, Story 8.5 - the sign-in can be read before the first start
+FR-45: Epic 8, Story 8.6 - the court shows as two tabs
+NFR-7: Epic 8, Story 8.4 - a progress line at least every 5 s
+
 ## Epic List
 
 ### Epic 1: Start, watch and control the Factory
@@ -304,6 +325,12 @@ When a Feature is done, the User gets a plain report: what was built, how to try
 The Operations Director reviews cost per Story, session logs and Help Requests every day, interviews Agents, keeps and publishes the Factory Wiki, and sends the User small change PRs with evidence. The User merges them or not; every merged change can be rolled back.
 **FRs covered:** FR-22 (Librarian, publish), FR-23, FR-24, FR-25.
 **Notes:** `factory-operations-director` skill, daily clock, Story cost ledger and summary, `celestia session-log` slices, Wiki Librarian, Wiki publish PR, Proposal PRs.
+
+### Epic 8: The court survives a live run
+
+A live end-to-end run on the VM found seven defects that unit tests and headless runs could not see. The court starts with the contacts list every Agent needs, the PO asks before it opens the Plan PR, the plan names a spec the PO can write, `stop` says what it is waiting for, the sign-in can be checked before the first `start`, and the court shows as one window with two tabs.
+**FRs covered:** FR-40, FR-41, FR-42, FR-43, FR-44, FR-45. **NFRs:** NFR-7.
+**Notes:** Source is `tests/uat/run/2026-11-10-04/summary.md`. FR-44 and FR-45 change design contracts, so a `bmad-correct-course` proposal comes first. Each story carries a UAT case that drives the real path on the VM, because every one of these defects passed the unit suite.
 
 ## Epic 1: Start, watch and control the Factory
 
@@ -2003,3 +2030,140 @@ So that what the Factory learned becomes shared knowledge of the repo and reache
 
 **Given** any Agent writes `factory_wiki_path`, or another PR touches it
 **Then** the write is denied (`CF202`) and that PR is Bronze
+
+## Epic 8: The court survives a live run
+
+A live end-to-end run on the VM found defects that the unit suite and every headless run could not see.
+The court now starts with the contacts list every Agent needs, the PO asks before it opens the Plan PR, the
+plan names a spec the PO can write, `stop` says what it is waiting for, the sign-in can be checked before
+the first `start`, and the court shows as one window with two tabs. Source of truth for the defects:
+`tests/uat/run/2026-11-10-04/summary.md`.
+
+### Story 8.1: Every Agent has its contacts from the first minute
+
+As the User,
+I want `.factory/contacts.json` to exist before any Agent's first turn,
+So that the Agents can message each other instead of reporting a missing file (FR-41).
+
+**Acceptance Criteria:**
+
+**Given** a court with no `.factory/contacts.json`
+**When** `start` brings the session up
+**Then** the runner writes the file before the first Agent's first turn, with one `may_message` list per started Role taken from the Term Set and the Role map
+
+**Given** that file
+**When** an Agent reads it in its first turn
+**Then** it finds its own entry and its contacts, and no Agent reports the file missing
+
+**Given** `.factory/contacts.json` already holds lists the Delivery Manager wrote with `celestia contacts set`
+**When** the Factory starts again
+**Then** the runner keeps the DM's lists, seeds only the Roles that are missing, and writes no change when nothing is missing
+
+**Given** the file changed in a run
+**Then** it is committed on `factory/state` like every other `.factory/` record
+
+### Story 8.2: The PO asks before the Plan PR opens
+
+As the User,
+I want the split question before anything is pushed,
+So that my answer is the thing that lets the plan merge, not an afterthought (FR-40).
+
+**Acceptance Criteria:**
+
+**Given** the PO has finished the split
+**When** it is ready to write the plan
+**Then** it asks the User one question naming the work units and Stories, and opens no Plan PR
+
+**Given** the User answered in plain words
+**Then** one `decision.recorded` is written with `subject: split`, the User's own `user_words`, the `work_unit`, and a `copy_url` naming the Plan PR
+**And** the Plan PR opens, or is updated, so its head is the commit the record covers
+
+**Given** the User has not answered
+**Then** no Plan PR exists and `celestia status` reports `1 question for you.`
+
+**Given** the PR head moved after the record
+**Then** the merge refuses `CF412`, and the PO asks again rather than reusing the old answer
+
+### Story 8.3: The plan names a spec the PO can write
+
+As the User,
+I want the plan to name a spec path that exists when I approve it,
+So that the head I approve is the head that merges (FR-42).
+
+**Acceptance Criteria:**
+
+**Given** BMAD is not installed in the product repo
+**When** the PO plans
+**Then** the plan names the spec path it will write and says where `bmad-spec` comes from, before it asks for approval
+
+**Given** the approved plan
+**Then** the Plan PR already contains the files the plan names, `SPEC.md` included, and no later commit is needed for the spec alone
+
+**Given** a plan whose `spec.path` the PO cannot write
+**Then** `celestia pr open` refuses `CF101` naming that path, and the PO corrects the plan instead of asking again
+
+**Given** the User approved a Plan PR head
+**Then** the merged commit is that head, and any later commit needs a new answer
+
+### Story 8.4: Stop says which Agent it waits for
+
+As the User,
+I want to see who is still saving,
+So that I know a slow stop from a hung one (FR-43, NFR-7).
+
+**Acceptance Criteria:**
+
+**Given** five live sessions
+**When** `celestia stop` runs
+**Then** it prints `Stopping. Each Agent saves its work first.`, then one line at least every 5 s naming how many Agents are still saving and how long it has waited
+
+**Given** one Agent's save finishes
+**Then** the next progress line counts one fewer
+
+**Given** the wait passes the shutdown limit
+**Then** the message names the Agents still saving and the retry command, and the exit code is unchanged
+
+**Given** no Agent is still saving
+**Then** it prints `Stopped. No Agent runs.` and exits 0
+
+### Story 8.5: The sign-in can be read before the first start
+
+As the User,
+I want `celestia auth` to answer on a fresh machine,
+So that I can fix the sign-in before my first `start` instead of reading a refusal (FR-44).
+
+**Acceptance Criteria:**
+
+**Given** no runner is running
+**When** `celestia auth` runs
+**Then** it answers the sign-in state from the Factory's own `claude auth status`, exits 0, and never answers `CF601`
+
+**Given** no runner and no sign-in
+**Then** it answers `CF612` with the authorize URL and `celestia login --code <code>`
+
+**Given** a runner is running
+**Then** it answers from `control.auth` as it does today, and the two paths agree on the same machine
+
+**Given** the design change is approved by `bmad-correct-course`
+**Then** `designs/01-project-structure/README.md` no longer lists `auth` as a runner-only method
+
+### Story 8.6: The court opens as one window with two tabs
+
+As the User,
+I want the Factory and Labs windows in one iTerm2 window as two tabs,
+So that the court is one place on my screen (FR-45).
+
+**Acceptance Criteria:**
+
+**Given** iTerm2 3.7.x with the tmux integration
+**When** `celestia open` runs
+**Then** the session's two windows appear as two tabs in one window, named `Factory` and `Labs`
+
+**Given** iTerm2 cannot be told to do it
+**Then** the CLI prints the exact setting path, still opens the view, and exits 0
+
+**Given** a view is already attached
+**Then** nothing new opens, and the command says the view is already there
+
+**Given** an iTerm2 version without the feature
+**Then** the command still opens the view and names the manual step, and never fails
