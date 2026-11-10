@@ -1,0 +1,212 @@
+# TC-8.4-01: A stop says who is still saving, at least every 5 s
+
+Proves Story 8.4 acceptance criteria 1 and 2 (`epics.md:2116-2121`, FR-43, NFR-7) on a real runner: after
+`control.stop`, `celestia stop` prints `Stopping. Each Agent saves its work first.` once, then one progress
+line at least every 5 s that names how many Agents still save and how long it has waited, and the next line
+counts one fewer when a save lands.
+
+**Status**: NOT RUN — runnable on the VM; the leader dispatches the run
+
+**Host / environment**: the VM `factory-lab`; a scratch Factory home `$RUN_DIR/home` served by the real
+`runner_app.py` of this checkout under the scratch launchd label `dev.celestia.cfuat-uat84.runner`; the real
+`celestia` CLI; the private tmux server `-L celestia` with five panes whose pids are registered as the five
+shared Agents. No GitHub, keychain, product repo or Claude Code turn is used: the config is deliberately
+missing, so no wake reaches a pane. The five panes save nothing until the case sends `celestia final-save`
+to two of them.
+
+**Harness gate**: Control YES — the case drives the real runner, the real CLI and the real tmux panes.
+Observation YES — it reads the CLI's own timestamped progress lines and `registry/stop.json`, never the
+product's own report.
+
+## Preconditions
+
+- [ ] `PROJECT_ROOT` names the Factory checkout (verify: `test -f "$PROJECT_ROOT/runtime/celestia/apps/runner_app.py"; echo $?` prints `0`)  
+- [ ] `RUN_DIR` names this run's folder and `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"`)  
+- [ ] The VM `factory-lab` is running (verify: `tart-box status` prints `tart-box: factory-lab is on`)  
+
+---
+
+### TC-8.4-01: Five Agents save, two of them finish first
+
+**Priority**: High
+**Design Ref**: `epics.md:2116-2121` (Story 8.4, FR-43, NFR-7); `ARCHITECTURE-SPINE.md` AD-1 "Shutdown"
+(`registry/stop.json` holds the progress); `03-ingress-api/user-control.md` (stdout is the summary);
+`shared/domain/entities/shutdown.py` `Shutdown.saving`; `shared/domain/constants/timings.py`
+`STOP_PROGRESS_SECONDS`; `shared/transports/cli/runner_commands.py` `StopWatch` and `_progress_line`
+
+**Given** a scratch runner with five registered sessions that have not saved  
+```bash
+export RUN_DIR PROJECT_ROOT
+export FACTORY_HOME="$RUN_DIR/home"
+LABEL="dev.celestia.cfuat-uat84.runner"
+mkdir -p "$FACTORY_HOME/registry" "$FACTORY_HOME/logs" "$RUN_DIR/evidence"
+cat > "$RUN_DIR/env84.sh" <<ENV
+export PROJECT_ROOT="$PROJECT_ROOT"
+export FACTORY_HOME="$FACTORY_HOME"
+celestia() { FACTORY_HOME="\$FACTORY_HOME" uv run --no-project "\$PROJECT_ROOT/runtime/celestia/apps/cli_app.py" "\$@"; }
+ENV
+
+# A launchd job of this run's own label, so `celestia stop` has a job to boot out.
+cat > "$FACTORY_HOME/runner.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$LABEL</string>
+  <key>ProgramArguments</key><array>
+    <string>$(command -v uv)</string><string>run</string><string>--no-project</string>
+    <string>$PROJECT_ROOT/runtime/celestia/apps/runner_app.py</string>
+    <string>--home</string><string>$FACTORY_HOME</string>
+    <string>--repo</string><string>acme/uat84</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>$FACTORY_HOME/logs/runner.out.log</string>
+  <key>StandardErrorPath</key><string>$FACTORY_HOME/logs/runner.err.log</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>SSL_CERT_FILE</key><string>/etc/ssl/cert.pem</string>
+  </dict>
+</dict></plist>
+PLIST
+launchctl bootstrap "gui/$(id -u)" "$FACTORY_HOME/runner.plist"
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 60 1 -- test -S "$FACTORY_HOME/registry/runner.sock"
+
+# Five panes, one per shared Agent; a pane's shell pid is its registered session pid.
+tmux -L celestia kill-server 2>/dev/null || true
+tmux -L celestia new-session -d -s uat84 -n po -x 200 -y 50
+for agent in architect delivery-manager review-lead operations-director; do
+  tmux -L celestia new-window -d -t uat84 -n "$agent"
+done
+tmux -L celestia list-panes -t uat84 -F '#{window_name} #{pane_pid}' > "$RUN_DIR/evidence/tc-8401-panes.txt"
+
+python3 - "$FACTORY_HOME" "$RUN_DIR/evidence/tc-8401-panes.txt" <<'PY'
+import json, sys, uuid
+from datetime import UTC, datetime
+from pathlib import Path
+
+home, panes = Path(sys.argv[1]), Path(sys.argv[2])
+roles = ["po", "architect", "delivery-manager", "review-lead", "operations-director"]
+pids = {name: int(pid) for name, pid in (line.split() for line in panes.read_text().splitlines())}
+now = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+document = {
+    "sessions": [
+        {
+            "agent_id": role,
+            "role": role,
+            "session_id": str(uuid.uuid4()),
+            "pid": pids[role],
+            "display_name": role,
+            "window_id": "@0",
+            "marker": f"uat84-{role}",
+            "runtime_sha": "0" * 40,
+            "started_at": now,
+            "status": "idle",
+            "compactions": 0,
+            "compactions_unplanned": 0,
+        }
+        for role in roles
+    ],
+    "updated_at": now,
+}
+Path(home, "registry", "sessions.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+print("registered", sorted(pids))
+PY
+```  
+**Then** the runner answers and the registry holds five Agents  
+(verify: `python3 -c 'import json,os; print([s["agent_id"] for s in json.load(open(os.environ["FACTORY_HOME"]+"/registry/sessions.json"))["sessions"]])'`
+prints the five ids)  
+**And** no stop is recorded yet (verify: `test ! -f "$FACTORY_HOME/registry/stop.json"` exits 0)  
+
+**When** the User runs `celestia stop` and, after its first progress line, two Agents finish their save  
+```bash
+export RUN_DIR PROJECT_ROOT
+. "$RUN_DIR/env84.sh"
+export FACTORY_HOME="$RUN_DIR/home"
+mkfifo "$RUN_DIR/evidence/tc-8401-progress.fifo"
+while IFS= read -r line; do
+  printf '%s %s\n' "$(date +%s)" "$line"
+done < "$RUN_DIR/evidence/tc-8401-progress.fifo" > "$RUN_DIR/evidence/tc-8401-stop.txt" &
+READER=$!
+( celestia stop > "$RUN_DIR/evidence/tc-8401-stop-out.txt" \
+    2> "$RUN_DIR/evidence/tc-8401-progress.fifo"
+  echo "exit=$?" > "$RUN_DIR/evidence/tc-8401-exit.txt" ) &
+
+# A progress line proves the wait is under way, so the saves land on a running stop, not a guess.
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 30 1 -- grep -q 'Waited' "$RUN_DIR/evidence/tc-8401-stop.txt"
+cp "$FACTORY_HOME/registry/stop.json" "$RUN_DIR/evidence/tc-8401-stop-record-notice.json"
+
+tmux -L celestia send-keys -t uat84:po \
+  "FACTORY_HOME=$FACTORY_HOME uv run --no-project $PROJECT_ROOT/runtime/celestia/apps/cli_app.py final-save" Enter
+tmux -L celestia send-keys -t uat84:architect \
+  "FACTORY_HOME=$FACTORY_HOME uv run --no-project $PROJECT_ROOT/runtime/celestia/apps/cli_app.py final-save" Enter
+
+# The two saves drop the count; one more progress line proves it before the record is read.
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 60 1 -- \
+  grep -Eq '[0-3] Agents? (is|are) still saving|No Agent is still saving' "$RUN_DIR/evidence/tc-8401-stop.txt"
+cp "$FACTORY_HOME/registry/stop.json" "$RUN_DIR/evidence/tc-8401-stop-record-saved.json"
+
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 240 2 -- test -f "$RUN_DIR/evidence/tc-8401-exit.txt"
+wait "$READER"
+
+# Read the evidence: the timestamps, the gaps, the counts and the answer, all from the run's own files.
+python3 - "$RUN_DIR/evidence" > "$RUN_DIR/evidence/tc-8401-checks.txt" <<'PY'
+import re, sys
+from pathlib import Path
+
+evidence = Path(sys.argv[1])
+rows = [
+    line.split(" ", 1)
+    for line in (evidence / "tc-8401-stop.txt").read_text(encoding="utf-8").splitlines()
+    if line
+]
+stamps = [int(stamp) for stamp, _ in rows]
+texts = [text for _, text in rows]
+counts = []
+for text in texts:
+    match = re.match(r"(\d+) Agents? (?:is|are) still saving", text)
+    if match:
+        counts.append(int(match.group(1)))
+    elif text.startswith("No Agent is still saving"):
+        counts.append(0)
+gaps = [later - earlier for earlier, later in zip(stamps, stamps[1:])]
+summary = (evidence / "tc-8401-stop-out.txt").read_text(encoding="utf-8").splitlines()[0]
+exit_line = (evidence / "tc-8401-exit.txt").read_text(encoding="utf-8").strip()
+print("headline", texts[0].startswith("Stopping. Each Agent saves its work first."))
+print("headline-count", texts.count("Stopping. Each Agent saves its work first."))
+print("lines", len(texts))
+print("gaps", gaps)
+print("gap-ok", all(gap <= 5 for gap in gaps))
+print("counts", counts)
+print("count-drops", bool(counts) and counts[0] == 5 and min(counts) <= 3)
+print("summary", summary)
+print("exit", exit_line)
+print(
+    "checks-ok",
+    all(
+        [
+            texts[0].startswith("Stopping. Each Agent saves its work first."),
+            texts.count("Stopping. Each Agent saves its work first.") == 1,
+            all(gap <= 5 for gap in gaps),
+            bool(counts) and counts[0] == 5 and min(counts) <= 3,
+            summary.startswith("Stopped. No Agent runs."),
+            exit_line == "exit=0",
+        ]
+    ),
+)
+PY
+cat "$RUN_DIR/evidence/tc-8401-checks.txt"
+```  
+**Then** the stop printed the headline once, then one line at least every 5 s  
+(verify: `tc-8401-checks.txt` prints `headline True`, `headline-count 1` and `gap-ok True`)  
+**And** the first progress line counts five and a later line counts three or fewer  
+(verify: `tc-8401-checks.txt` prints `counts` with `5` first and `count-drops True`)  
+**And** the stop answers `Stopped. No Agent runs.` with exit 0  
+(verify: `tc-8401-checks.txt` prints `summary Stopped. No Agent runs.` and `exit exit=0`)  
+**And** every check holds at once  
+(verify: `grep -c '^checks-ok True$' "$RUN_DIR/evidence/tc-8401-checks.txt"` prints `1`)  
+
+**Cleanup**:
+```bash
+launchctl bootout "gui/$(id -u)/dev.celestia.cfuat-uat84.runner" 2>/dev/null || true
+tmux -L celestia kill-server 2>/dev/null || true
+rm -f "$RUN_DIR/evidence/tc-8401-progress.fifo"
+rm -rf "$RUN_DIR/home"
+```

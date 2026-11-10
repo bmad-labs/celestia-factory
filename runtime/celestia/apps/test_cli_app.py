@@ -789,11 +789,12 @@ def test_should_boot_the_job_out_after_the_stop_answers_stopped(product_checkout
     # Act
     with running_runner():
         exit_code = target(["stop"], environment=ENVIRONMENT, launchd=launchd)
-    printed = capsys.readouterr().out
+    captured = capsys.readouterr()
 
     # Assert
     assert exit_code == 0
-    assert printed.startswith("Stopped.")
+    assert captured.out.startswith("Stopped.")
+    assert captured.err == ""
     assert launchd.booted == ["dev.celestia.acme-shop.runner"]
 
 
@@ -962,7 +963,7 @@ STOPPED = {
 }
 
 
-def _stop_target(responses):
+def _stop_target(responses, saving=lambda: ()):
     clock = StopClock()
     runner = ScriptedRunner(responses)
     launchd = RecordingLaunchd()
@@ -970,10 +971,13 @@ def _stop_target(responses):
         runner,
         launchd,
         "dev.celestia.acme-shop.runner",
-        wait=timedelta(seconds=3),
-        poll=1.0,
-        monotonic=clock.monotonic,
-        sleep=clock.sleep,
+        saving=saving,
+        watch=runner_commands.StopWatch(
+            limit=timedelta(seconds=3),
+            poll=1.0,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        ),
     )
     return result, runner, launchd
 
@@ -996,12 +1000,13 @@ def test_should_keep_the_job_loaded_and_answer_cf601_when_the_stop_never_finishe
     responses = [STOP_OK, *[STILL_RUNNING] * 10]
 
     # Act
-    result, _, launchd = _stop_target(responses)
+    result, _, launchd = _stop_target(responses, saving=lambda: ("po", "architect"))
 
     # Assert
     assert launchd.booted == []
     assert result.to_dict()["code"] == "CF601"
     assert "still stopping after 3 s" in result.message
+    assert "Still saving: po, architect." in result.message
 
 
 def test_should_answer_cf601_when_launchd_refuses_the_bootout():
@@ -1011,13 +1016,43 @@ def test_should_answer_cf601_when_launchd_refuses_the_bootout():
             raise FactoryError(ErrorCode.RUNNER_UNAVAILABLE, "launchd said no")
 
     runner = ScriptedRunner([STOP_OK, STOPPED])
-    target = runner_commands.stop(runner, Refusing(), "label", wait=timedelta(seconds=3), poll=1.0)
+    target = runner_commands.stop(
+        runner,
+        Refusing(),
+        "label",
+        saving=lambda: (),
+        watch=runner_commands.StopWatch(limit=timedelta(seconds=3), poll=1.0),
+    )
 
     # Act
     result = target
 
     # Assert
     assert (result.to_dict()["code"], result.message) == ("CF601", "launchd said no")
+
+
+def test_should_read_the_saving_agents_from_stop_json_when_the_cli_builds_its_list(tmp_path):
+    # Arrange
+    home = FactoryHome(tmp_path / "home")
+    home.registry.mkdir(parents=True)
+    now = datetime.now(UTC)
+    JsonStopRepository(home.stop_file).save(
+        Shutdown(
+            stopping=True,
+            started_at=now,
+            sessions=(
+                SessionShutdown("po", ShutdownPhase.NOTICE, now),
+                SessionShutdown("architect", ShutdownPhase.NOTICE, now, final_save_at=now),
+            ),
+        )
+    )
+    target = cli_app._saving
+
+    # Act
+    result = target(home)
+
+    # Assert
+    assert result == ("po",)
 
 
 def test_should_run_the_pinned_smoke_test_and_print_each_check_when_smoke_test_is_asked(capsys):

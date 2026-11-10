@@ -82,6 +82,10 @@ RUNNER_START_WAIT = timedelta(seconds=10)
 STOP_WAIT = FINAL_SAVE_TIMEOUT + SHUTDOWN_GRACE + 3 * RUNNER_TICK_INTERVAL
 # The stop poll asks `control.status` this often; each answer reads two small files.
 STOP_POLL_SECONDS = 1.0
+# NFR-7: no command leaves the User without a progress line for more than 5 s. The stop wait is the one
+# that easily runs past a minute, so its line repeats at this cadence; a change in the count prints one
+# sooner, because the User is watching for the saves to land.
+STOP_PROGRESS_SECONDS = 5.0
 # A GitHub hiccup fails one run and the next succeeds; 3 failed runs in a row (3 minutes of `loop`)
 # is a lasting problem worth a health problem. [ASSUMPTION], to tune with real runs.
 TIMER_FAILURES_BEFORE_HEALTH_PROBLEM = 3

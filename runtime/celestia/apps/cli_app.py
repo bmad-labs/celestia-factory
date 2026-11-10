@@ -35,6 +35,7 @@ from celestia.shared.domain.constants.timings import RUNNER_START_ANSWER_TIMEOUT
 from celestia.shared.domain.rules.agent_commands import AgentCommand, command_at
 from celestia.shared.domain.types.factory_home import FactoryHome, claude_tools
 from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository
+from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
 )
@@ -182,7 +183,7 @@ def _runner_command(
         return call_runner(runner, "control.hold", {"agent_id": arguments.agent, "hold": not arguments.off})
     if arguments.command == "stop":
         launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
-        return stop(runner, launchd, runner_label(repo()))
+        return stop(runner, launchd, runner_label(repo()), saving=lambda: _saving(home))
 
     def job() -> LaunchdJob:
         uv = shutil.which("uv")
@@ -206,6 +207,12 @@ def _deployed_sha(home: FactoryHome) -> str | None:
     """The SHA `registry/runtime.json` names, or None before the first deploy; `start` reloads on a gap."""
     deployed = FileRuntimeRepository(home.runtime, home.runtime_record, PosixFilePermissionsApi()).deployed()
     return deployed.sha if deployed is not None else None
+
+
+def _saving(home: FactoryHome) -> tuple[str, ...]:
+    """The Agents a stop still waits for, from the runner's own record: the CLI reads it between polls."""
+    shutdown = JsonStopRepository(home.stop_file).read()
+    return shutdown.saving if shutdown is not None else ()
 
 
 def _with_view(response: Response, view: str) -> Response:

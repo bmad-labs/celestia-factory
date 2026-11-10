@@ -276,3 +276,24 @@ def test_should_keep_the_fresh_key_absent_when_the_step_is_not_fresh():
 
     # Assert
     assert "fresh" not in document["sessions"][0]["relaunch"]
+
+
+def test_should_name_the_agents_with_no_save_when_the_stop_reads_its_saving_agents():
+    # Arrange
+    target = Shutdown(
+        stopping=True,
+        started_at=NOW,
+        sessions=(
+            _step("po", final_save_at=LATER),
+            _step("architect"),
+            _step("delivery-manager", phase=ShutdownPhase.TERM),
+            _step("review-lead", phase=ShutdownPhase.DONE),
+            _step("operations-director", phase=ShutdownPhase.DONE, final_save_at=LATER),
+        ),
+    )
+
+    # Act
+    result = target.saving
+
+    # Assert
+    assert result == ("architect", "delivery-manager")
