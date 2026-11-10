@@ -44,11 +44,24 @@ def test_should_run_osascript_with_the_create_window_script_when_iterm2_is_insta
             "-e",
             (
                 'tell application "iTerm2" to create window with default profile command '
-                '"tmux -L celestia -CC attach -d -t factory"'
+                "\"sh -lc 'tmux -L celestia -CC attach -d -t factory'\""
             ),
         ]
     ]
     assert mock_run.calls[0][1]["timeout"] == 60
+
+
+def test_should_run_the_command_through_a_login_shell_when_the_window_opens(iterm_app):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "", ""))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    target.open_window(ATTACH)
+
+    # Assert
+    assert 'command "sh -lc ' in mock_run.argvs[0][2]
+    assert "sh -lc tmux" not in mock_run.argvs[0][2]
 
 
 def test_should_answer_not_installed_without_osascript_when_the_app_is_missing(tmp_path):
@@ -97,4 +110,4 @@ def test_should_escape_quotes_and_backslashes_when_the_command_holds_them(iterm_
     target.open_window('echo "a\\b"')
 
     # Assert
-    assert mock_run.argvs[0][2].endswith('command "echo \\"a\\\\b\\""')
+    assert mock_run.argvs[0][2].endswith('command "sh -lc \'echo \\"a\\\\b\\"\'"')

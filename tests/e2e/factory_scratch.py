@@ -355,6 +355,17 @@ class ScratchFactory:
         )
         return [line for line in completed.stdout.splitlines() if line.strip()]
 
+    def panes(self) -> list[tuple[str, str]]:
+        """Every pane of the private server as `(tab, running command)`; one tab is one tmux window."""
+        completed = subprocess.run(
+            [*TMUX, "list-panes", "-a", "-F", "#{window_name} #{pane_current_command}"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        return [tuple(line.split(" ", 1)) for line in completed.stdout.splitlines() if line.strip()]
+
     def launchd_calls(self) -> list[str]:
         try:
             return self.launchd_log.read_text(encoding="utf-8").splitlines()

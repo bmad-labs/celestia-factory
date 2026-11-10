@@ -11,6 +11,9 @@ from celestia.shared.domain.types.tmux_window_state import TmuxWindowState
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
+PANE = "#{pane_id} #{pane_pid}"
+ARGV = ["/py", "factory_exec.py", "s-1", "/e", "--", "claude"]
+
 
 @pytest.fixture
 def tmux_folder(tmp_path):
@@ -21,80 +24,127 @@ def tmux_folder(tmp_path):
     return tmp_path
 
 
-def test_should_start_server_and_session_when_has_session_fails(tmux_folder):
+def _tmux(tmux_folder: Path, *arguments: str) -> list[str]:
+    return [str(tmux_folder / "tmux"), "-L", "celestia", *arguments]
+
+
+def test_should_create_the_session_and_its_first_tab_when_no_session_runs(tmux_folder):
     # Arrange
-    mock_run = FakeRun(lambda argv: (1, "", "no server running") if "has-session" in argv else (0, "", ""))
-    target = TmuxCliApi(lambda: f"/nowhere:{tmux_folder}", mock_run)
-
-    # Act
-    target.ensure_session()
-
-    # Assert
-    tmux = str(tmux_folder / "tmux")
-    assert mock_run.argvs == [
-        [tmux, "-L", "celestia", "has-session", "-t", "factory"],
-        [tmux, "-L", "celestia", "new-session", "-d", "-s", "factory", "-n", "runner-log"],
-    ]
-    assert mock_run.calls[0][1]["timeout"] == 10
-
-
-def test_should_start_nothing_when_the_session_runs(tmux_folder):
-    # Arrange
-    mock_run = FakeRun(lambda argv: (0, "", ""))
-    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
-
-    # Act
-    target.ensure_session()
-
-    # Assert
-    assert len(mock_run.calls) == 1
-
-
-def test_should_open_a_window_running_the_argv_and_return_its_ids_when_tmux_answers(tmux_folder):
-    # Arrange
-    mock_run = FakeRun(lambda argv: (0, "@7 48211\n", ""))
-    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
-
-    # Act
-    result = target.new_window(
-        "Nahida", Path("/w/po"), ["/py", "factory_exec.py", "s-1", "/e", "--", "claude"]
+    mock_run = FakeRun(
+        lambda argv: (1, "", "no server running") if "has-session" in argv else (0, "%7 48211\n", "")
     )
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.new_window("Factory", Path("/w/po"), ARGV)
 
     # Assert
-    assert result == TmuxWindow("@7", 48211)
-    assert mock_run.argvs == [
-        [
-            str(tmux_folder / "tmux"),
-            "-L",
-            "celestia",
+    assert result == TmuxWindow("%7", 48211)
+    assert mock_run.argvs[:2] == [
+        _tmux(tmux_folder, "has-session", "-t", "factory"),
+        _tmux(
+            tmux_folder,
+            "new-session",
+            "-d",
+            "-s",
+            "factory",
+            "-n",
+            "Factory",
+            "-c",
+            "/w/po",
+            "-P",
+            "-F",
+            PANE,
+            *ARGV,
+        ),
+    ]
+    assert mock_run.argvs[2:] == [
+        _tmux(tmux_folder, "set-option", "-w", "-t", "factory:Factory", "automatic-rename", "off"),
+        _tmux(tmux_folder, "select-layout", "-t", "factory:Factory", "tiled"),
+    ]
+
+
+def test_should_open_a_new_tab_when_the_session_runs_without_that_tab(tmux_folder):
+    # Arrange
+    answers = {
+        "has-session": (0, "", ""),
+        "list-windows": (0, "Factory\n", ""),
+        "new-window": (0, "%8 48212\n", ""),
+    }
+    mock_run = FakeRun(lambda argv: next((v for k, v in answers.items() if k in argv), (0, "", "")))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.new_window("Labs", Path("/w/lab-1"), ARGV)
+
+    # Assert
+    assert result == TmuxWindow("%8", 48212)
+    assert (
+        _tmux(
+            tmux_folder,
             "new-window",
             "-d",
             "-P",
             "-F",
-            "#{window_id} #{pane_pid}",
+            PANE,
             "-t",
             "factory:",
             "-n",
-            "Nahida",
+            "Labs",
             "-c",
-            "/w/po",
-            "/py",
-            "factory_exec.py",
-            "s-1",
-            "/e",
-            "--",
-            "claude",
-        ]
-    ]
+            "/w/lab-1",
+            *ARGV,
+        )
+        in mock_run.argvs
+    )
+
+
+def test_should_split_an_existing_tab_when_it_holds_another_agent(tmux_folder):
+    # Arrange
+    def answer(argv):
+        if "has-session" in argv:
+            return (0, "", "")
+        if "list-windows" in argv:
+            return (0, "Factory Labs\n", "")
+        if "split-window" in argv:
+            return (0, "%9 48213\n", "")
+        return (0, "", "")
+
+    mock_run = FakeRun(answer)
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.new_window("Factory", Path("/w/zhongli"), ARGV)
+
+    # Assert
+    assert result == TmuxWindow("%9", 48213)
+    assert (
+        _tmux(
+            tmux_folder,
+            "split-window",
+            "-d",
+            "-P",
+            "-F",
+            PANE,
+            "-t",
+            "factory:Factory",
+            "-c",
+            "/w/zhongli",
+            *ARGV,
+        )
+        in mock_run.argvs
+    )
 
 
 def test_should_call_plain_tmux_when_the_login_path_has_none(tmp_path):
     # Arrange
-    mock_run = FakeRun(lambda argv: (0, "", ""))
+    mock_run = FakeRun(
+        lambda argv: (1, "", "no server running") if "has-session" in argv else (0, "%1 48211\n", "")
+    )
     target = TmuxCliApi(lambda: str(tmp_path), mock_run)
 
     # Act
-    target.ensure_session()
+    target.new_window("Factory", Path("/w/po"), ["claude"])
 
     # Assert
     assert mock_run.argvs[0][0] == "tmux"
@@ -103,11 +153,11 @@ def test_should_call_plain_tmux_when_the_login_path_has_none(tmp_path):
 @pytest.mark.parametrize(
     ("answer", "message"),
     [
-        ((1, "", "duplicate session\n"), "tmux new-window failed: duplicate session"),
-        (subprocess.TimeoutExpired("tmux", 10), "tmux new-window did not run"),
-        (FileNotFoundError("tmux"), "tmux new-window did not run"),
-        ((0, "@7\n", ""), "tmux new-window printed '@7\\n'"),
-        ((0, "@7 pid\n", ""), "tmux new-window printed '@7 pid\\n'"),
+        ((1, "", "duplicate session\n"), "tmux new-session failed: duplicate session"),
+        (subprocess.TimeoutExpired("tmux", 10), "tmux new-session did not run"),
+        (FileNotFoundError("tmux"), "tmux new-session did not run"),
+        ((0, "%7\n", ""), "tmux printed '%7\\n'"),
+        ((0, "%7 pid\n", ""), "tmux printed '%7 pid\\n'"),
     ],
     ids=["exit-1", "timeout", "missing", "one-field", "pid-not-a-number"],
 )
@@ -116,7 +166,7 @@ def test_should_raise_cf999_when_tmux_fails(tmux_folder, answer, message):
     target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: answer))
 
     # Act
-    act = lambda: target.new_window("Nahida", Path("/w/po"), ["claude"])
+    act = lambda: target.new_window("Factory", Path("/w/po"), ["claude"])
 
     # Assert
     with pytest.raises(FactoryError) as raised:
@@ -125,29 +175,34 @@ def test_should_raise_cf999_when_tmux_fails(tmux_folder, answer, message):
     assert raised.value.message.startswith(message)
 
 
-def test_should_kill_the_window_by_id_and_answer_true_when_asked(tmux_folder):
+def test_should_kill_the_pane_by_id_and_answer_true_when_asked(tmux_folder):
     # Arrange
     mock_run = FakeRun(lambda argv: (0, "", ""))
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    result = target.kill_window("@7")
+    result = target.kill_window("%7")
 
     # Assert
     assert result is True
-    assert mock_run.argvs == [[str(tmux_folder / "tmux"), "-L", "celestia", "kill-window", "-t", "@7"]]
+    assert mock_run.argvs == [_tmux(tmux_folder, "kill-pane", "-t", "%7")]
 
 
 @pytest.mark.parametrize(
     "answer",
-    ["can't find window: @7", "no server running on /tmp/tmux-501/celestia", "no such window: @7"],
+    [
+        "can't find pane: %7",
+        "can't find window: Factory",
+        "no server running on /tmp/tmux-501/celestia",
+        "no such pane: %7",
+    ],
 )
-def test_should_answer_false_when_the_window_is_already_gone(tmux_folder, answer):
+def test_should_answer_false_when_the_pane_is_already_gone(tmux_folder, answer):
     # Arrange
     target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", answer)))
 
     # Act
-    result = target.kill_window("@7")
+    result = target.kill_window("%7")
 
     # Assert
     assert result is False
@@ -158,18 +213,18 @@ def test_should_raise_cf999_when_tmux_refuses_the_kill(tmux_folder):
     target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", "server is busy")))
 
     # Act
-    act = lambda: target.kill_window("@7")
+    act = lambda: target.kill_window("%7")
 
     # Assert
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.UNKNOWN
-    assert raised.value.message == "tmux kill-window failed: server is busy"
+    assert raised.value.message == "tmux kill-pane failed: server is busy"
 
 
-def test_should_list_every_window_with_its_pane_and_dead_flag_when_the_session_runs(tmux_folder):
+def test_should_list_every_pane_with_its_pid_and_dead_flag_when_the_session_runs(tmux_folder):
     # Arrange
-    mock_run = FakeRun(lambda argv: (0, "@3 48211 0\n@4 48212 1\n", ""))
+    mock_run = FakeRun(lambda argv: (0, "%3 48211 0\n%4 48212 1\n", ""))
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
@@ -177,20 +232,11 @@ def test_should_list_every_window_with_its_pane_and_dead_flag_when_the_session_r
 
     # Assert
     assert result == [
-        TmuxWindowState("@3", 48211, False),
-        TmuxWindowState("@4", 48212, True),
+        TmuxWindowState("%3", 48211, False),
+        TmuxWindowState("%4", 48212, True),
     ]
     assert mock_run.argvs == [
-        [
-            str(tmux_folder / "tmux"),
-            "-L",
-            "celestia",
-            "list-windows",
-            "-t",
-            "factory",
-            "-F",
-            "#{window_id} #{pane_pid} #{pane_dead}",
-        ],
+        _tmux(tmux_folder, "list-panes", "-s", "-t", "factory", "-F", "#{pane_id} #{pane_pid} #{pane_dead}")
     ]
 
 
@@ -203,7 +249,7 @@ def test_should_list_every_window_with_its_pane_and_dead_flag_when_the_session_r
     ],
     ids=["no-server", "cannot-find-session", "no-such-session"],
 )
-def test_should_answer_no_window_when_the_factory_session_does_not_run(tmux_folder, reason):
+def test_should_answer_no_pane_when_the_factory_session_does_not_run(tmux_folder, reason):
     # Arrange
     mock_run = FakeRun(lambda argv: (1, "", reason))
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
@@ -213,25 +259,25 @@ def test_should_answer_no_window_when_the_factory_session_does_not_run(tmux_fold
 
     # Assert
     assert result == []
-    assert [argv[3] for argv in mock_run.argvs] == ["list-windows"]
+    assert [argv[3] for argv in mock_run.argvs] == ["list-panes"]
 
 
 @pytest.mark.parametrize(
     ("answer", "message"),
     [
-        ((0, "@3 pid 0\n", ""), "tmux list-windows printed '@3 pid 0'"),
-        ((0, "@3 48211\n", ""), "tmux list-windows printed '@3 48211'"),
-        ((0, "@5 48213 2\n", ""), "tmux list-windows printed '@5 48213 2'"),
-        ((1, "", "permission denied\n"), "tmux list-windows failed: permission denied"),
+        ((0, "%3 pid 0\n", ""), "tmux list-panes printed '%3 pid 0'"),
+        ((0, "%3 48211\n", ""), "tmux list-panes printed '%3 48211'"),
+        ((0, "%5 48213 2\n", ""), "tmux list-panes printed '%5 48213 2'"),
+        ((1, "", "permission denied\n"), "tmux list-panes failed: permission denied"),
         (
             (1, "", "error connecting to /tmp/tmux-501/celestia (Connection refused)\n"),
-            "tmux list-windows failed",
+            "tmux list-panes failed",
         ),
-        (subprocess.TimeoutExpired("tmux", 10), "tmux list-windows did not run"),
+        (subprocess.TimeoutExpired("tmux", 10), "tmux list-panes did not run"),
     ],
     ids=["pid-not-a-number", "one-field", "dead-not-a-flag", "exit-1", "connect-failed", "timeout"],
 )
-def test_should_raise_cf999_when_the_window_list_breaks(tmux_folder, answer, message):
+def test_should_raise_cf999_when_the_pane_list_breaks(tmux_folder, answer, message):
     # Arrange
     mock_run = FakeRun(lambda argv: answer)
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
@@ -257,14 +303,7 @@ def test_should_tell_the_latest_client_activity_when_a_human_uses_the_view(tmux_
     # Assert
     assert result == datetime.fromtimestamp(1730000300, UTC)
     assert mock_run.argvs == [
-        [
-            str(tmux_folder / "tmux"),
-            "-L",
-            "celestia",
-            "list-clients",
-            "-F",
-            "#{client_activity} #{client_control_mode}",
-        ]
+        _tmux(tmux_folder, "list-clients", "-F", "#{client_activity} #{client_control_mode}")
     ]
 
 
@@ -331,13 +370,11 @@ def test_should_read_the_pane_mode_when_the_gate_asks(tmux_folder, printed, expe
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    result = target.pane_in_mode("@7")
+    result = target.pane_in_mode("%7")
 
     # Assert
     assert result is expected
-    assert mock_run.argvs == [
-        [str(tmux_folder / "tmux"), "-L", "celestia", "display", "-p", "-t", "@7", "#{pane_in_mode}"]
-    ]
+    assert mock_run.argvs == [_tmux(tmux_folder, "display", "-p", "-t", "%7", "#{pane_in_mode}")]
 
 
 def test_should_raise_cf999_when_the_pane_mode_is_not_a_flag(tmux_folder):
@@ -345,7 +382,7 @@ def test_should_raise_cf999_when_the_pane_mode_is_not_a_flag(tmux_folder):
     target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (0, "2\n", "")))
 
     # Act
-    act = lambda: target.pane_in_mode("@7")
+    act = lambda: target.pane_in_mode("%7")
 
     # Assert
     with pytest.raises(FactoryError) as raised:
@@ -359,13 +396,11 @@ def test_should_capture_the_last_lines_with_their_colours_when_the_prompt_is_rea
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    result = target.prompt_text("@7")
+    result = target.prompt_text("%7")
 
     # Assert
     assert result == "\x1b[2m> a hint\x1b[0m\n"
-    assert mock_run.argvs == [
-        [str(tmux_folder / "tmux"), "-L", "celestia", "capture-pane", "-p", "-e", "-t", "@7", "-S", "-3"]
-    ]
+    assert mock_run.argvs == [_tmux(tmux_folder, "capture-pane", "-p", "-e", "-t", "%7", "-S", "-3")]
 
 
 def test_should_read_twenty_lines_of_plain_text_when_a_crashed_pane_is_captured(tmux_folder):
@@ -374,13 +409,11 @@ def test_should_read_twenty_lines_of_plain_text_when_a_crashed_pane_is_captured(
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    result = target.pane_tail("@7")
+    result = target.pane_tail("%7")
 
     # Assert
     assert result == "Error: no API key\n"
-    assert mock_run.argvs == [
-        [str(tmux_folder / "tmux"), "-L", "celestia", "capture-pane", "-p", "-t", "@7", "-S", "-20"]
-    ]
+    assert mock_run.argvs == [_tmux(tmux_folder, "capture-pane", "-p", "-t", "%7", "-S", "-20")]
 
 
 def test_should_type_the_line_and_press_enter_in_one_call_when_keys_are_sent(tmux_folder):
@@ -389,79 +422,35 @@ def test_should_type_the_line_and_press_enter_in_one_call_when_keys_are_sent(tmu
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    target.send_keys("@7", "[factory-wake id=w-1] New work is waiting.")
+    target.send_keys("%7", "[factory-wake id=w-1] New work is waiting.")
 
     # Assert
     assert mock_run.argvs == [
-        [
-            str(tmux_folder / "tmux"),
-            "-L",
-            "celestia",
+        _tmux(
+            tmux_folder,
             "send-keys",
             "-t",
-            "@7",
+            "%7",
             "-l",
             "[factory-wake id=w-1] New work is waiting.",
             ";",
             "send-keys",
             "-t",
-            "@7",
+            "%7",
             "Enter",
-        ]
+        )
     ]
 
 
 def test_should_raise_cf999_when_the_keys_cannot_be_sent(tmux_folder):
     # Arrange
-    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", "no such window\n")))
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", "no such pane\n")))
 
     # Act
-    act = lambda: target.send_keys("@7", "line")
+    act = lambda: target.send_keys("%7", "line")
 
     # Assert
     with pytest.raises(FactoryError) as raised:
         act()
-    assert raised.value.message == "tmux send-keys failed: no such window"
-
-
-def test_should_look_the_binary_up_once_when_tmux_is_called_again(tmux_folder):
-    # Arrange
-    lookups = []
-
-    def search_path():
-        lookups.append(1)
-        return str(tmux_folder)
-
-    target = TmuxCliApi(search_path, FakeRun(lambda argv: (0, "", "")))
-
-    # Act
-    target.ensure_session()
-    target.kill_window("@7")
-
-    # Assert
-    assert len(lookups) == 1
-
-
-@pytest.mark.parametrize(
-    ("answer", "expected"),
-    [
-        ((0, "", ""), True),
-        ((1, "", "can't find session: factory\n"), False),
-        (FileNotFoundError("tmux"), False),
-        (subprocess.TimeoutExpired("tmux", 10), False),
-    ],
-    ids=["runs", "no-session", "missing", "timeout"],
-)
-def test_should_tell_whether_the_factory_session_runs_when_has_session_is_asked(
-    tmux_folder, answer, expected
-):
-    # Arrange
-    mock_run = FakeRun(lambda argv: answer)
-    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
-
-    # Act
-    result = target.has_session()
-
-    # Assert
-    assert result is expected
-    assert mock_run.argvs == [[str(tmux_folder / "tmux"), "-L", "celestia", "has-session", "-t", "factory"]]
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert raised.value.message.startswith("tmux send-keys failed")

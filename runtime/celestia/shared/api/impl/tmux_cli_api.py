@@ -1,3 +1,4 @@
+import shlex
 import shutil
 import subprocess
 from collections.abc import Callable, Sequence
@@ -12,14 +13,15 @@ from celestia.utils.factory_error import FactoryError
 
 SERVER = "celestia"
 SESSION = "factory"
-FIRST_WINDOW = "runner-log"
-WINDOW_FORMAT = "#{window_id} #{pane_pid} #{pane_dead}"
+# D26: one tab per pane group; iTerm2 renders a tmux window as a tab and its panes as splits.
+PANE_FORMAT = "#{pane_id} #{pane_pid}"
+WINDOW_FORMAT = "#{pane_id} #{pane_pid} #{pane_dead}"
 # The User's key presses, and the mode of the client that made them: the iTerm2 view is a control client.
 CLIENT_FORMAT = "#{client_activity} #{client_control_mode}"
-# tmux's own answers when the server or the `factory` session is gone: no window, not a failure.
+# tmux's own answers when the server or the `factory` session is gone: no pane, not a failure.
 NO_WINDOW_ANSWERS = ("no server running", "can't find session", "no such session")
-# The same for one window that the User already closed; `kill-window` is then a no-op, not a failure.
-MISSING_WINDOW_ANSWERS = (*NO_WINDOW_ANSWERS, "can't find window", "no such window")
+# The same for one pane that the User already closed; `kill-pane` is then a no-op, not a failure.
+MISSING_WINDOW_ANSWERS = (*NO_WINDOW_ANSWERS, "can't find pane", "can't find window", "no such pane")
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -32,6 +34,8 @@ class TmuxCliApi:
         self._search_path = search_path
         self._run = run
         self._binary: str | None = None
+        # The pane of an empty tab, by tab name; the first Agent of that tab replaces it.
+        self._placeholders: dict[str, str] = {}
 
     def has_session(self) -> bool:
         try:
@@ -39,21 +43,103 @@ class TmuxCliApi:
         except FactoryError:
             return False
 
-    def ensure_session(self) -> None:
-        if self._tmux("has-session", "-t", SESSION).returncode == 0:
-            return
-        self._checked("new-session", "-d", "-s", SESSION, "-n", FIRST_WINDOW)
-
     def new_window(self, name: str, cwd: Path, argv: Sequence[str]) -> TmuxWindow:
-        # The command goes as separate arguments, so tmux runs it with no shell in between: the pane pid
-        # is then the process that `argv` starts.
-        format_ = "#{window_id} #{pane_pid}"
-        options = ["-d", "-P", "-F", format_, "-t", f"{SESSION}:", "-n", name, "-c", str(cwd)]
-        printed = self._checked("new-window", *options, *argv).stdout
+        """Open `argv` in a pane of tab `name`, creating the session, tab or split as needed.
+
+        The first Agent of a tab starts the session or the window; the next one splits it. `-d` keeps the
+        focus where the User left it. The pane id is the target every later call uses.
+        """
+        target = f"{SESSION}:{name}"
+        if not self.has_session():
+            printed = self._checked(
+                "new-session",
+                "-d",
+                "-s",
+                SESSION,
+                "-n",
+                name,
+                "-c",
+                str(cwd),
+                "-P",
+                "-F",
+                PANE_FORMAT,
+                *argv,
+            ).stdout
+        elif not self._has_window(name):
+            printed = self._checked(
+                "new-window",
+                "-d",
+                "-P",
+                "-F",
+                PANE_FORMAT,
+                "-t",
+                f"{SESSION}:",
+                "-n",
+                name,
+                "-c",
+                str(cwd),
+                *argv,
+            ).stdout
+        else:
+            printed = self._checked(
+                "split-window",
+                "-d",
+                "-P",
+                "-F",
+                PANE_FORMAT,
+                "-t",
+                target,
+                "-c",
+                str(cwd),
+                *argv,
+            ).stdout
+        # Interactive programs rename their window; the tab must keep the group's name.
+        self._tmux("set-option", "-w", "-t", target, "automatic-rename", "off")
+        self._drop_placeholder(name)
+        self._tmux("select-layout", "-t", target, "tiled")
         fields = printed.split()
         if len(fields) != 2 or not fields[1].isdigit():
-            raise FactoryError(ErrorCode.UNKNOWN, f"tmux new-window printed {printed!r}, not '{format_}'")
+            raise FactoryError(ErrorCode.UNKNOWN, f"tmux printed {printed!r}, not '{PANE_FORMAT}'")
         return TmuxWindow(fields[0], int(fields[1]))
+
+    def open_placeholder(self, tab: str, text: str) -> None:
+        """Create an empty tab that says why, so the view shows both groups before the first Story."""
+        if not self.has_session() or self._has_window(tab):
+            return
+        line = f"printf '%s\\n' {shlex.quote(text)}; exec sleep 86400"
+        printed = self._checked(
+            "new-window",
+            "-d",
+            "-P",
+            "-F",
+            PANE_FORMAT,
+            "-t",
+            f"{SESSION}:",
+            "-n",
+            tab,
+            "-c",
+            str(Path.home()),
+            "sh",
+            "-c",
+            line,
+        ).stdout
+        fields = printed.split()
+        if fields:
+            self._placeholders[tab] = fields[0]
+
+    def _drop_placeholder(self, tab: str) -> None:
+        placeholder = self._placeholders.pop(tab, None)
+        if placeholder is not None:
+            self._tmux("kill-pane", "-t", placeholder)
+
+    def view_attached(self) -> bool:
+        """True when an iTerm2 control client is attached, so `open` must not add a second window."""
+        listed = self._tmux("list-clients", "-F", CLIENT_FORMAT)
+        return any(line.split()[-1:] == ["1"] for line in listed.stdout.splitlines() if line.strip())
+
+    def _has_window(self, name: str) -> bool:
+        listed = self._tmux("list-windows", "-t", SESSION, "-F", "#{window_name}")
+        return name in listed.stdout.split()
 
     def end_session(self) -> bool:
         """Close the whole `factory` session; a server that is already gone answers False."""
@@ -65,26 +151,26 @@ class TmuxCliApi:
             return False
         raise FactoryError(ErrorCode.UNKNOWN, f"tmux kill-session failed: {reason or ended.returncode}")
 
-    def kill_window(self, window_id: str) -> bool:
-        """Close one window; a window that is already gone answers False instead of raising."""
-        killed = self._tmux("kill-window", "-t", window_id)
+    def kill_window(self, pane_id: str) -> bool:
+        """Close one pane; a pane that is already gone answers False instead of raising."""
+        killed = self._tmux("kill-pane", "-t", pane_id)
         if killed.returncode == 0:
             return True
         reason = killed.stderr.strip()
         if any(answer in reason.lower() for answer in MISSING_WINDOW_ANSWERS):
             return False
-        raise FactoryError(ErrorCode.UNKNOWN, f"tmux kill-window failed: {reason or killed.returncode}")
+        raise FactoryError(ErrorCode.UNKNOWN, f"tmux kill-pane failed: {reason or killed.returncode}")
 
     def windows(self) -> list[TmuxWindowState]:
         # `has-session` swallows every tmux failure, so asking it first would report a hung tmux as no
-        # window and the runner would end and resume every session. Only tmux's own "no session" answers
-        # mean no window; everything else raises.
-        listed = self._tmux("list-windows", "-t", SESSION, "-F", WINDOW_FORMAT)
+        # pane and the runner would end and resume every session. Only tmux's own "no session" answers
+        # mean no pane; everything else raises.
+        listed = self._tmux("list-panes", "-s", "-t", SESSION, "-F", WINDOW_FORMAT)
         if listed.returncode != 0:
             reason = listed.stderr.strip()
             if any(answer in reason.lower() for answer in NO_WINDOW_ANSWERS):
                 return []
-            raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-windows failed: {reason or listed.returncode}")
+            raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-panes failed: {reason or listed.returncode}")
         return [_window_state(line) for line in listed.stdout.splitlines() if line.strip()]
 
     def last_client_activity(self) -> datetime | None:
@@ -155,7 +241,7 @@ class TmuxCliApi:
 def _window_state(line: str) -> TmuxWindowState:
     fields = line.split()
     if len(fields) != 3 or not fields[1].isdigit() or fields[2] not in {"0", "1"}:
-        raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-windows printed {line!r}, not '{WINDOW_FORMAT}'")
+        raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-panes printed {line!r}, not '{WINDOW_FORMAT}'")
     return TmuxWindowState(fields[0], int(fields[1]), fields[2] == "1")
 
 

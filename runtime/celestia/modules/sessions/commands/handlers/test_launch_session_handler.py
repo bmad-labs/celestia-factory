@@ -125,14 +125,14 @@ class Launcher:
             return (0, self.agents, "")
         if "has-session" in argv:
             return (1, "", "no server running on /tmp/tmux-501/celestia")
-        if "new-window" in argv:
-            self.opened.append((f"@{len(self.opened) + 3}", 48211 + len(self.opened)))
-            window_id, pid = self.opened[-1]
-            return (0, f"{window_id} {pid}\n", "")
-        if "list-windows" in argv:
-            window_id, pid = self.opened[-1]
+        if "new-session" in argv or "new-window" in argv or "split-window" in argv:
+            self.opened.append((f"%{len(self.opened) + 3}", 48211 + len(self.opened)))
+            pane_id, pid = self.opened[-1]
+            return (0, f"{pane_id} {pid}\n", "")
+        if "list-panes" in argv:
+            pane_id, pid = self.opened[-1]
             dead = self.dead_panes.pop(0) if self.dead_panes else 0
-            return (0, f"{window_id} {pid} {dead}\n", "")
+            return (0, f"{pane_id} {pid} {dead}\n", "")
         return (0, "", "")
 
     @property
@@ -144,7 +144,7 @@ def _command(home: FactoryHome, resume_session_id=None) -> LaunchSessionCommand:
     return LaunchSessionCommand("po", Role.PO, home.work / "po", PROMPT, resume_session_id)
 
 
-def test_should_open_the_window_register_the_pane_pid_and_record_the_start_when_a_new_session_launches(
+def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_when_a_new_session_launches(
     tmp_path, config
 ):
     # Arrange
@@ -159,25 +159,24 @@ def test_should_open_the_window_register_the_pane_pid_and_record_the_start_when_
     assert result == "Nahida"
     tmux = ["tmux", "-L", "celestia"]
     claude = str(tmp_path / "tools" / "2.1.308" / "claude")
-    assert launcher.run.argvs[:3] == [
+    assert launcher.run.argvs[:2] == [
         [claude, "agents", "--json"],
         [*tmux, "has-session", "-t", "factory"],
-        [*tmux, "new-session", "-d", "-s", "factory", "-n", "runner-log"],
     ]
     env_file = home.session_env(SESSION)
-    assert launcher.run.argvs[3] == [
+    assert launcher.run.argvs[2] == [
         *tmux,
-        "new-window",
+        "new-session",
         "-d",
-        "-P",
-        "-F",
-        "#{window_id} #{pane_pid}",
-        "-t",
-        "factory:",
+        "-s",
+        "factory",
         "-n",
-        "Nahida",
+        "Factory",
         "-c",
         str(cwd),
+        "-P",
+        "-F",
+        "#{pane_id} #{pane_pid}",
         *FACTORY_EXEC,
         SESSION,
         str(env_file),
@@ -202,6 +201,25 @@ def test_should_open_the_window_register_the_pane_pid_and_record_the_start_when_
         str(config.profiles[Role.PO].autocompact_window),
         PROMPT,
     ]
+    assert launcher.run.argvs[3] == [
+        *tmux,
+        "set-option",
+        "-w",
+        "-t",
+        "factory:Factory",
+        "automatic-rename",
+        "off",
+    ]
+    assert launcher.run.argvs[4] == [*tmux, "select-layout", "-t", "factory:Factory", "tiled"]
+    assert launcher.run.argvs[5] == [
+        *tmux,
+        "list-panes",
+        "-s",
+        "-t",
+        "factory",
+        "-F",
+        "#{pane_id} #{pane_pid} #{pane_dead}",
+    ]
     environment = json.loads(env_file.read_text())
     assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
     assert environment["LANG"] == "C"
@@ -215,7 +233,7 @@ def test_should_open_the_window_register_the_pane_pid_and_record_the_start_when_
             SESSION,
             48211,
             display_name="Nahida",
-            window_id="@3",
+            window_id="%3",
             marker="n-1",
             profile=config.profiles[Role.PO],
         )
@@ -259,9 +277,7 @@ def test_should_record_the_story_a_dev_agent_builds_when_the_launch_names_one(tm
     assert (session.story_id, record.fields["story_id"]) == (STORY, STORY)
 
 
-def test_should_name_the_tmux_window_and_the_session_with_the_generated_name_when_one_is_given(
-    tmp_path, config
-):
+def test_should_name_the_pane_and_the_session_with_the_generated_name_when_one_is_given(tmp_path, config):
     # Arrange
     launcher = Launcher(tmp_path, config)
     home = launcher.home
@@ -277,10 +293,9 @@ def test_should_name_the_tmux_window_and_the_session_with_the_generated_name_whe
     result = launcher.target.execute(command)
 
     # Assert
-    window = next(argv for argv in launcher.run.argvs if "new-window" in argv)
     launched = next(argv for argv in launcher.run.argvs if "--session-id" in argv)
     assert result == "Ganyu"
-    assert window[window.index("-n") + 1] == "Ganyu"
+    assert launched[launched.index("-n") + 1] == "Labs"
     assert launched[launched.index("--name") + 1] == "Ganyu"
     assert launcher.registry.sessions()[0].display_name == "Ganyu"
 
@@ -349,8 +364,8 @@ def test_should_resume_with_the_same_flags_keep_compaction_counts_and_record_a_r
     launcher.target.execute(_command(launcher.home, resume_session_id=SESSION))
 
     # Assert
-    window = next(argv for argv in reversed(launcher.run.argvs) if "new-window" in argv)
-    assert window[window.index("--", window.index(FACTORY_EXEC[1])) + 2 : window.index("--name")] == [
+    launched = next(argv for argv in reversed(launcher.run.argvs) if FACTORY_EXEC[1] in argv)
+    assert launched[launched.index("--", launched.index(FACTORY_EXEC[1])) + 2 : launched.index("--name")] == [
         "--resume",
         SESSION,
     ]
@@ -424,8 +439,8 @@ def test_should_start_fresh_when_a_flagged_session_is_resumed(tmp_path, config):
     launcher.target.execute(_command(launcher.home, resume_session_id=SESSION))
 
     # Assert
-    window = next(argv for argv in reversed(launcher.run.argvs) if "new-window" in argv)
-    assert window[window.index("--", window.index(FACTORY_EXEC[1])) + 2 : window.index("--name")] == [
+    launched = next(argv for argv in reversed(launcher.run.argvs) if FACTORY_EXEC[1] in argv)
+    assert launched[launched.index("--", launched.index(FACTORY_EXEC[1])) + 2 : launched.index("--name")] == [
         "--session-id",
         SESSION,
     ]
@@ -445,8 +460,8 @@ def test_should_start_fresh_when_the_registry_does_not_read_at_a_flagged_resume(
     launcher.target.execute(_command(launcher.home, resume_session_id=SESSION))
 
     # Assert
-    window = next(argv for argv in reversed(launcher.run.argvs) if "new-window" in argv)
-    assert window[window.index("--", window.index(FACTORY_EXEC[1])) + 2 : window.index("--name")] == [
+    launched = next(argv for argv in reversed(launcher.run.argvs) if FACTORY_EXEC[1] in argv)
+    assert launched[launched.index("--", launched.index(FACTORY_EXEC[1])) + 2 : launched.index("--name")] == [
         "--session-id",
         SESSION,
     ]
@@ -481,8 +496,8 @@ def test_should_resume_a_flagged_session_when_the_role_is_the_app_validator(tmp_
     launcher.target.execute(command)
 
     # Assert
-    window = next(argv for argv in reversed(launcher.run.argvs) if "new-window" in argv)
-    assert window[window.index("--", window.index(FACTORY_EXEC[1])) + 2 : window.index("--name")] == [
+    launched = next(argv for argv in reversed(launcher.run.argvs) if FACTORY_EXEC[1] in argv)
+    assert launched[launched.index("--", launched.index(FACTORY_EXEC[1])) + 2 : launched.index("--name")] == [
         "--resume",
         SESSION,
     ]
@@ -571,7 +586,7 @@ def test_should_refuse_with_cf608_naming_the_pin_when_the_template_allows_bypass
         ErrorCode.CONFIG_INVALID,
         "settings/po.json: permissions.defaultMode must be set and never bypassPermissions",
     )
-    assert not any("new-window" in argv for argv in launcher.run.argvs)
+    assert launcher.opened == []
 
 
 class FailingRecords:
@@ -579,7 +594,7 @@ class FailingRecords:
         raise FactoryError(ErrorCode.LOCK_TIMEOUT)
 
 
-def test_should_kill_the_new_window_and_pass_the_error_on_when_recording_the_start_fails(tmp_path, config):
+def test_should_kill_the_new_pane_and_pass_the_error_on_when_recording_the_start_fails(tmp_path, config):
     # Arrange
     launcher = Launcher(tmp_path, config, records=FailingRecords())
 
@@ -590,7 +605,7 @@ def test_should_kill_the_new_window_and_pass_the_error_on_when_recording_the_sta
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code == ErrorCode.LOCK_TIMEOUT
-    assert launcher.run.argvs[-1] == ["tmux", "-L", "celestia", "kill-window", "-t", "@3"]
+    assert launcher.run.argvs[-1] == ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"]
 
 
 def test_should_inherit_the_users_provider_and_keep_the_key_out_of_the_settings(tmp_path, config):
@@ -624,7 +639,7 @@ def test_should_inherit_the_users_provider_and_keep_the_key_out_of_the_settings(
     assert "sk-uat-secret" not in text
     helper = (home.bin / "claude-key").read_text()
     assert str(user) in helper and "ANTHROPIC_API_KEY" in helper
-    argv = launcher.run.argvs[3]
+    argv = next(argv for argv in launcher.run.argvs if "--model" in argv)
     assert argv[argv.index("--model") + 1] == "copilot-opus-5.5"
     record = launcher.records.records("agents/po/sessions.jsonl")[-1]
     assert record.fields["model"] == "copilot-opus-5.5"
@@ -642,7 +657,7 @@ def test_should_keep_the_config_model_and_no_helper_when_the_user_names_no_provi
     settings = json.loads((home.settings / "po.json").read_text())
     assert "apiKeyHelper" not in settings
     assert "ANTHROPIC_BASE_URL" not in settings.get("env", {})
-    argv = launcher.run.argvs[3]
+    argv = next(argv for argv in launcher.run.argvs if "--model" in argv)
     assert argv[argv.index("--model") + 1] == config.profiles[Role.PO].model
 
 
@@ -663,7 +678,7 @@ def test_should_carry_the_users_key_helper_when_the_settings_name_no_key(tmp_pat
     assert not (home.bin / "claude-key").exists()
 
 
-def test_should_retry_once_and_register_the_second_window_when_the_first_pane_is_dead(tmp_path, config):
+def test_should_retry_once_and_register_the_second_pane_when_the_first_pane_is_dead(tmp_path, config):
     # Arrange
     launcher = Launcher(tmp_path, config, dead_panes=[1])
 
@@ -672,13 +687,13 @@ def test_should_retry_once_and_register_the_second_window_when_the_first_pane_is
 
     # Assert
     assert result == "Nahida"
-    assert launcher.opened == [("@3", 48211), ("@4", 48212)]
-    assert ["tmux", "-L", "celestia", "kill-window", "-t", "@3"] in launcher.run.argvs
+    assert launcher.opened == [("%3", 48211), ("%4", 48212)]
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"] in launcher.run.argvs
     [session] = launcher.registry.sessions()
-    assert (session.window_id, session.pid) == ("@4", 48212)
+    assert (session.window_id, session.pid) == ("%4", 48212)
 
 
-def test_should_refuse_with_cf999_and_close_both_windows_when_both_panes_die(tmp_path, config):
+def test_should_refuse_with_cf999_and_close_both_panes_when_both_panes_die(tmp_path, config):
     # Arrange
     launcher = Launcher(tmp_path, config, dead_panes=[1, 1])
 
@@ -691,8 +706,8 @@ def test_should_refuse_with_cf999_and_close_both_windows_when_both_panes_die(tmp
     assert raised.value.error_code is ErrorCode.UNKNOWN
     assert "ended at once after 2 launches" in raised.value.message
     assert launcher.registry.sessions() == []
-    kills = [argv for argv in launcher.run.argvs if "kill-window" in argv]
-    assert [argv[-1] for argv in kills] == ["@3", "@4"]
+    kills = [argv for argv in launcher.run.argvs if "kill-pane" in argv]
+    assert [argv[-1] for argv in kills] == ["%3", "%4"]
 
 
 def test_should_not_retry_when_the_pane_is_alive(tmp_path, config):
@@ -703,12 +718,12 @@ def test_should_not_retry_when_the_pane_is_alive(tmp_path, config):
     launcher.target.execute(_command(launcher.home))
 
     # Assert
-    windows = [argv for argv in launcher.run.argvs if "new-window" in argv]
-    assert len(windows) == 1
-    assert not [argv for argv in launcher.run.argvs if "kill-window" in argv]
+    launches = [argv for argv in launcher.run.argvs if "new-session" in argv]
+    assert len(launches) == 1
+    assert not [argv for argv in launcher.run.argvs if "kill-pane" in argv]
 
 
-def test_should_refuse_cf612_and_open_no_window_when_claude_code_is_not_logged_in(tmp_path, config):
+def test_should_refuse_cf612_and_open_no_pane_when_claude_code_is_not_logged_in(tmp_path, config):
     # Arrange
     launcher = Launcher(
         tmp_path,

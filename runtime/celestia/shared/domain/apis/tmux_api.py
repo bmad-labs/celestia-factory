@@ -14,16 +14,20 @@ class TmuxApi(Protocol):
         """True when the `factory` session runs; False also when tmux itself does not run."""
         ...
 
-    def ensure_session(self) -> None:
-        """Start the server and the `factory` session when they are not running."""
+    def new_window(self, name: str, cwd: Path, argv: Sequence[str]) -> TmuxWindow:
+        """Open `argv` directly in a pane of tab `name`, in `cwd`, creating the tab or the split as needed."""
         ...
 
-    def new_window(self, name: str, cwd: Path, argv: Sequence[str]) -> TmuxWindow:
-        """Open a window named `name` that runs `argv` directly, in `cwd`."""
+    def open_placeholder(self, tab: str, text: str) -> None:
+        """Create an empty tab that says why it is empty; the first Agent of that tab replaces it."""
+        ...
+
+    def view_attached(self) -> bool:
+        """True when an iTerm2 control client is attached, so `open` must not add a second window."""
         ...
 
     def windows(self) -> list[TmuxWindowState]:
-        """Every window of the `factory` session; `[]` when the session does not run."""
+        """Every pane of the `factory` session; `[]` when the session does not run."""
         ...
 
     def end_session(self) -> bool:
@@ -31,7 +35,7 @@ class TmuxApi(Protocol):
         ...
 
     def kill_window(self, window_id: str) -> bool:
-        """Close the window; False when it is already gone, so a caller can tell a closed tab from a failure."""
+        """Close the pane; False when it is already gone, so a caller can tell a closed tab from a failure."""
         ...
 
     def last_client_activity(self) -> datetime | None:

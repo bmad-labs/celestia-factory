@@ -1,3 +1,4 @@
+import shlex
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -20,7 +21,10 @@ class MacosItermApi:
         # Without the app, AppleScript can show a "Where is iTerm2?" dialog instead of failing.
         if not self._app.exists():
             return "iTerm2 is not installed"
-        quoted = command.replace("\\", "\\\\").replace('"', '\\"')
+        # iTerm2 runs a bare `command` without a tty, so the tmux control client exits at once and its
+        # window closes with it. A login shell gives the client a tty and the view stays attached.
+        quoted = f"sh -lc {shlex.quote(command)}"
+        quoted = quoted.replace("\\", "\\\\").replace('"', '\\"')
         script = f'tell application "iTerm2" to create window with default profile command "{quoted}"'
         try:
             completed = self._run(

@@ -8,10 +8,13 @@ from celestia.shared.config.load_config import FACTORY_FILE
 from celestia.shared.domain.apis.iterm_api import ItermApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import ITERM_VIEW_POLL_INTERVAL, ITERM_VIEW_SESSION_WAIT
+from celestia.shared.domain.rules.tmux_tabs import LABS_TAB
 
 # `-d` detaches an older view, so the Factory never has two attached views.
 ATTACH_COMMAND = "tmux -L celestia -CC attach -d -t factory"
-OPENED = "Opened the Factory view in iTerm2 (one tab per Agent)."
+OPENED = "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
+# D26: the Labs tab is there before the first Story, so the view always has both groups.
+LABS_PLACEHOLDER = "No Lab runs yet. The Delivery Manager opens one for each Story."
 
 
 def open_view(
@@ -24,8 +27,15 @@ def open_view(
     """Open the iTerm2 view of tmux session `factory` (D26); the sentence for the User's summary.
 
     A view that cannot open never fails the command: the sentence gives the attach command and the reason.
+    A view already attached is left alone, so `celestia open` never leaves a second, dead window behind.
     """
-    reason = _session_missing(tmux, wait, monotonic, sleep) or iterm.open_window(ATTACH_COMMAND)
+    missing = _session_missing(tmux, wait, monotonic, sleep)
+    if missing is not None:
+        return f"Open the Factory view with: {ATTACH_COMMAND} ({missing})."
+    if tmux.view_attached():
+        return OPENED
+    tmux.open_placeholder(LABS_TAB, LABS_PLACEHOLDER)
+    reason = iterm.open_window(ATTACH_COMMAND)
     if reason is None:
         return OPENED
     return f"Open the Factory view with: {ATTACH_COMMAND} ({reason})."

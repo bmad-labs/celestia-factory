@@ -101,7 +101,9 @@ def _build_parser() -> argparse.ArgumentParser:
     start_command.add_argument(
         "blueprint_path", help="initiative folder with intent, PRD, architecture, design"
     )
-    open_command = commands.add_parser("open", help="open the Factory view in iTerm2, one tab per Agent")
+    open_command = commands.add_parser(
+        "open", help="open the Factory view in iTerm2, one tab for the court and one for the Labs"
+    )
     status = commands.add_parser("status", help="what the Factory is doing, in plain words")
     auth = commands.add_parser("auth", help="say whether Claude Code is logged in for the Factory")
     login = commands.add_parser(
