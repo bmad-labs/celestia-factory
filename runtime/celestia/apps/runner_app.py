@@ -29,6 +29,7 @@ from celestia.modules.clocks.usecases.advance_help_clocks_usecase import Advance
 from celestia.modules.clocks.usecases.apply_escalation_deadlines_usecase import (
     ApplyEscalationDeadlinesUseCase,
 )
+from celestia.modules.clocks.usecases.archive_stale_health_usecase import ArchiveStaleHealthUseCase
 from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxesUseCase
 from celestia.modules.clocks.usecases.run_health_digest_usecase import RunHealthDigestUseCase
 from celestia.modules.control import control_module
@@ -629,8 +630,9 @@ def build_runner(
         outside.clock(records),
         home.gate,
     )
+    archive_stale_health = ArchiveStaleHealthUseCase(health, records, outside.clock(records))
     for timer, named in clocks_module.timer_entries(
-        rewake, advance_help, apply_deadlines, run_health_digest
+        rewake, advance_help, apply_deadlines, run_health_digest, archive_stale_health
     ).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     _close_problems_of_unregistered_entries(health, entries)

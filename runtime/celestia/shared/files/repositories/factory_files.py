@@ -24,6 +24,22 @@ def relative_path(path: str, suffix: str) -> PurePosixPath:
     return relative
 
 
+def history_path(path: str) -> PurePosixPath:
+    """Check that a caller path names a `.jsonl` history file inside `.factory/archive/`."""
+    relative = PurePosixPath(path)
+    if (
+        relative.is_absolute()
+        or ".." in relative.parts
+        or relative.suffix != ".jsonl"
+        or len(relative.parts) < 2
+        or relative.parts[0].casefold() != ARCHIVE
+    ):
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID, f"{path} is not a .jsonl history file inside .factory/archive/"
+        )
+    return relative
+
+
 def archive_folder(factory_root: Path, relative: PurePosixPath) -> Path:
     """`archive/<path without its suffix>/`: where old versions of one file go."""
     return factory_root / ARCHIVE / relative.with_suffix("")
