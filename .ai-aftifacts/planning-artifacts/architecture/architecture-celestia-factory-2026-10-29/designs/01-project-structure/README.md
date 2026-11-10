@@ -138,14 +138,14 @@ The runner owns every path below; the canon's Endpoints table names the ones oth
 | Runner | `apps/runner_app.py` | launchd `KeepAlive` | `auth`, `control`, `sessions`, `clocks`, `metering`, `delivery`, `publishing`, `observing`, `memory`, `knowledge`, `talk`, `help`, `story`, `github_writes`, `reading` |
 | Hook | `apps/hook_app.py <event>` | Claude Code, per hook event | `guarding` |
 | Status line | `apps/statusline_app.py` | Claude Code, every 30 s | `metering` (controller entry `statusline` and `WriteMeterReadingUseCase` only) |
-| CLI | `apps/cli_app.py` (`celestia`) | the User's `factory` skill; Agents in `Bash` (D20) | none: a thin client of the runner socket, one call per command; for the User it also opens the iTerm2 view (`start`, `open`, D26) |
+| CLI | `apps/cli_app.py` (`celestia`) | the User's `factory` skill; Agents in `Bash` (D20) | `auth` (`auth.status` only, when no runner answers); a thin client of the runner socket for every other command, one call per command; for the User it also opens the iTerm2 view (`start`, `open`, D26) |
 
 ## Module map
 
 | Module | Kind | App | Controller entries | Talks to |
 | --- | --- | --- | --- | --- |
 | `control` | business | runner | JSON-RPC `control.*` | `sessions`, `auth` by command |
-| `auth` | business | runner | JSON-RPC `control.auth`, `control.login`; command `RequireLoginCommand` | API `ClaudeAuthApi`; writes `registry/login.json` |
+| `auth` | business | runner, CLI | JSON-RPC `control.auth`, `control.login`; CLI entry `auth.status`, which reads `ClaudeAuthApi.status` and no `registry/login.json`; command `RequireLoginCommand` | API `ClaudeAuthApi`; writes `registry/login.json` |
 | `sessions` | business | runner | JSON-RPC `hook.session-start`, `agent.final-save`; timers `tick`, `loop` | APIs `ClaudeCliApi`, `TmuxApi`, `MessagingApi`, `DoorbellApi` |
 | `clocks` | business | runner | timers `loop`, `tick` | `sessions` by command |
 | `metering` | business | runner, status line | timer `tick`; JSON-RPC `hook.stop-failure`; status line | `sessions` by command |

@@ -22,12 +22,12 @@ Ports: `KeychainApi`, `PowerApi`, `ProcessTreeApi`, `ItermApi`, and the launchd 
 | Item | Value |
 | --- | --- |
 | Caller | the `celestia` CLI (`start`, `open`), in the User's own session; never the runner (a launchd agent should not drive the GUI) |
-| Command | `osascript -e 'tell application "iTerm2" to create window with default profile command "tmux -L celestia -CC attach -d -t factory"'` |
+| Command | `osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''tmux -L celestia -CC attach -d -t factory'\''"'` — the login shell is required, because iTerm2 runs a bare `command` without a tty and the control client would exit at once |
 | Before | `tmux -L celestia has-session -t factory` must succeed (the runner made it); else the CLI checks again every 0.25 s for up to 10 s, then prints the attach command. The CLI never starts tmux. No `/Applications/iTerm.app`: no `osascript` call (an unknown app can show a macOS "Where is" dialog) |
 | Switch | `celestia start` reads `open_iterm_on_start` from `<runtime>/config/factory.toml` itself, after `control.start` answered `ok`; a missing key or an unreadable file means `true` |
 | Timeout | `osascript` 60 s `[ASSUMPTION]`; the first call waits for the User's answer to the automation prompt |
-| iTerm2 setting | "When attaching, restore windows as: Tabs in the attaching window" (iTerm2 → Settings → General → tmux; name to confirm on 3.6.10, R24); the installer prints this advice once |
-| Result | one iTerm2 window, one tab per tmux window (one per Agent, named by display name) |
+| iTerm2 setting | `OpenTmuxWindowsIn = 2` — "Open tmux windows as tabs in the attaching window" (3.7.x), or "When attaching, restore windows as: Tabs in the attaching window" (3.6.10); plus `AutoHideTmuxClientSession` on — "Automatically bury the tmux client session after connecting". Both under Settings > General > tmux. Values `0` and `1` do not reuse the attaching window; the installer prints this advice once |
+| Result | one iTerm2 window with two tabs, `Factory` and `Labs`, one pane per Agent named by display name; with that pair not set, the view may show more than one window or an extra tab, and the CLI prints both settings and the attach command |
 | Failure | iTerm2 missing, automation refused (`osascript` exit ≠ 0, reason = last stderr line), `osascript` timeout, or no `factory` session after the wait: the summary ends with "Open the Factory view with: tmux -L celestia -CC attach -d -t factory (<reason>)."; exit 0; the Factory keeps running |
 | Close | closing the iTerm2 window detaches the view (Esc or Shell → tmux → Detach); Agents keep running. Closing a single tab closes that tmux window: the runner resumes it (`window-closed`, AD-1) |
 

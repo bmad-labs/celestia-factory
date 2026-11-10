@@ -155,7 +155,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 - **Prevents:** unrecorded agent talk; messages that skip the help ladder; messages lost to approval prompts; history broken by renamed Labs; contacts bypassed by raw socket addresses; reply loops on doorbells.
 - **Rule:**
   - Agents talk 1:1 with `SendMessage`, addressed by the session's display name (`claude --name <display name>`). The runner refuses to start two sessions with one name.
-  - `.factory/contacts.json` lists whom each Agent may message. Display names map to fixed ids through the active Term Set and `labs.jsonl` (derived, never stored). Only the Delivery Manager changes it, with `celestia contacts set`.
+  - `.factory/contacts.json` lists whom each Agent may message. Display names map to fixed ids through the active Term Set and `labs.jsonl` (derived, never stored). The runner writes it at `start`, before the first Agent's first turn, when the file is absent or a started Role has no list: one `may_message` list per started Role from the Term Set and the Role map. It adds only the Roles that are missing and rewrites no list that exists. After that seed, only the Delivery Manager changes it, with `celestia contacts set`.
   - A `PostToolUse` hook reports every delivered message to the runner, which records it in Channel `dm-<id-a>-<id-b>`.
   - [POST-MVP] A `PreToolUse` hook on `SendMessage` blocks recipients not in the sender's contacts. It also blocks raw `uds:` addresses and `name [ref]` forms that do not map to a contact (R60). **MVP:** no blocking; Role skills tell Agents to message only their contacts.
   - Agents never reply to a runner doorbell (AD-12).
@@ -341,7 +341,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Run state `validating` | App Validator |
 | Run state `reviewing` | Review Lead |
 | Run states `grading`, `merging`, `merged` | runner |
-| `contacts.json`, Lab names | Delivery Manager |
+| `contacts.json` (the runner seeds it at `start`), Lab names | Delivery Manager |
 | Story `done` (spec and `sprint-status.yaml` status lines), the `approved_by:` line of a merged Plan PR's work unit, merge to `staging` | runner, on the Delivery Manager's request (AD-16) |
 | Progress Board status | Delivery Manager, through `celestia board status` |
 | Progress Board text and structure | runner, with the Factory board sync script after each merged Plan PR. It reads `factory-plan.yaml` (both flows, global order), `epics.md` (project text), `SPEC.md` and `stories.yaml` (quick text). It never writes BMAD files and never writes status. It carries each Story's Epic and order in two project fields, `Epic` (text) and `Order` (number, the Story's 1-based index in `factory-plan.yaml`), and creates either field when the board has none. `github-sync` is not used: it finds no 6.12.4 story files and writes into them (R58). |
