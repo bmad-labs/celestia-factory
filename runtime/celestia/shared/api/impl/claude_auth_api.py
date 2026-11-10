@@ -140,6 +140,13 @@ class PtyLoginChild:
             raise OSError("the login child has no terminal")
         os.write(self._master, (text.rstrip("\n") + "\n").encode("utf-8"))
 
+    def wait_for_end(self, timeout: timedelta) -> bool:
+        try:
+            self._process.wait(timeout=timeout.total_seconds())
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+
     def stop(self) -> None:
         master, self._master = self._master, None
         if master is not None:

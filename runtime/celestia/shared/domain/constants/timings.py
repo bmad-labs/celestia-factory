@@ -114,6 +114,10 @@ LOGIN_ENV_TIMEOUT = timedelta(seconds=10)
 LOGIN_URL_TIMEOUT = timedelta(seconds=20)
 # A stopped `claude auth login` ends on SIGTERM at once; this only keeps a cancel from waiting on it.
 LOGIN_STOP_TIMEOUT = timedelta(seconds=5)
+# After the code, `claude auth login` makes one HTTPS token exchange and then saves the credential and
+# ends. The coordinator waits on that end before it reads `auth status`, so this wait plus the status
+# read must fit the CLI's RUNNER_ANSWER_TIMEOUT or the caller loses the answer to a socket timeout.
+LOGIN_CODE_TIMEOUT = RUNNER_ANSWER_TIMEOUT - CLAUDE_AUTH_STATUS_TIMEOUT
 # tmux answers in milliseconds; this only guards against a hung server. [ASSUMPTION]
 TMUX_COMMAND_TIMEOUT = timedelta(seconds=10)
 # `pmset -g batt` answers in milliseconds; this only guards against a hung call. [ASSUMPTION]

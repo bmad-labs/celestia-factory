@@ -1,16 +1,24 @@
+from datetime import timedelta
+
 from celestia.shared.domain.apis.claude_auth_api import LoginAttempt
 from celestia.shared.domain.types.auth_status import AuthStatus
 
 
 class FakeLoginChild:
-    """The waiting `claude auth login` child: the codes it was given and how often it was stopped."""
+    """The waiting `claude auth login` child: the codes it was given, its end and how often it was stopped."""
 
-    def __init__(self) -> None:
+    def __init__(self, ends: bool = True) -> None:
         self.written: list[str] = []
         self.stops = 0
+        self.ends = ends
+        self.waited: list[timedelta] = []
 
     def write(self, text: str) -> None:
         self.written.append(text)
+
+    def wait_for_end(self, timeout: timedelta) -> bool:
+        self.waited.append(timeout)
+        return self.ends
 
     def stop(self) -> None:
         self.stops += 1
