@@ -63,6 +63,14 @@ def test_should_start_and_report_the_shared_agents_when_the_cli_starts_the_facto
         records = target.records(agent_id)
         assert [(record["kind"], record["agent"]) for record in records] == [("session.started", "runner")]
         assert records[0]["display_name"] == display_name
+    # ... and the runner seeded every Agent's contacts before the first turn (Story 8.1, FR-41).
+    contacts = target.snapshot("contacts.json")
+    assert contacts["updated_by"] == "runner"
+    assert sorted(contacts["may_message"]) == sorted(ROLES)
+    assert all(
+        len(members) == len(ROLES) - 1 and agent_id not in members
+        for agent_id, members in contacts["may_message"].items()
+    )
     # `status` answers from the same socket, in the same facts.
     assert (status["status"], status["data"]["state"]) == ("ok", "running")
     assert [

@@ -7,6 +7,7 @@ from celestia.modules.talk.usecases.ensure_interviews_channel_usecase import (
 from celestia.modules.talk.usecases.post_inbox_item_usecase import PostInboxItemUseCase
 from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
+from celestia.modules.talk.usecases.seed_contacts_usecase import SeedContactsUseCase
 from celestia.modules.talk.usecases.set_contacts_usecase import SetContactsUseCase
 
 USE_CASES = [
@@ -17,5 +18,6 @@ USE_CASES = [
     EnsureInterviewsChannelUseCase,
     ReadInboxUseCase,
     PostInboxItemUseCase,
+    SeedContactsUseCase,
     SetContactsUseCase,
 ]

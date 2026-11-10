@@ -177,6 +177,7 @@ from celestia.modules.talk.commands.handlers.ensure_interviews_channel_handler i
 from celestia.modules.talk.commands.handlers.ensure_lab_channel_handler import (
     EnsureLabChannelHandler,
 )
+from celestia.modules.talk.commands.handlers.seed_contacts_handler import SeedContactsHandler
 from celestia.modules.talk.talk_controller import TalkController
 from celestia.modules.talk.usecases.add_channel_member_usecase import AddChannelMemberUseCase
 from celestia.modules.talk.usecases.create_channel_usecase import CreateChannelUseCase
@@ -187,6 +188,7 @@ from celestia.modules.talk.usecases.ensure_interviews_channel_usecase import (
 from celestia.modules.talk.usecases.ensure_lab_channel_usecase import EnsureLabChannelUseCase
 from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannelUseCase
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
+from celestia.modules.talk.usecases.seed_contacts_usecase import SeedContactsUseCase
 from celestia.modules.talk.usecases.set_contacts_usecase import SetContactsUseCase
 from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_auth_api import ClaudeAuthProcessApi
@@ -864,6 +866,7 @@ def _command_handlers(
     | EnsureGeneralChannelHandler
     | EnsureInterviewsChannelHandler
     | EnsureLabChannelHandler
+    | SeedContactsHandler
     | OpenEscalationHandler
     | StopSessionHandler
     | EpicRestartHandler
@@ -945,6 +948,7 @@ def _command_handlers(
             EnsureInterviewsChannelUseCase(records)
         ),
         EnsureLabChannelHandler: EnsureLabChannelHandler(EnsureLabChannelUseCase(records)),
+        SeedContactsHandler: SeedContactsHandler(SeedContactsUseCase(snapshots, config)),
         OpenEscalationHandler: OpenEscalationHandler(
             OpenEscalationUseCase(github, records, sessions.registry, config, repo)
         ),

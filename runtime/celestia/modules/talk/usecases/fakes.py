@@ -51,3 +51,13 @@ class FakeSnapshots:
     def replace(self, name, document):
         self.replaced.append(name)
         self.documents[name] = dict(document)
+
+
+class FakeConfig:
+    """A `Config` the test built: `load` answers it, so the seed reads the Terms without a file."""
+
+    def __init__(self, config):
+        self.config = config
+
+    def load(self):
+        return self.config
