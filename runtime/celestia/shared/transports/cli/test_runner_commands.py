@@ -1,3 +1,4 @@
+import itertools
 from datetime import timedelta
 from pathlib import Path
 
@@ -6,12 +7,14 @@ import pytest
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.transports.cli.runner_commands import (
+    StopWatch,
     blueprint_relative_path,
     factory_home,
     plain_summary,
     product_repo,
     runner_job,
     start,
+    stop,
 )
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -47,6 +50,7 @@ class FakeLaunchd:
     def __init__(self, folder):
         self.folder = folder
         self.steps = []
+        self.booted = []
 
     def write_plist(self, job):
         self.steps.append(("write_plist", job.label))
@@ -54,6 +58,10 @@ class FakeLaunchd:
 
     def restart(self, label, plist):
         self.steps.append(("restart", label, plist))
+
+    def bootout(self, label):
+        self.steps.append(("bootout", label))
+        self.booted.append(label)
 
 
 def _no_job():
@@ -331,3 +339,156 @@ def test_should_answer_none_when_the_folder_is_not_a_git_work_tree(tmp_path):
 
     # Assert
     assert result is None
+
+
+HEADLINE = "Stopping. Each Agent saves its work first."
+FIVE_SAVING = ("po", "architect", "delivery-manager", "review-lead", "operations-director")
+
+
+class ScriptedStopRunner:
+    """`control.stop` answers at once; every `control.status` takes the next scripted answer."""
+
+    def __init__(self, statuses):
+        self.statuses = list(statuses)
+        self.methods = []
+
+    def is_running(self):
+        return True
+
+    def call(self, method, params):
+        self.methods.append(method)
+        if method == "control.stop":
+            return Response.ok("Done", {"state": "running", "summary": HEADLINE}).to_dict()
+        return self.statuses.pop(0)
+
+
+def _stop_answer(state, summary):
+    return Response.ok("Done", {"state": state, "summary": summary}).to_dict()
+
+
+WAITING = _stop_answer("running", HEADLINE)
+ALREADY_STOPPED = _stop_answer("stopped", "Stopped. No Agent runs.")
+
+
+def test_should_print_the_headline_then_one_line_at_least_every_five_seconds_when_a_stop_waits(tmp_path):
+    # Arrange
+    clock = FakeClock()
+    mock_runner = ScriptedStopRunner([WAITING] * 12 + [ALREADY_STOPPED])
+    mock_launchd = FakeLaunchd(tmp_path)
+    lines = []
+    target = stop
+
+    # Act
+    result = target(
+        mock_runner,
+        mock_launchd,
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: FIVE_SAVING,
+        watch=StopWatch(
+            limit=timedelta(seconds=20),
+            poll=1.0,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        ),
+        report=lambda line: lines.append((clock.now, line)),
+    )
+
+    # Assert
+    assert result.data["summary"] == "Stopped. No Agent runs."
+    assert lines == [
+        (0.0, "Stopping. Each Agent saves its work first."),
+        (5.0, "5 Agents are still saving. Waited 5 s."),
+        (10.0, "5 Agents are still saving. Waited 10 s."),
+    ]
+    assert all(later[0] - earlier[0] <= 5 for earlier, later in itertools.pairwise(lines))
+    assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
+
+
+def test_should_count_one_agent_fewer_when_a_final_save_arrives(tmp_path):
+    # Arrange
+    clock = FakeClock()
+    four_saving = ("po", "architect", "delivery-manager", "review-lead")
+    counts = [FIVE_SAVING, FIVE_SAVING, four_saving, four_saving, four_saving]
+    mock_runner = ScriptedStopRunner([WAITING] * 5 + [ALREADY_STOPPED])
+    mock_launchd = FakeLaunchd(tmp_path)
+    lines = []
+    target = stop
+
+    # Act
+    target(
+        mock_runner,
+        mock_launchd,
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: counts.pop(0),
+        watch=StopWatch(
+            limit=timedelta(seconds=20),
+            poll=1.0,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        ),
+        report=lambda line: lines.append((clock.now, line)),
+    )
+
+    # Assert
+    assert lines == [
+        (0.0, "Stopping. Each Agent saves its work first."),
+        (2.0, "4 Agents are still saving. Waited 2 s."),
+    ]
+
+
+def test_should_name_the_saving_agents_and_the_retry_command_and_keep_the_exit_code_when_the_wait_passes_the_limit(
+    tmp_path,
+):
+    # Arrange
+    clock = FakeClock()
+    mock_runner = ScriptedStopRunner([WAITING] * 10)
+    mock_launchd = FakeLaunchd(tmp_path)
+    lines = []
+    target = stop
+
+    # Act
+    result = target(
+        mock_runner,
+        mock_launchd,
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: ("po", "architect"),
+        watch=StopWatch(
+            limit=timedelta(seconds=3),
+            poll=1.0,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        ),
+        report=lines.append,
+    )
+
+    # Assert
+    assert (result.to_dict()["code"], result.exit_code) == ("CF601", 1)
+    assert "still stopping after 3 s" in result.message
+    assert "Still saving: po, architect." in result.message
+    assert "`celestia stop` again" in result.message
+    assert mock_launchd.booted == []
+    assert lines[0] == HEADLINE
+
+
+def test_should_print_the_stopped_summary_without_a_progress_line_when_no_agent_is_still_saving(tmp_path):
+    # Arrange
+    clock = FakeClock()
+    mock_runner = ScriptedStopRunner([ALREADY_STOPPED])
+    mock_launchd = FakeLaunchd(tmp_path)
+    lines = []
+    target = stop
+
+    # Act
+    result = target(
+        mock_runner,
+        mock_launchd,
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: (),
+        watch=StopWatch(monotonic=clock.monotonic, sleep=clock.sleep),
+        report=lines.append,
+    )
+
+    # Assert
+    assert (result.data["summary"], result.exit_code) == ("Stopped. No Agent runs.", 0)
+    assert lines == []
+    assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]

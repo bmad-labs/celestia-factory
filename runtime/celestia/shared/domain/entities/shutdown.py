@@ -159,6 +159,15 @@ class Shutdown:
     def session(self, agent_id: str) -> SessionShutdown | None:
         return next((entry for entry in self.sessions if entry.agent_id == agent_id), None)
 
+    @property
+    def saving(self) -> tuple[str, ...]:
+        """The Agents whose final save the stop still waits for: no save written, and not ended."""
+        return tuple(
+            step.agent_id
+            for step in self.sessions
+            if step.phase is not ShutdownPhase.DONE and step.final_save_at is None
+        )
+
 
 def _session(entry: Mapping) -> SessionShutdown | None:
     agent_id = entry.get("agent_id")
