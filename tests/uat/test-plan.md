@@ -947,3 +947,9 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 - TC-1.20-01 needs the work clone an earlier start built, so it runs after a pass of TC-1.7-03 in the same
   Factory home; it pushes its own two commits to `main` with the App token's clone and writes only its own
   `work/po/uat-dirty.txt`. It has not run yet: no VM run was made for Story 1.20.
+
+## Health problem aging (post-Epic 7 fix)
+
+| Case | Checks | Priority | Status | File |
+| --- | --- | --- | --- | --- |
+| TC-1.22-01 | A problem older than `HEALTH_PROBLEM_TTL_HOURS` leaves `registry/health.json` after one loop and keeps `key`, `message`, `since` and `archived_at` in `archive/health-problems/<date>.jsonl`; a young problem stays | Medium | PASS 2026-11-10 (`tests/uat/run/2026-11-10-03/`) | `TC-1.22-01-a-stale-health-problem-becomes-history.md` |
