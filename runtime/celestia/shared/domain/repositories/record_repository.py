@@ -1,4 +1,5 @@
-from typing import Protocol
+from collections.abc import Mapping
+from typing import Any, Protocol
 
 from celestia.shared.domain.entities.record import Record
 
@@ -20,6 +21,10 @@ class RecordRepository(Protocol):
 
     def records(self, path: str) -> list[Record]:
         """Every record of the file, oldest first, across its rolled-over archives."""
+        ...
+
+    def append_history(self, path: str, fields: Mapping[str, Any]) -> None:
+        """Append one plain history line under `.factory/archive/`; history has no kind and no schema."""
         ...
 
     def log_paths(self, pattern: str) -> tuple[str, ...]:

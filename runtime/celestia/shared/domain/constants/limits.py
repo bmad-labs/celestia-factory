@@ -10,3 +10,6 @@ METER_READING_MAX_AGE = timedelta(minutes=5)
 # AD-13, FR-23: the shared-Agent cost of each day, kept in `budget.json` so a Story that merges a day
 # later can still take its overhead share. A month covers the longest Story and its comparison peers.
 COST_HISTORY_DAYS = 31
+# A health problem is current for a day; after that its line moves to `archive/health/`, so a one-shot
+# diagnostic whose fault was fixed never reads as a current fault.
+HEALTH_PROBLEM_TTL_HOURS = 24

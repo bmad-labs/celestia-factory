@@ -2,7 +2,7 @@ import fcntl
 import json
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -16,6 +16,7 @@ from celestia.shared.files.repositories.factory_files import (
     archive_folder,
     free_archive_path,
     fsync_directory,
+    history_path,
     relative_path,
     write_all,
 )
@@ -109,6 +110,10 @@ class JsonlRecordRepository:
     def records(self, path: str) -> list[Record]:
         return self._read_all(relative_path(path, LOG_SUFFIX))
 
+    def append_history(self, path: str, fields: Mapping[str, Any]) -> None:
+        """Append one plain history line under `.factory/archive/`; history has no kind and no schema."""
+        self._write_line(history_path(path), _json_line(dict(fields), "history"))
+
     def log_paths(self, pattern: str) -> tuple[str, ...]:
         """Every live log and every archived copy a glob names, relative to `.factory/`, oldest first.
 
@@ -150,6 +155,22 @@ class JsonlRecordRepository:
             # Another writer rolled the file over while this one waited: lock the new file.
             os.close(descriptor)
 
+    def _write_line(self, relative: PurePosixPath, line: bytes) -> None:
+        """Journal the path, then append one line under the lock; a created file syncs its folder."""
+        file_path = self._factory_root / relative
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        created = not file_path.exists()
+        descriptor = self._open_locked(file_path)
+        try:
+            if created:
+                fsync_directory(file_path.parent)
+            self._journal.note(str(relative))
+            _end_torn_line(descriptor)
+            write_all(descriptor, line)
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
     def _index(self, relative: PurePosixPath) -> dict[str, Record]:
         if relative not in self._indexes:
             self._indexes[relative] = {record.request_id: record for record in self._read_all(relative)}
@@ -178,10 +199,14 @@ def _live_path(archived: PurePosixPath) -> str:
 
 
 def _line(record: Record) -> bytes:
+    return _json_line(record.to_dict(), record.kind)
+
+
+def _json_line(document: Mapping[str, Any], name: str) -> bytes:
     try:
-        line = json.dumps(record.to_dict(), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        line = json.dumps(document, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     except ValueError as error:
-        raise FactoryError(ErrorCode.INPUT_INVALID, f"{record.kind}: {error}") from None
+        raise FactoryError(ErrorCode.INPUT_INVALID, f"{name}: {error}") from None
     return (line + "\n").encode("utf-8")
 
 
