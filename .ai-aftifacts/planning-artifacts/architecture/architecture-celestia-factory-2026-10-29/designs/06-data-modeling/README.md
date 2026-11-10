@@ -24,7 +24,7 @@ files carry their notes as comments, so the example is also the annotated shape:
 
 | File (on disk) | One per | Writer | Shape |
 | --- | --- | --- | --- |
-| `.factory/contacts.json` | Factory | DM (`celestia contacts set`) | [jsonc](contacts.jsonc) · [schema](contacts.schema.json) · [example](contacts.example.json) |
+| `.factory/contacts.json` | Factory | runner (seed at `start`); DM (`celestia contacts set`) | [jsonc](contacts.jsonc) · [schema](contacts.schema.json) · [example](contacts.example.json) |
 | `.factory/control.json` | Factory | runner (`control.*`) | [jsonc](control.jsonc) · [schema](control.schema.json) · [example](control.example.json) |
 | `.factory/budget.json` | day | runner (meter pass) | [jsonc](budget.jsonc) · [schema](budget.schema.json) · [example](budget.example.json) |
 | `.factory/worktrees.json` | Factory | runner | [jsonc](worktrees.jsonc) · [schema](worktrees.schema.json) · [example](worktrees.example.json) |

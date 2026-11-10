@@ -151,7 +151,7 @@ From the architecture spine (AD-1 … AD-24) and the design package. Only MVP ru
 - Response shape `{status, code, message, data}`; codes `CF<NNN>` per `error-codes.md`; CLI exit codes 0/2/3/1. Every write takes `request_id` (idempotent; `CF104` on a changed repeat).
 - Records: JSONL envelope (`id` UUIDv7, `time`, `agent`, `kind`, `request_id`) + kind fields; 39 record kinds per the catalog, schema-validated before append. Snapshots replaced whole with the old version archived. Runner is the only writer and committer of `.factory/`; commits and pushes `factory/state` once per loop, checking diffs against its write journal; refused changes go to `archive/rejected/`.
 - Single owner per record and per run state (AD-11 table).
-- Messages: `SendMessage` by display name; `PostToolUse` hook reports each to the runner, recorded in `dm-<a>-<b>`. Group talk through `celestia channel post`. `contacts.json` set by the DM only. Every settings file: `crossSessionInbound: accept`, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0`.
+- Messages: `SendMessage` by display name; `PostToolUse` hook reports each to the runner, recorded in `dm-<a>-<b>`. Group talk through `celestia channel post`. `contacts.json` seeded by the runner at `start`, then set by the DM only. Every settings file: `crossSessionInbound: accept`, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0`.
 - Inbox per Agent (`inbox.item` / `inbox.acked`); long actions answer `accepted` and report through an inbox item.
 - Hooks never write `.factory/`; when the runner is down, deny hooks decide locally (fail closed) and report hooks spool to `spool/hooks.jsonl`, drained at start (D9, D13).
 
@@ -2079,10 +2079,10 @@ So that my answer is the thing that lets the plan merge, not an afterthought (FR
 **And** the Plan PR opens, or is updated, so its head is the commit the record covers
 
 **Given** the User has not answered
-**Then** no Plan PR exists and `celestia status` reports `1 question for you.`
+**Then** no Plan PR exists and the PO is idle with its question in its own pane; `celestia status` counts open Escalations, so the question appears there only when the PO opens one
 
 **Given** the PR head moved after the record
-**Then** the merge refuses `CF412`, and the PO asks again rather than reusing the old answer
+**Then** the merge refuses `CF401`, and the PO asks again rather than reusing the old answer
 
 ### Story 8.3: The plan names a spec the PO can write
 
@@ -2094,13 +2094,13 @@ So that the head I approve is the head that merges (FR-42).
 
 **Given** BMAD is not installed in the product repo
 **When** the PO plans
-**Then** the plan names the spec path it will write and says where `bmad-spec` comes from, before it asks for approval
+**Then** the plan names the work unit `path` it will write and says where `bmad-spec` comes from, before it asks for approval
 
 **Given** the approved plan
 **Then** the Plan PR already contains the files the plan names, `SPEC.md` included, and no later commit is needed for the spec alone
 
-**Given** a plan whose `spec.path` the PO cannot write
-**Then** `celestia pr open` refuses `CF101` naming that path, and the PO corrects the plan instead of asking again
+**Given** a work unit whose `path` the PO cannot write
+**Then** `celestia pr open` refuses `CF101` naming `path`, and the PO corrects the plan instead of asking again
 
 **Given** the User approved a Plan PR head
 **Then** the merged commit is that head, and any later commit needs a new answer
@@ -2139,7 +2139,7 @@ So that I can fix the sign-in before my first `start` instead of reading a refus
 **Then** it answers the sign-in state from the Factory's own `claude auth status`, exits 0, and never answers `CF601`
 
 **Given** no runner and no sign-in
-**Then** it answers `CF612` with the authorize URL and `celestia login --code <code>`
+**Then** it answers `CF612` naming `celestia start` as the next step, which starts the runner and prints the authorize URL; no URL and no `--code` exist before a runner does
 
 **Given** a runner is running
 **Then** it answers from `control.auth` as it does today, and the two paths agree on the same machine

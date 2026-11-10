@@ -54,7 +54,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF609 | `STAGING_CONFLICT` | `main` does not merge into `staging` without a conflict; the message names the files; merge `main` into `staging` by hand, push `staging`, and start again | `start` |
 | refused | CF610 | `PLAN_INVALID` | `factory-plan.yaml` breaks a rule: a duplicate Story or work-unit id, a `depends_on` that names no Story, a dependency cycle, a Story the plan lists before its dependency, a Story whose id or unit does not match its flow, an ambiguous spec file, or a schema violation; the message names the Story id, the cycle, or the JSON path; fix the plan in a Plan PR and read it again | runner plan read, `SyncBoardCommand` |
 | failed | CF611 | `COMMAND_NOT_BUILT` | That command is not built yet; the message names the command, and a later Story adds it | runner socket, for an `agent.*` method no module serves yet |
-| refused | CF612 | `LOGIN_REQUIRED` | Claude Code is not logged in; open the printed sign-in URL, then run `celestia login --code <code>` | `start`, launch, `celestia login` |
+| refused | CF612 | `LOGIN_REQUIRED` | Claude Code is not logged in; open the printed sign-in URL, then run `celestia login --code <code>` | `start`, launch, `celestia login`; `celestia auth` with no runner, whose message names `celestia start` because the URL exists only while the runner holds a login child |
 | failed | CF999 | `UNKNOWN` | Unexpected error; the runner log has the detail | any unhandled error |
 
 ## Status mapping

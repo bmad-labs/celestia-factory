@@ -14,15 +14,16 @@ The User controls the Factory from their own Claude Code with the `factory` skil
 | "hold `<agent>`" / "release `<agent>`" | `celestia hold <agent id or display name> [--off]` | `control.hold` | AD-12 |
 | — (install and upgrades) | `celestia install-check` | none: checks `uv`, `tmux`, `git`, `gh`, `claude` against the Stack minimums; a missing or too-old tool fails with `CF607` | AD-22 |
 | — (upgrades) | `celestia smoke-test` | none: runs the wake, guard and upgrade smoke tests (R18, R61) | AD-22 |
+| — (before the first start) | `celestia auth` | none: reads `claude auth status --json` in the Factory config folder, and no `registry/login.json` (FR-44) | FR-44 |
 
 ## CLI rules
 
 | Item | Rule |
 | --- | --- |
-| Runner not running | `celestia start` writes the launchd plist, bootstraps the runner, waits up to 10 s for the socket, then sends `control.start`. Every other command prints "the Factory runner is not running" and exits 1 |
+| Runner not running | `celestia start` writes the launchd plist, bootstraps the runner, waits up to 10 s for the socket, then sends `control.start`. `celestia auth` answers from `claude auth status --json` in the Factory config folder: exit 0 when signed in, `CF612` when not. Every other command prints "the Factory runner is not running" and exits 1 |
 | Output | Plain-words `summary` by default (the skill shows it as is); `--json` prints the [`_response.schema.json`](_response.schema.json) object |
 | Exit codes | `0` ok, `2` invalid, `3` refused, `1` failed ([`../01-project-structure/error-codes.md`](../01-project-structure/error-codes.md) Status mapping) |
-| Watching (D26) | After `control.start` answers and the tmux session `factory` exists, `celestia start` opens the view: `osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''tmux -L celestia -CC attach -d -t factory'\''"'`. The login shell is required: iTerm2 runs a bare `command` without a tty, so the tmux control client would exit at once. The session holds two windows, shown as two tabs — `Factory` with one pane per shared Agent, `Labs` with one pane per Lab Agent and a placeholder pane while no Lab runs. `celestia open` runs the same step alone, and opens nothing when a view is already attached. `-d` detaches an older view. Skipped when `open_iterm_on_start = false`; without iTerm2 (no `/Applications/iTerm.app`) or when macOS refuses the automation, the CLI prints the attach command instead and still exits 0 |
+| Watching (D26) | After `control.start` answers and the tmux session `factory` exists, `celestia start` opens the view: `osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''tmux -L celestia -CC attach -d -t factory'\''"'`. The login shell is required: iTerm2 runs a bare `command` without a tty, so the tmux control client would exit at once. The session holds two windows, shown as two tabs when `OpenTmuxWindowsIn` is `2` and `AutoHideTmuxClientSession` is on — `Factory` with one pane per shared Agent, `Labs` with one pane per Lab Agent and a placeholder pane while no Lab runs. With that pair not set, the view may show more than one window or an extra tab, and the CLI prints both settings and the attach command and still exits 0. `celestia open` runs the same step alone, and opens nothing when a view is already attached. `-d` detaches an older view. Skipped when `open_iterm_on_start = false`; without iTerm2 (no `/Applications/iTerm.app`) or when macOS refuses the automation, the CLI prints the attach command instead and still exits 0 |
 | First run | macOS asks once to let the calling app (Terminal, iTerm2 or Claude Code's shell) control iTerm2; the User allows it |
 
 ## Example

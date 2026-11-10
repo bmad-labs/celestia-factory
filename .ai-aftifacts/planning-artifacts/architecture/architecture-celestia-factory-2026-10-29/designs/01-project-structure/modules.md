@@ -51,15 +51,16 @@ Start, stop and steer the whole Factory for the User.
 | `RequireLoginCommand` | `auth` | start, before the staging sync |
 | `LaunchSessionCommand`, `StopSessionCommand`, `WakeAgentCommand` | `sessions` | start, stop, pause, resume |
 | `SyncStagingCommand` | `delivery` | start |
+| `SeedContactsCommand` | `talk` | start, before `LaunchSessionCommand` |
 
-## `auth` — runner app
+## `auth` — runner app, CLI
 
 Tell the User whether Claude Code is logged in, and run the one login of the Factory config folder (FR-39,
 AD-25). The User's shell is the only caller: an Agent gets `CF201`.
 
 | Item | Value |
 | --- | --- |
-| Controller | `AuthController`: JSON-RPC `control.auth`, `control.login` |
+| Controller | `AuthController`: JSON-RPC `control.auth`, `control.login`; CLI entry `auth.status` |
 | Writes | `registry/login.json` (runner only, mode `0600`); no Factory record |
 
 ### Use cases
@@ -67,6 +68,7 @@ AD-25). The User's shell is the only caller: an Agent gets `CF201`.
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
 | `LoginCoordinator` | `control.auth`, `control.login`, `RequireLoginHandler`, every launch | Reads `claude auth status --json`; keeps at most one supervised `claude auth login` child with a PTY and the Factory config folder; parses the first `https://claude.com/cai/oauth/authorize` line; writes `registry/login.json`; feeds the pasted code to the child; verifies with `auth status` and clears the state on success; stops the child and clears the state at `login_timeout_min` or on `cancel`. No URL, code or token reaches a log or a record | `LoginPresenter` (`state`, `url?`) |
+| `ReadAuthStatusUseCase` | `auth.status` (CLI, no runner) | Reads `claude auth status --json` through `ClaudeAuthApi.status`; reads no `registry/login.json`; starts no child; returns no `url` | `LoginPresenter` (`state`, `url?`) |
 
 ### Commands handled
 
@@ -274,7 +276,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | Item | Value |
 | --- | --- |
 | Controller | `TalkController`: JSON-RPC `agent.channel.create`, `agent.channel.add-member`, `agent.channel.post`, `agent.inbox`, `agent.contacts.set` |
-| Writes | `channel.*`, `inbox.item`, `inbox.acked`, `contacts.json` (DM) |
+| Writes | `channel.*`, `inbox.item`, `inbox.acked`, `contacts.json` (seed at `start`; DM) |
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
@@ -282,6 +284,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | `PostToChannelUseCase` | `agent.channel.post` | Members only (`CF205`); writes the message and one `inbox.item` per receiver; after commit `WakeAgentCommand` per receiver. If lost: `RewakeInboxesUseCase` | `RecordWrittenResponse` |
 | `ReadInboxUseCase` | `agent.inbox` | Returns the caller's unacked items and acks them | `InboxPresenter` |
 | `SetContactsUseCase` | `agent.contacts.set` | DM only; replaces `contacts.json` | `RecordWrittenResponse` |
+| `SeedContactsUseCase` | `SeedContactsCommand` | Writes one `may_message` list per started Role from the Term Set and the Role map; adds only the Roles that are missing and writes nothing when none is missing | `RecordWrittenResponse` |
 
 ## `help` — runner app
 

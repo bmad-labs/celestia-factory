@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Epic 8 contract corrections — Celestia Factory</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  ol li .badge { margin-right: 6px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .review select { font: inherit; font-size: 13px; padding: 3px 7px; border: 1px solid #cfcfcb;
+                   border-radius: 6px; background: #fff; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Epic 8 contract corrections</h1>
+  <p class="meta">Celestia Factory · 2026-11-10 · 3 clauses in 19 sentences · source tree <code>c178d0e</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Behaviour changes</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#appendix">Full clause list</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge need">your decision</span> — an item that needs your answer</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td>
+        <td><b>3 clauses</b> in 19 sentences: <b>1</b> architecture, <b>1</b> technical design contract,
+            <b>1</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step.">detail inside FR-45</span>.
+            <b>0 applied</b>, <b>3 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td>
+        <td>The live run <code>2026-11-10-04</code> found three product gaps. Each one contradicts a sentence in a
+            document that an <span class="term" data-tip="Intent, PRD direction, architecture or technical design contract. A change there waits for your answer.">approval tier</span>
+            covers, so Story 8.1, 8.5 and 8.6 cannot follow the document as it stands.</td></tr>
+    <tr><td><b>Effect on your work</b></td>
+        <td><b class="v-ok">No change.</b> The same tasks remain: start the court, answer questions, stop it. No new
+            command, no new setting of yours.</td></tr>
+    <tr><td><b>Status</b></td>
+        <td>Epic 8 batch <span class="badge open">not applied</span> · the iTerm2 batch is its own pack:
+            <code>sprint-change-proposal-2026-11-10-iterm-two-tabs.html</code> <span class="badge done">applied</span>.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the product code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b>planner Agent</b>, which picks the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A wrong sentence causes one of two faults.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:300px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A sentence describes work that is not done</b></td>
+        <td>The reader checks for <b>an output that does not exist</b>. A later builder assumes the work is present, so it is omitted or duplicated.</td>
+        <td>D26 said iTerm2 <span class="del">shows the two windows as two tabs</span>. The guest showed <strong class="hl">two windows</strong>, and the CLI still said "Factory and Labs tabs".</td></tr>
+    <tr><td><b>A sentence omits a fact that is needed</b></td>
+        <td>The reader has <b>no answer</b> and must infer one. Two readers can infer differently.</td>
+        <td><span class="term" data-tip="Architecture Decision 3: how Agents message each other. The spine wins over the PRD.">AD-3</span> named only the DM as the contacts writer and <strong class="hl">named no first writer</strong>, so a fresh court had no file; four Agents inferred it was missing.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Behaviour changes</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 3</p>
+
+<div class="card" id="item-c1">
+  <h3>3.1 A fresh court gets its contacts before the first turn <span class="badge need">your decision</span> <span class="badge open">clause C1</span></h3>
+  <dl>
+    <dt>Current</dt><dd>AD-3 says <span class="chg">only the Delivery Manager changes</span> <code>.factory/contacts.json</code>. A fresh court has no file, and the DM's first turn comes after the other Agents start. <strong class="hl">No Agent has a contact list, so no Agent can message another.</strong></dd>
+    <dt>After</dt><dd>The runner writes the file at <code>start</code> <span class="add">before the first Agent's first turn</span>, with one list per started Role. <span class="add">It adds only the Roles that are missing and rewrites no list that exists.</span> After that <span class="term" data-tip="Write a default list for each Role that has none. It never replaces a list the Delivery Manager wrote.">seed</span>, only the DM changes it.</dd>
+    <dt>Reason</dt><dd>Story 8.1 asks for this, and <span class="term" data-tip="Functional Requirement 41: a fresh court holds the contacts list before any Agent's first turn.">FR-41</span> asks for it (<code>epics.md:101</code>). AD-3 is the spine, and the spine wins over the PRD, so the contradiction stops the Story. <strong class="hl">The seed must be in AD-3 before any builder can write it.</strong></dd>
+    <dt>Observed by</dt><dd><b>every shared Agent</b>, <b>the Delivery Manager</b>.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+<pre>1  START     celestia start
+2  SESSION   runner starts 5 Agents
+3  FIRST TURN each Agent reads .factory/
+4  MISSING   no file, no may_message list
+5  REPORT    4 of 5 Agents report it
+6  TALK      <span class="del">no Agent reaches another</span>
+            <span class="del">DM's first turn is too late</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+<pre>1  START     celestia start
+2  SESSION   runner starts 5 Agents
+3  SEED      <span class="add">control.start sends</span>
+            <span class="add">SeedContactsCommand</span>
+            <span class="add">one list per started Role</span>
+4  FIRST TURN each Agent reads its entry
+5  TALK      <span class="add">messages flow</span>
+6  DONE      <span class="add">no report; DM lists kept</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c1-done"> Reviewed</label>
+    <label>Decision
+      <select data-key="c1-decision">
+        <option value="not decided">not decided</option>
+        <option value="accept">accept</option>
+        <option value="reject">reject</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<div class="card" id="item-c2">
+  <h3>3.2 <code>celestia auth</code> answers before the first start <span class="badge need">your decision</span> <span class="badge open">clause C2</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The module map runs <code>auth</code> <span class="chg">on the runner only</span>. With no runner, the CLI sends <code>control.auth</code> to a socket that does not answer, and the User reads <code>CF601</code>. <strong class="hl">A first-time User cannot check the sign-in before starting.</strong></dd>
+    <dt>After</dt><dd>The <code>auth</code> module also runs <span class="add">in the CLI</span>, with one read-only entry <code>auth.status</code>. It reads <code>claude auth status --json</code> and no <code>registry/login.json</code>. <span class="add">A running runner keeps <code>control.auth</code>.</span></dd>
+    <dt>Reason</dt><dd>FR-44 asks for an answer before a runner exists (<code>epics.md:104</code>). Story 8.5 names this proposal as its gate (<code>epics.md:2147</code>). <strong class="hl">The module row is a technical design contract, so it waits for you.</strong></dd>
+    <dt>Observed by</dt><dd><b>you</b>, on a fresh machine; <b>the <code>factory</code> skill</b>.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+<pre>1  FIRST RUN user opens a shell
+2  CHECK     celestia auth
+3  SOCKET    CLI calls control.auth
+4  RUNNER    no runner: socket refused
+5  ANSWER    <span class="del">not reached  x</span>
+6  START     <span class="del">blocked; user guesses</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+<pre>1  FIRST RUN user opens a shell
+2  CHECK     celestia auth
+3  SOCKET    CLI calls control.auth
+4  RUNNER    no runner: <span class="add">CLI answers</span>
+            <span class="add">auth.status reads</span>
+            <span class="add">claude auth status --json</span>
+5  ANSWER    <span class="add">signed in, or CF612</span>
+6  START     <span class="add">sign-in fixed first</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c2-done"> Reviewed</label>
+    <label>Decision
+      <select data-key="c2-decision">
+        <option value="not decided">not decided</option>
+        <option value="accept">accept</option>
+        <option value="reject">reject</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<div class="card" id="item-c3">
+  <h3>3.3 D26 names the iTerm2 settings that make two tabs <span class="badge open">detail inside FR-45</span> <span class="badge open">clause C3</span></h3>
+  <dl>
+    <dt>Current</dt><dd>D26 says iTerm2 <span class="chg">shows the two windows as two tabs</span> with no condition. The guest had <code>OpenTmuxWindowsIn = 1</code> — "native tabs in a new window" — which opens the tabs in a new window; the gateway window stays unless <code>AutoHideTmuxClientSession</code> is on, and that default is off. That gives more than one window, as D7 reported. Mode <code>2</code> alone is still not two tabs: the gateway session keeps its tab for the same reason.</dd>
+    <dt>After</dt><dd>D26 names <span class="add"><code>OpenTmuxWindowsIn = 2</code></span> and <span class="add"><code>AutoHideTmuxClientSession</code> on</span>, at <span class="add">Settings &gt; General &gt; tmux</span>. With that pair not set, the view may show more than one window or an extra tab; <span class="add">the CLI prints both settings and the attach command, and exits 0</span>.</dd>
+    <dt>Reason</dt><dd>FR-45 already allows the fallback: "or the CLI names the setting that turns it on" (<code>epics.md:105</code>). <strong class="hl">D26 dropped that half and named no setting, so the promise is false on a fresh iTerm2.</strong> The two settings are a pair that gives exactly two tabs. No new command and no new output shape.</dd>
+    <dt>Observed by</dt><dd><b>you</b>, at the screen.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+<pre>1  START     control.start answers ok
+2  SESSION   tmux factory: Factory + Labs
+3  PLACEHOLDER Labs pane says no Lab runs
+4  OSASCRIPT create window, attach -CC
+5  ITERM     <span class="chg">OpenTmuxWindowsIn = 1</span>
+6  ITERM     <span class="del">AutoHideTmuxClientSession off</span>
+7  RESULT    <span class="del">two windows: gateway + tabs</span>
+8  USER      <span class="del">two places on screen</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+<pre>1  START     control.start answers ok
+2  SESSION   tmux factory: Factory + Labs
+3  PLACEHOLDER Labs pane says no Lab runs
+4  OSASCRIPT create window, attach -CC
+5  ITERM     <span class="add">OpenTmuxWindowsIn = 2</span>
+6  ITERM     <span class="add">AutoHideTmuxClientSession on</span>
+7  RESULT    <span class="add">one window, two tabs</span>
+            <span class="add">or CLI prints both settings</span>
+8  USER      <span class="add">one place on screen</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c3-done"> Reviewed</label>
+    <label class="note">No decision. The clause stays inside FR-45 (<code>epics.md:105</code>).</label>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>None. Every edited sentence belongs to clause C1, C2 or C3. The 16 mirror sentences carry the same decision as
+their clause and appear in the appendix. <b>No separate decision is needed for a mirror.</b></p>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>Your work</td><td><b class="v-ok">No change.</b> Start, answer, stop. The court starts with contacts, the sign-in is readable first, and the view promise matches the screen.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> FR-41, FR-44 and FR-45 already ask for these behaviours. The batch removes the contradictions.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">Two clauses.</span> C1 changes AD-3 and the AD-11 owner table. C2 changes one module boundary: <code>auth</code> also runs in the CLI. C3 changes no boundary.</td></tr>
+    <tr><td>Agent behaviour</td><td><span class="v-watch">Three changes:</span> the runner seeds contacts at start; <code>celestia auth</code> answers with no runner; the CLI names the iTerm2 settings when the tabs do not appear.</td></tr>
+    <tr><td>Stored data</td><td><span class="v-watch">One addition.</span> <code>contacts.json</code> gains a first write at <code>start</code>. Its shape does not change. Existing DM lists stay. No new record and no schema field.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Documents only. Reverting restores the previous text. A court created after the change keeps its seeded file; that file is valid under the old rule too.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Epic 8 stops at two Stories.</span> <b>8.1</b> cannot write a seed that AD-3 forbids. <b>8.5</b> cannot pass its last criterion. <b>8.6</b> can build, but its first scenario stays unproven and D26 keeps a false promise.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 The court from install-check to the first direct message</h3>
+
+<p>Two complete diagrams. The left one is the flow as it stands. The right one is the flow after the batch. Both
+show all ten steps; colour marks the difference.</p>
+
+<div class="pair">
+  <div>
+    <p class="label">Before</p>
+<pre>1  INSTALL  install-check: 5 tools ok
+2  SIGN-IN  <span class="del">celestia auth needs a runner</span>
+3  START    celestia start
+4  LOGIN    RequireLoginCommand
+5  SESSIONS 5 Agents launched
+6  CONTACTS <span class="del">file absent</span>
+7  TURN     <span class="del">Agents report it missing</span>
+8  VIEW     <span class="del">iTerm2: two windows</span>
+9  TALK     <span class="del">no contacts: no message</span>
+10 STATUS   <span class="del">four complaints</span></pre>
+  </div>
+  <div>
+    <p class="label">After</p>
+<pre>1  INSTALL  install-check: 5 tools ok
+2  SIGN-IN  <span class="add">celestia auth answers locally</span>
+3  START    celestia start
+4  LOGIN    RequireLoginCommand
+5  SESSIONS 5 Agents launched
+6  CONTACTS <span class="add">runner seeds per Role</span>
+7  TURN     <span class="add">Agents read and message</span>
+8  VIEW     <span class="add">one window, two tabs</span>
+            <span class="add">or CLI names both settings</span>
+9  TALK     <span class="add">direct messages flow</span>
+10 STATUS   <span class="add">court running</span></pre>
+  </div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+
+<pre>PROPOSAL          USER APPROVAL     EDIT SOURCES        REGENERATE        VERIFY            COMMIT
+3 clauses    ───▶ C1 and C2     ───▶ 8 files       ───▶ none: hand-  ───▶ design checks ───▶ 1 commit,
+with before/     (C3 detail)        spine, epics,       written tables     + 4 gates          then
+after + reason                      README × 2,                                            Story 8.1
+                                    modules, ingress,
+                                    egress</pre>
+
+<h2 id="enables">7. What it enables</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>8.1</b> Every Agent has its contacts from the first minute</td><td>C1</td>
+        <td>AD-3 forbids the seed, so <b>the builder cannot write it</b>; a fresh court stays silent</td></tr>
+    <tr><td><b>8.5</b> The sign-in can be read before the first start</td><td>C2</td>
+        <td>The module map says runner only, so <b>the Story's last criterion cannot pass</b></td></tr>
+    <tr><td><b>8.6</b> The court opens as one window with two tabs</td><td>C3</td>
+        <td>The Story builds, but D26 keeps a promise the screen does not keep; <b>the tab scenario stays unproven</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+
+<ol>
+  <li><span class="badge need">decision</span> <b>May the runner seed <code>contacts.json</code> once at <code>start</code>, then leave the file to the DM?</b>
+      Accept: AD-3 and the AD-11 table gain the seed, and Story 8.1 starts. Reject: the file stays DM-only, and Story 8.1 needs a different design. <b>Recommend accept.</b></li>
+  <li><span class="badge need">decision</span> <b>May the <code>auth</code> module also run in the CLI, with the read-only entry <code>auth.status</code>?</b>
+      Accept: <code>celestia auth</code> answers with no runner, and the runner path stays. Reject: the first-time User keeps reading <code>CF601</code>, and Story 8.5 cannot pass. <b>Recommend accept.</b></li>
+  <li><span class="badge need">decision</span> <b>Evidence conflict E3: what does <code>CF612</code> carry, and what can the User run, with no runner?</b>
+      Story 8.5's second Given asks for <b>the authorize URL</b> and <code>celestia login --code</code>. <code>claude auth status</code> prints no URL, and a URL exists only while a supervised login child runs in the runner; <code>celestia login</code> is also a runner method. The first Given says <code>exits 0</code>; the second says <code>CF612</code>, a refusal. Option A: change the Given to <code>CF612</code> naming <code>celestia start</code>, which starts the runner and shows the URL. Option B: <code>celestia auth</code> and <code>celestia login</code> boot the runner on demand, so a read-only check starts a process. The <code>CF612</code> message (<code>error-codes.md:57</code>) also says "open the printed sign-in URL", which assumes the URL. <b>Recommend A.</b> Not a clause in this batch.</li>
+</ol>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+
+<details>
+<summary>3 clauses in 19 sentences, with path, line, before, after and reason</summary>
+
+<h3>Clauses</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Tier</th><th>Blocks</th></tr></thead>
+  <tbody>
+    <tr><td>C1</td>
+        <td><code>ARCHITECTURE-SPINE.md:158</code> — AD-3, who changes the contacts file</td>
+        <td><span class="del">Only the Delivery Manager changes it</span></td>
+        <td><span class="add">The runner seeds it at start; then only the DM changes it</span></td>
+        <td>architecture</td><td><b>8.1 yes</b></td></tr>
+    <tr><td>C2</td>
+        <td><code>designs/01-project-structure/README.md:148</code> — module map, the auth row</td>
+        <td>App: <span class="del">runner</span></td>
+        <td>App: <span class="add">runner, CLI</span>, with <span class="add">auth.status</span></td>
+        <td>technical design contract</td><td><b>8.5 yes</b></td></tr>
+    <tr><td>C3</td>
+        <td><code>designs/README.md:237</code> — D26, the view sentence</td>
+        <td>Two tabs, <span class="del">with no condition</span></td>
+        <td><span class="add">Two tabs when OpenTmuxWindowsIn = 2; else the CLI names the setting</span></td>
+        <td>detail inside FR-45</td><td>8.6 no</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Sentences</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>C1.1</td><td><code>ARCHITECTURE-SPINE.md:158</code> — AD-3</td>
+        <td><span class="del">Only the Delivery Manager changes it, with celestia contacts set.</span></td>
+        <td><span class="add">The runner writes it at start, when the file is absent or a started Role has no list; then only the DM changes it.</span></td>
+        <td>Owner rule</td><td><strong class="hl">A fresh court has no file at all</strong></td></tr>
+    <tr><td>C1.2</td><td><code>ARCHITECTURE-SPINE.md:344</code> — AD-11 owner table</td>
+        <td><code>contacts.json</code>, Lab names → Delivery Manager</td>
+        <td><code>contacts.json</code> <span class="add">(the runner seeds it at start)</span>, Lab names → Delivery Manager</td>
+        <td>Mirror</td><td>One owner table, one fact</td></tr>
+    <tr><td>C1.3</td><td><code>epics.md:154</code> — broker bullet</td>
+        <td><code>contacts.json</code> <span class="del">set by the DM only</span></td>
+        <td><code>contacts.json</code> <span class="add">seeded by the runner at start, then</span> set by the DM only</td>
+        <td>Mirror</td><td>The build plan may not contradict the spine</td></tr>
+    <tr><td>C1.4</td><td><code>designs/README.md:120</code> — record catalog</td>
+        <td>Owner: <span class="del">DM, celestia contacts set</span></td>
+        <td>Owner: <span class="add">runner (seed at start); DM, celestia contacts set</span></td>
+        <td>Mirror</td><td>The catalog names every writer</td></tr>
+    <tr><td>C1.5</td><td><code>designs/06-data-modeling/README.md:27</code> — snapshot table</td>
+        <td>Writer: <span class="del">DM (celestia contacts set)</span></td>
+        <td>Writer: <span class="add">runner (seed at start); DM (celestia contacts set)</span></td>
+        <td>Mirror</td><td>Same fact, second table</td></tr>
+    <tr><td>C1.6</td><td><code>designs/01-project-structure/modules.md:277</code> — talk writes</td>
+        <td><code>contacts.json</code> <span class="del">(DM)</span></td>
+        <td><code>contacts.json</code> <span class="add">(seed at start; DM)</span></td>
+        <td>Mirror</td><td>The module lists its writes</td></tr>
+    <tr><td>C1.7</td><td><code>designs/01-project-structure/modules.md:284</code> — use case row</td>
+        <td><span class="del">No seed use case</span></td>
+        <td><span class="add">SeedContactsUseCase: one list per started Role, only the missing Roles</span></td>
+        <td>New row</td><td>The builder needs the owner of the seed</td></tr>
+    <tr><td>C1.8</td><td><code>designs/01-project-structure/modules.md:53</code> — control commands</td>
+        <td><span class="del">No seed command</span></td>
+        <td><span class="add">SeedContactsCommand → talk, start, before LaunchSessionCommand</span></td>
+        <td>New row</td><td>The seed must run before the first turn</td></tr>
+    <tr><td>C2.1</td><td><code>designs/01-project-structure/README.md:148</code> — auth row</td>
+        <td>App: <span class="del">runner</span>; <span class="del">no CLI entry</span></td>
+        <td>App: <span class="add">runner, CLI</span>; <span class="add">auth.status reads ClaudeAuthApi.status and no login.json</span></td>
+        <td>Module boundary</td><td><strong class="hl">FR-44 asks for an answer before a runner exists</strong></td></tr>
+    <tr><td>C2.2</td><td><code>designs/01-project-structure/README.md:141</code> — CLI row</td>
+        <td>Registers <span class="del">none</span></td>
+        <td>Registers <span class="add">auth (auth.status only, with no runner)</span></td>
+        <td>Mirror</td><td>The process table must name the module</td></tr>
+    <tr><td>C2.3</td><td><code>designs/01-project-structure/modules.md:55</code> — heading</td>
+        <td><span class="chg">auth — runner app</span></td>
+        <td><span class="add">auth — runner app, CLI</span></td>
+        <td>Mirror</td><td>The page names its apps</td></tr>
+    <tr><td>C2.4</td><td><code>designs/01-project-structure/modules.md:62</code> — controller</td>
+        <td><span class="del">JSON-RPC control.auth, control.login only</span></td>
+        <td><span class="add">plus CLI entry auth.status</span></td>
+        <td>Mirror</td><td>The controller owns every entry</td></tr>
+    <tr><td>C2.5</td><td><code>designs/01-project-structure/modules.md:69</code> — <code>auth</code> use cases</td>
+        <td><span class="del">No read-only use case</span></td>
+        <td><span class="add">ReadAuthStatusUseCase: ClaudeAuthApi.status only, no login.json, no child, no url</span></td>
+        <td>New row</td><td>The CLI entry needs a use case, not the coordinator</td></tr>
+    <tr><td>C2.6</td><td><code>designs/03-ingress-api/user-control.md:22</code> — runner-not-running rule</td>
+        <td><span class="del">Every other command prints the runner is not running and exits 1</span></td>
+        <td><span class="add">celestia auth answers from claude auth status: exit 0, or CF612</span></td>
+        <td>Rule exception</td><td>The rule must name its one exception</td></tr>
+    <tr><td>C2.7</td><td><code>designs/03-ingress-api/user-control.md:16</code> — User command table</td>
+        <td><span class="del">No celestia auth row</span></td>
+        <td><span class="add">celestia auth: no socket method, reads the Factory claude auth status</span></td>
+        <td>New row</td><td>A first-run command belongs in the table</td></tr>
+    <tr><td>C3.1</td><td><code>designs/README.md:237</code> — D26 sentence</td>
+        <td><span class="del">which iTerm2 shows as two tabs</span></td>
+        <td><span class="add">two tabs when OpenTmuxWindowsIn is 2 and AutoHideTmuxClientSession is on; else the CLI prints both settings</span></td>
+        <td>Promise condition</td><td><strong class="hl">One setting alone gives windows or a gateway tab</strong></td></tr>
+    <tr><td>C3.2</td><td><code>designs/04-egress-api/macos-host.md:29</code> — iTerm2 setting</td>
+        <td><span class="del">Name to confirm on 3.6.10; one setting, no value</span></td>
+        <td><span class="add">OpenTmuxWindowsIn = 2, plus AutoHideTmuxClientSession on; labels for 3.6.10 and 3.7.x</span></td>
+        <td>Named values</td><td>The setting name was already here; the pair and values were missing</td></tr>
+    <tr><td>C3.3</td><td><code>designs/04-egress-api/macos-host.md:30</code> — Result</td>
+        <td><span class="del">one window, one tab per tmux window</span></td>
+        <td><span class="add">one window with Factory and Labs tabs; else more than one window or an extra tab, and the CLI prints both settings</span></td>
+        <td>Stale text</td><td>One tab per Agent is not the shape since D26</td></tr>
+    <tr><td>C3.4</td><td><code>designs/03-ingress-api/user-control.md:25</code> — Watching row</td>
+        <td><span class="del">shown as two tabs — Factory … Labs …</span></td>
+        <td><span class="add">two tabs when both settings are on; else the CLI prints both</span></td>
+        <td>Mirror</td><td>The CLI row repeats D26</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Evidence conflicts</h3>
+<div class="scroll">
+<table>
+  <tbody>
+    <tr><td style="width:190px">E1 · line number</td><td>Settled. The brief cites <code>epics.md:143</code>; the sentence is at <code>epics.md:154</code>. C1 quotes 154.</td></tr>
+    <tr><td>E2 · iTerm2 setting</td><td>Settled in the document, <b>not on the VM</b>. The setting was never missing: <code>macos-host.md:29</code> names it, and the iTerm2 3.7.3 source gives <code>0</code> windows, <code>1</code> tabs in a new window, <code>2</code> tabs in the attaching window. <b>Two settings are needed</b>: mode <code>2</code> moves the tabs into the attaching window, and <code>AutoHideTmuxClientSession</code> (default off) buries the gateway tab. No run has shown both settings produce two tabs on 3.7.3; Story 8.6's UAT must show it.</td></tr>
+    <tr><td>E3 · the URL</td><td><b>Open.</b> Story 8.5 asks for <code>CF612</code> with an authorize URL and no runner. <code>claude auth status</code> prints no URL; only a supervised login child prints one, and its state is runner-written. Decision 3.</td></tr>
+    <tr><td>E4 · D1 class</td><td>Settled. <code>summary.md:40</code> calls D1 a case defect; its own row at <code>:32</code> states a product gap. The case defect is the Act 3 order.</td></tr>
+    <tr><td>E5 · FR-45 and D26</td><td>Settled. FR-45 carries the fallback; D26 dropped it. C3 corrects D26.</td></tr>
+  </tbody>
+</table>
+</div>
+
+</details>
+
+<footer>Sources: <code>epics.md</code> (Epic 8, FR-40 to FR-45), <code>ARCHITECTURE-SPINE.md</code> (AD-3, AD-11),
+<code>designs/README.md</code> (D26), <code>designs/01-project-structure/</code>, <code>designs/03-ingress-api/user-control.md</code>,
+<code>designs/04-egress-api/macos-host.md</code>, <code>tests/uat/run/2026-11-10-04/summary.md</code>.
+Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-11-10-epic-8-contracts';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.review select'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  selects.forEach(function (s) {
+    if (state[s.dataset.key]) s.value = state[s.dataset.key];
+    s.addEventListener('change', function () { state[s.dataset.key] = s.value; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "contacts.schema.json",
   "title": "contacts",
-  "description": "`.factory/contacts.json`: whom each Agent may message with SendMessage (AD-3). One file. Writer: the DM through `celestia contacts set`. MVP: guidance only; post-MVP a hook blocks other recipients",
+  "description": "`.factory/contacts.json`: whom each Agent may message with SendMessage (AD-3). One file. Writer: the runner as a seed at `start`, then the DM through `celestia contacts set`. MVP: guidance only; post-MVP a hook blocks other recipients",
   "type": "object",
   "required": [
     "updated_at",
@@ -14,7 +14,10 @@
       "$ref": "_common.schema.json#/$defs/date"
     },
     "updated_by": {
-      "const": "delivery-manager"
+      "enum": [
+        "runner",
+        "delivery-manager"
+      ]
     },
     "may_message": {
       "type": "object",
