@@ -176,7 +176,7 @@ The User can pause, resume and ask for status in plain words.
 The Factory can check whether Claude Code is logged in, and it can run the login itself.
 - `celestia start` checks `claude auth status` before it launches any session. When Claude Code is not logged in, it starts no session, answers `CF612`, and names the URL and the next command.
 - The runner runs `claude auth login` in the Factory config folder and keeps the process alive. It reads the authorize URL from the process output and answers it to the caller; it never copies the URL, the code or the token into a record, a log line or a file under `.factory/`.
-- The User opens the URL and signs in. The User pastes the code the page shows back through `celestia login --code <code>`; the runner writes it to the waiting process and checks `claude auth status` again. Only then does `start` continue.
+- The User opens the URL and signs in. The Factory's host helper reads the code from the clipboard once the User clicks Copy code on the page, and sends it through `control.login code`; `celestia login --code` stays as the fallback. The User never edits a file to log in. The runner writes the code to the waiting process and checks `claude auth status` again. Only then does `start` continue.
 - The same flow serves one machine and a separate environment. On one machine the URL opens in the User's browser; on a VM or container the User opens it on the host and pastes the code through the wrapper that reaches the Factory. No port is forwarded.
 - A login that is not finished within the timeout is cancelled, its process is stopped and its state is cleared. A second `start` while a login is pending names the pending URL and changes nothing.
 
