@@ -2115,7 +2115,7 @@ So that I know a slow stop from a hung one (FR-43, NFR-7).
 
 **Given** five live sessions
 **When** `celestia stop` runs
-**Then** it prints `Stopping. Each Agent saves its work first.`, then one line at least every 5 s naming how many Agents are still saving and how long it has waited
+**Then** it prints the headline `Stopping. Each Agent saves its work first.`, which is the standard summary and may carry the health clause after it, then one line at least every 5 s naming how many Agents are still saving and how long it has waited
 
 **Given** one Agent's save finishes
 **Then** the next progress line counts one fewer
