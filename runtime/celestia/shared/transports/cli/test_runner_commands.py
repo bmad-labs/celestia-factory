@@ -354,20 +354,18 @@ class ScriptedStopRunner:
 
     `clock` and `latency` model the socket hop: each call costs `latency` seconds, so a test can see the
     drift a whole-second fake clock hides. `costs`, when given, is one duration per call, so a test can put
-    one stalled answer among cheap ones. A `FactoryError` in `statuses` is raised, as a stalled call is;
-    `alive` is what `is_running` answers, so a test can tell a timeout from a socket nobody listens on.
+    one stalled answer among cheap ones. A `FactoryError` in `statuses` is raised, as a stalled call is.
     """
 
-    def __init__(self, statuses, clock=None, latency=0.0, costs=None, alive=True):
+    def __init__(self, statuses, clock=None, latency=0.0, costs=None):
         self.statuses = list(statuses)
         self.clock = clock
         self.latency = latency
         self.costs = list(costs) if costs is not None else None
-        self.alive = alive
         self.methods = []
 
     def is_running(self):
-        return self.alive
+        return True
 
     def call(self, method, params):
         self.methods.append(method)
@@ -613,65 +611,6 @@ def test_should_boot_the_job_out_when_the_progress_stream_is_closed(tmp_path, mo
     # Assert
     assert (result.data["summary"], result.exit_code) == ("Stopped. No Agent runs.", 0)
     assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
-
-
-def test_should_poll_twice_before_calling_the_runner_gone_and_forget_the_stop_record(tmp_path):
-    # Arrange
-    clock = FakeClock()
-    # One refused poll can land in the 1-2 s a launchd KeepAlive restart owns, so the second is the proof.
-    mock_runner = ScriptedStopRunner([WAITING, RUNNER_GONE, RUNNER_GONE], alive=False)
-    mock_launchd = FakeLaunchd(tmp_path)
-    lines = []
-    forgotten = []
-    target = stop
-
-    # Act
-    result = target(
-        mock_runner,
-        mock_launchd,
-        "dev.celestia.acme-shop.runner",
-        saving=lambda: ("po", "architect"),
-        forget_stop=lambda: forgotten.append(True),
-        watch=StopWatch(monotonic=clock.monotonic, sleep=clock.sleep),
-        report=lines.append,
-    )
-
-    # Assert
-    assert (result.to_dict()["code"], result.exit_code) == ("CF601", 1)
-    assert "The runner stopped answering before the stop finished." in result.message
-    assert "still stopping after" not in result.message
-    assert "Still saving" not in result.message
-    assert lines == [HEADLINE]
-    # No runner is left to advance the record, and a `stopping` one would refuse the next `start`.
-    assert forgotten == [True]
-    assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
-
-
-def test_should_answer_its_own_message_when_the_gone_job_is_already_unloaded(tmp_path):
-    # Arrange
-    clock = FakeClock()
-
-    class AlreadyUnloaded(FakeLaunchd):
-        def bootout(self, label):
-            raise FactoryError(ErrorCode.RUNNER_UNAVAILABLE, "Boot-out failed: 3: No such process")
-
-    mock_runner = ScriptedStopRunner([WAITING, RUNNER_GONE, RUNNER_GONE], alive=False)
-    target = stop
-
-    # Act
-    result = target(
-        mock_runner,
-        AlreadyUnloaded(tmp_path),
-        "dev.celestia.acme-shop.runner",
-        saving=lambda: ("po", "architect"),
-        watch=StopWatch(monotonic=clock.monotonic, sleep=clock.sleep),
-        report=lambda line: None,
-    )
-
-    # Assert
-    assert result.to_dict()["code"] == "CF601"
-    assert "The runner stopped answering before the stop finished." in result.message
-    assert "No such process" not in result.message
 
 
 def test_should_keep_waiting_and_say_the_runner_is_slow_when_one_status_times_out(tmp_path):

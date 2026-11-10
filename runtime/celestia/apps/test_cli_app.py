@@ -1007,15 +1007,9 @@ def _stop_with_fake_clock(monkeypatch):
         sleep=clock.sleep,
     )
 
-    def stop_with_watch(runner, launchd, label, *, saving, poll_runner=None, forget_stop=None):
+    def stop_with_watch(runner, launchd, label, *, saving, poll_runner=None):
         return runner_commands.stop(
-            runner,
-            launchd,
-            label,
-            saving=saving,
-            poll_runner=poll_runner,
-            forget_stop=forget_stop,
-            watch=watch,
+            runner, launchd, label, saving=saving, poll_runner=poll_runner, watch=watch
         )
 
     monkeypatch.setattr(cli_app, "stop", stop_with_watch)
@@ -1183,40 +1177,6 @@ def test_should_read_the_shutdown_state_without_claiming_no_agent_saves_when_the
     assert exit_code == 0
     assert "Reading the shutdown state" in captured.err
     assert "No Agent is saving now" not in captured.err
-
-
-def test_should_drop_the_stop_record_when_the_runner_is_gone_before_it_finishes(
-    product_checkout, monkeypatch, capsys
-):
-    # Arrange
-    monkeypatch.chdir(product_checkout)
-    HOME.registry.mkdir(parents=True, exist_ok=True)
-    JsonStopRepository(HOME.stop_file).save(Shutdown(stopping=True, started_at=datetime.now(UTC)))
-
-    class GoneRunner:
-        def __init__(self, socket_path, answer_timeout=None):
-            pass
-
-        def is_running(self):
-            return False
-
-        def call(self, method, params):
-            if method == "control.stop":
-                return STOP_OK
-            raise FactoryError(ErrorCode.RUNNER_UNAVAILABLE, "The Factory runner did not answer")
-
-    monkeypatch.setattr(cli_app, "RunnerRpcApi", GoneRunner)
-    target = main
-
-    # Act
-    exit_code = target(["stop"], environment=ENVIRONMENT, launchd=RecordingLaunchd())
-    captured = capsys.readouterr()
-
-    # Assert
-    assert exit_code == 1
-    assert "The runner stopped answering before the stop finished." in captured.out
-    # The runner that advances the record is gone; leaving `stopping: true` would refuse the next start.
-    assert not HOME.stop_file.exists()
 
 
 def test_should_run_the_pinned_smoke_test_and_print_each_check_when_smoke_test_is_asked(capsys):
