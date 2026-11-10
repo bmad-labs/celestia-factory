@@ -353,14 +353,16 @@ class ScriptedStopRunner:
     """`control.stop` answers at once; every `control.status` takes the next scripted answer.
 
     `clock` and `latency` model the socket hop: each call costs `latency` seconds, so a test can see the
-    drift a whole-second fake clock hides. A `FactoryError` in `statuses` is raised, as a stalled call is;
+    drift a whole-second fake clock hides. `costs`, when given, is one duration per call, so a test can put
+    one stalled answer among cheap ones. A `FactoryError` in `statuses` is raised, as a stalled call is;
     `alive` is what `is_running` answers, so a test can tell a timeout from a socket nobody listens on.
     """
 
-    def __init__(self, statuses, clock=None, latency=0.0, alive=True):
+    def __init__(self, statuses, clock=None, latency=0.0, costs=None, alive=True):
         self.statuses = list(statuses)
         self.clock = clock
         self.latency = latency
+        self.costs = list(costs) if costs is not None else None
         self.alive = alive
         self.methods = []
 
@@ -370,7 +372,7 @@ class ScriptedStopRunner:
     def call(self, method, params):
         self.methods.append(method)
         if self.clock is not None:
-            self.clock.now += self.latency
+            self.clock.now += self.costs.pop(0) if self.costs is not None else self.latency
         if method == "control.stop":
             return Response.ok("Done", {"state": "running", "summary": HEADLINE}).to_dict()
         answer = self.statuses.pop(0)
@@ -419,10 +421,43 @@ def test_should_print_the_headline_then_one_line_at_least_every_five_seconds_whe
     assert result.data["summary"] == "Stopped. No Agent runs."
     assert lines[0][1] == HEADLINE
     gaps = [later - earlier for earlier, later in itertools.pairwise(when for when, _ in lines)]
-    assert len(gaps) == 4
-    assert all(4.0 <= gap <= 5.0 for gap in gaps)
+    # A whole poll plus the worst-case answer is budgeted, so a cheap call prints about every 2 s and never
+    # past 5 s.
+    assert len(gaps) >= 4
+    assert all(2.0 <= gap <= 5.0 for gap in gaps)
     assert all(text.startswith("5 Agents are still saving. Waited ") for _, text in lines[1:])
     assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
+
+
+def test_should_keep_the_cadence_when_one_poll_costs_the_whole_answer_bound(tmp_path):
+    # Arrange
+    clock = FakeClock()
+    # Cheap polls, then one that spends the whole 2 s bound: the line prints after the next call, so only a
+    # budget of the bound (not the cost just measured) keeps the gap inside 5 s.
+    costs = [0.0, 0.01, 0.01, 0.01, 2.0] + [0.01] * 35
+    mock_runner = ScriptedStopRunner([WAITING] * 35 + [ALREADY_STOPPED], clock=clock, costs=costs)
+    lines = []
+    target = stop
+
+    # Act
+    target(
+        mock_runner,
+        FakeLaunchd(tmp_path),
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: FIVE_SAVING,
+        watch=StopWatch(
+            limit=timedelta(seconds=120),
+            poll=1.0,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        ),
+        report=lambda line: lines.append((clock.now, line)),
+    )
+
+    # Assert
+    gaps = [later - earlier for earlier, later in itertools.pairwise(when for when, _ in lines)]
+    assert len(gaps) >= 3
+    assert all(gap <= 5.0 for gap in gaps)
 
 
 def test_should_keep_the_cadence_when_one_poll_takes_three_seconds(tmp_path):
@@ -521,10 +556,11 @@ def test_should_name_the_saving_agents_and_the_retry_command_and_keep_the_exit_c
     assert lines[0] == HEADLINE
 
 
-def test_should_print_the_stopped_summary_without_a_progress_line_when_no_agent_is_still_saving(tmp_path):
+def test_should_say_no_agent_is_still_saving_then_the_stopped_summary_when_none_is_left(tmp_path):
     # Arrange
     clock = FakeClock()
-    mock_runner = ScriptedStopRunner([ALREADY_STOPPED])
+    # AC 4's Given: the runner still runs and its record says nothing is left to save.
+    mock_runner = ScriptedStopRunner([WAITING, WAITING, WAITING, ALREADY_STOPPED])
     mock_launchd = FakeLaunchd(tmp_path)
     lines = []
     target = stop
@@ -536,12 +572,15 @@ def test_should_print_the_stopped_summary_without_a_progress_line_when_no_agent_
         "dev.celestia.acme-shop.runner",
         saving=lambda: (),
         watch=StopWatch(monotonic=clock.monotonic, sleep=clock.sleep),
-        report=lines.append,
+        report=lambda line: lines.append((clock.now, line)),
     )
 
     # Assert
     assert (result.data["summary"], result.exit_code) == ("Stopped. No Agent runs.", 0)
-    assert lines == []
+    assert lines == [
+        (1000.0, HEADLINE),
+        (1002.0, "No Agent is saving now; waiting for the runner to finish. Waited 2 s."),
+    ]
     assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
 
 
@@ -576,12 +615,14 @@ def test_should_boot_the_job_out_when_the_progress_stream_is_closed(tmp_path, mo
     assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
 
 
-def test_should_say_the_runner_stopped_answering_and_boot_the_job_out_when_it_vanishes(tmp_path):
+def test_should_poll_twice_before_calling_the_runner_gone_and_forget_the_stop_record(tmp_path):
     # Arrange
     clock = FakeClock()
-    mock_runner = ScriptedStopRunner([WAITING, RUNNER_GONE], alive=False)
+    # One refused poll can land in the 1-2 s a launchd KeepAlive restart owns, so the second is the proof.
+    mock_runner = ScriptedStopRunner([WAITING, RUNNER_GONE, RUNNER_GONE], alive=False)
     mock_launchd = FakeLaunchd(tmp_path)
     lines = []
+    forgotten = []
     target = stop
 
     # Act
@@ -590,6 +631,7 @@ def test_should_say_the_runner_stopped_answering_and_boot_the_job_out_when_it_va
         mock_launchd,
         "dev.celestia.acme-shop.runner",
         saving=lambda: ("po", "architect"),
+        forget_stop=lambda: forgotten.append(True),
         watch=StopWatch(monotonic=clock.monotonic, sleep=clock.sleep),
         report=lines.append,
     )
@@ -600,7 +642,36 @@ def test_should_say_the_runner_stopped_answering_and_boot_the_job_out_when_it_va
     assert "still stopping after" not in result.message
     assert "Still saving" not in result.message
     assert lines == [HEADLINE]
+    # No runner is left to advance the record, and a `stopping` one would refuse the next `start`.
+    assert forgotten == [True]
     assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
+
+
+def test_should_answer_its_own_message_when_the_gone_job_is_already_unloaded(tmp_path):
+    # Arrange
+    clock = FakeClock()
+
+    class AlreadyUnloaded(FakeLaunchd):
+        def bootout(self, label):
+            raise FactoryError(ErrorCode.RUNNER_UNAVAILABLE, "Boot-out failed: 3: No such process")
+
+    mock_runner = ScriptedStopRunner([WAITING, RUNNER_GONE, RUNNER_GONE], alive=False)
+    target = stop
+
+    # Act
+    result = target(
+        mock_runner,
+        AlreadyUnloaded(tmp_path),
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: ("po", "architect"),
+        watch=StopWatch(monotonic=clock.monotonic, sleep=clock.sleep),
+        report=lambda line: None,
+    )
+
+    # Assert
+    assert result.to_dict()["code"] == "CF601"
+    assert "The runner stopped answering before the stop finished." in result.message
+    assert "No such process" not in result.message
 
 
 def test_should_keep_waiting_and_say_the_runner_is_slow_when_one_status_times_out(tmp_path):
@@ -635,6 +706,37 @@ def test_should_keep_waiting_and_say_the_runner_is_slow_when_one_status_times_ou
     # A timeout never claims that no Agent is saving: the count it last read still stands.
     assert all("No Agent is saving now" not in line for line in lines)
     assert any("2 Agents are still saving" in line for line in lines[1:])
+
+
+def test_should_read_the_shutdown_state_when_the_runner_never_answers_inside_the_bound(tmp_path):
+    # Arrange
+    clock = FakeClock()
+    # The runner accepts the socket and answers past the 2 s bound every time, so no count is ever read:
+    # an empty count would be a false all-clear for the whole wait and at the limit.
+    mock_runner = ScriptedStopRunner([TIMEOUT] * 10)
+    lines = []
+    target = stop
+
+    # Act
+    result = target(
+        mock_runner,
+        FakeLaunchd(tmp_path),
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: ("po", "architect"),
+        watch=StopWatch(
+            limit=timedelta(seconds=3),
+            poll=1.0,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        ),
+        report=lines.append,
+    )
+
+    # Assert
+    assert result.to_dict()["code"] == "CF601"
+    assert any("Reading the shutdown state" in line for line in lines)
+    assert all("No Agent is saving now" not in line for line in lines)
+    assert "Still saving: unknown (the stop record did not read)." in result.message
 
 
 def test_should_keep_the_last_count_when_the_runner_answers_an_error(tmp_path):

@@ -1,3 +1,4 @@
+import contextlib
 import os
 import sys
 import time
@@ -12,6 +13,7 @@ from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
 from celestia.shared.domain.apis.runner_api import RunnerApi
 from celestia.shared.domain.constants.timings import (
     RUNNER_START_WAIT,
+    STOP_POLL_ANSWER_TIMEOUT,
     STOP_POLL_SECONDS,
     STOP_PROGRESS_SECONDS,
     STOP_WAIT,
@@ -188,7 +190,8 @@ def write_line(stream: TextIO | None, line: str) -> None:
         stream.write(f"{line}\n")
         stream.flush()
     except OSError, ValueError:
-        _replace_stream(stream)
+        with contextlib.suppress(OSError, ValueError):
+            _replace_stream(stream)
 
 
 def _replace_stream(stream: TextIO) -> None:
@@ -216,6 +219,7 @@ def stop(
     *,
     saving: Callable[[], tuple[str, ...] | None],
     poll_runner: RunnerApi | None = None,
+    forget_stop: Callable[[], None] | None = None,
     watch: StopWatch = DEFAULT_STOP_WATCH,
     report: Callable[[str], None] = _report_progress,
 ) -> Response:
@@ -223,9 +227,10 @@ def stop(
 
     `control.stop` answers at once, because the runner's one worker thread drives the shutdown from its
     tick. The wait is what makes an ordinary bootout safe: it unloads the job only after every session
-    ended. A runner whose socket is gone has no save left to wait for, so its job goes at once. The wait
-    reads `control.status` through `poll_runner`, whose short answer timeout keeps one stalled poll from
-    stretching the gap between progress lines.
+    ended. A runner whose socket is gone has no save left to wait for, so its job goes at once, and the
+    stop record goes too: no runner is left to finish it, and a `stopping` record would refuse `start`. The
+    wait reads `control.status` through `poll_runner`, whose short answer timeout keeps one stalled poll
+    from stretching the gap between progress lines.
     """
     started = call_runner(runner, "control.stop", {})
     if started.status is not Status.OK:
@@ -238,8 +243,12 @@ def stop(
         # to look like a slow stop. A real timeout keeps it, because the shutdown may still finish.
         try:
             launchd.bootout(label)
-        except FactoryError as error:
-            return Response.failure(error.error_code, error.message)
+        except FactoryError:
+            # A job launchd no longer knows is already gone: the answer is the stop's own state, not a
+            # launchd fault the User cannot act on.
+            pass
+        if forget_stop is not None:
+            forget_stop()
         return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, _unreachable_message())
     if stopped is None:
         return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, _limit_message(watch.limit, names))
@@ -268,31 +277,33 @@ def _wait_until_stopped(
     """Poll `control.status` until it answers `stopped`.
 
     The first answer that is not yet `stopped` proves work is being saved, so the headline goes out then;
-    the 2 s answer bound keeps that first wait short. A line is due once the next look-ahead would pass
-    `line_seconds`: the look-ahead is one sleep plus the measured cost of the last iteration, so a slow
-    answer still leaves gaps inside the line. A failed call is not proof the runner is gone — the socket
-    must also refuse a connection — and until then the last count stands and the line says the runner is
-    slow. The last names come back with a failed wait, so the limit message can say who is still saving;
-    the flag says the socket is gone.
+    the 2 s answer bound keeps that first wait short. The line is due once one poll and one worst-case
+    answer would pass `line_seconds`, because the line prints after the next call: budgeting the measured
+    cost of this call would let a cheap poll followed by a stalled one overshoot. A failed call is not
+    proof the runner is gone — the socket must also refuse a connection on two polls in a row — and until
+    then the last count stands and the line says the runner is slow. The last names come back with a failed
+    wait, so the limit message can say who is still saving; the flag says the socket is gone.
     """
     started = watch.monotonic()
     deadline = started + watch.limit.total_seconds()
     printed_at = started
     headline_sent = False
     last: tuple[str, ...] | None = None
-    names: tuple[str, ...] | None = ()
+    names: tuple[str, ...] | None = None
+    failures = 0
     while True:
-        call_started = watch.monotonic()
         response = _status(runner)
         healthy = response is not None and response.status is Status.OK
         if healthy and (response.data or {}).get("state") == "stopped":
             return response, names, False
         if healthy:
             names = saving()
+            failures = 0
+        else:
+            failures += 1
         now = watch.monotonic()
-        cost = now - call_started
-        due = printed_at + watch.line_seconds - (watch.poll + cost)
-        if not healthy and not runner.is_running():
+        due = printed_at + watch.line_seconds - (watch.poll + STOP_POLL_ANSWER_TIMEOUT.total_seconds())
+        if failures >= 2 and not runner.is_running():
             return None, names, True
         if not headline_sent:
             report(headline)
