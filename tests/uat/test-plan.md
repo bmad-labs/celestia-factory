@@ -18,6 +18,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 - The hook scripts as Claude Code calls them.
 - Runner RPC, the record store and the registry as the User observes them.
 - Each Story's acceptance criteria, listed in `## 5. Test Case Index`.
+- The one workflow the User runs end to end: the tool gate, the sign-in, `start`, the view, the
+  Agent court taking a Blueprint, the approval gate, the audit trail and `stop` (TC-E2E-01).
 
 ### Out-of-Scope
 
@@ -103,6 +105,7 @@ are not repeated on the host, and a new case is not accepted from a host run.
 | 7.5 (the `interviews` Channel at start, the question's item and wake, no wake while paused, the installed skill text) | YES: the real `celestia start` on the product repo, the real `celestia channel post` inside the Operations Director's own pane, the real `celestia pause`/`resume`, and the installed `.claude/skills/` in the product. NO for a live Agent answer and a live Operations Director report: those are live Claude turns, which the harness does not run | YES: `channels/interviews.jsonl`, `agents/po/inbox.jsonl`, the ack records, the PO tab's wake count and the installed skill files. NOT observable: that an Agent actually answers, and that the report summarizes the answers | TC-7.5-01 BLOCKED; TC-7.5-02 Part A PASS; TC-7.5-02 Part B BLOCKED, a live turn. Run `2026-11-09-02` (VM) held every product leg on live turns — the header, the item, one wake, the paused item with no wake and the resume ack — and failed 7 of 24 checks on case tooling only; the four case defects (C6–C9) are fixed and a rerun confirms them |
 | 7.6 (the Proposal body check and the PR base, the installed skill text) | YES: the real `celestia pr open` from an Operations Director shell on a scratch home with a local bare `origin` and a stand-in `gh`; the installed `.claude/skills/` in the product. NO for a live Proposal authored from a daily finding, the User's merge, the locked deploy, the next report and the rollback: those are live turns and real merges | YES: the CLI's `CF101` message and exit code, the stand-in `gh` call log (`--head`, `--base`, the body), the absence of a `pr create` for a refused body, and the installed skill file. NOT observable: that the Operations Director chooses and replays a change, and that a merged change moves its metric | NOT RUN (TC-7.6-01); TC-7.6-02 Part A NOT RUN, Part B BLOCKED |
 | 7.7 (the digest gate, the publish PR, the check and merge, the three no-publish legs, the installed skill line) | YES: the real runner's `publishing` `loop` on the shared harness home, a real `celestia wiki write` from the Operations Director's and a Lab Agent's shell, the stand-in `gh` and the local bare `origin`, and a hand-pushed `wiki/<date>` branch for the out-of-prefix refusal. NO for a real GitHub repo, the App token, the real `factory/graded` ruleset and the Operations Director's own daily turn | YES: `registry/wiki-publish.json`, the stand-in `gh` call log (`pr create`, check `POST`, `pr merge`), its PR body and `check_runs`, `refs/heads/staging` and the `wiki/<date>` tree on the local `origin`, and the runner log's refusal line. NOT observable: that GitHub accepts the check and merges the PR for real | NOT RUN |
+| E2E (the whole User workflow: the tool gate, the sign-in, `start`, the two-tab view, the approval gate, the audit trail, `stop`) | YES: the real `celestia` CLI on the VM with the window up, and the PO's own pane to type into as the User does | YES: the tmux windows and panes, the pane text, `.factory/` records, `git log` on the state branch, and a screenshot read back (NOT the CLI's own report) | PARTIAL 2026-11-10 (VM, run `tests/uat/run/2026-11-10-04/`) |
 
 ### Desktop observation
 
@@ -121,6 +124,20 @@ the split.
   was seen and which recorded fact it matches.
 - A case that adds a desktop step says in its `**Host / environment**` line what it expects to see
   there, so a later runner does not have to guess.
+
+### Waiting on a live Agent
+
+Never wait a guessed duration. Poll the fact and return the moment it is true:
+
+```bash
+tests/uat/harness/wait_until.sh 420 10 -- <check command>
+```
+
+It prints a heartbeat per attempt, says `met after <n>s` on success, exits 1 on timeout and 2 on bad
+usage. A live case waits for a fact, not a stopwatch: the first line of `celestia status` reading
+`Running. 5 idle.`, one new line in `decisions.jsonl`, a runner process gone. A bare `sleep` either
+wastes the wait or reads a half-written state, and a command left blocking in the foreground reads to the
+User as a hang. Both cost more than the poll: the User cannot tell a slow Agent from a stuck one.
 
 ### Prerequisites
 
@@ -489,6 +506,7 @@ the User's GitHub App, keychain, product repo or a real Claude Code turn).
 | TC-1.19-03 | In the guest the URL is printed and no guest browser opens; the User opens it on the host and pastes the code back; `auth status` turns true, no port is forwarded and no token crosses the boundary | High | BLOCKED: needs the User's own Claude sign-in on the host and a guest desktop | `TC-1.19-03-url-out-code-back.md` |
 | TC-1.19-04 | A login past `login_timeout_min` answers `CF612` and its child and state are gone, `start` still refuses `CF612`, and `celestia login --cancel` stops the child and clears the state | High | NOT RUN | `TC-1.19-04-timeout-and-cancel.md` |
 | TC-1.20-01 | Part A: after one pushed `main` commit, a second `celestia start` moves the clean `work/po` to the current `origin/staging`, and no `worktree-stale` problem is open. Part B: with one uncommitted file in `work/po`, the same start keeps its `HEAD` and its file, `registry/health.json` holds `worktree-stale:po` naming the path, and the summary names it; removing the file and starting again closes the problem | Critical | PENDING | `TC-1.20-01-a-clean-worktree-follows-staging-and-a-dirty-one-stays.md` |
+| TC-E2E-01 | The User's whole workflow, from the tool gate to a clean stop | Critical | PARTIAL 2026-11-10 (VM, run `tests/uat/run/2026-11-10-04/`): seven of eight scenarios pass; the approval gate passed only after three User corrections, and seven defects are recorded in the run summary | `TC-E2E-01-the-user-workflow-from-the-tool-gate-to-a-clean-stop.md` |
 
 ## 6. Test Data
 

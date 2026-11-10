@@ -573,6 +573,10 @@ rsync -a --delete \
   `tests/uat/run/<date>-<nn>/evidence/`. The product's own report is not the observation.
 - **Restore what you changed.** Put back a lowered threshold, a profile, or a config value before you
   stop the VM, and say so in the summary.
+- **Wait on a fact, never a guess.** Poll with `tests/uat/harness/wait_until.sh <timeout> <interval> --
+  <check>`: it returns the moment the condition is true, prints a heartbeat, and exits 1 on timeout. A
+  bare `sleep` either wastes the wait or reads a half-written state, and a command left blocking in the
+  foreground reads to the User as a hang.
 
 ### Known limits
 
