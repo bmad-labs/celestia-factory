@@ -194,6 +194,7 @@ def _runner_command(
             saving=lambda: _saving(home),
             # The wait reads status with a short bound of its own: a stalled poll must not empty the screen.
             poll_runner=RunnerRpcApi(home.socket, answer_timeout=STOP_POLL_ANSWER_TIMEOUT),
+            forget_stop=lambda: _forget_stop(home),
         )
 
     def job() -> LaunchdJob:
@@ -228,6 +229,15 @@ def _saving(home: FactoryHome) -> tuple[str, ...] | None:
     """
     shutdown = JsonStopRepository(home.stop_file).read()
     return shutdown.saving if shutdown is not None else None
+
+
+def _forget_stop(home: FactoryHome) -> None:
+    """Drop a stop record no runner can finish: a `stopping` one makes the next `start` refuse."""
+    try:
+        JsonStopRepository(home.stop_file).clear()
+    except OSError:
+        # Nothing more can be done from here; the stop's own answer is already decided.
+        pass
 
 
 def _with_view(response: Response, view: str) -> Response:
