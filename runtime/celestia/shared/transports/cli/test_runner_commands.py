@@ -1,4 +1,5 @@
 import itertools
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.transports.cli.runner_commands import (
     StopWatch,
+    _progress_line,
     blueprint_relative_path,
     factory_home,
     plain_summary,
@@ -346,10 +348,16 @@ FIVE_SAVING = ("po", "architect", "delivery-manager", "review-lead", "operations
 
 
 class ScriptedStopRunner:
-    """`control.stop` answers at once; every `control.status` takes the next scripted answer."""
+    """`control.stop` answers at once; every `control.status` takes the next scripted answer.
 
-    def __init__(self, statuses):
+    `clock` and `latency` model the socket hop: each call costs `latency` seconds, so a test can see the
+    drift a whole-second fake clock hides.
+    """
+
+    def __init__(self, statuses, clock=None, latency=0.0):
         self.statuses = list(statuses)
+        self.clock = clock
+        self.latency = latency
         self.methods = []
 
     def is_running(self):
@@ -357,6 +365,8 @@ class ScriptedStopRunner:
 
     def call(self, method, params):
         self.methods.append(method)
+        if self.clock is not None:
+            self.clock.now += self.latency
         if method == "control.stop":
             return Response.ok("Done", {"state": "running", "summary": HEADLINE}).to_dict()
         return self.statuses.pop(0)
@@ -368,12 +378,14 @@ def _stop_answer(state, summary):
 
 WAITING = _stop_answer("running", HEADLINE)
 ALREADY_STOPPED = _stop_answer("stopped", "Stopped. No Agent runs.")
+RUNNER_GONE = Response.failure(ErrorCode.RUNNER_UNAVAILABLE, "The runner is not answering").to_dict()
 
 
 def test_should_print_the_headline_then_one_line_at_least_every_five_seconds_when_a_stop_waits(tmp_path):
     # Arrange
     clock = FakeClock()
-    mock_runner = ScriptedStopRunner([WAITING] * 12 + [ALREADY_STOPPED])
+    # One hundredth of a second per call: the cadence must hold with a poll that is not free.
+    mock_runner = ScriptedStopRunner([WAITING] * 20 + [ALREADY_STOPPED], clock=clock, latency=0.01)
     mock_launchd = FakeLaunchd(tmp_path)
     lines = []
     target = stop
@@ -385,7 +397,7 @@ def test_should_print_the_headline_then_one_line_at_least_every_five_seconds_whe
         "dev.celestia.acme-shop.runner",
         saving=lambda: FIVE_SAVING,
         watch=StopWatch(
-            limit=timedelta(seconds=20),
+            limit=timedelta(seconds=60),
             poll=1.0,
             monotonic=clock.monotonic,
             sleep=clock.sleep,
@@ -395,12 +407,12 @@ def test_should_print_the_headline_then_one_line_at_least_every_five_seconds_whe
 
     # Assert
     assert result.data["summary"] == "Stopped. No Agent runs."
-    assert lines == [
-        (0.0, "Stopping. Each Agent saves its work first."),
-        (5.0, "5 Agents are still saving. Waited 5 s."),
-        (10.0, "5 Agents are still saving. Waited 10 s."),
-    ]
-    assert all(later[0] - earlier[0] <= 5 for earlier, later in itertools.pairwise(lines))
+    stamps = [when for when, _ in lines]
+    assert lines[0][1] == HEADLINE
+    assert stamps[0] < 1.0
+    assert len(lines) >= 4
+    assert all(later - earlier <= 5.0 for earlier, later in itertools.pairwise(stamps))
+    assert all(text.startswith("5 Agents are still saving. Waited ") for _, text in lines[1:])
     assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
 
 
@@ -492,3 +504,81 @@ def test_should_print_the_stopped_summary_without_a_progress_line_when_no_agent_
     assert (result.data["summary"], result.exit_code) == ("Stopped. No Agent runs.", 0)
     assert lines == []
     assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
+
+
+def test_should_boot_the_job_out_when_the_progress_stream_is_closed(tmp_path, monkeypatch):
+    # Arrange
+    class ClosedStream:
+        """A stderr that fails like a pipe `head -1` closed: every write raises."""
+
+        def write(self, text):
+            raise BrokenPipeError(32, "Broken pipe")
+
+        def flush(self):
+            raise BrokenPipeError(32, "Broken pipe")
+
+    clock = FakeClock()
+    mock_runner = ScriptedStopRunner([WAITING, ALREADY_STOPPED])
+    mock_launchd = FakeLaunchd(tmp_path)
+    monkeypatch.setattr(sys, "stderr", ClosedStream())
+    target = stop
+
+    # Act
+    result = target(
+        mock_runner,
+        mock_launchd,
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: FIVE_SAVING,
+        watch=StopWatch(monotonic=clock.monotonic, sleep=clock.sleep),
+    )
+
+    # Assert
+    assert (result.data["summary"], result.exit_code) == ("Stopped. No Agent runs.", 0)
+    assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
+
+
+def test_should_say_the_runner_stopped_answering_and_boot_the_job_out_when_it_vanishes(tmp_path):
+    # Arrange
+    clock = FakeClock()
+    mock_runner = ScriptedStopRunner([WAITING, RUNNER_GONE])
+    mock_launchd = FakeLaunchd(tmp_path)
+    lines = []
+    target = stop
+
+    # Act
+    result = target(
+        mock_runner,
+        mock_launchd,
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: ("po", "architect"),
+        watch=StopWatch(monotonic=clock.monotonic, sleep=clock.sleep),
+        report=lines.append,
+    )
+
+    # Assert
+    assert (result.to_dict()["code"], result.exit_code) == ("CF601", 1)
+    assert "The runner stopped answering before the stop finished." in result.message
+    assert "still stopping after" not in result.message
+    assert "Still saving" not in result.message
+    assert lines == [HEADLINE]
+    assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        ((), "No Agent is still saving. Waited 5 s."),
+        (("po",), "1 Agent is still saving. Waited 5 s."),
+        (("po", "architect"), "2 Agents are still saving. Waited 5 s."),
+        (None, "Reading the shutdown state. Waited 5 s."),
+    ],
+)
+def test_should_word_each_progress_line_for_the_state_it_reads(names, expected):
+    # Arrange
+    target = _progress_line
+
+    # Act
+    result = target(names, 5)
+
+    # Assert
+    assert result == expected

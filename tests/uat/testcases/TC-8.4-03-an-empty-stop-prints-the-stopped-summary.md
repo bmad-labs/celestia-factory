@@ -35,6 +35,14 @@ export RUN_DIR PROJECT_ROOT
 export FACTORY_HOME="$RUN_DIR/home"
 LABEL="dev.celestia.cfuat-uat84.runner"
 mkdir -p "$FACTORY_HOME/registry" "$FACTORY_HOME/logs" "$RUN_DIR/evidence"
+
+# `celestia stop` boots out the label of the checkout it runs in, so the case runs in a scratch
+# checkout whose origin slug is `cfuat-uat84`: the label above, never the Factory repo's own.
+mkdir -p "$RUN_DIR/product"
+git -C "$RUN_DIR/product" init -q
+git -C "$RUN_DIR/product" remote add origin https://github.com/cfuat/uat84 2>/dev/null || \
+  git -C "$RUN_DIR/product" remote set-url origin https://github.com/cfuat/uat84
+
 cat > "$RUN_DIR/env84.sh" <<ENV
 export PROJECT_ROOT="$PROJECT_ROOT"
 export FACTORY_HOME="$FACTORY_HOME"
@@ -50,7 +58,7 @@ cat > "$FACTORY_HOME/runner.plist" <<PLIST
     <string>$(command -v uv)</string><string>run</string><string>--no-project</string>
     <string>$PROJECT_ROOT/runtime/celestia/apps/runner_app.py</string>
     <string>--home</string><string>$FACTORY_HOME</string>
-    <string>--repo</string><string>acme/uat84</string>
+    <string>--repo</string><string>cfuat/uat84</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>$FACTORY_HOME/logs/runner.out.log</string>
@@ -74,6 +82,7 @@ prints `[]`)
 export RUN_DIR PROJECT_ROOT
 . "$RUN_DIR/env84.sh"
 export FACTORY_HOME="$RUN_DIR/home"
+cd "$RUN_DIR/product"
 celestia stop > "$RUN_DIR/evidence/tc-8403-stop-out.txt" 2> "$RUN_DIR/evidence/tc-8403-stop-err.txt"
 echo "exit=$?" > "$RUN_DIR/evidence/tc-8403-exit.txt"
 cat "$RUN_DIR/evidence/tc-8403-stop-out.txt" "$RUN_DIR/evidence/tc-8403-stop-err.txt" \
@@ -83,14 +92,12 @@ cat "$RUN_DIR/evidence/tc-8403-stop-out.txt" "$RUN_DIR/evidence/tc-8403-stop-err
 (verify: `head -1 "$RUN_DIR/evidence/tc-8403-stop-out.txt"` prints `Stopped. No Agent runs.` and
 `cat "$RUN_DIR/evidence/tc-8403-exit.txt"` prints `exit=0`)  
 **And** it prints no headline and no progress line  
-(verify: `test ! -s "$RUN_DIR/evidence/tc-8403-stop-err.txt"` exits 0 and
-`grep -c 'Waited' "$RUN_DIR/evidence/tc-8403-stop-out.txt"` prints `0`)  
+(verify: `grep -q 'Waited\|Stopping. Each Agent saves' "$RUN_DIR/evidence/tc-8403-stop-err.txt" "$RUN_DIR/evidence/tc-8403-stop-out.txt" && echo PROGRESS-FOUND || echo PROGRESS-NONE` prints `PROGRESS-NONE`)  
 **And** the launchd job is gone  
 (verify: `launchctl print "gui/$(id -u)/dev.celestia.cfuat-uat84.runner"` fails with `Could not find service`)  
 
 **Cleanup**:
 ```bash
 launchctl bootout "gui/$(id -u)/dev.celestia.cfuat-uat84.runner" 2>/dev/null || true
-tmux -L celestia kill-server 2>/dev/null || true
-rm -rf "$RUN_DIR/home"
+rm -rf "$RUN_DIR/home" "$RUN_DIR/product"
 ```

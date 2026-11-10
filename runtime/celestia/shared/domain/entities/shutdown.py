@@ -165,7 +165,7 @@ class Shutdown:
         return tuple(
             step.agent_id
             for step in self.sessions
-            if step.phase is not ShutdownPhase.DONE and step.final_save_at is None
+            if step.phase is not ShutdownPhase.DONE and not step.final_save
         )
 
 

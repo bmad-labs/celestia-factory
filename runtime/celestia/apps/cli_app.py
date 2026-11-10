@@ -209,10 +209,14 @@ def _deployed_sha(home: FactoryHome) -> str | None:
     return deployed.sha if deployed is not None else None
 
 
-def _saving(home: FactoryHome) -> tuple[str, ...]:
-    """The Agents a stop still waits for, from the runner's own record: the CLI reads it between polls."""
+def _saving(home: FactoryHome) -> tuple[str, ...] | None:
+    """The Agents a stop still waits for, from the runner's own record: the CLI reads it between polls.
+
+    None is "the record did not read": a missing or unreadable `registry/stop.json` means the CLI cannot
+    say who is saving, and claiming that no Agent is would be a false all-clear.
+    """
     shutdown = JsonStopRepository(home.stop_file).read()
-    return shutdown.saving if shutdown is not None else ()
+    return shutdown.saving if shutdown is not None else None
 
 
 def _with_view(response: Response, view: str) -> Response:
