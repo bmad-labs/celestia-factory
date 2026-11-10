@@ -12,6 +12,14 @@ class LoginChild(Protocol):
         """Write one line to the child's stdin; the code is never echoed."""
         ...
 
+    def wait_for_end(self, timeout: timedelta) -> bool:
+        """Wait up to `timeout` for the child to end; True when it did.
+
+        The child saves the credential before it ends, so its end is the fact a caller waits on
+        before it reads the login state (AD-25).
+        """
+        ...
+
     def stop(self) -> None:
         """End the child and release its terminal; a child that is already gone is not an error."""
         ...

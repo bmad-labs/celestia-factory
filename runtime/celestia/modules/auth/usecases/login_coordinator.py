@@ -8,6 +8,7 @@ from celestia.modules.auth.models.presenters.auth_presenter import AuthPresenter
 from celestia.modules.auth.models.presenters.login_presenter import LoginPresenter
 from celestia.modules.auth.models.requests.login_request import LoginRequest
 from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi, LoginAttempt
+from celestia.shared.domain.constants.timings import LOGIN_CODE_TIMEOUT
 from celestia.shared.domain.entities.config import Config
 from celestia.shared.domain.entities.login_session import LoginSession
 from celestia.shared.domain.enums.login_state import LoginState
@@ -127,6 +128,10 @@ class LoginCoordinator:
         except OSError:
             self._clear()
             raise FactoryError(ErrorCode.LOGIN_REQUIRED, CHILD_GONE) from None
+        # The child owns the credential: it saves it and ends, or ends without one. `submit_code` returns
+        # when the code reaches the child's terminal, which is before either fact exists.
+        if not self._attempt.child.wait_for_end(LOGIN_CODE_TIMEOUT):
+            logger.warning("the login child did not end after the code; reading its state as it stands")
         status = self._auth.status(config.factory.claude_code_version)
         if status.logged_in:
             self._clear()

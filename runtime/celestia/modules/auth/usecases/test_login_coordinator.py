@@ -12,6 +12,7 @@ from celestia.modules.auth.models.requests.login_request import LoginRequest
 from celestia.modules.auth.usecases.fakes import FakeAuth
 from celestia.modules.auth.usecases.login_coordinator import LoginCoordinator
 from celestia.shared.api.impl.claude_auth_api import ClaudeAuthProcessApi, _authorize_url
+from celestia.shared.domain.constants.timings import LOGIN_CODE_TIMEOUT
 from celestia.shared.domain.enums.login_state import LoginState
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -128,8 +129,28 @@ def test_should_feed_the_code_and_clear_the_state_when_the_status_verifies(tmp_p
     assert presenter.state is LoginState.VERIFIED
     assert auth.child is not None
     assert auth.child.written == [CODE]
+    assert auth.child.waited == [LOGIN_CODE_TIMEOUT]
     assert auth.child.stops == 1
     assert not login_file.exists()
+
+
+def test_should_refuse_cf612_when_the_child_waits_longer_than_the_code_timeout(tmp_path, caplog):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, _clock, login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+    assert auth.child is not None
+    auth.child.ends = False
+
+    # Act
+    act = lambda: target.execute(LoginRequest("code", CODE))
+
+    # Assert
+    with caplog.at_level(logging.WARNING), pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.LOGIN_REQUIRED
+    assert "did not end after the code" in caplog.text
+    assert login_file.exists()
 
 
 def test_should_refuse_cf612_and_keep_the_login_when_the_code_is_not_accepted(tmp_path):
@@ -286,13 +307,15 @@ def test_should_store_one_clean_url_and_a_short_message_when_the_child_prints_an
     assert len(raised.value.message) < 400
 
 
-def test_should_answer_ok_and_clear_the_state_when_the_child_ended_on_its_own(tmp_path, monkeypatch):
+def test_should_answer_ok_and_clear_the_state_when_the_child_ended_on_its_own(tmp_path):
     # Arrange
     tools = tmp_path / "tools" / "2.1.308"
     tools.mkdir(parents=True)
     config = tmp_path / "claude"
     config.mkdir()
     script = tools / "claude"
+    # After the code, `claude auth login` makes one HTTPS token exchange before it saves the credential
+    # and ends: the pause stands in for that exchange, so the test keeps the shape the real child has.
     script.write_text(
         f"""#!/bin/sh
 if [ "$1 $2" = "auth status" ]; then
@@ -306,6 +329,7 @@ fi
 if [ "$1 $2" = "auth login" ]; then
   echo "Sign in at {URL}"
   read code
+  sleep 0.3
   touch "{config}/logged-in"
   exit 0
 fi
@@ -319,25 +343,6 @@ exit 1
         StubConfig(), ClaudeAuthProcessApi(tmp_path / "tools", config), login_file, Clock()
     )
     target.execute(LoginRequest("start"))
-
-    # The child took its exit path: `poll` has not reaped it, and its group refuses the signal.
-    class Unreaped:
-        pid = 424242
-
-        def poll(self):
-            return None
-
-        def wait(self, timeout=None):
-            return 0
-
-    attempt = target._attempt
-    assert attempt is not None
-    attempt.child._process = Unreaped()
-
-    def refuse(pid: int, number: int) -> None:
-        raise PermissionError(1, "Operation not permitted")
-
-    monkeypatch.setattr(os, "killpg", refuse)
 
     # Act
     presenter = target.execute(LoginRequest("code", CODE))
