@@ -1,19 +1,21 @@
 # Current situation — Epic 8 (build leader)
 
-Updated: 2026-11-10, after the merge of `feat/iterm-two-tabs` into `main`.
+Updated: 2026-11-11, after Story 8.4 merged into `main`.
 
 ## State
 
 | Item | Value |
 | --- | --- |
-| Branch | `main`, head `c178d0e`, tree clean |
+| Branch | `main`, head `8d73e9f`, tree clean |
 | Remote | `origin/main` is 40 commits behind; nothing pushed from the host |
 | Epic | Epic 8 "The court survives a live run" — `epics.md:2034`, six stories |
-| Stories done | none |
-| Stories remaining | 8.1, 8.2, 8.3, 8.4, 8.5, 8.6 |
+| Stories done | 8.4 (merged `8d73e9f`, UAT PASS run `2026-11-11-01`) |
+| Stories remaining | 8.1, 8.2, 8.3, 8.5, 8.6 |
 | Agent config | `.leader.json`, preset `deepseek-balanced`, harness `opencode` |
 | Autonomy | **Granted 2026-11-10** for the whole of Epic 8: commit each verified Story, merge its branch, start the next without asking. A push and a scope change still need the User's word |
-| Blocking | None. C1, C2 and E3=A were approved and applied 2026-11-10; C3 and T1-T3 applied as details |
+| Blocking | None. C1, C2 and E3=A approved and applied 2026-11-10; C3 and T1-T3 applied as details |
+| Next Story | 8.1 (the contacts seed). 8.2 and 8.3 share `skills/factory-po/SKILL.md`, so they run serial |
+| Session | The leader session is long; resume from this note rather than the transcript |
 
 ## Decisions already settled — do not reopen
 
