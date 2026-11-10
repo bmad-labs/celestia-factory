@@ -87,12 +87,32 @@ celestia stop > "$RUN_DIR/evidence/tc-8403-stop-out.txt" 2> "$RUN_DIR/evidence/t
 echo "exit=$?" > "$RUN_DIR/evidence/tc-8403-exit.txt"
 cat "$RUN_DIR/evidence/tc-8403-stop-out.txt" "$RUN_DIR/evidence/tc-8403-stop-err.txt" \
   "$RUN_DIR/evidence/tc-8403-exit.txt"
+
+# The probe must tell "no match" (grep 1) from "file missing" (grep 2): an unreadable evidence file must
+# never read as a pass.
+if [ ! -f "$RUN_DIR/evidence/tc-8403-stop-err.txt" ] \
+  || [ ! -f "$RUN_DIR/evidence/tc-8403-stop-out.txt" ]; then
+  echo "PROGRESS-PROBE-ERROR: an evidence file is missing"
+else
+  grep -c 'Waited\|Stopping. Each Agent saves\|No Agent is saving' \
+    "$RUN_DIR/evidence/tc-8403-stop-err.txt" \
+    "$RUN_DIR/evidence/tc-8403-stop-out.txt" \
+    > "$RUN_DIR/evidence/tc-8403-progress-count.txt"
+  echo "grep=$?" >> "$RUN_DIR/evidence/tc-8403-progress-count.txt"
+  cat "$RUN_DIR/evidence/tc-8403-progress-count.txt"
+  if [ "$(grep -c ':0$' "$RUN_DIR/evidence/tc-8403-progress-count.txt")" = "2" ]; then
+    echo PROGRESS-NONE
+  else
+    echo PROGRESS-FOUND
+  fi
+fi
 ```  
 **Then** it prints `Stopped. No Agent runs.` and exits 0  
 (verify: `head -1 "$RUN_DIR/evidence/tc-8403-stop-out.txt"` prints `Stopped. No Agent runs.` and
 `cat "$RUN_DIR/evidence/tc-8403-exit.txt"` prints `exit=0`)  
 **And** it prints no headline and no progress line  
-(verify: `grep -q 'Waited\|Stopping. Each Agent saves' "$RUN_DIR/evidence/tc-8403-stop-err.txt" "$RUN_DIR/evidence/tc-8403-stop-out.txt" && echo PROGRESS-FOUND || echo PROGRESS-NONE` prints `PROGRESS-NONE`)  
+(verify: the probe prints `PROGRESS-NONE` and never `PROGRESS-PROBE-ERROR`; both counts are `0` and the
+probe's `grep=` line is `1`, which is "no match", not a missing file)  
 **And** the launchd job is gone  
 (verify: `launchctl print "gui/$(id -u)/dev.celestia.cfuat-uat84.runner"` fails with `Could not find service`)  
 

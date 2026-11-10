@@ -318,6 +318,24 @@ class ScratchFactory:
                 f"`{command}` printed no response object; stderr: {self.last_cli.stderr}"
             ) from None
 
+    def cli_in_shell(self, pipeline: str) -> subprocess.CompletedProcess:
+        """One shell line that runs `celestia`, so a case can close a stream the way the User's pipe does.
+
+        `pipefail` makes the line's status the command's, not the last reader's.
+        """
+        try:
+            return subprocess.run(
+                ["/bin/bash", "-o", "pipefail", "-c", pipeline],
+                cwd=self.product,
+                env=self._cli_environment(),
+                capture_output=True,
+                text=True,
+                timeout=CLI_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            raise AssertionError(f"`{pipeline}` did not answer within {CLI_TIMEOUT_SECONDS} s") from None
+
     def _cli_environment(self) -> dict[str, str]:
         return {
             **os.environ,
