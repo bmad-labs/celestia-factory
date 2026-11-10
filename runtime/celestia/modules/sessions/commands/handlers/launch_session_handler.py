@@ -35,6 +35,7 @@ from celestia.shared.domain.rules.render_settings import (
 )
 from celestia.shared.domain.rules.runtime_root import factory_exec
 from celestia.shared.domain.rules.session_environment import session_environment
+from celestia.shared.domain.rules.tmux_tabs import tab_of
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -147,16 +148,16 @@ class LaunchSessionHandler:
             "--",
             *self._claude.launch_argv(pin, launch),
         ]
-        self._tmux.ensure_session()
-        window = self._launch_window(display_name, command.cwd, argv)
+        # D26: every Agent is a pane of its tab, so the view stays at two tabs however many Labs run.
+        pane = self._launch_window(tab_of(command.role), display_name, command.cwd, argv)
         try:
             started = self._now()
             self._registry.save(
                 self._session(
                     command,
                     launch,
-                    window.window_id,
-                    window.pane_pid,
+                    pane.window_id,
+                    pane.pane_pid,
                     marker,
                     deployed.sha,
                     started,
@@ -165,7 +166,7 @@ class LaunchSessionHandler:
             self._record_start(command, launch, marker, deployed.sha, started)
         except BaseException:
             # An unregistered live `claude` would hold its display name and refuse every later start.
-            self._tmux.kill_window(window.window_id)
+            self._tmux.kill_window(pane.window_id)
             raise
         return display_name
 
@@ -191,14 +192,14 @@ class LaunchSessionHandler:
             session.session_id == command.resume_session_id and session.holdout_read for session in sessions
         )
 
-    def _launch_window(self, display_name: str, cwd: Path, argv: list[str]) -> TmuxWindow:
-        """Open the window, then prove its pane lives: one retry, then refuse `CF999` (AD-1).
+    def _launch_window(self, tab: str, display_name: str, cwd: Path, argv: list[str]) -> TmuxWindow:
+        """Open the Agent's pane in `tab`, then prove that pane lives: one retry, then refuse `CF999` (AD-1).
 
         A `claude` that ends at once leaves a dead pane behind; the tick's crash window would resume it
-        and spend its retry on the same failure. The read is one `list-windows`, not a wait.
+        and spend its retry on the same failure. The read is one `list-panes`, not a wait.
         """
         for _ in range(LAUNCH_ATTEMPTS):
-            window = self._tmux.new_window(display_name, cwd, argv)
+            window = self._tmux.new_window(tab, cwd, argv)
             try:
                 alive = self._window_alive(window.window_id)
             except BaseException:

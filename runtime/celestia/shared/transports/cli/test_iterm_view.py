@@ -10,13 +10,21 @@ ATTACH = "tmux -L celestia -CC attach -d -t factory"
 class FakeTmux:
     """The session runs once `up_after` has_session checks have failed."""
 
-    def __init__(self, up_after=0):
+    def __init__(self, up_after=0, attached=False):
         self.up_after = up_after
         self.checks = 0
+        self.attached = attached
+        self.placeholders = []
 
     def has_session(self):
         self.checks += 1
         return self.checks > self.up_after
+
+    def view_attached(self):
+        return self.attached
+
+    def open_placeholder(self, tab, text):
+        self.placeholders.append((tab, text))
 
 
 class FakeIterm:
@@ -42,15 +50,34 @@ class FakeClock:
 
 def test_should_open_the_attach_command_in_iterm2_when_the_session_runs():
     # Arrange
+    mock_tmux = FakeTmux()
     mock_iterm = FakeIterm()
     target = open_view
 
     # Act
-    result = target(FakeTmux(), mock_iterm)
+    result = target(mock_tmux, mock_iterm)
 
     # Assert
-    assert result == "Opened the Factory view in iTerm2 (one tab per Agent)."
+    assert result == "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
     assert mock_iterm.commands == [ATTACH]
+    assert mock_tmux.placeholders == [
+        ("Labs", "No Lab runs yet. The Delivery Manager opens one for each Story."),
+    ]
+
+
+def test_should_open_no_second_window_when_a_view_is_already_attached():
+    # Arrange
+    mock_tmux = FakeTmux(attached=True)
+    mock_iterm = FakeIterm()
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result == "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
+    assert mock_iterm.commands == []
+    assert mock_tmux.placeholders == []
 
 
 def test_should_wait_for_the_session_then_open_when_it_comes_up_within_the_wait():

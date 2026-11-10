@@ -71,6 +71,12 @@ class _NoRealView:
     def has_session(self):
         raise AssertionError("inject a fake tmux: this test would run the real tmux")
 
+    def view_attached(self):
+        raise AssertionError("inject a fake tmux: this test would run the real tmux")
+
+    def open_placeholder(self, tab, text):
+        raise AssertionError("inject a fake tmux: this test would run the real tmux")
+
     def open_window(self, command):
         raise AssertionError("inject a fake iTerm2: this test would run the real osascript")
 
@@ -479,7 +485,8 @@ def test_should_wait_the_start_answer_timeout_only_when_start_calls_the_runner(
 
 
 ATTACH = "tmux -L celestia -CC attach -d -t factory"
-OPEN_SCRIPT = f'tell application "iTerm2" to create window with default profile command "{ATTACH}"'
+# A login shell gives tmux the tty that a bare AppleScript command lacks.
+OPEN_SCRIPT = f'tell application "iTerm2" to create window with default profile command "sh -lc \'{ATTACH}\'"'
 STARTED = {"status": "ok", "code": "CF000", "message": "Done", "data": {"summary": "Started."}}
 
 
@@ -507,7 +514,13 @@ def view(tmp_path):
     tmux.write_text("#!/bin/sh\nexit 99\n")
     tmux.chmod(0o755)
     (tmp_path / "iTerm.app").mkdir()
-    mock_run = FakeRun(lambda argv: (0, "", ""))
+
+    def answer(argv):
+        if "new-window" in argv:
+            return (0, "%9 999\n", "")
+        return (0, "", "")
+
+    mock_run = FakeRun(answer)
     return {
         "tmux": TmuxCliApi(lambda: str(tmp_path / "bin"), mock_run),
         "iterm": MacosItermApi(tmp_path / "iTerm.app", mock_run),
@@ -541,11 +554,9 @@ def test_should_open_the_iterm2_view_after_an_ok_start_when_the_switch_is_on(
 
     # Assert
     assert exit_code == 0
-    assert view["run"].argvs == [
-        [view["tmux_binary"], "-L", "celestia", "has-session", "-t", "factory"],
-        ["osascript", "-e", OPEN_SCRIPT],
-    ]
-    assert capsys.readouterr().out == "Started. Opened the Factory view in iTerm2 (one tab per Agent).\n"
+    assert view["run"].argvs[0] == [view["tmux_binary"], "-L", "celestia", "has-session", "-t", "factory"]
+    assert ["osascript", "-e", OPEN_SCRIPT] in view["run"].argvs
+    assert capsys.readouterr().out == "Started. Opened the Factory view in iTerm2 (Factory and Labs tabs).\n"
 
 
 def test_should_skip_the_view_after_a_start_when_the_switch_is_off(
@@ -607,7 +618,7 @@ def test_should_open_the_view_without_the_runner_when_open_is_run(tmp_path, monk
         "status": "ok",
         "code": "CF000",
         "message": "Done",
-        "data": {"summary": "Opened the Factory view in iTerm2 (one tab per Agent)."},
+        "data": {"summary": "Opened the Factory view in iTerm2 (Factory and Labs tabs)."},
     }
 
 

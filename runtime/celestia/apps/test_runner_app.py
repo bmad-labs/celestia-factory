@@ -66,6 +66,8 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 REPO = GitHubRepo("acme", "shop")
+# The tmux calls that open a pane: the first starts its tab's window, the rest split it.
+PANE_CALLS = frozenset({"new-session", "new-window", "split-window"})
 GUARD_SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 DEAD_SESSION = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 ALERT = {
@@ -120,10 +122,12 @@ class FakeClock:
 
 
 class ToolsAnswer:
-    """`claude` and tmux of a Mac with no Factory session yet; window n runs pid 1000 + n."""
+    """`claude` and tmux of a Mac with no Factory session yet; pane n runs pid 1000 + n."""
 
     def __init__(self):
-        self.windows = 0
+        self.session = False
+        self.tabs: list[str] = []
+        self.panes = 0
 
     def __call__(self, argv):
         if argv[1:] == ["--version"]:
@@ -131,15 +135,22 @@ class ToolsAnswer:
         if argv[1:] == ["agents", "--json"]:
             return (0, "[]", "")
         if "has-session" in argv:
-            return (1, "", "no server running")
+            return (0, "", "") if self.session else (1, "", "no server running")
+        if "new-session" in argv:
+            self.session = True
+            self.tabs.append(argv[argv.index("-n") + 1])
         if "new-window" in argv:
-            self.windows += 1
-            return (0, f"@{self.windows} {1000 + self.windows}\n", "")
+            self.tabs.append(argv[argv.index("-n") + 1])
+        if "new-session" in argv or "new-window" in argv or "split-window" in argv:
+            self.panes += 1
+            return (0, f"%{self.panes} {1000 + self.panes}\n", "")
         if "list-windows" in argv:
-            # A launched pane lives: the launch proves it once, right after `new-window`.
+            return (0, "".join(f"{tab}\n" for tab in self.tabs), "")
+        if "list-panes" in argv:
+            # A launched pane lives: the launch proves it once, right after the pane call.
             return (
                 0,
-                "\n".join(f"@{number} {1000 + number} 0" for number in range(1, self.windows + 1)) + "\n",
+                "".join(f"%{number} {1000 + number} 0\n" for number in range(1, self.panes + 1)),
                 "",
             )
         return (0, "", "")
@@ -513,22 +524,38 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
         "Agents running: Nahida, Zhongli, Domain Keeper, Neuvillette, Asmoday." in result["data"]["summary"]
     )
     tmux = ["tmux", "-L", "celestia"]
-    windows = [argv for argv in mock_run.argvs if "new-window" in argv]
-    ready = next(index for index, argv in enumerate(mock_run.argvs) if "has-session" in argv)
-    assert mock_run.argvs[ready : ready + 2] == [
-        [*tmux, "has-session", "-t", "factory"],
-        [*tmux, "new-session", "-d", "-s", "factory", "-n", "runner-log"],
-    ]
-    claude = str(tools / "2.1.308" / "claude")
     absolute = tmp_path / "h"
-    for window, role in zip(
-        windows, ["po", "architect", "delivery-manager", "review-lead", "operations-director"], strict=True
+    opened = [argv for argv in mock_run.argvs if PANE_CALLS & set(argv)]
+    [first, *splits] = opened
+    head = [
+        *tmux,
+        "new-session",
+        "-d",
+        "-s",
+        "factory",
+        "-n",
+        "Factory",
+        "-c",
+        str(absolute / "work" / "po"),
+        "-P",
+        "-F",
+        "#{pane_id} #{pane_pid}",
+    ]
+    assert first[: len(head)] == head
+    ready = next(index for index, argv in enumerate(mock_run.argvs) if "has-session" in argv)
+    assert mock_run.argvs[ready : ready + 2] == [[*tmux, "has-session", "-t", "factory"], first]
+    claude = str(tools / "2.1.308" / "claude")
+    for pane, role, display_name in zip(
+        opened,
+        ["po", "architect", "delivery-manager", "review-lead", "operations-director"],
+        ["Nahida", "Zhongli", "Domain Keeper", "Neuvillette", "Asmoday"],
+        strict=True,
     ):
-        command = window[window.index(claude) :]
+        command = pane[pane.index(claude) :]
         session_id = command[2]
-        assert window[window.index("-c") + 1] == str(absolute / "work" / role)
-        assert window[window.index(claude) - 4].endswith("celestia/apps/factory_exec.py")
-        assert window[window.index(claude) - 3 : window.index(claude)] == [
+        assert pane[pane.index("-c") + 1] == str(absolute / "work" / role)
+        assert pane[pane.index(claude) - 4].endswith("celestia/apps/factory_exec.py")
+        assert pane[pane.index(claude) - 3 : pane.index(claude)] == [
             session_id,
             str(absolute / "registry" / "env" / f"{session_id}.env"),
             "--",
@@ -536,7 +563,7 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
         assert command[1] == "--session-id"
         assert command[3:13] == [
             "--name",
-            window[window.index("-n") + 1],
+            display_name,
             "--settings",
             str(absolute / "settings" / f"{role}.json"),
             "--setting-sources",
@@ -547,6 +574,27 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
             "--model",
         ]
         assert command[-1] == f"Load the factory-{role} skill and follow its boot read order."
+    # The five shared Agents share the one Factory tab: the first starts the session, the rest split it.
+    split_head = [
+        *tmux,
+        "split-window",
+        "-d",
+        "-P",
+        "-F",
+        "#{pane_id} #{pane_pid}",
+        "-t",
+        "factory:Factory",
+    ]
+    for pane, role in zip(
+        splits,
+        ["architect", "delivery-manager", "review-lead", "operations-director"],
+        strict=True,
+    ):
+        assert pane[: len(split_head)] == split_head
+        assert pane[len(split_head) : len(split_head) + 2] == [
+            "-c",
+            str(absolute / "work" / role),
+        ]
     sessions = JsonRegistryRepository(home.sessions_file).sessions()
     assert [(session.agent_id, session.pid) for session in sessions] == [
         ("po", 1001),
@@ -629,7 +677,7 @@ def test_should_refuse_with_cf604_and_open_no_window_when_main_holds_no_runtime(
     # Assert
     assert (result["status"], result["code"]) == ("refused", "CF604")
     assert ".factory-runtime" in result["message"]
-    assert not any("new-window" in argv for argv in tools_run.argvs)
+    assert not any(PANE_CALLS & set(argv) for argv in tools_run.argvs)
 
 
 def test_should_register_the_sessions_tick_entry_when_the_config_is_missing(tmp_path):
@@ -667,7 +715,7 @@ def test_should_end_and_resume_a_session_with_a_transcript_when_the_tick_runs(
             DEAD_SESSION,
             4321,
             display_name="Nahida",
-            window_id="@1",
+            window_id="%1",
             started_at=datetime(2026, 11, 2, 9, 0, tzinfo=UTC),
         )
     )
@@ -703,10 +751,10 @@ def test_should_end_and_resume_a_session_with_a_transcript_when_the_tick_runs(
         (record.kind, record.fields.get("end_reason"))
         for record in records.tail("agents/po/sessions.jsonl", 10)
     ] == [("session.ended", "window-closed"), ("session.started", None)]
-    [window] = [argv for argv in tools_run.argvs if "new-window" in argv]
-    assert window[window.index("-c") + 1] == str(absolute / "work" / "po")
-    assert (window[window.index("-n") + 1], window[window.index("--resume") + 1]) == (
-        "Nahida",
+    [pane] = [argv for argv in tools_run.argvs if PANE_CALLS & set(argv)]
+    assert pane[pane.index("-c") + 1] == str(absolute / "work" / "po")
+    assert (pane[pane.index("-n") + 1], pane[pane.index("--resume") + 1]) == (
+        "Factory",
         DEAD_SESSION,
     )
     [session] = JsonRegistryRepository(home.sessions_file).sessions()
@@ -774,7 +822,7 @@ def test_should_point_claude_at_the_factory_config_and_find_tmux_on_the_login_pa
 
     # Act
     target.claude.agents("2.1.308")
-    target.tmux.ensure_session()
+    target.tmux.has_session()
 
     # Assert
     assert target.claude.binary("2.1.308") == str(home.root.parent / "tools/claude/2.1.308/claude")
@@ -1213,7 +1261,7 @@ def test_should_log_one_runner_sleep_and_resume_the_dead_session_when_the_tick_s
             DEAD_SESSION,
             4321,
             display_name="Nahida",
-            window_id="@1",
+            window_id="%1",
             started_at=datetime(2026, 11, 2, 9, 0, tzinfo=UTC),
         )
     )
@@ -1243,8 +1291,8 @@ def test_should_log_one_runner_sleep_and_resume_the_dead_session_when_the_tick_s
         (record.kind, record.fields.get("end_reason"))
         for record in records.tail("agents/po/sessions.jsonl", 10)
     ] == [("session.ended", "window-closed"), ("session.started", None)]
-    [window] = [argv for argv in tools_run.argvs if "new-window" in argv]
-    assert window[window.index("--resume") + 1] == DEAD_SESSION
+    [pane] = [argv for argv in tools_run.argvs if PANE_CALLS & set(argv)]
+    assert pane[pane.index("--resume") + 1] == DEAD_SESSION
 
 
 def test_should_hold_and_release_caffeinate_and_warn_once_when_the_loop_runs(tmp_path):
@@ -1287,7 +1335,7 @@ def test_should_sigterm_then_kill_a_session_and_record_its_end_when_the_tick_adv
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
     JsonRegistryRepository(home.sessions_file).save(
-        make_session("po", Role.PO, DEAD_SESSION, 4321, display_name="Nahida", window_id="@1")
+        make_session("po", Role.PO, DEAD_SESSION, 4321, display_name="Nahida", window_id="%1")
     )
     stops = JsonStopRepository(home.stop_file)
     stops.save(
@@ -1309,12 +1357,12 @@ def test_should_sigterm_then_kill_a_session_and_record_its_end_when_the_tick_adv
     assert stops.read().session("po").phase is ShutdownPhase.TERM
 
 
-def test_should_close_the_window_of_a_session_when_the_tick_ends_it_in_a_stop(tmp_path, monkeypatch):
+def test_should_close_the_pane_of_a_session_when_the_tick_ends_it_in_a_stop(tmp_path, monkeypatch):
     # Arrange
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
     JsonRegistryRepository(home.sessions_file).save(
-        make_session("po", Role.PO, DEAD_SESSION, 4321, display_name="Nahida", window_id="@1")
+        make_session("po", Role.PO, DEAD_SESSION, 4321, display_name="Nahida", window_id="%1")
     )
     JsonStopRepository(home.stop_file).save(
         Shutdown(
@@ -1340,8 +1388,8 @@ def test_should_close_the_window_of_a_session_when_the_tick_ends_it_in_a_stop(tm
     target.executor.shutdown()
 
     # Assert
-    [killed] = [argv for argv in run.argvs if "kill-window" in argv]
-    assert killed[-3:] == ["kill-window", "-t", "@1"]
+    [killed] = [argv for argv in run.argvs if "kill-pane" in argv]
+    assert killed[-3:] == ["kill-pane", "-t", "%1"]
 
 
 def test_should_pause_with_the_reset_when_a_session_reports_a_rate_limit(tmp_path, monkeypatch):

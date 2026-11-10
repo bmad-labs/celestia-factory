@@ -53,9 +53,10 @@ def test_should_start_and_report_the_shared_agents_when_the_cli_starts_the_facto
     # Every shared Agent is a registered session in the scratch home ...
     sessions = {session["agent_id"]: session["display_name"] for session in target.sessions()}
     assert sessions == dict(zip(ROLES, DISPLAY_NAMES, strict=True))
-    # ... with a live window in the private tmux server, beside the runner's own log window.
-    assert set(target.windows()) == {"runner-log", *DISPLAY_NAMES}
-    assert len(target.windows()) == 1 + len(DISPLAY_NAMES)
+    # ... with a live pane per Agent in the Factory tab of the private tmux server.
+    panes = target.panes()
+    assert {tab for tab, _ in panes} == {"Factory"}
+    assert len(panes) == len(DISPLAY_NAMES)
     # ... and a `session.started` record in the scratch `.factory/`.
     for agent_id, display_name in zip(ROLES, DISPLAY_NAMES, strict=True):
         records = target.records(agent_id)
