@@ -54,8 +54,9 @@ export PROJECT_ROOT RUN_DIR PRODUCT_ROOT STATE CELESTIA PO_PANE
 cd "$PRODUCT_ROOT"
 
 # `-l` sends the line literally. Without it tmux reads the words as key names and the pane receives
-# nothing, which reads downstream as "the User never answered".
-tmux -L celestia send-keys -l -t "$PO_PANE" "Yes, go ahead with those Stories."
+# nothing, which reads downstream as "the User never answered". The answer names the units the question
+# listed, because the skill plans a unit only when the answer names it.
+tmux -L celestia send-keys -l -t "$PO_PANE" "Yes, go ahead with every unit and Story you named."
 tmux -L celestia send-keys -t "$PO_PANE" Enter
 
 # Wait on the record the PO writes, not on a guessed delay: the PO must commit, push, open the PR and then
@@ -124,7 +125,7 @@ PY
 (verify: `tc-8202-checks.txt` prints `sha-is-head True`, and `tc-8202-decision.json` prints `subject`, `pr`,
 `sha` and `work_unit`)  
 **And** its `user_words` is the User's answer, in the User's words  
-(verify: `grep -c "Yes, go ahead with those Stories." "$RUN_DIR/evidence/tc-8202-decision.json"` prints `1`)  
+(verify: `grep -c "Yes, go ahead with every unit and Story you named." "$RUN_DIR/evidence/tc-8202-decision.json"` prints `1`)  
 **And** its `copy_url` is a comment on that PR  
 (verify: `tc-8202-checks.txt` prints `copy-names-pr True`)  
 **And** every check holds at once  

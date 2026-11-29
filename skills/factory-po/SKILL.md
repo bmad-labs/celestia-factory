@@ -28,8 +28,9 @@ Do these steps in this order when the session starts or resumes:
    one reply per question, at your next session start or your next idle moment:
    `celestia channel post --channel interviews --to '["operations-director"]' --topic interview --request-id <new id> --reply-to <message id> --text "<your answer>"`.
 7. Re-ask a split question the note left open. Run `celestia records tail --record decisions --n 20` and
-   look for one `decision.recorded` that names that work unit, at any head. When none exists, write the
-   question in your pane again and do the split work the answer needs only after the User answers.
+   look for one `decision.recorded` that names that work unit and that question, at any head. When none
+   exists, write the question in your pane again and do the split work the answer needs only after the
+   User answers.
 
 Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at
 an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint` when the runner asks.
@@ -419,12 +420,15 @@ apply. The loop for a new unit or a first split:
    Story you will write, and stop. Open no Plan PR, send the Delivery Manager nothing and record nothing
    until the User answers in plain words. One question at a time: while one waits, a second split's
    question waits too. Before you wait, write the question in your Handover Note: run `celestia handover
-   write --scope checkpoint` with its `text` naming the work unit and the question, because a restart ends
-   the session that holds the pane.
+   write` with a `--request-id` for the note, `--scope story`, `--work-unit` and `--story-id` (the unit
+   and its first Story), and a `text` that names the work unit and the question. Never use `checkpoint`
+   here: that is the note the runner compacts on, so a question-only checkpoint throws your own state
+   away. Write it before you wait, because a restart ends the session that holds the pane.
 2. Read the answer against the question, unit by unit. An answer that refuses, drops or changes a unit is
    not an approval of that unit. One work unit, one Plan PR, one record: a unit is not planned until the
-   answer names it, and each unit's PR is opened and merged on its own. With a partial yes, plan the unit
-   the User agreed to, open its Plan PR, then restate the question for the rest in your pane; a unit the
+   answer names it, and each unit's PR is opened and merged on its own. With a partial yes, run steps 3
+   to 6 for the unit the User agreed to — open its Plan PR, record the answer at its head, then ask the
+   Delivery Manager to merge — and only then restate the question for the rest in your pane; a unit the
    answer refused is not committed and does not enter any PR, and the next answer must name it again
    before it is planned.
 3. Write and push the plan for that unit, then open its Plan PR as `### The Plan PR` says. Its head is
