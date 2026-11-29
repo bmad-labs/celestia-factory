@@ -72,12 +72,13 @@ def test_should_name_the_question_before_the_plan_pr_when_the_po_reads_the_plan_
 
     # Act
     asked = approval.index("Ask first")
-    opened = approval.index("open the Plan PR")
+    answered = approval.index("Read the answer against the question")
+    opened = approval.index("open its Plan PR")
     recorded = approval.index("`celestia decision record`")
     merged = approval.index("`celestia request merge`")
 
     # Assert
-    assert asked < opened < recorded < merged
+    assert asked < answered < opened < recorded < merged
     assert "Ask the split question before any Plan PR" in skill
     assert "only after it holds the answer it needs" in plan_pr
     assert "A PR that stays inside a work unit the User already approved" in plan_pr
@@ -132,14 +133,36 @@ def test_should_send_the_po_back_to_the_question_when_the_head_moved_after_the_r
     assert blames_cf402 is False
 
 
-def test_should_plan_only_the_units_the_user_agreed_to_when_the_answer_refuses_one():
+def test_should_open_one_plan_pr_per_work_unit_when_the_answer_agrees_to_one_unit():
+    # Arrange
+    plan_pr = _prose("### The Plan PR")
+    approval = _prose(APPROVAL)
+    expected = [
+        "One work unit, one Plan PR, one record",
+        "a unit is not planned until the answer names it",
+        "each unit's PR is opened and merged on its own",
+        "plan the unit the User agreed to, open its Plan PR, then restate the question for the rest",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+    one_unit_per_pr = (
+        "A Plan PR holds one work unit" in plan_pr
+        and "the merge closes the PR, so the next unit takes its own PR" in plan_pr
+    )
+
+    # Assert
+    assert missing == []
+    assert one_unit_per_pr is True
+
+
+def test_should_leave_the_refused_units_stories_out_of_the_plan_when_the_answer_refuses_a_unit():
     # Arrange
     approval = _prose(APPROVAL)
     expected = [
-        "Read the answer against the question, unit by unit",
         "An answer that refuses, drops or changes a unit is not an approval of that unit",
-        "Plan only the units the User agreed to",
-        "restate the rest in your pane and wait again",
+        "a unit the answer refused is not committed and does not enter any PR",
+        "the next answer must name it again before it is planned",
     ]
 
     # Act
@@ -149,30 +172,66 @@ def test_should_plan_only_the_units_the_user_agreed_to_when_the_answer_refuses_o
     assert missing == []
 
 
-def test_should_ask_the_question_again_when_a_boot_finds_it_unanswered_in_the_note():
+def test_should_reask_the_unit_question_after_the_boot_reads_when_no_record_names_the_unit():
     # Arrange
+    skill = SKILL.read_text(encoding="utf-8")
     boot = _prose("## Boot")
     expected = [
-        "When the note records a split question",
-        "`celestia records tail --record decision --n 5`",
-        "if no record covers that unit at the head the note names",
-        "ask the question again in your pane and stop before any other step",
+        "`celestia records tail --record decisions --n 20`",
+        "look for one `decision.recorded` that names that work unit, at any head",
+        "write the question in your pane again",
+        "do the split work the answer needs only after the User answers",
     ]
 
     # Act
     missing = [phrase for phrase in expected if phrase not in boot]
+    after_the_reads = boot.index("Re-ask a split question") > boot.index("Answer your interview questions")
+    before_the_split = skill.index("Re-ask a split question") < skill.index("## Plan")
+
+    # Assert
+    assert missing == []
+    assert after_the_reads is True
+    assert before_the_split is True
+
+
+def test_should_write_the_question_in_a_checkpoint_note_when_the_po_waits():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        "`celestia handover write --scope checkpoint`",
+        "its `text` naming the work unit and the question",
+        "Before you wait",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
 
     # Assert
     assert missing == []
 
 
-def test_should_post_the_new_read_back_when_the_plan_pr_already_exists():
+def test_should_name_the_comment_fields_when_the_plan_pr_already_exists():
     # Arrange
     approval = _prose(APPROVAL)
     expected = [
         "When `celestia pr open` answers a PR that already exists",
-        "post the new read-back as a comment on that PR with `celestia comment`",
-        "state in the comment that the body is from the earlier attempt",
+        "`celestia comment`, its `request_id`, `target: pr`",
+        "`number` (the PR) and `text` (the new read-back)",
+        "state in the `text` that the body is from the earlier attempt",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+
+    # Assert
+    assert missing == []
+
+
+def test_should_reuse_the_request_id_when_the_same_answer_is_retried_at_the_same_head():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        "A retry of the same answer at the same head reuses that `request_id` and writes nothing new",
     ]
 
     # Act
