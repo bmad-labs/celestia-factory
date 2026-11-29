@@ -70,9 +70,9 @@ git -C "$WORKTREE" add -A
 git -C "$WORKTREE" -c user.name="UAT" -c user.email="uat@example.invalid" \
   commit -m "plan: a unit path the PR cannot carry"
 # `pr open` reads the pushed tip, so the branch has to be on the remote; a local-only branch would be
-# refused for the missing plan before the path rule is reached.
-git -C "$WORKTREE" -c credential.helper= \
-  -c credential.helper='!gh auth git-credential' push -u origin plan/uat-bad-path
+# refused for the missing plan before the path rule is reached. The guest needs a login shell for `gh`'s
+# credential helper, as TC-8.2-03 does.
+zsh -lic "git -C $WORKTREE -c credential.helper= -c credential.helper='!gh auth git-credential' push -q -u origin plan/uat-bad-path"
 git -C "$WORKTREE" rev-parse HEAD > "$RUN_DIR/evidence/tc-8303-head.txt"
 ```  
 **When** the PO runs `celestia pr open` for that branch from its own pane  
@@ -171,8 +171,8 @@ STATE="$FACTORY_HOME/gate/state"
 git -C "$WORKTREE" switch "$(cat "$RUN_DIR/evidence/tc-8303-previous-branch.txt" 2>/dev/null || echo staging)" \
   >/dev/null 2>&1 || true
 git -C "$WORKTREE" branch -D plan/uat-bad-path >/dev/null 2>&1 || true
-git -C "$WORKTREE" -c credential.helper="!gh auth git-credential" \
-  push origin --delete plan/uat-bad-path >/dev/null 2>&1 || true
+zsh -lic "git -C $WORKTREE -c credential.helper='!gh auth git-credential' push -q origin --delete plan/uat-bad-path" \
+  >/dev/null 2>&1 || true
 "$FACTORY_HOME/bin/celestia" stop >/dev/null 2>&1 || true
 tmux -L celestia kill-session -t factory 2>/dev/null || true
 pkill -f "runner_app.py --home $FACTORY_HOME" 2>/dev/null || true
@@ -186,6 +186,6 @@ rm -f "$FACTORY_HOME/registry/sessions.json" "$FACTORY_HOME/registry/stop.json" 
 # another tree (`current-situation-epic-8.md`, the launchd note; TC-8.1-01 keeps it for the same reason).
 ```
 
-The fixture plan was never pushed, so nothing reaches the product repo's `staging`, and the branch is deleted
-both locally and, defensively, remotely. The Plan PR TC-8.3-02 opened stays on GitHub for the User to merge
-or close: this Story does not merge a plan for them.
+The fixture plan reached only the `plan/uat-bad-path` branch, never `staging`; the branch is deleted both
+locally and remotely. The Plan PR TC-8.3-02 opened stays on GitHub for the User to merge or close: this
+Story does not merge a plan for them.

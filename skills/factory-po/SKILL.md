@@ -404,9 +404,10 @@ installed there, that you wrote `SPEC.md` in its layout yourself. The always-rev
 always-review areas from `factory.toml` (`always_review`), or the note that none are named and the User
 can add some. Do not write either part yourself.
 
-The branch must already hold every file the plan names, `SPEC.md` included: commit them before you run
-`celestia pr open`. A Plan PR that names a file it does not carry moves the head with a spec-only
-commit after the answer, which is the defect FR-42 removes.
+The branch must already hold every file the plan names, `SPEC.md` included: commit and push them before
+you run `celestia pr open`. It reads the pushed head, so a commit the push never carried leaves the PR
+refused. A Plan PR that names a file it does not carry moves the head with a spec-only commit after the
+answer, which is the defect FR-42 removes.
 
 A Plan PR carries Ticket Tree files only. These are the paths you may write:
 
@@ -449,8 +450,8 @@ apply. The loop for a new unit or a first split:
    answer refused is not committed and does not enter any PR, and the next answer must name it again
    before it is planned.
 3. Write and push the plan for that unit, then open its Plan PR as `### The Plan PR` says. Its head is
-   the commit the record covers. Commit every file the plan names, `SPEC.md` included, before the PR
-   opens. Commit every change before the next step: a commit after it moves the head. When
+   the commit the record covers. Commit and push every file the plan names, `SPEC.md` included, before
+   the PR opens. Commit every change before the next step: a commit after it moves the head. When
    `celestia pr open` answers a PR that already exists, its body is from the earlier attempt: post your
    summary and your gaps as a comment on it with `celestia comment`, its `request_id`, `target: pr`,
    `number` (the PR) and `text` (your summary and your gaps), and state in the `text` that the body is

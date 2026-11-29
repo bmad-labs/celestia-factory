@@ -154,12 +154,23 @@ class OpenPrUseCase:
                     "epic context. Correct the plan and open the PR again",
                 )
             named = path.as_posix()
-            if named not in head and not any(entry.startswith(f"{named}/") for entry in head):
+            # A file path must be in the tree; a folder path must hold the `SPEC.md` the read-back names,
+            # so a folder that carries only its `stories.yaml` is refused rather than approved.
+            spec = f"{named}/SPEC.md"
+            if named in head or spec in head:
+                continue
+            if path.suffix:
                 raise FactoryError(
                     ErrorCode.INPUT_INVALID,
-                    f"`{named}` is the path work unit {unit.id} names, and the pushed branch holds neither it "
-                    "nor a file under it; commit it before `celestia pr open`, or correct the plan",
+                    f"`{named}` is the path work unit {unit.id} names, and the pushed branch does not hold "
+                    "it; commit it and push the branch before `celestia pr open`, or correct the plan",
                 )
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"`{named}` is the folder work unit {unit.id} names, and the pushed branch holds no "
+                f"`{spec}`; commit that file and push the branch before `celestia pr open`, or correct the "
+                "plan",
+            )
 
     def _refuse_thin_proposal(self, worktree: Path, base: str, request: OpenPullRequestRequest) -> None:
         """`CF101` before the GitHub call when the body misses a part the User must read (FR-25)."""

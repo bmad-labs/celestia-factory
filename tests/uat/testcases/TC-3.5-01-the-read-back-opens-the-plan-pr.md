@@ -59,6 +59,8 @@ cat "$RUN_DIR/evidence/tc-3501-paths.txt"
 . "$RUN_DIR/env.sh"
 sed -i '' 's/^always_review = .*/always_review = []/' "$FACTORY_HOME/config/factory.toml"
 git -C "$FACTORY_HOME/work/po" checkout -q -b plan/epic-4
+# `celestia pr open` reads the pushed head, so the second branch has to reach the origin before the call.
+git -C "$FACTORY_HOME/work/po" push -q origin plan/epic-4
 python3 "$RUN_DIR/write-session.py" po po Nahida >/dev/null
 celestia pr open <<'JSON' > "$RUN_DIR/evidence/tc-3501-plan-pr-empty.json"
 {"request_id": "po:pr:epic-4:1", "kind": "plan", "branch": "plan/epic-4", "title": "The Epic 4 plan", "summary": "Epic 4 has two Stories.", "body": "- None."}

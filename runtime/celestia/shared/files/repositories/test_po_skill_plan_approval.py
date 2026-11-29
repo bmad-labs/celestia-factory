@@ -368,8 +368,10 @@ def test_should_name_the_unit_path_and_the_bmad_spec_source_before_the_po_asks()
     assert "its `path` and where `bmad-spec` comes from" in plan
     assert "Correct the plan" in plan_pr
     assert "do not ask the User again" in plan_pr
-    assert "commit them before you run `celestia pr open`" in plan_pr
-    assert "Commit every file the plan names, `SPEC.md` included, before the PR opens" in approval
+    assert "commit them before you run `celestia pr open`" not in plan_pr
+    assert "commit and push them before you run `celestia pr open`" in plan_pr
+    assert "It reads the pushed head" in plan_pr
+    assert "Commit and push every file the plan names, `SPEC.md` included, before the PR opens" in approval
     assert f"**The spec**\n\n- `{path}`" in body
     assert "BMAD is not installed in this repo" in body
     assert body.index("**Gaps**") < body.index("**The spec**") < body.index("**Always review**")
