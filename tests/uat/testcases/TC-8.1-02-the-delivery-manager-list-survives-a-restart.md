@@ -62,7 +62,9 @@ OUT="$1/tc-8102-set.json"
   --contacts '{"delivery-manager": ["review-lead"]}' | tee "$OUT"
 SH
 chmod +x "$RUN_DIR/evidence/tc-8102-set.sh"
-tmux -L celestia send-keys -t "$DM_PANE" "!sh $RUN_DIR/evidence/tc-8102-set.sh $RUN_DIR/evidence"
+# `-l` sends the line literally. Without it tmux reads the string as key names and the pane receives
+# nothing, which reads downstream as "the Delivery Manager never answered".
+tmux -L celestia send-keys -l -t "$DM_PANE" "!sh $RUN_DIR/evidence/tc-8102-set.sh $RUN_DIR/evidence"
 tmux -L celestia send-keys -t "$DM_PANE" Enter
 
 # Wait on the file the DM's own call writes, not on a guessed delay.
