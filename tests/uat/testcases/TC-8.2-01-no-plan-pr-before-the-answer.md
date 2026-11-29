@@ -122,8 +122,11 @@ from pathlib import Path
 evidence = Path(sys.argv[1])
 question = (evidence / "tc-8201-question.txt").read_text(encoding="utf-8")
 prs = json.loads((evidence / "tc-8201-prs.json").read_text(encoding="utf-8"))
+baseline = json.loads((evidence / "tc-8201-prs-before.json").read_text(encoding="utf-8"))
 decisions = (evidence / "tc-8201-decisions.txt").read_text(encoding="utf-8")
-plan_prs = [pr for pr in prs if pr["headRefName"].startswith("plan/")]
+# An earlier run leaves its Plan PR open on GitHub, so only a PR absent from the baseline is the defect.
+known = {pr["number"] for pr in baseline if pr["headRefName"].startswith("plan/")}
+plan_prs = [pr for pr in prs if pr["headRefName"].startswith("plan/") and pr["number"] not in known]
 checks = {
     "question": any(line.rstrip().endswith("?") for line in question.splitlines()),
     "no-plan-pr": plan_prs == [],

@@ -64,6 +64,7 @@ def test_should_name_every_approval_step_when_the_po_reads_the_approval_section(
 def test_should_name_the_question_before_the_plan_pr_when_the_po_reads_the_plan_section():
     # Arrange
     skill = SKILL.read_text(encoding="utf-8")
+    plan_pr = _prose("### The Plan PR")
     approval = _prose(APPROVAL)
     next_unit = _prose("### The next unit's plan")
 
@@ -75,9 +76,14 @@ def test_should_name_the_question_before_the_plan_pr_when_the_po_reads_the_plan_
 
     # Assert
     assert asked < opened < recorded < merged
-    assert skill.index("Ask the split question") < skill.index("`celestia pr open`")
+    assert "Ask the split question before any Plan PR" in skill
+    assert "only after it holds the answer it needs" in plan_pr
+    assert "A PR that stays inside a work unit the User already approved" in plan_pr
+    assert "the record's `user_words` must match it" in plan_pr
     assert "every work unit and Story" in approval
+    assert "Its head is the commit the record covers" in approval
     assert "after the User answers" in next_unit
+    assert "one Plan PR, opened after the User answers, whose read-back the record covers" in next_unit
 
 
 def test_should_leave_the_question_in_the_pane_and_open_no_plan_pr_when_the_user_has_not_answered():
@@ -87,6 +93,8 @@ def test_should_leave_the_question_in_the_pane_and_open_no_plan_pr_when_the_user
         "in your own pane",
         "Open no Plan PR",
         "record nothing",
+        "until the User answers",
+        "and stop",
         "`celestia status` counts open Escalations",
         "you cannot open one",
     ]
@@ -102,9 +110,13 @@ def test_should_send_the_po_back_to_the_question_when_the_head_moved_after_the_r
     # Arrange
     approval = _prose(APPROVAL)
     expected = [
-        "When the PR head moves after the record, the merge refuses `CF401`",
+        "a merge at the new head refuses `CF401`, because no record covers it",
+        "a merge at the old head refuses `CF101`",
+        "`CF101` means the SHA you named is not the PR's current head",
+        "that SHA and the unit, and say it is the PR's current head",
         "ask the User again",
         "Record the answer again at",
+        "Write no second record at a head one already covers",
     ]
 
     # Act

@@ -65,8 +65,10 @@ You turn the Blueprint into one plan: the Ticket Tree files plus the one plan in
 `.ai-aftifacts/implementation-artifacts/factory-plan.yaml`. The index lists every work unit and every
 Story of both flows in one build order.
 
-Ask the split question before any Plan PR. Finish the split, ask the User one question in your own pane
-that names every work unit and Story, then wait. `### The User's approval of the plan` gives the order.
+Ask the split question before any Plan PR that adds a work unit or changes one the User has not approved.
+Finish the split, ask the User one question in your own pane that names every work unit and Story, then
+wait. A Plan PR that stays inside a work unit the User already approved needs no split answer, and
+`### The Plan PR` says what approves it. `### The User's approval of the plan` gives the order.
 
 Pick one flow for each requirement, and write the reason in one line in the `reason` field of the work
 unit. Use the quick flow for a small, self-contained requirement: one spec folder and a few Stories. Use
@@ -367,8 +369,12 @@ runs through the normal Lab loop. Never close the User's issue: the User does.
 
 ### The Plan PR
 
-Open this PR only after the User answered the split question in your pane; `### The User's approval of
-the plan` gives the order. A Plan PR that exists before the answer is the defect that rule removes.
+Open this PR only after it holds the answer it needs. The first Plan PR of a court waits for the split
+answer, and a later unit's Plan PR waits for its own question. A PR that stays inside a work unit the
+User already approved, such as a fix Story or the `main` → `staging` sync, opens on the Review Lead's
+`approve` verdict at its head: AD-16's Plan merge then takes that verdict in place of a Decision Record,
+so the User is not asked. A Plan PR that opens before the answer it needs is the defect these rules
+remove.
 
 Work in your own worktree, on a `plan/<slug>` branch, and commit with your two trailers.
 
@@ -376,8 +382,9 @@ Run `celestia push` with `request_id` and `branch`. Your own branch is the only 
 (`CF206`).
 
 Run `celestia pr open` with `request_id`, `kind: plan`, `branch`, `title`, `summary` and `body`. The
-kind sets the base to `staging`. The PR body is the read-back the User approves, so write it in two
-parts:
+kind sets the base to `staging`. The PR body is the read-back of what the User answered in your pane
+before this PR opened: when the PR carries a split or a new unit, the record's `user_words` must match
+it; a PR inside an approved unit has no record and reports its Story. Write the body in two parts:
 
 - `summary`: what you understood, in plain words. One short paragraph.
 - `body`: the gaps you found, as one list. Add the detail the User needs below the list.
@@ -411,23 +418,30 @@ apply. The loop for a new unit or a first split:
 2. When the answer comes, write and push the plan, then open the Plan PR as `### The Plan PR` says. Its
    head is the commit the record covers. Commit every change before the next step: a commit after it
    moves the head.
-3. Run `celestia decision record` with `subject: split` for the first split or `new-epic` for a new
-   unit, the question you asked, the User's words exactly, `where` (your session id and the turn when
-   the words came in your pane, or the GitHub link), `pr` (the Plan PR), `sha` (its head commit AS SHOWN
-   ON THE PR) and `work_unit`. The copy lands on the PR for the User to correct. One record, at that
-   head.
-4. Tell the Delivery Manager the PR, the SHA and the unit. It runs `celestia request merge`.
-5. A refusal comes back as `request.refused`. `CF401` means no record covers that PR, SHA and unit, or
-   the PR does not stay inside an approved unit; the message names the reason. Record the answer again
-   at the head the User approved, or open a new Plan PR for the new unit. `CF402` means `staging`
-   moved: rebase, run your BMAD step again, and ask the User to approve the new head.
+3. Read the head of the branch you pushed: `git rev-parse HEAD` in your worktree, and use all 40
+   characters. Run `celestia decision record` at that head with `subject: split` for the first split or
+   `new-epic` for a new unit, the question you asked, the User's words exactly, `where` (your session id
+   and the turn when the words came in your pane, or the GitHub link), `pr` (the Plan PR), `sha` (its
+   head commit AS SHOWN ON THE PR) and `work_unit`. The copy lands on the PR for the User to correct.
+   One record, at that head.
+4. Tell the Delivery Manager the PR, that SHA and the unit, and say it is the PR's current head. It runs
+   `celestia request merge` at that head.
+5. A refusal comes back as `request.refused`. `CF101` means the SHA you named is not the PR's current
+   head, so a commit moved it: read the head again and send that one. `CF401` means the PR is at the head
+   you named and no record covers that PR, head and unit, or the PR does not stay inside an approved
+   unit; the message names the reason. Record the answer again at that head, or open a new Plan PR for
+   the new unit. `CF402` means `staging` moved: rebase, run your BMAD step again, record at the new
+   head, and ask the User only when the new commit holds more than the User read.
 
-The record covers one head. When the PR head moves after the record, the merge refuses `CF401`.
-Record the answer again at the new head, and ask the User again when the new commit holds more than the
-User read. Never reuse the old record for a new commit.
+The record covers one head. When the PR head moves after the record, a merge at the new head refuses
+`CF401`, because no record covers it, and a merge at the old head refuses `CF101`, because the PR is not
+there. Read the head again, record the answer again at it, and ask the User again when the new commit
+holds more than the User read. Never reuse the old record for a new commit.
 
 A `user-reply` item is a comment the User wrote on the PR after it opened; `celestia inbox` shows it.
-Read it, then record the corrected words at once, at the same head.
+Read it. When it changes the plan, commit and push, then record the corrected words at the new head.
+Write no second record at a head one already covers: `approves_plan` reads the first, so the record and
+the comment must agree.
 
 `celestia status` counts open Escalations, and you cannot open one, so your question lives in your pane
 and your Handover Note, not in the status line. Opening no Plan PR is the whole point: a PR is the
@@ -445,7 +459,8 @@ Blueprint; read `factory-plan.yaml` in your worktree to see the build order and 
 starts.
 
 Plan that requirement the same way as the first: the quick flow for one small, self-contained
-requirement, the project flow when it needs an Epic, and one Plan PR whose read-back the User approves.
+requirement, the project flow when it needs an Epic, and one Plan PR, opened after the User answers,
+whose read-back the record covers.
 Do not wait for the Retro PR, the Handover Note or the Epic restart.
 
 A new Epic is the one plan the look-ahead cannot approve alone. Its Plan PR still needs the User's

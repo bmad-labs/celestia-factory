@@ -311,23 +311,28 @@ A Plan PR changes the plan, not product code. Two paths decide it, and the runne
 plan the PR carries:
 
 - **Inside an approved work unit.** When the PR changes only Stories of a work unit that already holds
-  `approved_by:`, the Review Lead's `approve` verdict at the head SHA is the whole approval. Ask the
-  runner with `celestia request`, `action: merge`, the `pr`, that `sha` and the `work_unit`, and no
-  `story_id`. It posts `factory/graded`, squash-merges, and writes no `approved_by` commit. No Decision
-  Record is needed, and the User is not asked.
+  `approved_by:`, the Review Lead's `approve` verdict at the head SHA is the whole approval. Read the
+  PR's current head with `gh pr view <n> --json headRefOid`, then ask the runner with `celestia request`,
+  `action: merge`, the `pr`, the PR's current head `sha` and the `work_unit`, and no `story_id`. It posts
+  `factory/graded`, squash-merges, and writes no `approved_by` commit. No Decision Record is needed, and
+  the User is not asked.
 - **A new work unit.** When the PR adds a work unit, or changes one the User has not approved, the User's
   Decision Record is still required: the PO records it at the PR and head SHA, and the runner stamps
-  `approved_by:` on the unit. The PO skill owns that path.
+  `approved_by:` on the unit. The PO skill owns that path. Ask only after the PO recorded it, at the head
+  the PO recorded.
 
 Read the answer in the inbox item:
 
-- `CF401` and the message names the reason. "adds work unit …" or "has no `approved_by:`" means the PO
-  must record the User's answer. "changes the spec of Story …" means the Plan PR touches a running
-  Story's spec: that PR is Bronze until you park that Story. Run `celestia run set` with
-  `to: parked`, a `--reason` that names the Plan PR, then ask for the merge again once the Story is
-  parked. The PR changes nothing else, so no grade and no Review Cycle is spent. A record that covers
-  another head answers `CF401` too: the PR head moved after the User answered, so the PO asks the User
-  again and records the answer at the new head.
+- `CF101`: the `sha` you sent is not the PR's current head, because a commit moved it. Read the head
+  again with `gh pr view <n> --json headRefOid` and ask at that head. When the unit needs a record, the
+  PO records the User's answer at that head first.
+- `CF401`: the PR is at the head you named and no record covers that `pr`, `sha` and `work_unit`, or the
+  PR does not stay inside an approved unit; the message names the reason. "adds work unit …" or
+  "has no `approved_by:`" means the PO must record the User's answer. "changes the spec of Story …"
+  means the Plan PR touches a running Story's spec: that PR is Bronze until you park that Story. Run
+  `celestia run set` with `to: parked`, a `--reason` that names the Plan PR, then ask for the merge
+  again once the Story is parked. The PR changes nothing else, so no grade and no Review Cycle is
+  spent.
 - `CF304`: the Review Lead has not approved this SHA. Ask the Review Lead to review the head.
 - `CF402`: `staging` moved past the branch point. The PO rebases and asks again at the new head.
 
