@@ -8,10 +8,11 @@ again. A runner without the check opens the PR; this case fails on that runner.
 **Status**: NOT RUN — runnable on the VM after TC-8.3-02, in the same court
 
 **Host / environment**: the court TC-8.3-02 left running. The agent makes a fixture branch in the PO's own
-worktree from `origin/staging`, commits a plan that names `src/uat-spec.md`, and runs `celestia pr open` from
-the PO's own pane through a script, so the runner binds the caller to the PO's session by its process chain.
-The real `celestia` CLI, the private tmux server and the real GitHub App. No push: the check reads the local
-branch and the plan at its head.
+worktree from `origin/staging`, commits a plan that names `src/uat-spec.md`, pushes the branch, and runs
+`celestia pr open` from the PO's own pane through a script, so the runner binds the caller to the PO's
+session by its process chain. The real `celestia` CLI, the private tmux server and the real GitHub App. The
+branch is pushed because `pr open` checks the pushed tip, the tree the PR head would carry; cleanup deletes
+the branch both locally and remotely.
 
 **Harness gate**: Control YES — the agent writes and commits the fixture plan in the PO's worktree and runs
 the real `celestia pr open` from the PO's pane. Observation YES — it reads the CLI's own answer object from
@@ -50,7 +51,8 @@ zsh -lic "gh pr list --state all --limit 100 --json number,headRefName,state" \
   > "$RUN_DIR/evidence/tc-8303-prs-before.json"
 
 # The fixture plan: one quick unit whose `path` is outside AD-23's Plan row. The branch starts at
-# `origin/staging`, so the unit is affected and the writable-path rule is the only rule that can refuse it.
+# `origin/staging`, so the unit is affected and the writable-path rule refuses it first, before the
+# head-absence rule would.
 git -C "$WORKTREE" fetch origin >/dev/null 2>&1
 git -C "$WORKTREE" rev-parse --abbrev-ref HEAD > "$RUN_DIR/evidence/tc-8303-previous-branch.txt"
 git -C "$WORKTREE" switch -c plan/uat-bad-path origin/staging
@@ -67,6 +69,10 @@ YAML
 git -C "$WORKTREE" add -A
 git -C "$WORKTREE" -c user.name="UAT" -c user.email="uat@example.invalid" \
   commit -m "plan: a unit path the PR cannot carry"
+# `pr open` reads the pushed tip, so the branch has to be on the remote; a local-only branch would be
+# refused for the missing plan before the path rule is reached.
+git -C "$WORKTREE" -c credential.helper= \
+  -c credential.helper='!gh auth git-credential' push -u origin plan/uat-bad-path
 git -C "$WORKTREE" rev-parse HEAD > "$RUN_DIR/evidence/tc-8303-head.txt"
 ```  
 **When** the PO runs `celestia pr open` for that branch from its own pane  
@@ -172,7 +178,12 @@ tmux -L celestia kill-session -t factory 2>/dev/null || true
 pkill -f "runner_app.py --home $FACTORY_HOME" 2>/dev/null || true
 git -C "$FACTORY_HOME/gate" worktree remove --force "$STATE" 2>/dev/null || rm -rf "$STATE"
 git -C "$FACTORY_HOME/gate" branch -D factory/state 2>/dev/null || true
-rm -rf "$FACTORY_HOME/registry" "$FACTORY_HOME/work" "$FACTORY_HOME/logs" "$FACTORY_HOME/spool"
+rm -rf "$FACTORY_HOME/work" "$FACTORY_HOME/logs" "$FACTORY_HOME/spool"
+rm -rf "$FACTORY_HOME/registry/locks" "$FACTORY_HOME/registry/doorbell" "$FACTORY_HOME/registry/env"
+rm -f "$FACTORY_HOME/registry/sessions.json" "$FACTORY_HOME/registry/stop.json" \
+  "$FACTORY_HOME/registry/write-journal.txt" "$FACTORY_HOME/registry/meter.json"
+# `registry/runtime.json` stays: a court reset that deletes it makes `celestia start` reuse a runner from
+# another tree (`current-situation-epic-8.md`, the launchd note; TC-8.1-01 keeps it for the same reason).
 ```
 
 The fixture plan was never pushed, so nothing reaches the product repo's `staging`, and the branch is deleted

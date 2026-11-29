@@ -228,8 +228,9 @@ def test_should_name_the_comment_fields_when_the_plan_pr_already_exists():
     expected = [
         "When `celestia pr open` answers a PR that already exists",
         "`celestia comment`, its `request_id`, `target: pr`",
-        "`number` (the PR) and `text` (the new read-back)",
+        "`number` (the PR) and `text` (your summary and your gaps)",
         "state in the `text` that the body is from the earlier attempt",
+        "The runner's two parts stay in the body: a comment cannot carry them, and you do not write them",
     ]
 
     # Act
@@ -348,6 +349,7 @@ def test_should_take_the_plan_base_from_the_rule_when_the_skill_names_it():
 def test_should_name_the_unit_path_and_the_bmad_spec_source_before_the_po_asks():
     # Arrange
     skill = " ".join(SKILL.read_text(encoding="utf-8").split())
+    plan = _prose("## Plan")
     plan_pr = _prose("### The Plan PR")
     approval = _prose(APPROVAL)
     path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
@@ -363,8 +365,11 @@ def test_should_name_the_unit_path_and_the_bmad_spec_source_before_the_po_asks()
     # Assert
     assert spec_rule < skill.rindex(APPROVAL)
     assert asked < stories < opened
+    assert "its `path` and where `bmad-spec` comes from" in plan
     assert "Correct the plan" in plan_pr
+    assert "do not ask the User again" in plan_pr
     assert "commit them before you run `celestia pr open`" in plan_pr
+    assert "Commit every file the plan names, `SPEC.md` included, before the PR opens" in approval
     assert f"**The spec**\n\n- `{path}`" in body
     assert "BMAD is not installed in this repo" in body
     assert body.index("**Gaps**") < body.index("**The spec**") < body.index("**Always review**")
