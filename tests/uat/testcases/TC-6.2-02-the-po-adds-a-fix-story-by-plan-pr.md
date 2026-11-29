@@ -76,6 +76,8 @@ stories:
 YAML
 git -C "$PO" add --all
 git -C "$PO" -c user.name=UAT -c user.email=uat@example.com commit -q -m "6-2: the User's fix Story"
+# `celestia pr open` reads the pushed head, so the branch the PR opens at has to carry the fix Story.
+git -C "$PO" push -q origin plan/epic-3
 python3 "$HARNESS/write-session.py" po po Nahida \
   > "$RUN_DIR/evidence/tc-6202-session.txt" 2>&1
 python3 - "$PO/$PLAN" > "$RUN_DIR/evidence/tc-6202-order.txt" 2>&1 <<'PY'

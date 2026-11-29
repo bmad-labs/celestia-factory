@@ -315,6 +315,7 @@ def test_should_refuse_cf101_naming_the_path_when_the_branch_does_not_hold_the_a
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert SPEC in raised.value.message
+    assert "commit it" in raised.value.message
     assert (github.lookups, github.pulled) == ([], [])
 
 
@@ -408,6 +409,44 @@ def test_should_read_a_unit_path_the_head_holds_under_another_spelling(tmp_path,
 
     # Assert
     assert f"- `{named}`" in github.pulled[0].body
+
+
+def test_should_refuse_cf101_naming_the_spec_when_the_folder_path_holds_only_its_stories(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    folder = ".ai-aftifacts/specs/spec-reset"
+    stories = f"{folder}/stories.yaml"
+    target = _target(
+        tmp_path, github, files=_plan_files(_plan_text("spec-reset", path=folder), held=(stories,))
+    )
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert f"{folder}/SPEC.md" in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_refuse_cf101_naming_the_spec_to_commit_when_the_folder_path_is_absent(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    folder = ".ai-aftifacts/specs/spec-reset"
+    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset", path=folder)))
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert f"`{folder}` is the folder" in raised.value.message
+    assert f"`{folder}/SPEC.md`; commit that file" in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
 
 
 def test_should_name_the_bmad_spec_folder_when_the_repo_installs_it(tmp_path):
