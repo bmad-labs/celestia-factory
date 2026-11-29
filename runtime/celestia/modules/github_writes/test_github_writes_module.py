@@ -11,9 +11,12 @@ from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCas
 from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
 from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -27,7 +30,15 @@ def _controller(tmp_path):
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321),))
     return GithubWritesController(
         PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path)),
-        OpenPrUseCase(github, sessions, git, Path(tmp_path), FakeConfig(), FakeSnapshots()),
+        OpenPrUseCase(
+            github,
+            sessions,
+            git,
+            Path(tmp_path),
+            FakeConfig(),
+            FakeSnapshots(),
+            YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator()),
+        ),
         PostCommentUseCase(github, sessions),
         OpenIssueUseCase(github, sessions, FakeConfig()),
     )
