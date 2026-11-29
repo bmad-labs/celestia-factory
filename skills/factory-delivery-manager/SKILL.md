@@ -325,10 +325,11 @@ Read the answer in the inbox item:
   must record the User's answer. "changes the spec of Story …" means the Plan PR touches a running
   Story's spec: that PR is Bronze until you park that Story. Run `celestia run set` with
   `to: parked`, a `--reason` that names the Plan PR, then ask for the merge again once the Story is
-  parked. The PR changes nothing else, so no grade and no Review Cycle is spent.
+  parked. The PR changes nothing else, so no grade and no Review Cycle is spent. A record that covers
+  another head answers `CF401` too: the PR head moved after the User answered, so the PO asks the User
+  again and records the answer at the new head.
 - `CF304`: the Review Lead has not approved this SHA. Ask the Review Lead to review the head.
-- `CF402`: `staging` moved past the branch point, or the head moved. The PO rebases and asks again at the
-  new head.
+- `CF402`: `staging` moved past the branch point. The PO rebases and asks again at the new head.
 
 ## Run the retrospective
 

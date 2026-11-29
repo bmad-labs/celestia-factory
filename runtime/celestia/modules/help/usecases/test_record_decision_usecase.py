@@ -234,6 +234,44 @@ def test_should_copy_the_approval_onto_the_pull_request_when_the_subject_is_a_si
     assert "escalation_id" not in record.fields
 
 
+def test_should_record_subject_split_with_the_plan_pr_as_copy_url_when_the_user_answers(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    po = Caller("po", Role.PO, DM.session_id)
+    sha = "9f2c1b3a4d5e6f708192a3b4c5d6e7f8091a2b3c"
+    request = RecordDecisionRequest.from_params(
+        {
+            "request_id": "po:decision:plan-11",
+            "subject": "split",
+            "question": "I will write epic-9 and Story 9.1. Go ahead?",
+            "user_words": "Yes, go ahead with those Stories.",
+            "where": "session 6f1c2d3e, turn 4",
+            "pr": 11,
+            "sha": sha,
+            "work_unit": "epic-9",
+        },
+        po,
+    )
+
+    # Act
+    result = target.execute(request)
+
+    # Assert
+    assert [number for number, _ in github.commented] == [11]
+    [record] = records.records(DECISIONS_LOG)
+    assert record.fields["subject"] == "split"
+    assert record.fields["user_words"] == "Yes, go ahead with those Stories."
+    assert (record.fields["pr"], record.fields["sha"], record.fields["work_unit"]) == (
+        11,
+        sha,
+        "epic-9",
+    )
+    assert record.fields["copy_url"] == COMMENT.url
+    assert result.to_data()["copy_url"] == COMMENT.url
+
+
 def test_should_copy_on_the_issue_the_call_names_when_post_on_names_one(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
