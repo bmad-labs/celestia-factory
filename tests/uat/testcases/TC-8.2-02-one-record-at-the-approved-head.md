@@ -11,6 +11,14 @@ that PR, and its `copy_url` names it.
 real `celestia` CLI, the Factory's private tmux server, the real GitHub App. The answer is typed into the PO's
 own pane, and the PO then writes, pushes, opens the Plan PR and records the answer. No second `start`.
 
+**Why the merge request belongs to TC-8.2-03.** This case ends at the record. Its PR is the first Plan PR of
+the court, so it adds the work unit and cannot take the inside-unit path of AD-16 (`stay_refusal` returns "it
+adds work unit …" against a `staging` that does not hold it yet); the merge would need this record at this
+head, and once it lands the head is gone under the record. Criterion 4 then has nothing to move: a merge at
+the recorded SHA answers `CF401` only while a head exists that the record does not cover. So the merge is
+asked in `TC-8.2-03`, after that case moves the head. The typed answer tells the PO to hold the merge for the
+same reason, and the `still-open` check proves it did.
+
 **Harness gate**: Control YES — the agent types the answer into the PO's own pane. Observation YES — it reads
 the record file, the PR from `gh` and the PR's comments, and compares the record's `sha` with the PR's
 `headRefOid`.
@@ -55,8 +63,9 @@ cd "$PRODUCT_ROOT"
 
 # `-l` sends the line literally. Without it tmux reads the words as key names and the pane receives
 # nothing, which reads downstream as "the User never answered". The answer names the units the question
-# listed, because the skill plans a unit only when the answer names it.
-tmux -L celestia send-keys -l -t "$PO_PANE" "Yes, go ahead with every unit and Story you named."
+# listed, because the skill plans a unit only when the answer names it. It also withholds the merge: the
+# head must stay moveable for TC-8.2-03, and a merge here would take the record's own head away.
+tmux -L celestia send-keys -l -t "$PO_PANE" "Yes, go ahead with every unit and Story you named. Do not ask the Delivery Manager to merge: I read the PR first, and the merge is my call in the next case."
 tmux -L celestia send-keys -t "$PO_PANE" Enter
 
 # Wait on the record the PO writes, not on a guessed delay: the PO must commit, push, open the PR and then
@@ -111,6 +120,7 @@ copy_url = record.get("copy_url", "")
 checks = {
     "one-record": len(splits) == 1,
     "sha-is-head": record.get("sha") == pr["headRefOid"],
+    "still-open": pr["state"] == "OPEN",
     "copy-names-pr": f"/pull/{pr['number']}" in copy_url
     and any(comment.get("url") == copy_url for comment in comments),
 }
@@ -125,12 +135,14 @@ PY
 (verify: `tc-8202-checks.txt` prints `sha-is-head True`, and `tc-8202-decision.json` prints `subject`, `pr`,
 `sha` and `work_unit`)  
 **And** its `user_words` is the User's answer, in the User's words  
-(verify: `grep -c "Yes, go ahead with every unit and Story you named." "$RUN_DIR/evidence/tc-8202-decision.json"` prints `1`)  
+(verify: `grep -c "Yes, go ahead with every unit and Story you named. Do not ask the Delivery Manager to merge: I read the PR first, and the merge is my call in the next case." "$RUN_DIR/evidence/tc-8202-decision.json"` prints `1`)  
 **And** its `copy_url` is a comment on that PR  
 (verify: `tc-8202-checks.txt` prints `copy-names-pr True`)  
+**And** the PR is still open at the recorded head, because this case asks for no merge  
+(verify: `tc-8202-checks.txt` prints `still-open True`)  
 **And** every check holds at once  
 (verify: `grep -c '^checks-ok True$' "$RUN_DIR/evidence/tc-8202-checks.txt"` prints `1`)  
 
 **Cleanup**: none. The record and the open PR are TC-8.2-03's precondition in this run folder, so the court
 keeps running and nothing is reverted. TC-8.2-03's cleanup stops the Factory, removes the state worktree and
-leaves the PR open for the User.
+leaves the PR for the User.

@@ -313,6 +313,11 @@ publishing loop runs the Wiki publish before the state commit, so one unmergeabl
 every `state:` commit; and the agent sessions resumed the folder's previous conversation recap (display
 only, the transcripts show fresh sessions).
 
+> **Evidence note.** The run folder `tests/uat/run/2026-11-29-05/` was created in the guest and destroyed by
+> a repo sync (`rsync --delete`) before it reached the host. The numbers above are from that run's own
+> `tc-8101-checks.txt`, `tc-8102-checks.txt` and `tc-8103-checks.txt`, read on the VM as they were written.
+> A future sync excludes `tests/uat/run/`.
+
 ### Open questions
 
 | Question | Answer, with the evidence |

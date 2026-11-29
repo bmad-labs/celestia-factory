@@ -1,0 +1,15 @@
+{
+  "id": "01a2260c-c797-703b-bd82-9bc20de6f887",
+  "time": "2026-11-29T06:44:59.536Z",
+  "agent": "po",
+  "kind": "decision.recorded",
+  "request_id": "po:decision:spec-linklet:17da2dd",
+  "subject": "split",
+  "question": "Linklet is 7 small requirements over one SQLite file, so I planned it as one quick-flow work unit, spec-linklet, with 9 Stories in this build order: 1 linklet.setup-stack (point the app start command and the quality checks at the Python stack), 2 linklet.setup-readme, 3 linklet.setup-gitignore, 4 linklet.setup-pr-template, 5 linklet.1 app skeleton + pytest + GET /health, 6 linklet.2 Store in SQLite + unique slugs, 7 linklet.3 POST /links + 400 for a bad URL, 8 linklet.4 GET /{slug} redirect (302/404), 9 linklet.5 GET /links newest first. Do you approve it?",
+  "user_words": "Yes, go ahead with every unit and Story you named.",
+  "where": "PO session b0f1bd65-e6b2-4665-a54c-69f0f7be2f9b, turn 2 (the User's reply to the split question), 2026-11-29",
+  "pr": 19,
+  "sha": "17da2dd799937a6ba9afd226ea23aee1a1037348",
+  "work_unit": "spec-linklet",
+  "copy_url": "https://github.com/bmad-labs/celestia-factory-test/pull/19#issuecomment-7252045171"
+}
