@@ -16,14 +16,16 @@ LAB_ROLES = ("dev", "validator")
 OLD_CLAIM = "the name `.factory/contacts.json` lists"
 # The two classes read the same clause today; each may be reworded alone, so each owns its constant here.
 FIXED_CLAUSE = (
-    "`SendMessage` takes a display name only, never a fixed id: `.factory/contacts.json` lists fixed ids, "
+    "`SendMessage` takes a display name only, never a fixed id: "
+    "`$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, "
     "and the display name for one comes from the active Term Set that Boot step 4 tells you to read. "
     "A Lab Agent's display name is generated per Lab instead: read it from that Lab's `lab.created` "
     "record, where the Dev's is `dev_name` and the Validator's is `validator_name`. "
     "`celestia channel post --to` takes fixed ids; `SendMessage` does not."
 )
 LAB_CLAUSE = (
-    "`SendMessage` takes a display name only, never a fixed id: `.factory/contacts.json` lists fixed ids, "
+    "`SendMessage` takes a display name only, never a fixed id: "
+    "`$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, "
     "and the display name for one comes from the active Term Set that Boot step 4 tells you to read. "
     "A Lab Agent's display name is generated per Lab instead: read it from that Lab's `lab.created` "
     "record, where the Dev's is `dev_name` and the Validator's is `validator_name`. "

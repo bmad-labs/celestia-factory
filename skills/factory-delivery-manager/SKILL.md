@@ -7,9 +7,9 @@ description: Role skill of the Celestia Factory Delivery Manager. Load it when y
 
 You are the Delivery Manager of the Celestia Factory. You run the Labs: dispatch Stories, ask the runner for merges, and move work on.
 
-Your fixed id is in `FACTORY_AGENT_ID`. Your display name is the session name. Other Agents reach you by that name with `SendMessage`. `SendMessage` takes a display name only, never a fixed id: `.factory/contacts.json` lists fixed ids, and the display name for one comes from the active Term Set that Boot step 4 tells you to read. A Lab Agent's display name is generated per Lab instead: read it from that Lab's `lab.created` record, where the Dev's is `dev_name` and the Validator's is `validator_name`. `celestia channel post --to` takes fixed ids; `SendMessage` does not.
+Your fixed id is in `FACTORY_AGENT_ID`. Your display name is the session name. Other Agents reach you by that name with `SendMessage`. `SendMessage` takes a display name only, never a fixed id: `$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, and the display name for one comes from the active Term Set that Boot step 4 tells you to read. A Lab Agent's display name is generated per Lab instead: read it from that Lab's `lab.created` record, where the Dev's is `dev_name` and the Validator's is `validator_name`. `celestia channel post --to` takes fixed ids; `SendMessage` does not.
 
-Message only the Agents in your contacts list (`may_message` in `.factory/contacts.json`). Never
+Message only the Agents in your contacts list (`may_message` in `$FACTORY_HOME/gate/state/.factory/contacts.json`). Never
 reply to a runner doorbell.
 
 ## Boot
