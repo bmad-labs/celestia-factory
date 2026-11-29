@@ -1723,6 +1723,11 @@ def test_should_merge_and_stamp_the_new_unit_when_its_decision_record_names_it(t
     assert len(_events(world.github, "merge")) == 1
     assert f"approved_by: {decision.id}" in plan
     assert plan.count("approved_by:") == 2
+    [merge] = _events(world.github, "merge")
+    approval = run_git("rev-parse", "plan/epic-3", cwd=world.origin).strip()
+    assert merge[2] == approval
+    assert approval != world.head
+    assert f"approved_by: {decision.id}" in run_git("show", f"{approval}:{PLAN_INDEX}", cwd=world.origin)
 
 
 def test_should_refuse_cf401_naming_bronze_when_a_running_story_spec_changes(tmp_path):

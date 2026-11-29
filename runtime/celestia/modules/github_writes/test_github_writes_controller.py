@@ -12,15 +12,31 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 
 PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+# A plan that adds no unit: the same text at the merge base and at the pushed head the PR opens at.
+PLAN_TEXT = """\
+version: 1
+work_units:
+  - id: spec-login
+    flow: quick
+    path: .ai-aftifacts/specs/spec-login/SPEC.md
+    reason: One small requirement.
+stories: []
+"""
+PLAN_FILES = {f"origin/plan/epic-2:{PLAN_INDEX}": PLAN_TEXT, f"base:{PLAN_INDEX}": PLAN_TEXT}
 
 
 def _controller(tmp_path):
     worktree = tmp_path / "po"
-    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/plan/epic-2": "c9"})
+    git = FakeGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/plan/epic-2": "c9"},
+        files=PLAN_FILES,
+    )
     github = FakeGitHub()
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
     return GithubWritesController(

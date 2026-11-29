@@ -38,6 +38,10 @@ def _request(caller, branch="plan/epic-2", **changes):
     return OpenPullRequestRequest.from_params({**PARAMS, "branch": branch, **changes}, caller)
 
 
+PUSHED = "origin/plan/epic-2"
+SPEC = ".ai-aftifacts/specs/spec-reset/SPEC.md"
+
+
 def _plan(tmp_path):
     return YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator())
 
@@ -55,19 +59,28 @@ def _plan_text(*units, flow="quick", path=None):
     return "version: 1\nwork_units:\n" + "\n".join(lines) + "\nstories: []\n"
 
 
-def _plan_files(head, base=None, held=()):
-    files = {"HEAD:" + PLAN_INDEX: head}
-    if base is not None:
-        files["origin/staging:" + PLAN_INDEX] = base
+def _plan_files(head, fork=None, staging=None, held=(), ref=PUSHED):
+    """The plan texts at the refs a Plan PR reads: the pushed head, FakeGit's merge base, `staging`'s tip."""
+    files = {} if head is None else {f"{ref}:{PLAN_INDEX}": head}
+    if fork is not None:
+        files["base:" + PLAN_INDEX] = fork
+    if staging is not None:
+        files["origin/staging:" + PLAN_INDEX] = staging
     for path in held:
-        files["HEAD:" + path] = "# A spec\n"
+        files[f"{ref}:{path}"] = "# A spec\n"
     return files
+
+
+def _plan_adds_nothing():
+    """A Plan PR that adds no unit: the same plan at the merge base and at the pushed head."""
+    text = _plan_text("spec-login")
+    return _plan_files(text, fork=text)
 
 
 def _target(tmp_path, github=None, role="po", config=None, snapshots=None, files=None):
     worktree = tmp_path / role
     refs = {"HEAD": "c9", "refs/heads/plan/epic-2": "c9", "refs/heads/blueprint/design": "c9"}
-    git = FakeGit(repositories={worktree}, refs=refs, files=files)
+    git = FakeGit(repositories={worktree}, refs=refs, files=_plan_adds_nothing() if files is None else files)
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
     return OpenPrUseCase(
         github or FakeGitHub(),
@@ -274,8 +287,7 @@ def test_should_say_that_no_area_is_named_when_the_config_sets_none(tmp_path):
 def test_should_open_the_plan_when_the_added_unit_path_is_writable_and_in_the_head(tmp_path):
     # Arrange
     github = FakeGitHub()
-    path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
-    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset"), held=(path,)))
+    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset"), held=(SPEC,)))
 
     # Act
     result = target.execute(_request(PO))
@@ -283,7 +295,8 @@ def test_should_open_the_plan_when_the_added_unit_path_is_writable_and_in_the_he
     # Assert
     [opened] = github.pulled
     assert result.pr == 42
-    assert f"**The spec**\n\n- `{path}`" in opened.body
+    assert f"**The spec**\n\n- `{SPEC}`" in opened.body
+    assert "BMAD is not installed in this repo" in opened.body
     assert github.lookups == [("pr", "plan/epic-2")]
 
 
@@ -292,7 +305,6 @@ def test_should_refuse_cf101_naming_the_path_when_the_branch_does_not_hold_the_a
 ):
     # Arrange
     github = FakeGitHub()
-    path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
     target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset")))
 
     # Act
@@ -302,7 +314,42 @@ def test_should_refuse_cf101_naming_the_path_when_the_branch_does_not_hold_the_a
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
-    assert path in raised.value.message
+    assert SPEC in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_refuse_cf101_naming_the_path_when_the_file_is_committed_but_not_pushed(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    files = _plan_files(_plan_text("spec-reset"))
+    files[f"HEAD:{SPEC}"] = "# A spec\n"
+    target = _target(tmp_path, github, files=files)
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert SPEC in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+@pytest.mark.parametrize("head", [None, "   \n"])
+def test_should_refuse_cf101_naming_the_plan_when_the_pushed_head_holds_no_plan(tmp_path, head):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github, files=_plan_files(head, held=(SPEC,)))
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert PLAN_INDEX in raised.value.message
     assert (github.lookups, github.pulled) == ([], [])
 
 
@@ -326,14 +373,48 @@ def test_should_refuse_cf101_naming_the_path_when_the_added_unit_path_is_outside
     assert (github.lookups, github.pulled) == ([], [])
 
 
+def test_should_refuse_cf101_as_outside_the_plan_paths_when_the_unit_path_climbs_out(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    path = ".ai-aftifacts/specs/../planning-artifacts/epics.md"
+    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset", path=path)))
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert path in raised.value.message
+    assert "not a Plan path" in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("path", "named"),
+    [
+        ("./.ai-aftifacts/specs/spec-reset/SPEC.md", SPEC),
+        (".ai-aftifacts/specs/spec-reset", ".ai-aftifacts/specs/spec-reset"),
+    ],
+)
+def test_should_read_a_unit_path_the_head_holds_under_another_spelling(tmp_path, path, named):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset", path=path), held=(SPEC,)))
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    assert f"- `{named}`" in github.pulled[0].body
+
+
 def test_should_name_the_bmad_spec_folder_when_the_repo_installs_it(tmp_path):
     # Arrange
     github = FakeGitHub()
-    path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
-    skill = tmp_path / "po" / ".claude" / "skills" / "bmad-spec" / "SKILL.md"
-    skill.parent.mkdir(parents=True)
-    skill.write_text("# bmad-spec\n", encoding="utf-8")
-    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset"), held=(path,)))
+    files = _plan_files(_plan_text("spec-reset"), held=(SPEC, ".claude/skills/bmad-spec/SKILL.md"))
+    target = _target(tmp_path, github, files=files)
 
     # Act
     target.execute(_request(PO))
@@ -341,13 +422,13 @@ def test_should_name_the_bmad_spec_folder_when_the_repo_installs_it(tmp_path):
     # Assert
     body = github.pulled[0].body
     assert "`bmad-spec` comes from `.claude/skills/bmad-spec/`" in body
+    assert "BMAD is not installed" not in body
 
 
 def test_should_name_only_the_added_unit_when_staging_already_holds_another(tmp_path):
     # Arrange
     github = FakeGitHub()
-    path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
-    files = _plan_files(_plan_text("spec-login", "spec-reset"), base=_plan_text("spec-login"), held=(path,))
+    files = _plan_files(_plan_text("spec-login", "spec-reset"), fork=_plan_text("spec-login"), held=(SPEC,))
     target = _target(tmp_path, github, files=files)
 
     # Act
@@ -355,15 +436,48 @@ def test_should_name_only_the_added_unit_when_staging_already_holds_another(tmp_
 
     # Assert
     body = github.pulled[0].body
-    assert f"- `{path}`" in body
+    assert f"- `{SPEC}`" in body
     assert ".ai-aftifacts/specs/spec-login/" not in body
+
+
+def test_should_name_the_unit_again_when_the_plan_moves_its_path(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    old = ".ai-aftifacts/specs/spec-old/SPEC.md"
+    files = _plan_files(_plan_text("spec-reset"), fork=_plan_text("spec-reset", path=old), held=(SPEC,))
+    target = _target(tmp_path, github, files=files)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    body = github.pulled[0].body
+    assert f"- `{SPEC}`" in body
+    assert old not in body
+
+
+def test_should_check_the_merge_base_not_the_staging_tip_when_staging_holds_the_unit(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    files = _plan_files(
+        _plan_text("spec-login", "spec-reset"),
+        fork=_plan_text("spec-login"),
+        staging=_plan_text("spec-login", "spec-reset"),
+        held=(SPEC,),
+    )
+    target = _target(tmp_path, github, files=files)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    assert f"- `{SPEC}`" in github.pulled[0].body
 
 
 def test_should_omit_the_spec_part_when_the_plan_adds_no_work_unit(tmp_path):
     # Arrange
     github = FakeGitHub()
-    files = _plan_files(_plan_text("spec-login"), base=_plan_text("spec-login"))
-    target = _target(tmp_path, github, files=files)
+    target = _target(tmp_path, github, files=_plan_adds_nothing())
 
     # Act
     target.execute(_request(PO))
@@ -372,6 +486,40 @@ def test_should_omit_the_spec_part_when_the_plan_adds_no_work_unit(tmp_path):
     body = github.pulled[0].body
     assert "**The spec**" not in body
     assert "**Always review**" in body
+
+
+def test_should_refuse_cf101_naming_the_second_path_when_the_second_added_unit_is_absent(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    second = ".ai-aftifacts/specs/spec-login/SPEC.md"
+    target = _target(
+        tmp_path, github, files=_plan_files(_plan_text("spec-reset", "spec-login"), held=(SPEC,))
+    )
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert second in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_name_both_added_quick_units_when_the_plan_adds_two(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    second = ".ai-aftifacts/specs/spec-login/SPEC.md"
+    target = _target(
+        tmp_path, github, files=_plan_files(_plan_text("spec-reset", "spec-login"), held=(SPEC, second))
+    )
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    assert f"- `{SPEC}`\n- `{second}`" in github.pulled[0].body
 
 
 def test_should_leave_a_project_unit_path_out_of_the_spec_part_when_the_plan_adds_one(tmp_path):

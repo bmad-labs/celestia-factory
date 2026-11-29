@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from celestia.modules.github_writes.models.presenters.pull_request_presenter import PullRequestPresenter
 from celestia.modules.github_writes.models.requests.open_pull_request_request import (
@@ -32,7 +32,8 @@ from celestia.utils.factory_error import FactoryError
 
 PLAN = "plan"
 PROPOSAL = "proposal"
-HEAD = "HEAD"
+# Where the product repo keeps BMAD's spec skill, so the read-back states the fact the head tree holds.
+BMAD_SKILL = ".claude/skills/bmad-spec/SKILL.md"
 
 
 class OpenPrUseCase:
@@ -42,7 +43,8 @@ class OpenPrUseCase:
     the first one opened and GitHub is asked nothing new (AD-16). A Plan PR's body is the read-back FR-5
     asks for: the Agent writes what it understood and the gaps, the runner names the spec each added quick
     unit writes and where `bmad-spec` came from, and the always-review areas come from the config, so the
-    User always sees the list the grade will use. A Plan PR whose unit `path` the PR cannot carry answers
+    User always sees the list the grade will use. A Plan PR is checked against the pushed head, the tree the
+    User approves: a unit `path` the Plan row cannot carry, or the pushed head does not hold, answers
     `CF101` before the lookup, so a retry corrects the plan instead of opening a head that moves (FR-42). A
     Story PR names its Factory Story id first in the title and links the Story's issue, which the board
     cache is the only source of (D6). A Proposal PR is checked before GitHub: its body must carry the parts
@@ -81,10 +83,14 @@ class OpenPrUseCase:
         spec_paths: tuple[str, ...] = ()
         bmad_installed = False
         if request.kind == PLAN:
-            units = self._affected_units(worktree)
-            self._refuse_unwritable_paths(worktree, units)
-            spec_paths = tuple(unit.path for unit in units if unit.flow == QUICK_FLOW)
-            bmad_installed = self._bmad_installed(worktree)
+            # The pushed branch tip is the head GitHub opens the PR at, so it is the tree the User
+            # approves; a local commit the push never carried is not in it.
+            head_ref = f"origin/{request.branch}"
+            units = self._affected_units(worktree, head_ref)
+            head = self._git.ls_tree(worktree, head_ref)
+            self._refuse_unwritable_paths(units, head)
+            spec_paths = tuple(_plan_path(unit.path).as_posix() for unit in units if unit.flow == QUICK_FLOW)
+            bmad_installed = BMAD_SKILL in head
         existing = self._github.find_pr(request.branch)
         if existing is not None:
             return PullRequestPresenter(existing.number, existing.url, base)
@@ -102,39 +108,58 @@ class OpenPrUseCase:
         )
         return PullRequestPresenter(pr.number, pr.url, base)
 
-    def _affected_units(self, worktree: Path) -> list[WorkUnit]:
-        """The units this branch adds or changes, compared with `origin/staging` by `(id, path)`.
+    def _affected_units(self, worktree: Path, head_ref: str) -> list[WorkUnit]:
+        """The units this PR adds or changes, against the plan at the commit `staging` and the head parted.
 
-        Comparison by `(id, path)` keeps a stale `origin/staging` from naming a unit an earlier PR merged.
+        The merge gate reads that same commit (`_merge_base`), so the body names the units it will ask a
+        Decision Record for, and a unit that came in from `staging` is not named again.
         """
-        base = {(unit.id, unit.path) for unit in self._units_at(worktree, REMOTE_STAGING_BRANCH)}
-        return [unit for unit in self._units_at(worktree, HEAD) if (unit.id, unit.path) not in base]
+        base = {(unit.id, unit.path) for unit in self._fork_units(worktree, head_ref)}
+        return [unit for unit in self._head_units(worktree, head_ref) if (unit.id, unit.path) not in base]
 
-    def _units_at(self, worktree: Path, ref: str) -> list[WorkUnit]:
-        """The plan units one commit holds; a commit with no plan file holds none."""
-        return self._plan.entries(self._git.file_at(worktree, ref, PLAN_INDEX) or "")[0]
+    def _head_units(self, worktree: Path, head_ref: str) -> list[WorkUnit]:
+        """The plan units the pushed head holds; `CF101` when that head carries no plan text (FR-42)."""
+        units = self._units_at(worktree, head_ref)
+        if units is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"`{PLAN_INDEX}` is not in `{head_ref}`, so the plan this PR carries cannot be read; "
+                "commit the plan and push the branch before `celestia pr open`",
+            )
+        return units
 
-    def _refuse_unwritable_paths(self, worktree: Path, units: Sequence[WorkUnit]) -> None:
-        """`CF101` naming the path, before the wrong head opens, when the unit names one this PR cannot carry."""
-        head = self._git.ls_tree(worktree, HEAD)
+    def _fork_units(self, worktree: Path, head_ref: str) -> list[WorkUnit]:
+        """The plan units at the commit the branch parted from `staging`; none when they share no history."""
+        fork = self._git.merge_base(worktree, REMOTE_STAGING_BRANCH, head_ref)
+        if fork is None:
+            return []
+        return self._units_at(worktree, fork) or []
+
+    def _units_at(self, worktree: Path, ref: str) -> list[WorkUnit] | None:
+        """The plan units one commit holds; None when that commit holds no plan text."""
+        text = self._git.file_at(worktree, ref, PLAN_INDEX)
+        if text is None or not text.strip():
+            return None
+        return self._plan.entries(text)[0]
+
+    def _refuse_unwritable_paths(self, units: Sequence[WorkUnit], head: Sequence[str]) -> None:
+        """`CF101` naming the path, before the wrong head opens, when the head cannot carry it (FR-42)."""
         for unit in units:
-            if plan_pr_only((unit.path,)) is not None:
+            path = _plan_path(unit.path)
+            if path.is_absolute() or ".." in path.parts or plan_pr_only((path.as_posix(),)) is not None:
                 raise FactoryError(
                     ErrorCode.INPUT_INVALID,
                     f"`{unit.path}` is not a Plan path, and work unit {unit.id} names it; a Plan PR carries "
                     "only `.ai-aftifacts/specs/**`, `epics.md`, the plan index, `sprint-status.yaml` and an "
                     "epic context. Correct the plan and open the PR again",
                 )
-            if unit.path not in head:
+            named = path.as_posix()
+            if named not in head and not any(entry.startswith(f"{named}/") for entry in head):
                 raise FactoryError(
                     ErrorCode.INPUT_INVALID,
-                    f"`{unit.path}` is the path work unit {unit.id} names, and the branch does not hold it; "
-                    "commit that file before `celestia pr open`, or correct the plan",
+                    f"`{named}` is the path work unit {unit.id} names, and the pushed branch holds neither it "
+                    "nor a file under it; commit it before `celestia pr open`, or correct the plan",
                 )
-
-    def _bmad_installed(self, worktree: Path) -> bool:
-        """Whether the product repo holds the `bmad-spec` skill, so the read-back names where it comes from."""
-        return (worktree / ".claude" / "skills" / "bmad-spec" / "SKILL.md").exists()
 
     def _refuse_thin_proposal(self, worktree: Path, base: str, request: OpenPullRequestRequest) -> None:
         """`CF101` before the GitHub call when the body misses a part the User must read (FR-25)."""
@@ -171,3 +196,8 @@ class OpenPrUseCase:
             settings.board_project_number,
             request.story_id,
         )
+
+
+def _plan_path(path: str) -> PurePosixPath:
+    """The unit's `path` with `./` and a trailing `/` gone, so one spelling is checked and shown."""
+    return PurePosixPath(path)

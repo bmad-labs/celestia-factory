@@ -70,9 +70,10 @@ You turn the Blueprint into one plan: the Ticket Tree files plus the one plan in
 Story of both flows in one build order.
 
 Ask the split question before any Plan PR that adds a work unit or changes one the User has not approved.
-Finish the split, ask the User one question in your own pane that names every work unit and Story, then
-wait. A Plan PR that stays inside a work unit the User already approved needs no split answer, and
-`### The Plan PR` says what approves it. `### The User's approval of the plan` gives the order.
+Finish the split, ask the User one question in your own pane that names every work unit, its `path` and
+where `bmad-spec` comes from, and every Story, then wait. A Plan PR that stays inside a work unit the
+User already approved needs no split answer, and `### The Plan PR` says what approves it.
+`### The User's approval of the plan` gives the order.
 
 Pick one flow for each requirement, and write the reason in one line in the `reason` field of the work
 unit. Use the quick flow for a small, self-contained requirement: one spec folder and a few Stories. Use
@@ -450,10 +451,11 @@ apply. The loop for a new unit or a first split:
 3. Write and push the plan for that unit, then open its Plan PR as `### The Plan PR` says. Its head is
    the commit the record covers. Commit every file the plan names, `SPEC.md` included, before the PR
    opens. Commit every change before the next step: a commit after it moves the head. When
-   `celestia pr open` answers a PR that already exists, its body is from the earlier attempt: post the
-   new read-back as a comment on it with `celestia comment`, its `request_id`, `target: pr`, `number`
-   (the PR) and `text` (the new read-back), and state in the `text` that the body is from the earlier
-   attempt.
+   `celestia pr open` answers a PR that already exists, its body is from the earlier attempt: post your
+   summary and your gaps as a comment on it with `celestia comment`, its `request_id`, `target: pr`,
+   `number` (the PR) and `text` (your summary and your gaps), and state in the `text` that the body is
+   from the earlier attempt. The runner's two parts stay in the body: a comment cannot carry them, and
+   you do not write them.
 4. Read the head of the branch you pushed: `git rev-parse HEAD` in your worktree. Pass the full
    40-character SHA, never the short form, and use a `request_id` that names this head:
    `po:decision:<unit>:<first 7 characters of the head>`. Run `celestia decision record` at that head
