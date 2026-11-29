@@ -12,7 +12,7 @@ Updated: 2026-11-29, after Story 8.1 merged into `main`.
 | Stories done | 8.4 (merged `8d73e9f`, UAT PASS `2026-11-11-01`), 8.1 (merged `5084dac`, UAT PASS `2026-11-29-05`) |
 | Stories remaining | 8.2, 8.3, 8.5, 8.6 |
 | Agent config | `.leader.json`, preset `deepseek-balanced`, harness `opencode` |
-| Autonomy | **Granted 2026-11-10** for the whole of Epic 8: commit each verified Story, merge its branch, start the next without asking. A push and a scope change still need the User's word |
+| Autonomy | **Granted 2026-11-10, extended 2026-11-29**: commit each verified Story, merge its branch, start the next without asking, and run to the end of Epic 8 without a per-Story prompt. Budget is not a constraint; the User holds the subscription. A push of the Factory repo and a scope change still need the User's word |
 | Blocking | None. C1, C2 and E3=A approved and applied 2026-11-10; C3 and T1-T3 applied as details |
 | Next Story | 8.2 (the PO asks before the Plan PR). 8.2 and 8.3 share `skills/factory-po/SKILL.md`, so they run serial |
 | Session | The leader session is long; resume from this note rather than the transcript |
