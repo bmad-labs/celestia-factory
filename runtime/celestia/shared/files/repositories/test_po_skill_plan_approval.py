@@ -73,7 +73,7 @@ def test_should_name_the_question_before_the_plan_pr_when_the_po_reads_the_plan_
     # Act
     asked = approval.index("Ask first")
     answered = approval.index("Read the answer against the question")
-    opened = approval.index("open its Plan PR")
+    opened = approval.index("then open its Plan PR as `### The Plan PR` says")
     recorded = approval.index("`celestia decision record`")
     merged = approval.index("`celestia request merge`")
 
@@ -117,7 +117,11 @@ def test_should_send_the_po_back_to_the_question_when_the_head_moved_after_the_r
         "a merge at the old head refuses `CF101`",
         "`CF101` means the SHA you named is not the PR's current head",
         "that SHA and the unit, and say it is the PR's current head",
-        "ask the User again",
+        (
+            "When the PR head moves after the record, a merge at the new head refuses `CF401`, because no "
+            "record covers it, and a merge at the old head refuses `CF101`, because the PR is not there."
+        ),
+        "Never reuse the old record for a new commit.",
         "Record the answer again at",
         "Write no second record at a head one already covers",
     ]
@@ -141,7 +145,11 @@ def test_should_open_one_plan_pr_per_work_unit_when_the_answer_agrees_to_one_uni
         "One work unit, one Plan PR, one record",
         "a unit is not planned until the answer names it",
         "each unit's PR is opened and merged on its own",
-        "plan the unit the User agreed to, open its Plan PR, then restate the question for the rest",
+        (
+            "run steps 3 to 6 for the unit the User agreed to — open its Plan PR, record the answer at "
+            "its head, then ask the Delivery Manager to merge — and only then restate the question for "
+            "the rest"
+        ),
     ]
 
     # Act
@@ -178,7 +186,7 @@ def test_should_reask_the_unit_question_after_the_boot_reads_when_no_record_name
     boot = _prose("## Boot")
     expected = [
         "`celestia records tail --record decisions --n 20`",
-        "look for one `decision.recorded` that names that work unit, at any head",
+        "look for one `decision.recorded` that names that work unit and that question, at any head",
         "write the question in your pane again",
         "do the split work the answer needs only after the User answers",
     ]
@@ -194,13 +202,16 @@ def test_should_reask_the_unit_question_after_the_boot_reads_when_no_record_name
     assert before_the_split is True
 
 
-def test_should_write_the_question_in_a_checkpoint_note_when_the_po_waits():
+def test_should_write_the_question_in_a_story_note_when_the_po_waits():
     # Arrange
     approval = _prose(APPROVAL)
     expected = [
-        "`celestia handover write --scope checkpoint`",
-        "its `text` naming the work unit and the question",
-        "Before you wait",
+        "`celestia handover write` with a `--request-id` for the note",
+        "`--scope story`, `--work-unit` and `--story-id` (the unit and its first Story)",
+        "a `text` that names the work unit and the question",
+        "Never use `checkpoint` here",
+        "that is the note the runner compacts on",
+        "Write it before you wait",
     ]
 
     # Act
