@@ -154,22 +154,25 @@ class OpenPrUseCase:
                     "epic context. Correct the plan and open the PR again",
                 )
             named = path.as_posix()
-            # A file path must be in the tree; a folder path must hold the `SPEC.md` the read-back names,
-            # so a folder that carries only its `stories.yaml` is refused rather than approved.
-            spec = f"{named}/SPEC.md"
-            if named in head or spec in head:
-                continue
-            if path.suffix:
+            if unit.flow == QUICK_FLOW:
+                # The read-back promises this file, so the pushed head must hold it: the path itself when
+                # it names a `SPEC.md`, else the `SPEC.md` inside the folder it names.
+                wanted = named if named.endswith("SPEC.md") else f"{named}/SPEC.md"
+                if wanted in head:
+                    continue
                 raise FactoryError(
                     ErrorCode.INPUT_INVALID,
-                    f"`{named}` is the path work unit {unit.id} names, and the pushed branch does not hold "
-                    "it; commit it and push the branch before `celestia pr open`, or correct the plan",
+                    f"`{wanted}` is the spec work unit {unit.id} names, and the pushed branch does not hold "
+                    "it; commit that file and push the branch before `celestia pr open`, or correct the "
+                    "plan",
                 )
+            if named in head or any(entry.startswith(f"{named}/") for entry in head):
+                continue
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                f"`{named}` is the folder work unit {unit.id} names, and the pushed branch holds no "
-                f"`{spec}`; commit that file and push the branch before `celestia pr open`, or correct the "
-                "plan",
+                f"`{named}` is the path work unit {unit.id} names, and the pushed branch does not hold it "
+                "or a file under it; commit it and push the branch before `celestia pr open`, or correct "
+                "the plan",
             )
 
     def _refuse_thin_proposal(self, worktree: Path, base: str, request: OpenPullRequestRequest) -> None:

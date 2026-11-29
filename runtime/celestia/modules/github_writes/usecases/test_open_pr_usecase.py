@@ -315,7 +315,7 @@ def test_should_refuse_cf101_naming_the_path_when_the_branch_does_not_hold_the_a
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert SPEC in raised.value.message
-    assert "commit it" in raised.value.message
+    assert "commit that file" in raised.value.message
     assert (github.lookups, github.pulled) == ([], [])
 
 
@@ -444,8 +444,62 @@ def test_should_refuse_cf101_naming_the_spec_to_commit_when_the_folder_path_is_a
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
-    assert f"`{folder}` is the folder" in raised.value.message
-    assert f"`{folder}/SPEC.md`; commit that file" in raised.value.message
+    assert f"`{folder}/SPEC.md` is the spec work unit spec-reset names" in raised.value.message
+    assert "commit that file" in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_refuse_cf101_naming_the_spec_when_a_quick_unit_names_another_file(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    stories = ".ai-aftifacts/specs/spec-reset/stories.yaml"
+    target = _target(
+        tmp_path, github, files=_plan_files(_plan_text("spec-reset", path=stories), held=(stories,))
+    )
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert f"`{stories}/SPEC.md`" in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_name_the_spec_file_when_the_unit_path_is_a_dotted_folder(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    folder = ".ai-aftifacts/specs/spec-v1.2"
+    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset", path=folder)))
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert f"`{folder}/SPEC.md`" in raised.value.message
+    assert "commit that file" in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_refuse_cf101_naming_the_epics_path_when_a_project_unit_path_is_absent(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    path = ".ai-aftifacts/planning-artifacts/epics.md"
+    target = _target(tmp_path, github, files=_plan_files(_plan_text("epic-1", flow="project", path=path)))
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert path in raised.value.message
     assert (github.lookups, github.pulled) == ([], [])
 
 
