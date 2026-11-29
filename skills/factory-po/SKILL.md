@@ -17,7 +17,9 @@ reply to a runner doorbell.
 Do these steps in this order when the session starts or resumes:
 
 1. Read your Handover Note first, before anything else: run `celestia records tail --record handover --n 1`
-   and read the whole note. It is the state your last session left for this one.
+   and read the whole note. It is the state your last session left for this one. When the note records a
+   split question, run `celestia records tail --record decision --n 5`: if no record covers that unit at
+   the head the note names, ask the question again in your pane and stop before any other step.
 2. Read your Agent Memory: run `celestia memory list` and read the notes it returns.
 3. Read the User Priorities: the file at `user_priorities_path` in `.factory-runtime/config/factory.toml`.
 4. Read the terms of the Blueprint: its Glossary under `.ai-aftifacts/planning-artifacts/prds/`, and the
@@ -407,26 +409,38 @@ you: you draft them in a Blueprint Change PR, and you cannot read them back.
 
 ### The User's approval of the plan
 
-The plan merges only after the User answered your question, except a change inside a work unit the User
+The plan merges only after the User agreed to your question, except a change inside a work unit the User
 already approved: that one merges after the Review Lead's `approve` verdict, and this section does not
 apply. The loop for a new unit or a first split:
 
 1. Ask first. Finish the split, then write one question in your own pane that names every work unit and
    Story you will write, and stop. Open no Plan PR, send the Delivery Manager nothing and record nothing
-   until the User answers in plain words. Repeat the question in your Handover Note, because a restart
-   ends the session that holds the pane.
-2. When the answer comes, write and push the plan, then open the Plan PR as `### The Plan PR` says. Its
-   head is the commit the record covers. Commit every change before the next step: a commit after it
-   moves the head.
-3. Read the head of the branch you pushed: `git rev-parse HEAD` in your worktree, and use all 40
-   characters. Run `celestia decision record` at that head with `subject: split` for the first split or
-   `new-epic` for a new unit, the question you asked, the User's words exactly, `where` (your session id
-   and the turn when the words came in your pane, or the GitHub link), `pr` (the Plan PR), `sha` (its
-   head commit AS SHOWN ON THE PR) and `work_unit`. The copy lands on the PR for the User to correct.
-   One record, at that head.
-4. Tell the Delivery Manager the PR, that SHA and the unit, and say it is the PR's current head. It runs
+   until the User answers in plain words. One question at a time: while one waits, a second split's
+   question waits too. Repeat the question in your Handover Note, because a restart ends the session that
+   holds the pane.
+2. Read the answer against the question, unit by unit. An answer that refuses, drops or changes a unit is
+   not an approval of that unit. Plan only the units the User agreed to; restate the rest in your pane
+   and wait again.
+3. Write and push the plan for those units, then open the Plan PR as `### The Plan PR` says. Its head is
+   the commit the record covers. Commit every change before the next step: a commit after it moves the
+   head. When `celestia pr open` answers a PR that already exists, its body is from the earlier attempt:
+   post the new read-back as a comment on that PR with `celestia comment`, and state in the comment that
+   the body is from the earlier attempt.
+4. Read the head of the branch you pushed: `git rev-parse HEAD` in your worktree. Pass the full
+   40-character SHA, never the short form, and use a `request_id` that names this head:
+   `po:decision:<unit>:<first 7 characters of the head>`. Run `celestia decision record` at that head
+   with `subject: split` for the first split or `new-epic` for a new unit, the question you asked, the
+   User's words exactly, `where` (your session id and the turn when the words came in your pane, or the
+   GitHub link), `pr` (the Plan PR), `sha` (that 40-character head) and `work_unit`. The copy lands on
+   the PR for the User to correct. One record, at that head, with one `request_id`: a new head takes a
+   new one.
+5. When `celestia decision record` refuses, read the answer first. `CF101` means a field is missing or
+   malformed, and a short `sha` is the usual cause: fix it, read the head again, and call again with the
+   same `request_id`. `CF104` means that `request_id` was used with other input: call again with a new
+   one, and ask the User again when the answer no longer covers the plan.
+6. Tell the Delivery Manager the PR, that SHA and the unit, and say it is the PR's current head. It runs
    `celestia request merge` at that head.
-5. A refusal comes back as `request.refused`. `CF101` means the SHA you named is not the PR's current
+7. A refusal comes back as `request.refused`. `CF101` means the SHA you named is not the PR's current
    head, so a commit moved it: read the head again and send that one. `CF401` means the PR is at the head
    you named and no record covers that PR, head and unit, or the PR does not stay inside an approved
    unit; the message names the reason. Record the answer again at that head, or open a new Plan PR for
