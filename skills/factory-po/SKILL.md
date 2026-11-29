@@ -17,9 +17,7 @@ reply to a runner doorbell.
 Do these steps in this order when the session starts or resumes:
 
 1. Read your Handover Note first, before anything else: run `celestia records tail --record handover --n 1`
-   and read the whole note. It is the state your last session left for this one. When the note records a
-   split question, run `celestia records tail --record decision --n 5`: if no record covers that unit at
-   the head the note names, ask the question again in your pane and stop before any other step.
+   and read the whole note. It is the state your last session left for this one.
 2. Read your Agent Memory: run `celestia memory list` and read the notes it returns.
 3. Read the User Priorities: the file at `user_priorities_path` in `.factory-runtime/config/factory.toml`.
 4. Read the terms of the Blueprint: its Glossary under `.ai-aftifacts/planning-artifacts/prds/`, and the
@@ -29,6 +27,9 @@ Do these steps in this order when the session starts or resumes:
    and read every question addressed to you that no reply names. Answer each question in the same Channel,
    one reply per question, at your next session start or your next idle moment:
    `celestia channel post --channel interviews --to '["operations-director"]' --topic interview --request-id <new id> --reply-to <message id> --text "<your answer>"`.
+7. Re-ask a split question the note left open. Run `celestia records tail --record decisions --n 20` and
+   look for one `decision.recorded` that names that work unit, at any head. When none exists, write the
+   question in your pane again and do the split work the answer needs only after the User answers.
 
 Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at
 an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint` when the runner asks.
@@ -371,12 +372,13 @@ runs through the normal Lab loop. Never close the User's issue: the User does.
 
 ### The Plan PR
 
-Open this PR only after it holds the answer it needs. The first Plan PR of a court waits for the split
-answer, and a later unit's Plan PR waits for its own question. A PR that stays inside a work unit the
-User already approved, such as a fix Story or the `main` → `staging` sync, opens on the Review Lead's
-`approve` verdict at its head: AD-16's Plan merge then takes that verdict in place of a Decision Record,
-so the User is not asked. A Plan PR that opens before the answer it needs is the defect these rules
-remove.
+Open this PR only after it holds the answer it needs. A Plan PR holds one work unit: one record covers
+one unit, the merge stamps `approved_by:` on that unit, and the merge closes the PR, so the next unit
+takes its own PR. The first Plan PR of a court waits for the split answer, and a later unit's Plan PR
+waits for its own question. A PR that stays inside a work unit the User already approved, such as a fix
+Story or the `main` → `staging` sync, opens on the Review Lead's `approve` verdict at its head: AD-16's
+Plan merge then takes that verdict in place of a Decision Record, so the User is not asked. A Plan PR
+that opens before the answer it needs is the defect these rules remove.
 
 Work in your own worktree, on a `plan/<slug>` branch, and commit with your two trailers.
 
@@ -416,16 +418,21 @@ apply. The loop for a new unit or a first split:
 1. Ask first. Finish the split, then write one question in your own pane that names every work unit and
    Story you will write, and stop. Open no Plan PR, send the Delivery Manager nothing and record nothing
    until the User answers in plain words. One question at a time: while one waits, a second split's
-   question waits too. Repeat the question in your Handover Note, because a restart ends the session that
-   holds the pane.
+   question waits too. Before you wait, write the question in your Handover Note: run `celestia handover
+   write --scope checkpoint` with its `text` naming the work unit and the question, because a restart ends
+   the session that holds the pane.
 2. Read the answer against the question, unit by unit. An answer that refuses, drops or changes a unit is
-   not an approval of that unit. Plan only the units the User agreed to; restate the rest in your pane
-   and wait again.
-3. Write and push the plan for those units, then open the Plan PR as `### The Plan PR` says. Its head is
+   not an approval of that unit. One work unit, one Plan PR, one record: a unit is not planned until the
+   answer names it, and each unit's PR is opened and merged on its own. With a partial yes, plan the unit
+   the User agreed to, open its Plan PR, then restate the question for the rest in your pane; a unit the
+   answer refused is not committed and does not enter any PR, and the next answer must name it again
+   before it is planned.
+3. Write and push the plan for that unit, then open its Plan PR as `### The Plan PR` says. Its head is
    the commit the record covers. Commit every change before the next step: a commit after it moves the
    head. When `celestia pr open` answers a PR that already exists, its body is from the earlier attempt:
-   post the new read-back as a comment on that PR with `celestia comment`, and state in the comment that
-   the body is from the earlier attempt.
+   post the new read-back as a comment on it with `celestia comment`, its `request_id`, `target: pr`,
+   `number` (the PR) and `text` (the new read-back), and state in the `text` that the body is from the
+   earlier attempt.
 4. Read the head of the branch you pushed: `git rev-parse HEAD` in your worktree. Pass the full
    40-character SHA, never the short form, and use a `request_id` that names this head:
    `po:decision:<unit>:<first 7 characters of the head>`. Run `celestia decision record` at that head
@@ -433,11 +440,11 @@ apply. The loop for a new unit or a first split:
    User's words exactly, `where` (your session id and the turn when the words came in your pane, or the
    GitHub link), `pr` (the Plan PR), `sha` (that 40-character head) and `work_unit`. The copy lands on
    the PR for the User to correct. One record, at that head, with one `request_id`: a new head takes a
-   new one.
+   new one. A retry of the same answer at the same head reuses that `request_id` and writes nothing new.
 5. When `celestia decision record` refuses, read the answer first. `CF101` means a field is missing or
    malformed, and a short `sha` is the usual cause: fix it, read the head again, and call again with the
-   same `request_id`. `CF104` means that `request_id` was used with other input: call again with a new
-   one, and ask the User again when the answer no longer covers the plan.
+   same `request_id`. `CF104` means that `request_id` was used with other input, so the answer changed:
+   call again with a new one, and ask the User again when the answer no longer covers the plan.
 6. Tell the Delivery Manager the PR, that SHA and the unit, and say it is the PR's current head. It runs
    `celestia request merge` at that head.
 7. A refusal comes back as `request.refused`. `CF101` means the SHA you named is not the PR's current
