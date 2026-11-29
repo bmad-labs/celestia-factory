@@ -76,13 +76,17 @@ def test_should_send_the_po_back_to_the_question_when_a_plan_merge_names_a_moved
     # Arrange
     plan = _prose(section(SECTION, DM_SKILL))
     expected = [
-        "the PR head moved after the User answered",
-        "asks the User again",
-        "`CF402`: `staging` moved past the branch point",
+        "Read the PR's current head with `gh pr view <n> --json headRefOid`",
+        "the PR's current head `sha`",
+        "`CF101`: the `sha` you sent is not the PR's current head, because a commit moved it.",
+        "`CF401`: the PR is at the head you named and no record covers that `pr`, `sha` and `work_unit`",
+        "`CF402`: `staging` moved past the branch point. The PO rebases and asks again at the new head.",
     ]
 
     # Act
     missing = [phrase for phrase in expected if phrase not in plan]
+    blames_cf402 = "or the head moved" in plan
 
     # Assert
     assert missing == []
+    assert blames_cf402 is False

@@ -69,7 +69,7 @@ PR="$(python3 -c 'import json,sys; print(next(p["number"] for p in json.load(ope
   "$RUN_DIR/evidence/tc-8202-prs.json")"
 export PR
 
-zsh -lic "gh pr view $PR --json number,headRefOid,baseRefName,url" \
+zsh -lic "gh pr view $PR --json number,headRefOid,baseRefName,url,state" \
   > "$RUN_DIR/evidence/tc-8202-pr.json"
 zsh -lic "gh pr view $PR --json comments" > "$RUN_DIR/evidence/tc-8202-copy.json"
 

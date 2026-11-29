@@ -4,6 +4,10 @@ Proves Story 8.2 acceptance criterion 4 (`epics.md:2084-2085`, FR-40) on a real 
 moves past the recorded commit, a merge asked at the new head answers `CF401`, the PR stays open, and the one
 `split` record still covers only the old head. The answer must come again at the new head.
 
+The case asks at the **new** head, the head the record does not cover, so it takes `CF401`'s path. A merge
+asked at the recorded SHA instead answers `CF101`, because the PR is not there; the skills map both codes,
+and this case does not drive the `CF101` one.
+
 **Status**: NOT RUN — runnable on the VM after TC-8.2-02, in the same court
 
 **Host / environment**: the court TC-8.2-02 left running: one `split` record at the PR head, the Plan PR open
