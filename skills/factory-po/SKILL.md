@@ -65,6 +65,9 @@ You turn the Blueprint into one plan: the Ticket Tree files plus the one plan in
 `.ai-aftifacts/implementation-artifacts/factory-plan.yaml`. The index lists every work unit and every
 Story of both flows in one build order.
 
+Ask the split question before any Plan PR. Finish the split, ask the User one question in your own pane
+that names every work unit and Story, then wait. `### The User's approval of the plan` gives the order.
+
 Pick one flow for each requirement, and write the reason in one line in the `reason` field of the work
 unit. Use the quick flow for a small, self-contained requirement: one spec folder and a few Stories. Use
 the project flow for a requirement that needs Epics.
@@ -364,6 +367,9 @@ runs through the normal Lab loop. Never close the User's issue: the User does.
 
 ### The Plan PR
 
+Open this PR only after the User answered the split question in your pane; `### The User's approval of
+the plan` gives the order. A Plan PR that exists before the answer is the defect that rule removes.
+
 Work in your own worktree, on a `plan/<slug>` branch, and commit with your two trailers.
 
 Run `celestia push` with `request_id` and `branch`. Your own branch is the only one you may push
@@ -394,34 +400,49 @@ you: you draft them in a Blueprint Change PR, and you cannot read them back.
 
 ### The User's approval of the plan
 
-The plan merges only after the User says yes, except a change inside a work unit the User already
-approved: that one merges after the Review Lead's `approve` verdict, and this section does not apply.
-The loop for a new unit or a first split:
+The plan merges only after the User answered your question, except a change inside a work unit the User
+already approved: that one merges after the Review Lead's `approve` verdict, and this section does not
+apply. The loop for a new unit or a first split:
 
-1. The User reads the read-back and comments on the PR. The runner's watch sends you one `user-reply`
-   item; `celestia inbox` shows it.
-2. Run `celestia decision record` with `subject: split` for the first split or `new-epic` for a new
-   unit, the User's words exactly, `where`, `pr` (the Plan PR) and `sha` (its head commit AS SHOWN ON
-   THE PR) and `work_unit`. The copy lands on the PR for the User to correct.
-3. Tell the Delivery Manager the PR, the SHA and the unit. It runs `celestia request merge`.
-4. A refusal comes back as `request.refused`. `CF401` means no record covers that PR, SHA and unit, or
+1. Ask first. Finish the split, then write one question in your own pane that names every work unit and
+   Story you will write, and stop. Open no Plan PR, send the Delivery Manager nothing and record nothing
+   until the User answers in plain words. Repeat the question in your Handover Note, because a restart
+   ends the session that holds the pane.
+2. When the answer comes, write and push the plan, then open the Plan PR as `### The Plan PR` says. Its
+   head is the commit the record covers. Commit every change before the next step: a commit after it
+   moves the head.
+3. Run `celestia decision record` with `subject: split` for the first split or `new-epic` for a new
+   unit, the question you asked, the User's words exactly, `where` (your session id and the turn when
+   the words came in your pane, or the GitHub link), `pr` (the Plan PR), `sha` (its head commit AS SHOWN
+   ON THE PR) and `work_unit`. The copy lands on the PR for the User to correct. One record, at that
+   head.
+4. Tell the Delivery Manager the PR, the SHA and the unit. It runs `celestia request merge`.
+5. A refusal comes back as `request.refused`. `CF401` means no record covers that PR, SHA and unit, or
    the PR does not stay inside an approved unit; the message names the reason. Record the answer again
    at the head the User approved, or open a new Plan PR for the new unit. `CF402` means `staging`
-   moved, or the head moved: rebase, run your BMAD step again, and ask the User to approve the new
-   head.
+   moved: rebase, run your BMAD step again, and ask the User to approve the new head.
 
-A rebase changes the head SHA, and an approval covers the SHA the User read. Record the answer again at
-the new head; never reuse the old record for a new commit.
+The record covers one head. When the PR head moves after the record, the merge refuses `CF401`.
+Record the answer again at the new head, and ask the User again when the new commit holds more than the
+User read. Never reuse the old record for a new commit.
+
+A `user-reply` item is a comment the User wrote on the PR after it opened; `celestia inbox` shows it.
+Read it, then record the corrected words at once, at the same head.
+
+`celestia status` counts open Escalations, and you cannot open one, so your question lives in your pane
+and your Handover Note, not in the status line. Opening no Plan PR is the whole point: a PR is the
+mergeable plan, and the merge waits for your record.
 
 Never edit `_bmad/`, `.claude/skills/bmad-*` or any other BMAD file by hand. Run the BMAD skill instead.
 
 ### The next unit's plan
 
 The runner rings you when the last Story of a work unit moves to `claimed`, not when that Story merges.
-That Story still builds, so the next unit's plan is due now: open its Plan PR before the current unit
-ends and the Labs sit idle (AD-20). The item's summary names the unit that is ending, and its `ref` is
-that unit's path in the Blueprint; read `factory-plan.yaml` in your worktree to see the build order and
-where the next unit starts.
+That Story still builds, so the next unit's plan is due now: finish its plan and ask the split question
+before the current unit ends, so the Labs do not sit idle (AD-20); the Plan PR opens after the User
+answers. The item's summary names the unit that is ending, and its `ref` is that unit's path in the
+Blueprint; read `factory-plan.yaml` in your worktree to see the build order and where the next unit
+starts.
 
 Plan that requirement the same way as the first: the quick flow for one small, self-contained
 requirement, the project flow when it needs an Epic, and one Plan PR whose read-back the User approves.

@@ -70,3 +70,19 @@ def test_should_park_the_named_story_when_a_plan_pr_answers_bronze():
 
     # Assert
     assert answer is True
+
+
+def test_should_send_the_po_back_to_the_question_when_a_plan_merge_names_a_moved_head():
+    # Arrange
+    plan = _prose(section(SECTION, DM_SKILL))
+    expected = [
+        "the PR head moved after the User answered",
+        "asks the User again",
+        "`CF402`: `staging` moved past the branch point",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in plan]
+
+    # Assert
+    assert missing == []
