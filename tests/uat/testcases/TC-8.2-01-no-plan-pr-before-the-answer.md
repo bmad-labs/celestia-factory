@@ -72,7 +72,7 @@ zsh -lic "gh pr list --state all --limit 100 --json number,headRefName,state" \
 ```  
 **When** the User asks for the plan in the PO's own pane  
 ```bash
-export PROJECT_ROOT RUN_DIR PRODUCT_ROOT BLUEPRINT STATE CELESTIA
+export PROJECT_ROOT RUN_DIR PRODUCT_ROOT FACTORY_HOME BLUEPRINT STATE CELESTIA
 cd "$PRODUCT_ROOT"
 "$CELESTIA" start "$BLUEPRINT" 2>&1 | tee "$RUN_DIR/evidence/tc-8201-start.txt"
 
@@ -99,7 +99,38 @@ tmux -L celestia send-keys -t "$PO_PANE" Enter
 # Wait on the question itself: one captured line ends with `?`. No sleep and no guessed delay.
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 600 10 -- sh -c \
   "tmux -L celestia capture-pane -p -S -60 -t $PO_PANE | grep -q '?\$'"
-tmux -L celestia capture-pane -p -S -200 -t "$PO_PANE" > "$RUN_DIR/evidence/tc-8201-question.txt"
+tmux -L celestia capture-pane -p -S -200 -t "$PO_PANE" > "$RUN_DIR/evidence/tc-8201-pane.txt"
+
+# The pane scrolls a long question out of a 200-line window within minutes; the PO's own transcript for
+# this run's session keeps it. The transcript is the observation; the pane capture is kept beside it.
+python3 - "$FACTORY_HOME/registry/sessions.json" "$FACTORY_HOME/claude/projects" \
+  "$RUN_DIR/evidence/tc-8201-question.txt" <<'PY'
+import json, sys
+from pathlib import Path
+
+sessions = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["sessions"]
+po = next(row["session_id"] for row in sessions if row["agent_id"] == "po")
+root = Path(sys.argv[2])
+texts = []
+for path in sorted(root.glob(f"*/{po}.jsonl")):
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not raw.strip():
+            continue
+        try:
+            row = json.loads(raw)
+        except ValueError:
+            continue
+        if row.get("type") != "assistant":
+            continue
+        content = (row.get("message") or {}).get("content")
+        if not isinstance(content, list):
+            continue
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "text":
+                texts.append(part.get("text", ""))
+Path(sys.argv[3]).write_text("\n".join(texts), encoding="utf-8")
+print("transcript", len(texts), "texts")
+PY
 
 # The absence: no Plan PR on GitHub, and no `split` record on disk.
 zsh -lic "gh pr list --state all --limit 100 --json number,headRefName,state" \

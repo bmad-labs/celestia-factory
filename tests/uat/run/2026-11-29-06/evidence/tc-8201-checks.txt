@@ -1,0 +1,5 @@
+question False
+no-plan-pr True
+no-record True
+names-unit-and-story False
+checks-ok False

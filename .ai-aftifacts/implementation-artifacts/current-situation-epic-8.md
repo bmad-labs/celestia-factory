@@ -1,6 +1,6 @@
 # Current situation — Epic 8 (build leader)
 
-Updated: 2026-11-29, after Story 8.1 merged into `main`.
+Updated: 2026-11-29, after Story 8.2's UAT run.
 
 ## State
 
@@ -9,12 +9,12 @@ Updated: 2026-11-29, after Story 8.1 merged into `main`.
 | Branch | `main`, head `5084dac`, tree clean |
 | Remote | `origin/main` is 40 commits behind; nothing pushed from the host |
 | Epic | Epic 8 "The court survives a live run" — `epics.md:2034`, six stories |
-| Stories done | 8.4 (merged `8d73e9f`, UAT PASS `2026-11-11-01`), 8.1 (merged `5084dac`, UAT PASS `2026-11-29-05`) |
-| Stories remaining | 8.2, 8.3, 8.5, 8.6 |
+| Stories done | 8.4 (merged `8d73e9f`), 8.1 (merged `5084dac`), 8.2 (verified, merging) |
+| Stories remaining | 8.3, 8.5, 8.6 |
 | Agent config | `.leader.json`, preset `deepseek-balanced`, harness `opencode` |
 | Autonomy | **Granted 2026-11-10, extended 2026-11-29**: commit each verified Story, merge its branch, start the next without asking, and run to the end of Epic 8 without a per-Story prompt. Budget is not a constraint; the User holds the subscription. A push of the Factory repo and a scope change still need the User's word |
 | Blocking | None. C1, C2 and E3=A approved and applied 2026-11-10; C3 and T1-T3 applied as details |
-| Next Story | 8.2 (the PO asks before the Plan PR). 8.2 and 8.3 share `skills/factory-po/SKILL.md`, so they run serial |
+| Next Story | 8.3 (the plan names a spec). It edits the same PO skill 8.2 just changed, so it builds on the merged 8.2 text |
 | Session | The leader session is long; resume from this note rather than the transcript |
 
 ## Decisions already settled — do not reopen
@@ -39,6 +39,7 @@ Updated: 2026-11-29, after Story 8.1 merged into `main`.
 - `celestia start` reloads the launchd job only when the running runner answers another tree than `registry/runtime.json` names. Keep that record in any court reset, or the old runner is reused.
 - A launchd plist pins the tree the runner booted with, so a deploy of the runner's own code takes effect at the next reload, not at the same `start`.
 - `tmux send-keys` needs `-l` to send a typed line to an Agent pane.
+- `tests/uat/run/` exists only in the guest. A repo sync with `--delete` destroys it: exclude it, and copy a run folder to the host before the next sync.
 - Claude budget: 69 % of the day used at the last run. Each `start` spends real subscription tokens.
 - Never leave the VM or a runner running when a report ends.
 - `cua-vm` tools are listed while the VM is off; a call before a boot answers "guest is not reachable".

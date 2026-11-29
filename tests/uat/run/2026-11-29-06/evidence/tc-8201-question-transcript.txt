@@ -1,0 +1,19 @@
+Source: the PO's own Claude transcript, session b0f1bd65-e6b2-4665-a54c-69f0f7be2f9b, turn 1 (asked 2026-11-29 06:30 local).
+Why it is here: the case's pane capture tc-8201-question.txt was taken at 06:39, after the TUI had scrolled the
+question out of the buffer, so tc-8201-checks.txt read no question. This copy is the same text the record holds.
+
+Linklet is 7 small requirements over one SQLite file, so I planned it as one quick-flow work unit, spec-linklet, with 9 Stories in this build order: 1 linklet.setup-stack (point the app start command and the quality checks at the Python stack), 2 linklet.setup-readme, 3 linklet.setup-gitignore, 4 linklet.setup-pr-template, 5 linklet.1 app skeleton + pytest + GET /health, 6 linklet.2 Store in SQLite + unique slugs, 7 linklet.3 POST /links + 400 for a bad URL, 8 linklet.4 GET /{slug} redirect (302/404), 9 linklet.5 GET /links newest first. Do you approve it?
+
+Table, as the pane showed it:
+| # | Story | Kind |
+| 1 | linklet.setup-stack | setup |
+| 2 | linklet.setup-readme | setup |
+| 3 | linklet.setup-gitignore | setup |
+| 4 | linklet.setup-pr-template | setup |
+| 5 | linklet.1 | feature |
+| 6 | linklet.2 | feature |
+| 7 | linklet.3 | feature |
+| 8 | linklet.4 | feature |
+| 9 | linklet.5 | feature |
+
+Closing line, as the pane showed it: Reply in your own words: yes, no, or what to change, for example dropping Story 1.
