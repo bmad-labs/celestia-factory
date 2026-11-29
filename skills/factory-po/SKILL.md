@@ -82,9 +82,12 @@ the project flow for a requirement that needs Epics.
 
 Write the folder `.ai-aftifacts/specs/spec-<slug>/`, with the `bmad-spec` layout: `SPEC.md`,
 `.memlog.md`, `stories.yaml`, and one story spec per Story under `stories/`. The `<slug>` is lowercase
-letters, digits and dashes. Run the `bmad-spec` skill to write `SPEC.md` and `.memlog.md`. Never
-hand-edit `SPEC.md`: the skill derives it from `.memlog.md`. `bmad-spec` writes no `stories.yaml`
-without a conversation, so write that file and the story specs yourself.
+letters, digits and dashes. Run the `bmad-spec` skill to write `SPEC.md` and `.memlog.md` when the
+product repo holds it at `.claude/skills/bmad-spec/`. When it does not, BMAD is not installed in that
+repo: write `SPEC.md` and `.memlog.md` yourself in the `bmad-spec` layout, and say so in the plan.
+Never hand-edit a `SPEC.md` the skill wrote: it derives it from `.memlog.md`. `bmad-spec` writes no
+`stories.yaml` without a conversation, so write that file and the story specs yourself. Commit
+`SPEC.md` before the Plan PR opens, so the head the User approves already holds it.
 
 `stories.yaml` is one top-level list, top to bottom in run order:
 
@@ -394,8 +397,15 @@ it; a PR inside an approved unit has no record and reports its Story. Write the 
 - `summary`: what you understood, in plain words. One short paragraph.
 - `body`: the gaps you found, as one list. Add the detail the User needs below the list.
 
-The runner adds the third part: the always-review areas from `factory.toml` (`always_review`), or the
-note that none are named and the User can add some. Do not write that list yourself.
+The runner adds two parts. The spec part names the `path` of every work unit this PR adds, and where
+`bmad-spec` comes from: `.claude/skills/bmad-spec/` in the product repo, or, when BMAD is not
+installed there, that you wrote `SPEC.md` in its layout yourself. The always-review part carries the
+always-review areas from `factory.toml` (`always_review`), or the note that none are named and the User
+can add some. Do not write either part yourself.
+
+The branch must already hold every file the plan names, `SPEC.md` included: commit them before you run
+`celestia pr open`. A Plan PR that names a file it does not carry moves the head with a spec-only
+commit after the answer, which is the defect FR-42 removes.
 
 A Plan PR carries Ticket Tree files only. These are the paths you may write:
 
@@ -410,21 +420,27 @@ The runner checks every path of the PR before it merges one. A change outside th
 still refuses a Protected path outside your Role's row with `CF202`. Holdout files are write-only for
 you: you draft them in a Blueprint Change PR, and you cannot read them back.
 
+`celestia pr open` checks the `path` a Plan PR names before it opens the PR: a path outside this list,
+or one the branch does not hold, is refused `CF101` and the message names the `path`. Correct the plan
+and open the PR again; do not ask the User again for a path the plan got wrong.
+
 ### The User's approval of the plan
 
 The plan merges only after the User agreed to your question, except a change inside a work unit the User
 already approved: that one merges after the Review Lead's `approve` verdict, and this section does not
 apply. The loop for a new unit or a first split:
 
-1. Ask first. Finish the split, then write one question in your own pane that names every work unit and
-   Story you will write, and stop. Open no Plan PR, send the Delivery Manager nothing and record nothing
-   until the User answers in plain words. One question at a time: while one waits, a second split's
-   question waits too. Before you wait, write the question in your Handover Note: run `celestia handover
-   write` with a `--request-id` for the note, `--scope story`, `--work-unit` and `--story-id` (the unit
-   and its first Story), and a `text` that names the work unit and the question. Never use `checkpoint`
-   here: that is the note the runner compacts on, so a question-only checkpoint throws your own state
-   away. Write it before you wait, because a restart ends the session that holds the pane.
-2. Read the answer against the question, unit by unit. An answer that refuses, drops or changes a unit is
+1. Ask first. Finish the split, then write one question in your own pane that names every work unit,
+   its `path` and where `bmad-spec` comes from, and every Story you will write, and stop. Open no Plan
+   PR, send the Delivery Manager nothing and record nothing until the User answers in plain words. One
+   question at a time: while one waits, a second split's question waits too. Before you wait, write the
+   question in your Handover Note: run `celestia handover write` with a `--request-id` for the note,
+   `--scope story`, `--work-unit` and `--story-id` (the unit and its first Story), and a `text` that
+   names the work unit and the question. Never use `checkpoint` here: that is the note the runner
+   compacts on, so a question-only checkpoint throws your own state away. Write it before you wait,
+   because a restart ends the session that holds the pane.
+2. Read the answer against the question, unit by unit, so every work unit and Story the question named
+   is checked. An answer that refuses, drops or changes a unit is
    not an approval of that unit. One work unit, one Plan PR, one record: a unit is not planned until the
    answer names it, and each unit's PR is opened and merged on its own. With a partial yes, run steps 3
    to 6 for the unit the User agreed to — open its Plan PR, record the answer at its head, then ask the
@@ -432,11 +448,12 @@ apply. The loop for a new unit or a first split:
    answer refused is not committed and does not enter any PR, and the next answer must name it again
    before it is planned.
 3. Write and push the plan for that unit, then open its Plan PR as `### The Plan PR` says. Its head is
-   the commit the record covers. Commit every change before the next step: a commit after it moves the
-   head. When `celestia pr open` answers a PR that already exists, its body is from the earlier attempt:
-   post the new read-back as a comment on it with `celestia comment`, its `request_id`, `target: pr`,
-   `number` (the PR) and `text` (the new read-back), and state in the `text` that the body is from the
-   earlier attempt.
+   the commit the record covers. Commit every file the plan names, `SPEC.md` included, before the PR
+   opens. Commit every change before the next step: a commit after it moves the head. When
+   `celestia pr open` answers a PR that already exists, its body is from the earlier attempt: post the
+   new read-back as a comment on it with `celestia comment`, its `request_id`, `target: pr`, `number`
+   (the PR) and `text` (the new read-back), and state in the `text` that the body is from the earlier
+   attempt.
 4. Read the head of the branch you pushed: `git rev-parse HEAD` in your worktree. Pass the full
    40-character SHA, never the short form, and use a `request_id` that names this head:
    `po:decision:<unit>:<first 7 characters of the head>`. Run `celestia decision record` at that head

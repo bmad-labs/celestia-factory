@@ -2,6 +2,7 @@
 
 from celestia.shared.domain.rules.github_writes import PR_BASES
 from celestia.shared.domain.rules.plan_pr_only import plan_pr_only
+from celestia.shared.domain.rules.read_back import read_back
 from celestia.shared.files.repositories.po_skill_section import SKILL, section
 
 PLAN_STEPS = [
@@ -342,3 +343,29 @@ def test_should_take_the_plan_base_from_the_rule_when_the_skill_names_it():
 
     # Assert
     assert names_staging
+
+
+def test_should_name_the_unit_path_and_the_bmad_spec_source_before_the_po_asks():
+    # Arrange
+    skill = " ".join(SKILL.read_text(encoding="utf-8").split())
+    plan_pr = _prose("### The Plan PR")
+    approval = _prose(APPROVAL)
+    path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
+
+    # Act
+    spec_rule = skill.index("Commit `SPEC.md` before the Plan PR opens")
+    asked = approval.index("its `path` and where `bmad-spec` comes from")
+    stories = approval.index("and every Story you will write")
+    opened = approval.index("Open no Plan PR")
+    body = read_back("One small requirement.", "No gap is open.", (), (path,), False)
+    without_spec = read_back("One small requirement.", "No gap is open.", (), (), True)
+
+    # Assert
+    assert spec_rule < skill.rindex(APPROVAL)
+    assert asked < stories < opened
+    assert "Correct the plan" in plan_pr
+    assert "commit them before you run `celestia pr open`" in plan_pr
+    assert f"**The spec**\n\n- `{path}`" in body
+    assert "BMAD is not installed in this repo" in body
+    assert body.index("**Gaps**") < body.index("**The spec**") < body.index("**Always review**")
+    assert "**The spec**" not in without_spec

@@ -9,10 +9,14 @@ from celestia.modules.github_writes.models.requests.open_pull_request_request im
 from celestia.modules.github_writes.usecases.fakes import PR, FakeConfig, FakeGitHub, FakeSessions
 from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
 from celestia.modules.publishing.usecases.fakes import FakeGit
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import PullRequest
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -34,10 +38,36 @@ def _request(caller, branch="plan/epic-2", **changes):
     return OpenPullRequestRequest.from_params({**PARAMS, "branch": branch, **changes}, caller)
 
 
-def _target(tmp_path, github=None, role="po", config=None, snapshots=None):
+def _plan(tmp_path):
+    return YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator())
+
+
+def _plan_text(*units, flow="quick", path=None):
+    lines = []
+    for unit in units:
+        unit_path = path or f".ai-aftifacts/specs/{unit}/SPEC.md"
+        lines += [
+            f"  - id: {unit}",
+            f"    flow: {flow}",
+            f"    path: {unit_path}",
+            "    reason: One small requirement.",
+        ]
+    return "version: 1\nwork_units:\n" + "\n".join(lines) + "\nstories: []\n"
+
+
+def _plan_files(head, base=None, held=()):
+    files = {"HEAD:" + PLAN_INDEX: head}
+    if base is not None:
+        files["origin/staging:" + PLAN_INDEX] = base
+    for path in held:
+        files["HEAD:" + path] = "# A spec\n"
+    return files
+
+
+def _target(tmp_path, github=None, role="po", config=None, snapshots=None, files=None):
     worktree = tmp_path / role
     refs = {"HEAD": "c9", "refs/heads/plan/epic-2": "c9", "refs/heads/blueprint/design": "c9"}
-    git = FakeGit(repositories={worktree}, refs=refs)
+    git = FakeGit(repositories={worktree}, refs=refs, files=files)
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
     return OpenPrUseCase(
         github or FakeGitHub(),
@@ -46,6 +76,7 @@ def _target(tmp_path, github=None, role="po", config=None, snapshots=None):
         Path(tmp_path),
         config or FakeConfig(),
         snapshots or FakeSnapshots(),
+        _plan(tmp_path),
     )
 
 
@@ -87,7 +118,7 @@ def test_should_open_a_blueprint_pr_on_main_with_the_summary_first_when_the_po_a
     worktree = tmp_path / "po"
     git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/blueprint/scope": "c9"})
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
-    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), FakeSnapshots())
+    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), FakeSnapshots(), _plan(tmp_path))
     summary = "The PRD is missing the refund rule."
 
     # Act
@@ -178,7 +209,9 @@ def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
     worktree = tmp_path / "lab-1" / "story-3-4"
     worktree.mkdir(parents=True)
     git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/3-4-setup": "c9"})
-    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path, FakeConfig(), FakeSnapshots())
+    target = OpenPrUseCase(
+        github, FakeSessions(()), git, tmp_path, FakeConfig(), FakeSnapshots(), _plan(tmp_path)
+    )
     params = {
         **PARAMS,
         "kind": "setup",
@@ -238,6 +271,125 @@ def test_should_say_that_no_area_is_named_when_the_config_sets_none(tmp_path):
     )
 
 
+def test_should_open_the_plan_when_the_added_unit_path_is_writable_and_in_the_head(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
+    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset"), held=(path,)))
+
+    # Act
+    result = target.execute(_request(PO))
+
+    # Assert
+    [opened] = github.pulled
+    assert result.pr == 42
+    assert f"**The spec**\n\n- `{path}`" in opened.body
+    assert github.lookups == [("pr", "plan/epic-2")]
+
+
+def test_should_refuse_cf101_naming_the_path_when_the_branch_does_not_hold_the_added_unit_path(
+    tmp_path,
+):
+    # Arrange
+    github = FakeGitHub()
+    path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
+    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset")))
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert path in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_refuse_cf101_naming_the_path_when_the_added_unit_path_is_outside_the_plan_globs(
+    tmp_path,
+):
+    # Arrange
+    github = FakeGitHub()
+    path = "src/reset/SPEC.md"
+    files = _plan_files(_plan_text("spec-reset", path=path), held=(path,))
+    target = _target(tmp_path, github, files=files)
+
+    # Act
+    act = lambda: target.execute(_request(PO))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert path in raised.value.message
+    assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_name_the_bmad_spec_folder_when_the_repo_installs_it(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
+    skill = tmp_path / "po" / ".claude" / "skills" / "bmad-spec" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("# bmad-spec\n", encoding="utf-8")
+    target = _target(tmp_path, github, files=_plan_files(_plan_text("spec-reset"), held=(path,)))
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    body = github.pulled[0].body
+    assert "`bmad-spec` comes from `.claude/skills/bmad-spec/`" in body
+
+
+def test_should_name_only_the_added_unit_when_staging_already_holds_another(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
+    files = _plan_files(_plan_text("spec-login", "spec-reset"), base=_plan_text("spec-login"), held=(path,))
+    target = _target(tmp_path, github, files=files)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    body = github.pulled[0].body
+    assert f"- `{path}`" in body
+    assert ".ai-aftifacts/specs/spec-login/" not in body
+
+
+def test_should_omit_the_spec_part_when_the_plan_adds_no_work_unit(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    files = _plan_files(_plan_text("spec-login"), base=_plan_text("spec-login"))
+    target = _target(tmp_path, github, files=files)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    body = github.pulled[0].body
+    assert "**The spec**" not in body
+    assert "**Always review**" in body
+
+
+def test_should_leave_a_project_unit_path_out_of_the_spec_part_when_the_plan_adds_one(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    path = ".ai-aftifacts/planning-artifacts/epics.md"
+    files = _plan_files(_plan_text("epic-1", flow="project", path=path), held=(path,))
+    target = _target(tmp_path, github, files=files)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    body = github.pulled[0].body
+    assert "**The spec**" not in body
+    assert path not in body
+
+
 STORY_PARAMS = {
     "request_id": "lab-1-dev:pr:4-5",
     "kind": "story",
@@ -266,6 +418,7 @@ def _story_target(tmp_path, github=None, snapshots=None):
         tmp_path,
         FakeConfig(login="phanes", project_number=3),
         snapshots or FakeSnapshots({"board.json": BOARD}),
+        _plan(tmp_path),
     )
 
 
@@ -355,7 +508,9 @@ def _proposal_target(tmp_path, github=None, changed=()):
         changed=changed,
     )
     sessions = FakeSessions((make_session("operations-director", Role.OPERATIONS_DIRECTOR, "sid", 4321),))
-    return OpenPrUseCase(github or FakeGitHub(), sessions, git, tmp_path, FakeConfig(), FakeSnapshots())
+    return OpenPrUseCase(
+        github or FakeGitHub(), sessions, git, tmp_path, FakeConfig(), FakeSnapshots(), _plan(tmp_path)
+    )
 
 
 def test_should_refuse_the_open_when_a_proposal_body_lacks_evidence(tmp_path):
