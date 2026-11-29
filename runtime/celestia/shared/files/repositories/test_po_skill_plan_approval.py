@@ -25,6 +25,8 @@ APPROVAL_STEPS = [
     "`request.refused`",
     "`CF401`",
     "`CF402`",
+    "`CF104`",
+    "`request_id`",
     "Record the answer again at",
     "Ask first",
     "Open no Plan PR",
@@ -128,6 +130,120 @@ def test_should_send_the_po_back_to_the_question_when_the_head_moved_after_the_r
     assert missing == []
     assert refuses_cf412 is False
     assert blames_cf402 is False
+
+
+def test_should_plan_only_the_units_the_user_agreed_to_when_the_answer_refuses_one():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        "Read the answer against the question, unit by unit",
+        "An answer that refuses, drops or changes a unit is not an approval of that unit",
+        "Plan only the units the User agreed to",
+        "restate the rest in your pane and wait again",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+
+    # Assert
+    assert missing == []
+
+
+def test_should_ask_the_question_again_when_a_boot_finds_it_unanswered_in_the_note():
+    # Arrange
+    boot = _prose("## Boot")
+    expected = [
+        "When the note records a split question",
+        "`celestia records tail --record decision --n 5`",
+        "if no record covers that unit at the head the note names",
+        "ask the question again in your pane and stop before any other step",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in boot]
+
+    # Assert
+    assert missing == []
+
+
+def test_should_post_the_new_read_back_when_the_plan_pr_already_exists():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        "When `celestia pr open` answers a PR that already exists",
+        "post the new read-back as a comment on that PR with `celestia comment`",
+        "state in the comment that the body is from the earlier attempt",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+
+    # Assert
+    assert missing == []
+
+
+def test_should_pass_the_full_forty_character_sha_when_the_po_records_the_answer():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        "`git rev-parse HEAD` in your worktree",
+        "Pass the full 40-character SHA, never the short form",
+        "`sha` (that 40-character head)",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+
+    # Assert
+    assert missing == []
+
+
+def test_should_use_a_new_request_id_when_the_record_moves_to_a_new_head():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        "use a `request_id` that names this head",
+        "`po:decision:<unit>:<first 7 characters of the head>`",
+        "a new head takes a new one",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+
+    # Assert
+    assert missing == []
+
+
+def test_should_hold_one_question_at_a_time_when_a_second_split_is_ready():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        "One question at a time",
+        "while one waits, a second split's question waits too",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+
+    # Assert
+    assert missing == []
+
+
+def test_should_name_the_record_refusals_when_the_decision_call_fails():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        "When `celestia decision record` refuses, read the answer first",
+        "`CF101` means a field is missing or malformed",
+        "`CF104` means that `request_id` was used with other input",
+        "ask the User again when the answer no longer covers the plan",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+
+    # Assert
+    assert missing == []
 
 
 def test_should_list_the_same_paths_as_the_rule_when_the_po_reads_the_plan_pr_section():
