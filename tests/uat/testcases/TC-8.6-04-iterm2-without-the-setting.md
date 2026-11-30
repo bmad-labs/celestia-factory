@@ -83,9 +83,11 @@ cat "$RUN_DIR/evidence/tc-8604.out" "$RUN_DIR/evidence/tc-8604.exit" \
 **Then** it exits 0  
 (verify: `cat "$RUN_DIR/evidence/tc-8604.exit"` prints `exit=0`)  
 **And** the sentence names the version it read and the manual step  
-(verify: `grep -c 'This iTerm2 is 3.5.10, older than 3.6' "$RUN_DIR/evidence/tc-8604.out"` prints `1`, and `grep -c 'Update iTerm2 to 3.7 or later' "$RUN_DIR/evidence/tc-8604.out"` prints `1`, and `grep -c 'move the Factory and Labs windows into one window by hand' "$RUN_DIR/evidence/tc-8604.out"` prints `1`)  
-**And** it says the view opened, and ends with the attach command  
-(verify: `head -c 40 "$RUN_DIR/evidence/tc-8604.out"` prints `Opened the Factory view in iTerm2. This`, and `tail -c 60 "$RUN_DIR/evidence/tc-8604.out"` holds `Then run: tmux -L celestia -CC attach -d -t factory.`)  
+(verify: `grep -c 'This iTerm2 is 3.5.10, older than 3.6' "$RUN_DIR/evidence/tc-8604.out"` prints `1`, and `grep -c 'Update iTerm2 to 3.6 or later' "$RUN_DIR/evidence/tc-8604.out"` prints `1`, and `grep -c 'move the Factory and Labs windows into one window by hand' "$RUN_DIR/evidence/tc-8604.out"` prints `1`)  
+**And** it says the view opened, and ends with the step that applies the update  
+(verify: `head -c 39 "$RUN_DIR/evidence/tc-8604.out"` prints `Opened the Factory view in iTerm2. This`, and `tail -c 80 "$RUN_DIR/evidence/tc-8604.out"` holds `Quit iTerm2 and open it again, then run: celestia open.`)  
+**And** it does not print the `-d` attach command, which would detach the view just opened  
+(verify: `grep -c 'tmux -L celestia -CC attach -d -t factory' "$RUN_DIR/evidence/tc-8604.out"` prints `0` and `grep` exits 1)  
 **And** the view did open anyway  
 (verify: `cat "$RUN_DIR/evidence/tc-8604-windows.txt"` prints at least `1`)  
 

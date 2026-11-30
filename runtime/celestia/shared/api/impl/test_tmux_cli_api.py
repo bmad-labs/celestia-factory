@@ -363,6 +363,45 @@ def test_should_raise_cf999_when_the_client_list_breaks(tmux_folder):
     assert "tmux list-clients printed '1730000000'" in raised.value.message
 
 
+def test_should_answer_the_view_is_attached_when_a_control_client_watches_the_factory_session(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "1\n", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.view_attached()
+
+    # Assert
+    assert result is True
+    assert mock_run.argvs == [
+        _tmux(tmux_folder, "list-clients", "-t", "factory", "-F", "#{client_control_mode}")
+    ]
+
+
+def test_should_answer_no_view_when_nobody_watches_the_session(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.view_attached()
+
+    # Assert
+    assert result is False
+
+
+def test_should_answer_no_view_when_the_client_is_not_a_control_client(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "0\n", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.view_attached()
+
+    # Assert
+    assert result is False
+
+
 @pytest.mark.parametrize(("printed", "expected"), [("1", True), ("0", False)], ids=["scrolling", "prompt"])
 def test_should_read_the_pane_mode_when_the_gate_asks(tmux_folder, printed, expected):
     # Arrange

@@ -77,8 +77,10 @@ cat "$RUN_DIR/evidence/tc-8602.out" "$RUN_DIR/evidence/tc-8602.exit" \
 (verify: `grep -c 'iTerm2 → Settings → General → tmux' "$RUN_DIR/evidence/tc-8602.out"` prints `1`)  
 **And** the sentence names both row labels, and the 3.6.10 label  
 (verify: `grep -c "Open tmux windows as tabs in the attaching window" "$RUN_DIR/evidence/tc-8602.out"` prints `1`; `grep -c "Automatically bury the tmux client session after connecting" "$RUN_DIR/evidence/tc-8602.out"` prints `1`; `grep -c "When attaching, restore windows as: Tabs in the attaching window" "$RUN_DIR/evidence/tc-8602.out"` prints `1`)  
-**And** the sentence ends with the attach command  
-(verify: `tail -c 60 "$RUN_DIR/evidence/tc-8602.out"` holds `Then run: tmux -L celestia -CC attach -d -t factory.`)  
+**And** the sentence ends with the step that makes iTerm2 apply the pair  
+(verify: `tail -c 80 "$RUN_DIR/evidence/tc-8602.out"` holds `Quit iTerm2 and open it again, then run: celestia open.`)  
+**And** it does not print the `-d` attach command, which would detach the view just opened  
+(verify: `grep -c 'tmux -L celestia -CC attach -d -t factory' "$RUN_DIR/evidence/tc-8602.out"` prints `0` and `grep` exits 1)  
 **And** the view did open anyway  
 (verify: `cat "$RUN_DIR/evidence/tc-8602-windows.txt"` prints at least `1`)  
 

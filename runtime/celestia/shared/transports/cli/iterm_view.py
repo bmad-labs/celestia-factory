@@ -10,24 +10,28 @@ from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import ITERM_VIEW_POLL_INTERVAL, ITERM_VIEW_SESSION_WAIT
 from celestia.shared.domain.enums.tmux_tabs_state import TmuxTabsState
 from celestia.shared.domain.rules.tmux_tabs import LABS_TAB, tmux_tabs_state
+from celestia.shared.domain.types.iterm_tmux_settings import ItermTmuxSettings
 
 # `-d` detaches an older view, so the Factory never has two attached views.
 ATTACH_COMMAND = "tmux -L celestia -CC attach -d -t factory"
 OPENED = "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
 ALREADY_ATTACHED = "The Factory view is already open in iTerm2, so nothing new was opened."
 
+# What to change when iTerm2 will not show the two windows as two tabs; the sentence before it says whether
+# the view opened or was already there. The tail makes iTerm2 apply the pair to a new attachment, and it
+# never repeats `ATTACH_COMMAND`: after a successful open that command would detach the view just opened.
 TABS_NOT_SET = (
-    "Opened the Factory view in iTerm2, but iTerm2 will not show Factory and Labs as two tabs yet. "
+    "iTerm2 will not show Factory and Labs as two tabs yet. "
     "Set iTerm2 → Settings → General → tmux: 'Open tmux windows as tabs in the attaching window', "
     "and turn on 'Automatically bury the tmux client session after connecting'. "
     "On 3.6.10 the first row is 'When attaching, restore windows as: Tabs in the attaching window'. "
-    f"Then run: {ATTACH_COMMAND}."
+    "Quit iTerm2 and open it again, then run: celestia open."
 )
 
 TABS_UNSUPPORTED = (
-    "Opened the Factory view in iTerm2. This iTerm2 is {version}, older than 3.6, the oldest version "
-    "whose tmux tab rows the Factory knows. Update iTerm2 to 3.7 or later, or move the Factory and Labs "
-    f"windows into one window by hand. Then run: {ATTACH_COMMAND}."
+    "This iTerm2 is {version}, older than 3.6, the oldest version whose tmux tab rows the Factory knows. "
+    "Update iTerm2 to 3.6 or later, or move the Factory and Labs windows into one window by hand. "
+    "Quit iTerm2 and open it again, then run: celestia open."
 )
 # D26: the Labs tab is there before the first Story, so the view always has both groups.
 LABS_PLACEHOLDER = "No Lab runs yet. The Delivery Manager opens one for each Story."
@@ -44,25 +48,43 @@ def open_view(
 
     A view that cannot open never fails the command: the sentence gives the attach command and the reason.
     A view already attached is left alone, so `celestia open` never leaves a second, dead window behind.
-    The iTerm2 tmux settings are read, never written, and the sentence says what to change when they are
-    off, or when the app is too old to hold the rows.
+    The iTerm2 tmux settings are read on every path, never written, and the sentence adds what to change
+    when they are off or when the app is too old to hold the rows.
     """
     missing = _session_missing(tmux, wait, monotonic, sleep)
     if missing is not None:
         return f"Open the Factory view with: {ATTACH_COMMAND} ({missing})."
-    if tmux.view_attached():
-        return ALREADY_ATTACHED
+    settings = _tmux_tabs_settings(iterm)
+    state = tmux_tabs_state(settings)
+    # Before the attached check: a view the User attached by hand keeps the Labs tab this way.
     tmux.open_placeholder(LABS_TAB, LABS_PLACEHOLDER)
-    settings = iterm.tmux_settings()
+    if tmux.view_attached():
+        return _after(ALREADY_ATTACHED, state, settings)
     reason = iterm.open_window(ATTACH_COMMAND)
     if reason is not None:
         return f"Open the Factory view with: {ATTACH_COMMAND} ({reason})."
-    state = tmux_tabs_state(settings)
-    if state is TmuxTabsState.NO_SETTING:
-        return TABS_UNSUPPORTED.format(version=settings.version)
+    if state is TmuxTabsState.READY:
+        return OPENED
     if state is TmuxTabsState.NOT_SET:
-        return TABS_NOT_SET
-    return OPENED
+        return _after("Opened the Factory view in iTerm2, but", state, settings)
+    return _after("Opened the Factory view in iTerm2.", state, settings)
+
+
+def _after(sentence: str, state: TmuxTabsState, settings: ItermTmuxSettings) -> str:
+    """`sentence`, then the advice for a pair that is off or an app that is too old; nothing when ready."""
+    if state is TmuxTabsState.NOT_SET:
+        return f"{sentence} {TABS_NOT_SET}"
+    if state is TmuxTabsState.NO_SETTING:
+        return f"{sentence} {TABS_UNSUPPORTED.format(version=settings.version)}"
+    return sentence
+
+
+def _tmux_tabs_settings(iterm: ItermApi) -> ItermTmuxSettings:
+    """The iTerm2 settings read; a fault gives "unknown", which is advice, never a view that fails."""
+    try:
+        return iterm.tmux_settings()
+    except Exception:  # noqa: BLE001 -- the pair is advice: no read fault may cost the User the view
+        return ItermTmuxSettings(version=None, open_tmux_windows_in=None, auto_hide_client_session=None)
 
 
 def open_iterm_on_start(config_directory: Path) -> bool:

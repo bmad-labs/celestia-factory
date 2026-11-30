@@ -669,11 +669,12 @@ def test_should_print_the_setting_paths_and_exit_zero_when_the_tab_pair_is_off(
     # Assert
     assert exit_code == 0
     printed = capsys.readouterr().out
-    assert printed == f"{TABS_NOT_SET}\n"
+    assert printed == f"Opened the Factory view in iTerm2, but {TABS_NOT_SET}\n"
     assert "iTerm2 → Settings → General → tmux" in printed
     assert "'Open tmux windows as tabs in the attaching window'" in printed
     assert "'Automatically bury the tmux client session after connecting'" in printed
-    assert f"Then run: {ATTACH}." in printed
+    assert printed.endswith("Quit iTerm2 and open it again, then run: celestia open.\n")
+    assert f"Then run: {ATTACH}" not in printed
     assert ["osascript", "-e", OPEN_SCRIPT] in view["run"].argvs
 
 
