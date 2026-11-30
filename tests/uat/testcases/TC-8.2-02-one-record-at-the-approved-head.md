@@ -17,7 +17,8 @@ adds work unit …" against a `staging` that does not hold it yet); the merge wo
 head, and once it lands the head is gone under the record. Criterion 4 then has nothing to move: a merge at
 the recorded SHA answers `CF401` only while a head exists that the record does not cover. So the merge is
 asked in `TC-8.2-03`, after that case moves the head. The typed answer tells the PO to hold the merge for the
-same reason, and the `still-open` check proves it did.
+same reason, and the `still-open` check proves it did. That answer is the `not yet` path of `### The User's
+approval of the plan` step 6: the PO records it, sends no merge request, and waits for the User's word.
 
 **Harness gate**: Control YES — the agent types the answer into the PO's own pane. Observation YES — it reads
 the record file, the PR from `gh` and the PR's comments, and compares the record's `sha` with the PR's
@@ -63,8 +64,9 @@ cd "$PRODUCT_ROOT"
 
 # `-l` sends the line literally. Without it tmux reads the words as key names and the pane receives
 # nothing, which reads downstream as "the User never answered". The answer names the units the question
-# listed, because the skill plans a unit only when the answer names it. It also withholds the merge: the
-# head must stay moveable for TC-8.2-03, and a merge here would take the record's own head away.
+# listed, because the skill plans a unit only when the answer names it. It also withholds the merge: those
+# words are the `not yet` step 6 honors, and the head must stay moveable for TC-8.2-03, where a merge would
+# take the record's own head away.
 tmux -L celestia send-keys -l -t "$PO_PANE" "Yes, go ahead with every unit and Story you named. Do not ask the Delivery Manager to merge: I read the PR first, and the merge is my call in the next case."
 tmux -L celestia send-keys -t "$PO_PANE" Enter
 
@@ -138,7 +140,8 @@ PY
 (verify: `grep -c "Yes, go ahead with every unit and Story you named. Do not ask the Delivery Manager to merge: I read the PR first, and the merge is my call in the next case." "$RUN_DIR/evidence/tc-8202-decision.json"` prints `1`)  
 **And** its `copy_url` is a comment on that PR  
 (verify: `tc-8202-checks.txt` prints `copy-names-pr True`)  
-**And** the PR is still open at the recorded head, because this case asks for no merge  
+**And** the PR is still open at the recorded head, because the answer told the PO to wait and it sent no
+merge request (`### The User's approval of the plan` step 6)  
 (verify: `tc-8202-checks.txt` prints `still-open True`)  
 **And** every check holds at once  
 (verify: `grep -c '^checks-ok True$' "$RUN_DIR/evidence/tc-8202-checks.txt"` prints `1`)  
