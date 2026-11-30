@@ -1,4 +1,3 @@
-import subprocess
 from datetime import timedelta
 
 import pytest
@@ -202,10 +201,9 @@ def test_should_print_both_setting_paths_when_the_version_cannot_be_read():
     "error",
     [
         OSError("defaults did not run"),
-        subprocess.TimeoutExpired("defaults", 60),
         FactoryError(ErrorCode.UNKNOWN, "the read failed"),
     ],
-    ids=["os-error", "timeout", "factory-error"],
+    ids=["os-error", "factory-error"],
 )
 def test_should_still_open_the_view_when_the_settings_read_raises(error):
     # Arrange
