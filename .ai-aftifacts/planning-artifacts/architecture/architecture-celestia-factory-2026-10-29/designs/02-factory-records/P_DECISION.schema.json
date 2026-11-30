@@ -85,7 +85,9 @@
       },
       "then": {
         "required": [
-          "work_unit"
+          "work_unit",
+          "pr",
+          "sha"
         ]
       }
     },

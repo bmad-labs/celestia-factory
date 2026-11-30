@@ -20,6 +20,7 @@ from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 11, 2, 9, 0, 0, tzinfo=UTC)
 SESSIONS = "agents/lab-1-dev/sessions.jsonl"
+DECISIONS = "decisions.jsonl"
 SESSION_FIELDS = {
     "agent_id": "lab-1-dev",
     "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
@@ -159,6 +160,31 @@ def test_should_refuse_with_cf101_and_write_nothing_when_the_record_breaks_its_s
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert message in raised.value.message
     assert not (tmp_path / SESSIONS).exists()
+
+
+def test_should_refuse_a_split_decision_with_no_plan_sha_when_the_schema_requires_one(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    fields = {
+        "subject": "split",
+        "question": "Approve the Epic 9 plan?",
+        "user_words": "yes",
+        "where": "https://github.com/acme/shop/pull/11",
+        "pr": 11,
+        "work_unit": "epic-9",
+        "copy_url": "https://github.com/acme/shop/pull/11#issuecomment-2002",
+    }
+    record = Record.create("po", "decision.recorded", "po:decision:plan-11", fields, NOW)
+
+    # Act
+    act = lambda: target.append(DECISIONS, record)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "decision.recorded record: 'sha' is a required property" in raised.value.message
+    assert not (tmp_path / DECISIONS).exists()
 
 
 @pytest.mark.parametrize(

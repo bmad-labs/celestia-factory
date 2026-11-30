@@ -36,7 +36,7 @@
 Conditional rules:
 
 - When `subject` is `silver-pr`: `pr`, `sha` required.
-- When `subject` is `split` or `new-epic`: `work_unit` required.
+- When `subject` is `split` or `new-epic`: `work_unit`, `pr`, `sha` required.
 - When `subject` is `escalation`: `escalation_id` required.
 
 ## Errors
