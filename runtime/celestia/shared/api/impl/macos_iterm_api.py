@@ -111,13 +111,22 @@ class MacosItermApi:
 
 
 def _mode(value: object) -> int | None:
-    """`OpenTmuxWindowsIn` as written in either spelling: `2` and `"2"` are the same setting."""
+    """`OpenTmuxWindowsIn` as a number: `2`, `2.0`, `"2"` and `" 2"` are the same setting.
+
+    A value that is not a whole number, and a boolean, was not written by iTerm2's own tmux page.
+    """
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
         return value
-    if value == "2":
-        return 2
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    if isinstance(value, str):
+        try:
+            number = float(value)
+        except ValueError:
+            return None
+        return int(number) if number.is_integer() else None
     return None
 
 

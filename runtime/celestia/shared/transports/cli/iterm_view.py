@@ -1,3 +1,4 @@
+import subprocess
 import time
 import tomllib
 from collections.abc import Callable
@@ -11,6 +12,7 @@ from celestia.shared.domain.constants.timings import ITERM_VIEW_POLL_INTERVAL, I
 from celestia.shared.domain.enums.tmux_tabs_state import TmuxTabsState
 from celestia.shared.domain.rules.tmux_tabs import LABS_TAB, tmux_tabs_state
 from celestia.shared.domain.types.iterm_tmux_settings import ItermTmuxSettings
+from celestia.utils.factory_error import FactoryError
 
 # `-d` detaches an older view, so the Factory never has two attached views.
 ATTACH_COMMAND = "tmux -L celestia -CC attach -d -t factory"
@@ -56,10 +58,10 @@ def open_view(
         return f"Open the Factory view with: {ATTACH_COMMAND} ({missing})."
     settings = _tmux_tabs_settings(iterm)
     state = tmux_tabs_state(settings)
-    # Before the attached check: a view the User attached by hand keeps the Labs tab this way.
-    tmux.open_placeholder(LABS_TAB, LABS_PLACEHOLDER)
     if tmux.view_attached():
         return _after(ALREADY_ATTACHED, state, settings)
+    # Only the path that opens a window writes the placeholder: an attached view is left untouched.
+    tmux.open_placeholder(LABS_TAB, LABS_PLACEHOLDER)
     reason = iterm.open_window(ATTACH_COMMAND)
     if reason is not None:
         return f"Open the Factory view with: {ATTACH_COMMAND} ({reason})."
@@ -80,10 +82,13 @@ def _after(sentence: str, state: TmuxTabsState, settings: ItermTmuxSettings) -> 
 
 
 def _tmux_tabs_settings(iterm: ItermApi) -> ItermTmuxSettings:
-    """The iTerm2 settings read; a fault gives "unknown", which is advice, never a view that fails."""
+    """The iTerm2 settings read; a failed read is "unknown", which is advice, never a view that fails.
+
+    Only the faults the read can meet are caught: a programming error must surface in the tests.
+    """
     try:
         return iterm.tmux_settings()
-    except Exception:  # noqa: BLE001 -- the pair is advice: no read fault may cost the User the view
+    except OSError, subprocess.TimeoutExpired, FactoryError:
         return ItermTmuxSettings(version=None, open_tmux_windows_in=None, auto_hide_client_session=None)
 
 

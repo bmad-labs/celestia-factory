@@ -1,3 +1,4 @@
+import subprocess
 from datetime import timedelta
 
 import pytest
@@ -10,6 +11,8 @@ from celestia.shared.transports.cli.iterm_view import (
     open_iterm_on_start,
     open_view,
 )
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 ATTACH = "tmux -L celestia -CC attach -d -t factory"
 TABS_SET = ItermTmuxSettings(version="3.7.3", open_tmux_windows_in=2, auto_hide_client_session=True)
@@ -100,10 +103,8 @@ def test_should_say_the_view_is_already_there_when_a_view_is_attached():
     assert "iTerm2 → Settings → General → tmux" in result
     assert mock_iterm.commands == []
     assert mock_iterm.settings_reads == 1
-    # R3: a view attached by hand still gets the Labs tab.
-    assert mock_tmux.placeholders == [
-        ("Labs", "No Lab runs yet. The Delivery Manager opens one for each Story."),
-    ]
+    # S1: "nothing new was opened" is true, so no tmux window is written on this path.
+    assert mock_tmux.placeholders == []
 
 
 def test_should_say_only_the_view_is_already_there_when_the_pair_is_set():
@@ -118,6 +119,7 @@ def test_should_say_only_the_view_is_already_there_when_the_pair_is_set():
     # Assert
     assert result == ALREADY_ATTACHED
     assert "iTerm2 → Settings" not in result
+    assert mock_tmux.placeholders == []
 
 
 def test_should_print_both_setting_paths_when_the_pair_is_not_set():
@@ -196,10 +198,19 @@ def test_should_print_both_setting_paths_when_the_version_cannot_be_read():
     assert result == f"Opened the Factory view in iTerm2, but {TABS_NOT_SET}"
 
 
-def test_should_still_open_the_view_when_the_settings_read_raises():
+@pytest.mark.parametrize(
+    "error",
+    [
+        OSError("defaults did not run"),
+        subprocess.TimeoutExpired("defaults", 60),
+        FactoryError(ErrorCode.UNKNOWN, "the read failed"),
+    ],
+    ids=["os-error", "timeout", "factory-error"],
+)
+def test_should_still_open_the_view_when_the_settings_read_raises(error):
     # Arrange
     mock_tmux = FakeTmux()
-    mock_iterm = FakeIterm(error=RuntimeError("a plist fault the read did not catch"))
+    mock_iterm = FakeIterm(error=error)
     target = open_view
 
     # Act
@@ -209,6 +220,21 @@ def test_should_still_open_the_view_when_the_settings_read_raises():
     assert result.startswith("Opened the Factory view in iTerm2, but iTerm2 will not show")
     assert "iTerm2 → Settings → General → tmux" in result
     assert mock_iterm.commands == [ATTACH]
+
+
+def test_should_raise_a_programming_error_from_the_settings_read():
+    # Arrange
+    mock_tmux = FakeTmux()
+    mock_iterm = FakeIterm(error=RuntimeError("a bug, not an iTerm2 answer"))
+    target = open_view
+
+    # Act
+    act = lambda: target(mock_tmux, mock_iterm)
+
+    # Assert
+    with pytest.raises(RuntimeError, match="a bug"):
+        act()
+    assert mock_iterm.commands == []
 
 
 def test_should_wait_for_the_session_then_open_when_it_comes_up_within_the_wait():

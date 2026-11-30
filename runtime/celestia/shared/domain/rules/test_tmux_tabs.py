@@ -99,3 +99,15 @@ def test_should_answer_no_setting_when_iterm2_is_older_than_3_6(version):
     # Assert
     assert state is TmuxTabsState.NO_SETTING
     assert TMUX_TABS_SINCE == (3, 6)
+
+
+def test_should_answer_ready_when_an_old_iterm2_has_the_pair_set():
+    # Arrange: the pair is checked first, so a pair that is already on is never told to update the app.
+    settings = ItermTmuxSettings(version="3.5.10", open_tmux_windows_in=2, auto_hide_client_session=True)
+    target = tmux_tabs_state
+
+    # Act
+    state = target(settings)
+
+    # Assert
+    assert state is TmuxTabsState.READY

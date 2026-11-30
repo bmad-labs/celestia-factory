@@ -202,8 +202,30 @@ def test_should_answer_no_settings_when_the_export_is_malformed(iterm_app, print
 
 @pytest.mark.parametrize(
     ("written", "expected"),
-    [(2, 2), ("2", 2), (1, 1), ("two", None), (True, None)],
-    ids=["integer-2", "string-2", "integer-1", "text", "boolean"],
+    [
+        (2, 2),
+        ("2", 2),
+        (" 2", 2),
+        (2.0, 2),
+        ("2.0", 2),
+        (1, 1),
+        (2.5, None),
+        ("2.5", None),
+        ("two", None),
+        (True, None),
+    ],
+    ids=[
+        "integer-2",
+        "string-2",
+        "padded-2",
+        "float-2",
+        "string-float-2",
+        "integer-1",
+        "fraction",
+        "string-fraction",
+        "text",
+        "boolean",
+    ],
 )
 def test_should_read_the_tmux_window_mode_in_either_spelling(iterm_app, written, expected):
     # Arrange
@@ -216,6 +238,33 @@ def test_should_read_the_tmux_window_mode_in_either_spelling(iterm_app, written,
 
     # Assert
     assert result.open_tmux_windows_in == expected
+
+
+def test_should_answer_no_settings_when_defaults_cannot_run(iterm_app):
+    # Arrange
+    mock_run = _answering(OSError("defaults did not run"), (0, "3.7.3\n", ""))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    result = target.tmux_settings()
+
+    # Assert
+    assert result == ItermTmuxSettings(
+        version="3.7.3", open_tmux_windows_in=None, auto_hide_client_session=None
+    )
+
+
+def test_should_answer_no_version_when_plutil_cannot_run(iterm_app):
+    # Arrange
+    preferences = plistlib.dumps({"OpenTmuxWindowsIn": 2, "AutoHideTmuxClientSession": True})
+    mock_run = _answering((0, preferences.decode(), ""), OSError("plutil did not run"))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    result = target.tmux_settings()
+
+    # Assert
+    assert result == ItermTmuxSettings(version=None, open_tmux_windows_in=2, auto_hide_client_session=True)
 
 
 def test_should_read_the_version_from_the_app_bundle_when_plutil_answers(iterm_app):
