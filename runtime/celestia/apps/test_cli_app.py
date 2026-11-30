@@ -1229,6 +1229,77 @@ def test_should_print_the_login_state_when_the_user_runs_auth(tmp_path, monkeypa
     assert capsys.readouterr().out == "Claude Code is not logged in; run `celestia login`.\n"
 
 
+def test_should_answer_the_signed_in_state_and_exit_zero_when_auth_runs_with_no_runner(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    auth = FakeAuth(logged_in=True)
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config, auth=auth)
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert printed["code"] == "CF000"
+    assert printed["data"]["state"] == "verified"
+    assert auth.statuses == 1
+    assert auth.starts == 0
+
+
+def test_should_answer_cf612_naming_celestia_start_and_no_url_when_auth_runs_with_no_runner_and_no_sign_in(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    login_file = HOME.login_file
+    login_file.parent.mkdir(parents=True)
+    stale = b'{"url":"https://claude.com/cai/oauth/authorize?state=stale"}\n'
+    login_file.write_bytes(stale)
+    auth = FakeAuth(logged_in=False)
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config, auth=auth)
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 3
+    assert printed["code"] == "CF612"
+    assert "celestia start" in printed["message"]
+    assert "http" not in printed["message"]
+    assert "--code" not in printed["message"]
+    assert "url" not in printed
+    assert login_file.read_bytes() == stale
+    assert auth.starts == 0
+
+
+def test_should_answer_from_the_runner_and_read_no_status_locally_when_a_runner_runs(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = _login_config(tmp_path)
+    local_auth = FakeAuth(logged_in=False)
+    target = main
+
+    # Act
+    with running_runner(config, FakeAuth(logged_in=True)):
+        exit_code = target(
+            ["auth", "--json"], environment=ENVIRONMENT, config_directory=config, auth=local_auth
+        )
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert printed["data"]["state"] == "verified"
+    assert local_auth.statuses == 0
+
+
 def test_should_print_the_url_when_the_user_starts_a_login(tmp_path, monkeypatch, capsys):
     # Arrange
     monkeypatch.chdir(tmp_path)
