@@ -1,0 +1,14 @@
++/tmp/iterm-create-test.sh:5> osascript -e 'tell application "iTerm2" to count windows'
+2
++/tmp/iterm-create-test.sh:6> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''sleep 40'\''"'
+window id 104
++/tmp/iterm-create-test.sh:7> echo 'single_quoted_exit=0'
+single_quoted_exit=0
++/tmp/iterm-create-test.sh:8> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc \"sleep 40\""'
+window id 105
++/tmp/iterm-create-test.sh:9> echo 'double_quoted_exit=0'
+double_quoted_exit=0
++/tmp/iterm-create-test.sh:10> sleep 2
++/tmp/iterm-create-test.sh:11> osascript -e 'tell application "iTerm2" to count windows'
+4
++/tmp/iterm-create-test.sh:12> set +x

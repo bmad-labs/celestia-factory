@@ -1,0 +1,28 @@
++/tmp/exp-F.sh:22> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-exp-F-observe.txt
++/tmp/exp-F.sh:7> echo '=== before: pane titles and tab titles of the attached osc session'
+=== before: pane titles and tab titles of the attached osc session
++/tmp/exp-F.sh:8> tmux -L celestia list-windows -t osc -F '#{window_index}|#{window_name}|#{pane_title}'
+0|Gamma|Zulu
+1|Delta|Manageds-Virtual-Machine.local
++/tmp/exp-F.sh:9> osascript -e 'tell application "iTerm2" to get title of every tab of window 3'
+↣ admin@Manageds-Virtual-Machine:~, ↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-F.sh:10> echo '=== respawn pane 0 while attached, print OSC 0 Live then sleep'
+=== respawn pane 0 while attached, print OSC 0 Live then sleep
++/tmp/exp-F.sh:11> tmux -L celestia respawn-pane -k -t osc:0 'bash -c "printf \"\\033]0;Live\\007\"; sleep 300"'
++/tmp/exp-F.sh:12> sleep 4
++/tmp/exp-F.sh:13> tmux -L celestia list-windows -t osc -F '#{window_index}|#{window_name}|#{pane_title}'
+0|Gamma|Live
+1|Delta|Manageds-Virtual-Machine.local
++/tmp/exp-F.sh:14> osascript -e 'tell application "iTerm2" to get title of every tab of window 3'
+↣ admin@Manageds-Virtual-Machine:~, ↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-F.sh:15> echo '=== now type a plain shell command into pane 1 (no title escape) and wait'
+=== now type a plain shell command into pane 1 (no title escape) and wait
++/tmp/exp-F.sh:16> tmux -L celestia send-keys -t osc:1 -l 'printf "\033]0;Typed\007"; sleep 60'
++/tmp/exp-F.sh:17> tmux -L celestia send-keys -t osc:1 Enter
++/tmp/exp-F.sh:18> sleep 4
++/tmp/exp-F.sh:19> tmux -L celestia list-windows -t osc -F '#{window_index}|#{window_name}|#{pane_title}'
+0|Gamma|Live
+1|Delta|Manageds-Virtual-Machine.local
++/tmp/exp-F.sh:20> osascript -e 'tell application "iTerm2" to get title of every tab of window 3'
+↣ admin@Manageds-Virtual-Machine:~, ↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-F.sh:23> set +x

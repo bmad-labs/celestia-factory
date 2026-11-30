@@ -1,0 +1,78 @@
++/tmp/case-8-6-03.sh:10> test -f /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py
++/tmp/case-8-6-03.sh:10> echo 'pre_cli_app_exit=0'
+pre_cli_app_exit=0
++/tmp/case-8-6-03.sh:11> grep -c ALREADY_ATTACHED /Users/admin/celestia-factory/runtime/celestia/shared/transports/cli/iterm_view.py
+2
++/tmp/case-8-6-03.sh:13> tmux -L celestia kill-session -t factory
++/tmp/case-8-6-03.sh:13> true
++/tmp/case-8-6-03.sh:14> tmux -L celestia new-session -d -s factory -n Factory
++/tmp/case-8-6-03.sh:15> tmux -L celestia new-window -t factory -n Labs
++/tmp/case-8-6-03.sh:16> osascript -e 'tell application "iTerm2" to quit'
++/tmp/case-8-6-03.sh:17> i=1
++/tmp/case-8-6-03.sh:17> pgrep -x iTerm2
++/tmp/case-8-6-03.sh:17> break
++/tmp/case-8-6-03.sh:18> defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 2
++/tmp/case-8-6-03.sh:19> defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool true
++/tmp/case-8-6-03.sh:21> open -a iTerm
++/tmp/case-8-6-03.sh:22> i=1
++/tmp/case-8-6-03.sh:22> pgrep -x iTerm2
++/tmp/case-8-6-03.sh:22> break
++/tmp/case-8-6-03.sh:23> sleep 2
++/tmp/case-8-6-03.sh:24> osascript -e 'tell application "iTerm2" to close every window'
++/tmp/case-8-6-03.sh:25> osascript -e 'tell application "iTerm2" to count windows'
++/tmp/case-8-6-03.sh:26> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-windows-before-first-open.txt
+0
++/tmp/case-8-6-03.sh:27> uv run --no-project /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py open
++/tmp/case-8-6-03.sh:28> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 60 1 -- sh -c 'tmux -L celestia list-clients -F '\''#{client_control_mode}'\'' | grep -qx 1'
+  0s: not yet
+met after 1s (attempt 2): sh -c tmux -L celestia list-clients -F '#{client_control_mode}' | grep -qx 1
++/tmp/case-8-6-03.sh:29> echo 'wait_clients_exit=0'
+wait_clients_exit=0
++/tmp/case-8-6-03.sh:30> tmux -L celestia list-clients -F '#{client_control_mode}'
++/tmp/case-8-6-03.sh:31> osascript -e 'tell application "iTerm2" to count windows'
++/tmp/case-8-6-03.sh:32> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-first.out /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-clients.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-windows-before.txt
+Opened the Factory view in iTerm2 (Factory and Labs tabs).
+1
+1
++/tmp/case-8-6-03.sh:34> uv run --no-project /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py open
++/tmp/case-8-6-03.sh:35> echo 'exit=0'
++/tmp/case-8-6-03.sh:36> osascript -e 'tell application "iTerm2" to count windows'
++/tmp/case-8-6-03.sh:37> tmux -L celestia list-clients -F '#{client_control_mode}'
++/tmp/case-8-6-03.sh:38> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603.out /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-windows.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-clients.txt
+The Factory view is already open in iTerm2, so nothing new was opened.
+exit=0
+1
+1
++/tmp/case-8-6-03.sh:41> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-first.out
++/tmp/case-8-6-03.sh:41> echo 'first_out=[Opened the Factory view in iTerm2 (Factory and Labs tabs).]'
++/tmp/case-8-6-03.sh:42> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603.out
++/tmp/case-8-6-03.sh:42> echo 'second_out=[The Factory view is already open in iTerm2, so nothing new was opened.]'
++/tmp/case-8-6-03.sh:43> wc -l
++/tmp/case-8-6-03.sh:43> tr -d ' '
++/tmp/case-8-6-03.sh:43> echo 'second_out_lines=1'
++/tmp/case-8-6-03.sh:44> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603.exit
++/tmp/case-8-6-03.sh:44> echo 'exit_line=[exit=0]'
++/tmp/case-8-6-03.sh:45> grep -c 'Opened the Factory view' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603.out
++/tmp/case-8-6-03.sh:46> echo 'grep_opened_exit=1'
++/tmp/case-8-6-03.sh:47> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-windows-before.txt
++/tmp/case-8-6-03.sh:47> echo 'windows_before=[1]'
++/tmp/case-8-6-03.sh:48> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-windows.txt
++/tmp/case-8-6-03.sh:48> echo 'windows_after=[1]'
++/tmp/case-8-6-03.sh:49> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-clients.txt
++/tmp/case-8-6-03.sh:49> tr '\n' ' '
++/tmp/case-8-6-03.sh:49> echo 'clients=[1 ]'
++/tmp/case-8-6-03.sh:50> wc -l
++/tmp/case-8-6-03.sh:50> tr -d ' '
++/tmp/case-8-6-03.sh:50> echo 'clients_count=1'
++/tmp/case-8-6-03.sh:52> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8603-assertions.txt
+first_out=[Opened the Factory view in iTerm2 (Factory and Labs tabs).]
+second_out=[The Factory view is already open in iTerm2, so nothing new was opened.]
+second_out_lines=1
+exit_line=[exit=0]
+0
+grep_opened_exit=1
+windows_before=[1]
+windows_after=[1]
+clients=[1 ]
+clients_count=1
++/tmp/case-8-6-03.sh:53> set +x

@@ -1,0 +1,10 @@
+first_out=[Opened the Factory view in iTerm2 (Factory and Labs tabs).]
+second_out=[The Factory view is already open in iTerm2, so nothing new was opened.]
+second_out_lines=1
+exit_line=[exit=0]
+0
+grep_opened_exit=1
+windows_before=[1]
+windows_after=[1]
+clients=[1 ]
+clients_count=1

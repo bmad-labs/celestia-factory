@@ -1,0 +1,1 @@
+cb51eb15bfd4af96dd024ae79fae5179c2fef023699c9fbf28ecd0a80497720b  tests/uat/testcases/TC-8.6-04-iterm2-without-the-setting.md

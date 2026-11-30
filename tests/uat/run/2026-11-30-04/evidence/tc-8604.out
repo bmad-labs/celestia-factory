@@ -1,0 +1,1 @@
+Open the Factory view with: tmux -L celestia -CC attach -d -t factory (29:124: execution error: Not authorized to send Apple events to iTerm. (-1743)).

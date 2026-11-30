@@ -1,0 +1,40 @@
++/tmp/exp-A2.sh:6> tmux -L celestia set -w -t factory automatic-rename off
++/tmp/exp-A2.sh:7> tmux -L celestia set -wg allow-rename off
++/tmp/exp-A2.sh:8> tmux -L celestia set -g set-titles off
++/tmp/exp-A2.sh:9> tmux -L celestia show -w -t factory:0 automatic-rename
+automatic-rename off
++/tmp/exp-A2.sh:10> tmux -L celestia show -w -t factory:1 automatic-rename
+automatic-rename off
++/tmp/exp-A2.sh:11> tmux -L celestia show -g allow-rename
+allow-rename off
++/tmp/exp-A2.sh:13> osascript -e 'tell application "iTerm2" to close every window'
++/tmp/exp-A2.sh:14> i=1
++/tmp/exp-A2.sh:14> tmux -L celestia list-clients -F '#{client_control_mode}'
++/tmp/exp-A2.sh:14> [ -z '' ']'
++/tmp/exp-A2.sh:14> break
++/tmp/exp-A2.sh:15> tmux -L celestia list-clients -F '#{client_control_mode}'
++/tmp/exp-A2.sh:16> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''tmux -L celestia -CC attach -d -t factory'\''"'
+window id 251
++/tmp/exp-A2.sh:17> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 45 1 -- sh -c 'tmux -L celestia list-clients -t factory -F '\''#{client_control_mode}'\'' | grep -qx 1'
+  0s: not yet
+met after 1s (attempt 2): sh -c tmux -L celestia list-clients -t factory -F '#{client_control_mode}' | grep -qx 1
++/tmp/exp-A2.sh:18> echo 'wait_exit=0'
+wait_exit=0
++/tmp/exp-A2.sh:19> sleep 3
++/tmp/exp-A2.sh:29> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-exp-A2-observe.txt
++/tmp/exp-A2.sh:21> echo '--- tab titles after automatic-rename off / allow-rename off'
+--- tab titles after automatic-rename off / allow-rename off
++/tmp/exp-A2.sh:22> osascript -e 'tell application "iTerm2" to count windows'
+1
++/tmp/exp-A2.sh:23> osascript -e 'tell application "iTerm2" to count tabs of window 1'
+2
++/tmp/exp-A2.sh:24> osascript -e 'tell application "iTerm2" to get title of tab 1 of window 1'
+↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-A2.sh:25> osascript -e 'tell application "iTerm2" to get title of tab 2 of window 1'
+↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-A2.sh:26> echo '--- tmux truth'
+--- tmux truth
++/tmp/exp-A2.sh:27> tmux -L celestia list-windows -t factory -F '#{window_index}|#{window_name}|#{automatic_rename}|#{pane_title}'
+0|Factory||admin@Manageds-Virtual-Machine:~
+1|Labs||admin@Manageds-Virtual-Machine:~
++/tmp/exp-A2.sh:30> set +x

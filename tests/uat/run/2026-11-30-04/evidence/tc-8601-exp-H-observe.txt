@@ -1,0 +1,24 @@
++/tmp/exp-H.sh:7> echo '=== attach the same osc session from cwd /tmp instead of ~'
+=== attach the same osc session from cwd /tmp instead of ~
++/tmp/exp-H.sh:8> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''cd /tmp && tmux -L celestia -CC attach -d -t osc'\''"'
+window id 276
++/tmp/exp-H.sh:9> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 45 1 -- sh -c 'tmux -L celestia list-clients -t osc -F '\''#{client_control_mode}'\'' | grep -qx 1'
+met after 0s (attempt 1): sh -c tmux -L celestia list-clients -t osc -F '#{client_control_mode}' | grep -qx 1
++/tmp/exp-H.sh:10> sleep 4
++/tmp/exp-H.sh:11> osascript -e 'tell application "iTerm2" to count windows'
+3
++/tmp/exp-H.sh:12> echo 'window titles and tab titles:'
+window titles and tab titles:
++/tmp/exp-H.sh:13> osascript -e 'tell application "iTerm2" to get name of every window'
+↣ Delta [bash (3)], ↣ Beta [bash (2)], ↣ ~ [bash]
++/tmp/exp-H.sh:14> osascript -e 'tell application "iTerm2" to get title of every tab of window 4'
+33:38: execution error: iTerm got an error: Can’t get window 4. Invalid index. (-1719)
++/tmp/exp-H.sh:15> echo '=== tmux client fields'
+=== tmux client fields
++/tmp/exp-H.sh:16> tmux -L celestia list-clients -F '#{client_name}|#{client_termname}|#{client_control_mode}'
+/dev/ttys009|xterm-256color|1
+/dev/ttys012|xterm-256color|1
+/dev/ttys016|xterm-256color|1
++/tmp/exp-H.sh:17> tmux -L celestia list-windows -t osc -F '#{window_index}|#{window_name}|#{pane_title}'
+0|Gamma|Outer
+1|Delta|Manageds-Virtual-Machine.local

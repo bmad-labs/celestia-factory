@@ -1,0 +1,42 @@
++/tmp/probe.sh:7> tmux -L celestia kill-session -t factory
++/tmp/probe.sh:7> true
++/tmp/probe.sh:8> tmux -L celestia new-session -d -s factory -n Factory
++/tmp/probe.sh:9> tmux -L celestia new-window -t factory -n Labs
++/tmp/probe.sh:10> osascript -e 'tell application "iTerm2" to quit'
++/tmp/probe.sh:11> i=1
++/tmp/probe.sh:11> pgrep -x iTerm2
++/tmp/probe.sh:11> break
++/tmp/probe.sh:12> defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 2
++/tmp/probe.sh:13> defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool true
++/tmp/probe.sh:14> open -a iTerm
++/tmp/probe.sh:15> i=1
++/tmp/probe.sh:15> pgrep -x iTerm2
++/tmp/probe.sh:15> break
++/tmp/probe.sh:16> sleep 2
++/tmp/probe.sh:17> osascript -e 'tell application "iTerm2" to close every window'
++/tmp/probe.sh:18> uv run --no-project /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py open
++/tmp/probe.sh:19> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 60 1 -- sh -c 'tmux -L celestia list-clients -t factory -F '\''#{client_control_mode}'\'' | grep -qx 1'
+  0s: not yet
+met after 1s (attempt 2): sh -c tmux -L celestia list-clients -t factory -F '#{client_control_mode}' | grep -qx 1
++/tmp/probe.sh:20> echo 'wait_exit=0'
+wait_exit=0
++/tmp/probe.sh:21> sleep 2
++/tmp/probe.sh:32> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-tabtitle-probe.txt
++/tmp/probe.sh:23> osascript -e 'tell application "iTerm2" to count windows'
+1
++/tmp/probe.sh:24> osascript -e 'tell application "iTerm2" to get index of every window'
+1
++/tmp/probe.sh:25> osascript -e 'tell application "iTerm2" to tell current window to get name of every tab'
+56:60: execution error: iTerm got an error: Can’t get name of every tab of current window. (-1728)
++/tmp/probe.sh:26> osascript -e 'tell application "iTerm2" to tell current window to tell current tab to get variable named "tmuxWindowName"'
+76:107: execution error: iTerm got an error: current tab of current window doesn’t understand the “variable” message. (-1708)
++/tmp/probe.sh:27> osascript -e 'tell application "iTerm2" to tell current window to tell current tab to get variable named "tmuxPaneTitle"'
+76:106: execution error: iTerm got an error: current tab of current window doesn’t understand the “variable” message. (-1708)
++/tmp/probe.sh:28> osascript -e 'tell application "iTerm2" to tell current window to tell current tab to get variable named "name"'
+76:97: execution error: iTerm got an error: current tab of current window doesn’t understand the “variable” message. (-1708)
++/tmp/probe.sh:29> osascript -e 'tell application "iTerm2" to tell current window to tell tab 2 to get variable named "tmuxWindowName"'
+70:101: execution error: iTerm got an error: tab 2 of current window doesn’t understand the “variable” message. (-1708)
++/tmp/probe.sh:30> osascript -e 'tell application "iTerm2" to tell current window to tell tab 2 to get variable named "name"'
+70:91: execution error: iTerm got an error: tab 2 of current window doesn’t understand the “variable” message. (-1708)
++/tmp/probe.sh:33> screencapture -x /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-screen-probe.png
++/tmp/probe.sh:34> set +x

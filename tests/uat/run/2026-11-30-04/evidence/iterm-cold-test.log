@@ -1,0 +1,20 @@
++/tmp/iterm-cold-test.sh:5> osascript -e 'tell application "iTerm2" to quit'
++/tmp/iterm-cold-test.sh:6> i=1
++/tmp/iterm-cold-test.sh:6> pgrep -x iTerm2
++/tmp/iterm-cold-test.sh:6> break
++/tmp/iterm-cold-test.sh:7> pgrep -x iTerm2
++/tmp/iterm-cold-test.sh:7> echo 'cold_before=1'
+cold_before=1
++/tmp/iterm-cold-test.sh:8> sleep 3
++/tmp/iterm-cold-test.sh:9> echo '=== cold create with command'
+=== cold create with command
++/tmp/iterm-cold-test.sh:10> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''sleep 30'\''"'
+29:42: syntax error: A class name can’t go after this identifier. (-2740)
++/tmp/iterm-cold-test.sh:11> echo 'cold_create_exit=1'
+cold_create_exit=1
++/tmp/iterm-cold-test.sh:12> sleep 2
++/tmp/iterm-cold-test.sh:13> osascript -e 'tell application "iTerm2" to count windows'
+29:42: execution error: Can’t get application "iTerm2". (-1728)
++/tmp/iterm-cold-test.sh:14> echo 'count_exit=1'
+count_exit=1
++/tmp/iterm-cold-test.sh:15> set +x

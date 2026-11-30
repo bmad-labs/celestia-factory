@@ -1,0 +1,145 @@
++/tmp/case-8-6-04.sh:10> test -f /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py
++/tmp/case-8-6-04.sh:10> echo 'pre_cli_app_exit=0'
+pre_cli_app_exit=0
++/tmp/case-8-6-04.sh:11> plutil -extract CFBundleShortVersionString raw -o - /Applications/iTerm.app/Contents/Info.plist
+3.7.3
++/tmp/case-8-6-04.sh:12> test -w /Applications/iTerm.app/Contents/Info.plist
++/tmp/case-8-6-04.sh:12> echo 'pre_plist_writable_exit=0'
+pre_plist_writable_exit=0
++/tmp/case-8-6-04.sh:14> osascript -e 'tell application "iTerm2" to quit'
++/tmp/case-8-6-04.sh:15> i=1
++/tmp/case-8-6-04.sh:15> pgrep -x iTerm2
++/tmp/case-8-6-04.sh:15> break
++/tmp/case-8-6-04.sh:16> defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 1
++/tmp/case-8-6-04.sh:17> defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool false
++/tmp/case-8-6-04.sh:18> open -a iTerm
++/tmp/case-8-6-04.sh:19> i=1
++/tmp/case-8-6-04.sh:19> pgrep -x iTerm2
++/tmp/case-8-6-04.sh:19> break
++/tmp/case-8-6-04.sh:20> sleep 2
++/tmp/case-8-6-04.sh:21> plutil -extract CFBundleShortVersionString raw -o - /Applications/iTerm.app/Contents/Info.plist
++/tmp/case-8-6-04.sh:22> plutil -replace CFBundleShortVersionString -string 3.5.10 /Applications/iTerm.app/Contents/Info.plist
++/tmp/case-8-6-04.sh:23> echo 'plutil_replace_exit=0'
+plutil_replace_exit=0
++/tmp/case-8-6-04.sh:24> plutil -extract CFBundleShortVersionString raw -o - /Applications/iTerm.app/Contents/Info.plist
++/tmp/case-8-6-04.sh:25> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-version-before.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-version-edited.txt
+3.7.3
+3.5.10
++/tmp/case-8-6-04.sh:27> tmux -L celestia kill-session -t factory
++/tmp/case-8-6-04.sh:27> true
++/tmp/case-8-6-04.sh:28> tmux -L celestia new-session -d -s factory -n Factory
++/tmp/case-8-6-04.sh:29> tmux -L celestia new-window -t factory -n Labs
++/tmp/case-8-6-04.sh:30> tmux -L celestia list-clients -F '#{client_control_mode}'
++/tmp/case-8-6-04.sh:31> wc -l
+       0
++/tmp/case-8-6-04.sh:33> uv run --no-project /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py open
++/tmp/case-8-6-04.sh:34> echo 'exit=0'
++/tmp/case-8-6-04.sh:35> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 60 1 -- sh -c 'tmux -L celestia list-clients -t factory -F '\''#{client_control_mode}'\'' | grep -qx 1'
+  0s: not yet
+  1s: not yet
+  2s: not yet
+  3s: not yet
+  4s: not yet
+  5s: not yet
+  6s: not yet
+  7s: not yet
+  8s: not yet
+  9s: not yet
+  10s: not yet
+  11s: not yet
+  12s: not yet
+  14s: not yet
+  15s: not yet
+  16s: not yet
+  17s: not yet
+  18s: not yet
+  19s: not yet
+  20s: not yet
+  21s: not yet
+  22s: not yet
+  23s: not yet
+  24s: not yet
+  25s: not yet
+  26s: not yet
+  27s: not yet
+  28s: not yet
+  29s: not yet
+  30s: not yet
+  31s: not yet
+  32s: not yet
+  33s: not yet
+  34s: not yet
+  35s: not yet
+  36s: not yet
+  37s: not yet
+  38s: not yet
+  39s: not yet
+  40s: not yet
+  41s: not yet
+  42s: not yet
+  43s: not yet
+  44s: not yet
+  46s: not yet
+  47s: not yet
+  48s: not yet
+  49s: not yet
+  50s: not yet
+  51s: not yet
+  52s: not yet
+  53s: not yet
+  54s: not yet
+  55s: not yet
+  56s: not yet
+  57s: not yet
+  58s: not yet
+  59s: not yet
+not met after 60s (attempt 59): sh -c tmux -L celestia list-clients -t factory -F '#{client_control_mode}' | grep -qx 1
++/tmp/case-8-6-04.sh:36> echo 'wait_clients_exit=1'
+wait_clients_exit=1
++/tmp/case-8-6-04.sh:37> tmux -L celestia list-clients -t factory -F '#{client_control_mode}'
++/tmp/case-8-6-04.sh:38> osascript -e 'tell application "iTerm2" to count windows'
+29:42: execution error: Not authorized to send Apple events to iTerm. (-1743)
++/tmp/case-8-6-04.sh:39> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604.out /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-windows.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-clients.txt
+Open the Factory view with: tmux -L celestia -CC attach -d -t factory (29:124: execution error: Not authorized to send Apple events to iTerm. (-1743)).
+exit=0
++/tmp/case-8-6-04.sh:42> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-version-before.txt
++/tmp/case-8-6-04.sh:42> echo 'version_before=[3.7.3]'
++/tmp/case-8-6-04.sh:43> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-version-edited.txt
++/tmp/case-8-6-04.sh:43> echo 'version_edited=[3.5.10]'
++/tmp/case-8-6-04.sh:44> wc -l
++/tmp/case-8-6-04.sh:44> tr -d ' '
++/tmp/case-8-6-04.sh:44> echo 'clients_before_lines=0'
++/tmp/case-8-6-04.sh:45> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604.exit
++/tmp/case-8-6-04.sh:45> echo 'exit_line=[exit=0]'
++/tmp/case-8-6-04.sh:46> grep -c 'This iTerm2 is 3.5.10, older than 3.6' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604.out
++/tmp/case-8-6-04.sh:46> echo 'grep_older_than_36=0'
++/tmp/case-8-6-04.sh:47> grep -c 'Update iTerm2 to 3.6 or later' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604.out
++/tmp/case-8-6-04.sh:47> echo 'grep_update=0'
++/tmp/case-8-6-04.sh:48> grep -c 'move the Factory and Labs windows into one window by hand' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604.out
++/tmp/case-8-6-04.sh:48> echo 'grep_by_hand=0'
++/tmp/case-8-6-04.sh:49> head -c 39 /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604.out
++/tmp/case-8-6-04.sh:49> echo 'head39=[Open the Factory view with: tmux -L cel]'
++/tmp/case-8-6-04.sh:50> tail -c 80 /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604.out
++/tmp/case-8-6-04.sh:50> echo 'tail80=[9:124: execution error: Not authorized to send Apple events to iTerm. (-1743)).]'
++/tmp/case-8-6-04.sh:51> grep -c 'tmux -L celestia -CC attach -d -t factory' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604.out
++/tmp/case-8-6-04.sh:52> echo 'grep_attach_d_exit=0'
++/tmp/case-8-6-04.sh:53> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-clients.txt
++/tmp/case-8-6-04.sh:53> tr '\n' ' '
++/tmp/case-8-6-04.sh:53> echo 'clients=[]'
++/tmp/case-8-6-04.sh:54> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-windows.txt
++/tmp/case-8-6-04.sh:54> echo 'windows=[]'
++/tmp/case-8-6-04.sh:56> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-assertions.txt
+version_before=[3.7.3]
+version_edited=[3.5.10]
+clients_before_lines=0
+exit_line=[exit=0]
+grep_older_than_36=0
+grep_update=0
+grep_by_hand=0
+head39=[Open the Factory view with: tmux -L cel]
+tail80=[9:124: execution error: Not authorized to send Apple events to iTerm. (-1743)).]
+1
+grep_attach_d_exit=0
+clients=[]
+windows=[]
++/tmp/case-8-6-04.sh:57> set +x

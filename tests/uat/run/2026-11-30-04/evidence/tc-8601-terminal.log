@@ -1,0 +1,66 @@
++/tmp/case-8-6-01a.sh:10> test -f /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py
++/tmp/case-8-6-01a.sh:10> echo 'pre_cli_app_exit=0'
+pre_cli_app_exit=0
++/tmp/case-8-6-01a.sh:11> ls /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence
++/tmp/case-8-6-01a.sh:11> echo 'pre_evidence_exit=0'
+pre_evidence_exit=0
++/tmp/case-8-6-01a.sh:12> grep -c ALREADY_ATTACHED /Users/admin/celestia-factory/runtime/celestia/shared/transports/cli/iterm_view.py
+2
++/tmp/case-8-6-01a.sh:14> tmux -L celestia kill-session -t factory
++/tmp/case-8-6-01a.sh:15> tmux -L celestia new-session -d -s factory -n Factory
++/tmp/case-8-6-01a.sh:16> tmux -L celestia new-window -t factory -n Labs
++/tmp/case-8-6-01a.sh:17> tmux -L celestia list-windows -t factory -F '#{window_name}'
++/tmp/case-8-6-01a.sh:17> tee /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-names.txt
+Factory
+Labs
++/tmp/case-8-6-01a.sh:18> tmux -L celestia list-clients -F '#{client_control_mode}'
++/tmp/case-8-6-01a.sh:19> wc -l
+       0
++/tmp/case-8-6-01a.sh:21> osascript -e 'tell application "iTerm2" to quit'
++/tmp/case-8-6-01a.sh:22> i=1
++/tmp/case-8-6-01a.sh:22> pgrep -x iTerm2
++/tmp/case-8-6-01a.sh:22> break
++/tmp/case-8-6-01a.sh:23> pgrep -x iTerm2
++/tmp/case-8-6-01a.sh:23> echo 'iterm_still_running_exit=1'
+iterm_still_running_exit=1
++/tmp/case-8-6-01a.sh:24> defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 2
++/tmp/case-8-6-01a.sh:25> defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool true
++/tmp/case-8-6-01a.sh:26> defaults export com.googlecode.iterm2 -
++/tmp/case-8-6-01a.sh:26> plutil -convert json -o - -
++/tmp/case-8-6-01a.sh:27> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-prefs.json
+<stdin>: invalid object in plist for destination format
++/tmp/case-8-6-01a.sh:28> defaults read com.googlecode.iterm2 OpenTmuxWindowsIn
++/tmp/case-8-6-01a.sh:29> defaults read com.googlecode.iterm2 AutoHideTmuxClientSession
++/tmp/case-8-6-01a.sh:30> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-pref-open-tmux-windows-in.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-pref-auto-hide.txt
+2
+1
++/tmp/case-8-6-01a.sh:33> open -a iTerm
++/tmp/case-8-6-01a.sh:34> i=1
++/tmp/case-8-6-01a.sh:34> pgrep -x iTerm2
++/tmp/case-8-6-01a.sh:34> break
++/tmp/case-8-6-01a.sh:35> sleep 2
++/tmp/case-8-6-01a.sh:36> osascript -e 'tell application "iTerm2" to close every window'
++/tmp/case-8-6-01a.sh:37> osascript -e 'tell application "iTerm2" to count windows'
++/tmp/case-8-6-01a.sh:38> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-windows-before-cli.txt
+0
++/tmp/case-8-6-01a.sh:40> uv run --no-project /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py open
++/tmp/case-8-6-01a.sh:41> echo 'exit=0'
++/tmp/case-8-6-01a.sh:42> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 60 1 -- sh -c 'tmux -L celestia list-clients -t factory -F '\''#{client_control_mode}'\'' | grep -qx 1'
+  0s: not yet
+met after 1s (attempt 2): sh -c tmux -L celestia list-clients -t factory -F '#{client_control_mode}' | grep -qx 1
++/tmp/case-8-6-01a.sh:43> echo 'wait_clients_exit=0'
+wait_clients_exit=0
++/tmp/case-8-6-01a.sh:44> tmux -L celestia list-clients -t factory -F '#{client_control_mode}'
++/tmp/case-8-6-01a.sh:45> osascript -e 'tell application "iTerm2" to count windows'
++/tmp/case-8-6-01a.sh:46> osascript -e 'tell application "iTerm2" to count tabs of window 1'
++/tmp/case-8-6-01a.sh:47> tmux -L celestia list-windows -t factory -F '#{window_name}'
++/tmp/case-8-6-01a.sh:48> osascript -e 'tell application "iTerm2" to get name of every tab of window 1'
+33:37: execution error: iTerm got an error: Can’t get name of every tab of window 1. (-1728)
++/tmp/case-8-6-01a.sh:49> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601.out /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-windows.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-tabs.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-names.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-tab-names.txt
+Opened the Factory view in iTerm2 (Factory and Labs tabs).
+exit=0
+1
+2
+Factory
+Labs
++/tmp/case-8-6-01a.sh:50> set +x

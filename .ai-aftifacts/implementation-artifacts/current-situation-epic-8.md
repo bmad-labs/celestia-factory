@@ -1,20 +1,20 @@
 # Current situation — Epic 8 (build leader)
 
-Updated: 2026-11-30, after Story 8.3 passed its UAT.
+Updated: 2026-11-30, during Story 8.6's UAT follow-up.
 
 ## State
 
 | Item | Value |
 | --- | --- |
-| Branch | `main`; `feat/8-5-auth-before-first-start` at `282953c` (built, verifying) |
+| Branch | `main` at `ad65b78` (8.3 and 8.5 merged); `feat/8-6-one-window-two-tabs` at `1da4c7c` (UAT follow-up) |
 | Remote | `origin/main` is 40 commits behind; nothing pushed from the host |
 | Epic | Epic 8 "The court survives a live run" — `epics.md:2034`, six stories |
-| Stories done | 8.4 (merged `8d73e9f`), 8.1 (merged `5084dac`), 8.2 (merged `f7dafd3`), 8.3 (merging) |
-| Stories remaining | 8.5 (built at `282953c`, verifying), 8.6 (sized, not started) |
+| Stories done | 8.4, 8.1, 8.2, 8.3, 8.5 (all merged; 8.5 at `2a1eac7`) |
+| Stories remaining | 8.6 (fixing two UAT findings, then merge) |
 | Agent config | `.leader.json`, preset `deepseek-balanced`, harness `opencode` |
 | Autonomy | **Granted 2026-11-10, extended 2026-11-29**: commit each verified Story, merge its branch, start the next without asking, and run to the end of Epic 8 without a per-Story prompt. Budget is not a constraint; the User holds the subscription. A push of the Factory repo and a scope change still need the User's word |
 | Blocking | None. C1, C2 and E3=A approved and applied 2026-11-10; C3 and T1-T3 applied as details |
-| Next Story | verify and merge 8.5, then 8.6 |
+| Next Story | finish 8.6, then the epic close |
 | Session | The leader session is long; resume from this note rather than the transcript |
 
 ## Decisions already settled — do not reopen
@@ -99,3 +99,19 @@ node --test "installer/**/test_*.mjs"
   `Claude Code-credentials` is present, and `factory-macos-vm-litellm` is absent on host and guest.
 - Guest iTerm2 is 3.7.3 with `OpenTmuxWindowsIn = 1` (D26 needs `2`) and `AutoHideTmuxClientSession`
   unset, so Story 8.6's criterion 2 has a live failing state to observe without any setup.
+
+## Story 8.6 UAT state
+
+- Run `2026-11-30-04`: `TC-8.6-02` PASS, `TC-8.6-03` PASS, `TC-8.6-01` FAIL on the tab labels,
+  `TC-8.6-04` BLOCKED.
+- The failure was real, not a case bug: iTerm2 titles `-CC` tabs from tmux's `set-titles-string` when
+  `set-titles` is on; with it off the tab keeps the shell's session name. Measured on the guest:
+  `automatic-rename off` and `allow-rename off` change nothing, pane and OSC titles do not reach the tab,
+  and `set-titles on` + `set-titles-string '#{window_name}'` produces tabs named `Factory` and `Labs`.
+  No iTerm2 preference governs it. Fix at `1da4c7c`: `TmuxApi.name_tabs_after_windows()`, called by
+  `open_view` before the attach on both iTerm2 paths; a refusal never fails the view.
+- `TC-8.6-04` cannot rewrite the signed bundle (`-1743 Not authorized`, `invalid Info.plist`). The
+  verifier chooses between a `plutil` shim on `PATH` and a documented BLOCKED.
+- Deployed for the follow-up: product `origin/main` = `3d30dbd`.
+- Guest restored after run 04: `OpenTmuxWindowsIn = 1`, `AutoHideTmuxClientSession` absent,
+  bundle `3.7.3`, `codesign --verify` 0. Evidence saved at `tests/uat/run/2026-11-30-04/` (88 files).

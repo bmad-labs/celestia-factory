@@ -1,0 +1,9 @@
+PATH=/Users/admin/Library/pnpm:/opt/homebrew/bin:/Users/admin/.local/bin:/Users/admin/Library/pnpm:/opt/homebrew/opt/node/bin:/Users/admin/.rbenv/shims:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/opt/homebrew/bin
+/opt/homebrew/bin/uv
+/opt/homebrew/bin/tmux
+/usr/bin/plutil
+1
+osascript_exit=0
+1
+33:39: execution error: Not authorized to send Apple events to Finder. (-1743)
+bounds=

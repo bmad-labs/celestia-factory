@@ -1,0 +1,2 @@
+2026-11-30 06:53:46.590 defaults[13447:83503] 
+The domain/default pair of (com.googlecode.iterm2, AutoHideTmuxClientSession) does not exist

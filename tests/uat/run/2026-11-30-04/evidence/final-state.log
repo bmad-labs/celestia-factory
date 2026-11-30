@@ -1,0 +1,27 @@
++/tmp/final-state.sh:6> defaults delete com.googlecode.iterm2 PromptOnQuit
++/tmp/final-state.sh:7> defaults read com.googlecode.iterm2 PromptOnQuit
++/tmp/final-state.sh:7> tail -1
+The domain/default pair of (com.googlecode.iterm2, PromptOnQuit) does not exist
++/tmp/final-state.sh:8> open -a iTerm
++/tmp/final-state.sh:9> i=1
++/tmp/final-state.sh:9> pgrep -x iTerm2
++/tmp/final-state.sh:9> break
++/tmp/final-state.sh:10> sleep 2
++/tmp/final-state.sh:11> pgrep -x iTerm2
+8543
++/tmp/final-state.sh:11> echo 'iterm_running_exit=0'
+iterm_running_exit=0
++/tmp/final-state.sh:12> pgrep -x tmux
++/tmp/final-state.sh:12> echo 'tmux_running_exit=1'
+tmux_running_exit=1
++/tmp/final-state.sh:13> defaults read com.googlecode.iterm2 OpenTmuxWindowsIn
+1
++/tmp/final-state.sh:14> defaults read com.googlecode.iterm2 AutoHideTmuxClientSession
++/tmp/final-state.sh:14> tail -1
+The domain/default pair of (com.googlecode.iterm2, AutoHideTmuxClientSession) does not exist
++/tmp/final-state.sh:15> plutil -extract CFBundleShortVersionString raw -o - /Applications/iTerm.app/Contents/Info.plist
+3.7.3
++/tmp/final-state.sh:16> codesign --verify /Applications/iTerm.app
++/tmp/final-state.sh:16> echo 'codesign_exit=0'
+codesign_exit=0
++/tmp/final-state.sh:17> set +x

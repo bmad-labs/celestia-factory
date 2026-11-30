@@ -1,0 +1,35 @@
++/tmp/probe-cleanup.sh:6> defaults write com.googlecode.iterm2 PromptOnQuit -bool false
++/tmp/probe-cleanup.sh:7> osascript -e 'tell application "iTerm2" to quit'
++/tmp/probe-cleanup.sh:8> i=1
++/tmp/probe-cleanup.sh:8> pgrep -x iTerm2
++/tmp/probe-cleanup.sh:8> break
++/tmp/probe-cleanup.sh:9> pgrep -x iTerm2
++/tmp/probe-cleanup.sh:9> echo 'iterm_running_exit=1'
+iterm_running_exit=1
++/tmp/probe-cleanup.sh:10> tmux -L celestia kill-session -t factory
++/tmp/probe-cleanup.sh:11> defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 1
++/tmp/probe-cleanup.sh:12> defaults delete com.googlecode.iterm2 AutoHideTmuxClientSession
++/tmp/probe-cleanup.sh:13> defaults delete com.googlecode.iterm2 PromptOnQuit
++/tmp/probe-cleanup.sh:14> open -a iTerm
++/tmp/probe-cleanup.sh:15> i=1
++/tmp/probe-cleanup.sh:15> pgrep -x iTerm2
++/tmp/probe-cleanup.sh:15> break
++/tmp/probe-cleanup.sh:16> sleep 2
++/tmp/probe-cleanup.sh:17> pgrep -x iTerm2
+9290
++/tmp/probe-cleanup.sh:17> echo 'iterm_restored_running_exit=0'
+iterm_restored_running_exit=0
++/tmp/probe-cleanup.sh:18> defaults read com.googlecode.iterm2 OpenTmuxWindowsIn
+1
++/tmp/probe-cleanup.sh:19> defaults read com.googlecode.iterm2 AutoHideTmuxClientSession
++/tmp/probe-cleanup.sh:19> tail -1
+The domain/default pair of (com.googlecode.iterm2, AutoHideTmuxClientSession) does not exist
++/tmp/probe-cleanup.sh:20> defaults read com.googlecode.iterm2 PromptOnQuit
++/tmp/probe-cleanup.sh:20> tail -1
+The domain/default pair of (com.googlecode.iterm2, PromptOnQuit) does not exist
++/tmp/probe-cleanup.sh:21> plutil -extract CFBundleShortVersionString raw -o - /Applications/iTerm.app/Contents/Info.plist
+3.7.3
++/tmp/probe-cleanup.sh:22> codesign --verify /Applications/iTerm.app
++/tmp/probe-cleanup.sh:22> echo 'codesign_exit=0'
+codesign_exit=0
++/tmp/probe-cleanup.sh:23> set +x

@@ -194,3 +194,27 @@ say the CLI prints both settings, still opens the view, and exits 0. No `bmad-co
 - iTerm2 preferences loaded from a custom folder (`PrefsCustomFolder` / `LoadPrefsFromCustomFolder`) are not
   read; the CLI answers `TABS_NOT_SET` for a pair that is already right. It never writes and never fails.
 - The installer prints the two settings once (`macos-host.md:29`); this Story does not change installer text.
+
+## Verification
+
+Gates at `1da4c7c`: `ruff format --check` 1136 files already formatted, `ruff check` all checks passed,
+`pytest` **5982 passed**, `node --test` **36 pass, 0 fail** (`report-verify-8-6-tabs.md`).
+
+UAT on `factory-lab` with the window up (`tart-box gui`), every case in a GUI Terminal:
+
+| Case | Result | Run | The observation |
+| --- | --- | --- | --- |
+| `TC-8.6-01` | PASS | `2026-11-30-05` | one window, two tabs, read back as `↣ Factory` and `↣ Labs`; `set-titles on` and `set-titles-string '#{window_name}'` set; exit 0; screenshot shows one window and that tab bar |
+| `TC-8.6-02` | PASS | `2026-11-30-04` | pair off: exit 0, the setting path `iTerm2 → Settings → General → tmux`, both row names and the 3.6.10 label present, the view opened (one control client), no `-d` attach line |
+| `TC-8.6-03` | PASS | `2026-11-30-04` | second `open` says the view is already open, opens nothing, one window and one client |
+| `TC-8.6-04` | PASS | `2026-11-30-06` | `plutil` shim answers `3.5.10`: exit 0, the sentence names `3.5.10` and the manual step, no attach line, bundle `3.7.3` and `codesign --verify` 0 afterwards |
+
+One Story defect was found by the UAT and fixed before the merge: iTerm2 titles `-CC` tabs from tmux's
+`set-titles-string` when `set-titles` is on, so the tabs read the shell's session name. The measured
+diagnosis (run `2026-11-30-04`, `## Tab label diagnosis`) showed that `automatic-rename off`,
+`allow-rename off` and pane or OSC titles change nothing, that no iTerm2 preference governs it, and that
+`set-titles on` with `set-titles-string '#{window_name}'` produces the names the criterion asks for.
+`1da4c7c` sets both options from `open_view` before the attach.
+
+Not observed: a real iTerm2 older than 3.6 (the shim answers the version only), and a machine without
+iTerm2 installed.

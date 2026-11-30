@@ -1,0 +1,28 @@
++/tmp/exp-J.sh:23> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-exp-J-observe.txt
++/tmp/exp-J.sh:7> echo '=== set-titles on, set-titles-string = #{pane_title}; attach osc again'
+=== set-titles on, set-titles-string = #{pane_title}; attach osc again
++/tmp/exp-J.sh:8> tmux -L celestia set -g set-titles on
++/tmp/exp-J.sh:9> tmux -L celestia set -g set-titles-string '#{pane_title}'
++/tmp/exp-J.sh:10> tmux -L celestia list-windows -t osc -F '#{window_index}|#{window_name}|#{pane_title}'
+0|Gamma|Outer
+1|Delta|Manageds-Virtual-Machine.local
++/tmp/exp-J.sh:11> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''tmux -L celestia -CC attach -d -t osc'\''"'
+window id 294
++/tmp/exp-J.sh:12> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 45 1 -- sh -c 'tmux -L celestia list-clients -t osc -F '\''#{client_control_mode}'\'' | grep -qx 1'
+met after 0s (attempt 1): sh -c tmux -L celestia list-clients -t osc -F '#{client_control_mode}' | grep -qx 1
++/tmp/exp-J.sh:13> sleep 4
++/tmp/exp-J.sh:14> osascript -e 'tell application "iTerm2" to count windows'
+2
++/tmp/exp-J.sh:15> osascript -e 'tell application "iTerm2" to get name of every window'
+↣ Manageds-Virtual-Machine.local [bash], ↣ Beta [bash (2)]
++/tmp/exp-J.sh:16> osascript -e 'tell application "iTerm2" to get title of every tab of window 1'
+↣ Outer, ↣ Manageds-Virtual-Machine.local
++/tmp/exp-J.sh:17> echo '=== restore: set-titles off, default set-titles-string'
+=== restore: set-titles off, default set-titles-string
++/tmp/exp-J.sh:18> tmux -L celestia set -g set-titles off
++/tmp/exp-J.sh:19> tmux -L celestia set -gu set-titles-string
++/tmp/exp-J.sh:20> tmux -L celestia show -g set-titles
+set-titles off
++/tmp/exp-J.sh:21> tmux -L celestia show -g set-titles-string
+set-titles-string "#S:#I:#W - \"#T\" #{session_alerts}"
++/tmp/exp-J.sh:24> set +x

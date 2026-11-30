@@ -54,12 +54,16 @@ osascript -e 'tell application "iTerm2" to quit' 2>/dev/null || true
 defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 1
 defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool false
 open -a iTerm
-defaults export com.googlecode.iterm2 - | plutil -convert json -o - - \
-  > "$RUN_DIR/evidence/tc-8602-prefs.json"
-cat "$RUN_DIR/evidence/tc-8602-prefs.json"
+defaults read com.googlecode.iterm2 OpenTmuxWindowsIn \
+  > "$RUN_DIR/evidence/tc-8602-pref-open-tmux-windows-in.txt"
+defaults read com.googlecode.iterm2 AutoHideTmuxClientSession \
+  > "$RUN_DIR/evidence/tc-8602-pref-auto-hide.txt"
+cat "$RUN_DIR/evidence/tc-8602-pref-open-tmux-windows-in.txt" \
+  "$RUN_DIR/evidence/tc-8602-pref-auto-hide.txt"
 ```  
-**Then** the domain says `"OpenTmuxWindowsIn": 1` and `"AutoHideTmuxClientSession": false`  
-(verify: `cat "$RUN_DIR/evidence/tc-8602-prefs.json"` holds both values)  
+**Then** the domain says `OpenTmuxWindowsIn` is `1` and the auto-hide is off  
+(verify: `cat "$RUN_DIR/evidence/tc-8602-pref-open-tmux-windows-in.txt"` prints `1`, and
+`cat "$RUN_DIR/evidence/tc-8602-pref-auto-hide.txt"` prints `0`)  
 
 **When** the User runs `open` from the checkout  
 ```bash
@@ -67,9 +71,12 @@ export RUN_DIR PROJECT_ROOT
 uv run --no-project "$PROJECT_ROOT/runtime/celestia/apps/cli_app.py" open \
   > "$RUN_DIR/evidence/tc-8602.out" 2> "$RUN_DIR/evidence/tc-8602.err"
 echo "exit=$?" > "$RUN_DIR/evidence/tc-8602.exit"
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 60 1 -- sh -c \
+  "tmux -L celestia list-clients -t factory -F '#{client_control_mode}' | grep -qx 1"
+tmux -L celestia list-clients -t factory -F '#{client_control_mode}' > "$RUN_DIR/evidence/tc-8602-clients.txt"
 osascript -e 'tell application "iTerm2" to count windows' > "$RUN_DIR/evidence/tc-8602-windows.txt"
 cat "$RUN_DIR/evidence/tc-8602.out" "$RUN_DIR/evidence/tc-8602.exit" \
-  "$RUN_DIR/evidence/tc-8602-windows.txt"
+  "$RUN_DIR/evidence/tc-8602-windows.txt" "$RUN_DIR/evidence/tc-8602-clients.txt"
 ```  
 **Then** it exits 0  
 (verify: `cat "$RUN_DIR/evidence/tc-8602.exit"` prints `exit=0`)  
@@ -81,18 +88,21 @@ cat "$RUN_DIR/evidence/tc-8602.out" "$RUN_DIR/evidence/tc-8602.exit" \
 (verify: `tail -c 80 "$RUN_DIR/evidence/tc-8602.out"` holds `Quit iTerm2 and open it again, then run: celestia open.`)  
 **And** it does not print the `-d` attach command, which would detach the view just opened  
 (verify: `grep -c 'tmux -L celestia -CC attach -d -t factory' "$RUN_DIR/evidence/tc-8602.out"` prints `0` and `grep` exits 1)  
-**And** the view did open anyway  
-(verify: `cat "$RUN_DIR/evidence/tc-8602-windows.txt"` prints at least `1`)  
+**And** the view did open anyway, as a live control client on the session  
+(verify: `cat "$RUN_DIR/evidence/tc-8602-clients.txt"` prints one `1`, and `cat "$RUN_DIR/evidence/tc-8602-windows.txt"` prints at least `1`)  
 
 **Cleanup**:
 ```bash
 export RUN_DIR PROJECT_ROOT
 osascript -e 'tell application "iTerm2" to quit' 2>/dev/null || true
+tmux -L celestia set-option -g set-titles off 2>/dev/null || true
+tmux -L celestia set-option -g set-titles-string '#S:#I:#W - "#T" #{session_alerts}' 2>/dev/null || true
+tmux -L celestia kill-session -t factory 2>/dev/null || true
 defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 1
 defaults delete com.googlecode.iterm2 AutoHideTmuxClientSession 2>/dev/null || true
-tmux -L celestia kill-session -t factory 2>/dev/null || true
 ```
-The run summary says that the pair went back to the guest's measured state (`1`, auto-hide unset).
+The run summary says that the pair went back to the guest's measured state (`1`, auto-hide unset) and
+that the two server options are back at their defaults.
 
 ## Observed
 

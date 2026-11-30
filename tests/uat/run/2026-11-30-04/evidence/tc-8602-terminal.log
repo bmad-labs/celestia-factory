@@ -1,0 +1,80 @@
++/tmp/case-8-6-02.sh:10> test -f /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py
++/tmp/case-8-6-02.sh:10> echo 'pre_cli_app_exit=0'
+pre_cli_app_exit=0
++/tmp/case-8-6-02.sh:11> grep -c TABS_NOT_SET /Users/admin/celestia-factory/runtime/celestia/shared/transports/cli/iterm_view.py
+2
++/tmp/case-8-6-02.sh:13> tmux -L celestia kill-session -t factory
++/tmp/case-8-6-02.sh:13> true
++/tmp/case-8-6-02.sh:14> tmux -L celestia new-session -d -s factory -n Factory
++/tmp/case-8-6-02.sh:15> tmux -L celestia new-window -t factory -n Labs
++/tmp/case-8-6-02.sh:16> tmux -L celestia list-clients -F '#{client_control_mode}'
++/tmp/case-8-6-02.sh:17> tmux -L celestia list-windows -t factory -F '#{window_name}'
++/tmp/case-8-6-02.sh:17> wc -l
++/tmp/case-8-6-02.sh:17> tr -d ' '
+2
++/tmp/case-8-6-02.sh:18> wc -l
+       0
++/tmp/case-8-6-02.sh:20> osascript -e 'tell application "iTerm2" to quit'
++/tmp/case-8-6-02.sh:21> i=1
++/tmp/case-8-6-02.sh:21> pgrep -x iTerm2
++/tmp/case-8-6-02.sh:21> break
++/tmp/case-8-6-02.sh:22> defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 1
++/tmp/case-8-6-02.sh:23> defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool false
++/tmp/case-8-6-02.sh:24> open -a iTerm
++/tmp/case-8-6-02.sh:25> i=1
++/tmp/case-8-6-02.sh:25> pgrep -x iTerm2
++/tmp/case-8-6-02.sh:25> break
++/tmp/case-8-6-02.sh:26> sleep 2
++/tmp/case-8-6-02.sh:27> defaults export com.googlecode.iterm2 -
++/tmp/case-8-6-02.sh:27> plutil -convert json -o - -
++/tmp/case-8-6-02.sh:28> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602-prefs.json
+<stdin>: invalid object in plist for destination format
++/tmp/case-8-6-02.sh:29> defaults read com.googlecode.iterm2 OpenTmuxWindowsIn
++/tmp/case-8-6-02.sh:30> defaults read com.googlecode.iterm2 AutoHideTmuxClientSession
++/tmp/case-8-6-02.sh:31> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602-pref-open-tmux-windows-in.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602-pref-auto-hide.txt
+1
+0
++/tmp/case-8-6-02.sh:33> uv run --no-project /Users/admin/celestia-factory/runtime/celestia/apps/cli_app.py open
++/tmp/case-8-6-02.sh:34> echo 'exit=0'
++/tmp/case-8-6-02.sh:35> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 60 1 -- sh -c 'tmux -L celestia list-clients -t factory -F '\''#{client_control_mode}'\'' | grep -qx 1'
+  0s: not yet
+met after 1s (attempt 2): sh -c tmux -L celestia list-clients -t factory -F '#{client_control_mode}' | grep -qx 1
++/tmp/case-8-6-02.sh:36> echo 'wait_clients_exit=0'
+wait_clients_exit=0
++/tmp/case-8-6-02.sh:37> tmux -L celestia list-clients -t factory -F '#{client_control_mode}'
++/tmp/case-8-6-02.sh:38> osascript -e 'tell application "iTerm2" to count windows'
++/tmp/case-8-6-02.sh:39> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602.out /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602.exit /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602-windows.txt /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602-clients.txt
+Opened the Factory view in iTerm2, but iTerm2 will not show Factory and Labs as two tabs yet. Set iTerm2 → Settings → General → tmux: 'Open tmux windows as tabs in the attaching window', and turn on 'Automatically bury the tmux client session after connecting'. On 3.6.10 the first row is 'When attaching, restore windows as: Tabs in the attaching window'. Quit iTerm2 and open it again, then run: celestia open.
+exit=0
+3
+1
++/tmp/case-8-6-02.sh:42> grep -c 'iTerm2 → Settings → General → tmux' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602.out
++/tmp/case-8-6-02.sh:42> echo 'grep_settings_path=1'
++/tmp/case-8-6-02.sh:43> grep -c 'Open tmux windows as tabs in the attaching window' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602.out
++/tmp/case-8-6-02.sh:43> echo 'grep_open_as_tabs=1'
++/tmp/case-8-6-02.sh:44> grep -c 'Automatically bury the tmux client session after connecting' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602.out
++/tmp/case-8-6-02.sh:44> echo 'grep_bury=1'
++/tmp/case-8-6-02.sh:45> grep -c 'When attaching, restore windows as: Tabs in the attaching window' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602.out
++/tmp/case-8-6-02.sh:45> echo 'grep_3610_label=1'
++/tmp/case-8-6-02.sh:46> tail -c 80 /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602.out
++/tmp/case-8-6-02.sh:46> echo 'tail80=[ the attaching window'\''. Quit iTerm2 and open it again, then run: celestia open.]'
++/tmp/case-8-6-02.sh:47> grep -c 'tmux -L celestia -CC attach -d -t factory' /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602.out
++/tmp/case-8-6-02.sh:48> echo 'grep_attach_d_exit=1'
++/tmp/case-8-6-02.sh:49> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602-clients.txt
++/tmp/case-8-6-02.sh:49> echo 'clients=[1]'
++/tmp/case-8-6-02.sh:50> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602-windows.txt
++/tmp/case-8-6-02.sh:50> echo 'windows=[3]'
++/tmp/case-8-6-02.sh:51> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602.exit
++/tmp/case-8-6-02.sh:51> echo 'exit_line=[exit=0]'
++/tmp/case-8-6-02.sh:53> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8602-assertions.txt
+grep_settings_path=1
+grep_open_as_tabs=1
+grep_bury=1
+grep_3610_label=1
+tail80=[ the attaching window'. Quit iTerm2 and open it again, then run: celestia open.]
+0
+grep_attach_d_exit=1
+clients=[1]
+windows=[3]
+exit_line=[exit=0]
++/tmp/case-8-6-02.sh:54> set +x

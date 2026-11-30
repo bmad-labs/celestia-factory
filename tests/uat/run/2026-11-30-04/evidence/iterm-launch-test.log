@@ -1,0 +1,20 @@
++/tmp/iterm-launch-test.sh:5> osascript -e 'tell application "iTerm2" to quit'
++/tmp/iterm-launch-test.sh:6> i=1
++/tmp/iterm-launch-test.sh:6> pgrep -x iTerm2
++/tmp/iterm-launch-test.sh:6> break
++/tmp/iterm-launch-test.sh:7> pgrep -x iTerm2
++/tmp/iterm-launch-test.sh:7> echo 'running_before=1'
+running_before=1
++/tmp/iterm-launch-test.sh:8> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc \"sleep 45\""'
+29:42: syntax error: A class name can’t go after this identifier. (-2740)
++/tmp/iterm-launch-test.sh:9> echo 'create_exit=1'
+create_exit=1
++/tmp/iterm-launch-test.sh:10> pgrep -x iTerm2
++/tmp/iterm-launch-test.sh:10> echo 'running_after=1'
+running_after=1
++/tmp/iterm-launch-test.sh:11> sleep 3
++/tmp/iterm-launch-test.sh:12> osascript -e 'tell application "iTerm2" to count windows'
+29:42: execution error: Can’t get application "iTerm2". (-1728)
++/tmp/iterm-launch-test.sh:13> echo 'count_exit=1'
+count_exit=1
++/tmp/iterm-launch-test.sh:14> set +x
