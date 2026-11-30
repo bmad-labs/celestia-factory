@@ -1,0 +1,7 @@
+sha 21a0dfcc57ccef5d66226611f67074be82b9d456
+commit-subject True
+commit-names-the-file True
+committed-five-lists True
+committed-by-runner True
+same-as-working False
+checks-ok False

@@ -1,0 +1,9 @@
+  an Anthropic API key instead,
+  or ask your admin to enable
+  access
+
+✻ Worked for 8s · done 9:27 AM
+
+────────────────────────────── Nahida ─
+!  sh /Users/admin/celestia-factory/t
+  ests/uat/run/2026-11-29-07/evidence

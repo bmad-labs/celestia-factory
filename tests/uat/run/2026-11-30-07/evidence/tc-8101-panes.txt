@@ -1,0 +1,41 @@
+--- architect %1
+     .ai-aftifacts/planning-artifacts/prds/ 2>&1; echo "---"; ls
+     .factory-runtime/config/term-sets/
+
+✳ Skedaddling… (8s · ↓ 545 tokens)
+                                                              ● high · /effort
+────────────────────────────────────────────────────────────────────── Zhongli ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+--- delivery-manager %2
+  ⎿  $ celestia records tail --record
+     channel --channel interviews --n 50
+
+✢ Warping… (7s · thinking)
+                    ◐ medium · /effort
+──────────────────────── Domain Keeper ─
+❯ 
+--- operations-director %4
+     .ai-aftifacts/planning-artifacts/pr
+     ds/ 2>&1
+
+✻ Reticulating… (8s · ↓ 547 tokens)
+                      ● high · /effort
+────────────────────────────── Asmoday ─
+❯ 
+--- po %0
+     .ai-aftifacts/planning-artifacts/
+     2>&1
+
+✢ Orchestrating… (9s · thinking)
+                     ● high · /effort
+────────────────────────────── Nahida ─
+❯ 
+--- review-lead %3
+
+
+✢ Thinking… (running PreToolUse hook ·
+9s · ↓ 578 tokens)
+                     ● high · /effort
+───────────────────────── Neuvillette ─
+❯ 

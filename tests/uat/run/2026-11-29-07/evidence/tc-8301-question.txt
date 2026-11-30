@@ -1,0 +1,45 @@
+I'll follow the boot read order, starting with the Handover Note.
+Boot reads are done. I'll check my inbox so I know whether anything is waiting for me.
+I've finished booting as Nahida, the PO Agent. There's nothing for me to act on right now.
+
+**What the boot found:**
+1. **Handover Note:** none yet, so this is my first session.
+2. **Agent Memory:** empty.
+3. **User Priorities** (`docs/priorities.md`): "Keep the Factory building the test app."
+4. **Terms:** the Linklet PRD Glossary defines Link, Slug, Redirect and Store. The active Term Set is `teyvat`: I'm Nahida, the Delivery Manager is Domain Keeper, the Review Lead is Neuvillette, the Architect is Zhongli, the Operations Director is Asmoday, and the User is Phanes.
+5. **`SendMessage`:** loaded, so I can answer the four Agents in my contacts list.
+6. **Interview questions:** none addressed to me in `#interviews`.
+7. **Open split questions:** none, since no earlier note left one open and no decisions are recorded.
+
+**Where the plan stands:**
+- My inbox is empty.
+- The plan has one work unit, `spec-linklet` (quick flow). It merged in PR #19 and the User approved it; that approval record is stamped on the unit. It has 9 Stories:
+  - Four setup Stories: the run command and quality checks, the README, `.gitignore`, and a PR template.
+  - Five feature Stories: the health call, then storage and slugs, then saving a link, then the redirect, then the list of links.
+- The last Readiness Grade is **bronze**. Three of its failed checks are `readme`, `gitignore` and `pr-template`, and each already has a setup Story. The other two, `ci-green` and `holdouts-on-staging`, are Gold checks that setup Stories don't fix. So no new setup or fix Story is needed.
+
+I'm idle until something arrives: a Delivery Manager request, the ring when the last Story of `spec-linklet` is claimed (that's when the next unit's plan is due), or a Blueprint change notice.
+The plan for `spec-linklet` has already merged. I'll check it against the whole Blueprint before deciding whether anything is left to plan.
+The Blueprint hasn't changed since PR #19. I'll check how far the Labs have got so I can report where the build stands.
+The Blueprint is already planned, so there's nothing new to plan and I opened no Plan PR. The plan is the `spec-linklet` work unit, which merged in PR #19 with your approval recorded.
+
+**Every requirement has a Story:**
+
+| Blueprint | Story |
+| --- | --- |
+| FR-7: health call | `linklet.1`: app skeleton, pytest setup, `GET /health` |
+| FR-6 (survive a restart), NFR-4 (unique 6-character slug) | `linklet.2`: SQLite Store and slugs. `linklet.4` also tests that a link redirects after a restart. |
+| FR-1 (save a link), FR-5 (refuse a bad URL) | `linklet.3`: `POST /links`, with `400 bad_url` for a bad URL |
+| FR-2 (redirect), FR-3 (unknown slug) | `linklet.4`: `GET /{slug}` answers `302`, or `404 unknown_slug` |
+| FR-4: list every link | `linklet.5`: `GET /links`, newest first |
+| NFR-1 to NFR-3 | Covered across all Stories |
+
+The four failed readiness checks a setup Story can fix each have one, and they run first:
+- **App start command:** points the run command and the Quality Contract at the Python stack.
+- **README:** what Linklet does and how to run it.
+- **`.gitignore`:** keeps `links.db` out of git.
+- **PR template:** adds `.github/pull_request_template.md`.
+
+The intent's out-of-scope list (accounts, analytics, custom slugs, expiry, a web page) has no Stories, as it should. No Blueprint file has changed since the plan merged, so its references to Blueprint sections are still current. I found no gap that needs a Blueprint change.
+
+**Nothing is building yet:** there are no Lab worktrees. The plan is ready for the Delivery Manager (Domain Keeper) to dispatch, starting with the four setup Stories and then `linklet.1`. Setup PRs target `main`, and only you can merge them.

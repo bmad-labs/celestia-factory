@@ -1,0 +1,5 @@
+true-missing True expected True
+true-missing-with-exists True expected True
+benign-present False expected False
+benign-names-the-file False expected False
+selfcheck-ok True

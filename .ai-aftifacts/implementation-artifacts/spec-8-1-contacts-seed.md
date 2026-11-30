@@ -290,14 +290,15 @@ summary, and `tart-box status` plus `tart list` are read last.
 Gates at `8116761` plus the UAT fixes: `ruff format --check` 1131 files already formatted, `ruff check`
 all checks passed, `pytest` **5878 passed**, `node --test` **36 pass, 0 fail**.
 
-UAT on `factory-lab`, run `tests/uat/run/2026-11-29-05/` (guest checkout, real runner, five real Claude
-sessions, real tmux panes):
+UAT on `factory-lab` (guest checkout, real runner, five real Claude sessions, real tmux panes). The
+original folder `tests/uat/run/2026-11-29-05/` was lost to a sync; the cases were re-run on 2026-11-30 as
+`tests/uat/run/2026-11-30-07/` (01 and 02) and `tests/uat/run/2026-11-30-08/` (03):
 
 | Case | Result | The observation |
 | --- | --- | --- |
-| `TC-8.1-01` | PASS | `contacts.json` mtime 4.0 s before the first `session.started`; five keys, four contacts each, no self, `updated_by` runner; **0** missing-file reports in the five transcripts and **0** in the panes |
+| `TC-8.1-01` | PASS | re-run: seed `10:47:04.90Z`, first turn `10:47:08.895Z` (+3.99 s); five Roles, four contacts each, no self, `updated_by` runner; **0** missing-file reports in the transcripts and **0** in the panes |
 | `TC-8.1-02` | PASS | the DM's own `celestia contacts set` wrote one list; `stop` wrote nothing; the restart kept that list, added the four missing Roles once, and marked the file `runner` |
-| `TC-8.1-03` | PASS | commit `d9b7fad` `state: 2026-11-29T04:01:02` names `.factory/contacts.json`, five lists, equal to the working copy |
+| `TC-8.1-03` | PASS | re-run: commit `21a0dfc` `state: 2026-11-30T11:00:59.430726+00:00` names `.factory/contacts.json` with five lists; PR #17 had to be closed first, because the publishing step runs before the state commit |
 
 Two harness facts this run forced, both now in the cases:
 
@@ -313,10 +314,9 @@ publishing loop runs the Wiki publish before the state commit, so one unmergeabl
 every `state:` commit; and the agent sessions resumed the folder's previous conversation recap (display
 only, the transcripts show fresh sessions).
 
-> **Evidence note.** The run folder `tests/uat/run/2026-11-29-05/` was created in the guest and destroyed by
-> a repo sync (`rsync --delete`) before it reached the host. The numbers above are from that run's own
-> `tc-8101-checks.txt`, `tc-8102-checks.txt` and `tc-8103-checks.txt`, read on the VM as they were written.
-> A future sync excludes `tests/uat/run/`.
+> **Evidence note.** The original run folder was created in the guest and destroyed by a repo sync
+> (`rsync --delete`) before it reached the host. The cases were re-run on 2026-11-30 and their folders are
+> on the host: `2026-11-30-07` and `2026-11-30-08`. A sync now excludes `tests/uat/run/`.
 
 ### Open questions
 
