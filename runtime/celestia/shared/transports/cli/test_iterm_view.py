@@ -2,9 +2,17 @@ from datetime import timedelta
 
 import pytest
 
-from celestia.shared.transports.cli.iterm_view import open_iterm_on_start, open_view
+from celestia.shared.domain.types.iterm_tmux_settings import ItermTmuxSettings
+from celestia.shared.transports.cli.iterm_view import (
+    ALREADY_ATTACHED,
+    TABS_NOT_SET,
+    TABS_UNSUPPORTED,
+    open_iterm_on_start,
+    open_view,
+)
 
 ATTACH = "tmux -L celestia -CC attach -d -t factory"
+TABS_SET = ItermTmuxSettings(version="3.7.3", open_tmux_windows_in=2, auto_hide_client_session=True)
 
 
 class FakeTmux:
@@ -28,9 +36,15 @@ class FakeTmux:
 
 
 class FakeIterm:
-    def __init__(self, reason=None):
+    def __init__(self, reason=None, settings=TABS_SET):
         self.reason = reason
+        self.settings = settings
         self.commands = []
+        self.settings_reads = 0
+
+    def tmux_settings(self):
+        self.settings_reads += 1
+        return self.settings
 
     def open_window(self, command):
         self.commands.append(command)
@@ -48,7 +62,7 @@ class FakeClock:
         self.now += seconds
 
 
-def test_should_open_the_attach_command_in_iterm2_when_the_session_runs():
+def test_should_open_one_window_when_the_two_tab_settings_are_set():
     # Arrange
     mock_tmux = FakeTmux()
     mock_iterm = FakeIterm()
@@ -60,12 +74,13 @@ def test_should_open_the_attach_command_in_iterm2_when_the_session_runs():
     # Assert
     assert result == "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
     assert mock_iterm.commands == [ATTACH]
+    assert mock_iterm.settings_reads == 1
     assert mock_tmux.placeholders == [
         ("Labs", "No Lab runs yet. The Delivery Manager opens one for each Story."),
     ]
 
 
-def test_should_open_no_second_window_when_a_view_is_already_attached():
+def test_should_say_the_view_is_already_there_when_a_view_is_attached():
     # Arrange
     mock_tmux = FakeTmux(attached=True)
     mock_iterm = FakeIterm()
@@ -75,9 +90,68 @@ def test_should_open_no_second_window_when_a_view_is_already_attached():
     result = target(mock_tmux, mock_iterm)
 
     # Assert
-    assert result == "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
+    assert result == ALREADY_ATTACHED
+    assert result != "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
     assert mock_iterm.commands == []
+    assert mock_iterm.settings_reads == 0
     assert mock_tmux.placeholders == []
+
+
+def test_should_print_both_setting_paths_when_the_pair_is_not_set():
+    # Arrange
+    mock_tmux = FakeTmux()
+    mock_iterm = FakeIterm(
+        settings=ItermTmuxSettings(version="3.7.3", open_tmux_windows_in=1, auto_hide_client_session=False)
+    )
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result == TABS_NOT_SET
+    assert result.startswith("Opened the Factory view in iTerm2, but iTerm2 will not show")
+    assert "iTerm2 → Settings → General → tmux" in result
+    assert "'Open tmux windows as tabs in the attaching window'" in result
+    assert "'Automatically bury the tmux client session after connecting'" in result
+    assert "'When attaching, restore windows as: Tabs in the attaching window'" in result
+    assert result.endswith(f"Then run: {ATTACH}.")
+    assert mock_iterm.commands == [ATTACH]
+    assert len(mock_tmux.placeholders) == 1
+
+
+def test_should_name_the_manual_step_when_iterm2_is_older_than_the_tab_setting():
+    # Arrange
+    mock_tmux = FakeTmux()
+    mock_iterm = FakeIterm(
+        settings=ItermTmuxSettings(version="3.5.10", open_tmux_windows_in=1, auto_hide_client_session=None)
+    )
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result == TABS_UNSUPPORTED.format(version="3.5.10")
+    assert "This iTerm2 is 3.5.10" in result
+    assert "Update iTerm2 to 3.7 or later" in result
+    assert result.endswith(f"Then run: {ATTACH}.")
+    assert mock_iterm.commands == [ATTACH]
+
+
+def test_should_print_both_setting_paths_when_the_version_cannot_be_read():
+    # Arrange
+    mock_tmux = FakeTmux()
+    mock_iterm = FakeIterm(
+        settings=ItermTmuxSettings(version=None, open_tmux_windows_in=1, auto_hide_client_session=None)
+    )
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result == TABS_NOT_SET
 
 
 def test_should_wait_for_the_session_then_open_when_it_comes_up_within_the_wait():

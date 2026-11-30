@@ -1,4 +1,5 @@
 import inspect
+import plistlib
 import subprocess
 from pathlib import Path
 
@@ -6,8 +7,10 @@ import pytest
 
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.run_fakes import FakeRun
+from celestia.shared.domain.types.iterm_tmux_settings import ItermTmuxSettings
 
 ATTACH = "tmux -L celestia -CC attach -d -t factory"
+DEFAULTS_ARGV = ["defaults", "export", "com.googlecode.iterm2", "-"]
 
 
 def test_should_look_for_the_app_where_macos_installs_it_when_no_app_is_passed():
@@ -111,3 +114,97 @@ def test_should_escape_quotes_and_backslashes_when_the_command_holds_them(iterm_
 
     # Assert
     assert mock_run.argvs[0][2].endswith('command "sh -lc \'echo \\"a\\\\b\\"\'"')
+
+
+def _plutil_argv(app):
+    return [
+        "plutil",
+        "-extract",
+        "CFBundleShortVersionString",
+        "raw",
+        "-o",
+        "-",
+        str(app / "Contents" / "Info.plist"),
+    ]
+
+
+def _answering(plist_answer, version_answer):
+    return FakeRun(lambda argv: plist_answer if argv[0] == "defaults" else version_answer)
+
+
+def test_should_read_both_tmux_tab_settings_when_iterm2_wrote_them(iterm_app):
+    # Arrange
+    preferences = plistlib.dumps({"OpenTmuxWindowsIn": 2, "AutoHideTmuxClientSession": True})
+    mock_run = _answering((0, preferences.decode(), ""), (0, "3.7.3\n", ""))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    result = target.tmux_settings()
+
+    # Assert
+    assert result == ItermTmuxSettings(version="3.7.3", open_tmux_windows_in=2, auto_hide_client_session=True)
+    assert mock_run.argvs == [DEFAULTS_ARGV, _plutil_argv(iterm_app)]
+
+
+def test_should_answer_no_settings_when_the_defaults_domain_does_not_exist(iterm_app):
+    # Arrange
+    missing = "The domain/default pair of (com.googlecode.iterm2, OpenTmuxWindowsIn) does not exist"
+    mock_run = _answering((1, "", missing), (0, "3.7.3\n", ""))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    result = target.tmux_settings()
+
+    # Assert
+    assert result == ItermTmuxSettings(
+        version="3.7.3", open_tmux_windows_in=None, auto_hide_client_session=None
+    )
+
+
+def test_should_answer_no_settings_when_defaults_prints_no_plist(iterm_app):
+    # Arrange
+    mock_run = _answering((0, "not a plist", ""), (0, "3.7.3\n", ""))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    result = target.tmux_settings()
+
+    # Assert
+    assert result == ItermTmuxSettings(
+        version="3.7.3", open_tmux_windows_in=None, auto_hide_client_session=None
+    )
+
+
+def test_should_read_the_version_from_the_app_bundle_when_plutil_answers(iterm_app):
+    # Arrange
+    preferences = plistlib.dumps({"OpenTmuxWindowsIn": 1})
+    mock_run = _answering((0, preferences.decode(), ""), (0, "3.6.10\n", ""))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    result = target.tmux_settings()
+
+    # Assert
+    assert result.version == "3.6.10"
+    assert mock_run.argvs[-1] == [
+        "plutil",
+        "-extract",
+        "CFBundleShortVersionString",
+        "raw",
+        "-o",
+        "-",
+        str(iterm_app / "Contents" / "Info.plist"),
+    ]
+
+
+def test_should_answer_no_version_without_plutil_when_the_app_is_missing(tmp_path):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "", ""))
+    target = MacosItermApi(tmp_path / "iTerm.app", mock_run)
+
+    # Act
+    result = target.tmux_settings()
+
+    # Assert
+    assert result == ItermTmuxSettings(version=None, open_tmux_windows_in=None, auto_hide_client_session=None)
+    assert mock_run.calls == []

@@ -51,6 +51,7 @@ from celestia.shared.files.repositories.json_registry_repository import JsonRegi
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.transports.cli import runner_commands
+from celestia.shared.transports.cli.iterm_view import TABS_NOT_SET
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -80,6 +81,9 @@ class _NoRealView:
 
     def open_window(self, command):
         raise AssertionError("inject a fake iTerm2: this test would run the real osascript")
+
+    def tmux_settings(self):
+        raise AssertionError("inject a fake iTerm2: this test would read the real iTerm2 settings")
 
 
 @pytest.fixture(autouse=True)
@@ -528,10 +532,16 @@ def view(tmp_path):
     tmux.write_text("#!/bin/sh\nexit 99\n")
     tmux.chmod(0o755)
     (tmp_path / "iTerm.app").mkdir()
+    # D26's pair: the two tmux windows land as two tabs of the one attaching window.
+    tabs_set = plistlib.dumps({"OpenTmuxWindowsIn": 2, "AutoHideTmuxClientSession": True}).decode()
 
     def answer(argv):
         if "new-window" in argv:
             return (0, "%9 999\n", "")
+        if argv[0] == "defaults":
+            return (0, tabs_set, "")
+        if argv[0] == "plutil":
+            return (0, "3.7.3\n", "")
         return (0, "", "")
 
     mock_run = FakeRun(answer)
@@ -634,6 +644,37 @@ def test_should_open_the_view_without_the_runner_when_open_is_run(tmp_path, monk
         "message": "Done",
         "data": {"summary": "Opened the Factory view in iTerm2 (Factory and Labs tabs)."},
     }
+
+
+def test_should_print_the_setting_paths_and_exit_zero_when_the_tab_pair_is_off(
+    tmp_path, monkeypatch, capsys, view
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    pair_off = plistlib.dumps({"OpenTmuxWindowsIn": 1, "AutoHideTmuxClientSession": False}).decode()
+
+    def answer(argv):
+        if "new-window" in argv:
+            return (0, "%9 999\n", "")
+        if argv[0] == "defaults":
+            return (0, pair_off, "")
+        return (0, "3.7.3\n", "")
+
+    view["run"].respond = answer
+    target = main
+
+    # Act
+    exit_code = target(["open"], environment={}, tmux=view["tmux"], iterm=view["iterm"])
+
+    # Assert
+    assert exit_code == 0
+    printed = capsys.readouterr().out
+    assert printed == f"{TABS_NOT_SET}\n"
+    assert "iTerm2 → Settings → General → tmux" in printed
+    assert "'Open tmux windows as tabs in the attaching window'" in printed
+    assert "'Automatically bury the tmux client session after connecting'" in printed
+    assert f"Then run: {ATTACH}." in printed
+    assert ["osascript", "-e", OPEN_SCRIPT] in view["run"].argvs
 
 
 def test_should_print_attach_command_and_exit_zero_when_macos_refuses_the_automation(

@@ -1,5 +1,7 @@
 from typing import Protocol
 
+from celestia.shared.domain.types.iterm_tmux_settings import ItermTmuxSettings
+
 
 class ItermApi(Protocol):
     """iTerm2 on the User's Mac, driven by AppleScript from the `celestia` CLI only (D26)."""
@@ -8,5 +10,12 @@ class ItermApi(Protocol):
         """Open a window with the default profile that runs `command`.
 
         Returns None when the window opened; else the reason in plain words.
+        """
+        ...
+
+    def tmux_settings(self) -> ItermTmuxSettings:
+        """Read the two tmux settings D26 needs and the app's version.
+
+        A read only: the CLI never writes an iTerm2 setting. A key iTerm2 answers nothing for is None.
         """
         ...
