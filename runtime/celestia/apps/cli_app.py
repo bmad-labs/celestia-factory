@@ -311,8 +311,8 @@ def _auth_command(
         params = {"action": action}
     response = call_runner(runner, "control.login", params)
     if response.error_code is ErrorCode.RUNNER_UNAVAILABLE:
-        message = auth_before_runner(LoginState.NONE)
-        return Response.failure(ErrorCode.LOGIN_REQUIRED, message), message
+        message = "The Factory runner is not running; run `celestia start`, then run `celestia login` again."
+        return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
     url = (response.data or {}).get("url")
     if (
         response.status is Status.OK
@@ -334,15 +334,22 @@ def _auth_without_runner(
     can fix the sign-in before its first `start` (FR-44).
     """
     home = _factory_home(environment)
-    reader = auth or ClaudeAuthProcessApi(home.claude_tools, home.claude_config)
+    pin = pin_of(Path.cwd(), config_directory)
+    if auth is None:
+        if not (home.claude_tools / pin / "claude").is_file():
+            message = (
+                "The Factory's Claude Code is not installed; run `celestia start`: it installs "
+                "the pinned version and prints the sign-in step."
+            )
+            return Response.failure(ErrorCode.TOOL_CHECK_FAILED, message), message
+        reader: ClaudeAuthApi = ClaudeAuthProcessApi(home.claude_tools, home.claude_config)
+    else:
+        reader = auth
     try:
-        presenter = ReadAuthStatusUseCase(reader, pin_of(Path.cwd(), config_directory)).execute()
+        presenter = ReadAuthStatusUseCase(reader, pin).execute()
     except FactoryError:
-        message = (
-            "The Factory's Claude Code did not answer; run `celestia install-check` to install "
-            "the pinned version."
-        )
-        return Response.failure(ErrorCode.TOOL_CHECK_FAILED, message), message
+        message = "The Factory's Claude Code did not answer; run `celestia start` and read its log."
+        return Response.failure(ErrorCode.UNKNOWN, message), message
     message = auth_before_runner(presenter.state)
     data = presenter.to_data()
     if presenter.state is LoginState.VERIFIED:
