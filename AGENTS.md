@@ -243,6 +243,24 @@ Every Story ends with a user acceptance test when the harness can run one. The c
 - **Skip:** a Story with no user-visible behaviour needs no UAT; say so in its spec.
 - **Run every UAT on the VM (section 15).** Start the VM, run the cases there, stop the VM before the run summary. The host is not the test bed.
 
+#### UAT harness facts, measured on `factory-lab`
+
+Each row below cost a run to learn. Check the list before writing a case.
+
+| Fact | What the case does instead |
+| --- | --- |
+| A pane capture scrolls. A long question left the PO's pane within nine minutes, so a capture taken later held no question and the case failed while the behaviour was correct. | Read the Agent's own words from its transcript: `$FACTORY_HOME/claude/projects/<cwd-slug>/<session_id>.jsonl`, with `registry/sessions.json` mapping `agent_id` to `session_id`. Keep the pane capture as evidence beside it, never as the pass condition. |
+| A court plans only when the product has no approved plan. With one on `staging`, the PO correctly answers that there is nothing to plan. | Reset `staging` to the commit before the last Plan PR merged (`PRE_PLAN`), re-apply the skill under test on top, force-push, fetch. That reset is the case's Given. |
+| An empty commit cannot prove a moved-head refusal: a change inside one approved unit merges on the verdict by design (AD-16) and consults no record. | Move the head with a commit that leaves the unit — add another work unit or a Story of another unit — then ask at the new head. |
+| A head that moved by the runner's own `approved_by:` commit is not a moved head; the merge at the recorded head was correct. | Read `git log` on the branch before calling a merged head a defect. |
+| A court reset must keep `$FACTORY_HOME/registry/runtime.json`; `celestia start` reloads the launchd job only when the running runner answers another tree. | Remove the state worktree and its branch, keep the record. |
+| `tests/uat/run/` exists only in the guest, so a host `rsync --delete` destroys a run that was not copied out. | Copy the run folder to the host before any sync, and exclude `tests/uat/run/` from a host-to-guest sync. |
+| A runtime deploy copies `celestia/` and `VERSION` only. A tracked `.pyc` under `.factory-runtime` dirtied the PO's worktree in the middle of a plan. | Deploy with `--exclude __pycache__ --exclude '*.pyc'`; never copy `runtime/config/`. |
+| An SSH `claude auth status` answers `loggedIn: false` on the guest by design: the login keychain is locked to the SSH process, while the court's Agents read the GUI session's keychain through the launchd runner. | Test the court, not the SSH shell. `claude -p` failing over SSH says nothing about a run. |
+| Every Agent turn answering `Your organization has disabled Claude subscription access for Claude Code` is an environment fault, not a Story result. | Stop the case `NOT RUN`, quote the line, and tell the User. |
+| `tmux send-keys` without `-l` cannot type a line into an Agent's pane. | Send the text with `-l`, then a separate `Enter`. |
+| `celestia pr open` caps `summary` at 600 characters, and a refused request needs a new `request_id` on the retry. | Keep the read-back short, or expect one recovery round in the transcript. |
+
 **Detail:**
 
 - `designs/01-project-structure/README.md` — source tree, test location, dependency rules
