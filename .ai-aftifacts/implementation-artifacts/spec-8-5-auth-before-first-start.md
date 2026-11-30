@@ -204,3 +204,23 @@ restore the Factory sign-in. If the sign-in is absent, 01 is BLOCKED (environmen
 - `celestia auth` waits up to `CLAUDE_AUTH_STATUS_TIMEOUT` (10 s, `timings.py:104`) with no progress line,
   under NFR-7's 5 s rule. Both paths share the wait today; 8.5 changes neither. Reason: pre-existing, and
   out of this Story's ACs.
+
+## Verification
+
+Gates at `37f0447`: `ruff format --check` 1134 files already formatted, `ruff check` all checks passed,
+`pytest` **5909 passed**, `node --test` **36 pass, 0 fail** (`report-verify-8-5-final.md`).
+
+UAT on `factory-lab` with the window up (`tart-box gui`), run `tests/uat/run/2026-11-30-03/`. Each case ran
+in a GUI Terminal, because only that security session can open the login keychain:
+
+| Case | Result | The observation |
+| --- | --- | --- |
+| `TC-8.5-01` | PASS | no runner: `CF000`, `data.state` `verified`, exit 0, plain line "Claude Code is logged in.", no `CF601`, no `method` key |
+| `TC-8.5-02` | PASS | scratch home with the pinned binary and an empty config: `CF612`, exit 3, "…Run `celestia start`: it starts the runner and prints the authorize URL to open.", no URL, no `--code`, and the stale `registry/login.json` byte-equal after the call |
+| `TC-8.5-03` | PASS | runner `control.auth` and the CLI read both `verified`; the runner shape carries `method`, the local shape does not; `states-agree True` |
+
+Not observed live: the `CF607` branch (the guest always holds the pinned binary), `start`'s own install step,
+and any machine without a signed-in Factory. All three are pinned by unit tests.
+
+The deploy that ran this Story is the product's `origin/main` at `26ab0dd`, which also dropped the last
+tracked `.pyc` from the deployed runtime.
