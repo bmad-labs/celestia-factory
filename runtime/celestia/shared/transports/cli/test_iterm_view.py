@@ -21,11 +21,13 @@ PAIR_OFF = ItermTmuxSettings(version="3.7.3", open_tmux_windows_in=1, auto_hide_
 class FakeTmux:
     """The session runs once `up_after` has_session checks have failed."""
 
-    def __init__(self, up_after=0, attached=False):
+    def __init__(self, up_after=0, attached=False, name_error=None):
         self.up_after = up_after
         self.checks = 0
         self.attached = attached
+        self.name_error = name_error
         self.placeholders = []
+        self.named = 0
 
     def has_session(self):
         self.checks += 1
@@ -33,6 +35,11 @@ class FakeTmux:
 
     def view_attached(self):
         return self.attached
+
+    def name_tabs_after_windows(self):
+        self.named += 1
+        if self.name_error is not None:
+            raise self.name_error
 
     def open_placeholder(self, tab, text):
         self.placeholders.append((tab, text))
@@ -81,6 +88,8 @@ def test_should_open_one_window_when_the_two_tab_settings_are_set():
     assert result == "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
     assert mock_iterm.commands == [ATTACH]
     assert mock_iterm.settings_reads == 1
+    # Criterion 1: the tabs carry the window names, so the pair is set once on the path that opens.
+    assert mock_tmux.named == 1
     assert mock_tmux.placeholders == [
         ("Labs", "No Lab runs yet. The Delivery Manager opens one for each Story."),
     ]
@@ -104,6 +113,8 @@ def test_should_say_the_view_is_already_there_when_a_view_is_attached():
     assert mock_iterm.settings_reads == 1
     # S1: "nothing new was opened" is true, so no tmux window is written on this path.
     assert mock_tmux.placeholders == []
+    # An attached session from before this version is relabelled too.
+    assert mock_tmux.named == 1
 
 
 def test_should_say_only_the_view_is_already_there_when_the_pair_is_set():
@@ -253,13 +264,14 @@ def test_should_wait_for_the_session_then_open_when_it_comes_up_within_the_wait(
 
 def test_should_print_attach_command_without_iterm2_when_the_session_never_comes_up():
     # Arrange
+    mock_tmux = FakeTmux(up_after=10_000)
     mock_iterm = FakeIterm()
     clock = FakeClock()
     target = open_view
 
     # Act
     result = target(
-        FakeTmux(up_after=10_000),
+        mock_tmux,
         mock_iterm,
         wait=timedelta(seconds=10),
         monotonic=clock.monotonic,
@@ -269,7 +281,23 @@ def test_should_print_attach_command_without_iterm2_when_the_session_never_comes
     # Assert
     assert result == f"Open the Factory view with: {ATTACH} (the tmux session factory is not running)."
     assert mock_iterm.commands == []
+    assert mock_tmux.named == 0
     assert clock.now == pytest.approx(10)
+
+
+def test_should_open_the_view_when_the_tab_title_option_is_refused():
+    # Arrange
+    mock_tmux = FakeTmux(name_error=FactoryError(ErrorCode.UNKNOWN, "tmux set-option failed"))
+    mock_iterm = FakeIterm()
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result == "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
+    assert mock_tmux.named == 1
+    assert mock_iterm.commands == [ATTACH]
 
 
 def test_should_print_attach_command_and_reason_when_iterm2_cannot_open():

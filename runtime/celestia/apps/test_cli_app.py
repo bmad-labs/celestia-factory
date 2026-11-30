@@ -79,6 +79,9 @@ class _NoRealView:
     def open_placeholder(self, tab, text):
         raise AssertionError("inject a fake tmux: this test would run the real tmux")
 
+    def name_tabs_after_windows(self):
+        raise AssertionError("inject a fake tmux: this test would run the real tmux")
+
     def open_window(self, command):
         raise AssertionError("inject a fake iTerm2: this test would run the real osascript")
 

@@ -143,6 +143,16 @@ class TmuxCliApi:
         listed = self._tmux("list-clients", "-t", SESSION, "-F", VIEW_CLIENT_FORMAT)
         return any(line.strip() == "1" for line in listed.stdout.splitlines())
 
+    def name_tabs_after_windows(self) -> None:
+        """Give each iTerm2 tmux tab its window name as the label.
+
+        Measured on the guest: a `-CC` tab follows `set-titles-string` only when `set-titles` is on; with
+        it off the tab keeps iTerm2's own `user@host:path`. The options live on the private server, so a
+        session created before this version is relabelled as well. A refused option is ignored.
+        """
+        self._tmux("set-option", "-g", "set-titles", "on")
+        self._tmux("set-option", "-g", "set-titles-string", "#{window_name}")
+
     def _has_window(self, name: str) -> bool:
         listed = self._tmux("list-windows", "-t", SESSION, "-F", "#{window_name}")
         return name in listed.stdout.split()

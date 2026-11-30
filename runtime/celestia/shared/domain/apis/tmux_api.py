@@ -26,6 +26,14 @@ class TmuxApi(Protocol):
         """True when an iTerm2 control client is attached, so `open` must not add a second window."""
         ...
 
+    def name_tabs_after_windows(self) -> None:
+        """Make iTerm2 label each tab with its tmux window name, so the tabs read `Factory` and `Labs`.
+
+        The options are set on the private `celestia` server, so a session made before an upgrade is
+        fixed too. A refusal is ignored: a tab title must never cost the view.
+        """
+        ...
+
     def windows(self) -> list[TmuxWindowState]:
         """Every pane of the `factory` session; `[]` when the session does not run."""
         ...
