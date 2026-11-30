@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 11-10-2026 18:58
+last_updated: 11-30-2026 15:18
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -132,14 +132,14 @@ development_status:
   7-7-publish-the-factory-wiki-to-staging: done
   epic-7-retrospective: done
 
-  epic-8: in-progress
-  8-1-every-agent-has-its-contacts-from-the-first-minute: backlog
-  8-2-the-po-asks-before-the-plan-pr-opens: backlog
-  8-3-the-plan-names-a-spec-the-po-can-write: backlog
-  8-4-stop-says-which-agent-it-waits-for: backlog
-  8-5-the-sign-in-can-be-read-before-the-first-start: backlog
-  8-6-the-court-opens-as-one-window-with-two-tabs: backlog
-  epic-8-retrospective: optional
+  epic-8: done  # every Story merged at 26236a2
+  8-1-every-agent-has-its-contacts-from-the-first-minute: done  # 5084dac
+  8-2-the-po-asks-before-the-plan-pr-opens: done  # f7dafd3
+  8-3-the-plan-names-a-spec-the-po-can-write: done  # 6b6cbd4
+  8-4-stop-says-which-agent-it-waits-for: done  # 8d73e9f
+  8-5-the-sign-in-can-be-read-before-the-first-start: done  # 2a1eac7
+  8-6-the-court-opens-as-one-window-with-two-tabs: done  # 808116f
+  epic-8-retrospective: done  # epic-8-retro-2026-11-30.md
 action_items:
   - id: RETRO-1-01
     summary: A wake's socket rung needed the auth line; the spine, context and 
