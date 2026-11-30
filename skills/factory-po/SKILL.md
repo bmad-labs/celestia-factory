@@ -462,15 +462,19 @@ apply. The loop for a new unit or a first split:
    `po:decision:<unit>:<first 7 characters of the head>`. Run `celestia decision record` at that head
    with `subject: split` for the first split or `new-epic` for a new unit, the question you asked, the
    User's words exactly, `where` (your session id and the turn when the words came in your pane, or the
-   GitHub link), `pr` (the Plan PR), `sha` (that 40-character head) and `work_unit`. The copy lands on
-   the PR for the User to correct. One record, at that head, with one `request_id`: a new head takes a
-   new one. A retry of the same answer at the same head reuses that `request_id` and writes nothing new.
+   GitHub link), `pr` (the Plan PR), `sha` (that 40-character head) and `work_unit`. The copy on the PR
+   is for the User to correct, not an approval gate: the PR does not wait for the User to read it. A
+   correction arrives as a `user-reply`, and you record it again at the new head. One record, at that
+   head, with one `request_id`: a new head takes a new one. A retry of the same answer at the same head
+   reuses that `request_id` and writes nothing new.
 5. When `celestia decision record` refuses, read the answer first. `CF101` means a field is missing or
    malformed, and a short `sha` is the usual cause: fix it, read the head again, and call again with the
    same `request_id`. `CF104` means that `request_id` was used with other input, so the answer changed:
    call again with a new one, and ask the User again when the answer no longer covers the plan.
-6. Tell the Delivery Manager the PR, that SHA and the unit, and say it is the PR's current head. It runs
-   `celestia request merge` at that head.
+6. Tell the Delivery Manager at once, before your Handover Note and before you write to the User: the
+   PR, that 40-character SHA and the unit, and say it is the PR's current head. It runs
+   `celestia request merge` at that head. The record is the approval, so an open PR the User has not
+   read is no reason to wait.
 7. A refusal comes back as `request.refused`. `CF101` means the SHA you named is not the PR's current
    head, so a commit moved it: read the head again and send that one. `CF401` means the PR is at the head
    you named and no record covers that PR, head and unit, or the PR does not stay inside an approved
