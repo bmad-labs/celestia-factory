@@ -1236,6 +1236,8 @@ def test_should_answer_the_signed_in_state_and_exit_zero_when_auth_runs_with_no_
     # Arrange
     monkeypatch.chdir(tmp_path)
     config = tmp_path / "config"
+    config.mkdir()
+    (config / "factory.toml").write_text('claude_code_version = "2.1.307"\n', encoding="utf-8")
     auth = FakeAuth(logged_in=True)
     target = main
 
@@ -1248,6 +1250,7 @@ def test_should_answer_the_signed_in_state_and_exit_zero_when_auth_runs_with_no_
     assert printed["code"] == "CF000"
     assert printed["data"]["state"] == "verified"
     assert auth.statuses == 1
+    assert auth.pins == ["2.1.307"]
     assert auth.starts == 0
 
 
