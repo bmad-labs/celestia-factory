@@ -76,7 +76,7 @@ def test_should_name_the_question_before_the_plan_pr_when_the_po_reads_the_plan_
     answered = approval.index("Read the answer against the question")
     opened = approval.index("then open its Plan PR as `### The Plan PR` says")
     recorded = approval.index("`celestia decision record`")
-    delivery = approval.index("Tell the Delivery Manager at once")
+    delivery = approval.index("tell the Delivery Manager at once")
     merged = approval.index("`celestia request merge`")
 
     # Assert
@@ -96,7 +96,6 @@ def test_should_call_the_copy_on_the_pr_a_correction_when_the_record_lands():
     approval = _prose(APPROVAL)
     expected = [
         "The copy on the PR is for the User to correct, not an approval gate",
-        "the PR does not wait for the User to read it",
         "A correction arrives as a `user-reply`, and you record it again at the new head",
     ]
 
@@ -105,6 +104,30 @@ def test_should_call_the_copy_on_the_pr_a_correction_when_the_record_lands():
 
     # Assert
     assert missing == []
+
+
+def test_should_hold_the_merge_request_when_the_users_answer_says_to_wait():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        "Unless the User's answer says to wait",
+        'A "not yet", "I read the PR first" or "let me look" in `user_words` stands',
+        "keep the PR open, send no merge request, and say in your pane that you wait for the User's word",
+        (
+            "When the User then says go, that is a new answer at that head: record it, with a new "
+            "`request_id` when the words changed, and then tell the Delivery Manager to merge at that head"
+        ),
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+    hold = approval.index("Unless the User's answer says to wait")
+    delivery = approval.index("tell the Delivery Manager at once")
+    merged = approval.index("`celestia request merge`")
+
+    # Assert
+    assert missing == []
+    assert hold < delivery < merged
 
 
 def test_should_leave_the_question_in_the_pane_and_open_no_plan_pr_when_the_user_has_not_answered():
