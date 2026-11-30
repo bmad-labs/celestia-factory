@@ -310,6 +310,9 @@ def _auth_command(
         action = "start"
         params = {"action": action}
     response = call_runner(runner, "control.login", params)
+    if response.error_code is ErrorCode.RUNNER_UNAVAILABLE:
+        message = auth_before_runner(LoginState.NONE)
+        return Response.failure(ErrorCode.LOGIN_REQUIRED, message), message
     url = (response.data or {}).get("url")
     if (
         response.status is Status.OK
@@ -332,11 +335,19 @@ def _auth_without_runner(
     """
     home = _factory_home(environment)
     reader = auth or ClaudeAuthProcessApi(home.claude_tools, home.claude_config)
-    presenter = ReadAuthStatusUseCase(reader, pin_of(Path.cwd(), config_directory)).execute()
+    try:
+        presenter = ReadAuthStatusUseCase(reader, pin_of(Path.cwd(), config_directory)).execute()
+    except FactoryError:
+        message = (
+            "The Factory's Claude Code did not answer; run `celestia install-check` to install "
+            "the pinned version."
+        )
+        return Response.failure(ErrorCode.TOOL_CHECK_FAILED, message), message
     message = auth_before_runner(presenter.state)
+    data = presenter.to_data()
     if presenter.state is LoginState.VERIFIED:
-        return Response.ok(message, presenter.to_data()), message
-    return Response.failure(ErrorCode.LOGIN_REQUIRED, message), message
+        return Response.ok(message, data), message
+    return Response(ErrorCode.LOGIN_REQUIRED, message, data), message
 
 
 def _factory_home(environment: Mapping[str, str]) -> FactoryHome:

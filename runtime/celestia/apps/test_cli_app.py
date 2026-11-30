@@ -1300,6 +1300,93 @@ def test_should_answer_from_the_runner_and_read_no_status_locally_when_a_runner_
     assert local_auth.statuses == 0
 
 
+def test_should_answer_cf607_naming_install_check_when_auth_runs_with_no_runner_and_no_claude(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    auth = FakeAuth(error=FactoryError(ErrorCode.UNKNOWN, "claude auth status --json did not answer"))
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config, auth=auth)
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 3
+    assert printed["code"] == "CF607"
+    assert "celestia install-check" in printed["message"]
+    assert "runner log" not in printed["message"]
+
+
+def test_should_read_the_factory_claude_tools_and_config_folder_when_auth_runs_with_no_runner(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    constructed: list[tuple[Path, Path]] = []
+
+    class RecordingClaudeAuth:
+        def __init__(self, tools, config_folder):
+            constructed.append((tools, config_folder))
+            self._auth = FakeAuth(logged_in=True)
+
+        def status(self, pin):
+            return self._auth.status(pin)
+
+    monkeypatch.setattr(cli_app, "ClaudeAuthProcessApi", RecordingClaudeAuth)
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config)
+
+    # Assert
+    assert exit_code == 0
+    assert constructed == [(HOME.claude_tools, HOME.claude_config)]
+
+
+def test_should_answer_none_and_keep_the_stale_login_when_no_runner_reads_the_state(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    login_file = HOME.login_file
+    login_file.parent.mkdir(parents=True)
+    stale = b'{"url":"https://claude.com/cai/oauth/authorize?state=stale"}\n'
+    login_file.write_bytes(stale)
+
+    # Act
+    response, _summary = cli_app._auth_without_runner(ENVIRONMENT, config, FakeAuth(logged_in=False))
+
+    # Assert
+    assert response.error_code is ErrorCode.LOGIN_REQUIRED
+    assert response.data == {"state": "none"}
+    assert login_file.read_bytes() == stale
+
+
+def test_should_refuse_cf612_naming_celestia_start_when_login_code_runs_with_no_runner(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    target = main
+
+    # Act
+    exit_code = target(
+        ["login", "--code", "123456", "--json"], environment=ENVIRONMENT, config_directory=config
+    )
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 3
+    assert printed["code"] == "CF612"
+    assert "celestia start" in printed["message"]
+    assert "123456" not in printed["message"]
+    assert "--code" not in printed["message"]
+
+
 def test_should_print_the_url_when_the_user_starts_a_login(tmp_path, monkeypatch, capsys):
     # Arrange
     monkeypatch.chdir(tmp_path)

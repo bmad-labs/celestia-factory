@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from celestia.shared.domain.apis.claude_auth_api import LoginAttempt
 from celestia.shared.domain.types.auth_status import AuthStatus
+from celestia.utils.factory_error import FactoryError
 
 
 class FakeLoginChild:
@@ -32,16 +33,22 @@ class FakeAuth:
         logged_in: bool = True,
         method: str = "oauth",
         url: str = "https://claude.com/cai/oauth/authorize?state=example",
+        error: FactoryError | None = None,
     ) -> None:
         self.logged_in = logged_in
         self.method = method
         self.url = url
+        self.error = error
         self.child: FakeLoginChild | None = None
         self.starts = 0
         self.statuses = 0
+        self.pins: list[str] = []
 
     def status(self, pin: str) -> AuthStatus:
         self.statuses += 1
+        self.pins.append(pin)
+        if self.error is not None:
+            raise self.error
         return AuthStatus(self.logged_in, self.method if self.logged_in else "none")
 
     def start_login(self, pin: str, timeout) -> LoginAttempt:

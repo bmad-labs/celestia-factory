@@ -28,5 +28,6 @@ def test_should_answer_none_and_start_no_child_when_claude_code_reports_no_login
     # Assert
     assert presenter.state is LoginState.NONE
     assert auth.statuses == 1
+    assert auth.pins == [PIN]
     assert auth.starts == 0
     assert "url" not in presenter.to_data()
