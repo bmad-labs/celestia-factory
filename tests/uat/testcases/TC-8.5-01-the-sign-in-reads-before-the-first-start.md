@@ -15,12 +15,23 @@ installed; no scratch home is used. No GitHub write, no product edit and no Agen
 YES — it reads the `--json` output, the exit code, the Factory binary's own `auth status`, and a
 screenshot of the GUI session.
 
+## Environment
+
+```bash
+export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the Factory checkout}"
+export RUN_DIR="${RUN_DIR:?export RUN_DIR to the folder of this run}"
+export PRODUCT_ROOT="${PRODUCT_ROOT:-$HOME/uat/celestia-factory-test}"
+export FACTORY_HOME="${FACTORY_HOME:-$HOME/.celestia/bmad-labs-celestia-factory-test}"
+export CELESTIA="$FACTORY_HOME/bin/celestia"
+mkdir -p "$RUN_DIR/evidence"
+```
+
 ## Preconditions
 
 - [ ] `PROJECT_ROOT` names the Factory checkout (verify: `test -f "$PROJECT_ROOT/runtime/celestia/apps/cli_app.py"; echo $?` prints `0`)  
 - [ ] `RUN_DIR` names this run's folder and `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"`)  
 - [ ] The VM `factory-lab` is running with its window up (verify: `tart-box status` prints `tart-box: factory-lab is on`)  
-- [ ] The installed runtime on the guest product's `origin/main` carries this Story (verify: `"$CELESTIA" auth --help` names `auth`)  
+- [ ] The deployed runtime the shim runs carries this Story (verify: `grep -c auth_before_runner "$PRODUCT_ROOT/.factory-runtime/celestia/apps/cli_app.py"` prints `1`)  
 
 ---
 
@@ -38,6 +49,7 @@ export PRODUCT_ROOT="${PRODUCT_ROOT:-$HOME/uat/celestia-factory-test}"
 export FACTORY_HOME="${FACTORY_HOME:-$HOME/.celestia/bmad-labs-celestia-factory-test}"
 export CELESTIA="$FACTORY_HOME/bin/celestia"
 mkdir -p "$RUN_DIR/evidence"
+"$CELESTIA" stop > "$RUN_DIR/evidence/tc-8501-stop.txt" 2>&1 || true
 pgrep -f "runner_app.py --home $FACTORY_HOME" > "$RUN_DIR/evidence/tc-8501-runner-pids.txt" || true
 cat "$RUN_DIR/evidence/tc-8501-runner-pids.txt"
 ```  
@@ -66,6 +78,8 @@ cat "$RUN_DIR/evidence/tc-8501-auth.json" "$RUN_DIR/evidence/tc-8501-exit.txt" \
 (verify: `cat "$RUN_DIR/evidence/tc-8501-auth.txt"` prints `Claude Code is logged in.`)  
 **And** it never answers `CF601`  
 (verify: `grep -c CF601 "$RUN_DIR/evidence/tc-8501-auth.json" "$RUN_DIR/evidence/tc-8501-auth.txt"` prints `0` for each file and `grep` exits 1)  
+**And** the answer is the CLI's own read, not `control.auth`  
+(verify: `python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("method" in d["data"])' "$RUN_DIR/evidence/tc-8501-auth.json"` prints `False`, because the runner's `control.auth` carries `method` and the CLI presenter does not)  
 **And** the GUI session is the session that read true  
 (verify: `cua-vm` screenshot `$RUN_DIR/evidence/tc-8501-screen.png` shows the Terminal window and its
 prompt; one line states that the window is a GUI session and its `auth status` matches
