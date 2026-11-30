@@ -4,10 +4,16 @@ from collections.abc import Callable
 from pathlib import Path
 
 from celestia.shared.config.load_config import FACTORY_FILE
+from celestia.shared.domain.enums.login_state import LoginState
 from celestia.utils.error_codes import Status
 from celestia.utils.response import Response
 
 OPEN_COMMAND = "open"
+AUTH_LOGGED_IN = "Claude Code is logged in."
+AUTH_START_FOR_URL = (
+    "Claude Code is not logged in. Run `celestia start`: it starts the runner and prints the "
+    "authorize URL to open."
+)
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -44,6 +50,15 @@ def auth_summary(response: Response) -> str:
     if state == "pending":
         return f"Claude Code is not logged in. A login waits: {data.get('url')}"
     return "Claude Code is not logged in; run `celestia login`."
+
+
+def auth_before_runner(state: LoginState) -> str:
+    """`celestia auth` with no runner: the state, and `celestia start` as the next step.
+
+    No authorize URL exists before a runner holds a login child, so the sentence names the command
+    that prints one (FR-44, `error-codes.md`).
+    """
+    return AUTH_LOGGED_IN if state is LoginState.VERIFIED else AUTH_START_FOR_URL
 
 
 def login_summary(response: Response, action: str) -> str:

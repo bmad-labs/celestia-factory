@@ -28,6 +28,7 @@ from celestia.modules.control.usecases.fakes import (
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess
+from celestia.shared.api.impl import claude_auth_api
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
@@ -1227,6 +1228,195 @@ def test_should_print_the_login_state_when_the_user_runs_auth(tmp_path, monkeypa
     # Assert
     assert exit_code == 0
     assert capsys.readouterr().out == "Claude Code is not logged in; run `celestia login`.\n"
+
+
+def test_should_answer_the_signed_in_state_and_exit_zero_when_auth_runs_with_no_runner(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    config.mkdir()
+    (config / "factory.toml").write_text('claude_code_version = "2.1.307"\n', encoding="utf-8")
+    auth = FakeAuth(logged_in=True)
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config, auth=auth)
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert printed["code"] == "CF000"
+    assert printed["data"]["state"] == "verified"
+    assert auth.statuses == 1
+    assert auth.pins == ["2.1.307"]
+    assert auth.starts == 0
+
+
+def test_should_answer_cf612_naming_celestia_start_and_no_url_when_auth_runs_with_no_runner_and_no_sign_in(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    login_file = HOME.login_file
+    login_file.parent.mkdir(parents=True)
+    stale = b'{"url":"https://claude.com/cai/oauth/authorize?state=stale"}\n'
+    login_file.write_bytes(stale)
+    auth = FakeAuth(logged_in=False)
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config, auth=auth)
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 3
+    assert printed["code"] == "CF612"
+    assert "celestia start" in printed["message"]
+    assert "http" not in printed["message"]
+    assert "--code" not in printed["message"]
+    assert "url" not in printed
+    assert login_file.read_bytes() == stale
+    assert auth.starts == 0
+
+
+def test_should_answer_from_the_runner_and_read_no_status_locally_when_a_runner_runs(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = _login_config(tmp_path)
+    local_auth = FakeAuth(logged_in=False)
+    target = main
+
+    # Act
+    with running_runner(config, FakeAuth(logged_in=True)):
+        exit_code = target(
+            ["auth", "--json"], environment=ENVIRONMENT, config_directory=config, auth=local_auth
+        )
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert printed["data"]["state"] == "verified"
+    assert local_auth.statuses == 0
+
+
+def test_should_answer_cf607_naming_celestia_start_when_auth_runs_with_no_runner_and_no_claude(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config)
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 3
+    assert printed["code"] == "CF607"
+    assert "celestia start" in printed["message"]
+    assert "install-check" not in printed["message"]
+
+
+@pytest.mark.parametrize("failure", ["bad-json", "timeout"])
+def test_should_answer_cf999_naming_celestia_start_when_a_present_claude_does_not_answer(
+    failure, tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    binary = tmp_path / "tools" / "claude" / "2.1.308" / "claude"
+    binary.parent.mkdir(parents=True)
+    script = "#!/bin/sh\necho not-json\n" if failure == "bad-json" else "#!/bin/sh\nsleep 5\n"
+    binary.write_text(script, encoding="utf-8")
+    binary.chmod(0o755)
+    if failure == "timeout":
+        monkeypatch.setattr(claude_auth_api, "CLAUDE_AUTH_STATUS_TIMEOUT", timedelta(seconds=0.05))
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config)
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 1
+    assert printed["code"] == "CF999"
+    assert "celestia start" in printed["message"]
+    assert "runner log" not in printed["message"]
+
+
+def test_should_read_the_factory_claude_tools_and_config_folder_when_auth_runs_with_no_runner(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    binary = tmp_path / "tools" / "claude" / "2.1.308" / "claude"
+    binary.parent.mkdir(parents=True)
+    binary.write_text("", encoding="utf-8")
+    constructed: list[tuple[Path, Path]] = []
+
+    class RecordingClaudeAuth:
+        def __init__(self, tools, config_folder):
+            constructed.append((tools, config_folder))
+            self._auth = FakeAuth(logged_in=True)
+
+        def status(self, pin):
+            return self._auth.status(pin)
+
+    monkeypatch.setattr(cli_app, "ClaudeAuthProcessApi", RecordingClaudeAuth)
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config)
+
+    # Assert
+    assert exit_code == 0
+    assert constructed == [(HOME.claude_tools, HOME.claude_config)]
+
+
+def test_should_answer_none_and_keep_the_stale_login_when_no_runner_reads_the_state(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    login_file = HOME.login_file
+    login_file.parent.mkdir(parents=True)
+    stale = b'{"url":"https://claude.com/cai/oauth/authorize?state=stale"}\n'
+    login_file.write_bytes(stale)
+
+    # Act
+    response, _summary = cli_app._auth_without_runner(ENVIRONMENT, config, FakeAuth(logged_in=False))
+
+    # Assert
+    assert response.error_code is ErrorCode.LOGIN_REQUIRED
+    assert response.data == {"state": "none"}
+    assert login_file.read_bytes() == stale
+
+
+@pytest.mark.parametrize("action", [[], ["--code", "123456"], ["--cancel"]], ids=["login", "code", "cancel"])
+def test_should_refuse_cf601_naming_celestia_start_when_login_runs_with_no_runner(
+    action, tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    target = main
+
+    # Act
+    exit_code = target(["login", *action, "--json"], environment=ENVIRONMENT, config_directory=config)
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 1
+    assert printed["code"] == "CF601"
+    assert "celestia start" in printed["message"]
+    assert "not logged in" not in printed["message"]
+    assert "123456" not in printed["message"]
 
 
 def test_should_print_the_url_when_the_user_starts_a_login(tmp_path, monkeypatch, capsys):
