@@ -1,0 +1,72 @@
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  50s: not yet
+  55s: not yet
+  60s: not yet
+  65s: not yet
+  70s: not yet
+  75s: not yet
+  80s: not yet
+  85s: not yet
+  90s: not yet
+  95s: not yet
+  100s: not yet
+  105s: not yet
+  110s: not yet
+  115s: not yet
+  121s: not yet
+  126s: not yet
+  131s: not yet
+  136s: not yet
+  141s: not yet
+  146s: not yet
+  151s: not yet
+  156s: not yet
+  161s: not yet
+  166s: not yet
+  171s: not yet
+  176s: not yet
+  181s: not yet
+  186s: not yet
+  191s: not yet
+  196s: not yet
+  201s: not yet
+  206s: not yet
+  211s: not yet
+  216s: not yet
+  221s: not yet
+  226s: not yet
+  231s: not yet
+  236s: not yet
+  241s: not yet
+  247s: not yet
+  252s: not yet
+  257s: not yet
+  262s: not yet
+  267s: not yet
+  272s: not yet
+  277s: not yet
+  282s: not yet
+  287s: not yet
+  292s: not yet
+  297s: not yet
+not met after 302s (attempt 61): sh -c git -C "$1" log --format=%H -n 1 -- .factory/contacts.json | grep -q . &&
+   test -z "$(git -C "$1" status --porcelain -- .factory/contacts.json)" _ /Users/admin/.celestia/bmad-labs-celestia-factory-test/gate/state
+fatal: ambiguous argument ':.factory/contacts.json': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+fatal: ambiguous argument '': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+Traceback (most recent call last):
+  File "<stdin>", line 5, in <module>
+IndexError: list index out of range
+EXIT=0

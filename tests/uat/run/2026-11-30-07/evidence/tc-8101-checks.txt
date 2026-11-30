@@ -1,0 +1,9 @@
+updated-by True
+keys-five True
+four-contacts-each True
+no-self True
+contacts-first True
+rule-selfcheck True
+no-missing-in-transcripts True
+no-missing-in-panes True
+checks-ok True

@@ -60,8 +60,8 @@ def same_decision(record: Record, agent_id: str, fields: Mapping[str, Any]) -> b
 def approves_plan(record: Record, pr: int, sha: str, work_unit: str) -> bool:
     """True when this record is the User's approval of that Plan PR, at that head SHA, for that unit.
 
-    A split recorded in a session with no PR is a real answer about the split, but it approves no merge:
-    the approval covers the SHA the User read (FR-5, FR-18).
+    A `split` or `new-epic` record always names its Plan PR and head, so the approval covers the SHA the
+    User read (FR-5, FR-18); a record for another PR, head or unit approves nothing.
     """
     return (
         record.kind == DECISION

@@ -1,0 +1,8 @@
+{
+  "request_id": "po:pr:uat-bad-path",
+  "kind": "plan",
+  "branch": "plan/uat-bad-path",
+  "title": "UAT: a unit path a Plan PR cannot carry",
+  "summary": "The Blueprint asks for a password reset link.",
+  "body": "- The Blueprint names no currency for the budget."
+}

@@ -1,0 +1,5 @@
+cf101 True
+names-path True
+no-pr True
+exit-2 True
+checks-ok True
