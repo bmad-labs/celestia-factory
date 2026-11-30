@@ -26,6 +26,7 @@ never the product's own report.
 - [ ] The product repo's checked-out skill carries this Story's order (verify:
   `git -C "$PRODUCT_ROOT" show HEAD:.claude/skills/factory-po/SKILL.md | grep -c "its \`path\` and where \`bmad-spec\` comes from"`
   prints `1`)  
+- [ ] `PRE_PLAN` names the commit before the last Plan PR merged (`1c80add` on the guest), and the case resets `staging` to it and re-applies the skill
 - [ ] The product repo's `staging` carries the same skill, because the PO works from `origin/staging`
   (verify: `git -C "$PRODUCT_ROOT" show origin/staging:.claude/skills/factory-po/SKILL.md | grep -c "its \`path\` and where \`bmad-spec\` comes from"`
   prints `1`; if it prints `0`, push the skill and fetch before the run)  
@@ -66,6 +67,22 @@ rm -rf "$FACTORY_HOME/work" "$FACTORY_HOME/logs" "$FACTORY_HOME/spool"
 rm -rf "$FACTORY_HOME/registry/locks" "$FACTORY_HOME/registry/doorbell" "$FACTORY_HOME/registry/env"
 rm -f "$FACTORY_HOME/registry/sessions.json" "$FACTORY_HOME/registry/stop.json" \
   "$FACTORY_HOME/registry/write-journal.txt" "$FACTORY_HOME/registry/meter.json"
+
+# A court plans only when the product has no approved plan. Reset `staging` to the commit before the last
+# Plan PR merged and force-push it: this is the guest scratch repo, and this reset is the case's Given.
+PRE_PLAN="${PRE_PLAN:?export PRE_PLAN to the commit before the last Plan PR merged}"
+export PRE_PLAN
+zsh -lic "git -C $PRODUCT_ROOT fetch origin --quiet"
+git -C "$PRODUCT_ROOT" checkout -q -B staging "$PRE_PLAN"
+# The pre-plan commit predates this Story's skill: put the skill under test back on top of it.
+rsync -a --delete "$PROJECT_ROOT/skills/" "$PRODUCT_ROOT/.claude/skills/"
+git -C "$PRODUCT_ROOT" add -A .claude/skills
+git -C "$PRODUCT_ROOT" -c user.name=uat -c user.email=uat@example.invalid \
+  commit -q -m "chore: deploy the plan spec skill" 2>/dev/null || true
+zsh -lic "git -C $PRODUCT_ROOT -c credential.helper= -c credential.helper='!gh auth git-credential' \
+  push -q -f origin staging"
+git -C "$PRODUCT_ROOT" fetch origin --quiet
+git -C "$PRODUCT_ROOT" checkout -q -B staging origin/staging
 
 # The court holds no answer before the case starts.
 test ! -e "$STATE/.factory/decisions.jsonl"
