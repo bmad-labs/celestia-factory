@@ -1,20 +1,20 @@
 # Current situation — Epic 8 (build leader)
 
-Updated: 2026-11-29, after Story 8.2's UAT run.
+Updated: 2026-11-29, PAUSED by the User during Story 8.3's UAT.
 
 ## State
 
 | Item | Value |
 | --- | --- |
-| Branch | `main`, head `5084dac`, tree clean |
+| Branch | `main`, head `f7dafd3` (8.2 merged); `feat/8-3-plan-names-spec` at `f165d04` (verified, unmerged) |
 | Remote | `origin/main` is 40 commits behind; nothing pushed from the host |
 | Epic | Epic 8 "The court survives a live run" — `epics.md:2034`, six stories |
-| Stories done | 8.4 (merged `8d73e9f`), 8.1 (merged `5084dac`), 8.2 (verified, merging) |
-| Stories remaining | 8.3, 8.5, 8.6 |
+| Stories done | 8.4 (merged `8d73e9f`), 8.1 (merged `5084dac`), 8.2 (merged `f7dafd3`) |
+| Stories remaining | 8.3 (code done and verified at `f165d04`, UAT 03 PASS, 01/02 paused mid-run), 8.5, 8.6 |
 | Agent config | `.leader.json`, preset `deepseek-balanced`, harness `opencode` |
 | Autonomy | **Granted 2026-11-10, extended 2026-11-29**: commit each verified Story, merge its branch, start the next without asking, and run to the end of Epic 8 without a per-Story prompt. Budget is not a constraint; the User holds the subscription. A push of the Factory repo and a scope change still need the User's word |
 | Blocking | None. C1, C2 and E3=A approved and applied 2026-11-10; C3 and T1-T3 applied as details |
-| Next Story | 8.3 (the plan names a spec). It edits the same PO skill 8.2 just changed, so it builds on the merged 8.2 text |
+| Next Story | finish 8.3's UAT 01/02, merge 8.3, then 8.5 and 8.6 |
 | Session | The leader session is long; resume from this note rather than the transcript |
 
 ## Decisions already settled — do not reopen
@@ -61,3 +61,28 @@ node --test "installer/**/test_*.mjs"
 | `factory-lab` VM | the leader; one UAT runner at a time |
 | `tests/uat/run/<date>-<nn>/` | the run that creates it; never reused |
 | `.ai-aftifacts/implementation-artifacts/` | the role that names its file in its brief |
+
+
+## Paused 2026-11-29
+
+- `feat/8-3-plan-names-spec` is at `f165d04`, verified PASS (`report-verify-8-3-r4.md`), 5,919 tests, **not merged**.
+- UAT run `2026-11-29-07`: `TC-8.3-03` PASS (`CF101` naming the path, no PR created). `TC-8.3-01`/`-02` NOT RUN there, because the scratch `staging` still held an approved plan.
+- UAT run `2026-11-29-08`: case `TC-8.3-01` started, and the PO answered every turn with
+  `Your organization has disabled Claude subscription access for Claude Code · Use an Anthropic API key
+  instead` (`evidence/tc-8301-question.txt`). No question appeared in 602 s, so the case did not run.
+  `claude -p` in the guest answers `Not logged in`, and the keychain item `factory-macos-vm-litellm`
+  (account `claude`) is absent. The guest's Claude login is the blocker, not the Story.
+- The `staging` reset itself worked: `origin/staging` is now `11d62d9` (`1c80add` + the Story 8.3
+  skill), the court had no `split` record and no Plan PR. Restoring `origin/staging` to `97d4513`
+  before the next run is a force-push of a known SHA.
+- Run `2026-11-29-08` has no `summary.md`, and its evidence folder exists only in the guest
+  (`/Users/admin/celestia-factory/tests/uat/run/2026-11-29-08/evidence/`). The folder survives on the
+  guest disk while the VM is off. Copy it to the host **before** any host→guest `rsync --delete` sync,
+  or the sync deletes it.
+- The `celestia stop` for that court never completed: the host stopped the VM first, and the SSH session
+  died with `Operation timed out` before the command answered. Expect a possibly stale `Running.`
+  status record and sessions in `still saving` on the next boot; check `celestia status` and clear them
+  before starting a court.
+- Deployed for that run: product `origin/main` = `af4291f` (runtime with the plan spec check).
+- The VM is stopped (`tart-box status` → `factory-lab is off`, `tart list` → `stopped`).
+- Nothing of 8.3 is pushed to the Factory's remote. `main` holds 8.4, 8.1 and 8.2 only.
