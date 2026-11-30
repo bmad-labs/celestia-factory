@@ -1,0 +1,82 @@
+# TC-8.6-03: A second open opens nothing
+
+Proves Story 8.6 acceptance criterion 3 (`epics.md:2165-2166`, FR-45): when a view is already attached,
+nothing new opens, and the command says the view is already there.
+
+**Status**: NOT RUN — runnable on the VM; the leader dispatches the run
+
+**Host / environment**: the VM `factory-lab` booted with `tart-box gui`; a guest Terminal runs the
+commands. This case needs a view from `TC-8.6-01` or `TC-8.6-02` still attached. It makes the session
+itself when that view is gone, so it can also run alone. No runner is started, so the run spends no
+Claude tokens.
+
+**Harness gate**: Control YES — the real CLI runs twice against the real iTerm2. Observation YES — the
+window count comes from iTerm2's own AppleScript and the attached-client count from `tmux list-clients`;
+the CLI's sentence is read beside them, not as their substitute.
+
+## Environment
+
+```bash
+export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the Factory checkout}"
+export RUN_DIR="${RUN_DIR:?export RUN_DIR to the folder of this run}"
+mkdir -p "$RUN_DIR/evidence"
+```
+
+## Preconditions
+
+- [ ] `PROJECT_ROOT` names the guest Factory checkout (verify: `test -f "$PROJECT_ROOT/runtime/celestia/apps/cli_app.py"; echo $?` prints `0`)  
+- [ ] `RUN_DIR` names this run's folder and `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"`)  
+- [ ] The VM runs with its window up (verify: `tart-box status` prints `tart-box: factory-lab is on`)  
+- [ ] One view is attached from an earlier case, or this case made one (verify: `tmux -L celestia list-clients -F '#{client_control_mode}'` prints one `1`)  
+
+---
+
+### TC-8.6-03: A view is attached, so the second open says so and adds nothing
+
+**Priority**: Critical
+**Design Ref**: `epics.md:2165-2166` (Story 8.6, FR-45); `designs/README.md:237` (D26); `shared/transports/cli/iterm_view.py` `ALREADY_ATTACHED`
+
+**Given** one view is attached, from `TC-8.6-01` or `TC-8.6-02`  
+```bash
+export RUN_DIR PROJECT_ROOT
+tmux -L celestia list-clients -F '#{client_control_mode}' > "$RUN_DIR/evidence/tc-8603-clients.txt"
+osascript -e 'tell application "iTerm2" to count windows' > "$RUN_DIR/evidence/tc-8603-windows-before.txt"
+cat "$RUN_DIR/evidence/tc-8603-clients.txt" "$RUN_DIR/evidence/tc-8603-windows-before.txt"
+```  
+**Then** exactly one control-mode client is attached and iTerm2 holds its windows  
+(verify: `cat "$RUN_DIR/evidence/tc-8603-clients.txt"` prints one `1`, and
+`cat "$RUN_DIR/evidence/tc-8603-windows-before.txt"` prints `1`)  
+
+**When** the User runs `open` again from the checkout  
+```bash
+export RUN_DIR PROJECT_ROOT
+uv run --no-project "$PROJECT_ROOT/runtime/celestia/apps/cli_app.py" open \
+  > "$RUN_DIR/evidence/tc-8603.out" 2> "$RUN_DIR/evidence/tc-8603.err"
+echo "exit=$?" > "$RUN_DIR/evidence/tc-8603.exit"
+osascript -e 'tell application "iTerm2" to count windows' > "$RUN_DIR/evidence/tc-8603-windows.txt"
+tmux -L celestia list-clients -F '#{client_control_mode}' > "$RUN_DIR/evidence/tc-8603-clients.txt"
+cat "$RUN_DIR/evidence/tc-8603.out" "$RUN_DIR/evidence/tc-8603.exit" \
+  "$RUN_DIR/evidence/tc-8603-windows.txt" "$RUN_DIR/evidence/tc-8603-clients.txt"
+```  
+**Then** it exits 0 and says the view is already there  
+(verify: `cat "$RUN_DIR/evidence/tc-8603.exit"` prints `exit=0`, and `cat "$RUN_DIR/evidence/tc-8603.out"` prints `The Factory view is already open in iTerm2, so nothing new was opened.` exactly once)  
+**And** it neither claims a new view nor names an action  
+(verify: `grep -c 'Opened the Factory view' "$RUN_DIR/evidence/tc-8603.out"` prints `0` and `grep` exits 1)  
+**And** no new window opened  
+(verify: `cat "$RUN_DIR/evidence/tc-8603-windows.txt"` prints `1`, equal to `tc-8603-windows-before.txt`)  
+**And** the same single client is still attached  
+(verify: `cat "$RUN_DIR/evidence/tc-8603-clients.txt"` prints one `1`)  
+
+**Cleanup**:
+```bash
+export RUN_DIR PROJECT_ROOT
+osascript -e 'tell application "iTerm2" to quit' 2>/dev/null || true
+tmux -L celestia kill-session -t factory 2>/dev/null || true
+defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 1
+defaults delete com.googlecode.iterm2 AutoHideTmuxClientSession 2>/dev/null || true
+```
+The run summary says that the pair went back to the guest's measured state (`1`, auto-hide unset).
+
+## Observed
+
+Not run yet.
