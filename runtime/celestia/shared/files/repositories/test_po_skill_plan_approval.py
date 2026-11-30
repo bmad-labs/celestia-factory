@@ -114,9 +114,12 @@ def test_should_hold_the_merge_request_when_the_users_answer_says_to_wait():
         'A "not yet", "I read the PR first" or "let me look" in `user_words` stands',
         "keep the PR open, send no merge request, and say in your pane that you wait for the User's word",
         (
-            "When the User then says go, that is a new answer at that head: record it, with a new "
-            "`request_id` when the words changed, and then tell the Delivery Manager to merge at that head"
+            "When the User then says go and the head has not moved, the record already covers that PR, "
+            "head and unit — the hold lives in the words, not in a field — so send the merge request at "
+            "that head and write no second record"
         ),
+        "When the head moved, commit and push, record the answer at the new head",
+        "no record covers it, so a new `request_id` is right",
     ]
 
     # Act
@@ -128,6 +131,26 @@ def test_should_hold_the_merge_request_when_the_users_answer_says_to_wait():
     # Assert
     assert missing == []
     assert hold < delivery < merged
+
+
+def test_should_send_the_merge_request_at_the_recorded_head_when_the_hold_lifts():
+    # Arrange
+    approval = _prose(APPROVAL)
+    expected = [
+        (
+            "the record already covers that PR, head and unit — the hold lives in the words, not in a "
+            "field — so send the merge request at that head and write no second record"
+        ),
+        "When the head moved, commit and push, record the answer at the new head",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in approval]
+    records_again = "when the words changed" in approval
+
+    # Assert
+    assert missing == []
+    assert records_again is False
 
 
 def test_should_leave_the_question_in_the_pane_and_open_no_plan_pr_when_the_user_has_not_answered():

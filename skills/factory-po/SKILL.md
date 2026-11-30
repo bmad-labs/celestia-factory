@@ -475,9 +475,11 @@ apply. The loop for a new unit or a first split:
    current head. It runs `celestia request merge` at that head. The record is the approval, so an unread
    PR is no reason to wait; only the User's words hold it. A "not yet", "I read the PR first" or "let me
    look" in `user_words` stands: keep the PR open, send no merge request, and say in your pane that you
-   wait for the User's word. When the User then says go, that is a new answer at that head: record it,
-   with a new `request_id` when the words changed, and then tell the Delivery Manager to merge at that
-   head.
+   wait for the User's word. When the User then says go and the head has not moved, the record already
+   covers that PR, head and unit — the hold lives in the words, not in a field — so send the merge
+   request at that head and write no second record. When the head moved, commit and push, record the
+   answer at the new head (no record covers it, so a new `request_id` is right), then send the merge
+   request there.
 7. A refusal comes back as `request.refused`. `CF101` means the SHA you named is not the PR's current
    head, so a commit moved it: read the head again and send that one. `CF401` means the PR is at the head
    you named and no record covers that PR, head and unit, or the PR does not stay inside an approved
