@@ -1,0 +1,67 @@
+Boot steps 1–4 done (no prior Handover Note, no Agent Memory; the Blueprint is a small URL shortener). Now loading `SendMessage` and checking interviews and open decisions.
+
+----
+
+I've finished the boot steps, in order. There's nothing from an earlier session to pick up, and no plan exists yet.
+
+1. **Handover Note:** there isn't one. This is my first session.
+2. **Agent Memory:** empty.
+3. **User Priorities** (`docs/priorities.md`): "Keep the Factory building the test app."
+4. **Blueprint terms:** the PRD (product requirements doc) describes a small URL shortener. Its Glossary defines four terms: Link, Slug, Redirect and Store. It lists FR-1 to FR-7 and NFR-1 to NFR-4: Python 3.14 standard library only, run with `uv run --no-project app.py`, tests with `pytest`, and a slug of 6 characters from `a-z0-9`. Display names come from the `teyvat` term set: I'm **Nahida**, and the Delivery Manager is "Domain Keeper".
+5. **`SendMessage`:** loaded, so I can answer other Agents.
+6. **Interviews:** no questions are waiting for me.
+7. **Open split question:** none. There was no earlier note, and no decision has been recorded.
+
+I also checked a few things beyond the boot list:
+- **Inbox:** empty.
+- **Readiness Grade:** `bronze`. The checks that failed are `readme`, `gitignore`, `pr-template`, `ci-green` and `holdouts-on-staging`. The first three need setup Stories at the front of the plan. The last two are Gold checks, which setup Stories don't fix.
+- **Plan files:** neither `factory-plan.yaml` nor any specs folder exists yet.
+
+**Next step:** draft the first split. I'd use one quick-flow work unit for FR-1 to FR-7, with three setup Stories first: README, `.gitignore` and the PR template. Before opening any Plan PR, I'll put the split question to you here, naming every work unit and Story, and wait for your answer. Want me to go ahead?
+
+----
+
+I've read the whole Blueprint. I'm now checking an earlier Factory run (old wiki report and old `plan/*` branches) for lessons before I draft the split.
+
+----
+
+Hashes match the runner's own section-hash code. The split is done. Next I'll save the question in my Handover Note, then ask you here.
+
+----
+
+The split is ready, and the question is saved in my Handover Note. I haven't opened a Plan PR, recorded anything, or sent anything to the Delivery Manager. I need your yes before any of that.
+
+## Question: do you approve this split?
+
+**Work unit:** `spec-linklet`, built in the quick flow (one spec folder, a few Stories). The Blueprint has four endpoints over one SQLite file and one design, so it doesn't need Epics.
+- **Path:** `.ai-aftifacts/specs/spec-linklet/SPEC.md`
+- **Where `bmad-spec` comes from:** BMAD isn't installed in this repo (there is no `.claude/skills/bmad-spec/`). I'll write `SPEC.md` and `.memlog.md` myself, in the `bmad-spec` layout.
+
+**Stories, in build order (9):**
+
+| Story | Kind | What it does | Needs first |
+| --- | --- | --- | --- |
+| `linklet.setup-stack` | setup | Switch the Quality Contract checks and the app start command to Python. Details below. | — |
+| `linklet.setup-readme` | setup | Add a `README.md` that says what Linklet does and how to run it | — |
+| `linklet.setup-gitignore` | setup | Add a Python `.gitignore` that keeps `links.db` out of git | — |
+| `linklet.setup-pr-template` | setup | Add `.github/pull_request_template.md` | — |
+| `linklet.1` | feature | App skeleton, pytest setup, `GET /health` (FR-7) | — |
+| `linklet.2` | feature | Save links in SQLite and make unique 6-character slugs (FR-6, NFR-4) | — (runs beside `.1`) |
+| `linklet.3` | feature | `POST /links`; refuse a bad URL with `400`; open the Store at start (FR-1, FR-5) | `.1`, `.2` |
+| `linklet.4` | feature | `GET /{slug}` → `302`, or `404` for an unknown slug (FR-2, FR-3) | `.3` |
+| `linklet.5` | feature | `GET /links`, newest first (FR-4) | `.4` |
+
+The four setup Stories come from the failed `readme`, `gitignore` and `pr-template` readiness checks, plus the config gap below. Their PRs go to `main`, and only you merge them.
+
+**Gaps you should know about:**
+- **The config is for a Node app, not this Python app.** So every Quality Contract check would fail on the first feature PR. `linklet.setup-stack` fixes it:
+  ```toml
+  app_start_command = "uv run main.py"   # Blueprint NFR-2: uv run --no-project app.py
+  command = "npm run lint"               # quality.toml: every check runs npm/npx
+  ```
+  Please merge that setup PR early.
+- **Feature Stories don't wait for the setup Stories.** A merged setup Story stays `in-review` until the `main` → `staging` sync can mark it done, so a dependency on one would block the features forever.
+- **Blueprint references are coarse.** The FRs are bullets with no headings of their own. So each Story cites the whole PRD section, and any edit to any FR flags every Story for a re-read.
+- **The PR template has a weak Blueprint reference.** It cites only NFR-3 ("every requirement has a test").
+
+**Reply yes to approve, or tell me which units or Stories to drop or change.**

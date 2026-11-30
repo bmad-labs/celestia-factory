@@ -1,0 +1,148 @@
+version: 1
+work_units:
+  - id: spec-linklet
+    flow: quick
+    path: .ai-aftifacts/specs/spec-linklet/SPEC.md
+    reason: Four endpoints over one SQLite file with one design, so one spec folder and no Epic.
+stories:
+  - id: linklet.setup-stack
+    unit: spec-linklet
+    title: Point app_start_command and the Quality Contract at the Python stack
+    kind: setup
+    depends_on: []
+    touches: [".factory-runtime/config/factory.toml", ".factory-runtime/config/quality.toml"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 3-non-functional-requirements
+        sha256: bf3ffc411b89846fd8e07c2beb65969acb2f8b95a04cb4daa46fa4eae463983f
+      - doc: .ai-aftifacts/planning-artifacts/architecture/architecture.md
+        anchor: testing
+        sha256: f8f8118fd065f89282801f0c0ae325e258f79e610f01bc386bc7ff4a60e725bb
+  - id: linklet.setup-readme
+    unit: spec-linklet
+    title: Add a README that says what Linklet does and how to run it
+    kind: setup
+    depends_on: []
+    touches: ["README.md"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/intent/intent.md
+        anchor: what-we-want
+        sha256: 960f15254124655f9c804e44add3452962f0d97ba458c64141adf719721d4aff
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 3-non-functional-requirements
+        sha256: bf3ffc411b89846fd8e07c2beb65969acb2f8b95a04cb4daa46fa4eae463983f
+  - id: linklet.setup-gitignore
+    unit: spec-linklet
+    title: Add a Python .gitignore that keeps links.db out of git
+    kind: setup
+    depends_on: []
+    touches: [".gitignore"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/architecture/architecture.md
+        anchor: folder-layout
+        sha256: 58b861a753c0b21b6b8c63a8091ba71ab33af6cfb2ecd74a5ad39ba7648ab60b
+  - id: linklet.setup-pr-template
+    unit: spec-linklet
+    title: Add a pull request template
+    kind: setup
+    depends_on: []
+    touches: [".github/pull_request_template.md"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 3-non-functional-requirements
+        sha256: bf3ffc411b89846fd8e07c2beb65969acb2f8b95a04cb4daa46fa4eae463983f
+  - id: linklet.1
+    unit: spec-linklet
+    title: Add the app skeleton, the pytest setup and the health call
+    kind: feature
+    depends_on: []
+    touches: ["pyproject.toml", "app.py", "test_app.py"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 2-functional-requirements
+        sha256: 8140709acf757feb37484eb0232cb606d345dce226b8877ae4dd1dac66cb0d93
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 3-non-functional-requirements
+        sha256: bf3ffc411b89846fd8e07c2beb65969acb2f8b95a04cb4daa46fa4eae463983f
+      - doc: .ai-aftifacts/planning-artifacts/architecture/architecture.md
+        anchor: decisions
+        sha256: 3769739a36959d26819a1f645c51d86a9aa7b3e445bb02cb96bcb390b3be630b
+      - doc: .ai-aftifacts/planning-artifacts/architecture/architecture.md
+        anchor: testing
+        sha256: f8f8118fd065f89282801f0c0ae325e258f79e610f01bc386bc7ff4a60e725bb
+      - doc: .ai-aftifacts/planning-artifacts/design/technical-design.md
+        anchor: endpoints
+        sha256: 196628cc1421dde5bc43e5b18865128955d3d2fc693710c4ff9b087dcd82f690
+  - id: linklet.2
+    unit: spec-linklet
+    title: Store links in SQLite and make unique slugs
+    kind: feature
+    depends_on: []
+    touches: ["store.py", "slug.py", "test_store.py", "test_slug.py"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 2-functional-requirements
+        sha256: 8140709acf757feb37484eb0232cb606d345dce226b8877ae4dd1dac66cb0d93
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 3-non-functional-requirements
+        sha256: bf3ffc411b89846fd8e07c2beb65969acb2f8b95a04cb4daa46fa4eae463983f
+      - doc: .ai-aftifacts/planning-artifacts/architecture/architecture.md
+        anchor: decisions
+        sha256: 3769739a36959d26819a1f645c51d86a9aa7b3e445bb02cb96bcb390b3be630b
+      - doc: .ai-aftifacts/planning-artifacts/design/technical-design.md
+        anchor: data-model
+        sha256: 9b76866f35de2539efd5cb56148cd0dec6c324dbfaa0ac92627b9a688546acb4
+      - doc: .ai-aftifacts/planning-artifacts/design/technical-design.md
+        anchor: rules
+        sha256: 597acbd028780b4ccb49260d7e8f5c281d9d66a8c88b49b782cd26604a82e457
+  - id: linklet.3
+    unit: spec-linklet
+    title: Save a link and refuse a bad URL
+    kind: feature
+    depends_on: ["linklet.1", "linklet.2"]
+    touches: ["app.py", "test_app.py"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 2-functional-requirements
+        sha256: 8140709acf757feb37484eb0232cb606d345dce226b8877ae4dd1dac66cb0d93
+      - doc: .ai-aftifacts/planning-artifacts/architecture/architecture.md
+        anchor: failure-behaviour
+        sha256: b30690b611f865e8509959ceddafd8763a30e8bae4dec44f0ddf6ebf3bd9781b
+      - doc: .ai-aftifacts/planning-artifacts/design/technical-design.md
+        anchor: endpoints
+        sha256: 196628cc1421dde5bc43e5b18865128955d3d2fc693710c4ff9b087dcd82f690
+      - doc: .ai-aftifacts/planning-artifacts/design/technical-design.md
+        anchor: bodies
+        sha256: e54224505075940db5e8f45f6999c82ac167a16e2475c0ca61a3b545c3f54c48
+  - id: linklet.4
+    unit: spec-linklet
+    title: Redirect a slug to its URL
+    kind: feature
+    depends_on: ["linklet.3"]
+    touches: ["app.py", "test_app.py"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 2-functional-requirements
+        sha256: 8140709acf757feb37484eb0232cb606d345dce226b8877ae4dd1dac66cb0d93
+      - doc: .ai-aftifacts/planning-artifacts/design/technical-design.md
+        anchor: endpoints
+        sha256: 196628cc1421dde5bc43e5b18865128955d3d2fc693710c4ff9b087dcd82f690
+      - doc: .ai-aftifacts/planning-artifacts/design/technical-design.md
+        anchor: bodies
+        sha256: e54224505075940db5e8f45f6999c82ac167a16e2475c0ca61a3b545c3f54c48
+  - id: linklet.5
+    unit: spec-linklet
+    title: List every link, newest first
+    kind: feature
+    depends_on: ["linklet.4"]
+    touches: ["app.py", "test_app.py"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: 2-functional-requirements
+        sha256: 8140709acf757feb37484eb0232cb606d345dce226b8877ae4dd1dac66cb0d93
+      - doc: .ai-aftifacts/planning-artifacts/design/technical-design.md
+        anchor: endpoints
+        sha256: 196628cc1421dde5bc43e5b18865128955d3d2fc693710c4ff9b087dcd82f690
+      - doc: .ai-aftifacts/planning-artifacts/design/technical-design.md
+        anchor: rules
+        sha256: 597acbd028780b4ccb49260d7e8f5c281d9d66a8c88b49b782cd26604a82e457

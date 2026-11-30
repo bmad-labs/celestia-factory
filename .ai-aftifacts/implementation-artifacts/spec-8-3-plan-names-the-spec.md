@@ -288,8 +288,20 @@ worktree back. `tart-box stop`, then read `tart-box status` and `tart list` last
 
 ## Verification
 
-Not run yet. Filled at the end of the Story: the four gate results at the Story's final commit, the
-three UAT cases with PASS/FAIL/BLOCKED and the run folder under `tests/uat/run/<date>-<nn>/`.
+Gates at `f165d04`: `ruff format --check` 1131 files already formatted, `ruff check` all checks passed,
+`pytest` **5919 passed**, `node --test` **36 pass, 0 fail** (`report-verify-8-3-r4.md`).
+
+UAT on `factory-lab`:
+
+| Case | Result | Run | The observation |
+| --- | --- | --- | --- |
+| `TC-8.3-01` | PASS | `tests/uat/run/2026-11-30-01/` | the PO's question named `Path: .ai-aftifacts/specs/spec-linklet/SPEC.md` and said BMAD is not installed, so it writes `SPEC.md` in the `bmad-spec` layout; no Plan PR, no `split` record |
+| `TC-8.3-02` | PASS | `tests/uat/run/2026-11-30-01/` | PR #24 head `e98f4d3` equal to the record's `sha`; the head held `SPEC.md`, `stories.yaml`, `.memlog.md` and all nine Story files |
+| `TC-8.3-03` | PASS | `tests/uat/run/2026-11-29-07/` | `celestia pr open` answered `CF101` naming `src/uat-spec.md`, exit 2, and GitHub held no PR for the branch |
+
+Run `2026-11-29-08` attempted cases 01/02 first and could not: every PO turn answered `Your organization
+has disabled Claude subscription access for Claude Code`. That was an environment fault, recorded in the
+run folder; the User restored the subscription and `2026-11-30-01` ran both cases.
 
 ## Deferred
 

@@ -1,20 +1,20 @@
 # Current situation — Epic 8 (build leader)
 
-Updated: 2026-11-29, PAUSED by the User during Story 8.3's UAT.
+Updated: 2026-11-30, after Story 8.3 passed its UAT.
 
 ## State
 
 | Item | Value |
 | --- | --- |
-| Branch | `main`, head `f7dafd3` (8.2 merged); `feat/8-3-plan-names-spec` at `f165d04` (verified, unmerged) |
+| Branch | `main`; `feat/8-5-auth-before-first-start` at `282953c` (built, verifying) |
 | Remote | `origin/main` is 40 commits behind; nothing pushed from the host |
 | Epic | Epic 8 "The court survives a live run" — `epics.md:2034`, six stories |
-| Stories done | 8.4 (merged `8d73e9f`), 8.1 (merged `5084dac`), 8.2 (merged `f7dafd3`) |
-| Stories remaining | 8.3 (code done and verified at `f165d04`, UAT 03 PASS, 01/02 paused mid-run), 8.5, 8.6 |
+| Stories done | 8.4 (merged `8d73e9f`), 8.1 (merged `5084dac`), 8.2 (merged `f7dafd3`), 8.3 (merging) |
+| Stories remaining | 8.5 (built at `282953c`, verifying), 8.6 (sized, not started) |
 | Agent config | `.leader.json`, preset `deepseek-balanced`, harness `opencode` |
 | Autonomy | **Granted 2026-11-10, extended 2026-11-29**: commit each verified Story, merge its branch, start the next without asking, and run to the end of Epic 8 without a per-Story prompt. Budget is not a constraint; the User holds the subscription. A push of the Factory repo and a scope change still need the User's word |
 | Blocking | None. C1, C2 and E3=A approved and applied 2026-11-10; C3 and T1-T3 applied as details |
-| Next Story | finish 8.3's UAT 01/02, merge 8.3, then 8.5 and 8.6 |
+| Next Story | verify and merge 8.5, then 8.6 |
 | Session | The leader session is long; resume from this note rather than the transcript |
 
 ## Decisions already settled — do not reopen
@@ -86,3 +86,16 @@ node --test "installer/**/test_*.mjs"
 - Deployed for that run: product `origin/main` = `af4291f` (runtime with the plan spec check).
 - The VM is stopped (`tart-box status` → `factory-lab is off`, `tart list` → `stopped`).
 - Nothing of 8.3 is pushed to the Factory's remote. `main` holds 8.4, 8.1 and 8.2 only.
+
+## Resumed 2026-11-30
+
+- The User restored the Claude subscription; run `2026-11-30-01` then gave `TC-8.3-01` and `TC-8.3-02`
+  PASS, so 8.3 closed on all three cases (`TC-8.3-03` passed in `2026-11-29-07`).
+- Run `2026-11-29-08` is kept as the record of the auth fault, not as a Story result. It showed the PO
+  answering `Your organization has disabled Claude subscription access for Claude Code` on every turn.
+- Guest facts worth keeping: an SSH `claude auth status` answers `loggedIn: false` because the SSH
+  process cannot open the login keychain (`User interaction is not allowed`); the court's agents run
+  under the launchd runner in the GUI session and use that keychain. The credential item
+  `Claude Code-credentials` is present, and `factory-macos-vm-litellm` is absent on host and guest.
+- Guest iTerm2 is 3.7.3 with `OpenTmuxWindowsIn = 1` (D26 needs `2`) and `AutoHideTmuxClientSession`
+  unset, so Story 8.6's criterion 2 has a live failing state to observe without any setup.

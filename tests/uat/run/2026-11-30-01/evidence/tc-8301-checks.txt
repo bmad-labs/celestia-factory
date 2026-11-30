@@ -1,0 +1,4 @@
+names-spec-path True
+names-bmad-source True
+no-plan-pr True
+checks-ok True
