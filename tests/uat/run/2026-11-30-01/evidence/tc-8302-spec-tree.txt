@@ -1,0 +1,12 @@
+100644 blob c0cf0f41c8b57a2d455d9b14ac36e6fdf14ab191    3411	.ai-aftifacts/specs/spec-linklet/.memlog.md
+100644 blob 11ee07d7db10c80439bf6c9da9979e27598284bf    3471	.ai-aftifacts/specs/spec-linklet/SPEC.md
+100644 blob abe3de7623e9eb252e3abf3745f117a2d1e03d14    1859	.ai-aftifacts/specs/spec-linklet/stories.yaml
+100644 blob 1f57661fa61da9d0ad97c49a657b951120266278    2178	.ai-aftifacts/specs/spec-linklet/stories/1-app-skeleton-health.md
+100644 blob 53e87ec97d0b0d96d5a604b79c9a9f646bd21140    2769	.ai-aftifacts/specs/spec-linklet/stories/2-store-and-slug.md
+100644 blob c9066f1369bed6ae45d0f397fbb9910042efdff4    2228	.ai-aftifacts/specs/spec-linklet/stories/3-save-link.md
+100644 blob 91bee1336b452f43381af46c29fdbd8e7ba7edb7    1909	.ai-aftifacts/specs/spec-linklet/stories/4-redirect.md
+100644 blob f12690f5afe93d77073d9b31461f4e4a548c819e    1740	.ai-aftifacts/specs/spec-linklet/stories/5-list-links.md
+100644 blob b3159ce96d3465c7ce832ba6038962010cd8ee53    1476	.ai-aftifacts/specs/spec-linklet/stories/setup-gitignore-python.md
+100644 blob 2ac23b6aec31c57b9ded32eb00bab2f1cf4e59b9    1390	.ai-aftifacts/specs/spec-linklet/stories/setup-pr-template-default.md
+100644 blob 9b5316dd2183a7f71b3daacc5ca2240d85aadd6e    1515	.ai-aftifacts/specs/spec-linklet/stories/setup-readme-run-guide.md
+100644 blob 28e354271db627c049af769913705e12ee13b209    3237	.ai-aftifacts/specs/spec-linklet/stories/setup-stack-python-commands.md

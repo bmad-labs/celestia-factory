@@ -1,0 +1,5 @@
+spec-at-head True
+record-at-head True
+no-later-commit True
+still-open True
+checks-ok True
