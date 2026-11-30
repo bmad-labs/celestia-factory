@@ -1,0 +1,13 @@
+version_before=[3.7.3]
+version_edited=[3.5.10]
+clients_before_lines=0
+exit_line=[exit=0]
+grep_older_than_36=0
+grep_update=0
+grep_by_hand=0
+head39=[Open the Factory view with: tmux -L cel]
+tail80=[9:124: execution error: Not authorized to send Apple events to iTerm. (-1743)).]
+1
+grep_attach_d_exit=0
+clients=[]
+windows=[]

@@ -1,0 +1,10 @@
+grep_settings_path=1
+grep_open_as_tabs=1
+grep_bury=1
+grep_3610_label=1
+tail80=[ the attaching window'. Quit iTerm2 and open it again, then run: celestia open.]
+0
+grep_attach_d_exit=1
+clients=[1]
+windows=[3]
+exit_line=[exit=0]

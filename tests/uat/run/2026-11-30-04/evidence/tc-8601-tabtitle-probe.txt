@@ -1,0 +1,16 @@
++/tmp/probe.sh:23> osascript -e 'tell application "iTerm2" to count windows'
+1
++/tmp/probe.sh:24> osascript -e 'tell application "iTerm2" to get index of every window'
+1
++/tmp/probe.sh:25> osascript -e 'tell application "iTerm2" to tell current window to get name of every tab'
+56:60: execution error: iTerm got an error: Can’t get name of every tab of current window. (-1728)
++/tmp/probe.sh:26> osascript -e 'tell application "iTerm2" to tell current window to tell current tab to get variable named "tmuxWindowName"'
+76:107: execution error: iTerm got an error: current tab of current window doesn’t understand the “variable” message. (-1708)
++/tmp/probe.sh:27> osascript -e 'tell application "iTerm2" to tell current window to tell current tab to get variable named "tmuxPaneTitle"'
+76:106: execution error: iTerm got an error: current tab of current window doesn’t understand the “variable” message. (-1708)
++/tmp/probe.sh:28> osascript -e 'tell application "iTerm2" to tell current window to tell current tab to get variable named "name"'
+76:97: execution error: iTerm got an error: current tab of current window doesn’t understand the “variable” message. (-1708)
++/tmp/probe.sh:29> osascript -e 'tell application "iTerm2" to tell current window to tell tab 2 to get variable named "tmuxWindowName"'
+70:101: execution error: iTerm got an error: tab 2 of current window doesn’t understand the “variable” message. (-1708)
++/tmp/probe.sh:30> osascript -e 'tell application "iTerm2" to tell current window to tell tab 2 to get variable named "name"'
+70:91: execution error: iTerm got an error: tab 2 of current window doesn’t understand the “variable” message. (-1708)

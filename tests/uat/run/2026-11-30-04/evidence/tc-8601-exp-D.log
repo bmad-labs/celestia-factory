@@ -1,0 +1,30 @@
++/tmp/exp-D.sh:22> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-exp-D-observe.txt
++/tmp/exp-D.sh:7> echo '=== probe session: two windows whose panes run sleep (no shell title)'
+=== probe session: two windows whose panes run sleep (no shell title)
++/tmp/exp-D.sh:8> tmux -L celestia kill-session -t probe
++/tmp/exp-D.sh:8> true
++/tmp/exp-D.sh:9> tmux -L celestia new-session -d -s probe -n Alpha 'bash -c "sleep 300"'
++/tmp/exp-D.sh:10> tmux -L celestia new-window -t probe -n Beta 'bash -c "sleep 300"'
++/tmp/exp-D.sh:11> tmux -L celestia list-windows -t probe -F '#{window_index}|#{window_name}|#{pane_title}|#{pane_current_command}'
+0|Alpha|Manageds-Virtual-Machine.local|sleep
+1|Beta|Manageds-Virtual-Machine.local|sleep
++/tmp/exp-D.sh:12> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''tmux -L celestia -CC attach -d -t probe'\''"'
+window id 260
++/tmp/exp-D.sh:13> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 45 1 -- sh -c 'tmux -L celestia list-clients -t probe -F '\''#{client_control_mode}'\'' | grep -qx 1'
+  0s: not yet
+met after 1s (attempt 2): sh -c tmux -L celestia list-clients -t probe -F '#{client_control_mode}' | grep -qx 1
++/tmp/exp-D.sh:14> echo 'wait_exit=0'
+wait_exit=0
++/tmp/exp-D.sh:15> sleep 3
++/tmp/exp-D.sh:16> osascript -e 'tell application "iTerm2" to count windows'
+2
++/tmp/exp-D.sh:17> osascript -e 'tell application "iTerm2" to get title of every tab of window 2'
+↣ admin@Manageds-Virtual-Machine:~, ↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-D.sh:18> osascript -e 'tell application "iTerm2" to get title of tab 1 of window 2'
+↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-D.sh:19> echo '=== pane titles now'
+=== pane titles now
++/tmp/exp-D.sh:20> tmux -L celestia list-windows -t probe -F '#{window_index}|#{window_name}|#{pane_title}'
+0|Alpha|Manageds-Virtual-Machine.local
+1|Beta|Manageds-Virtual-Machine.local
++/tmp/exp-D.sh:23> set +x

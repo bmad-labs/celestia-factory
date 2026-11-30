@@ -1,0 +1,31 @@
++/tmp/case-8-6-04b.sh:6> plutil -replace CFBundleShortVersionString -string 3.7.3 /Applications/iTerm.app/Contents/Info.plist
++/tmp/case-8-6-04b.sh:7> echo 'restore_exit=0'
+restore_exit=0
++/tmp/case-8-6-04b.sh:8> plutil -extract CFBundleShortVersionString raw -o - /Applications/iTerm.app/Contents/Info.plist
++/tmp/case-8-6-04b.sh:9> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8604-version-after.txt
+3.7.3
++/tmp/case-8-6-04b.sh:10> codesign --verify /Applications/iTerm.app
++/tmp/case-8-6-04b.sh:10> echo 'codesign_exit=0'
+codesign_exit=0
++/tmp/case-8-6-04b.sh:11> osascript -e 'tell application "iTerm2" to count windows'
+1
++/tmp/case-8-6-04b.sh:11> echo 'event_exit=0'
+event_exit=0
++/tmp/case-8-6-04b.sh:12> osascript -e 'tell application "iTerm2" to quit'
++/tmp/case-8-6-04b.sh:13> i=1
++/tmp/case-8-6-04b.sh:13> pgrep -x iTerm2
++/tmp/case-8-6-04b.sh:13> break
++/tmp/case-8-6-04b.sh:14> pgrep -x iTerm2
++/tmp/case-8-6-04b.sh:14> echo 'iterm_running_exit=1'
+iterm_running_exit=1
++/tmp/case-8-6-04b.sh:15> tmux -L celestia kill-session -t factory
++/tmp/case-8-6-04b.sh:16> defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 1
++/tmp/case-8-6-04b.sh:17> defaults delete com.googlecode.iterm2 AutoHideTmuxClientSession
++/tmp/case-8-6-04b.sh:18> defaults read com.googlecode.iterm2 OpenTmuxWindowsIn
+1
++/tmp/case-8-6-04b.sh:19> defaults read com.googlecode.iterm2 AutoHideTmuxClientSession
+2026-11-30 06:04:56.553 defaults[8428:58048] 
+The domain/default pair of (com.googlecode.iterm2, AutoHideTmuxClientSession) does not exist
++/tmp/case-8-6-04b.sh:19> echo 'auto_hide_read_exit=1'
+auto_hide_read_exit=1
++/tmp/case-8-6-04b.sh:20> set +x

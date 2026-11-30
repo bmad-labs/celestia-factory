@@ -1,0 +1,25 @@
++/tmp/exp-A1.sh:27> echo '--- osascript attempts'
+--- osascript attempts
++/tmp/exp-A1.sh:28> osascript -e 'tell application "iTerm2" to count windows'
+1
++/tmp/exp-A1.sh:29> osascript -e 'tell application "iTerm2" to count tabs of window 1'
+2
++/tmp/exp-A1.sh:30> osascript -e 'tell application "iTerm2" to get title of tab 1 of window 1'
+↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-A1.sh:31> osascript -e 'tell application "iTerm2" to get title of tab 2 of window 1'
+↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-A1.sh:32> osascript -e 'tell application "iTerm2" to get name of current session of tab 1 of window 1'
+admin@Manageds-Virtual-Machine:~
++/tmp/exp-A1.sh:33> osascript -e 'tell application "iTerm2" to get name of current session of tab 2 of window 1'
+admin@Manageds-Virtual-Machine:~
++/tmp/exp-A1.sh:34> echo '--- tmux truth'
+--- tmux truth
++/tmp/exp-A1.sh:35> tmux -L celestia list-windows -t factory -F '#{window_index}|#{window_name}|#{automatic_rename}|#{pane_title}'
+0|Factory||admin@Manageds-Virtual-Machine:~
+1|Labs||admin@Manageds-Virtual-Machine:~
++/tmp/exp-A1.sh:36> tmux -L celestia show -w -t factory:0 automatic-rename
+automatic-rename off
++/tmp/exp-A1.sh:37> tmux -L celestia show -g allow-rename
+allow-rename off
++/tmp/exp-A1.sh:38> tmux -L celestia show -g set-titles
+set-titles off

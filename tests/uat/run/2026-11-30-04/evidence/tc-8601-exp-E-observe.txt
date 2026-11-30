@@ -1,0 +1,34 @@
++/tmp/exp-E.sh:7> echo '=== osc session: window Gamma prints an OSC 0 title, window Delta prints none'
+=== osc session: window Gamma prints an OSC 0 title, window Delta prints none
++/tmp/exp-E.sh:8> tmux -L celestia kill-session -t osc
++/tmp/exp-E.sh:8> true
++/tmp/exp-E.sh:9> tmux -L celestia new-session -d -s osc -n Gamma 'bash -lc "printf \"\\033]0;Zulu\\007\"; sleep 300"'
++/tmp/exp-E.sh:10> tmux -L celestia new-window -t osc -n Delta 'bash -c "sleep 300"'
++/tmp/exp-E.sh:11> sleep 2
++/tmp/exp-E.sh:12> tmux -L celestia list-windows -t osc -F '#{window_index}|#{window_name}|#{pane_title}|#{pane_current_command}'
+0|Gamma|Zulu|bash
+1|Delta|Manageds-Virtual-Machine.local|sleep
++/tmp/exp-E.sh:13> tmux -L celestia capture-pane -p -t osc:0
++/tmp/exp-E.sh:13> head -3
+
+
+
++/tmp/exp-E.sh:14> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''tmux -L celestia -CC attach -d -t osc'\''"'
+window id 266
++/tmp/exp-E.sh:15> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 45 1 -- sh -c 'tmux -L celestia list-clients -t osc -F '\''#{client_control_mode}'\'' | grep -qx 1'
+  0s: not yet
+met after 1s (attempt 2): sh -c tmux -L celestia list-clients -t osc -F '#{client_control_mode}' | grep -qx 1
++/tmp/exp-E.sh:16> echo 'wait_exit=0'
+wait_exit=0
++/tmp/exp-E.sh:17> sleep 4
++/tmp/exp-E.sh:18> osascript -e 'tell application "iTerm2" to count windows'
+3
++/tmp/exp-E.sh:19> echo 'titles of window 3:'
+titles of window 3:
++/tmp/exp-E.sh:20> osascript -e 'tell application "iTerm2" to get title of every tab of window 3'
+↣ admin@Manageds-Virtual-Machine:~, ↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-E.sh:21> echo '=== pane titles now'
+=== pane titles now
++/tmp/exp-E.sh:22> tmux -L celestia list-windows -t osc -F '#{window_index}|#{window_name}|#{pane_title}'
+0|Gamma|Zulu
+1|Delta|Manageds-Virtual-Machine.local

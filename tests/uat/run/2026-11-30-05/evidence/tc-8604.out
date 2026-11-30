@@ -1,0 +1,1 @@
+Opened the Factory view in iTerm2. This iTerm2 is 3.5.10, older than 3.6, the oldest version whose tmux tab rows the Factory knows. Update iTerm2 to 3.6 or later, or move the Factory and Labs windows into one window by hand. Quit iTerm2 and open it again, then run: celestia open.

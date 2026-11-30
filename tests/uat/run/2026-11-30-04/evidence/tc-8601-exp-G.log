@@ -1,0 +1,37 @@
++/tmp/exp-G.sh:23> cat /Users/admin/celestia-factory/tests/uat/run/2026-11-30-04/evidence/tc-8601-exp-G-observe.txt
++/tmp/exp-G.sh:7> echo '=== set-titles on, then a pane emits OSC 0 Outer'
+=== set-titles on, then a pane emits OSC 0 Outer
++/tmp/exp-G.sh:8> tmux -L celestia set -g set-titles on
++/tmp/exp-G.sh:9> tmux -L celestia respawn-pane -k -t osc:0 'bash -c "printf \"\\033]0;Outer\\007\"; sleep 300"'
++/tmp/exp-G.sh:10> sleep 4
++/tmp/exp-G.sh:11> osascript -e 'tell application "iTerm2" to get title of every tab of window 3'
+↣ admin@Manageds-Virtual-Machine:~, ↣ admin@Manageds-Virtual-Machine:~
++/tmp/exp-G.sh:12> tmux -L celestia list-windows -t osc -F '#{window_index}|#{window_name}|#{pane_title}'
+0|Gamma|Outer
+1|Delta|Manageds-Virtual-Machine.local
++/tmp/exp-G.sh:13> echo '=== set-titles back to off'
+=== set-titles back to off
++/tmp/exp-G.sh:14> tmux -L celestia set -g set-titles off
++/tmp/exp-G.sh:15> tmux -L celestia show -g set-titles
+set-titles off
++/tmp/exp-G.sh:17> echo '=== does the default profile carry a tab-title setting?'
+=== does the default profile carry a tab-title setting?
++/tmp/exp-G.sh:18> defaults export com.googlecode.iterm2 -
++/tmp/exp-G.sh:19> plutil -convert xml1 /tmp/iterm-prefs.plist -o /tmp/iterm-prefs.xml
++/tmp/exp-G.sh:20> grep -n -iE 'Title|Tab' /tmp/iterm-prefs.xml
++/tmp/exp-G.sh:20> grep -iE 'TabTitle|TitleFormat|ShowTab|TabBar|tmux'
++/tmp/exp-G.sh:20> head -20
+2530:				<string>tmuxPaneTitle</string>
+2570:				<string>tab.tmuxWindowTitle</string>
+2818:				<string>tab.tmuxWindowName</string>
+2893:				<string>currentTab.currentSession.tmuxRole</string>
+2981:				<string>currentTab.currentSession.tmuxPaneTitle</string>
+3005:				<string>currentTab.tmuxWindowName</string>
+3077:				<string>currentTab.currentSession.tmuxClientName</string>
+3125:				<string>currentTab.currentSession.tmuxWindowPaneIndex</string>
+3168:				<string>tmuxWindowTitle</string>
+3296:				<string>currentSession.tmuxPaneTitle</string>
++/tmp/exp-G.sh:21> defaults read com.googlecode.iterm2 TabsShowTabTitleInWindowTitle
++/tmp/exp-G.sh:21> tail -1
+The domain/default pair of (com.googlecode.iterm2, TabsShowTabTitleInWindowTitle) does not exist
++/tmp/exp-G.sh:24> set +x

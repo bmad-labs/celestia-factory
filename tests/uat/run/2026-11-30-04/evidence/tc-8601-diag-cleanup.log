@@ -1,0 +1,30 @@
++/tmp/diag-cleanup.sh:6> tmux -L celestia kill-session -t factory
++/tmp/diag-cleanup.sh:6> true
++/tmp/diag-cleanup.sh:7> tmux -L celestia kill-session -t probe
++/tmp/diag-cleanup.sh:8> tmux -L celestia kill-session -t osc
++/tmp/diag-cleanup.sh:9> tmux -L celestia kill-server
++/tmp/diag-cleanup.sh:10> tmux -L celestia ls
+server exited unexpectedly
++/tmp/diag-cleanup.sh:11> defaults delete com.googlecode.iterm2 PromptOnQuit
++/tmp/diag-cleanup.sh:12> defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 1
++/tmp/diag-cleanup.sh:13> defaults delete com.googlecode.iterm2 AutoHideTmuxClientSession
++/tmp/diag-cleanup.sh:14> osascript -e 'tell application "iTerm2" to close every window'
++/tmp/diag-cleanup.sh:15> sleep 2
++/tmp/diag-cleanup.sh:16> pgrep -x iTerm2
+9546
++/tmp/diag-cleanup.sh:16> echo 'iterm_running_exit=0'
+iterm_running_exit=0
++/tmp/diag-cleanup.sh:17> defaults read com.googlecode.iterm2 OpenTmuxWindowsIn
+1
++/tmp/diag-cleanup.sh:18> defaults read com.googlecode.iterm2 AutoHideTmuxClientSession
++/tmp/diag-cleanup.sh:18> tail -1
+The domain/default pair of (com.googlecode.iterm2, AutoHideTmuxClientSession) does not exist
++/tmp/diag-cleanup.sh:19> defaults read com.googlecode.iterm2 PromptOnQuit
++/tmp/diag-cleanup.sh:19> tail -1
+The domain/default pair of (com.googlecode.iterm2, PromptOnQuit) does not exist
++/tmp/diag-cleanup.sh:20> plutil -extract CFBundleShortVersionString raw -o - /Applications/iTerm.app/Contents/Info.plist
+3.7.3
++/tmp/diag-cleanup.sh:21> codesign --verify /Applications/iTerm.app
++/tmp/diag-cleanup.sh:21> echo 'codesign_exit=0'
+codesign_exit=0
++/tmp/diag-cleanup.sh:22> set +x

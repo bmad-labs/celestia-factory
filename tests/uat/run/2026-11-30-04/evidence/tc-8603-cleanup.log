@@ -1,0 +1,18 @@
++/tmp/case-8-6-03b.sh:6> osascript -e 'tell application "iTerm2" to quit'
++/tmp/case-8-6-03b.sh:7> i=1
++/tmp/case-8-6-03b.sh:7> pgrep -x iTerm2
++/tmp/case-8-6-03b.sh:7> break
++/tmp/case-8-6-03b.sh:8> tmux -L celestia kill-session -t factory
++/tmp/case-8-6-03b.sh:9> defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 1
++/tmp/case-8-6-03b.sh:10> defaults delete com.googlecode.iterm2 AutoHideTmuxClientSession
++/tmp/case-8-6-03b.sh:11> defaults read com.googlecode.iterm2 OpenTmuxWindowsIn
+1
++/tmp/case-8-6-03b.sh:12> defaults read com.googlecode.iterm2 AutoHideTmuxClientSession
+2026-11-30 06:00:40.958 defaults[7310:54095] 
+The domain/default pair of (com.googlecode.iterm2, AutoHideTmuxClientSession) does not exist
++/tmp/case-8-6-03b.sh:12> echo 'auto_hide_read_exit=1'
+auto_hide_read_exit=1
++/tmp/case-8-6-03b.sh:13> pgrep -x iTerm2
++/tmp/case-8-6-03b.sh:13> echo 'iterm_running_exit=1'
+iterm_running_exit=1
++/tmp/case-8-6-03b.sh:14> set +x

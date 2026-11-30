@@ -1,0 +1,27 @@
++/tmp/exp-I.sh:7> echo '=== tmux set-titles on, set-titles-string = #{window_name}; then attach the osc session again'
+=== tmux set-titles on, set-titles-string = #{window_name}; then attach the osc session again
++/tmp/exp-I.sh:8> tmux -L celestia set -g set-titles on
++/tmp/exp-I.sh:9> tmux -L celestia set -g set-titles-string '#{window_name}'
++/tmp/exp-I.sh:10> tmux -L celestia show -g set-titles
+set-titles on
++/tmp/exp-I.sh:11> tmux -L celestia show -g set-titles-string
+set-titles-string "#{window_name}"
++/tmp/exp-I.sh:12> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''tmux -L celestia -CC attach -d -t osc'\''"'
+window id 286
++/tmp/exp-I.sh:13> /Users/admin/celestia-factory/tests/uat/harness/wait_until.sh 45 1 -- sh -c 'tmux -L celestia list-clients -t osc -F '\''#{client_control_mode}'\'' | grep -qx 1'
+met after 0s (attempt 1): sh -c tmux -L celestia list-clients -t osc -F '#{client_control_mode}' | grep -qx 1
++/tmp/exp-I.sh:14> sleep 4
++/tmp/exp-I.sh:15> osascript -e 'tell application "iTerm2" to count windows'
+2
++/tmp/exp-I.sh:16> osascript -e 'tell application "iTerm2" to get name of every window'
+↣ Delta [bash], ↣ Beta [bash (2)]
++/tmp/exp-I.sh:17> osascript -e 'tell application "iTerm2" to get title of every tab of window 1'
+↣ Gamma, ↣ Delta
++/tmp/exp-I.sh:18> echo '=== restore tmux options'
+=== restore tmux options
++/tmp/exp-I.sh:19> tmux -L celestia set -g set-titles off
++/tmp/exp-I.sh:20> tmux -L celestia set -gu set-titles-string
++/tmp/exp-I.sh:21> tmux -L celestia show -g set-titles
+set-titles off
++/tmp/exp-I.sh:22> tmux -L celestia show -g set-titles-string
+set-titles-string "#S:#I:#W - \"#T\" #{session_alerts}"

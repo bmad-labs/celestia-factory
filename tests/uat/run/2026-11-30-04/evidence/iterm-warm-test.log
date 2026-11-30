@@ -1,0 +1,37 @@
++/tmp/iterm-warm-test.sh:5> osascript -e 'tell application "iTerm2" to quit'
++/tmp/iterm-warm-test.sh:6> i=1
++/tmp/iterm-warm-test.sh:6> pgrep -x iTerm2
++/tmp/iterm-warm-test.sh:6> break
++/tmp/iterm-warm-test.sh:7> pgrep -x iTerm2
++/tmp/iterm-warm-test.sh:7> echo 'cold_before=1'
+cold_before=1
++/tmp/iterm-warm-test.sh:8> open -a iTerm
++/tmp/iterm-warm-test.sh:9> i=1
++/tmp/iterm-warm-test.sh:9> pgrep -x iTerm2
++/tmp/iterm-warm-test.sh:9> break
++/tmp/iterm-warm-test.sh:10> sleep 2
++/tmp/iterm-warm-test.sh:11> pgrep -x iTerm2
+5405
++/tmp/iterm-warm-test.sh:11> echo 'warm_running=0'
+warm_running=0
++/tmp/iterm-warm-test.sh:12> osascript -e 'tell application "iTerm2" to count windows'
+1
++/tmp/iterm-warm-test.sh:12> echo 'count_after_launch=0'
+count_after_launch=0
++/tmp/iterm-warm-test.sh:13> osascript -e 'tell application "iTerm2" to close every window'
++/tmp/iterm-warm-test.sh:13> echo 'close_exit=0'
+close_exit=0
++/tmp/iterm-warm-test.sh:14> osascript -e 'tell application "iTerm2" to count windows'
+0
++/tmp/iterm-warm-test.sh:14> echo 'count_after_close=0'
+count_after_close=0
++/tmp/iterm-warm-test.sh:15> osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '\''sleep 30'\''"'
+window id 117
++/tmp/iterm-warm-test.sh:16> echo 'create_exit=0'
+create_exit=0
++/tmp/iterm-warm-test.sh:17> sleep 3
++/tmp/iterm-warm-test.sh:18> osascript -e 'tell application "iTerm2" to count windows'
+1
++/tmp/iterm-warm-test.sh:18> echo 'count_after_create=0'
+count_after_create=0
++/tmp/iterm-warm-test.sh:19> set +x

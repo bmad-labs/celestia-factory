@@ -1,0 +1,3 @@
+resolves to: /tmp/probe-shim901/plutil
+after: /usr/bin/plutil
+99:                ["plutil", "-extract", SHORT_VERSION_KEY, "raw", "-o", "-", str(bundle_plist)],
