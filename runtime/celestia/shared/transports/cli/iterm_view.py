@@ -1,4 +1,3 @@
-import subprocess
 import time
 import tomllib
 from collections.abc import Callable
@@ -84,11 +83,13 @@ def _after(sentence: str, state: TmuxTabsState, settings: ItermTmuxSettings) -> 
 def _tmux_tabs_settings(iterm: ItermApi) -> ItermTmuxSettings:
     """The iTerm2 settings read; a failed read is "unknown", which is advice, never a view that fails.
 
-    Only the faults the read can meet are caught: a programming error must surface in the tests.
+    Only the faults an `ItermApi` can raise at this boundary are caught: `OSError` and `FactoryError`. A
+    programming error must surface in the tests, and a timeout never reaches here — the implementation
+    catches its own.
     """
     try:
         return iterm.tmux_settings()
-    except OSError, subprocess.TimeoutExpired, FactoryError:
+    except OSError, FactoryError:
         return ItermTmuxSettings(version=None, open_tmux_windows_in=None, auto_hide_client_session=None)
 
 
