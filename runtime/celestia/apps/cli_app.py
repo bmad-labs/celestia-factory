@@ -18,6 +18,8 @@ from typing import NoReturn, TextIO
 RUNTIME = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RUNTIME))
 
+from celestia.modules.auth.usecases.read_auth_status_usecase import ReadAuthStatusUseCase
+from celestia.shared.api.impl.claude_auth_api import ClaudeAuthProcessApi
 from celestia.shared.api.impl.claude_smoke_process_api import ClaudeSmokeProcessApi
 from celestia.shared.api.impl.claude_smoke_test_api import ClaudeSmokeTestApi
 from celestia.shared.api.impl.git_cli_api import GitCliApi
@@ -27,6 +29,7 @@ from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
+from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
 from celestia.shared.domain.apis.iterm_api import ItermApi
 from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
 from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
@@ -35,6 +38,7 @@ from celestia.shared.domain.constants.timings import (
     RUNNER_START_ANSWER_TIMEOUT,
     STOP_POLL_ANSWER_TIMEOUT,
 )
+from celestia.shared.domain.enums.login_state import LoginState
 from celestia.shared.domain.rules.agent_commands import AgentCommand, command_at
 from celestia.shared.domain.types.factory_home import FactoryHome, claude_tools
 from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository
@@ -59,6 +63,7 @@ from celestia.shared.transports.cli.install_check import (
 )
 from celestia.shared.transports.cli.iterm_view import open_iterm_on_start, open_view
 from celestia.shared.transports.cli.login_command import (
+    auth_before_runner,
     auth_summary,
     login_summary,
     open_browser,
@@ -277,7 +282,10 @@ def _final_save(environment: Mapping[str, str], source: TextIO) -> Response:
 
 
 def _auth_command(
-    arguments: argparse.Namespace, environment: Mapping[str, str], config_directory: Path
+    arguments: argparse.Namespace,
+    environment: Mapping[str, str],
+    config_directory: Path,
+    auth: ClaudeAuthApi | None,
 ) -> tuple[Response, str]:
     """`celestia auth` and `celestia login`: the User's two calls on the login protocol (FR-39, AD-25).
 
@@ -287,6 +295,8 @@ def _auth_command(
     runner = _runner_for(environment)
     if arguments.command == "auth":
         response = call_runner(runner, "control.auth", {})
+        if response.error_code is ErrorCode.RUNNER_UNAVAILABLE:
+            return _auth_without_runner(environment, config_directory, auth)
         return response, auth_summary(response)
     if arguments.code and arguments.cancel:
         raise InputError("--code and --cancel cannot be used together")
@@ -312,11 +322,33 @@ def _auth_command(
     return response, login_summary(response, action)
 
 
-def _runner_for(environment: Mapping[str, str]) -> RunnerRpcApi:
-    """The socket of the Factory home this process belongs to."""
+def _auth_without_runner(
+    environment: Mapping[str, str], config_directory: Path, auth: ClaudeAuthApi | None
+) -> tuple[Response, str]:
+    """`celestia auth` with no runner: read the sign-in here, and name `celestia start` when signed out.
+
+    The state comes from the Factory's own `claude auth status`, so a machine that has never started
+    can fix the sign-in before its first `start` (FR-44).
+    """
+    home = _factory_home(environment)
+    reader = auth or ClaudeAuthProcessApi(home.claude_tools, home.claude_config)
+    presenter = ReadAuthStatusUseCase(reader, pin_of(Path.cwd(), config_directory)).execute()
+    message = auth_before_runner(presenter.state)
+    if presenter.state is LoginState.VERIFIED:
+        return Response.ok(message, presenter.to_data()), message
+    return Response.failure(ErrorCode.LOGIN_REQUIRED, message), message
+
+
+def _factory_home(environment: Mapping[str, str]) -> FactoryHome:
+    """The Factory home this process belongs to, or `CF101` when its socket path cannot fit."""
     git = GitCliApi()
     repo = functools.cache(lambda: product_repo(git, Path.cwd()))
-    return RunnerRpcApi(factory_home(environment, repo).socket)
+    return factory_home(environment, repo)
+
+
+def _runner_for(environment: Mapping[str, str]) -> RunnerRpcApi:
+    """The socket of the Factory home this process belongs to."""
+    return RunnerRpcApi(_factory_home(environment).socket)
 
 
 def _agent_call(
@@ -344,6 +376,7 @@ def main(
     source: TextIO | None = None,
     install: NpmClaudeInstallApi | None = None,
     smoke: SmokeTestApi | None = None,
+    auth: ClaudeAuthApi | None = None,
 ) -> int:
     argv = sys.argv[1:] if argv is None else argv
     tmux = tmux or TmuxCliApi(lambda: environment.get("PATH", ""))
@@ -375,7 +408,7 @@ def main(
             response = _final_save(environment, source or sys.stdin)
             summary = plain_summary(response)
         elif arguments.command in ("auth", "login"):
-            response, summary = _auth_command(arguments, environment, config_directory)
+            response, summary = _auth_command(arguments, environment, config_directory, auth)
         else:
             response = _runner_command(arguments, environment, launchd)
             if (
