@@ -1,7 +1,10 @@
 import pytest
 
 from celestia.shared.api.impl.run_fakes import FakeRun
+from celestia.shared.domain.enums.login_state import LoginState
 from celestia.shared.transports.cli.login_command import (
+    AUTH_START_FOR_URL,
+    auth_before_runner,
     auth_summary,
     login_summary,
     open_browser,
@@ -85,6 +88,31 @@ def test_should_name_the_pending_url_when_a_login_waits():
 
     # Assert
     assert summary == f"Claude Code is not logged in. A login waits: {URL}"
+
+
+def test_should_say_logged_in_when_the_cli_read_is_signed_in():
+    # Arrange
+    target = auth_before_runner
+
+    # Act
+    summary = target(LoginState.VERIFIED)
+
+    # Assert
+    assert summary == "Claude Code is logged in."
+
+
+def test_should_name_celestia_start_with_no_url_or_code_when_the_cli_read_is_signed_out():
+    # Arrange
+    target = auth_before_runner
+
+    # Act
+    summary = target(LoginState.NONE)
+
+    # Assert
+    assert summary == AUTH_START_FOR_URL
+    assert "celestia start" in summary
+    assert "http" not in summary
+    assert "--code" not in summary
 
 
 def test_should_keep_the_refusal_message_when_a_login_call_is_refused():

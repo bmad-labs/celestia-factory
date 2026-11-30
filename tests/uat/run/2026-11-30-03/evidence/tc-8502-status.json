@@ -1,0 +1,8 @@
+{
+  "loggedIn": false,
+  "authMethod": "none",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": false,
+  "projectsDirectory": "/Users/admin/celestia-factory/tests/uat/run/2026-11-30-03/scratch-home/claude/projects",
+  "configDirectory": "/Users/admin/celestia-factory/tests/uat/run/2026-11-30-03/scratch-home/claude"
+}

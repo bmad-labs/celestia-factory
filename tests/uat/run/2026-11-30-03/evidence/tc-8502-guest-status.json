@@ -1,0 +1,12 @@
+{
+  "loggedIn": true,
+  "authMethod": "claude.ai",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": false,
+  "projectsDirectory": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/claude/projects",
+  "configDirectory": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/claude",
+  "email": "tannt@mti-tech.vn",
+  "orgId": "f46250c4-be06-40bf-a9b1-7fd401d16044",
+  "orgName": "MTI TECHNOLOGY COMPANY LIMITED",
+  "subscriptionType": "team"
+}
