@@ -57,6 +57,8 @@ def open_view(
         return f"Open the Factory view with: {ATTACH_COMMAND} ({missing})."
     settings = _tmux_tabs_settings(iterm)
     state = tmux_tabs_state(settings)
+    # Both remaining paths reach iTerm2, so both relabel: a session from before an upgrade is fixed too.
+    _name_tabs(tmux)
     if tmux.view_attached():
         return _after(ALREADY_ATTACHED, state, settings)
     # Only the path that opens a window writes the placeholder: an attached view is left untouched.
@@ -78,6 +80,14 @@ def _after(sentence: str, state: TmuxTabsState, settings: ItermTmuxSettings) -> 
     if state is TmuxTabsState.NO_SETTING:
         return f"{sentence} {TABS_UNSUPPORTED.format(version=settings.version)}"
     return sentence
+
+
+def _name_tabs(tmux: TmuxApi) -> None:
+    """Label each tab from its window name; a refused tmux option must never cost the User the view."""
+    try:
+        tmux.name_tabs_after_windows()
+    except OSError, FactoryError:
+        pass
 
 
 def _tmux_tabs_settings(iterm: ItermApi) -> ItermTmuxSettings:

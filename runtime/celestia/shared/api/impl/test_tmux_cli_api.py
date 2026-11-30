@@ -402,6 +402,34 @@ def test_should_answer_no_view_when_the_client_is_not_a_control_client(tmux_fold
     assert result is False
 
 
+def test_should_set_both_tab_title_options_on_the_private_server(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    target.name_tabs_after_windows()
+
+    # Assert
+    assert mock_run.argvs == [
+        _tmux(tmux_folder, "set-option", "-g", "set-titles", "on"),
+        _tmux(tmux_folder, "set-option", "-g", "set-titles-string", "#{window_name}"),
+    ]
+
+
+def test_should_answer_nothing_when_tmux_refuses_a_tab_title_option(tmux_folder):
+    # Arrange: the server may refuse either option; a lost tab title must not raise.
+    mock_run = FakeRun(lambda argv: (1, "", "invalid option: set-titles"))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.name_tabs_after_windows()
+
+    # Assert
+    assert result is None
+    assert len(mock_run.argvs) == 2
+
+
 @pytest.mark.parametrize(("printed", "expected"), [("1", True), ("0", False)], ids=["scrolling", "prompt"])
 def test_should_read_the_pane_mode_when_the_gate_asks(tmux_folder, printed, expected):
     # Arrange
