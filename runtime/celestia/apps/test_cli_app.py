@@ -28,6 +28,7 @@ from celestia.modules.control.usecases.fakes import (
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess
+from celestia.shared.api.impl import claude_auth_api
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
@@ -1300,23 +1301,49 @@ def test_should_answer_from_the_runner_and_read_no_status_locally_when_a_runner_
     assert local_auth.statuses == 0
 
 
-def test_should_answer_cf607_naming_install_check_when_auth_runs_with_no_runner_and_no_claude(
+def test_should_answer_cf607_naming_celestia_start_when_auth_runs_with_no_runner_and_no_claude(
     tmp_path, monkeypatch, capsys
 ):
     # Arrange
     monkeypatch.chdir(tmp_path)
     config = tmp_path / "config"
-    auth = FakeAuth(error=FactoryError(ErrorCode.UNKNOWN, "claude auth status --json did not answer"))
     target = main
 
     # Act
-    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config, auth=auth)
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config)
 
     # Assert
     printed = json.loads(capsys.readouterr().out)
     assert exit_code == 3
     assert printed["code"] == "CF607"
-    assert "celestia install-check" in printed["message"]
+    assert "celestia start" in printed["message"]
+    assert "install-check" not in printed["message"]
+
+
+@pytest.mark.parametrize("failure", ["bad-json", "timeout"])
+def test_should_answer_cf999_naming_celestia_start_when_a_present_claude_does_not_answer(
+    failure, tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config"
+    binary = tmp_path / "tools" / "claude" / "2.1.308" / "claude"
+    binary.parent.mkdir(parents=True)
+    script = "#!/bin/sh\necho not-json\n" if failure == "bad-json" else "#!/bin/sh\nsleep 5\n"
+    binary.write_text(script, encoding="utf-8")
+    binary.chmod(0o755)
+    if failure == "timeout":
+        monkeypatch.setattr(claude_auth_api, "CLAUDE_AUTH_STATUS_TIMEOUT", timedelta(seconds=0.05))
+    target = main
+
+    # Act
+    exit_code = target(["auth", "--json"], environment=ENVIRONMENT, config_directory=config)
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 1
+    assert printed["code"] == "CF999"
+    assert "celestia start" in printed["message"]
     assert "runner log" not in printed["message"]
 
 
@@ -1326,6 +1353,9 @@ def test_should_read_the_factory_claude_tools_and_config_folder_when_auth_runs_w
     # Arrange
     monkeypatch.chdir(tmp_path)
     config = tmp_path / "config"
+    binary = tmp_path / "tools" / "claude" / "2.1.308" / "claude"
+    binary.parent.mkdir(parents=True)
+    binary.write_text("", encoding="utf-8")
     constructed: list[tuple[Path, Path]] = []
 
     class RecordingClaudeAuth:
@@ -1365,8 +1395,9 @@ def test_should_answer_none_and_keep_the_stale_login_when_no_runner_reads_the_st
     assert login_file.read_bytes() == stale
 
 
-def test_should_refuse_cf612_naming_celestia_start_when_login_code_runs_with_no_runner(
-    tmp_path, monkeypatch, capsys
+@pytest.mark.parametrize("action", [[], ["--code", "123456"], ["--cancel"]], ids=["login", "code", "cancel"])
+def test_should_refuse_cf601_naming_celestia_start_when_login_runs_with_no_runner(
+    action, tmp_path, monkeypatch, capsys
 ):
     # Arrange
     monkeypatch.chdir(tmp_path)
@@ -1374,17 +1405,15 @@ def test_should_refuse_cf612_naming_celestia_start_when_login_code_runs_with_no_
     target = main
 
     # Act
-    exit_code = target(
-        ["login", "--code", "123456", "--json"], environment=ENVIRONMENT, config_directory=config
-    )
+    exit_code = target(["login", *action, "--json"], environment=ENVIRONMENT, config_directory=config)
 
     # Assert
     printed = json.loads(capsys.readouterr().out)
-    assert exit_code == 3
-    assert printed["code"] == "CF612"
+    assert exit_code == 1
+    assert printed["code"] == "CF601"
     assert "celestia start" in printed["message"]
+    assert "not logged in" not in printed["message"]
     assert "123456" not in printed["message"]
-    assert "--code" not in printed["message"]
 
 
 def test_should_print_the_url_when_the_user_starts_a_login(tmp_path, monkeypatch, capsys):
