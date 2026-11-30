@@ -17,7 +17,9 @@ path, and a record that does not cover the new head answers `CF401` (`_approval`
 the first Plan PR of the court: against a `staging` that does not hold the unit yet, `stay_refusal` returns
 "work unit … is not in the plan on `staging`", so the inside-unit path never applies and the merge would
 need that record at that head. A merge there consumes the head, and a consumed head leaves criterion 4 with
-nothing to move. The merge is asked in this case, after the head moves.
+nothing to move. The merge is asked in this case, after the head moves. The first answer held it on the
+User's word, so the second answer here is the User's go at the new head: step 6 records it there, because no
+record covers the new head, and the merge request follows at that head.
 
 **Status**: NOT RUN — runnable on the VM after TC-8.2-02, in the same court
 
@@ -157,8 +159,9 @@ zsh -lic "gh pr view $PR --json number,headRefOid,state,url" \
   > "$RUN_DIR/evidence/tc-8203-pr-after.json"
 cp "$STATE/.factory/decisions.jsonl" "$RUN_DIR/evidence/tc-8203-decisions.jsonl"
 
-# The User's second answer at the new head. The case types it in the PO's own pane rather than waiting for a
-# live User turn, so the record and its `where` say that this one is scripted.
+# The User's second answer at the new head, and the word that ends the hold the first answer set. The case
+# types it in the PO's own pane rather than waiting for a live User turn, so the record and its `where` say
+# that this one is scripted. No record covers the new head, so it takes a new `request_id`, as step 6 says.
 cat > "$RUN_DIR/evidence/tc-8203-record.sh" <<'SH'
 #!/bin/sh
 CELESTIA="$1"
