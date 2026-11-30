@@ -1,0 +1,13 @@
+Terminal window (GUI session), visible text at CASE-8503-DONE:
+
+  "loggedIn": true,             <- Factory home login
+  {"status": "ok", "code": "CF000", "message": "Claude Code is logged in.", "data": {"state": "verified", "method": "claude.ai"}}
+  {"status": "ok", "code": "CF000", "message": "Claude Code is logged in.", "data": {"state": "verified"}}
+  runner-state verified
+  local-state verified
+  states-agree True
+  CASE-8503-DONE
+
+The start answer and the wait line scrolled off this window. The start answer is in
+tc-8503-start.json: CF604, exit 3. The listening runner is proved by the runner answer
+above carrying "method": the runner served control.auth over the socket.

@@ -1,0 +1,1 @@
+{"url":"https://claude.com/cai/oauth/authorize?state=stale"}

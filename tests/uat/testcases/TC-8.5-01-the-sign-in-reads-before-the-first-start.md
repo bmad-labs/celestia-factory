@@ -31,7 +31,7 @@ mkdir -p "$RUN_DIR/evidence"
 - [ ] `PROJECT_ROOT` names the Factory checkout (verify: `test -f "$PROJECT_ROOT/runtime/celestia/apps/cli_app.py"; echo $?` prints `0`)  
 - [ ] `RUN_DIR` names this run's folder and `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"`)  
 - [ ] The VM `factory-lab` is running with its window up (verify: `tart-box status` prints `tart-box: factory-lab is on`)  
-- [ ] The deployed runtime the shim runs carries this Story (verify: `grep -c auth_before_runner "$PRODUCT_ROOT/.factory-runtime/celestia/apps/cli_app.py"` prints `1`)  
+- [ ] The deployed runtime the shim runs carries this Story (verify: `grep -c "^def _auth_without_runner" "$PRODUCT_ROOT/.factory-runtime/celestia/apps/cli_app.py"` prints `1`, and `grep -c "^def auth_before_runner" "$PRODUCT_ROOT/.factory-runtime/celestia/shared/transports/cli/login_command.py"` prints `1`)  
 
 ---
 
@@ -49,6 +49,7 @@ export PRODUCT_ROOT="${PRODUCT_ROOT:-$HOME/uat/celestia-factory-test}"
 export FACTORY_HOME="${FACTORY_HOME:-$HOME/.celestia/bmad-labs-celestia-factory-test}"
 export CELESTIA="$FACTORY_HOME/bin/celestia"
 mkdir -p "$RUN_DIR/evidence"
+cd "$PRODUCT_ROOT"
 "$CELESTIA" stop > "$RUN_DIR/evidence/tc-8501-stop.txt" 2>&1 || true
 pgrep -f "runner_app.py --home $FACTORY_HOME" > "$RUN_DIR/evidence/tc-8501-runner-pids.txt" || true
 cat "$RUN_DIR/evidence/tc-8501-runner-pids.txt"

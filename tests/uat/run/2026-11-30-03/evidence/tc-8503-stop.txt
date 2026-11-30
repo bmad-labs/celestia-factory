@@ -1,0 +1,3 @@
+Stopped. No Agent runs.
+Budget used today: 99 %. Guard on: claims stopped. 1 health problem.
+No question for you.
