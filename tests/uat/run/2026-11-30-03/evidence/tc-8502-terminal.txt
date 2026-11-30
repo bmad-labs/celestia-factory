@@ -1,0 +1,8 @@
+Terminal window (GUI session), visible text at CASE-8502-DONE:
+
+  "loggedIn": false,            <- scratch home $RUN_DIR/scratch-home/claude
+  "loggedIn": true,             <- guest real login $FACTORY_HOME/claude
+  {"status": "refused", "code": "CF612", "message": "Claude Code is not logged in.
+   Run `celestia start`: it starts the runner and prints the authorize URL to open."}
+  3
+  CASE-8502-DONE
