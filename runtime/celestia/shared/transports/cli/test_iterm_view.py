@@ -13,6 +13,7 @@ from celestia.shared.transports.cli.iterm_view import (
 
 ATTACH = "tmux -L celestia -CC attach -d -t factory"
 TABS_SET = ItermTmuxSettings(version="3.7.3", open_tmux_windows_in=2, auto_hide_client_session=True)
+PAIR_OFF = ItermTmuxSettings(version="3.7.3", open_tmux_windows_in=1, auto_hide_client_session=False)
 
 
 class FakeTmux:
@@ -36,14 +37,17 @@ class FakeTmux:
 
 
 class FakeIterm:
-    def __init__(self, reason=None, settings=TABS_SET):
+    def __init__(self, reason=None, settings=TABS_SET, error=None):
         self.reason = reason
         self.settings = settings
+        self.error = error
         self.commands = []
         self.settings_reads = 0
 
     def tmux_settings(self):
         self.settings_reads += 1
+        if self.error is not None:
+            raise self.error
         return self.settings
 
     def open_window(self, command):
@@ -83,6 +87,28 @@ def test_should_open_one_window_when_the_two_tab_settings_are_set():
 def test_should_say_the_view_is_already_there_when_a_view_is_attached():
     # Arrange
     mock_tmux = FakeTmux(attached=True)
+    mock_iterm = FakeIterm(settings=PAIR_OFF)
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result == f"{ALREADY_ATTACHED} {TABS_NOT_SET}"
+    assert result.startswith(ALREADY_ATTACHED)
+    assert result != "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
+    assert "iTerm2 → Settings → General → tmux" in result
+    assert mock_iterm.commands == []
+    assert mock_iterm.settings_reads == 1
+    # R3: a view attached by hand still gets the Labs tab.
+    assert mock_tmux.placeholders == [
+        ("Labs", "No Lab runs yet. The Delivery Manager opens one for each Story."),
+    ]
+
+
+def test_should_say_only_the_view_is_already_there_when_the_pair_is_set():
+    # Arrange
+    mock_tmux = FakeTmux(attached=True)
     mock_iterm = FakeIterm()
     target = open_view
 
@@ -91,31 +117,28 @@ def test_should_say_the_view_is_already_there_when_a_view_is_attached():
 
     # Assert
     assert result == ALREADY_ATTACHED
-    assert result != "Opened the Factory view in iTerm2 (Factory and Labs tabs)."
-    assert mock_iterm.commands == []
-    assert mock_iterm.settings_reads == 0
-    assert mock_tmux.placeholders == []
+    assert "iTerm2 → Settings" not in result
 
 
 def test_should_print_both_setting_paths_when_the_pair_is_not_set():
     # Arrange
     mock_tmux = FakeTmux()
-    mock_iterm = FakeIterm(
-        settings=ItermTmuxSettings(version="3.7.3", open_tmux_windows_in=1, auto_hide_client_session=False)
-    )
+    mock_iterm = FakeIterm(settings=PAIR_OFF)
     target = open_view
 
     # Act
     result = target(mock_tmux, mock_iterm)
 
     # Assert
-    assert result == TABS_NOT_SET
+    assert result == f"Opened the Factory view in iTerm2, but {TABS_NOT_SET}"
     assert result.startswith("Opened the Factory view in iTerm2, but iTerm2 will not show")
     assert "iTerm2 → Settings → General → tmux" in result
     assert "'Open tmux windows as tabs in the attaching window'" in result
     assert "'Automatically bury the tmux client session after connecting'" in result
     assert "'When attaching, restore windows as: Tabs in the attaching window'" in result
-    assert result.endswith(f"Then run: {ATTACH}.")
+    assert result.endswith("Quit iTerm2 and open it again, then run: celestia open.")
+    # R6: the command that would detach the view just opened is not printed again.
+    assert ATTACH not in result
     assert mock_iterm.commands == [ATTACH]
     assert len(mock_tmux.placeholders) == 1
 
@@ -132,11 +155,30 @@ def test_should_name_the_manual_step_when_iterm2_is_older_than_the_tab_setting()
     result = target(mock_tmux, mock_iterm)
 
     # Assert
-    assert result == TABS_UNSUPPORTED.format(version="3.5.10")
+    assert result == f"Opened the Factory view in iTerm2. {TABS_UNSUPPORTED.format(version='3.5.10')}"
     assert "This iTerm2 is 3.5.10" in result
-    assert "Update iTerm2 to 3.7 or later" in result
-    assert result.endswith(f"Then run: {ATTACH}.")
+    assert "Update iTerm2 to 3.6 or later" in result
+    assert result.endswith("Quit iTerm2 and open it again, then run: celestia open.")
+    assert ATTACH not in result
     assert mock_iterm.commands == [ATTACH]
+
+
+def test_should_print_the_reason_and_no_advice_when_an_old_iterm2_cannot_open():
+    # Arrange
+    mock_tmux = FakeTmux()
+    mock_iterm = FakeIterm(
+        "iTerm2 is not installed",
+        settings=ItermTmuxSettings(version="3.5.10", open_tmux_windows_in=1, auto_hide_client_session=None),
+    )
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result == f"Open the Factory view with: {ATTACH} (iTerm2 is not installed)."
+    assert "Update iTerm2" not in result
+    assert "Quit iTerm2" not in result
 
 
 def test_should_print_both_setting_paths_when_the_version_cannot_be_read():
@@ -151,7 +193,22 @@ def test_should_print_both_setting_paths_when_the_version_cannot_be_read():
     result = target(mock_tmux, mock_iterm)
 
     # Assert
-    assert result == TABS_NOT_SET
+    assert result == f"Opened the Factory view in iTerm2, but {TABS_NOT_SET}"
+
+
+def test_should_still_open_the_view_when_the_settings_read_raises():
+    # Arrange
+    mock_tmux = FakeTmux()
+    mock_iterm = FakeIterm(error=RuntimeError("a plist fault the read did not catch"))
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result.startswith("Opened the Factory view in iTerm2, but iTerm2 will not show")
+    assert "iTerm2 → Settings → General → tmux" in result
+    assert mock_iterm.commands == [ATTACH]
 
 
 def test_should_wait_for_the_session_then_open_when_it_comes_up_within_the_wait():

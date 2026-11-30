@@ -5,8 +5,8 @@ from dataclasses import dataclass
 class ItermTmuxSettings:
     """The two iTerm2 tmux settings the Factory view needs (D26), plus the app's own version.
 
-    `None` means iTerm2 answered nothing for that key or for the version, so the answer is not "off" but
-    "unknown"; the rule keeps the two apart.
+    `None` means iTerm2 answered nothing for that key or for the version. The rule answers the not-set
+    advice for an unknown value too: the User must check the pair either way.
     """
 
     version: str | None

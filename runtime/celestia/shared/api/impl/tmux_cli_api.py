@@ -18,6 +18,8 @@ PANE_FORMAT = "#{pane_id} #{pane_pid}"
 WINDOW_FORMAT = "#{pane_id} #{pane_pid} #{pane_dead}"
 # The User's key presses, and the mode of the client that made them: the iTerm2 view is a control client.
 CLIENT_FORMAT = "#{client_activity} #{client_control_mode}"
+# The view as the session sees it: a control-mode client of `factory`, not a client of another session.
+VIEW_CLIENT_FORMAT = "#{client_control_mode}"
 # tmux's own answers when the server or the `factory` session is gone: no pane, not a failure.
 NO_WINDOW_ANSWERS = ("no server running", "can't find session", "no such session")
 # The same for one pane that the User already closed; `kill-pane` is then a no-op, not a failure.
@@ -133,9 +135,13 @@ class TmuxCliApi:
             self._tmux("kill-pane", "-t", placeholder)
 
     def view_attached(self) -> bool:
-        """True when an iTerm2 control client is attached, so `open` must not add a second window."""
-        listed = self._tmux("list-clients", "-F", CLIENT_FORMAT)
-        return any(line.split()[-1:] == ["1"] for line in listed.stdout.splitlines() if line.strip())
+        """True when a live iTerm2 control client watches the Factory session, so `open` adds no window.
+
+        The client must be a control-mode client of `factory`: a client of another session on the same
+        socket, and a normal terminal client, are not the view.
+        """
+        listed = self._tmux("list-clients", "-t", SESSION, "-F", VIEW_CLIENT_FORMAT)
+        return any(line.strip() == "1" for line in listed.stdout.splitlines())
 
     def _has_window(self, name: str) -> bool:
         listed = self._tmux("list-windows", "-t", SESSION, "-F", "#{window_name}")

@@ -175,6 +175,49 @@ def test_should_answer_no_settings_when_defaults_prints_no_plist(iterm_app):
     )
 
 
+@pytest.mark.parametrize(
+    ("printed", "fault"),
+    [
+        ("<plist><dict><key>OpenTmuxWindowsIn", "a cut-off XML body (ExpatError)"),
+        (
+            '<plist version="1.0"><dict><key>OpenTmuxWindowsIn</key><integer>x</integer></dict></plist>',
+            "a bad integer (ValueError)",
+        ),
+    ],
+    ids=["truncated-xml", "bad-integer"],
+)
+def test_should_answer_no_settings_when_the_export_is_malformed(iterm_app, printed, fault):
+    # Arrange
+    mock_run = _answering((0, printed, ""), (0, "3.7.3\n", ""))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    result = target.tmux_settings()
+
+    # Assert
+    assert result == ItermTmuxSettings(
+        version="3.7.3", open_tmux_windows_in=None, auto_hide_client_session=None
+    ), fault
+
+
+@pytest.mark.parametrize(
+    ("written", "expected"),
+    [(2, 2), ("2", 2), (1, 1), ("two", None), (True, None)],
+    ids=["integer-2", "string-2", "integer-1", "text", "boolean"],
+)
+def test_should_read_the_tmux_window_mode_in_either_spelling(iterm_app, written, expected):
+    # Arrange
+    preferences = plistlib.dumps({"OpenTmuxWindowsIn": written})
+    mock_run = _answering((0, preferences.decode(), ""), (0, "3.7.3\n", ""))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    result = target.tmux_settings()
+
+    # Assert
+    assert result.open_tmux_windows_in == expected
+
+
 def test_should_read_the_version_from_the_app_bundle_when_plutil_answers(iterm_app):
     # Arrange
     preferences = plistlib.dumps({"OpenTmuxWindowsIn": 1})

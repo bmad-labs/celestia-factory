@@ -54,12 +54,10 @@ class MacosItermApi:
     def tmux_settings(self) -> ItermTmuxSettings:
         """Read the tmux pair and the app's version; never writes a setting."""
         preferences = self._preferences() or {}
-        mode = preferences.get(OPEN_TMUX_WINDOWS_KEY)
-        auto_hide = preferences.get(AUTO_HIDE_CLIENT_SESSION_KEY)
         return ItermTmuxSettings(
             version=self._version(),
-            open_tmux_windows_in=mode if isinstance(mode, int) and not isinstance(mode, bool) else None,
-            auto_hide_client_session=auto_hide if isinstance(auto_hide, bool) else None,
+            open_tmux_windows_in=_mode(preferences.get(OPEN_TMUX_WINDOWS_KEY)),
+            auto_hide_client_session=_flag(preferences.get(AUTO_HIDE_CLIENT_SESSION_KEY)),
         )
 
     def _preferences(self) -> dict[str, object] | None:
@@ -84,7 +82,7 @@ class MacosItermApi:
             return None
         try:
             preferences = plistlib.loads(completed.stdout.encode())
-        except plistlib.InvalidFileException:
+        except Exception:  # noqa: BLE001 -- a parse fault is "no settings": the read must never fail the view
             return None
         return preferences if isinstance(preferences, dict) else None
 
@@ -110,3 +108,19 @@ class MacosItermApi:
         if completed.returncode != 0:
             return None
         return completed.stdout.strip() or None
+
+
+def _mode(value: object) -> int | None:
+    """`OpenTmuxWindowsIn` as written in either spelling: `2` and `"2"` are the same setting."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if value == "2":
+        return 2
+    return None
+
+
+def _flag(value: object) -> bool | None:
+    """`AutoHideTmuxClientSession`; anything that is not a boolean was not written by iTerm2."""
+    return value if isinstance(value, bool) else None
