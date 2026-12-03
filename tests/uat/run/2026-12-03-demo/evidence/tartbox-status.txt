@@ -1,0 +1,7 @@
+tart-box: factory-lab is running (pid 17930) at 192.168.64.50
+tart-box: relay on http://127.0.0.1:8011/mcp
+tart-box: guest bridge on http://192.168.64.50:8011/mcp
+Source Name                                                                                                          Disk  Size  Accessed     State  
+local  factory-lab                                                                                                   50 GB 33 GB in 0 seconds running
+OCI    ghcr.io/cirruslabs/macos-sequoia-base:latest                                                                  50 GB 33 GB 1 month ago  stopped
+OCI    ghcr.io/cirruslabs/macos-sequoia-base@sha256:eee659985b01e4df2a6c0754bd8d25e54969933c43fdcd4edef8bea337b3d354 50 GB 33 GB 1 month ago  stopped

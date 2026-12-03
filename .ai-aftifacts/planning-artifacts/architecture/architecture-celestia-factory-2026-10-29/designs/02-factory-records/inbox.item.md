@@ -27,6 +27,8 @@
 | `item` | string | Yes | What waits. Values: `message`, `help`, `help-reply`, `escalation-answer`, `request-outcome`, `build-result`, `story-dispatch`, `verdict`, `notice`, `daily-review`, `health`, `interview`, `user-reply`, `user-review`, `review-reply`, `user-issue` |
 | `ref` | string | Yes | Record id or path the item points to |
 | `summary` | string | Yes | One line for the Agent |
+| `session_id` | string | No | The session a notice was written for. Required when the notice text is a shutdown; a resumed session ignores a notice whose session_id is not its own (AD-1, RD-4) |
+| `text` | string | No | The User's own words for a `user-reply`, `user-review` or `user-issue` item, as written on GitHub, cut at 4000 characters; `ref` keeps the link (CAP-11) |
 
 ## Errors
 

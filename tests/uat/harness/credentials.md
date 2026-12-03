@@ -6,7 +6,7 @@ the guest.
 | Need | Where |
 | --- | --- |
 | Manager token for the testing repo | guest login shell `GH_TOKEN` (interactive shell only; a non-interactive SSH session has no `gh` login) |
-| GitHub App key for the testing repo | guest keychain item `celestia.bmad-labs-celestia-factory-test.app-key`, account `claude` |
+| GitHub App key for the testing repo | guest keychain item `celestia.bmad-labs-celestia-factory-test.app-key`, account = the App ID (the value the code reads at `runtime/celestia/shared/api/impl/github_app_token_api.py:104`) |
 | Testing repo | `bmad-labs/celestia-factory-test` (private) |
 | Factory keychain item | never used by a UAT; the Factory repo is not a test bed |
 

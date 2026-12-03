@@ -1,0 +1,18 @@
+story/todo-cli.setup-readme-add-readme-md-with-what-the-app-does-and-how-to-run-it
+main
+commits: 5
+.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+.ai-aftifacts/specs/spec-todo-cli/.memlog.md
+.ai-aftifacts/specs/spec-todo-cli/SPEC.md
+.ai-aftifacts/specs/spec-todo-cli/stories.yaml
+.ai-aftifacts/specs/spec-todo-cli/stories/1-package-store-entry-point.md
+.ai-aftifacts/specs/spec-todo-cli/stories/2-todo-add.md
+.ai-aftifacts/specs/spec-todo-cli/stories/3-todo-list.md
+.ai-aftifacts/specs/spec-todo-cli/stories/4-todo-done.md
+.ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-add-python-gitignore.md
+.ai-aftifacts/specs/spec-todo-cli/stories/setup-pr-template-add-pr-template.md
+.ai-aftifacts/specs/spec-todo-cli/stories/setup-readme-add-readme.md
+README.md
+docs/wiki/index.md
+docs/wiki/log.md
+docs/wiki/reports/2026-12-03.md

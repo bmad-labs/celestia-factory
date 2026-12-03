@@ -129,7 +129,7 @@ whole by its one owner, old version kept in `archive/` (AD-5).
 ## API list
 
 Agents call the Factory with the `celestia` CLI in `Bash` (D20). Each Agent command is one JSON-RPC method on the
-runner socket: `celestia <words>` ↔ `agent.<words joined by dots>`. Input is a JSON object on stdin (or flags); output
+runner socket: `celestia <words>` ↔ `agent.<words joined by dots>`. Input is a JSON object on stdin, or flags (with any flag, stdin is not read); output
 is the response object on stdout.
 
 | Group | Agent commands (method) |

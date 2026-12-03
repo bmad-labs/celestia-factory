@@ -1,0 +1,20 @@
+removed gate/state
+Deleted branch factory/state (was 3173d45).
+deleted local factory/state
+removed lab-1/story-linklet.setup-commands
+removed lab-1/story-linklet.setup-readme
+removed lab-1/validator
+removed po
+removed architect
+removed delivery-manager
+removed review-lead
+removed operations-director
+deleted local plan/linklet-1203
+deleted local story/linklet.setup-commands-set-app-start-command-and-the-quality-contract-commands-for-the-python-stack
+deleted local story/linklet.setup-readme-add-a-readme-that-says-what-linklet-is-and-how-to-run-it
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/gate            7172fa0 [main]
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/gate/approve    3f153bb (detached HEAD)
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/gate/merge      5321071 (detached HEAD)
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/gate/readiness  5321071 (detached HEAD)
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/work          7172fa0 [main]
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/staging  5321071 (detached HEAD)

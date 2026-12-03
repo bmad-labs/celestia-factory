@@ -1,0 +1,300 @@
+2026-12-03 08:23:10,326 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 29357 ends; its children are none
+2026-12-03 08:23:10,342 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 29262 ends; its children are none
+2026-12-03 08:23:10,349 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-03 08:31:22,026 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-03 08:31:22,047 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-03 08:31:22,056 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-12-03 08:31:28,282 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 is bronze; failed checks: readme, gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-03 08:31:30,447 WARNING celestia.modules.control.usecases.start_factory_usecase: /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po was not reset to origin/staging. It holds a commit that origin/staging lacks (750ce94). The start left it alone. Push or discard its work, then start again.
+2026-12-03 08:32:22,038 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:32:23,947 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:32:35,859 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:33:35,894 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:33:37,851 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:33:48,078 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:34:48,121 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:34:49,886 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:35:00,040 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:36:00,068 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:36:01,885 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:36:12,713 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:37:12,741 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:37:14,454 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:37:22,189 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:38:22,223 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:38:24,230 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:38:35,105 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:39:35,141 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:39:36,907 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:39:44,697 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:40:44,728 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:40:46,491 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:40:56,990 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:41:11,457 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: lab-1-dev: the final save is written
+2026-12-03 08:41:22,914 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: pid 45264 ends; its children are none
+2026-12-03 08:41:57,023 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:41:58,813 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:42:09,983 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:43:10,015 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:43:11,721 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:43:19,963 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:44:19,947 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:44:21,709 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:44:31,990 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:44:32,145 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-03 08:45:32,023 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:45:34,698 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:45:45,264 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 waits at PR 27: no result for holdouts
+2026-12-03 08:46:45,319 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:46:47,080 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:46:57,630 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 graded after the 30-minute settle window with unsettled inputs: no result for holdouts
+2026-12-03 08:46:57,640 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 is bronze; failed checks: readme, gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-03 08:47:02,832 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: no final save within 180 s before story-end; the session is stopped and its save is logged as missed
+2026-12-03 08:47:13,231 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: pid 47743 ends; its children are none
+2026-12-03 08:47:57,689 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:47:59,570 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:49:08,405 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:49:10,223 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:50:18,818 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:50:20,642 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:51:28,197 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:51:29,909 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:52:37,986 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:52:39,682 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:53:45,918 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:53:47,828 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:54:56,765 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:54:59,000 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:56:07,652 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:56:09,501 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:57:18,805 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:57:20,569 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:58:28,937 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:58:30,875 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:58:39,102 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-03 08:59:39,098 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 08:59:40,883 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 08:59:49,780 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-03 08:59:54,933 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: lab-1-dev: the final save is written
+2026-12-03 09:00:05,488 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: pid 52286 ends; its children are none
+2026-12-03 09:00:25,924 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-03 09:00:42,047 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-03 09:00:44,449 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: lab-1-validator: the final save is written
+2026-12-03 09:00:47,762 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-03 09:00:47,779 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-03 09:00:49,781 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:00:51,592 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:01:01,294 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 40763 ends; its children are none
+2026-12-03 09:01:01,310 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 40944 ends; its children are none
+2026-12-03 09:01:01,325 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 44225 ends; its children are none
+2026-12-03 09:01:01,339 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 40867 ends; its children are none
+2026-12-03 09:02:01,290 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:02:03,378 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:03:13,272 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:03:15,234 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:03:29,848 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: architect: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-03 09:03:29,849 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-03 09:03:39,925 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 40797 ends; its children are none
+2026-12-03 09:03:39,956 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 40831 ends; its children are none
+2026-12-03 09:03:39,964 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-03 09:03:53,217 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-03 09:03:53,307 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-03 09:03:53,322 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-12-03 09:03:57,277 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 465a648 is bronze; failed checks: readme, gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-03 09:03:59,651 WARNING celestia.modules.control.usecases.start_factory_usecase: /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po was not reset to origin/staging. It holds a commit that origin/staging lacks (750ce94). The start left it alone. Push or discard its work, then start again.
+2026-12-03 09:04:53,225 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:04:55,190 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:06:04,306 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-03 09:06:04,306 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-03 09:06:10,498 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: Wiki publish PR 30 opened
+2026-12-03 09:06:16,686 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:06:18,887 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:06:31,438 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts; factory-quality not posted
+2026-12-03 09:07:31,484 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:07:33,321 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:07:45,522 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:08:45,569 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:08:47,368 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:08:59,047 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:09:59,107 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:10:01,162 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:10:11,556 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:11:11,613 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:11:13,552 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:11:23,082 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:12:23,135 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:12:24,964 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:12:34,595 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:13:34,659 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:13:36,448 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:13:46,540 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:14:46,596 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:14:48,555 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:14:58,207 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:15:58,255 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:16:00,402 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:16:10,998 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:17:11,023 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:17:12,901 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:17:22,683 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:18:19,786 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 5 session(s)
+2026-12-03 09:18:22,728 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 09:18:24,531 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 09:18:36,488 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 waits at PR 30: no result for holdouts
+2026-12-03 09:18:42,262 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-03 09:18:44,025 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-03 09:18:45,147 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-03 09:18:45,580 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-03 09:18:48,008 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-03 09:18:56,799 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 56639 ends; its children are none
+2026-12-03 09:18:56,842 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 56484 ends; its children are none
+2026-12-03 09:18:56,859 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 56589 ends; its children are none
+2026-12-03 09:18:56,874 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 56712 ends; its children are none
+2026-12-03 09:19:01,918 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 56518 ends; its children are none
+2026-12-03 09:19:01,933 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-03 10:01:57,929 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-03 10:02:03,723 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-03 10:02:08,855 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-03 13:18:00,118 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-03 13:18:05,894 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-03 13:18:11,026 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-03 13:18:12,957 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-03 13:18:12,976 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-12-03 13:18:17,239 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 is bronze; failed checks: readme, gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-03 13:19:00,130 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:19:01,990 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:19:15,585 WARNING celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 graded after the 30-minute settle window with unsettled inputs: no result for holdouts
+2026-12-03 13:19:15,593 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 is bronze; failed checks: readme, gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-03 13:20:15,642 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:20:17,639 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:21:27,651 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:21:29,788 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:22:38,408 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:22:40,271 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:23:47,550 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:23:49,570 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:25:00,199 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:25:02,233 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:26:04,552 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-03 13:26:10,224 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-03 13:26:15,375 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-03 13:26:18,241 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-03 13:26:20,523 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-03 13:26:24,326 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-03 13:26:24,342 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them.
+2026-12-03 13:26:28,374 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 5321071 is bronze; failed checks: readme, gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-03 13:26:37,186 WARNING celestia.modules.metering.usecases.sum_meters_usecase: 59cf3758-fe36-4514-a8f0-5e29082b141a: the meter reading dropped from $0.37 to $0.00; a new baseline starts
+2026-12-03 13:26:37,187 WARNING celestia.modules.metering.usecases.sum_meters_usecase: 84007b02-dba0-4c23-a842-4bf755d321e4: the meter reading dropped from $0.35 to $0.00; a new baseline starts
+2026-12-03 13:26:42,595 WARNING celestia.modules.metering.usecases.sum_meters_usecase: 752698c5-babc-4a83-8adb-79a49766c96b: the meter reading dropped from $0.42 to $0.02; a new baseline starts
+2026-12-03 13:26:42,597 WARNING celestia.modules.metering.usecases.sum_meters_usecase: ebd54c3f-e954-4b7b-903f-979c2fffd293: the meter reading dropped from $0.27 to $0.01; a new baseline starts
+2026-12-03 13:26:42,597 WARNING celestia.modules.metering.usecases.sum_meters_usecase: f2a974fa-fc59-4c3b-b913-17a31ac82b46: the meter reading dropped from $0.26 to $0.02; a new baseline starts
+2026-12-03 13:27:04,569 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:27:06,288 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:28:16,149 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:28:18,189 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:29:27,707 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:29:29,692 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:30:38,775 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:30:41,121 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:31:50,422 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:31:52,149 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:33:01,164 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:33:03,115 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:34:10,769 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:34:12,549 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:35:23,524 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:35:25,925 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:36:12,048 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: no session to wake
+2026-12-03 13:36:35,686 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:36:37,627 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:37:47,138 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:37:49,143 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:38:58,644 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:39:00,915 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:40:08,853 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:40:10,974 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:41:18,293 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:41:20,285 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:42:27,420 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:42:29,451 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:43:39,253 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:43:41,402 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:44:48,749 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:44:50,645 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:45:58,107 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:45:59,984 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:47:07,517 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:47:09,203 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:48:17,107 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:48:18,937 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:49:28,335 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:49:30,149 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:50:38,293 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:50:41,146 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:51:52,425 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:51:54,256 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:53:01,211 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:53:03,442 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:54:10,519 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:54:12,345 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:55:21,133 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:55:23,418 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:56:33,637 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:56:35,519 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:57:44,922 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:57:46,652 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 13:58:54,909 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 13:58:56,963 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:00:04,086 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:00:06,249 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:01:22,189 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:01:24,396 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:02:33,653 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:02:35,673 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:03:03,527 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: no session to wake
+2026-12-03 14:03:45,338 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:03:47,158 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:04:55,722 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:04:57,981 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:06:08,619 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:06:10,453 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:07:19,752 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:07:21,598 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:08:28,058 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:08:29,722 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:09:37,198 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:09:39,006 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:10:48,356 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:10:50,277 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:11:57,374 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:11:59,232 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:13:06,608 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:13:08,549 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:14:15,780 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:14:17,749 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:15:24,681 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:15:26,761 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:16:35,562 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:16:37,428 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:17:44,421 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:17:46,208 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:18:42,058 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-03 14:18:52,795 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:18:54,770 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:19:06,390 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-03 14:19:07,134 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-03 14:19:11,046 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-03 14:19:11,758 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-03 14:19:18,787 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 1178 ends; its children are none
+2026-12-03 14:19:18,811 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 1210 ends; its children are none
+2026-12-03 14:19:23,835 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 1326 ends; its children are none
+2026-12-03 14:19:23,854 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 1393 ends; its children are none
+2026-12-03 14:20:03,696 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:20:05,484 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:21:16,167 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-03 14:21:18,038 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-03 14:21:26,924 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: lab-1-dev: the final save is written
+2026-12-03 14:21:41,946 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-03 14:21:41,968 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: pid 6364 ends; its children are none
+2026-12-03 14:21:52,021 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 1263 ends; its children are none
+2026-12-03 14:21:52,033 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped

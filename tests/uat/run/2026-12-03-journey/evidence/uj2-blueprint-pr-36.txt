@@ -1,0 +1,121 @@
+Blueprint: name the toolchain the Quality Contract runs (pyproject.toml)
+main
+.ai-aftifacts/planning-artifacts/architecture/architecture.md +15, .ai-aftifacts/planning-artifacts/design/design.md +56
+**[Zhongli · Architect]**
+
+Every Quality Contract check fails on staging because there is no pyproject.toml. This adds one to the design: Python 3.14, the todo console entry point, a dev group with ruff/mypy/pytest/pytest-cov/diff-cover/import-linter, checks limited to todo/, and a contract that todo.store never imports todo.cli. Runtime stays standard library only. Verified in a scratch project.
+
+**Point:** the Quality Contract runs `uv run ruff check`, `uv run mypy .`, `uv run pytest --cov ... && uv run diff-cover` and `uv run lint-imports`, but the Blueprint names no `pyproject.toml`, so every check fails on staging (`Failed to spawn: ruff`). This PR adds the toolchain to the architecture and the exact file to the design. Merge it and the first Story can name it in its acceptance criteria. The Quality Contract itself is unchanged.
+
+**What changes**
+
+- `architecture.md` gets a Toolchain section: one root `pyproject.toml` managed by uv, with `uv.lock` committed. The package has **no runtime dependencies** (NFR-1 still holds), and the tools sit in a `dev` group only. It also records the rule that `todo.store` never imports `todo.cli`.
+- `design.md` gets the exact file, which `lint-imports` enforces:
+
+```toml
+[dependency-groups]
+dev = ["ruff", "mypy", "pytest", "pytest-cov", "diff-cover", "import-linter"]
+
+[tool.ruff]
+extend-exclude = ["_bmad", ".claude", ".factory-runtime", ".ai-aftifacts"]
+
+[[tool.importlinter.contracts]]
+name = "store never imports cli"
+type = "forbidden"
+source_modules = ["todo.store"]
+forbidden_modules = ["todo.cli"]
+```
+
+**Why the excludes:** the checks run from the repo root, and the repo holds about 765 Factory Python files. Without the excludes (ruff, mypy, pytest `testpaths`, coverage `source`), the checks would grade the Factory instead of the Todo app.
+
+**One signature change:** `main(argv)` becomes `main(argv: list[str] | None = None) -> int`. A console entry point calls `main()` with no argument.
+
+**Verified** in a throwaway project built from this exact file, with deliberately broken files in decoy `_bmad/` and `.factory-runtime/` folders: ruff, mypy, pytest and lint-imports pass on `todo/` only; diff-cover prints `Coverage: N%` last; adding `from todo import cli` to `store.py` breaks the contract; `uv run todo` works.
+
+**Outside this PR:** `report/` (written by jscpd) goes into `.gitignore` in Story 1. The Operations Director will propose the diff-cover compare-branch fix in `quality.toml` separately, after Story 1.
+
+**Change analysis:** no Story exists yet (the plan branch is empty), so no Story text changes. PRD, intent and holdouts are untouched. Scope: minor, handled directly in the first Story.
+
+Requested by the Operations Director (Asmoday).
+
+<!-- factory-agent=architect; key=pr:blueprint/python-toolchain:e40aa19dd796 -->
+diff --git a/.ai-aftifacts/planning-artifacts/architecture/architecture.md b/.ai-aftifacts/planning-artifacts/architecture/architecture.md
+index 8b6fa031..2040ee69 100644
+--- a/.ai-aftifacts/planning-artifacts/architecture/architecture.md
++++ b/.ai-aftifacts/planning-artifacts/architecture/architecture.md
+@@ -5,3 +5,18 @@
+   temporary file and a rename.
+ - `todo` is a console entry point that calls `cli.main(argv)`.
+ - Tests are `test_*.py` beside each module, run with `pytest`.
++- `todo.store` never imports `todo.cli`: storage knows nothing of commands or output.
++
++## Toolchain
++
++- One `pyproject.toml` at the repo root, managed with `uv`, describes the package and its tools. `uv.lock`
++  is committed.
++- The package has no runtime dependencies (NFR-1). The tools that the Quality Contract
++  (`.factory-runtime/config/quality.toml`) runs are a `dev` dependency group only: `ruff`, `mypy`,
++  `pytest`, `pytest-cov`, `diff-cover` and `import-linter`.
++- Every check looks at the product only. The repo also holds the Factory's own Python (`_bmad/`,
++  `.claude/`, `.factory-runtime/`, `.ai-aftifacts/`), and `pyproject.toml` keeps it out of lint, type
++  checks, test discovery and coverage.
++- The rule "`todo.store` never imports `todo.cli`" is an import-linter contract, so the architecture check
++  enforces it.
++- The exact file is in the design (`design/design.md`, Toolchain).
+diff --git a/.ai-aftifacts/planning-artifacts/design/design.md b/.ai-aftifacts/planning-artifacts/design/design.md
+index b9f6ed34..61537050 100644
+--- a/.ai-aftifacts/planning-artifacts/design/design.md
++++ b/.ai-aftifacts/planning-artifacts/design/design.md
+@@ -3,7 +3,9 @@
+ ## Modules
+ 
+ - `todo/store.py`: `load(path) -> list[Task]`, `save(path, tasks)`, `Task(text, done)`.
+-- `todo/cli.py`: `main(argv) -> int`, one branch per command, errors on stderr and exit 1.
++- `todo/cli.py`: `main(argv: list[str] | None = None) -> int`, one branch per command, errors on stderr and
++  exit 1. `None` reads `sys.argv[1:]`, so the console entry point can call `main()` with no argument and
++  use its return value as the exit code.
+ 
+ ## Commands
+ 
+@@ -17,3 +19,56 @@
+ 
+ `store` tests cover an empty file, a corrupt file and a round trip. `cli` tests cover each command and the
+ unknown-number error.
++
++## Toolchain
++
++`pyproject.toml` at the repo root, as below. Version bounds are lower bounds; `uv.lock` pins the rest.
++
++```toml
++[project]
++name = "todo"
++version = "0.1.0"
++requires-python = ">=3.14"
++dependencies = []
++
++[project.scripts]
++todo = "todo.cli:main"
++
++[build-system]
++requires = ["hatchling"]
++build-backend = "hatchling.build"
++
++[dependency-groups]
++dev = ["ruff", "mypy", "pytest", "pytest-cov", "diff-cover", "import-linter"]
++
++[tool.ruff]
++target-version = "py314"
++extend-exclude = ["_bmad", ".claude", ".factory-runtime", ".ai-aftifacts"]
++
++[tool.mypy]
++python_version = "3.14"
++exclude = '^(_bmad|\.claude|\.factory-runtime|\.ai-aftifacts)/'
++
++[tool.pytest.ini_options]
++testpaths = ["todo"]
++
++[tool.coverage.run]
++source = ["todo"]
++omit = ["todo/test_*.py"]
++
++[tool.importlinter]

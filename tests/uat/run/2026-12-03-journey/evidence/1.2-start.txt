@@ -1,0 +1,3 @@
+Started on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts. Agents running: Nahida, Zhongli, Domain Keeper, Neuvillette, Asmoday. Warning: the Blueprint has no spec; the Factory goes on without them. Health problems: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2). Opened the Factory view in iTerm2 (Factory and Labs tabs).
+EXIT=0
+WALL=21s
