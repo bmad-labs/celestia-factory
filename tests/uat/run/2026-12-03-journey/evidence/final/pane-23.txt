@@ -1,0 +1,13 @@
+  Retro PR #45 hasn't merged yet; its head is still e57d3f2, the one I approved. Staging has a new
+  merge, #48 ("retro: refuse only a deleted sprint-status.yaml, not an absent one"), which looks
+  like a runner fix for the retrospective step. When #45 merges, the runner should send me the
+  Epic-restart notice. Then I'll write the Epic Handover Note, which replaces the out-of-date
+  checkpoint, and do the final save.
+
+✻ Sautéed for 28s · done 4:56 PM
+
+───────────────────────────────────────────────────────────────────────────────────── Neuvillette ─
+❯ Load the factory-review-lead skill and follow its boot read order.
+───────────────────────────────────────────────────────────────────────────────────────────────────
+  Neuvillette · $12.75 · ctx 26 · 5h 43
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status

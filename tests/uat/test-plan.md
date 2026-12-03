@@ -140,6 +140,52 @@ usage. A live case waits for a fact, not a stopwatch: the first line of `celesti
 wastes the wait or reads a half-written state, and a command left blocking in the foreground reads to the
 User as a hang. Both cost more than the poll: the User cannot tell a slow Agent from a stuck one.
 
+### Watching a live court for a stop, a hang or silence
+
+A watch that waits only for events misses a court that stops in silence: on 2026-12-03 three Agents
+waited on each other for minutes with every pane idle. Watch for silence and stuck work too. Two harness
+scripts do it; run both in the guest login shell, so `gh` has the login token:
+
+```bash
+export FACTORY_HOME=~/.celestia/<owner>-<name> FACTORY_REPO=<owner>/<name>
+zsh -lic "$PROJECT_ROOT/tests/uat/harness/court_snapshot.sh 15"      # one look: Agents, PRs, issues, records, unread items, old calls
+zsh -lic "$PROJECT_ROOT/tests/uat/harness/court_watch.sh 1500 <pr>"  # returns on the first signal below
+```
+
+`court_watch.sh` prints one line and exits 0 on the first signal, 1 on timeout and 2 on bad usage. Start
+it as a background job and read its line when it ends; start it again after each look.
+
+| Signal | What it means | First look |
+| --- | --- | --- |
+| `PR #<n> is <state>` | The watched PR merged or closed | `court_snapshot.sh`; the next owner should act within one loop |
+| `NEW #<n> issue …` / `NEW #<n> PR …` | An Escalation, a Story PR, a Setup PR or a Blueprint Change PR waits | Read it as the User would; a PR to `main` waits for the User |
+| `STUCK <pid> …` | A `celestia` call lived past `STUCK_CALL_S` (150 s). The runner answers in seconds, so the call waits on its own stdin, or the runner does not answer | `lsof -p <pid> \| grep ' 0u'`: a `unix` socket there means the call reads stdin that never closes. Read the shell command: `ps -ww -o command= -p $(ps -o ppid= -p <pid>)`; any `<` in it, a heredoc or a quoted `<title>`, is the trigger |
+| `WAITING <names>` | An Agent waits on a permission prompt or on a question it asked in its own pane | Capture its pane; read the question in its transcript |
+| `STALLED <name> …` | An Agent is `busy`, but neither its transcript nor any subagent transcript grew for `SILENCE_S` (180 s) | Capture its pane first: a spinner with a fresh timer and a running command (`uv sync`, a test run) is work, not a stall. Then list its child processes (`pgrep -P <claude pid>`); a stuck background shell keeps an Agent `busy` for good. Claude Code's own `caffeinate -i -t 300` child is normal |
+| `SILENT …` | No Agent `busy` and no new record for `SILENCE_S` | Read every Agent's last words (below): look for an "I'm waiting for …" chain and a question written only in a pane |
+
+Rules that cost a run to learn:
+
+- **`busy` is no proof of progress.** An Agent is `busy` while it, one of its subagents or one of its
+  background tasks runs. A stuck background shell keeps it `busy`, and the runner sends no wake to a
+  `busy` Agent, so its inbox is never rung.
+- **`idle` is no proof of a finished step either.** A Dev Agent's turn can end while a background subagent
+  still builds; its pane looks idle and its build goes on.
+- **Read an Agent's words in its transcript, not in its pane.** Find the session in
+  `$FACTORY_HOME/registry/sessions.json` by `agent_id`, then read
+  `$FACTORY_HOME/claude/projects/<cwd-slug>/<session_id>.jsonl`; its subagents write under
+  `<session_id>/` beside it. The last assistant text names what the Agent waits for.
+- **A silent court is usually a wait chain.** Read each Agent's last words and draw who waits on whom. On
+  2026-12-03 the PO and the Delivery Manager both waited for a Review Lead verdict that nobody had asked
+  for, and the PO waited on a question it had written only in its own pane.
+- **Check the unread inbox items.** `court_snapshot.sh` lists them. An unread item for an Agent with no live
+  session, or for a `busy` Agent, will not be read.
+- **Before typing into a pane, read its prompt line.** A ghost suggestion (`❯ go ahead`) may already sit
+  there. Send the text with `send-keys -l`, then a separate `Enter`, and confirm the line arrived as a new
+  user entry in the transcript.
+- **Log every workaround.** A kill, a typed hint or a hand merge goes into the run's `log.md` with its
+  time and the finding it works around, so the result is not credited to the Factory.
+
 ### GitHub in a case
 
 A case that observes or changes GitHub uses one of two credentials. Both live only in the guest.

@@ -1,0 +1,14 @@
+
+  - Notes from last session: User Priorities and the display names haven't changed, and the PRD still has no Glossary section.
+  - Corrected Handover Note: the old one still said Blueprint PR #39 was open and my worktree was on its branch. #39 has merged, so I wrote a new checkpoint with the current state.
+  - Worktree: moved to the latest main (9213abb). It had no uncommitted work.
+  - My open work: none. Both Blueprint Change PRs, #36 and #39, are merged, and the architecture and design documents agree.
+  - Left to others: Nahida refreshes the architecture hash that Story todo-cli.1 cites. Asmoday proposes the diff-cover change to the quality checks after Story 1.
+
+✻ Worked for 32s · done 4:56 PM
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── Zhongli ─
+❯ Load the factory-architect skill and follow its boot read order.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Zhongli · $3.31 · ctx 11 · 5h 43
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status

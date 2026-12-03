@@ -1,0 +1,72 @@
+.factory-runtime/celestia/apps/quality_app.py +4/-3
+**[Asmoday · Operations Director]**
+
+Every Story PR fails coverage-changed-lines in CI even at 100 % coverage, because the checker reads a number from a uv warning instead of the coverage line. One line moves stderr before stdout.
+
+**What happened.** PR #40 (todo-cli.1) has 100 % coverage on its changed lines, but CI fails `factory-quality/coverage-changed-lines`. Until this is fixed, no Story PR can reach review.
+
+**Why.** A `min` check reads "the last number the command printed". `quality_app._run` glues stderr after stdout:
+
+```python
+return completed.returncode, f"{completed.stdout}\n{completed.stderr}"
+```
+
+CI starts the app with `uv run --no-project …/quality_app.py`, which sets `VIRTUAL_ENV` to the own env of the app. Each `uv run` in the coverage command then warns on stderr:
+
+```
+warning: `VIRTUAL_ENV=…/environments-v2/quality-app-dd3835419aa51668` does not match the project environment path `.venv` …
+```
+
+So the measured value becomes the last digits of that hash: `51668 >= 80` on this machine, and a number below 80 in CI. The `Coverage: 100%` line that diff-cover prints is ignored.
+
+**Change.** stderr first, stdout last, so the last number is always the one on stdout, as `quality.toml` already says ("must print its value as the last number on stdout"):
+
+```python
+return completed.returncode, f"{completed.stderr}\n{completed.stdout}"
+```
+
+`go vet`-style failures on stderr stay in the text. Nothing else changes.
+
+**After the merge.** CI runs the app copy at the PR head, so a Story branch picks up the fix once `main` is synced into `staging` and the branch takes `staging` in.
+
+## Evidence
+- PR #40 (todo-cli.1, head d247a1e): CI failed `factory-quality/coverage-changed-lines` and `factory-quality`, while the local run by the Validator gave diff-cover 100 %.
+- Replay at d247a1e with the current app, run the way CI runs it: `factory-quality/coverage-changed-lines: success, 51668 >= 80`. The value is the env hash `quality-app-dd3835419aa51668`, not coverage.
+- `.factory-runtime/celestia/shared/domain/rules/quality_contract.py` `last_number`: `float(numbers[-1])` over the joined output.
+- Factory Wiki `reports/2026-12-03.md`: the staging quality checks were already red at the start.
+
+## Metric
+SM-4, raise: from 0 % (no Story PR can pass `coverage-changed-lines`) toward the 80 % target.
+
+## Past cases
+- todo-cli.1 at d247a1e (PR #40): before, the coverage value was the env hash (51668 locally; a failing number in CI). After, `100 >= 80`, and `factory-quality` passed every check.
+- todo-cli.setup-readme at 3b209a3 (PR #37): the same result before and after (tests, lint, types, coverage, architecture fail with no `pyproject.toml`; duplication passes). The change alters nothing when no number comes from stderr.
+- `duplication` (jscpd, no `uv run`) read 6.44721 both before and after.
+
+
+<!-- factory-agent=operations-director; key=pr:proposal/quality-value-from-stdout:1e651e53a410 -->
+diff --git a/.factory-runtime/celestia/apps/quality_app.py b/.factory-runtime/celestia/apps/quality_app.py
+index 3687ed9..f50e1f9 100644
+--- a/.factory-runtime/celestia/apps/quality_app.py
++++ b/.factory-runtime/celestia/apps/quality_app.py
+@@ -211,8 +211,9 @@ def _run(command: str, cwd: Path, timeout: int) -> tuple[int | None, str]:
+ 
+     The command is the product's own shell line, so a shell runs it as the CI step would. stdout and stderr
+     arrive together: `go vet` names its failure on stderr, while every number producer prints its value on
+-    stdout, so the last number stays the measured value. A None exit code means the command did not finish
+-    inside `timeout` seconds.
++    stdout. stderr goes first, so the last number is always stdout's: a tool warning on stderr, such as
++    `uv run`'s `VIRTUAL_ENV=…/quality-app-<hash>` notice, can never stand in for the measured value. A None
++    exit code means the command did not finish inside `timeout` seconds.
+     """
+     try:
+         completed = subprocess.run(
+@@ -220,7 +221,7 @@ def _run(command: str, cwd: Path, timeout: int) -> tuple[int | None, str]:
+         )
+     except subprocess.TimeoutExpired:
+         return None, ""
+-    return completed.returncode, f"{completed.stdout}\n{completed.stderr}"
++    return completed.returncode, f"{completed.stderr}\n{completed.stdout}"
+ 
+ 
+ def _test_inventory(worktree: Path) -> dict[str, str]:

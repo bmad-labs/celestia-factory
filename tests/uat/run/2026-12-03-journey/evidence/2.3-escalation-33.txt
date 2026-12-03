@@ -1,0 +1,41 @@
+thuantan2060
+factory:escalation
+**[Asmoday · Operations Director]**
+
+**What happened**
+
+Board sync has failed since the Factory started. Building is not blocked; only the Projects board stays empty.
+
+```
+gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+```
+
+The runner always looks for the board under your user account:
+
+```python
+# sync_board_handler.py
+owner, number = settings.user_github_login, settings.board_project_number   # thuantan2060, 1
+```
+
+The repo, and the GitHub App installation (177260101), belong to the `bmad-labs` org. An org installation token most likely cannot reach a project owned by a personal account, so even an existing `users/thuantan2060/projects/1` would stay invisible to it.
+
+**What I need**
+
+The Factory cannot find its Projects board (#1 under thuantan2060). Where should the board live?
+
+**Options**
+
+- A: Put the board in the bmad-labs org. I open a Proposal PR that adds a `board_owner` setting (default: user_github_login), and you set it to bmad-labs plus the board's number.
+- B: Keep the board under your account. You check that https://github.com/users/thuantan2060/projects/1 exists and that the Factory App can reach it, or fix `board_project_number` in factory.toml.
+- C: Run without a board for now. The Factory keeps building and the health digest keeps flagging board:sync.
+
+**Recommendation**
+
+A: the App lives in bmad-labs, so an org-owned board is the one it can reach.
+
+**Default if you do not answer by 2026-12-05T14:48:02Z**
+
+C: Run without a board for now. (safe: the Factory uses it)
+
+<!-- factory-agent=operations-director; key=escalation:operations-director:855d66d16684 -->
+{"id":"01a23c5f-32f3-75ab-80b5-913e058e52e9","time":"2026-12-03T14:46:41.651Z","agent":"delivery-manager","kind":"guard.alert","request_id":"78d1cc1b-0dc8-41b1-96c9-9fa55069b1a0","rule":"gh-write","agent_id":"delivery-manager","session_id":"cd26c83d-fc11-40bf-99b1-15a0041a9df2","tool":"Bash","target":"gh"}

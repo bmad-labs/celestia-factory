@@ -1,0 +1,21 @@
+❯ Load the factory-validator skill and follow its boot read order.
+
+  Read 1 file, listed 1 directory, ran 1 shell command
+  ⎿  “Validation report for todo-cli.setup-readme” → sent to Domain Keeper — another Claude
+     session on this machine
+
+⏺ I checked todo-cli.setup-readme at 3b209a3 and both acceptance criteria pass. I recorded no
+  holdout results, because this commit has no app to run them against.
+
+  - Story state: I moved it to validating at that SHA.
+  - Criterion 1: README.md has the one-paragraph description and the todo add "<text>", todo list
+    and todo done <n> examples. They match the output formats in SPEC.md.
+  - Criterion 2: Against the spec baseline 6f3f85f, the only changes are the new README.md and the
+    Story spec's own status bookkeeping. I could not check the kind: setup label, because no PR
+    was given.
+
+───────────────────────────────────────────────────────────────────────────────────── Kujou Sara ─
+❯ Check inbox for new work
+──────────────────────────────────────────────────────────────────────────────────────────────────
+  Kujou Sara · $0.66 · ctx 7 · 5h 39
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status

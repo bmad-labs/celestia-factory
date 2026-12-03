@@ -1,0 +1,13 @@
+  Nothing else has changed:
+  - Retro PR #45: it waits for the User to restart the runner, and I'm not asking for the merge
+    until Asmoday says the runner answers on the new runtime.
+  - Plan PR #47: it waits for Neuvillette's verdict, then the merge and the claim of
+    todo-cli.fix-46 in lab-1.
+
+✻ Baked for 2s · done 5:00 PM
+
+────────────────────────────────────────────────────────────────────────────────── Domain Keeper ─
+❯ check the inbox
+──────────────────────────────────────────────────────────────────────────────────────────────────
+  Domain Keeper · $8.42 · ctx 33 · 5h 44
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
