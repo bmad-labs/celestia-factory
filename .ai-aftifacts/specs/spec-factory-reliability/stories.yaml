@@ -1,0 +1,81 @@
+- id: "1"
+  title: A stop notice ends with its session
+  description: >-
+    Scope the shutdown notice to the session that must read it and make a resumed
+    session ignore another session's notice. Covers CAP-1 in SPEC.md.
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Ship the failing test first: a resumed session with a foreign notice must accept
+    its next inbox item. The record change is design-approved (inbox.item.session_id);
+    do not edit designs/.
+
+- id: "2"
+  title: A hung step is killed and reported
+  description: >-
+    Add the step watchdog: kill a process group that outlives its turn, end the step,
+    and report one health problem naming the Agent and command. Covers CAP-2.
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Prove it with a child that sleeps past the watchdog, and prove the negative with a
+    child that keeps writing output. Use step_watchdog_min and step_kill_grace_s from
+    factory.toml; never hard-code them. Do not chain celestia calls with ';' in the
+    Role skills.
+
+- id: "3"
+  title: The build-result proves a PR and wakes the Validator
+  description: >-
+    Refuse a build-result whose head has no open Story PR, and wake the App Validator
+    from the runner instead of the Delivery Manager. Covers CAP-3.
+  done_checkpoint: true
+  invoke_dev_with: >-
+    The order is fixed by 01-claim-and-build.puml:92-108. Refusal code is CF419, which
+    must also be added to error-codes.md through the design renderer, not by hand.
+
+- id: "4"
+  title: One Story state order, guarded
+  description: >-
+    Add a guard test that every Role skill's accepted entry state exists in the canon
+    order, and separate BMAD Story status from Factory run state in the skills.
+    Covers CAP-4.
+
+- id: "5"
+  title: A wait names its request
+  description: >-
+    Require a waiting Role to name its request id; a wait with no outbound request
+    becomes one health problem within a tick. Covers CAP-5.
+
+- id: "6"
+  title: Start refuses a missing named skill
+  description: >-
+    Make install-check and start refuse when a skill a Role skill names, or its named
+    fallback, is absent from the product, naming the skill and path. Covers CAP-6.
+  invoke_dev_with: >-
+    Use the existing refusal path of FR-1 and AD-22; one CF code, one sentence. The
+    check reads the Role skills, so a new named skill is covered without a code change.
+
+- id: "7"
+  title: The Labs tab and the budget tell the truth
+  description: >-
+    Kill the placeholder when the first Lab Agent opens, keep an ended session's pane
+    with its end line, close panes on lab-destroy, and count one meter reading per
+    session. Covers CAP-7.
+  invoke_dev_with: >-
+    Three behaviours, one owner each: open_view owns the tab, StopSessionCommand owns
+    the end line, DestroyLabCommand owns the close. The meter fix is a duplicate-reading
+    test before the code change.
+
+- id: "8"
+  title: Every command ends with a sentence
+  description: >-
+    stop, status and open must end with what happened, carry a CF code on failure, and
+    open must judge the iTerm2 window rather than a stale tmux client. Covers CAP-8.
+
+- id: "9"
+  title: Small failures speak once
+  description: >-
+    Remove the depends_on baseline noise, make a missing board one onboarding item, and
+    name every Agent a stop terminated mid-step. Covers CAP-9.
+  invoke_dev_with: >-
+    Health rows are read by the User, so each one must name a cause and a next step.
+    Stop lines already exist for the shutdown path (FR-43); extend them, do not add a
+    second format.

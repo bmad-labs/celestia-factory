@@ -140,6 +140,17 @@ development_status:
   8-5-the-sign-in-can-be-read-before-the-first-start: done  # 2a1eac7
   8-6-the-court-opens-as-one-window-with-two-tabs: done  # 808116f
   epic-8-retrospective: done  # epic-8-retro-2026-11-30.md
+  epic-9: backlog  # source: demo-issues-2026-12-03.md
+  9-1-a-stop-notice-ends-with-its-session: backlog
+  9-2-a-hung-step-is-killed-and-reported: backlog
+  9-3-the-build-result-proves-a-pr-and-wakes-the-validator: backlog
+  9-4-one-story-state-order-guarded: backlog
+  9-5-a-wait-names-its-request: backlog
+  9-6-start-refuses-a-missing-named-skill: backlog
+  9-7-the-labs-tab-and-the-budget-tell-the-truth: backlog
+  9-8-every-command-ends-with-a-sentence: backlog
+  9-9-small-failures-speak-once: backlog
+  epic-9-retrospective: optional
 action_items:
   - id: RETRO-1-01
     summary: A wake's socket rung needed the auth line; the spine, context and 

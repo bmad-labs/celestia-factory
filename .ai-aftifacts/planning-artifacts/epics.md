@@ -282,6 +282,16 @@ FR-44: Epic 8, Story 8.5 - the sign-in can be read before the first start
 FR-45: Epic 8, Story 8.6 - the court shows as two tabs
 NFR-7: Epic 8, Story 8.4 - a progress line at least every 5 s
 
+### FR Coverage Map (Epic 9)
+
+FR-36: Epic 9, Story 9.1 - a stop notice ends with its session
+FR-34: Epic 9, Stories 9.2 and 9.5 - a hung step and a silent wait
+FR-8, FR-30: Epic 9, Stories 9.3 and 9.4 - the build-result order and one state order
+FR-1, FR-42: Epic 9, Story 9.6 - a missing named skill refuses the start
+FR-45, NFR-3: Epic 9, Story 9.7 - the Labs tab and the budget total
+FR-43, NFR-7: Epic 9, Story 9.8 - every command ends with a sentence
+FR-27: Epic 9, Story 9.9 - health rows speak once
+
 ## Epic List
 
 ### Epic 1: Start, watch and control the Factory
@@ -331,6 +341,18 @@ The Operations Director reviews cost per Story, session logs and Help Requests e
 A live end-to-end run on the VM found seven defects that unit tests and headless runs could not see. The court starts with the contacts list every Agent needs, the PO asks before it opens the Plan PR, the plan names a spec the PO can write, `stop` says what it is waiting for, the sign-in can be checked before the first `start`, and the court shows as one window with two tabs.
 **FRs covered:** FR-40, FR-41, FR-42, FR-43, FR-44, FR-45. **NFRs:** NFR-7.
 **Notes:** Source is `tests/uat/run/2026-11-10-04/summary.md`. FR-44 and FR-45 change design contracts, so a `bmad-correct-course` proposal comes first. Each story carries a UAT case that drives the real path on the VM, because every one of these defects passed the unit suite.
+
+### Epic 9: The court runs without a babysitter
+
+A second live end-to-end run, on 2026-12-03, stalled three times and finished no Story. A stale shutdown
+notice froze resumed Agents, a shell that never exited pinned the Delivery Manager for 15 minutes, a
+build-result was accepted with no PR, the runner never woke the App Validator, a wait never named a
+request, the Labs tab showed a placeholder instead of the run, and the budget total doubled.
+**FRs covered:** FR-1, FR-8, FR-27, FR-30, FR-34, FR-36, FR-42, FR-43, FR-45. **NFRs:** NFR-3, NFR-4,
+NFR-7.
+**Notes:** Source `demo-issues-2026-12-03.md`; contract `spec-factory-reliability`; design changes
+`bmad-correct-course` 2026-12-03. Every Story ships a failing test first and a VM check after, because
+every one of these defects passed the unit suite.
 
 ## Epic 1: Start, watch and control the Factory
 
@@ -634,6 +656,10 @@ So that work never sits unseen and my own drafts in a tab are never overwritten.
 **Given** an idle Agent still has an unacked item older than one tick
 **Then** the runner rings it again (lost-wake recovery)
 
+**Given** a stuck draft blocks rung 3
+**When** the User runs `celestia hold <agent> --clear-draft`
+**Then** the prompt line is cleared, one `hold.draft-cleared` line is recorded with the cleared text, and the Agent is woken again
+
 **Given** the Factory is paused
 **Then** only `notice` items wake Agents
 
@@ -676,7 +702,7 @@ So that I control the Factory without watching it (FR-2).
 **Then** that Agent's `hold` flag is set or cleared in `control.json`
 
 **Given** the User runs `celestia stop`
-**Then** each session gets a `shutdown` notice in shutdown order; after its `celestia final-save` call or 180 s the runner sends SIGTERM, then SIGKILL after 10 s, kills leftover children, removes stale socket records, logs a missed save after a timeout, writes `session.ended` (`stop`), and boots out the launchd job
+**Then** each session gets a `shutdown` notice in shutdown order, carrying the `session_id` it was written for; after its `celestia final-save` call or 180 s the runner sends SIGTERM, then SIGKILL after 10 s, kills leftover children, removes stale socket records, logs a missed save after a timeout, writes `session.ended` (`stop`), and boots out the launchd job
 
 **Given** the User's `factory` skill
 **Then** it maps "start the factory on `<path>`", "open", "status", "pause", "resume", "stop" and "hold `<agent>`" to these CLI commands and shows the plain summary as is
@@ -696,6 +722,9 @@ So that the Factory never spends more than I allow (NFR-3).
 **Given** meter files exist
 **When** each tick sums them
 **Then** `budget.json` holds cost per Role and per day in list-price USD, day boundary local midnight; a new session id starts at $0; a reading that drops for the same id starts a new baseline and is logged; readings older than 5 minutes are ignored for the plan-limit guards, while the day's spend sums every reading of the day
+
+**Given** the same meter reading is delivered twice
+**Then** the day total is unchanged, because each session contributes its latest reading once
 
 **Given** today's cost reaches 90 % of `budget_usd_per_day`, or a 5-hour or 7-day rate limit reaches 90 %
 **Then** new claims are refused (`CF408`, `CF409`) and `budget.json` records which guard is on and why
@@ -976,6 +1005,10 @@ So that nothing learned in a session is lost at a restart, pause or stop (FR-36)
 
 **Given** `celestia final-save` is called
 **Then** the runner goes on with the shutdown at once
+
+**Given** a session starts after a stop
+**When** its inbox holds a shutdown notice whose `session_id` is not its own
+**Then** it ignores that notice, logs one line saying so, and takes new work (AD-1, NFR-4)
 
 **Given** no `celestia final-save` within 180 s, or a crash
 **Then** the runner logs a missed save and the next session starts from the last saved state
@@ -1328,7 +1361,7 @@ So that each Lab is easy to tell apart and no name is ever reused in my project 
 **Given** `celestia request lab-destroy`
 **When** the Lab still holds an active or parked Story
 **Then** it is refused with `CF405`
-**And** otherwise the App Validator stops (`lab-destroyed`), `lab.destroyed` is written, and the Lab folder is kept
+**And** otherwise the App Validator stops (`lab-destroyed`), its panes and every remaining Lab pane close, `lab.destroyed` is written, and the Lab folder is kept
 
 **Given** v1
 **Then** the DM runs one or two Labs until the User has tested the first Feature
@@ -1405,12 +1438,13 @@ So that a Story's state is always true and every built Story becomes a reviewabl
 
 **Given** the Dev Agent session stops, or a runner loop runs
 **When** `ReadBuildResultUseCase` reads the spec frontmatter `status`, `git status` and `HEAD` against `baseline_revision` in the Story worktree
-**Then** it writes `run.build-result` (`in-review` or `blocked`) and wakes the DM
+**Then** it writes `run.build-result` (`in-review` or `blocked`), wakes the DM, and wakes the App Validator for that SHA when the result is `in-review`
 **And** a flip to `in-review` that did not happen counts as `blocked`
 **And** run evidence files (`bmad-build-auto-result-*.md`, saved patches) move to `.factory/runs/<story-id>/`
 
 **Given** an `in-review` result
-**Then** the Dev Agent pushes its branch and opens a Story PR to `staging` whose title starts with the Factory Story id, which links the Story's GitHub issue, and whose body says what was built, what was decided and why, plain summary first
+**Then** the branch was pushed and the Story PR opened before the result was written, and a result whose `head` has no open Story PR is refused with `CF419`
+**And** the Story PR goes to `staging` whose title starts with the Factory Story id, which links the Story's GitHub issue, and whose body says what was built, what was decided and why, plain summary first
 
 **Given** a Story PR adds a second `spec-<epic>-<story>-*` file or touches `sprint-status.yaml`, `epics.md`, epic context or `factory-plan.yaml`
 **Then** the DM rejects it and sends it back
@@ -2167,3 +2201,186 @@ So that the court is one place on my screen (FR-45).
 
 **Given** an iTerm2 version without the feature
 **Then** the command still opens the view and names the manual step, and never fails
+
+## Epic 9: The court runs without a babysitter
+
+A second live end-to-end run, on 2026-12-03, stalled three times and finished no Story. The court stops
+without saying why, resumes into a shutdown it already finished, accepts a build with no PR, and shows a
+placeholder where the run should be. Every Story here makes one of those impossible, with a test that
+fails before the fix.
+
+### Story 9.1: A stop notice ends with its session
+
+As the User,
+I want a resumed Agent to ignore a shutdown notice written for an earlier session,
+So that `stop` then `start` gives me a court that takes work instead of one that thinks it is still ending
+(FR-36, NFR-4).
+
+**Acceptance Criteria:**
+
+**Given** `celestia stop` with five live sessions
+**Then** each `shutdown` notice carries the `session_id` it was written for, in `inbox.item.session_id`
+
+**Given** the Factory starts again and a session resumes
+**When** its inbox holds a shutdown notice for another session id
+**Then** it ignores that notice, records one line naming the ignored notice, and takes its next item
+**And** an item handed to that Role is accepted within one clock tick
+
+**Given** a resumed session holds its own shutdown notice
+**Then** it honors it, does its final save, and ends
+
+**Given** the `factory-po`, `factory-delivery-manager`, `factory-review-lead`,
+`factory-operations-director` and `factory-architect` skills
+**Then** each states that a notice for another session id is not a reason to stop
+
+### Story 9.2: A hung step is killed and reported
+
+As the User,
+I want a child process that outlives its turn to be killed and named,
+So that one stuck shell never freezes a Role for 15 minutes (FR-34).
+
+**Acceptance Criteria:**
+
+**Given** a session holds a live child with no output for `step_watchdog_min` (5)
+**When** the runner tick sees it
+**Then** it kills the child's process group after `step_kill_grace_s` (10), ends the step, and records
+exactly one health problem naming the Agent and the command
+
+**Given** the same reading twice, a busy child that writes output
+**Then** no watchdog fires
+
+**Given** a `celestia request` or `celestia inbox` call
+**Then** no Role skill chains them with `;`; the CLI answers once and the Agent continues
+
+**Given** the watchdog fires
+**Then** `celestia status` names the Agent, and the Agent's pane says its step was ended by the watchdog
+
+### Story 9.3: The build-result proves a PR and wakes the Validator
+
+As the User,
+I want a build-result that names an open PR and a head, and the App Validator woken by the runner,
+So that review is never asked for a change that does not exist (FR-8, FR-30).
+
+**Acceptance Criteria:**
+
+**Given** a Dev session stops at `in-review`
+**When** `ReadBuildResultUseCase` writes `run.build-result`
+**Then** the result is refused with `CF419` unless its `head` matches an open Story PR to `staging`
+
+**Given** an accepted `in-review` result
+**Then** the runner wakes the App Validator for that SHA itself, as `01-claim-and-build.puml:108` shows,
+with no Delivery Manager relay
+
+**Given** the App Validator starts
+**Then** it moves the run to `validating` and the Review Lead's `reviewing` move still refuses `CF304`
+until CI and validation pass at that SHA
+
+### Story 9.4: One Story state order, guarded
+
+As the User,
+I want every Role skill to accept the same states,
+So that no Role refuses work another Role just handed it (FR-30).
+
+**Acceptance Criteria:**
+
+**Given** the canon Status transitions table and the Conventions split between BMAD Story status and
+Factory run state
+**When** a test reads every Role skill's accepted entry states
+**Then** each state exists in the canon, and the test fails and names the Role and state when one does not
+
+**Given** a Story at `in-review`
+**Then** the Review Lead does not treat that BMAD status as a run state, and asks for `validating`
+
+### Story 9.5: A wait names its request
+
+As the User,
+I want a Role that waits to name the request it waits on,
+So that a silent wait becomes a health problem instead of a motionless court (FR-34).
+
+**Acceptance Criteria:**
+
+**Given** the Delivery Manager says it waits for a verdict
+**When** it recorded no outbound request for that request id
+**Then** one health problem appears within a tick, and `celestia status` names the waiting Role
+
+**Given** a real request
+**Then** the 5-minute ladder of FR-34 measures the wait and moves it up when the helper is silent
+
+### Story 9.6: Start refuses a missing named skill
+
+As the User,
+I want `install-check` and `start` to refuse when a skill a Role skill names is missing,
+So that no Run begins with a build that cannot start (FR-1, FR-42).
+
+**Acceptance Criteria:**
+
+**Given** a product repo without `bmad-build-auto`
+**When** `celestia install-check` runs
+**Then** it exits 3 with a `CF` code and one sentence naming the skill and the product path
+
+**Given** the named skill's fallback (`bmad-build`) is also missing
+**Then** the message names both, before any Agent starts
+
+**Given** both exist
+**Then** the check passes and prints one line per checked skill group
+
+### Story 9.7: The Labs tab and the budget tell the truth
+
+As the User,
+I want the Labs tab to show the run and the budget total to count each reading once,
+So that the screen and `status` match the records (FR-45, NFR-3).
+
+**Acceptance Criteria:**
+
+**Given** a Lab is created and its first Agent starts
+**Then** the placeholder pane is killed and the tab shows one pane per Agent
+
+**Given** a session ends
+**Then** its pane stays with `session ended <reason> at <time>` as the last line
+
+**Given** a Lab is destroyed
+**Then** its sessions end and its panes close
+
+**Given** the same meter reading delivered twice
+**Then** the day total is unchanged, and a resumed session keeps one baseline
+
+### Story 9.8: Every command ends with a sentence
+
+As the User,
+I want `stop`, `status` and `open` to end with what happened,
+So that a finished command never looks broken (FR-43, NFR-7).
+
+**Acceptance Criteria:**
+
+**Given** `celestia stop` with live Agents
+**Then** it prints one progress line at least every 5 s and ends with `Stopped. No Agent runs.` and exit 0
+
+**Given** a stopped Factory
+**When** the User runs `celestia status`
+**Then** it answers `stopped` with exit 0, not a refusal
+
+**Given** `celestia open` and iTerm2 is closed
+**Then** it opens the window even if a stale tmux client exists
+
+**Given** the view cannot open
+**Then** the answer carries a `CF` code, one sentence, and no raw AppleScript error
+
+### Story 9.9: Small failures speak once
+
+As the User,
+I want a health row, a stuck draft and a terminated Agent to cost me one clear sentence,
+So that real problems are visible above the noise (FR-27).
+
+**Acceptance Criteria:**
+
+**Given** a plan merge that changes `depends_on`
+**Then** no `depends_on changed from none` row appears; the diff is against the previous plan revision
+
+**Given** a missing ProjectV2 board
+**Then** one onboarding item names the board, not one row per sync
+
+**Given** `stop` ends an Agent mid-step
+**Then** the summary names every Agent it terminated and why
+
+**Given** a queued draft clears
+**Then** the cleared text is in a record, so a destructive line cannot fire later unseen

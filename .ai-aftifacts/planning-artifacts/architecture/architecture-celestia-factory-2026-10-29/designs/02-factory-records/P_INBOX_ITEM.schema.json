@@ -45,6 +45,11 @@
       "minLength": 1,
       "maxLength": 200,
       "description": "One line for the Agent"
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The session a notice was written for. Required when the notice text is a shutdown; a resumed session ignores a notice whose session_id is not its own (AD-1, RD-4)"
     }
   }
 }
