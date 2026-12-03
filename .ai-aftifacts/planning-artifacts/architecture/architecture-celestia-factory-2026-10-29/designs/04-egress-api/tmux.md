@@ -14,7 +14,8 @@ Port: `TmuxApi`, implementation `TmuxCliApi`. One private server `-L celestia`, 
 | Crash tail | `tmux -L celestia capture-pane -p -t <pane> -S -20` | `RefreshSessionStatusUseCase`, before the dead window goes | the last 20 lines, kept in health problem `claude-agents` and never in a committed record |
 | Doorbell by keys | `tmux -L celestia send-keys -t <pane> -l '<doorbell line>'` then `send-keys -t <pane> Enter` | `WakeAgentCommand`, step 3 only | exit code |
 | Compact by keys | `tmux -L celestia send-keys -t <pane> -l '/compact <focus note>'` then `send-keys -t <pane> Enter`, same gates | `CompactSessionUseCase`, when the socket line did not start a compaction (R83) | a `PreCompact` report with `trigger: manual` within 30 s |
-| Close a pane | `tmux -L celestia kill-pane -t <pane>` after the session ended, or after a launch that failed once its pane opened | `StopSessionCommand`, `LaunchSessionCommand` | exit code |
+| Keep a pane | No tmux call: after `session.ended`, the pane's last line is `session ended <end_reason> at <time>` | `StopSessionCommand` | none; the pane keeps its scrollback so the User can read what the session did (RD-5) |
+| Close a pane | `tmux -L celestia kill-pane -t <pane>` when the Lab is destroyed (`lab-destroyed`), or after a launch that failed once its pane opened | `DestroyLabCommand`, `LaunchSessionCommand` | exit code |
 | End session | `tmux -L celestia kill-session -t factory` after the last stop step ended | `AdvanceStopUseCase` | exit code; a server that is already gone is not a failure |
 
 `client_control_mode` is read but is not a gate input: the User's iTerm2 view attaches with `-CC` and so is a

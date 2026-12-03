@@ -94,6 +94,9 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Lab port range | `4000 + 100·n` | AD-20 |
 | Sleep gap | 60 s | AD-12 |
 | Shutdown grace | 10 s SIGTERM → SIGKILL | AD-1 |
+| Step watchdog | 5 min (`step_watchdog_min`) | A session that holds a live child with no output for this long is a stuck step: the runner kills the process group and records one health problem. Matches FR-34's 5-minute ladder |
+| Step kill grace | 10 s (`step_kill_grace_s`) | The same SIGTERM → SIGKILL grace AD-1 uses at shutdown |
+| Metric reading stale | 5 min (`metric_reading_stale_min`) | AD-13: a meter reading older than this is ignored for the plan windows only |
 | `send-keys` quiet time | 5 min of no client key activity | AD-12 |
 | Status-line refresh | 30 s | AD-13: updates during long subagent runs and idle time |
 | App token renewal | 55 min | AD-14: tokens live 1 h |
