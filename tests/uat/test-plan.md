@@ -23,7 +23,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 
 ### Out-of-Scope
 
-- The User's product repo, keychain, GitHub App and Projects board.
+- The User's own Mac: their product repo, keychain, GitHub App and Projects board. A case that needs
+  GitHub uses the guest's own App key and clone, as `### GitHub in a case` says.
 - The User's own tmux server and iTerm2 window.
 - Real Claude Code turns (they need a Factory-launched session; those cases are BLOCKED for the agent and
   run by the User).
@@ -139,12 +140,117 @@ usage. A live case waits for a fact, not a stopwatch: the first line of `celesti
 wastes the wait or reads a half-written state, and a command left blocking in the foreground reads to the
 User as a hang. Both cost more than the poll: the User cannot tell a slow Agent from a stuck one.
 
+### Watching a live court for a stop, a hang or silence
+
+A watch that waits only for events misses a court that stops in silence: on 2026-12-03 three Agents
+waited on each other for minutes with every pane idle. Watch for silence and stuck work too. Two harness
+scripts do it; run both in the guest login shell, so `gh` has the login token:
+
+```bash
+export FACTORY_HOME=~/.celestia/<owner>-<name> FACTORY_REPO=<owner>/<name>
+zsh -lic "$PROJECT_ROOT/tests/uat/harness/court_snapshot.sh 15"      # one look: Agents, PRs, issues, records, unread items, old calls
+zsh -lic "$PROJECT_ROOT/tests/uat/harness/court_watch.sh 1500 <pr>"  # returns on the first signal below
+```
+
+`court_watch.sh` prints one line and exits 0 on the first signal, 1 on timeout and 2 on bad usage. Start
+it as a background job and read its line when it ends; start it again after each look.
+
+| Signal | What it means | First look |
+| --- | --- | --- |
+| `PR #<n> is <state>` | The watched PR merged or closed | `court_snapshot.sh`; the next owner should act within one loop |
+| `NEW #<n> issue …` / `NEW #<n> PR …` | An Escalation, a Story PR, a Setup PR or a Blueprint Change PR waits | Read it as the User would; a PR to `main` waits for the User |
+| `STUCK <pid> …` | A `celestia` call lived past `STUCK_CALL_S` (150 s). The runner answers in seconds, so the call waits on its own stdin, or the runner does not answer | `lsof -p <pid> \| grep ' 0u'`: a `unix` socket there means the call reads stdin that never closes. Read the shell command: `ps -ww -o command= -p $(ps -o ppid= -p <pid>)`; any `<` in it, a heredoc or a quoted `<title>`, is the trigger |
+| `WAITING <names>` | An Agent waits on a permission prompt or on a question it asked in its own pane | Capture its pane; read the question in its transcript |
+| `STALLED <name> …` | An Agent is `busy`, but neither its transcript nor any subagent transcript grew for `SILENCE_S` (180 s) | Capture its pane first: a spinner with a fresh timer and a running command (`uv sync`, a test run) is work, not a stall. Then list its child processes (`pgrep -P <claude pid>`); a stuck background shell keeps an Agent `busy` for good. Claude Code's own `caffeinate -i -t 300` child is normal |
+| `SILENT …` | No Agent `busy` and no new record for `SILENCE_S` | Read every Agent's last words (below): look for an "I'm waiting for …" chain and a question written only in a pane |
+
+Rules that cost a run to learn:
+
+- **`busy` is no proof of progress.** An Agent is `busy` while it, one of its subagents or one of its
+  background tasks runs. A stuck background shell keeps it `busy`, and the runner sends no wake to a
+  `busy` Agent, so its inbox is never rung.
+- **`idle` is no proof of a finished step either.** A Dev Agent's turn can end while a background subagent
+  still builds; its pane looks idle and its build goes on.
+- **Read an Agent's words in its transcript, not in its pane.** Find the session in
+  `$FACTORY_HOME/registry/sessions.json` by `agent_id`, then read
+  `$FACTORY_HOME/claude/projects/<cwd-slug>/<session_id>.jsonl`; its subagents write under
+  `<session_id>/` beside it. The last assistant text names what the Agent waits for.
+- **A silent court is usually a wait chain.** Read each Agent's last words and draw who waits on whom. On
+  2026-12-03 the PO and the Delivery Manager both waited for a Review Lead verdict that nobody had asked
+  for, and the PO waited on a question it had written only in its own pane.
+- **Check the unread inbox items.** `court_snapshot.sh` lists them. An unread item for an Agent with no live
+  session, or for a `busy` Agent, will not be read.
+- **Before typing into a pane, read its prompt line.** A ghost suggestion (`❯ go ahead`) may already sit
+  there. Send the text with `send-keys -l`, then a separate `Enter`, and confirm the line arrived as a new
+  user entry in the transcript.
+- **Log every workaround.** A kill, a typed hint or a hand merge goes into the run's `log.md` with its
+  time and the finding it works around, so the result is not credited to the Factory.
+
+### GitHub in a case
+
+A case that observes or changes GitHub uses one of two credentials. Both live only in the guest.
+
+| Task | Credential | Command shape |
+| --- | --- | --- |
+| Observe a PR, comment, check or branch | guest login-shell token | `zsh -lic "gh ..."` |
+| Act as the Factory, or clean up | App installation token in `$FACTORY_HOME/secrets/app-token` | `GH_TOKEN="$(cat "$FACTORY_HOME/secrets/app-token")" GH_CONFIG_DIR="$FACTORY_HOME/gh" gh ...` |
+
+The login-shell token is the manager PAT in the guest `~/.zshrc`; a non-interactive SSH session has none.
+The App token has Contents and Pull requests write, so it can close a PR and delete a branch
+([`docs/setup-github-app.md`](../../docs/setup-github-app.md), "repository permissions"). A case that must
+prove the Factory's own access reads `$FACTORY_HOME/secrets/app-token`; any other read may use the login
+shell.
+
+[`harness/credentials.md`](harness/credentials.md) names the items and the four rules. Read a value into
+`GH_TOKEN`; never print it, copy it to the host, or write it into `evidence/`.
+
+Observe the PR the case created:
+
+```bash
+zsh -lic "gh pr list --state all --limit 100 --json number,headRefName,state,baseRefName,mergedAt" \
+  > "$RUN_DIR/evidence/tc-<id>-prs.json"
+zsh -lic "gh pr view <number> --json number,state,headRefOid,baseRefName,mergedAt,url" \
+  > "$RUN_DIR/evidence/tc-<id>-pr.json"
+```
+
+Observe the checks, the comments and the `staging` head:
+
+```bash
+zsh -lic "gh api repos/bmad-labs/celestia-factory-test/commits/<sha>/check-runs" \
+  > "$RUN_DIR/evidence/tc-<id>-checks.json"
+zsh -lic "gh api repos/bmad-labs/celestia-factory-test/issues/<number>/comments" \
+  > "$RUN_DIR/evidence/tc-<id>-comments.json"
+zsh -lic "gh api repos/bmad-labs/celestia-factory-test/commits/staging --jq .sha" \
+  > "$RUN_DIR/evidence/tc-<id>-staging-sha.txt"
+```
+
+Close the PR and delete its branch in cleanup:
+
+```bash
+zsh -lic "gh pr close <number> --delete-branch" > "$RUN_DIR/evidence/tc-<id>-cleanup.txt" 2>&1 || true
+GH_TOKEN="$(cat "$FACTORY_HOME/secrets/app-token")" GH_CONFIG_DIR="$FACTORY_HOME/gh" \
+  git -C "$PRODUCT_ROOT" -c credential.helper='!gh auth git-credential' \
+  push origin --delete <branch>
+zsh -lic "gh api repos/bmad-labs/celestia-factory-test/branches/<branch>"   # want HTTP 404
+```
+
+An assertion reads the evidence file, never the product's own report:
+
+```bash
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["state"]=="OPEN", d' \
+  "$RUN_DIR/evidence/tc-<id>-pr.json"
+```
+
+A failed case keeps its PR and branch until the main agent triages it. A passed case removes them before
+`tart-box stop`, so the next case starts from a clean repo.
+
 ### Prerequisites
 
 - Python 3.14 with `uv`, `tmux`, and Claude Code 2.1.308 on `PATH` for the BLOCKED cases.
 - A scratch Factory home on a short path; the runner serves it.
 - The Factory's private tmux server (`-L celestia`), never the User's own.
-- No GitHub access, no keychain, no product repo for the runnable cases.
+- No GitHub access, no keychain and no product repo for a scratch-home case. A case that names
+  `bmad-labs/celestia-factory-test` uses the guest's App key; `### GitHub in a case` gives the commands.
 
 ### Setup commands
 
@@ -192,7 +298,8 @@ chmod 755 "$FACTORY_HOME/bin/celestia"
 ## 5. Test Case Index
 
 One case file per behaviour. Status is per run: `PASS`, `NOT RUN` (runnable, not yet run), `BLOCKED` (needs
-the User's GitHub App, keychain, product repo or a real Claude Code turn).
+a live Claude Code turn at the User's cost, or the User's own Mac). A case that needs GitHub uses the
+guest's App key and is runnable; `### GitHub in a case` says how.
 
 | TC-ID | Name | Priority | Status | File |
 | --- | --- | --- | --- | --- |

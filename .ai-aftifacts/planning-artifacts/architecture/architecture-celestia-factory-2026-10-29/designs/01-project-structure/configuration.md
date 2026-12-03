@@ -20,6 +20,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `github_app_id` | integer | — (required) | The one Factory App in the MVP, acting as bot and gate (AD-14); post-MVP `bot_app_id` and `gate_app_id` |
 | `github_installation_id` | integer | — (required) | NEW: installation on the product repo, needed to mint tokens |
 | `board_project_number` | integer | — (required) | NEW: the Projects v2 board (FR-6) |
+| `board_owner` | string | `user_github_login` | Owner of the Projects v2 board: the User's login, or the org for an org-owned repo (FR-6, RD-7) |
 | `app_start_command` | string | from the stack preset; `""` = not set (D28) | How the App Validator starts the app in a Lab worktree (FR-1) |
 | `app_env_keys` | list of strings | `[]` | Keychain items the runner loads into `secrets/` for the app under test (AD-22) |
 | `claude_code_version` | string | `2.1.308` | Pinned Claude Code; start refuses on drift (`CF605`) |
@@ -94,6 +95,9 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Lab port range | `4000 + 100·n` | AD-20 |
 | Sleep gap | 60 s | AD-12 |
 | Shutdown grace | 10 s SIGTERM → SIGKILL | AD-1 |
+| Busy without progress | 5 min (`busy_no_progress_min`) | A `busy` Agent with unacked inbox items whose transcript has not grown for this long is one health problem naming the Agent, the oldest item and its oldest child command. Nothing is killed. Matches FR-34's 5-minute ladder |
+| Build PR wait | 15 min (`build_pr_wait_min`) | After a Dev spec reaches `in-review`, the runner waits this long for the remote branch to hold `HEAD` and an open Story PR to have it; then the result is `blocked` with the reason `no PR at <head>` |
+| Metric reading stale | 5 min (`metric_reading_stale_min`) | AD-13: a meter reading older than this is ignored for the plan windows only |
 | `send-keys` quiet time | 5 min of no client key activity | AD-12 |
 | Status-line refresh | 30 s | AD-13: updates during long subagent runs and idle time |
 | App token renewal | 55 min | AD-14: tokens live 1 h |

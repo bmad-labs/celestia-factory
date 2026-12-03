@@ -30,6 +30,8 @@
 | `dev_name` | string | Yes |  |
 | `validator_name` | string | Yes |  |
 | `port_base` | integer | Yes | 4000 + 100 * n (AD-20) |
+| `dev_pronouns` | string | No | Pronouns of the Dev Agent name, as the Lab naming prompt returned them, for example `he/him`; absent reads `they/them` (CAP-10) |
+| `validator_pronouns` | string | No | Pronouns of the App Validator name, as the Lab naming prompt returned them, for example `he/him`; absent reads `they/them` (CAP-10) |
 
 ## Errors
 

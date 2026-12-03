@@ -1,0 +1,41 @@
+===== Factory.0 =====
+  request, or a message from another
+  Agent.
+
+✻ Cogitated for 28s · done 1:18 PM
+
+────────────────────────────── Nahida ─
+❯ why is linklet.setup-readme parked?
+===== Factory.1 =====
+  doesn't, with a reason. Should I go
+  ahead?
+
+✻ Crunched for 36s · done 1:19 PM
+
+────────────────────────────── Asmoday ─
+❯ go ahead
+===== Factory.2 =====
+  I'll start by moving the Story to
+  reviewing with celestia run set.
+
+✻ Churned for 19s · done 1:18 PM
+
+───────────────────────── Neuvillette ─
+❯ Wait for the Domain Keeper's next PR
+===== Factory.3 =====
+  still parked, and my next step is to
+  check for a User answer on #29.
+
+✻ Churned for 18s · done 1:19 PM
+
+──────────────────────── Domain Keeper ─
+❯ check inbox again
+===== Factory.4 =====
+    which means it is waiting for you. That Story belongs to the Delivery
+    Manager (Domain Keeper), not to me.
+
+✻ Worked for 38s · done 1:19 PM
+
+────────────────────────────────────────────────────────────────────── Zhongli ─
+❯ yes
+────────────────────────────────────────────────────────────────────────────────

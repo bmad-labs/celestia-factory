@@ -1,0 +1,5 @@
+Factory.0 ✳ Nahida
+Factory.1 ✳ Asmoday
+Factory.2 ✳ Neuvillette
+Factory.3 ✳ Domain Keeper
+Factory.4 ✳ Zhongli

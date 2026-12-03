@@ -1,0 +1,155 @@
+{
+  "day": "2026-12-03",
+  "sessions": {
+    "236d7713-e2f5-41b0-adb5-0544fb0fbbec": {
+      "cost_usd": 0.508047,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "po"
+    },
+    "247be6d9-30d7-4cc7-96da-38516f2d576e": {
+      "cost_usd": 0.7624266,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "dev"
+    },
+    "3074052f-69f1-4a54-bb7e-b00139760ab9": {
+      "cost_usd": 0.3679414000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "delivery-manager"
+    },
+    "337c3979-cd93-4507-99db-2d97ac8e7650": {
+      "cost_usd": 0.28885989999999995,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "dev"
+    },
+    "49637717-9999-403a-a7a8-5dd16e6b0c2c": {
+      "cost_usd": 0.41878460000000006,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "architect"
+    },
+    "49afea87-6d70-4175-b3ed-f1ce7a1b7f54": {
+      "cost_usd": 0.9023869,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "dev"
+    },
+    "51a4b3dc-2b29-4519-a47f-67625c1d2b13": {
+      "cost_usd": 0.8286526000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "operations-director"
+    },
+    "51e0526e-6122-4329-8e89-d9d068b9bc6e": {
+      "cost_usd": 0.3091900999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "dev"
+    },
+    "59cf3758-fe36-4514-a8f0-5e29082b141a": {
+      "cost_usd": 0.1874682,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "po"
+    },
+    "752698c5-babc-4a83-8adb-79a49766c96b": {
+      "cost_usd": 0.31671959999999993,
+      "baseline_usd": 0.016316400000000002,
+      "day": "2026-12-03",
+      "role": "operations-director"
+    },
+    "7e4b0cc4-9409-4b89-a82d-0f877bb76522": {
+      "cost_usd": 0.9766277999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "operations-director"
+    },
+    "7e9b31d9-a51f-411d-89e0-39da938b8f3a": {
+      "cost_usd": 0.2146516,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "architect"
+    },
+    "84007b02-dba0-4c23-a842-4bf755d321e4": {
+      "cost_usd": 0.26758519999999997,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "architect"
+    },
+    "8dee3f75-564b-49bd-a316-e7dc5b3cc027": {
+      "cost_usd": 0.5058658,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "validator"
+    },
+    "96ba0635-7779-4571-b1e1-02b0a5e2d74a": {
+      "cost_usd": 0.24277300000000002,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "review-lead"
+    },
+    "a42feb7e-6f91-45c5-b7cb-e0ad38a0a811": {
+      "cost_usd": 0.8320236000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "operations-director"
+    },
+    "ae85894a-77b5-4e55-b84f-ce2f3b7dcf53": {
+      "cost_usd": 0.346816,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "review-lead"
+    },
+    "b1696dd3-6e7e-463b-a8f2-3d75dec346e0": {
+      "cost_usd": 1.0376567,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "delivery-manager"
+    },
+    "ba10b70e-fb46-4577-8a6f-e915e9dd6acf": {
+      "cost_usd": 0.4770592000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "architect"
+    },
+    "be5822cb-d42f-4f17-ab2b-ad94314baacc": {
+      "cost_usd": 0.563257,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "review-lead"
+    },
+    "d36ef67a-19c6-463c-8e84-a19f04699cf2": {
+      "cost_usd": 0.22290350000000003,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "delivery-manager"
+    },
+    "d92f2902-e27e-48d4-85f9-732f843832bc": {
+      "cost_usd": 2.4485303999999997,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "po"
+    },
+    "df3fd5a4-1b5c-42d9-ad1c-13b745c14958": {
+      "cost_usd": 0.6094864,
+      "baseline_usd": 0.0,
+      "day": "2026-12-03",
+      "role": "po"
+    },
+    "ebd54c3f-e954-4b7b-903f-979c2fffd293": {
+      "cost_usd": 0.5490699000000002,
+      "baseline_usd": 0.007015500000000001,
+      "day": "2026-12-03",
+      "role": "delivery-manager"
+    },
+    "f2a974fa-fc59-4c3b-b913-17a31ac82b46": {
+      "cost_usd": 0.2014376,
+      "baseline_usd": 0.016343600000000003,
+      "day": "2026-12-03",
+      "role": "review-lead"
+    }
+  }
+}

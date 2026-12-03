@@ -1,0 +1,91 @@
+# Reliability decisions
+
+Accepted settings and rules for this spec. Each entry names its status.
+
+## Accepted
+
+### RD-1 Liveness keys
+
+The runner reports work that cannot move; it kills nothing. The only unbounded wait in a `celestia` call
+was its stdin read, which CAP-2 removes; the socket call already ends at `RUNNER_ANSWER_TIMEOUT`.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `busy_no_progress_min` | `5` | A `busy` Agent with unacked inbox items whose transcript has not grown for this long is one health problem naming the Agent, the oldest item and its oldest child command. Matches the 5-minute ladder of `FR-34`. |
+| `build_pr_wait_min` | `15` | After a Dev spec reaches `in-review`, how long the runner waits for the remote branch to hold `HEAD` and an open Story PR to have it, before it writes a `blocked` result with the reason `no PR at <head>`. |
+| `metric_reading_stale_min` | `5` | A meter reading older than this is ignored for the plan windows only, as `AD-13` says. |
+
+All three live in `factory.toml` under a `[timeouts]` table and in `configuration.md`; no module
+hard-codes them.
+
+### RD-2 Draft clearing
+
+A draft in an Agent's prompt line blocks the `send-keys` rung, so a stuck draft stalls that rung.
+
+- The wake order stays as `AD-12` fixes it: inbox socket, then file doorbell, then gated `send-keys`.
+  The first two never touch a draft, so a draft alone never blocks a wake.
+- `celestia hold <agent> --clear-draft` clears the prompt line with an interrupt and a line kill, and
+  records one `hold.draft-cleared` line in `.factory/agents/<id>/inbox.jsonl`. It refuses when the Agent
+  is not `idle`.
+- The User sees the cleared text in the record, so a destructive line (`delete the old plan branches`)
+  cannot be lost silently or fire later.
+
+### RD-3 Meter baseline for a session first seen
+
+`AD-13` keys every reading by `session_id`. A meter file stays on disk after its session ends, so the
+runner can meet an old file for the first time on a later day.
+
+- A session first seen with a reading written before the current local midnight starts its baseline at
+  that reading: it adds $0 to today.
+- A session first seen with a reading of today starts at $0: its whole cost counts today.
+- The Role of a session no longer in the registry comes from its `sessions.jsonl` line.
+- Test: one old reading file plus one new session; the day total equals the new session's cost.
+
+### RD-4 End of a shutdown notice
+
+A shutdown notice belongs to the session run it was written for.
+
+- `inbox.item` carries `session_id` on a `notice` whose text is a shutdown. `P_INBOX_ITEM` and the record
+  schema hold the field.
+- `agent.inbox` returns no shutdown notice written before the caller's latest `session.started`, fresh or
+  resumed with the same id, and acks it in the same call. The runner decides; the Agent never judges a
+  notice's age.
+- A notice written after the caller's latest start is returned, and the Agent does its final save.
+
+### RD-5 End of a session's pane
+
+A pane stays after its session ends, with one line that says what happened.
+
+- `StopSessionCommand` leaves the pane and prints `session ended <reason> at <time>` as the last line.
+  The reason is the `end_reason` of the session record (`story-end`, `stop`, `crash`, `window-closed`,
+  `runtime-update`, `lab-destroyed`).
+- **A destroyed Lab closes its panes.** When the Delivery Manager's `lab-destroy` request succeeds, the
+  runner ends the Lab's remaining sessions and closes their panes; the placeholder pane returns only when
+  the tab is rebuilt for a later Lab. The Labs tab therefore holds a pane per live or ended-but-not-destroyed
+  session, never a pane for a destroyed Lab.
+- A resumed session (`window-closed`) replaces its pane as `AD-1` already says.
+
+### RD-6 The split question goes in a draft Plan PR
+
+- The PO opens the Plan PR as a draft, with the read-back and the question at the top, and assigns it to
+  the User, so GitHub notifies the User (`intent.md`, C12; `FR-5`). The User answers on the PR; the
+  `user-reply` item carries the words (CAP-11). The rule "ask in your own pane" is withdrawn.
+
+### RD-7 The Progress Board owner is a setting
+
+- `board_owner` in `factory.toml`, default `user_github_login`. For an org-owned repo the User sets the
+  org and its board number (J1).
+
+### RD-8 A planned dependency is listed in the plan
+
+- The PO lists each Story's planned packages in `factory-plan.yaml` (`stories[].dependencies`), taken
+  from the Blueprint. The risk rule flags only a new package outside that list (`FR-33`, J23).
+
+### RD-9 One Lab per work unit
+
+- `AD-1` stands: one Lab per work unit. Two Labs in v1 means two work units at once (look-ahead). The
+  Delivery Manager skill changes (J9).
+
+## Awaiting a decision
+
+None.

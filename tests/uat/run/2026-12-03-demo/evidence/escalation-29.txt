@@ -1,0 +1,76 @@
+Escalation #29 — answer recorded by Domain Keeper (Delivery Manager)
+Guest: admin@192.168.64.50  Repo: /Users/admin/uat/celestia-factory-test  FACTORY_HOME: /Users/admin/.celestia/bmad-labs-celestia-factory-test
+Sent to pane factory:Factory.3 (Domain Keeper) at 2026-12-03T13:28:14Z (epoch 1796304494)
+Answer text sent:
+  Fix the Quality Contract for Python now, through the setup Story linklet.setup-commands: app_start_command becomes uv run --no-project app.py, lint ruff, tests pytest. Keep PR #28 parked until the Python checks pass. Do not force the run state.
+
+== New record 1: decisions.jsonl line 2 ==
+{"id":"01a23c17-9f78-7293-9a12-f69e27b53b28","time":"2026-12-03T13:28:27.862Z","agent":"delivery-manager","kind":"decision.recorded","request_id":"dm:decision:quality-contract-python:29","subject":"escalation","question":"Every PR fails the quality checks because the Quality Contract is set for Node, not Python. How should we unblock PR #28 and the rest?","user_words":"Fix the Quality Contract for Python now, through the setup Story linklet.setup-commands: app_start_command becomes uv run --no-project app.py, lint ruff, tests pytest. Keep PR #28 parked until the Python checks pass. Do not force the run state.","where":"Delivery Manager tab, typed by the User, 2026-12-03","escalation_id":"01a23b22-4b2e-73ea-bf88-5cbfd7b6618e","pr":28,"copy_url":"https://github.com/bmad-labs/celestia-factory-test/issues/29#issuecomment-7379869234"}
+
+== New record 2: escalations.jsonl line 4 ==
+{"id":"01a23c17-9f7b-7356-8829-fe297b200d32","time":"2026-12-03T13:28:27.862Z","agent":"delivery-manager","kind":"escalation.answered","request_id":"delivery-manager:escalation-answer:01a23c17-9f78-7293-9a12-f69e27b53b28","escalation_id":"01a23b22-4b2e-73ea-bf88-5cbfd7b6618e","decision_id":"01a23c17-9f78-7293-9a12-f69e27b53b28"}
+
+== run.state-changed for linklet.setup-readme: none added (state.jsonl still 13 lines) ==
+{"id":"01a23b21-a4c9-77b3-933f-afa2b1520548","time":"2026-12-03T08:59:50.345Z","agent":"lab-1-validator","kind":"run.state-changed","request_id":"vr-set3-1796288390","story_id":"linklet.setup-readme","from":"building","to":"validating","lab_loop":2,"review_cycle":0,"lab_id":"lab-1","sha":"7f60bae1520ad10aca2e3c509aa3dee4583c0405"}
+{"id":"01a23b22-5dbb-7057-9cdd-54edf26a7349","time":"2026-12-03T09:00:37.691Z","agent":"delivery-manager","kind":"run.state-changed","request_id":"dm:park:linklet.setup-readme:1","story_id":"linklet.setup-readme","from":"validating","to":"parked","lab_loop":2,"review_cycle":0,"pr":28,"reason":"Escalation 01a23b22 (issue #29): Node quality contract fails every check"}
+
+== runs/ directory at 13:32:16Z ==
+linklet.setup-readme
+
+== Domain Keeper transcript, assistant turn 2026-12-03T13:30:55.080Z ==
+The claim hasn't been recorded yet, and the inbox is empty. The background command is still waiting on the runner, and I'll be told when it finishes. Nothing else needs doing until it returns.
+
+**Done so far**
+- **Decision Record `01a23c17-9f78-7293-9a12-f69e27b53b28`:** It records your instruction as the answer to Escalation #29.
+- **Story note for `linklet.setup-commands`:** It carries your three settings.
+  - `app_start_command` becomes `uv run --no-project app.py`.
+  - Lint uses `ruff`.
+  - Tests use `pytest`.
+  - The note also keeps every rule and threshold and limits the change to `factory.toml` and `quality.toml`.
+
+**In progress**
+- **Claim:** I'm claiming `linklet.setup-commands` in Lab 1. It starts a new Dev session on that Story.
+
+**Left as it is**
+- **PR #28:** It stays parked. I'm not claiming it and not forcing any run state.
+- **Resuming PR #28:** I'll resume it only after the Python checks pass.
+
+**Risk**
+- **Protected config:** `quality.toml` and `factory.toml` are protected, so the setup PR targets `main` and you merge it.
+- **Its own checks:** Its own PR will probably still show red Node checks until that merge, as Escalation #29 warned.
+
+== Pane capture: Domain Keeper (factory:Factory.3) at 13:32:40Z ==
+  - Protected config: quality.toml and factory.toml are protected, so the setup PR targets main
+    and you merge it.
+  - Its own checks: Its own PR will probably still show red Node checks until that merge, as
+    Escalation #29 warned.
+
+✻ Sautéed for 2m 41s · done 1:30 PM · 1 shell still running
+
+──────────────────────────────────────────────────────────────────────────────── Domain Keeper ─
+❯ Answer Escalation #29: fix the Quality Contract for Python now through
+  linklet.setup-commands (app_start_command uv run --no-project app.py, lint ruff, tests
+  pytest). Keep PR #28 parked u
+
+== Pane capture: Nahida (factory:Factory.0) at 13:32:40Z ==
+     merged.
+
+  My inbox is empty. My worktree matches origin/staging at 5321071, and the origin/main and
+  origin/staging logs show no new commits.
+
+  Lab-1 is still on linklet.setup-readme, with uncommitted work and the Story marked parked, which
+  means it's waiting for the User. That's for the Domain Keeper (the Delivery Manager) to handle. I'm
+  idle until the runner calls me for the next unit, main moves, or another Agent messages me.
+
+✻ Baked for 15s · done 1:26 PM
+
+──────────────────────────────────────────────────────────────────────────────────────────── Nahida ─
+❯ 
+─────────────────────────────────────────────────────────────────────────────────────────────────────
+  Nahida · $0.08 · ctx 6 · 5h 1
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
+
+== Environment note ==
+Guest rebooted during the run: uptime was 20 seconds at 2026-12-03T13:26:00Z while the court tmux server was gone.
+Court restarted itself at 13:26:35Z with the same Claude session ids (tmux -L celestia new-session, --resume <session_id>).
+Claim of linklet.setup-commands was requested by the Domain Keeper but no run record existed at 13:32:16Z.

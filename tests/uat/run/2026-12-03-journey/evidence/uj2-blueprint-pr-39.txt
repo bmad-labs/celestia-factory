@@ -1,0 +1,41 @@
+.ai-aftifacts/planning-artifacts/architecture/architecture.md
+**[Zhongli · Architect]**
+
+One-line fix. architecture.md still says the console entry point calls cli.main(argv), but design.md since #36 says it calls main() with no argument, which reads sys.argv itself. This aligns the architecture with the design. No Story changes: todo-cli.1 already follows design.md.
+
+**Point:** after #36, the architecture and design disagree on how the `todo` command starts. This one-line change makes the architecture match the design. I missed this line in #36.
+
+`architecture.md`, before:
+
+```
+- `todo` is a console entry point that calls `cli.main(argv)`.
+```
+
+after:
+
+```
+- `todo` is a console entry point (`todo.cli:main`) that calls `cli.main()` with no argument; `main` reads
+  `sys.argv[1:]` itself and returns the exit code.
+```
+
+This matches `design.md` (unchanged):
+
+```
+- `todo/cli.py`: `main(argv: list[str] | None = None) -> int`, ... `None` reads `sys.argv[1:]`, so the console entry point can call `main()` with no argument and use its return value as the exit code.
+```
+
+**Impact:** none on Stories. The todo-cli.1 spec already uses the console script `todo.cli:main` and `main(argv=None)`. After this merges, the PO will refresh the `architecture--todo-c
+diff --git a/.ai-aftifacts/planning-artifacts/architecture/architecture.md b/.ai-aftifacts/planning-artifacts/architecture/architecture.md
+index 2040ee6..7d8ec1f 100644
+--- a/.ai-aftifacts/planning-artifacts/architecture/architecture.md
++++ b/.ai-aftifacts/planning-artifacts/architecture/architecture.md
+@@ -3,7 +3,8 @@
+ - One Python package, `todo/`, with `cli.py` (argument parsing and output) and `store.py` (read and write).
+ - State is one JSON file next to the package: `[{"text": "...", "done": false}]`, written whole through a
+   temporary file and a rename.
+-- `todo` is a console entry point that calls `cli.main(argv)`.
++- `todo` is a console entry point (`todo.cli:main`) that calls `cli.main()` with no argument; `main` reads
++  `sys.argv[1:]` itself and returns the exit code.
+ - Tests are `test_*.py` beside each module, run with `pytest`.
+ - `todo.store` never imports `todo.cli`: storage knows nothing of commands or output.
+ 

@@ -1,0 +1,37 @@
+14:50:34 SAY The split is ready, but I haven't opened the Plan PR yet. The first Plan PR needs your answer to the question below. The Domain Keeper asked for it; I've sent them nothing until you answer, as the plan rules say.
+
+## Split question: do you approve this plan?
+
+**One work unit:** `spec-todo-cli`, quick flow. The Todo CLI is three small commands over one local file, so one spec folder covers it.
+- **Path:** `.ai-aftifacts/specs/spec-todo-cli/SPEC.md`
+- **Where `bmad-spec` comes from:** `.claude/skills/bmad-spec/` in the product repo.
+
+**Seven Stories, in build order:**
+
+| Story | Kind | What it does |
+| --- | --- | --- |
+| `todo-cli.setup-readme` | setup | Adds `README.md` (fixes the failed `readme` check) |
+| `todo-cli.setup-gitignore` | setup | Adds a Python `.gitignore` (fixes the failed `gitignore` check) |
+| `todo-cli.setup-pr-template` | setup | Adds `.github/pull_request_template.md` (fixes the failed `pr-template` check) |
+| `todo-cli.1` | feature | Creates `pyproject.toml`, the `todo/` package with `store.py` and `cli.py`, the `todo` entry point, and a `main.py` shim |
+| `todo-cli.2` | feature | `todo add "<text>"` prints `Added <n>. <text>` |
+| `todo-cli.3` | feature | `todo list` prints `<n>. [ ] <text>` or `<n>. [x] <text>` |
+| `todo-cli.4` | feature | `todo done <n>` prints `Done <n>. <text>`; an unknown `n` exits 1 |
+
+- **Setup Stories:** their PRs target `main`, and only you merge them.
+- **Feature Stories:** they run one after another because they all edit `todo/cli.py`.
+
+**One decision inside it.** `factory.toml` starts the app with:
+```toml
+app_start_command = "uv run main.py"
+```
+The architecture names a `todo` console entry point and no `main.py` file. I plan to add `main.py` as a thin shim that calls `cli.main(sys.argv[1:])`, so the app starts with the command already set. The other option is to change `app_start_command` instead.
+
+**Gaps I'll list in the PR (none of them blocks this plan):**
+- The PRD has no Glossary.
+- The architecture doesn't name the task file, so the Dev picks one next to the package.
+
+**What exists so far:** the plan is committed locally on `plan/todo-cli` at `e2430ab` and passes the runtime's own plan check. It isn't pushed, and there's no Decision Record yet. The question is also in my Handover Note in case this session restarts.
+
+**Reply "yes" to approve as is, or say what to change** (including if you'd rather change `app_start_command` than add the shim). I'll push, open the Plan PR, record your words at its head and send the Domain Keeper the merge request.
+

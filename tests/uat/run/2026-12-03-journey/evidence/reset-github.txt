@@ -1,0 +1,63 @@
+✓ Closed pull request bmad-labs/celestia-factory-test#28 (linklet.setup-readme: Add a README that says what Linklet is and how to run it)
+closed PR 28
+✓ Closed pull request bmad-labs/celestia-factory-test#24 (plan(linklet): one quick-flow unit, 4 setup + 5 feature Stories)
+closed PR 24
+✓ Closed pull request bmad-labs/celestia-factory-test#14 (plan(linklet): build Linklet in 4 setup + 5 feature Stories)
+closed PR 14
+✓ Closed pull request bmad-labs/celestia-factory-test#11 (plan(linklet): Linklet in 8 Stories (4 setup, 4 feature))
+closed PR 11
+✓ Closed pull request bmad-labs/celestia-factory-test#9 (wiki: publish 2026-11-10)
+closed PR 9
+✓ Closed issue bmad-labs/celestia-factory-test#32 (The build skill is missing in Lab 1, so the Python Quality Contract Story cannot start. Should the Dev build the two co…)
+closed issue 32
+✓ Closed issue bmad-labs/celestia-factory-test#31 (Board sync fails: GitHub has no Projects v2 board #1 where the Factory looks. Which board should the Factory use?)
+closed issue 31
+✓ Closed issue bmad-labs/celestia-factory-test#29 (Every PR fails the quality checks because the Quality Contract is set for Node, not Python. How should we unblock PR #2…)
+closed issue 29
+✓ Closed issue bmad-labs/celestia-factory-test#26 (Today's Factory budget ($100) is spent. Raise it, or wait for tomorrow?)
+closed issue 26
+✓ Closed issue bmad-labs/celestia-factory-test#25 (Today's Factory budget is spent. Raise it, or wait for tomorrow?)
+closed issue 25
+✓ Closed issue bmad-labs/celestia-factory-test#23 (The budget guard is on. Raise the Factory's budget today, or wait?)
+closed issue 23
+✓ Closed issue bmad-labs/celestia-factory-test#21 (The Wiki publish has failed 19 times on PR 17 (merge conflict with staging). May I ask you to close PR 17 and delete th…)
+closed issue 21
+✓ Closed issue bmad-labs/celestia-factory-test#20 (The Factory hit its daily budget guard. Raise the budget, or wait?)
+closed issue 20
+✓ Closed issue bmad-labs/celestia-factory-test#18 (The Factory's daily budget guard is on. Raise the budget, or wait?)
+closed issue 18
+✓ Closed issue bmad-labs/celestia-factory-test#16 (Which command should start the app: `uv run --no-project app.py` (the PRD) or `uv run main.py` (the config)?)
+closed issue 16
+✓ Closed issue bmad-labs/celestia-factory-test#15 (Wiki publish PR #13 conflicts with staging and the runner retries it forever. May I ask you to close PR #13 and delete…)
+closed issue 15
+✓ Closed issue bmad-labs/celestia-factory-test#10 (Install BMAD 6.12.4 so the Factory can plan and build Linklet)
+closed issue 10
+✓ Closed issue bmad-labs/celestia-factory-test#8 (Claims are stopped by the plan-limit guard today. Raise the budget, or wait?)
+closed issue 8
+✓ Closed issue bmad-labs/celestia-factory-test#7 (Which app should the Factory build: Linklet (URL shortener) or Todo CLI?)
+closed issue 7
+✓ Closed issue bmad-labs/celestia-factory-test#5 (The Factory cannot start: no Agent can message another. Who fixes the missing contacts file?)
+closed issue 5
+✓ Closed issue bmad-labs/celestia-factory-test#4 (Story 1-3: todo done)
+closed issue 4
+✓ Closed issue bmad-labs/celestia-factory-test#3 (Story 1-2: todo list)
+closed issue 3
+✓ Closed issue bmad-labs/celestia-factory-test#2 (Story 1-1: todo add)
+closed issue 2
+✓ Closed issue bmad-labs/celestia-factory-test#1 (Epic 1: Todo CLI)
+closed issue 1
+staging reset to e359b53
+deleted factory/state
+deleted plan/linklet
+deleted plan/linklet-1203
+deleted plan/linklet-build
+deleted plan/linklet-split
+deleted plan/spec-linklet
+deleted story/linklet.setup-readme-add-a-readme-that-says-what-linklet-is-and-how-to-run-it
+deleted wiki/2026-11-10
+deleted wiki/2026-11-29
+deleted wiki/2026-12-03
+  origin/HEAD -> origin/main
+  origin/main
+  origin/staging
+open PRs: 0 open issues: 0
