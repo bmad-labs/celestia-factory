@@ -118,6 +118,15 @@
               },
               "additionalProperties": false
             }
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true,
+            "description": "Packages the Blueprint plans for this Story, as their manifest names; the risk rule flags only a new package not listed here (FR-33, RD-8)"
           }
         },
         "additionalProperties": false

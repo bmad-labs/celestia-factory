@@ -1,19 +1,20 @@
 # Finding map
 
-Each finding from `demo-issues-2026-12-03.md` names the capability that closes it. Severity and
-evidence stay in that document; this table only routes work.
+Each finding from `demo-issues-2026-12-03.md` names the capability that closes it and the verified cause
+(V1–V8, `sprint-change-proposal-2026-12-03-reliability-diagnosis.md`). Severity and evidence stay in the
+findings document; this table only routes work.
 
 | Finding | Severity | Capability | What closes it |
 | --- | --- | --- | --- |
-| D1 stop notice survives a restart | Blocker | CAP-1 | A started court delivers no stop notice from an earlier run |
-| D2 hung shell pins an Agent turn | Blocker | CAP-2 | A step timeout that kills the process group and reports it |
-| D3 no preflight for named skills | Blocker | CAP-6 | `install-check` and `start` refuse, naming the skill and path |
-| D4 `in-review` with no PR | High | CAP-3 | Push and PR must precede the build-result (`01-claim-and-build.puml:92-104`) |
-| D5 `in-review` vs `validating` | High | CAP-3, CAP-4 | The runner wakes the Validator (`01:108`); review refuses `CF304` until validation (`02:62-71`); one state order in the guard test |
-| D6 wait with no request | High | CAP-5 | A wait names a request id, or becomes a health problem |
-| D7 Labs pane never updates | High | CAP-7 | The first Lab Agent kills the placeholder pane (`04-egress-api/tmux.md:9`) |
-| D8 Lab panes vanish | High | CAP-7 | An ended session keeps a readable pane; `start` reopens Labs (new rule, open question) |
-| D9 budget double count | High | CAP-7 | Readings deduped before the sum |
+| D1 stop notice survives a restart | Blocker | CAP-1 | `celestia inbox` hides and acks a shutdown notice older than the session's latest start |
+| D2 hung shell pins an Agent turn | Blocker | CAP-2, CAP-5 | The CLI never blocks on stdin (V1); a busy Agent with no progress is one health problem (V2) |
+| D3 no preflight for named skills | Blocker | CAP-6 | `install-check` and `start` refuse, naming the skill, the path and the BMAD install command (V6) |
+| D4 `in-review` with no PR | High | CAP-3 | No build-result and no Dev session stop until the remote PR holds `HEAD` (V4) |
+| D5 `in-review` vs `validating` | High | CAP-3, CAP-1 | The runner wakes the App Validator (V4); `start` relaunches it for every open Lab (V3) |
+| D6 wait with no request | High | CAP-5 | Work for an absent or stuck Agent is one health problem (V2, V3) |
+| D7 Labs pane never updates | High | CAP-7 | The runner finds the placeholder by its pane option and kills it (V8) |
+| D8 Lab panes vanish | High | CAP-7 | An ended session keeps its pane with an end line; `lab-destroy` closes it (RD-5) |
+| D9 budget double count | High | CAP-7 | A first-seen reading older than the current day counts $0 today (V7, RD-3) |
 | D10 `stop` and `status` answers | Medium | CAP-8 | Terminal sentence; `stopped` is a state |
 | D11 `open` fails off-GUI, `(-2740)` leak | Medium | CAP-8 | Script from a file; failures carry a `CF` code |
 | D12 stale "already open" | Medium | CAP-8 | Check the iTerm2 window, not the tmux client |
@@ -21,22 +22,65 @@ evidence stay in that document; this table only routes work.
 | D14 unclearable queued input | Medium | CAP-9 | A command cancels queued input |
 | D15 `stop` kills mid-step silently | Medium | CAP-9 | `stop` names each terminated Agent |
 | D16 `start` needs a positional path | Low | — | Dropped: the positional path is the intended interface (`intent.md`, C5) |
+| D17 no App Validator after `start` | Blocker | CAP-1 | `start` relaunches the App Validator of every open Lab (V3) |
+| D18 setup Story on a `story/` branch | High | CAP-4 | Dispatch puts a `kind: setup` Story on `setup/<slug>` from `main` (V5) |
+| D19 status line hides Role, model, effort and subagents (User request, 2026-12-03) | Medium | CAP-7 | The status line names the Role, the model and effort, and the number of running subagents |
+| D20 names carry no pronouns (User request, 2026-12-03) | Medium | CAP-10 | Each Term Set name and each generated Lab member has pronouns that every Agent reads and uses |
+| J1 board owner fixed to the User's account | Medium | CAP-4 note, RD-7 | A `board_owner` setting names the user or the org |
+| J2 `gh run list` blocked | Low | CAP-14 | `gh run` reads are reads |
+| J3 heredoc apostrophe refused as a `gh` write | High | CAP-14 | Heredoc bodies are data; an unparsable command gets its own refusal |
+| J4 outside-worktree write called Protected | Low | CAP-14 | The refusal says "outside your worktree" |
+| J5 User reply arrives without the User's words | High | CAP-11 | `inbox.item.text` carries the User's words |
+| J6 Agent asks in its pane and waits | High | CAP-11, CAP-5 | `AskUserQuestion` denied `CF208`; a `waiting` Agent is a health problem |
+| J7 runner runs from the User's checkout | Medium | CAP-13 | The launchd job names the deployed runtime from the first `start` |
+| J8 PO split question only in its pane | High | CAP-11, RD-6 | The question goes in a draft Plan PR assigned to the User |
+| J9 DM skill "one or two Labs" against AD-1 | Low | RD-9 | One Lab per work unit; the DM skill changes |
+| J10 `sync-staging` not built | Low | CAP-4 | The request is built |
+| J11 turn end judged as build end | Blocker | CAP-3 | A result only from `in-review` with its PR, or `blocked` |
+| J12 `story-end` recorded as `window-closed` | Low | CAP-3 | The record keeps the stop's reason |
+| J13 setup PR carries the `staging` state | High | CAP-4 | A setup PR carries product files only |
+| J14 setup merge breaks the sync silently | Blocker | CAP-4 | No Ticket Tree file on `main`; a refused sync opens an Escalation |
+| J15 nobody asks for a Plan PR review | High | CAP-5 | The PO asks the Review Lead itself |
+| J16 uncovered Story cannot pass review | Blocker | CAP-12 | Criterion records count |
+| J17 runner refuses `criterion` | Blocker | CAP-12 | The request reads `criterion` |
+| J18 exclude pathspec marks `holdout_read` | Medium | CAP-1 | An exclude pathspec is no read |
+| J19 PR-only Dev session tells nobody | High | CAP-3, CAP-5 | Ring on the PR for a known head; Lab contacts at `lab-create`; no timed rechecks |
+| J20 saved Dev session never ends | High | CAP-3 | `final-save` with no stop in progress ends `story-end` |
+| J21 quality value read from a stderr warning | Blocker | CAP-12 | Values from stdout only |
+| J22 CI failure text reaches no Agent | High | CAP-12 | The `CF304` refusal and an inbox item carry it |
+| J23 planned dependency flagged unplanned | High | CAP-12, RD-8 | Only a package outside the Story's `dependencies` list is flagged |
+| J24 Silver Escalation without code or advice | Medium | CAP-11 | Flags quote their code; a real recommendation |
+| J25 quick-flow Retro PR can never merge | High | CAP-12 | Refuse only a real deletion of `sprint-status.yaml` |
+| J26 runner fix never reaches the runner | High | CAP-13 | The runner restarts itself after a deploy |
 
 ## Evidence anchors
 
 Paths are in `$FACTORY_HOME` on `factory-lab` unless stated.
 
-- D1: `gate/state/.factory/agents/*/inbox.jsonl`, `request_id: runner:notice:stop:<session-id>`,
-  written 2026-12-03T08:01:27.637Z and 08:19:56.408Z.
-- D2: child of the Delivery Manager session, PID 44186, `celestia request … ; sleep 3; celestia inbox`,
-  alive 14 minutes 46 seconds at 08:51.
+- D1: `gate/state/.factory/agents/review-lead/inbox.jsonl`: notice for session `96ba0635` written
+  08:19:56, acked 08:31:56 by the next session `be5822cb` at boot.
+- D2: DM child PID 3445 `cli_app.py run set … --to claimed`, fd 0 a unix socket to the DM `claude`
+  (PID 1263), alive 35 minutes at 14:03; DM `busy` at 14:09 with 3 unacked items.
 - D3: product `.claude/skills` held 0 `bmad-*`; `_bmad/` held `custom` only; Dev said
   `Unknown skill: bmad-build-auto`.
 - D4: `session.ended` for `lab-1-dev` 08:47:08; PR #28 opened 08:55:10.
 - D5: Review Lead pane 08:59, refusal quoted in the findings document.
 - D6: Keqing inbox silent 08:40:36 to 09:00:34.
-- D7: Labs pane 0 text at 08:41 through 09:00 while `lab.created` was 08:37:47.
+- D7: Labs pane `%5` prints the placeholder while `%6` is the Dev Agent.
 - D8: `tmux list-panes -t factory:Labs` went from three panes to one at 08:41 and 09:01.
-- D9: `status --json` `budget_used: 1.0891`; Asmoday 08:05 quote; cap raised 100 → 800 with no change.
+- D9: `meter.before-demo-2026-12-03`: readings written before 2026-12-03 total 104.83 USD.
 - D11: `start` output `(29:42: syntax error: A class name can't go after this identifier. (-2740))`.
 - D14: Nahida input `delete the old plan branches`, survived `C-u` and `Escape`.
+- D17: `labs/lab-1/agents/lab-1-validator/sessions.jsonl`: ended 09:01:01, no later start; 2 unacked
+  help items.
+- D18: Dev pane 14:03, `celestia push then refused that branch (CF206)`.
+- D19: today's line is `<display name> · $<cost> · ctx <used %> · 5h <used %>`
+  (`05-claude-code-integration/status-line.md:11`). In the 2026-12-03 journey a Dev Agent built through a
+  background subagent while its pane looked idle (finding J11), so the User could not tell work from a
+  wait.
+- D20: `runtime/config/term-sets/teyvat.toml` `[names]` maps each Role to a name only
+  (`review-lead = "Neuvillette"`), and `lab_naming_prompt` asks for names only. In the 2026-12-03 journey
+  the operator's own nudge to the Delivery Manager called Neuvillette "she"; the Term Set gave no value to
+  check against.
+
+- J1-J26: `tests/uat/run/2026-12-03-journey/findings.md` (evidence per finding) and `summary.md`.

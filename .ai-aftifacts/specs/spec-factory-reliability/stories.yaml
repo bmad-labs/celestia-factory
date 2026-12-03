@@ -1,68 +1,86 @@
 - id: "1"
   title: A stop notice ends with its session
   description: >-
-    Scope the shutdown notice to the session that must read it and make a resumed
-    session ignore another session's notice. Covers CAP-1 in SPEC.md.
+    Hide and ack a shutdown notice older than the caller's latest session start, fresh or
+    resumed, relaunch the App Validator of every open Lab on start, and read an exclude
+    pathspec as no holdout read. Covers CAP-1.
   done_checkpoint: true
   invoke_dev_with: >-
-    Ship the failing test first: a resumed session with a foreign notice must accept
-    its next inbox item. The record change is design-approved (inbox.item.session_id);
-    do not edit designs/.
+    Ship the failing tests first: a resumed session with the same id and an older notice
+    gets its next inbox item; start with an open Lab launches its App Validator. The record
+    change is design-approved (inbox.item.session_id); do not edit designs/.
 
 - id: "2"
-  title: A hung step is killed and reported
+  title: A celestia call never waits on its own input
   description: >-
-    Add the step watchdog: kill a process group that outlives its turn, end the step,
-    and report one health problem naming the Agent and command. Covers CAP-2.
+    A call with flags never reads stdin; a call with no flags reads stdin only when input is
+    ready at once, and an open stdin with no data is {}. Covers CAP-2.
   done_checkpoint: true
   invoke_dev_with: >-
-    Prove it with a child that sleeps past the watchdog, and prove the negative with a
-    child that keeps writing output. Use step_watchdog_min and step_kill_grace_s from
-    factory.toml; never hard-code them. Do not chain celestia calls with ';' in the
-    Role skills.
+    Reproduce first: run the CLI with an open, silent socket as stdin and prove it hangs today
+    (agent_command.py:59). Keep the heredoc input working. The Role skills keep heredocs.
 
 - id: "3"
-  title: The build-result proves a PR and wakes the Validator
+  title: The build-result waits for the PR and wakes the App Validator
   description: >-
-    Refuse a build-result whose head has no open Story PR, and wake the App Validator
-    from the runner instead of the Delivery Manager. Covers CAP-3.
+    Write no in-review build-result and do not end the Dev session until the remote branch
+    holds HEAD and an open Story PR has it; blocked after build_pr_wait_min; wake the DM and
+    the Lab's App Validator; a turn end at draft, ready-for-dev or in-progress writes
+    nothing; ring once when the PR for a recorded head appears; end a saved Dev session
+    story-end; keep the stop's reason. Covers CAP-3.
   done_checkpoint: true
   invoke_dev_with: >-
-    The order is fixed by 01-claim-and-build.puml:92-108. Refusal code is CF419, which
-    must also be added to error-codes.md through the design renderer, not by hand.
+    The order is fixed by 01-claim-and-build.puml:92-108. read_build_result_usecase.py:104-106
+    stops the session on any in-review read today; _ring wakes the DM only. No new error code.
 
 - id: "4"
-  title: One Story state order, guarded
+  title: A setup Story reaches main
   description: >-
-    Add a guard test that every Role skill's accepted entry state exists in the canon
-    order, and separate BMAD Story status from Factory run state in the skills.
-    Covers CAP-4.
+    Dispatch a kind setup Story on setup/<slug> from main, record kind setup, let push accept
+    it and pr open target main, carry product files only, write done on staging after the
+    User's merge, open an Escalation for a sync that does not merge, and build sync-staging.
+    Feature and fix Stories are unchanged. Covers CAP-4.
+  invoke_dev_with: >-
+    dispatch_story_usecase.py:223 always calls story_branch and :257 always writes kind story.
+    The Protected Files hook already allows setup/* globs (Story 3.8).
 
 - id: "5"
-  title: A wait names its request
+  title: No work waits on an Agent that cannot take it
   description: >-
-    Require a waiting Role to name its request id; a wait with no outbound request
-    becomes one health problem within a tick. Covers CAP-5.
+    One health problem within one loop for a run state with no live next owner, a help request
+    to an Agent with no live session, or a busy Agent with unacked items and no transcript
+    growth for busy_no_progress_min; the PO asks the Review Lead for an in-Epic Plan PR
+    review; lab-create adds Lab contacts; no Role promises a timed recheck. Nothing is
+    killed. Covers CAP-5.
+  invoke_dev_with: >-
+    The wake handler sends nothing to a busy Agent (wake_agent_handler.py:101); keep that rule
+    and report instead. Read busy_no_progress_min from factory.toml.
 
 - id: "6"
   title: Start refuses a missing named skill
   description: >-
     Make install-check and start refuse when a skill a Role skill names, or its named
-    fallback, is absent from the product, naming the skill and path. Covers CAP-6.
+    fallback, is absent from the product, naming the skill, the path and the BMAD-METHOD
+    6.12.4 install command. Covers CAP-6.
   invoke_dev_with: >-
-    Use the existing refusal path of FR-1 and AD-22; one CF code, one sentence. The
-    check reads the Role skills, so a new named skill is covered without a code change.
+    Use the existing refusal path of FR-1 and AD-22; one CF code, one sentence. The check reads
+    the Role skills, so a new named skill is covered without a code change. Never install BMAD.
 
 - id: "7"
   title: The Labs tab and the budget tell the truth
   description: >-
-    Kill the placeholder when the first Lab Agent opens, keep an ended session's pane
-    with its end line, close panes on lab-destroy, and count one meter reading per
-    session. Covers CAP-7.
+    Find the placeholder by a tmux pane option and kill it from the runner, keep an ended
+    session's pane with its end line, close panes on lab-destroy, count a first-seen old
+    meter reading as $0 today, and show the Role, the model and effort, and the running
+    subagent count in every Agent's status line. Covers CAP-7.
   invoke_dev_with: >-
-    Three behaviours, one owner each: open_view owns the tab, StopSessionCommand owns
-    the end line, DestroyLabCommand owns the close. The meter fix is a duplicate-reading
-    test before the code change.
+    The placeholder id lives in CLI process memory today (tmux_cli_api.py:130), so the runner
+    never sees it; test across two TmuxCliApi instances. The meter fix starts with a test that
+    holds one old reading file (sum_meters_usecase.py:162-164). For the status line, capture
+    one real status-line input on 2.1.308 first and use its subagent and effort fields if it
+    has them; otherwise count subagent starts without an end in the session transcript, and
+    take model and effort from the session.started record. The format
+    change goes through status-line.md by bmad-correct-course before the code.
 
 - id: "8"
   title: Every command ends with a sentence
@@ -79,3 +97,56 @@
     Health rows are read by the User, so each one must name a cause and a next step.
     Stop lines already exist for the shutdown path (FR-43); extend them, do not add a
     second format.
+
+- id: "10"
+  title: Agents address each other correctly
+  description: >-
+    Give every Term Set name a pronouns value, have the Lab naming prompt return pronouns for
+    each generated member and record them in lab.created, and make every Role skill read and
+    use them; the User's pronouns come only from the User's own value, else they/them.
+    Covers CAP-10.
+  invoke_dev_with: >-
+    The Term Set shape (term-set.schema.json), the lab.created record and FR-37's wording
+    change through bmad-correct-course before the code. Ship the test that fails on a shipped
+    name without pronouns first. Never infer a pronoun from a name.
+
+- id: "11"
+  title: The User's words reach the Agent
+  description: >-
+    Carry the User's words in user-reply, user-review and user-issue inbox items, deny
+    AskUserQuestion with CF208, move the PO's split question into a draft Plan PR assigned
+    to the User, and give a Silver Escalation its quoted code and a real recommendation.
+    Covers CAP-11.
+  done_checkpoint: true
+  invoke_dev_with: >-
+    inbox.item.text and CF208 are in the design package already. Replay the GitHub comment
+    of Escalation #44 (journey 2026-12-03) as the first failing test.
+
+- id: "12"
+  title: Gates judge the real thing
+  description: >-
+    Accept criterion holdout results, read quality values from stdout only, flag only
+    packages outside the Story's dependencies list, let a quick-flow Retro PR merge, and put
+    the failing CI output into the CF304 refusal and an inbox item. Covers CAP-12.
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Proven lines: holdout_result_request.py:23, quality_app.py:223, risk_flags.py:84-102,
+    retro_pr_only.py:46-47. The scratch repo's Proposals #43 and #48 hold the first two
+    fixes; port them with tests.
+
+- id: "13"
+  title: The runner runs the code it deployed
+  description: >-
+    Point the launchd job at the deployed runtime from the first start, and restart the
+    runner from a new runtime after the deploy's session restarts, adopting live sessions.
+    Covers CAP-13.
+
+- id: "14"
+  title: Guards judge the command, not its text
+  description: >-
+    Read gh commands only in command position, treat heredoc bodies as data, refuse an
+    unparsable command with its own code, allow gh run reads, and name an outside-worktree
+    write as such. Covers CAP-14.
+  invoke_dev_with: >-
+    Reproduce first: is_gh_write("celestia wiki write <<'MD'\nThe User's board\nMD") is True
+    today (gh_write_command.py:42-46).
