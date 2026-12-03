@@ -23,7 +23,8 @@ The suite exists so a Story is accepted on behaviour, not only on unit tests.
 
 ### Out-of-Scope
 
-- The User's product repo, keychain, GitHub App and Projects board.
+- The User's own Mac: their product repo, keychain, GitHub App and Projects board. A case that needs
+  GitHub uses the guest's own App key and clone, as `### GitHub in a case` says.
 - The User's own tmux server and iTerm2 window.
 - Real Claude Code turns (they need a Factory-launched session; those cases are BLOCKED for the agent and
   run by the User).
@@ -139,12 +140,71 @@ usage. A live case waits for a fact, not a stopwatch: the first line of `celesti
 wastes the wait or reads a half-written state, and a command left blocking in the foreground reads to the
 User as a hang. Both cost more than the poll: the User cannot tell a slow Agent from a stuck one.
 
+### GitHub in a case
+
+A case that observes or changes GitHub uses one of two credentials. Both live only in the guest.
+
+| Task | Credential | Command shape |
+| --- | --- | --- |
+| Observe a PR, comment, check or branch | guest login-shell token | `zsh -lic "gh ..."` |
+| Act as the Factory, or clean up | App installation token in `$FACTORY_HOME/secrets/app-token` | `GH_TOKEN="$(cat "$FACTORY_HOME/secrets/app-token")" GH_CONFIG_DIR="$FACTORY_HOME/gh" gh ...` |
+
+The login-shell token is the manager PAT in the guest `~/.zshrc`; a non-interactive SSH session has none.
+The App token has Contents and Pull requests write, so it can close a PR and delete a branch
+([`docs/setup-github-app.md`](../../docs/setup-github-app.md), "repository permissions"). A case that must
+prove the Factory's own access reads `$FACTORY_HOME/secrets/app-token`; any other read may use the login
+shell.
+
+[`harness/credentials.md`](harness/credentials.md) names the items and the four rules. Read a value into
+`GH_TOKEN`; never print it, copy it to the host, or write it into `evidence/`.
+
+Observe the PR the case created:
+
+```bash
+zsh -lic "gh pr list --state all --limit 100 --json number,headRefName,state,baseRefName,mergedAt" \
+  > "$RUN_DIR/evidence/tc-<id>-prs.json"
+zsh -lic "gh pr view <number> --json number,state,headRefOid,baseRefName,mergedAt,url" \
+  > "$RUN_DIR/evidence/tc-<id>-pr.json"
+```
+
+Observe the checks, the comments and the `staging` head:
+
+```bash
+zsh -lic "gh api repos/bmad-labs/celestia-factory-test/commits/<sha>/check-runs" \
+  > "$RUN_DIR/evidence/tc-<id>-checks.json"
+zsh -lic "gh api repos/bmad-labs/celestia-factory-test/issues/<number>/comments" \
+  > "$RUN_DIR/evidence/tc-<id>-comments.json"
+zsh -lic "gh api repos/bmad-labs/celestia-factory-test/commits/staging --jq .sha" \
+  > "$RUN_DIR/evidence/tc-<id>-staging-sha.txt"
+```
+
+Close the PR and delete its branch in cleanup:
+
+```bash
+zsh -lic "gh pr close <number> --delete-branch" > "$RUN_DIR/evidence/tc-<id>-cleanup.txt" 2>&1 || true
+GH_TOKEN="$(cat "$FACTORY_HOME/secrets/app-token")" GH_CONFIG_DIR="$FACTORY_HOME/gh" \
+  git -C "$PRODUCT_ROOT" -c credential.helper='!gh auth git-credential' \
+  push origin --delete <branch>
+zsh -lic "gh api repos/bmad-labs/celestia-factory-test/branches/<branch>"   # want HTTP 404
+```
+
+An assertion reads the evidence file, never the product's own report:
+
+```bash
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["state"]=="OPEN", d' \
+  "$RUN_DIR/evidence/tc-<id>-pr.json"
+```
+
+A failed case keeps its PR and branch until the main agent triages it. A passed case removes them before
+`tart-box stop`, so the next case starts from a clean repo.
+
 ### Prerequisites
 
 - Python 3.14 with `uv`, `tmux`, and Claude Code 2.1.308 on `PATH` for the BLOCKED cases.
 - A scratch Factory home on a short path; the runner serves it.
 - The Factory's private tmux server (`-L celestia`), never the User's own.
-- No GitHub access, no keychain, no product repo for the runnable cases.
+- No GitHub access, no keychain and no product repo for a scratch-home case. A case that names
+  `bmad-labs/celestia-factory-test` uses the guest's App key; `### GitHub in a case` gives the commands.
 
 ### Setup commands
 
@@ -192,7 +252,8 @@ chmod 755 "$FACTORY_HOME/bin/celestia"
 ## 5. Test Case Index
 
 One case file per behaviour. Status is per run: `PASS`, `NOT RUN` (runnable, not yet run), `BLOCKED` (needs
-the User's GitHub App, keychain, product repo or a real Claude Code turn).
+a live Claude Code turn at the User's cost, or the User's own Mac). A case that needs GitHub uses the
+guest's App key and is runnable; `### GitHub in a case` says how.
 
 | TC-ID | Name | Priority | Status | File |
 | --- | --- | --- | --- | --- |
