@@ -1,0 +1,1 @@
+{"status": "refused", "code": "CF206", "message": "The branch plan/demo-bad-path is not in your worktree; create it there with git switch -c plan/demo-bad-path"}

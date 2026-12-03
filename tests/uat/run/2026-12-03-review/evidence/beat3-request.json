@@ -1,0 +1,8 @@
+{
+  "request_id": "demo:pr:bad-path-2026-12-03",
+  "kind": "plan",
+  "branch": "plan/demo-bad-path",
+  "title": "Demo: a unit path a Plan PR cannot carry",
+  "summary": "The Blueprint asks for a password reset link.",
+  "body": "- The Blueprint names no currency for the budget."
+}

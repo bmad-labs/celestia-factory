@@ -1,0 +1,4 @@
+b980f20 HEAD@{0} commit: demo: a valid unit id
+2c3dab9 HEAD@{1} commit: demo: a unit path the PR cannot carry
+a761eca HEAD@{2} checkout: moving from a761ecac92a2507db95ef080df5b6e7d74620639 to plan/demo-bad-path
+a761eca HEAD@{3} 

@@ -1,0 +1,4 @@
+remote: 
+remote: Create a pull request for 'plan/demo-bad-path' on GitHub by visiting:        
+remote:      https://github.com/bmad-labs/celestia-factory-test/pull/new/plan/demo-bad-path        
+remote: 

@@ -1,0 +1,4 @@
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+error: Cannot delete branch 'plan/demo-bad-path' checked out at '/Users/admin/uat/celestia-factory-test'
+HEAD is now at 85d0b8e chore: deploy the auth before start and drop bytecode

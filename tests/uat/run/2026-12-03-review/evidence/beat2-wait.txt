@@ -1,0 +1,1 @@
+met after 0s (attempt 1): test -f /Users/admin/.celestia/bmad-labs-celestia-factory-test/gate/state/.factory/contacts.json

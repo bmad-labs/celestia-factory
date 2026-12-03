@@ -1,0 +1,2 @@
+Switched to a new branch 'plan/demo-bad-path'
+branch 'plan/demo-bad-path' set up to track 'origin/staging'.

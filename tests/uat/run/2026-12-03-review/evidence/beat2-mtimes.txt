@@ -1,0 +1,11 @@
+contacts-mtime 1796282980.6483707 2026-12-03T07:29:40.648371
+roles 3
+role updated_at contacts str
+role updated_by contacts str
+role may_message contacts dict
+started po 2026-12-03T07:29:44.460Z 1796282984.46
+started architect 2026-12-03T07:29:44.726Z 1796282984.726
+started delivery-manager 2026-12-03T07:29:44.978Z 1796282984.978
+started review-lead 2026-12-03T07:29:45.225Z 1796282985.225
+started operations-director 2026-12-03T07:29:45.487Z 1796282985.487
+contacts-before-first True
