@@ -1,0 +1,14 @@
+=== start 13:27:56
+open -a iTerm rc=0 err=
+pre window ids: 70
+create rc=0 out=76 err=
+new window id: 76
+attach wall seconds until 2 tabs: 0.61 (tabs=2)
+close-others rc=1 err=43:138: execution error: iTerm got an error: Can’t get reverse of every window. (-1728)
+window count: 1
+all window names: ↣ Labs [bash]
+tab count: 2
+tab 1 select rc=0 window title=↣ Factory [bash] session=✳ Nahida err=
+tab 2 select rc=0 window title=↣ Labs [bash] session=Manageds-Virtual-Machine.local err=
+final window title: ↣ Factory [bash]
+=== done 13:28:08

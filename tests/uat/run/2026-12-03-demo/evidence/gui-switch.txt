@@ -1,0 +1,189 @@
+# GUI switch run — 2026-12-03, VM factory-lab
+
+Guest: admin@192.168.64.50. Host: Mac.
+Mode before run: headless (`tart-box start` earlier), court running.
+
+## 1. State before switch
+
+```
+tart-box: factory-lab is running (pid 17930) at 192.168.64.50
+tart-box: relay on http://127.0.0.1:8011/mcp
+tart-box: guest bridge on http://192.168.64.50:8011/mcp
+local  factory-lab   50 GB 33 GB in 0 seconds running
+```
+
+Window on the host screen: none. Headless boot draws no window.
+
+## 2. Stop
+
+Wall seconds: 0 (returned at once; `date +%s` resolution is 1 s).
+
+```
+tart-box: factory-lab is off
+```
+```
+tart-box: factory-lab is off
+tart-box: relay on http://127.0.0.1:8011/mcp
+tart-box: guest bridge off
+local  factory-lab   50 GB 33 GB 3 seconds ago stopped
+```
+
+## 3. GUI boot
+
+Wall seconds until `tart-box gui` returned: 18.
+
+```
+tart-box: factory-lab is up at 192.168.64.50
+  ssh:  ssh admin@192.168.64.50
+  bridge: ready on port 8011
+  mcp:  tart-box start-mcp   (enable cua-vm for this session)
+  stop: tart-box stop
+```
+
+Poll of `tart-box status` every 5 s up to 120 s: guest bridge on at the 1st check (~5 s), boot already reported ready.
+
+```
+tart-box: factory-lab is running (pid 19854) at 192.168.64.50
+tart-box: relay on http://127.0.0.1:8011/mcp
+tart-box: guest bridge on http://192.168.64.50:8011/mcp
+local  factory-lab   50 GB 33 GB in 0 seconds running
+```
+
+Host window, read by System Events, not assumed:
+
+```
+19854 /opt/homebrew/bin/tart run factory-lab
+tart, 1, factory-lab
+```
+
+## 4. Court start
+
+Wall seconds: 13. Exit 0.
+
+```
+Started on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts. Agents running: Nahida, Zhongli, Domain Keeper, Neuvillette, Asmoday. Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them. Health problems: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2). Opened the Factory view in iTerm2 (Factory and Labs tabs).
+```
+
+`celestia status` at the 1st poll (~5 s):
+
+```
+Running. 5 working. Budget used today: 13 %. 1 health problem. 3 questions for you.
+```
+
+## 5. iTerm2 view
+
+Ran from a GUI process: `open -a Terminal /tmp/run_mine.sh`, which runs `/usr/bin/python3 /tmp/run_mine.py`. AppleScript needs that GUI session on this guest.
+
+Script order: `open -a iTerm`, sleep 6, `create window with default profile command "sh -lc \"tmux -L celestia -CC attach -d -t factory\""`, sleep 10, close every window except the one created, then print the counts and every tab title.
+
+Attach wall seconds until the window held 2 tabs: 0.62.
+
+```
+=== gui switch 2026-12-03 13:31:15 ===
+pre windows rc=0 ids=76 err=
+open -a iTerm rc=0 err=
+create window rc=0 out=106 err=
+attach seconds until 2 tabs: 0.62 (tabs=2)
+ids before close rc=0 out=106
+window count: 1 (rc=0)
+tab count: 2
+tab 1 title=↣ Factory [bash] session=✳ Nahida rc=0/0/0 err=
+tab 2 title=↣ Labs [bash] session=Manageds-Virtual-Machine.local rc=0/0/0 err=
+titles start with arrow: True
+final window title: ↣ Factory [bash]
+screencapture rc=0 bytes=10115765 err=
+=== done ===
+```
+
+Result: 1 window, 2 tabs, titles `↣ Factory [bash]` and `↣ Labs [bash]`.
+
+That `screencapture` succeeded but the file held the wallpaper only: no iTerm2 window and no other window was drawn. The window existed in iTerm2 — `properties of window 1` answered, bounds `0, 25, 1433, 848`, System Events `AXMinimized` false. It reached the screen only after `tell application "iTerm2" to activate`:
+
+```
+osascript -e 'tell application "iTerm2" to activate'
+```
+
+The second capture, `gui.png`, then showed the window: title `↣ Factory [bash]`, tabs `↣ Factory` and `↣ Labs`, five Agent panes (Nahida, Asmoday, Neuvillette, Domain Keeper, Zhongli). The first capture is kept as `gui-first-capture-no-window.png`.
+
+## 6. Court state at the end
+
+```
+Running. 1 working, 4 idle.
+Budget used today: 13 %. 1 health problem.
+2 questions for you.
+```
+
+Five Agents still alive, read from the process table and the tmux panes, not from the status line alone:
+
+```
+Factory | 0 | claude | ✳ Nahida
+Factory | 1 | claude | ✳ Asmoday
+Factory | 2 | claude | ✳ Neuvillette
+Factory | 3 | claude | ✳ Domain Keeper
+Factory | 4 | claude | ✳ Zhongli
+Labs | 0 | sleep | Manageds-Virtual-Machine.local
+```
+
+```
+1178 claude --resume 59cf3758-... --name Nahida
+1210 claude --resume 84007b02-... --name Zhongli
+1263 claude --resume ebd54c3f-... --name Domain Keeper
+1326 claude --resume f2a974fa-... --name Neuvillette
+1393 claude --resume 752698c5-... --name Asmoday
+```
+
+Registry `sessions.json` reports `"status": "idle"` for review-lead, so the idle count comes from the Agents, not from a lost process.
+
+## 7. Errors seen, verbatim
+
+1. `celestia start` over plain SSH, exit 3 — the non-interactive PATH has no Homebrew:
+   ```
+   uv is missing; run `brew install uv` and start again
+   ```
+   Retried with `export PATH=/opt/homebrew/bin:$PATH`; exit 0.
+
+2. Reading a tab title as `name of t` inside a `repeat with t in tabs` loop:
+   ```
+   325:329: execution error: Can’t make name of item 1 of {«class Trmt» 1 of window id 56 of application "iTerm", «class Trmt» 2 of window id 56 of application "iTerm"} into type Unicode text. (-1700)
+   ```
+
+3. The same read on `name of tab i of window 1`:
+   ```
+   297:301: execution error: Can’t make name of «class Trmt» 1 of window id 76 of application "iTerm" into type Unicode text. (-1700)
+   ```
+   The working read is to select the tab, then take `name of window 1`. That gives `↣ Factory [bash]`.
+
+4. `set frontmost of window 1 to true`:
+   ```
+   67:100: execution error: iTerm got an error: AppleEvent handler failed. (-10000)
+   ```
+   `activate` on the application is what raised the window.
+
+5. Host `screencapture -x /tmp/host-screen.png`, exit 1:
+   ```
+   could not create image from display
+   ```
+   The agent process has no host Screen Recording permission, so no host screenshot exists.
+
+6. Observed in `/tmp/demo-view.txt`, written by a concurrent run on the same guest, not by this run:
+   ```
+   43:138: execution error: iTerm got an error: Can’t get reverse of every window. (-1728)
+   ```
+
+## 8. Screenshot
+
+`gui.png`: guest screen after `activate`, 2866 x 1842, 1,106,930 bytes. Shows one iTerm2 window, tabs `↣ Factory` and `↣ Labs`, five Agent panes.
+
+`gui-first-capture-no-window.png`: the earlier capture, 2866 x 1842, 10,115,765 bytes, wallpaper only.
+
+## 9. Host screen
+
+Read from the host window server, not assumed:
+
+```
+19854 /opt/homebrew/bin/tart run factory-lab
+tart, 1, factory-lab
+factory-lab, 79, 33, 1433, 949, false
+```
+
+One `tart run factory-lab` process, one window titled `factory-lab`, position `79, 33`, size `1433 x 949`, `AXMinimized` false, and `tart` is listed among the processes whose `visible` is true. The VM window is on the host screen.

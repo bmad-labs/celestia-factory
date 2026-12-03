@@ -1,0 +1,10 @@
+VM: tart-box factory-lab, headless start, 192.168.64.50
+tart-box start                 : 18 s (launch to return)
+celestia status --json (pre)   : court stopped, 2 health problems
+celestia start                 : 22 s (return, RC=0)
+first status poll after start  : Running. 5 working.  (t=0 s)
+5 agents left "working"        : ~49 s after first poll
+last agent reached idle        : ~50 s after first poll (5 idle)
+polling loop ran to timeout    : 188 s (runner grep pattern missed "Running. 5 working.")
+budget_usd_per_day             : 5000.0
+screencapture -x               : RC=0, 2048x1536 PNG, 3826551 bytes
