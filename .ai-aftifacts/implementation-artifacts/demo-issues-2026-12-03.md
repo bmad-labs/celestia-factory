@@ -215,6 +215,47 @@ action or hides the truth on screen. **Low** is friction only.
 - **Fix:** accept the current directory when it holds `.ai-aftifacts/planning-artifacts`, or print
   one sentence naming the expected path.
 
+## D17 — After `start`, an open Lab has no App Validator
+
+- **Severity:** Blocker
+- **Symptom:** Lab 1 stayed open after `stop` and `start`, but no App Validator ran. Help requests to the
+  Lab went unanswered, moved up to the stuck Delivery Manager, and ended as an Escalation.
+- **Evidence:** `labs/lab-1/agents/lab-1-validator/sessions.jsonl`: `session.ended` 09:01:01, no later
+  `session.started`; no process at 14:09; its inbox holds 2 unacked help items (13:36:12, 14:03:03).
+  `start_factory_usecase.py:153` launches shared Agents only; the App Validator is launched only by
+  `lab-create` (`execute_request_usecase.py:1615`).
+- **Fix:** `start` launches the App Validator of every open Lab, as `AD-1` says for every session that is
+  not live.
+
+## D18 — A setup Story is dispatched on a `story/` branch
+
+- **Severity:** High
+- **Symptom:** the Dev built `linklet.setup-commands` (`kind: setup`) and could not push it.
+  Xiangling, 14:03: *"celestia push then refused that branch (CF206), because the runner pushes only the
+  Lab's own branch."*
+- **Evidence:** `dispatch_story_usecase.py:223` always calls `story_branch(...)`; `:257` always records
+  `"kind": "story"`. `epics.md` Story 3.8 already assumes a setup Story works on `setup/<slug>`.
+- **Fix:** dispatch a `kind: setup` Story on `setup/<slug>` from `main`; its PR targets `main` (AD-23).
+
+## Root causes
+
+Verified on the live court at 14:00–14:12 and in the code. Detail and evidence:
+`sprint-change-proposal-2026-12-03-reliability-diagnosis.md`.
+
+| Cause | Findings |
+| --- | --- |
+| V1 A `celestia` call reads stdin to end of input; a heredoc command gets an open stdin that never closes | D2 |
+| V2 A `busy` Agent gets no wake, and a stuck background shell keeps it `busy` | D2, D6 |
+| V3 `start` does not relaunch the App Validator of an open Lab | D5, D6, D17 |
+| V4 The runner stops the Dev at `in-review` before the push, and wakes only the DM | D4, D5, D6 |
+| V5 Dispatch ignores `kind: setup` | D18 |
+| V6 No BMAD skills in the product, and no rule names who installs them | D3 |
+| V7 A first-seen session starts at baseline $0, so old meter files count as today (104.83 USD) | D9 |
+| V8 The placeholder pane id lives in CLI process memory, out of the runner's reach | D7 |
+
+Two Agent panes held typed lines that were never sent (`❯ go ahead`, `❯ Push the story branch and open the
+setup PR`). The demo driver typed without `Enter`; this is not a Factory defect.
+
 ## Reliability order
 
 1. **D1, D2** — the court must restart and an Agent turn must never be pinned. No demo is repeatable
@@ -233,3 +274,10 @@ action or hides the truth on screen. **Low** is friction only.
   named, Dev wrote Implementation Notes `8719c41`, the README `7748137`, and the `in-review` handoff
   `7f60bae`.
 - Story PR #28 exists with that work, still open at `7f60bae1520ad10aca2e3c509aa3dee4583c0405`.
+
+## Journey run findings
+
+A real run of UJ-1 to UJ-4 on 2026-12-03 found 26 more defects (J1-J26) and refined V1 (any `<` in a
+command). Evidence: `tests/uat/run/2026-12-03-journey/findings.md`; routing:
+`specs/spec-factory-reliability/issue-map.md`; decisions:
+`planning-artifacts/sprint-change-proposal-2026-12-04-journey-findings.md`.

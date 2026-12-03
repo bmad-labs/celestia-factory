@@ -31,60 +31,91 @@ that closes the gap, so the User can restart a run and trust what the screen and
 - **CAP-1 Restart-safe court** (D1)
   - **intent:** The User can stop the Factory and start it again, and every Role takes new work without
     manual state repair.
-  - **success:** After `stop` then `start`, no resumed Agent acts on a shutdown notice from an earlier
-    run, because the notice carries the session id it was written for (`reliability-decisions.md`,
-    RD-4); an inbox item handed to each Role is accepted within one clock tick. `AD-1` sends the shutdown
-    and `FR-36` requires the final save, while `NFR-4` says any session can restart and continue; the
-    two hold at once only when the notice ends with the run it was written for.
+  - **success:** After `stop` then `start`, `celestia inbox` returns no shutdown notice written before
+    the session's latest `session.started`, whether the session is new or resumed with the same id, and
+    the runner acks that notice itself (`reliability-decisions.md`, RD-4). Every open Lab in
+    `labs.jsonl` has its App Validator session again before `start` answers, as `AD-1` says for every
+    session that is not live. An inbox item handed to each Role is accepted within one clock tick.
+    `AD-1` sends the shutdown and `FR-36` requires the final save, while `NFR-4` says any session can
+    restart and continue; the two hold at once only when the notice ends with the run it was written
+    for. The holdout tripwire reads an exclude pathspec (`:!`, `:(exclude)`) as no read, so a false alert
+    never marks a session `holdout_read` and never costs it its resume (J18).
 
-- **CAP-2 Step liveness** (D2)
-  - **intent:** A child process an Agent started cannot pin its turn, so the court keeps moving or says
-    why it cannot.
-  - **success:** A child that outlives its turn by the configured limit is killed with its process group,
-    the turn ends, and `status` reports exactly one health problem naming the Agent and the command.
-    `AD-1` already kills leftover children at shutdown with a grace; the same supervision must cover a
-    step, and `FR-34` already says no Role stays silent for more than 5 minutes.
+- **CAP-2 A call never waits on its own input** (D2)
+  - **intent:** A `celestia` call always ends, whatever stdin the shell gives it.
+  - **success:** A call with flags never reads stdin. A call with no flags reads stdin only when input is
+    ready at once, and treats an open stdin with no data as no input. A test runs `celestia inbox` with
+    an open, silent socket as stdin and gets an answer within the runner answer timeout. Claude Code
+    gives a command that holds a `<` character anywhere (a heredoc, or a quoted `<title>` in a text) an
+    open stdin socket that never closes, so a call in that command with no input of its own used to wait
+    forever (`agent_command.py:59`). The Role skills keep heredocs.
 
 - **CAP-3 Provable build handoff** (D4, D5)
   - **intent:** A Story reaches review only after the sequence the design fixes: the branch is pushed and
     the PR is open, the build-result names that head, the App Validator has moved the run to
     `validating`, and only then does the Review Lead start.
-  - **success:** A build-result is refused unless its `head` matches an open Story PR
-    (`07-sequences/01-claim-and-build.puml:92-104`); the runner wakes the App Validator itself on that
-    result, as the sequence shows, without the Delivery Manager relaying it; the Review Lead's
-    `reviewing` move refuses with `CF304` until CI and validation pass at that SHA
-    (`07-sequences/02-validate-and-review.puml:62-71`).
+  - **success:** The runner writes no `in-review` build-result, and does not end the Dev session, until
+    the Story branch on the remote holds the local `HEAD` and an open Story PR has that head
+    (`07-sequences/01-claim-and-build.puml:92-104`). A Dev turn that ends before that leaves the session
+    running. With no PR after `build_pr_wait_min`, the result is `blocked` with the reason
+    `no PR at <head>`. On the written result the runner wakes the Delivery Manager and the Lab's App
+    Validator (`01:108`). The Review Lead's `reviewing` move still refuses `CF304` until CI and
+    validation pass at that SHA (`07-sequences/02-validate-and-review.puml:62-71`). A turn end is not a
+    run end: with the spec at `draft`, `ready-for-dev` or `in-progress`, a turn end writes nothing and
+    stops nothing, because a background subagent may still build (J11). When the PR for a head that
+    already has a result appears, the runner rings the Delivery Manager and the App Validator once for
+    that head (J19). A Dev session that ran `final-save` with no stop in progress ends `story-end`, so the
+    reconcile pass can re-dispatch (J20), and every session record keeps the stop's own reason (J12).
 
-- **CAP-4 One Story state order** (D5)
-  - **intent:** Every Role skill accepts the same Story state sequence, so no Role refuses work another
-    Role just handed it.
-  - **success:** A guard test walks the order in `designs/README.md` "Status transitions" and fails for
-    any entry state a Role skill names that the order does not contain, including the split between
-    BMAD's Story status and the Factory's run state (`ARCHITECTURE-SPINE.md`, Consistency Conventions).
+- **CAP-4 A setup Story reaches `main`** (D18)
+  - **intent:** A `kind: setup` Story is built where its Protected files may change, and its PR goes to
+    `main`, as `AD-23` says.
+  - **success:** Dispatch of a `kind: setup` Story creates `setup/<slug>` from `main` and records
+    `kind: setup` in `worktrees.json`; `celestia push` accepts that branch; `celestia pr open` with
+    `kind: setup` targets `main`. A `feature` or `fix` Story still gets `story/<id>-<slug>` from
+    `staging`. A setup PR carries product files only, never a Ticket Tree file, and the runner writes the
+    Story's `done` on `staging` after the User's merge (J13, J14). A `main` → `staging` sync that does
+    not merge opens one Escalation naming the conflicting paths, and `celestia request sync-staging`
+    retries it (J10, J14).
 
-- **CAP-5 Request-bound waits** (D6)
-  - **intent:** A Role that waits for another Role names the request it waits on, so a silent wait
-    becomes visible.
-  - **success:** A fixture where a Role declares a wait with no outbound request produces one health
-    problem within a tick; a live run shows no wait without a request id, and the 5-minute ladder of
-    `FR-34` measures the wait.
+- **CAP-5 No work waits on an Agent that cannot take it** (D2, D6, D17)
+  - **intent:** Work addressed to an Agent that is absent or stuck becomes visible within one loop.
+  - **success:** One health problem appears within one loop when: a Story's run state needs a next owner
+    with no live session (an App Validator for `building` with an `in-review` result, for example); a
+    help request is addressed to an Agent with no live session; or an Agent is `busy` with unacked inbox
+    items and its transcript has not grown for `busy_no_progress_min`. The problem names the Agent, the
+    item and, for a busy Agent, its oldest child command. Nothing is killed. The wake rule sends nothing
+    to a `busy` Agent (`AD-12`), so a stuck background shell used to hide its inbox for good. The PO asks
+    the Review Lead to review an in-Epic Plan PR itself (J15). A `lab-create` adds the Lab's Agents to
+    `contacts.json`, and no Role promises a timed recheck: it waits on an inbox item (J19). A `waiting`
+    Agent is one health problem and one notice to the User (J6).
 
 - **CAP-6 Install preflight** (D3)
   - **intent:** The User learns that a required skill is missing before a Role discovers it, and before
     the Run starts.
   - **success:** Removing any skill a Role skill names, including its fallback, makes `install-check` and
-    `start` refuse with a `CF` code and one sentence naming the missing skill and the product path. This
-    follows the existing refusal rule for a missing Blueprint document (`FR-1`) and for an empty setting
-    or a wrong Claude Code version (`AD-22`).
+    `start` refuse with a `CF` code and one sentence naming the missing skill, the product path and the
+    BMAD-METHOD 6.12.4 install command. This follows the existing refusal rule for a missing Blueprint
+    document (`FR-1`) and for an empty setting or a wrong Claude Code version (`AD-22`). The Factory never
+    installs or patches BMAD itself; the User owns it, as the Blueprint was made with it.
 
 - **CAP-7 Truthful surfaces** (D7, D8, D9)
   - **intent:** The Labs tab and the budget total show what the records hold, so the User can read the
     run from the screen.
-  - **success:** The placeholder pane is killed when the first Lab Agent opens
+  - **success:** `open_view` marks the placeholder pane with a tmux pane option, and the runner finds it
+    by that option and kills it from its own process when the first Lab Agent opens
     (`04-egress-api/tmux.md:9`); every open Lab shows one pane per Agent; a session that ends leaves its
     pane with `session ended <reason> at <time>`; destroying a Lab closes its panes
-    (`reliability-decisions.md`, RD-5); and the same meter reading delivered twice leaves the spend sum
-    unchanged, because `AD-13` keys every reading by session id and starts one baseline per session.
+    (`reliability-decisions.md`, RD-5). A session the runner first sees with a reading written before the
+    current local day counts $0 for today (`AD-13`, RD-3), and the Role of a session no longer registered
+    comes from its `sessions.jsonl` line; a test with an old reading file proves it. Every Factory
+    Agent's status line also names its Role, its model and effort, and the number of subagents it has
+    running now, so the User sees from the panes which Agent works through a subagent, which one only
+    waits, and which Profile it runs on (D19); the line reads
+    `<display name> · <Role> · <model> <effort> · <n> sub · $<cost> · ctx <%> · 5h <%>` (for example
+    `Thoma · Dev Agent · sonnet-5.5 high · 1 sub · $0.76 · ctx 9 · 5h 2`), and `0 sub` is shown, not left
+    out. Model and effort are the ones the session runs with: a session's Profile never changes while it
+    runs (`AD-1`).
 
 - **CAP-8 Terminal answers** (D10, D11, D12)
   - **intent:** Every command ends with one sentence that says what happened, including when it failed.
@@ -100,6 +131,54 @@ that closes the gap, so the User can restart a run and trust what the screen and
     cancelled by a command, since `04-egress-api/tmux.md` "Draft check" makes a draft block every wake;
     and `stop` names every Agent it terminated mid-step, as `AD-1` already requires a missed save to be
     logged per Agent.
+
+- **CAP-10 Agents address each other correctly** (D20)
+  - **intent:** Every display name carries its pronouns, so an Agent refers to another Agent, and to the
+    User, the way the Term Set says, in messages, PRs, issues and reports.
+  - **success:** Each name in a Term Set has a `pronouns` value next to it (for example
+    `review-lead = { name = "Neuvillette", pronouns = "he/him" }`); the shipped Teyvat and Enterprise sets
+    fill every Role, and a name with no value reads `they/them`. The Lab naming prompt also returns
+    pronouns for each generated member, and `lab.created` records them beside the names (`FR-37`). Every
+    Role skill reads the pronouns with the names at boot, and the contacts an Agent sees show them
+    (`Neuvillette (he/him)`). The User's pronouns come only from the value the User writes in the Term
+    Set; with none, every Agent uses `they/them` for the User and never guesses from a name. A test reads
+    each shipped Term Set and fails on a name without pronouns.
+
+- **CAP-11 The User's words reach the Agent** (J5, J6, J8, J24)
+  - **intent:** What the User writes on GitHub reaches the Agent that must act on it, and every question
+    to the User goes to GitHub, the only place where the User and the Factory meet (`intent.md`, C12).
+  - **success:** A `user-reply`, `user-review` or `user-issue` inbox item carries the User's own words in
+    `inbox.item.text` (cut at 4000 characters, link kept in `ref`); a test replays a GitHub comment and
+    the Agent's inbox holds its text. The `PreToolUse` hook denies every `AskUserQuestion` call with
+    `CF208`. The PO asks the split question in the Plan PR, opened as a draft and assigned to the User,
+    with the read-back and the question at the top (RD-6). A Silver Escalation names each risk flag with
+    the code it is about, quoted inline, and a real recommendation (`FR-33`, `FR-20`).
+
+- **CAP-12 Gates judge the real thing** (J16, J17, J21, J22, J23, J25)
+  - **intent:** Every gate decides on the fact it names, so no Story is stopped or passed by a mistake in
+    the gate.
+  - **success:** `celestia holdout result` accepts `criterion` as its contract says, the App Validator
+    records each proven criterion, and the `CF304` text names criterion records; a Story no Holdout
+    Scenario covers then reaches review. `quality_app` reads a check's value from stdout only; a test
+    puts a number on stderr and the value is stdout's. A package the Story's `dependencies` list in
+    `factory-plan.yaml` names raises no risk flag (RD-8). A quick-flow Retro PR merges: the check refuses
+    only a real deletion of `sprint-status.yaml`. The `CF304` refusal and the Delivery Manager's inbox
+    item carry the failing check's summary and the last lines of its output.
+
+- **CAP-13 The runner runs the code it deployed** (J7, J26)
+  - **intent:** A runner fix merged through a Proposal (`FR-25`) takes effect without the User starting
+    the Factory again.
+  - **success:** The launchd job always names the deployed runtime, from the first `start` on; after the
+    sessions of a deploy restart, the runner restarts itself from the new runtime and adopts the live
+    sessions (`AD-1`). A test merges a runner change and the next request runs the new code.
+
+- **CAP-14 Guards judge the command, not its text** (J2, J3, J4)
+  - **intent:** A guard refuses what a command does, never words in its data, and its refusal names the
+    real reason.
+  - **success:** The `gh` tripwire reads only commands in command position; a heredoc body is data, so
+    `celestia wiki write <<'MD'` with `The User's board` passes. A command it cannot parse is refused with
+    its own code and message, not as a GitHub write. `gh run list` and `gh run view` are reads. A write
+    outside the worktree is refused with a message that says so, not "Protected".
 
 ## Constraints
 
@@ -153,10 +232,23 @@ Answered from the design package, recorded here so the answer is not relitigated
   the first Lab Agent kills that pane (`04-egress-api/tmux.md:9`).
 - **A positional blueprint path is the intended interface.** `intent.md`, C5 and the `factory start
   <blueprint path>` signature in `designs/README.md`. D16 is dropped from scope.
+- **Who installs BMAD?** The User, as for the Blueprint. The Factory checks and names the command.
+- **Where do the subagent count and the effort come from?** Not yet verified. The status-line input of
+  Claude Code 2.1.308 may not carry a count of running subagents or the effort level; the Story checks
+  the real input first. When the input has no subagent count, it comes from the session's transcript
+  (subagent starts without a matching end). When it has no effort, the effort comes from the session's
+  `session.started` record, which holds the Profile's `model` and `effort` (`AD-1`).
+- **Where does the PO ask the split question?** In a draft Plan PR assigned to the User (RD-6).
+- **Where does the Progress Board live for an org repo?** At `board_owner` (RD-7).
+- **How is a dependency planned?** By the Story's `dependencies` list in `factory-plan.yaml` (RD-8).
+- **How many Labs per work unit?** One, as `AD-1` says (RD-9).
+- **Does the Factory kill a stuck child?** No. The stdin rule of CAP-2 removes the only unbounded wait in
+  a `celestia` call, whose socket call already has `RUNNER_ANSWER_TIMEOUT`. Any other stuck child is
+  reported by CAP-5, not killed.
 
 No question remains open. The four decisions are recorded in `reliability-decisions.md`:
 
-- A shutdown notice is scoped to its session id (RD-4).
-- The step watchdog and its keys are fixed (RD-1).
+- A shutdown notice is scoped to its session and its start time (RD-4).
+- The liveness keys are fixed (RD-1), and a first-seen old meter reading counts $0 today (RD-3).
 - An ended session keeps its pane with one end line; a destroyed Lab closes its panes (RD-5).
 - A stuck draft is cleared by `celestia hold <agent> --clear-draft` (RD-2).

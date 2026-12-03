@@ -8,7 +8,9 @@ compaction, and every 30 s. Owner reference: https://code.claude.com/docs/en/sta
 
 1. Reads stdin.
 2. Writes the fields below to `~/.celestia/<repo>/meter/<session_id>.json`: write a temp file, then rename (atomic).
-3. Prints the visible line: `<display name> · $<cost> · ctx <used %> · 5h <used %>`.
+3. Prints the visible line: `<display name> · <Role> · <model> <effort> · <n> sub · $<cost> · ctx <used %> · 5h <used %>`.
+   `<n> sub` is the number of subagents the session runs now, `0 sub` included; model and effort are the
+   session's Profile, from its `session.started` record when the input lacks them (CAP-7, D19).
 
 Shape: [`meter.schema.json`](meter.schema.json), example [`meter.example.json`](meter.example.json).
 
