@@ -1,0 +1,1 @@
+{"status": "refused", "code": "CF610", "message": ".ai-aftifacts/implementation-artifacts/factory-plan.yaml work_units/0/id: 'demo-bad-path' does not match '^(epic-[1-9][0-9]*|spec-[a-z0-9][a-z0-9-]*)$'"}

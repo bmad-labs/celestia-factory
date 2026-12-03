@@ -1,0 +1,10 @@
+windows 1
+tabs 2
+tab 1 title=[↣ Factory] sessions=4
+  session name=[admin@Manageds-Virtual-Machine:~/uat/celestia-factory-test] cols=67
+  session name=[✳ Domain Keeper] cols=68
+  session name=[✳ Asmoday] cols=67
+  session name=[✳ Neuvillette] cols=68
+tab 2 title=[↣ Labs] sessions=1
+  session name=[admin@Manageds-Virtual-Machine:~/uat/celestia-factory-test] cols=138
+

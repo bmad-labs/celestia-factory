@@ -1,0 +1,3 @@
+HEAD is now at a761eca Merge remote-tracking branch 'origin/main' into HEAD
+Deleted branch plan/demo-bad-path (was b980f20).
+Deleted branch plan/demo-bad-path (was f2ddd45).

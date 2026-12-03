@@ -1,0 +1,1 @@
+{"status": "invalid", "code": "CF101", "message": "`src/demo-bad-path.md` is not a Plan path, and work unit spec-demo-bad-path names it; a Plan PR carries only `.ai-aftifacts/specs/**`, `epics.md`, the plan index, `sprint-status.yaml` and an epic context. Correct the plan and open the PR again"}

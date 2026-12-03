@@ -1,0 +1,7 @@
+
+✶ Determining… (4s · thinking)
+  ⎿  Tip: Run /install-slack-app to use
+     Claude in Slack
+
+────────────────────────────── Nahida ─
+❯ 

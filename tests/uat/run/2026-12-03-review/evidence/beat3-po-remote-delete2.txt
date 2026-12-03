@@ -1,0 +1,4 @@
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+error: unable to delete 'plan/demo-bad-path': remote ref does not exist
+error: failed to push some refs to 'https://github.com/bmad-labs/celestia-factory-test.git'

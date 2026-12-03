@@ -1,0 +1,6 @@
+[plan/demo-bad-path 2c3dab9] demo: a unit path the PR cannot carry
+ 2 files changed, 8 insertions(+)
+ create mode 100644 .ai-aftifacts/implementation-artifacts/factory-plan.yaml
+ create mode 100644 src/demo-bad-path.md
+[plan/demo-bad-path b980f20] demo: a valid unit id
+ 1 file changed, 1 insertion(+), 1 deletion(-)
