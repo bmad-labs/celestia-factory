@@ -1,0 +1,46 @@
+staging head: 4f43362 todo-cli.1: todo-cli.1: Create the todo package, the JSON store and the CLI entry point (#40)
+--- uv sync
+exit=0
+$ uv run todo list
+exit=0
+$ uv run todo add buy milk
+Added 1. buy milk
+exit=0
+$ uv run todo add call mum
+Added 2. call mum
+exit=0
+$ uv run todo list
+1. [ ] buy milk
+2. [ ] call mum
+exit=0
+$ uv run todo done 2
+Done 2. call mum
+exit=0
+$ uv run todo list
+1. [ ] buy milk
+2. [x] call mum
+exit=0
+$ uv run todo done 9
+todo: no task 9
+exit=1
+$ uv run todo add 
+Added 3. 
+exit=0
+$ uv run todo
+usage: todo [-h] {add,list,done} ...
+todo: error: the following arguments are required: command
+exit=1
+$ uv run todo frobnicate
+usage: todo [-h] {add,list,done} ...
+todo: error: argument command: invalid choice: 'frobnicate' (choose from 'add', 'list', 'done')
+exit=1
+--- where is the state file
+total 56
+drwxr-xr-x   5 admin  wheel   160 Dec  3 16:44 __pycache__
+drwxr-xr-x  10 admin  wheel   320 Dec  3 16:44 .
+drwxr-xr-x  16 admin  wheel   512 Dec  3 16:44 ..
+-rw-------   1 admin  wheel   102 Dec  3 16:44 tasks.json
+./todo/tasks.json
+--- tests
+...................................                                      [100%]
+35 passed in 0.08s

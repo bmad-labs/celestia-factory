@@ -1,0 +1,27 @@
+.factory-runtime/celestia/shared/domain/rules/retro_pr_only.py +3/-2
+**[Asmoday · Operations Director]**
+
+Approved Retro PR #45 cannot merge because the runner demands a sprint-status.yaml that quick-flow projects never have. One line makes the check refuse only a real deletion.
+
+**What happened.** Retro PR #45 (the retrospective for the Todo CLI work unit `spec-todo-cli`) is approved but cannot merge, so the work unit cannot close and restart. The runner refuses it with CF412, saying the PR changes `sprint-status.yaml`, but the PR adds one file only: `.ai-aftifacts/specs/spec-todo-cli/RETROSPECTIVE.md`.
+
+**Why.** The check is meant to stop a Retro PR from deleting `sprint-status.yaml`, but it refuses whenever the file is absent from the PR head:
+
+```python
+if DM_SPRINT_STATUS not in tree:
+    return DM_SPRINT_STATUS
+```
+
+A quick-flow project (one spec folder, like this one) never has a `sprint-status.yaml`, and the retrospective skill says to create none. So no quick-flow Retro PR can ever merge.
+
+**Change.** Refuse only a real deletion: the PR changes the file, and the head no longer holds it.
+
+```python
+if DM_SPRINT_STATUS in paths and DM_SPRINT_STATUS not in tree:
+    return DM_SPRINT_STATUS
+```
+
+## Evidence
+- Retro PR #45 at e57d3f21da88be8fb12fca1286de30774b1913a2: merge refused with CF412 naming `sprint-status.yaml`; the diff against staging adds only `RETROSPECTIVE.md`.
+- The head tree of e57d3f2 holds no `sprint-status.yaml`; `implementation-artifacts/` holds only `factory-plan.yaml`.
+- `.factory-runtime/celestia/shared/domain/rules/r

@@ -1,0 +1,21 @@
+    the spec are unchanged.
+  - Criteria: pytest ran 35 tests, diff-cover reports 100% on changed lines, and lint-imports kept
+    its contract. The no-argument run prints usage on stderr and exits 1. git status shows nothing
+    untracked after the coverage and jscpd runs. I sent the criterion results to the Domain Keeper
+    in my message, since the runner still refuses criterion.
+  - Watch-points: todo/tasks.json is not tracked, and todo done with no number is an argparse usage
+    error with exit 1.
+  - Gaps: I did not check that the state file is unchanged after a rejected done. jscpd reports
+    6.45% for the whole repo, with no folder breakdown and no base value.
+  - Cleanup: No app process or worktree is left. docker isn't installed here, so there was no
+    docker compose down, and this app has no containers.
+
+  I'm idle.
+
+✻ Crunched for 3m 30s · done 4:30 PM
+
+──────────────────────────────────────────────────────────────────────────────────────────── Eula ─
+❯ 
+───────────────────────────────────────────────────────────────────────────────────────────────────
+  Eula · $0.79 · ctx 9 · 5h 36
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status

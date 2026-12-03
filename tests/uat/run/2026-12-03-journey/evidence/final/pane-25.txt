@@ -1,0 +1,13 @@
+
+  For later: this happens after every merged Proposal that changes runner code. So I'll ask you for
+  a celestia start each time, and the daily report will note that the skill's line "the locked
+  deploy applies the change" doesn't hold for runner code. PR #43 didn't need a restart, because CI
+  runs its own copy of the quality checker.
+
+✻ Baked for 43s · done 4:57 PM
+
+───────────────────────────────────────────────────────────────────────────────────────── Asmoday ─
+❯ ! celestia start
+───────────────────────────────────────────────────────────────────────────────────────────────────
+  Asmoday · $11.46 · ctx 29 · 5h 43
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
