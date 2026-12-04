@@ -150,7 +150,13 @@ class FakeGitHub:
     def board_set_single_select(self, item: str, project_id: str, field_id: str, option_id: str) -> None:
         self.events.append(("board_set_single_select", item, project_id, field_id, option_id))
 
+    def ready_pr(self, number: int) -> None:
+        self.events.append(("ready", number))
+        self.state = replace(self.state, is_draft=False)
+
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
+        if self.state.is_draft:
+            raise FactoryError(ErrorCode.GRADE_BLOCKS_MERGE, f"PR {number} is still a draft")
         # The gate's push already moved the PR head; a refusal leaves it there, a merge records it.
         self.state = replace(self.state, head_sha=sha)
         if self.error is not None:
@@ -607,6 +613,21 @@ def test_should_refuse_cf401_and_merge_nothing_when_no_decision_record_names_the
     refused = _records_of(world.records, "request.refused")[0]
     assert (result.to_data()["code"], refused.fields["code"]) == ("CF401", "CF401")
     assert world.github.events == []
+
+
+def test_should_mark_a_draft_pr_ready_before_the_merge_when_a_plan_pr_merges(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_decision(world.records, sha=world.head)
+    world.github.state = replace(world.github.state, is_draft=True)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    kinds = [event[0] for event in world.github.events]
+    assert kinds.index("ready") < kinds.index("merge")
 
 
 def test_should_refuse_cf401_when_the_record_names_another_sha(tmp_path):
@@ -3830,6 +3851,44 @@ def test_should_write_silver_naming_the_dependency_when_the_pr_adds_one(tmp_path
     # Assert
     grade = _grades(world)[-1]
     assert grade.fields["risk_flags"] == [{"flag": "unplanned-dependency", "path": "package.json"}]
+
+
+def test_should_quote_two_flags_codes_and_two_recommendations_when_the_escalation_opens(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    base_manifest = '[project]\ndependencies = ["requests==2.31.0"]\n'
+    head_manifest = '[project]\ndependencies = ["requests==2.31.0", "httpx==0.27.0"]\n'
+    base_lock = '[[package]]\nname = "requests"\nversion = "2.31.0"\n'
+    head_lock = base_lock + '\n[[package]]\nname = "httpx"\nversion = "0.27.0"\n'
+    push_change(world.origin, "staging", "pyproject.toml", base_manifest, tmp_path / "base-manifest")
+    push_change(world.origin, "staging", "uv.lock", base_lock, tmp_path / "base-lock")
+    _story_head(world, tmp_path)
+    head = _push_many(
+        world,
+        tmp_path,
+        {"pyproject.toml": head_manifest, "uv.lock": head_lock},
+        "two-manifests",
+    )
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert [flag["path"] for flag in grade.fields["risk_flags"]] == ["pyproject.toml", "uv.lock"]
+    [escalation] = [
+        record for record in world.records.records("escalations.jsonl") if record.kind == "escalation.opened"
+    ]
+    context = escalation.fields["context"]
+    assert "1. `unplanned-dependency` at `pyproject.toml`" in context
+    assert "2. `unplanned-dependency` at `uv.lock`" in context
+    assert "httpx==0.27.0" in context
+    assert '+name = "httpx"' in context
+    assert context.count("Confirm the package and its licence") == 2
 
 
 def test_should_write_silver_naming_the_blocking_finding_when_the_verdict_holds_one(tmp_path):

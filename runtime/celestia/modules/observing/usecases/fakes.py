@@ -123,6 +123,9 @@ class FakeGitHub:
 
     comments: dict[int, tuple[IssueComment, ...]] = field(default_factory=dict)
     reviews: dict[int, tuple[PullReview, ...]] = field(default_factory=dict)
+    review_inline: dict[int, tuple[tuple[int | None, str, int | None, str], ...]] = field(
+        default_factory=dict
+    )
     pulls: tuple[OpenPull, ...] = ()
     issues: tuple[UserIssue, ...] = ()
     head: str = "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
@@ -155,6 +158,11 @@ class FakeGitHub:
         if number in self.failing:
             raise FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 404: Not Found")
         return self.reviews.get(number, ())
+
+    def review_comments(
+        self, number: int, review_id: int
+    ) -> tuple[tuple[int | None, str, int | None, str], ...]:
+        return self.review_inline.get(review_id, ())
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
         self.listed += 1

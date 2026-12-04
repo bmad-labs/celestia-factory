@@ -67,9 +67,18 @@ def _seed_escalation(
     records.append(ESCALATION_LOG, Record.create(opener, "escalation.opened", request_id, fields, OPENED))
 
 
-def _comment(number: int = 1003, author: str = "octocat", created_at: datetime = ANSWER) -> IssueComment:
+def _comment(
+    number: int = 1003,
+    author: str = "octocat",
+    created_at: datetime = ANSWER,
+    body: str = "",
+) -> IssueComment:
     return IssueComment(
-        number, author, created_at, f"https://github.com/acme/shop/issues/{ISSUE}#issuecomment-{number}"
+        number,
+        author,
+        created_at,
+        f"https://github.com/acme/shop/issues/{ISSUE}#issuecomment-{number}",
+        body,
     )
 
 
@@ -818,8 +827,9 @@ def _review(
     author: str = "octocat",
     submitted_at: datetime = ANSWER,
     pr: int = SILVER_PR,
+    body: str = "",
 ) -> PullReview:
-    return PullReview(review_id, author, "APPROVED", submitted_at, _pull_url(pr))
+    return PullReview(review_id, author, "APPROVED", submitted_at, _pull_url(pr), body)
 
 
 def _silver_comment(number: int = 3003, author: str = "octocat", created_at: datetime = ANSWER):
@@ -1265,3 +1275,92 @@ def test_should_write_no_second_item_when_the_user_edited_the_issue(tmp_path):
         )
     ]
     assert snapshots.document["issues_since"] == "2026-11-02T08:30:00Z"
+
+
+def test_should_keep_one_item_and_advance_the_cursor_when_the_user_edits_the_comment(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(records)
+    snapshots = FakeSnapshots()
+    first = _comment(body="yes, approve the merge")
+    _target(records, FakeGitHub(comments={ISSUE: (first,)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
+    )
+    edited = _comment(body="yes, approve the merge; keep the dependency bump")
+    target = _target(records, FakeGitHub(comments={ISSUE: (edited,)}), snapshots=snapshots)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert item.fields["text"] == "yes, approve the merge"
+    assert (result.to_data()["recorded"], result.to_data()["ids"]) == (0, [])
+    assert snapshots.document["escalations"] == [{"issue": ISSUE, "seen_until": "2026-11-02T08:30:00Z"}]
+
+
+def test_should_keep_one_plan_item_and_advance_the_cursor_when_the_user_edits_the_comment(
+    tmp_path,
+):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    first = _comment(2003, body="Unit one is fine")
+    pull = OpenPull(51, "plan/epic-3")
+    _target(records, FakeGitHub(pulls=(pull,), comments={51: (first,)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
+    )
+    edited = _comment(2003, body="Unit one is fine; drop unit two")
+    target = _target(records, FakeGitHub(pulls=(pull,), comments={51: (edited,)}), snapshots=snapshots)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log("po"))
+    assert item.fields["text"] == "Unit one is fine"
+    assert (result.to_data()["recorded"], result.to_data()["ids"]) == (0, [])
+    assert snapshots.document["plan_prs"] == [{"pr": 51, "seen_until": "2026-11-02T09:00:00Z"}]
+
+
+def test_should_keep_one_review_item_and_advance_the_cursor_when_the_user_edits_the_review(
+    tmp_path,
+):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    first = _review("1000", body="Approved.")
+    _target(records, FakeGitHub(reviews={SILVER_PR: (first,)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
+    )
+    edited = _review("1000", body="Approved, but rename the flag first.")
+    target = _target(records, FakeGitHub(reviews={SILVER_PR: (edited,)}), snapshots=snapshots)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert item.fields["text"] == "Approved."
+    assert (result.to_data()["recorded"], result.to_data()["ids"]) == (0, [])
+    assert snapshots.document["silver_prs"] == [{"pr": SILVER_PR, "seen_until": "2026-11-02T09:00:00Z"}]
+
+
+def test_should_carry_a_reviews_inline_comment_in_text_when_the_user_reviews(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    review = _review("1000", body="Approved with one note.")
+    github = FakeGitHub(
+        reviews={SILVER_PR: (review,)},
+        review_inline={1000: ((9001, "src/auth/login.py", 12, "Rename this flag."),)},
+    )
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert item.fields["text"] == "Approved with one note.\n\nRename this flag."

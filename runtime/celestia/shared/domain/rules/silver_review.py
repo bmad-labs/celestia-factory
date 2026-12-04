@@ -18,8 +18,11 @@ from celestia.shared.domain.rules.risk_flags import (
     RiskFlag,
 )
 
-# A quote long enough to judge a flag and short enough to read on a phone.
+# A quote long enough to judge a flag and short enough to read on a phone. The character bounds keep one
+# minified line from filling the Escalation context (`text` caps at 20 000) and the PR comment (65 536).
 QUOTE_LINES = 12
+QUOTE_LINE_CHARS = 200
+QUOTE_CHARS = 1500
 SHA_CHARS = 12
 ELLIPSIS = "…"
 FENCE = "```diff"
@@ -47,15 +50,27 @@ def recommendation(flag: RiskFlag) -> str:
 
 
 def quoted(diff_text: str) -> str:
-    """The `+`/`-` lines and their `@@` headers of one file's diff, cut at `QUOTE_LINES`.
+    """The `+`/`-` lines and their `@@` headers of one file's diff, cut by characters and by lines.
 
-    A cut quote ends with `…`, so the reader knows the file holds more. A diff with no added or removed
-    line answers empty text, which the caller leaves out rather than showing an empty fence.
+    A line past `QUOTE_LINE_CHARS` is cut with `ELLIPSIS`, and a quote past `QUOTE_CHARS` is cut the same
+    way, so one 300 KB minified line never overflows the Escalation's or the comment's text cap. A diff
+    with no added or removed line answers empty text, which the caller leaves out rather than showing an
+    empty fence.
     """
-    kept = [line for line in diff_text.splitlines() if _kept(line)]
-    if len(kept) <= QUOTE_LINES:
-        return "\n".join(kept)
-    return "\n".join([*kept[:QUOTE_LINES], ELLIPSIS])
+    kept = [_cut_line(line) for line in diff_text.splitlines() if _kept(line)]
+    if len(kept) > QUOTE_LINES:
+        kept = [*kept[:QUOTE_LINES], ELLIPSIS]
+    text = "\n".join(kept)
+    if len(text) <= QUOTE_CHARS:
+        return text
+    return text[: QUOTE_CHARS - len(ELLIPSIS)] + ELLIPSIS
+
+
+def _cut_line(line: str) -> str:
+    """One diff line at the per-line character bound, marked when it lost text."""
+    if len(line) <= QUOTE_LINE_CHARS:
+        return line
+    return line[: QUOTE_LINE_CHARS - len(ELLIPSIS)] + ELLIPSIS
 
 
 def quoted_paths(flags: Sequence[RiskFlag], changed: Sequence[str]) -> tuple[str, ...]:

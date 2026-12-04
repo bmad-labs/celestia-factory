@@ -89,6 +89,10 @@ class GitHubApi(Protocol):
         """`gh api repos/<r>/check-runs --method POST --input -`: the gate's pass mark before a merge."""
         ...
 
+    def ready_pr(self, number: int) -> None:
+        """`gh pr ready <n>`: mark a draft ready before its merge, since GitHub refuses a draft."""
+        ...
+
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         """`gh pr merge <n> --squash --match-head-commit <sha>`, plus `--subject` when one is given.
 

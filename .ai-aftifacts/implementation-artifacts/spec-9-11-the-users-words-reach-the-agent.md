@@ -6,13 +6,13 @@ epic: '9'
 review_loop_iteration: 1
 baseline_commit: 'b1c6633'
 deferred:
-  - summary: 'A draft Plan PR cannot be merged: GitHub refuses a merge while a PR is a draft, and the approved egress table names no `gh pr ready` row. The Story opens the draft (AC 9.11-3) and the merge path still calls `gh pr merge` alone, so the first split Plan PR is refused until a clause adds the ready step (design correct-course).'
-    owner: '9.11 follow-up / correct-course'
   - summary: 'A denied `AskUserQuestion` writes no `guard.alert`, by the leader decision: `P_ALERT.rule` has five values and none names a pane question, and the hook answer already carries `CF208`. An alert row would need a sixth value (contract change).'
     owner: 'contract change, not scheduled'
-  - summary: 'An edited comment or review body keeps the item keyed by the comment id, so a re-read writes no second item and the Agent sees the words the first watch read. The reference stays the link, which shows the current body.'
+  - summary: 'An edited comment or review body keeps the item keyed by the comment or review id, so a re-read writes no second item and the Agent sees the words the first watch read. The reference stays the link, which shows the current body.'
     owner: 'accepted'
   - summary: 'A Plan PR assigns the User only when the PO passes `assignee` with the `user_github_login` it reads from `factory.toml`; an empty setting leaves the PR draft with no assignee. The schema treats the field as optional.'
+    owner: 'accepted'
+  - summary: 'AC3’s "question at the top" is proved by the PO skill text and the request shape, not by an executed `pr open`; the live court case `TC-9.11-01` scenario 3 is the execution proof and is NOT RUN (triage T13, accepted for this Story).'
     owner: 'accepted'
 ---
 
@@ -90,6 +90,27 @@ Escalation quotes each flag's changed lines and gives that flag its own next ste
   The record's `where` is the comment link, not a pane turn.
 - **Catalog.** `tools/render_agent_commands.py` rewrote `shared/domain/rules/agent_command_catalog.py`
   from `_api.json`, so `celestia pr open --help` lists `draft` and `assignee`. `--check` is clean.
+- **Edit guard (T1).** `_append_item`, `_append_plan_item` and `_report_silver` check
+  `find_by_request_id` before `append`, as `_watch_issues` does. The first record wins when only the body
+  changed: the item is the pointer plus the words at first read, `ref` opens the current text, and the
+  cursor still advances instead of raising `CF104` and wedging the loop.
+- **Draft merge (T2).** `PullRequestState.is_draft` reads `isDraft`; `GitHubApi.ready_pr` calls
+  `gh pr ready <n>`; `_ensure_ready` marks a draft ready before `_merge_pr` and `_merge_story_pr` merge.
+- **Quote bounds (T3).** `quoted` cuts each line at `QUOTE_LINE_CHARS` (200) and the whole quote at
+  `QUOTE_CHARS` (1500), so one 300 KB minified line cannot overflow the Escalation or the PR comment.
+- **Request types (T4).** `from_params` refuses a non-boolean `draft` and an `assignee` that is not one
+  GitHub login, each with `CF101` naming the field.
+- **Skill contradiction (T5).** The Plan section now says "in the draft Plan PR that adds a work unit",
+  and the test asserts it.
+- **Role path (T6).** `CF208` reads "the Plan PR for a split, or an Escalation your Role may open".
+- **DM skill (T7).** `user-review` and `user-issue` items are read from `text`; `ref` is the link.
+- **Inline comments (T8).** `pull_reviews` reads the REST reviews page (the design's row), whose numeric
+  id lets `_inline_bodies` read `review_comments` and fold those bodies into the `user-review` text.
+- **Cut marker (T9).** A body past 4000 ends with `…` inside the cap.
+- **Every template (T10).** A test renders each `runtime/settings/*.json`, asserts its `PreToolUse`
+  matcher names `AskUserQuestion`, and runs the guard with that template's own `env`.
+- **Two flags (T11).** A usecase test grades a PR that adds a dependency in `pyproject.toml` and
+  `uv.lock`, and asserts both quotes and two recommendations in the Escalation.
 
 ## Verification
 
@@ -122,18 +143,40 @@ the old rule they encoded.
 | --- | --- |
 | 9.11-1 | PASS — `text` holds the words and `ref` the link on reply, Plan reply, review, Silver comment and issue; the answer carries `text`; the cap is 4000; empty bodies leave it out |
 | 9.11-2 | PASS — `AskUserQuestion` answers the `CF208` deny, writes no alert, and every shipped matcher names the tool |
-| 9.11-3 | PASS (open half) — the draft, assignee, read-back-then-question text, and retry are unit-proved; the merge of a draft is deferred, because no approved egress row marks it ready |
-| 9.11-4 | PASS — each flag's code is fenced and each flag carries its own next step |
+| 9.11-3 | PASS — the draft, assignee, read-back-then-question text, retry and the draft's ready step before merge are unit-proved; the live body is `TC-9.11-01` scenario 3 (NOT RUN) |
+| 9.11-4 | PASS — each flag's code is fenced and each flag carries its own next step; two flags quote twice |
+
+**Fix round 1** (`triage-9-11-r1.md`): T1–T11 fixed, T12/T13 accepted. The red proof per row is in
+`report-build-9-11.md` `## Fix round 1`.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` | **6130 passed, 0 failed** |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
 **UAT:** `TC-9.11-01` is **NOT RUN**, not BLOCKED. The live leg needs a court on `factory-lab` and a real
 GitHub App comment; the unit tests prove every decision, and this build started no court and touched no
 `tests/uat/run/` folder.
 
-**Not proven:** the live GitHub round trip (a real `gh` body parse and a real App comment), a real court
-acting on the words, and the draft-PR merge.
+**Not proven:** the live GitHub round trip (a real `gh` body parse, a real App comment, a real `gh pr
+ready`), a real court acting on the words, and the inline-comment read against real review data.
 
 ## Review Triage Log
 
 | Finding | Verdict | Evidence |
 | --- | --- | --- |
-| — | — | Empty until the first review pass. |
+| T1 edit wedges the watch | Fixed | guard in the three builders; edit tests for reply, Plan and Silver advance the cursor |
+| T2 draft PR cannot merge | Fixed | `is_draft`, `ready_pr`, `_ensure_ready`; merge fake refuses a draft until ready |
+| T3 quote has no character cap | Fixed | `QUOTE_LINE_CHARS` 200, `QUOTE_CHARS` 1500; 300 KB line test |
+| T4 `draft`/`assignee` unvalidated | Fixed | `_draft`/`_assignee`; CF101 names the field; four malformed cases |
+| T5 PO skill contradiction | Fixed | "in the draft Plan PR"; test updated |
+| T6 CF208 names a PO-less command | Fixed | new design sentence; hook test reads the constant |
+| T7 DM skill reads GitHub | Fixed | `text` read on both item kinds; skill tests pin it |
+| T8 inline review comments unread | Fixed | REST reviews read, `review_comments`, `PullReview.inline`; one-inline test |
+| T9 silent cut | Fixed | `CUT_MARKER` inside 4000; 4001 test asserts it |
+| T10 deny tested at one Role | Fixed | every rendered template test, `dev` included |
+| T11 one flag proven | Fixed | two-flag usecase test with both quotes and two recommendations |
+| T12 UAT NOT RUN | Accepted | the case names the missing court and real App comment |
+| T13 question-at-top only in text | Accepted | deferred row; live case scenario 3 is the execution proof |

@@ -44,6 +44,7 @@ class PullRequestState:
     state: str
     merged_at: str | None
     title: str
+    is_draft: bool = False
 
 
 @dataclass(frozen=True)
@@ -156,11 +157,13 @@ class IssueComment:
 
 @dataclass(frozen=True)
 class PullReview:
-    """One review of a PR as the watch reads it: its node id, who wrote it, its state, when, and its words.
+    """One review of a PR as the watch reads it: its id, who wrote it, its state, when, its words, and the
+    bodies of its inline comments.
 
-    `gh pr view --json reviews` answers no permalink for a review, so `pull_url` is the PR's own link:
-    the reader opens the PR, and the id keeps a second loop from reporting the same review twice. `body`
-    is the review's own text, which the `user-review` item carries in `text` (CAP-11).
+    `gh api .../pulls/<n>/reviews --paginate` answers no permalink for a review, so `pull_url` is the PR's
+    own link: the reader opens the PR, and the id keeps a second loop from reporting the same review twice.
+    `body` is the review's own text and `inline` the bodies of its inline comments, which the `user-review`
+    item carries in `text` (CAP-11).
     """
 
     id: str
@@ -169,3 +172,4 @@ class PullReview:
     submitted_at: datetime
     pull_url: str
     body: str = ""
+    inline: tuple[str, ...] = ()

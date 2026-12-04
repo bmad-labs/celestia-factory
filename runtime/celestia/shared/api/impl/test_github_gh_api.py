@@ -413,7 +413,7 @@ def test_should_read_a_pull_request_with_its_branches_and_merge_time_when_the_me
         "view",
         "42",
         "--json",
-        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title",
+        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft",
         "--repo",
         "acme/shop",
     ]
@@ -981,18 +981,16 @@ def test_should_read_the_comments_of_a_pull_request_when_the_watch_polls_it():
 def test_should_read_the_reviews_of_a_pull_request_when_the_watch_waits_for_the_user():
     # Arrange
     answer = json.dumps(
-        {
-            "reviews": [
-                {
-                    "id": "PRR_kwDOA",
-                    "author": {"login": "octocat"},
-                    "body": "Approved, but rename the flag first.",
-                    "state": "APPROVED",
-                    "submittedAt": "2026-11-02T08:45:00Z",
-                },
-                {"id": "PRR_kwDOB", "author": {"login": "hubber"}, "state": "COMMENTED"},
-            ]
-        }
+        [
+            {
+                "id": 1000,
+                "user": {"login": "octocat"},
+                "body": "Approved, but rename the flag first.",
+                "state": "APPROVED",
+                "submitted_at": "2026-11-02T08:45:00Z",
+            },
+            {"id": 1001, "user": {"login": "hubber"}, "state": "PENDING"},
+        ]
     )
     mock_run = FakeRun((0, answer, ""))
     target = _target(mock_run)
@@ -1002,21 +1000,53 @@ def test_should_read_the_reviews_of_a_pull_request_when_the_watch_waits_for_the_
 
     # Assert
     assert [(review.id, review.author, review.state) for review in reviews] == [
-        ("PRR_kwDOA", "octocat", "APPROVED")
+        ("1000", "octocat", "APPROVED")
     ]
     assert reviews[0].submitted_at == datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
     assert reviews[0].pull_url == PR_URL.replace("42", "51")
     assert reviews[0].body == "Approved, but rename the flag first."
     assert mock_run.argvs[0] == [
         "gh",
-        "pr",
-        "view",
-        "51",
-        "--json",
-        "reviews",
-        "--repo",
-        "acme/shop",
+        "api",
+        "repos/acme/shop/pulls/51/reviews",
+        "--paginate",
     ]
+
+
+def test_should_read_whether_the_pull_request_is_a_draft_when_the_merge_needs_it():
+    # Arrange
+    answer = json.dumps(
+        {
+            "number": 42,
+            "url": PR_URL,
+            "headRefOid": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+            "headRefName": "plan/epic-2",
+            "state": "OPEN",
+            "mergedAt": None,
+            "baseRefName": "staging",
+            "title": "Epic 2 plan",
+            "isDraft": True,
+        }
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    state = target.read_pr(42)
+
+    # Assert
+    assert state.is_draft is True
+
+
+def test_should_mark_a_draft_pull_request_ready_when_the_merge_asks():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.ready_pr(42)
+
+    # Assert
+    assert mock_run.argvs[0] == ["gh", "pr", "ready", "42", "--repo", "acme/shop"]
 
 
 def test_should_post_the_graded_check_on_the_sha_when_the_merge_gate_marks_it():

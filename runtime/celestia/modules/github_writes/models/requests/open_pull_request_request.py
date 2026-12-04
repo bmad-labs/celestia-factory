@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,6 +10,8 @@ from celestia.utils.factory_error import FactoryError
 
 # The PR kinds whose PR names its Factory Story (AD-23).
 STORY_ID_KINDS = frozenset({"story", "setup"})
+# A GitHub login: letters, digits and hyphens, at most 39 characters, never starting with a hyphen.
+LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,27 @@ class OpenPullRequestRequest:
             summary=str(params["summary"]),
             body=str(params["body"]),
             story_id=story_id,
-            draft=bool(params.get("draft", False)),
-            assignee=assignee if isinstance(assignee, str) and assignee else None,
+            draft=_draft(params.get("draft")),
+            assignee=_assignee(assignee),
         )
+
+
+def _draft(value: object) -> bool:
+    """`draft` is a boolean, so a string like `"false"` never reaches `gh pr create --draft` (CF101)."""
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise FactoryError(ErrorCode.INPUT_INVALID, "draft: a boolean true or false; the PR is a draft")
+    return value
+
+
+def _assignee(value: object) -> str | None:
+    """`assignee` is one GitHub login or absent; a blank or malformed value is `CF101` naming the field."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not LOGIN.match(value):
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID,
+            "assignee: one GitHub login, letters, digits and hyphens; use the User's `user_github_login`",
+        )
+    return value

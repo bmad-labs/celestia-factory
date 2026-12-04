@@ -757,6 +757,7 @@ class ExecuteRequestUseCase:
             head,
             f"{unit} approved",
             f"Decision Record {decision.id}; every path is a Ticket Tree file",
+            state,
         )
         self._after_plan_merge(head_plan[1], dependencies, head, now)
         return self._done(
@@ -797,6 +798,7 @@ class ExecuteRequestUseCase:
                 sha,
                 f"{unit} retrospective",
                 f"Review Lead approved {sha[:GRADE_SHORT_SHA]}; every path is a Retro output",
+                state,
             )
         except FactoryError as error:
             if error.error_code is not ErrorCode.GRADE_BLOCKS_MERGE:
@@ -859,6 +861,7 @@ class ExecuteRequestUseCase:
             sha,
             f"{unit} reviewed",
             f"Review Lead approved {sha[:GRADE_SHORT_SHA]}; every path is a Ticket Tree file",
+            state,
         )
         self._after_plan_merge(stories, dependencies, sha, now)
         return self._done(
@@ -1439,7 +1442,9 @@ class ExecuteRequestUseCase:
         )
         # The base is read again right here: a retarget to `main` between the first read and this call
         # must never reach `gh pr merge`, which merges into whatever base the PR names.
-        self._story_pr(self._github.read_pr(pr), story_id)
+        current = self._github.read_pr(pr)
+        self._story_pr(current, story_id)
+        self._ensure_ready(current)
         try:
             self._github.merge_pr(pr, head, f"{story_id}: {state.title} (#{pr})")
         except FactoryError as error:
@@ -1957,8 +1962,9 @@ class ExecuteRequestUseCase:
         self._git.worktree_prune(self._gate)
         self._git.worktree_add_detached(self._gate, self._approve_worktree, sha)
 
-    def _merge_pr(self, pr: int, head: str, title: str, detail: str) -> None:
-        """Step 7: the gate's check run on the new head, then the squash merge at that head."""
+    def _merge_pr(self, pr: int, head: str, title: str, detail: str, state: PullRequestState) -> None:
+        """Step 7: mark a draft ready, post the gate's check run on the new head, then squash-merge."""
+        self._ensure_ready(state)
         self._github.post_check_run(CHECK_RUN, head, f"merge:{pr}:{head}", title, detail)
         try:
             self._github.merge_pr(pr, head)
@@ -1976,6 +1982,11 @@ class ExecuteRequestUseCase:
                 ErrorCode.GRADE_BLOCKS_MERGE,
                 f"GitHub did not merge PR {pr}: {error.message}; the Delivery Manager decides",
             ) from error
+
+    def _ensure_ready(self, state: PullRequestState) -> None:
+        """A draft PR is marked ready before its merge: GitHub refuses to merge a draft (RD-6, clause 14)."""
+        if state.is_draft:
+            self._github.ready_pr(state.number)
 
     def _done(
         self, request: ExecuteRequestRequest, submitted: Record, now: datetime, outcome: str, outside_key: str

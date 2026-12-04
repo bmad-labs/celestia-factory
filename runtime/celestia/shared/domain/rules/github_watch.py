@@ -33,6 +33,8 @@ REPLY_HINT = "The User replied on Escalation issue {issue}. Read the comment, th
 ISSUE_HINT = "The User filed issue #{number}: {title}. Read it, then ask the PO for a fix Story."
 # `P_INBOX_ITEM.text.maxLength`: the User's own words, cut as late as the record takes them (CAP-11).
 WORDS_LIMIT = 4000
+# The marker a cut body ends with, inside the cap, so the Agent knows the words are partial (J5).
+CUT_MARKER = "…"
 # A Plan PR is the PO's: its comment answers a question only the PO asked (AD-16, FR-5).
 PLAN_REPLY_HINT = "The User replied on Plan PR #{pr}. Read the comment, then record the decision."
 # A waiting Silver PR is the DM's: the User's review or comment is the answer the grade asked for (FR-33).
@@ -215,15 +217,15 @@ def review_item(pr: int, review: PullReview, now: datetime) -> Record:
 
     It points at the PR, because `gh` answers no permalink for a review, and its text names the review's
     id and state: one PR may hold an approval and a later change request, and the DM must know which one
-    it reads. The review's own body is the `text`; a review with no body leaves it out. The review's id
-    keys the item, so a loop that re-reads it writes no second one.
+    it reads. The review's own body and the bodies of its inline comments are the `text`; a review with
+    neither leaves it out. The review's id keys the item, so a loop that re-reads it writes no second one.
     """
     fields = {
         "to": DM,
         "item": USER_REVIEW,
         "ref": review.pull_url,
         "summary": summary(REVIEW_HINT.format(pr=pr, review=review.id, state=review.state)),
-        **_words(review.body),
+        **_words("\n\n".join(part for part in (review.body, *review.inline) if part.strip())),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{review.id}", fields, now)
 
@@ -289,10 +291,14 @@ def user_words(body: str) -> str:
     """The User's own words for an item: as written, cut at the schema's 4000 characters.
 
     Whitespace is kept because the Agent acts on the words: a list or a diff in a comment must read as
-    the User wrote it. A body that holds no word answers empty text, and the builder leaves `text` out;
-    the field is optional and its schema refuses an empty string.
+    the User wrote it. A body past the cap ends with `CUT_MARKER` inside the cap, so the Agent knows an
+    instruction may be missing. A body that holds no word answers empty text, and the builder leaves
+    `text` out; the field is optional and its schema refuses an empty string.
     """
-    return body.strip()[:WORDS_LIMIT]
+    words = body.strip()
+    if len(words) <= WORDS_LIMIT:
+        return words
+    return words[: WORDS_LIMIT - len(CUT_MARKER)] + CUT_MARKER
 
 
 def _words(body: str) -> dict[str, str]:
