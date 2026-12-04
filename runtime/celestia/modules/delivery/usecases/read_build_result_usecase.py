@@ -8,7 +8,10 @@ from celestia.modules.delivery.models.responses.build_result_response import Bui
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.apis.app_token_api import AppTokenApi
+from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS
@@ -17,22 +20,26 @@ from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
+from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.build_result import (
     BUILD_RESULT,
     EVIDENCE,
+    IN_REVIEW,
     UNKNOWN_COMMIT,
     BuildOutcome,
     baseline_revision,
     build_outcome,
     has_result,
+    pr_wait_outcome,
+    result_for_head,
 )
 from celestia.shared.domain.rules.inbox import ITEM, inbox_log, summary
 from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.story_spec import spec_hint, spec_paths, spec_status
-from celestia.shared.domain.rules.story_worktree import story_worktree
+from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -45,9 +52,14 @@ RUNNER = "runner"
 HEAD = "HEAD"
 RUNS = "runs"
 DEV_AGENT = Role.DEV.value
+SESSIONS = "sessions"
+SESSION_STARTED = "session.started"
+SESSION_ID = "session_id"
 DM = Role.DELIVERY_MANAGER.value
+VALIDATOR = Role.VALIDATOR.value
 BUILD_RESULT_ITEM = "build-result"
 STORY_END = "story-end"
+OPEN = "OPEN"
 
 
 class ReadBuildResultUseCase:
@@ -64,6 +76,11 @@ class ReadBuildResultUseCase:
     PR would miss" and not "the files the runner is about to take away" (AD-6 `:237`, D3). Nothing here
     moves a run state and nothing here writes `done`: `validating` is the App Validator's and `reviewing`
     is the Review Lead's (AD-11 `:341-342`).
+
+    An `in-review` result waits for its PR: the remote branch must hold `HEAD` and an open Story PR must
+    have that head before the result is written and the session ends. The wait belongs to the Dev session
+    that owns the attempt, so a re-dispatch at the same `HEAD` waits its own time (Story 9.3 G1). Its
+    first sighting lives in this use case's memory, so a runner restart restarts it.
     """
 
     def __init__(
@@ -71,20 +88,34 @@ class ReadBuildResultUseCase:
         records: RecordRepository,
         registry: RegistryRepository,
         git: GitApi,
+        github: GitHubApi,
+        app_token: AppTokenApi,
+        config: ConfigRepository,
         locks: SessionLockApi,
         process: ProcessApi,
         bus: CommandBus,
         home: FactoryHome,
+        clock: ClockApi,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._records = records
         self._registry = registry
         self._git = git
+        self._github = github
+        self._app_token = app_token
+        self._config = config
         self._locks = locks
         self._process = process
         self._bus = bus
         self._home = home
+        self._clock = clock
         self._now = now
+        # The first sighting of each Dev session's attempt in `in-review` with no PR; a restart loses it
+        # (G1).
+        self._first_seen: dict[tuple[str, str], datetime] = {}
+        # Evidence moved out of the worktree before the verdict, kept per Dev session's attempt for the
+        # read that writes the result.
+        self._evidence: dict[tuple[str, str], list[str]] = {}
 
     def execute(self, session_id: str) -> BuildResultResponse:
         """`hook.stop`: a turn ended, so read the build of the Dev Agent session that ended.
@@ -96,22 +127,27 @@ class ReadBuildResultUseCase:
         `DispatchStoryUseCase` answers `CF602` while a live Dev Agent holds it (AD-1 `:125`,
         `epics.md:1328-1329`). The DM's claim is written first, so `ReconcileRunsUseCase` retries the
         dispatch once the shutdown finishes and no Lab loop is lost (Story 4.8).
+
+        An `in-review` spec with no PR at `HEAD` writes nothing and this returns, so the session keeps
+        running until the wait ends or the PR appears (Story 9.3 AC1). The hook does no network call: the
+        proof and the stop are the loop's, because `hooks.md:14` budgets `Stop` at 2 s.
         """
         session = self._session(session_id)
         if session.role is not Role.DEV or session.story_id is None:
             return BuildResultResponse()
         records = self._records.records(record_source(RUN_STATE, story_id=session.story_id))
-        outcome = self._read(session.story_id, records)
+        outcome = self._read(session.story_id, records, prove=False, attempt=session.session_id)
         if outcome is not None:
             self._bus.execute(StopSessionCommand(session.agent_id, STORY_END))
         return BuildResultResponse()
 
     def execute_loop(self) -> BuildResultResponse:
-        """`loop`: read every `building` run whose Dev Agent session is gone and whose HEAD has no result.
+        """`loop`: read every `building` run, and retry a lost `story-end` stop.
 
         This runs before the reconcile pass, so the record a killed Dev Agent never wrote is in the log
-        the reconcile reads in the same loop. A run whose session still lives is left alone: its `Stop`
-        hook is the reader, and its build may not be finished yet.
+        the reconcile reads in the same loop. A run whose Dev lives is read too: only the loop calls `gh`,
+        so the `Stop` hook alone could never prove the PR (T1). A live Dev Agent whose run already holds a
+        result at its HEAD is stopped again, whatever state the run moved to since (T2).
         """
         sessions = self._sessions()
         if sessions is None:
@@ -127,25 +163,51 @@ class ReadBuildResultUseCase:
     def _pass(self, path: str, sessions: list[Session]) -> None:
         records = self._records.records(path)
         run = Run.from_records(records)
-        if run.state is not RunState.BUILDING or run.lab_id is None:
+        if run.lab_id is None:
             return
         agent_id = f"{run.lab_id}-{DEV_AGENT}"
-        if live_dev_session(sessions, run.story_id, agent_id, self._locks, self._process) is not None:
+        live = live_dev_session(sessions, run.story_id, agent_id, self._locks, self._process) is not None
+        if live and has_result(records, self._head(run)):
+            # A stop the session never took is retried whatever state the run moved to since (T2).
+            self._bus.execute(StopSessionCommand(agent_id, STORY_END))
+        if run.state is not RunState.BUILDING:
+            self._forget_story(run.story_id)
             return
-        self._read(run.story_id, records)
+        outcome = self._read(run.story_id, records, prove=True)
+        if outcome is not None:
+            self._bus.execute(StopSessionCommand(agent_id, STORY_END))
 
-    def _read(self, story_id: str, records: list[Record]) -> BuildOutcome | None:
+    def _head(self, run: Run) -> str | None:
+        """The HEAD of this Story's worktree, or None when the pass cannot read one."""
+        return self._git.ref_sha(story_worktree(self._home.work, run.lab_id, run.story_id), HEAD)
+
+    def _read(
+        self, story_id: str, records: list[Record], prove: bool, attempt: str | None = None
+    ) -> BuildOutcome | None:
         """One run's result, written and reported; None when this attempt is read already, not building,
-        or a turn that committed nothing and flipped nothing."""
+        waiting for its PR, or a turn that ended before a build verdict.
+
+        `prove` is True only on the loop path: the hook answers in 2 s and never fetches or calls `gh`
+        (`hooks.md:14`). `attempt` is the hook's own `session_id`; the loop names this Story's newest Dev
+        launch when the caller leaves it out (G1, H2).
+        """
         run = Run.from_records(records)
         if run.state is not RunState.BUILDING or run.lab_id is None:
             return None
+        if attempt is None:
+            attempt = self._attempt(story_id, run.lab_id, run.lab_loop)
+            # A newer Dev session is the attempt now: every older key of this Story is stale (L1).
+            self._forget_story(story_id, keep=attempt)
         baseline = baseline_revision(records)
         worktree = story_worktree(self._home.work, run.lab_id, story_id)
-        head = self._git.ref_sha(worktree, HEAD)
+        head = self._head(run)
         if has_result(records, head):
+            # The head's result is written: only a PR that arrived late is news.
+            if prove:
+                self._ring_late(story_id, run.lab_id, records, worktree, head)
             return None
-        evidence = self._keep_evidence(worktree, story_id)
+        moved = self._keep_evidence(worktree, story_id)
+        self._kept_evidence(story_id, attempt, moved)
         specs = self._committed_specs(worktree, head, story_id)
         paths = tuple(path for path, _ in specs)
         spec_path = paths[0] if paths else spec_hint(story_id)
@@ -160,14 +222,139 @@ class ReadBuildResultUseCase:
             story_id,
         )
         if outcome is None:
+            # A turn that ended before a verdict leaves no wait behind (G3).
+            self._forget_wait(story_id, attempt)
+            return None
+        if outcome.status == IN_REVIEW and not prove:
+            return None
+        outcome = self._await_pr(story_id, worktree, head, outcome, attempt)
+        if outcome is None:
             return None
         # A worktree this read cannot inspect counts as uncommitted work: no HEAD means no commit to read.
         dirty = True if head is None else bool(self._git.status(worktree))
+        evidence = self._kept_evidence(story_id, attempt, [])
         record = self._write(story_id, outcome, spec_path, head, baseline, dirty, evidence, run.lab_loop)
+        self._evidence.pop((story_id, attempt), None)
         if record is None:
             return None
-        self._ring(story_id, record, outcome)
+        self._ring(story_id, run.lab_id, record, outcome)
         return outcome
+
+    def _attempt(self, story_id: str, lab_id: str, lab_loop: int) -> str:
+        """The Dev session that owns this Story's attempt; the Lab loop count only when none names it.
+
+        A reconcile re-dispatch starts a new Dev session but writes no `run.state-changed`, so the loop
+        count stays the same and cannot name the attempt (G1). The Lab serves several Stories, so the
+        newest `session.started` counts only when its `story_id` is this Story's (H2).
+        """
+        path = record_source(SESSIONS, agent_id=f"{lab_id}-{DEV_AGENT}")
+        assert path is not None
+        started = [
+            str(record.fields[SESSION_ID])
+            for record in self._records.records(path)
+            if record.kind == SESSION_STARTED
+            and record.fields.get(SESSION_ID)
+            and record.fields.get("story_id") == story_id
+        ]
+        return started[-1] if started else f"loop:{lab_loop}"
+
+    def _await_pr(
+        self,
+        story_id: str,
+        worktree: Path,
+        head: str | None,
+        outcome: BuildOutcome,
+        attempt: str,
+    ) -> BuildOutcome | None:
+        """The outcome once its PR proof holds, or None while the wait runs.
+
+        Only an `in-review` build needs the proof: a `blocked` build already names its reason and keeps
+        its DM ring (Story 9.3 G2). The wait belongs to the Dev session that owns the attempt, so a
+        re-dispatch at the same HEAD waits its own time and never inherits the attempt before it (G1). Its
+        length is awake time (`ClockApi.awake_since`), so a Mac sleep never expires it (H1). The first
+        sighting is set before the proof, so a fault at the first read starts the clock (H3); a read fault
+        gives no verdict and leaves the clock running, so a lasting outage still ends in `blocked` at the
+        next read that succeeds and finds no PR (T7, G2).
+        """
+        if head is None or outcome.status != IN_REVIEW:
+            self._forget_wait(story_id, attempt)
+            return outcome
+        key = (story_id, attempt)
+        first_seen = self._first_seen.setdefault(key, self._now())
+        proof = self._pr_at_head(worktree, story_id, head)
+        if proof is None:
+            # A read fault is not "no PR": nothing is written and the clock keeps its first sighting.
+            return None
+        outcome = pr_wait_outcome(
+            outcome,
+            proof,
+            self._clock.awake_since(first_seen).total_seconds,
+            self._config.load().factory.timeouts.build_pr_wait_min,
+            head,
+        )
+        if outcome is not None:
+            self._forget_wait(story_id, attempt)
+        return outcome
+
+    def _forget_wait(self, story_id: str, attempt: str) -> None:
+        """Drop one attempt's wait: it wrote its result, left `in-review`, or ended."""
+        self._first_seen.pop((story_id, attempt), None)
+
+    def _forget_story(self, story_id: str, keep: str | None = None) -> None:
+        """Drop this Story's wait and evidence entries, except `keep`'s attempt (L1).
+
+        A run that leaves `building` or a newer Dev session that takes over leaves no live attempt, so
+        neither map keeps a key that no later read can write or reclaim.
+        """
+        for key in [key for key in self._first_seen if key[0] == story_id and key[1] != keep]:
+            self._first_seen.pop(key, None)
+        for key in [key for key in self._evidence if key[0] == story_id and key[1] != keep]:
+            self._evidence.pop(key, None)
+
+    def _pr_at_head(self, worktree: Path, story_id: str, head: str) -> bool | None:
+        """True when the remote Story branch and an open PR both name `head`; False when absent; None on
+        a failed read.
+
+        A fetch and two `gh` reads are the honest cost of proving it. A failure answers None so the caller
+        waits instead of writing a false `no PR` (T7). Only an explicitly open PR at `head` proves the
+        build (T6, T12).
+        """
+        branch = self._git.current_branch(worktree)
+        if not branch_is_ours(story_id, branch):
+            return False
+        try:
+            self._git.fetch(worktree, self._app_token.current())
+            if self._git.ref_sha(worktree, f"origin/{branch}") != head:
+                return False
+            pull = self._github.find_pr(branch)
+            if pull is None:
+                return False
+            state = self._github.read_pr(pull.number)
+        except FactoryError as error:
+            logger.warning("%s: the Story PR did not read, the build result waits: %s", story_id, error)
+            return None
+        return state.state == OPEN and state.head_sha == head
+
+    def _ring_late(
+        self, story_id: str, lab_id: str, records: list[Record], worktree: Path, head: str | None
+    ) -> None:
+        """Ring once when a PR appears for a recorded `in-review` head (AC5).
+
+        The Validator item is the marker: an item whose `ref` is the result's id means this head was rung
+        already, so no second fetch or `gh` read is spent. A recorded `blocked` head is not rung: its DM
+        item already names the reason (G2).
+        """
+        if head is None:
+            return
+        record = result_for_head(records, head)
+        if record is None or record.fields.get("status") != IN_REVIEW:
+            return
+        validator = f"{lab_id}-{VALIDATOR}"
+        if any(item.fields.get("ref") == record.id for item in self._records.records(inbox_log(validator))):
+            return
+        if not self._pr_at_head(worktree, story_id, head):
+            return
+        self._ring(story_id, lab_id, record, BuildOutcome(IN_REVIEW))
 
     def _committed_specs(
         self, worktree: Path, head: str | None, story_id: str
@@ -201,6 +388,20 @@ class ReadBuildResultUseCase:
                 shutil.move(str(path), str(target / path.name))
                 moved.append(f"{RUNS}/{story_id}/{path.name}")
         return moved
+
+    def _kept_evidence(self, story_id: str, attempt: str, moved: list[str]) -> list[str]:
+        """Every path this attempt's earlier reads moved out, plus this read's, in order.
+
+        The hook moves evidence before it knows whether a result is written, so the memory carries the
+        paths to the loop pass that writes it (T8). Evidence belongs to the Dev session that owns the
+        attempt, not to a commit: the Dev can commit the flip after the move, so a later HEAD of the same
+        attempt still carries the paths, and a new session never inherits them (G1).
+        """
+        key = (story_id, attempt)
+        if moved:
+            kept = self._evidence.setdefault(key, [])
+            kept.extend(path for path in moved if path not in kept)
+        return list(self._evidence.get(key, ()))
 
     def _write(
         self,
@@ -254,8 +455,12 @@ class ReadBuildResultUseCase:
             return None
         return None if written.id != record.id else written
 
-    def _ring(self, story_id: str, record: Record, outcome: BuildOutcome) -> None:
-        """One `build-result` item to the DM, then one wake; a failed wake never hides a written result."""
+    def _ring(self, story_id: str, lab_id: str, record: Record, outcome: BuildOutcome) -> None:
+        """One `build-result` item to the DM, and to the Lab's Validator for an `in-review` head.
+
+        A failed wake never hides a written result: the item is written, so the next tick rings again
+        (D16). The Validator's summary names the SHA to validate (`01-claim-and-build.puml:108`).
+        """
         text = f"Story {story_id} build result: {outcome.status}"
         if outcome.reason is not None:
             text = f"{text}; {outcome.reason}"
@@ -267,10 +472,27 @@ class ReadBuildResultUseCase:
             self._now(),
         )
         self._records.append(inbox_log(DM), item)
+        self._wake(DM)
+        if outcome.status != IN_REVIEW:
+            return
+        validator = f"{lab_id}-{VALIDATOR}"
+        sha = record.fields.get("head")
+        check = f"Story {story_id} build result: {outcome.status}; validate {str(sha)[:12]}"
+        item = Record.create(
+            RUNNER,
+            ITEM,
+            f"{RUNNER}:{BUILD_RESULT_ITEM}:{record.id}",
+            {"to": validator, "item": BUILD_RESULT_ITEM, "ref": record.id, "summary": summary(check)},
+            self._now(),
+        )
+        self._records.append(inbox_log(validator), item)
+        self._wake(validator)
+
+    def _wake(self, agent_id: str) -> None:
         try:
-            self._bus.execute(WakeAgentCommand(DM, BUILD_RESULT_ITEM))
+            self._bus.execute(WakeAgentCommand(agent_id, BUILD_RESULT_ITEM))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
-            logger.warning("%s: the build-result wake failed: %r", DM, error)
+            logger.warning("%s: the build-result wake failed: %r", agent_id, error)
 
     def _session(self, session_id: str) -> Session:
         """The registry entry of this hook's session; `CF207` when the runner started none."""

@@ -15,6 +15,8 @@ from celestia.shared.domain.rules.build_result import (
     baseline_revision,
     build_outcome,
     has_result,
+    pr_wait_outcome,
+    result_for_head,
 )
 
 STORY = "4-5"
@@ -79,7 +81,15 @@ def _result(status="in-review", request_id="runner:build:4-5:3f9a1c2b7d4e", head
         ),
         (
             {"spec_status": "in-progress", "head": HEAD, "baseline": BASELINE, "changed": CHANGED},
-            BuildOutcome(BLOCKED, "status stayed in-progress: no flip to in-review"),
+            None,
+        ),
+        (
+            {"spec_status": "draft", "head": HEAD, "baseline": BASELINE, "changed": CHANGED},
+            None,
+        ),
+        (
+            {"spec_status": "ready-for-dev", "head": HEAD, "baseline": BASELINE, "changed": CHANGED},
+            None,
         ),
         (
             {"spec_status": None, "head": HEAD, "baseline": BASELINE, "changed": CHANGED},
@@ -257,3 +267,90 @@ def test_should_answer_whether_this_attempt_has_a_result_when_the_log_is_read(re
 
     # Assert
     assert answer is expected
+
+
+@pytest.mark.parametrize(
+    ("outcome", "pr_at_head", "wait_min", "expected"),
+    [
+        (BuildOutcome(IN_REVIEW), True, 15, BuildOutcome(IN_REVIEW)),
+        (
+            BuildOutcome(BLOCKED, "the build wrote none"),
+            False,
+            15,
+            BuildOutcome(BLOCKED, "the build wrote none"),
+        ),
+        (None, False, 15, None),
+    ],
+)
+def test_should_pass_the_outcome_through_when_the_pr_is_not_the_question(
+    outcome, pr_at_head, wait_min, expected
+):
+    # Arrange
+    given = outcome
+
+    # Act
+    answer = pr_wait_outcome(given, pr_at_head, 0.0, wait_min, HEAD)
+
+    # Assert
+    assert answer == expected
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "expected"),
+    [
+        (0, None),
+        (14, None),
+        (15, BuildOutcome(BLOCKED, f"no PR at {HEAD[:12]}")),
+        (16, BuildOutcome(BLOCKED, f"no PR at {HEAD[:12]}")),
+    ],
+)
+def test_should_answer_the_wait_state_when_an_in_review_head_has_no_pr(elapsed, expected):
+    # Arrange
+    waited = elapsed * 60
+
+    # Act
+    answer = pr_wait_outcome(BuildOutcome(IN_REVIEW), False, waited, 15, HEAD)
+
+    # Assert
+    assert answer == expected
+
+
+def test_should_answer_no_wait_state_when_the_first_sighting_is_unknown():
+    # Arrange
+    outcome = BuildOutcome(IN_REVIEW)
+
+    # Act
+    answer = pr_wait_outcome(outcome, False, None, 15, HEAD)
+
+    # Assert
+    assert answer is None
+
+
+def test_should_answer_the_recorded_result_when_this_attempt_names_the_head():
+    # Arrange
+    first = _result(request_id="runner:build:4-5:first")
+    second = _result(request_id="runner:build:4-5:second")
+    records = [_move("claimed", BASELINE), _move("building"), first, second]
+
+    # Act
+    answer = result_for_head(records, HEAD)
+
+    # Assert
+    assert answer == second
+
+
+def test_should_answer_no_recorded_result_when_the_latest_attempt_names_another_head():
+    # Arrange
+    records = [
+        _move("claimed", BASELINE),
+        _move("building"),
+        _result(),
+        _move("claimed", LATER),
+        _move("building"),
+    ]
+
+    # Act
+    answer = result_for_head(records, HEAD)
+
+    # Assert
+    assert answer is None

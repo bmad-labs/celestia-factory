@@ -1,6 +1,6 @@
 import re
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from celestia.shared.domain.enums.role import Role
@@ -29,6 +29,15 @@ def _is_kind(value: object, kinds: tuple[type, ...]) -> bool:
 
 
 @dataclass(frozen=True)
+class TimeoutSettings:
+    """RD-1's three waits, in minutes; a `[timeouts]` key the file omits keeps its default."""
+
+    busy_no_progress_min: int = 5
+    build_pr_wait_min: int = 15
+    metric_reading_stale_min: int = 5
+
+
+@dataclass(frozen=True)
 class FactorySettings:
     """`factory.toml`. A stack setting that is `""` in the file is None here: not set (D28)."""
 
@@ -48,6 +57,7 @@ class FactorySettings:
     app_env_keys: tuple[str, ...] = ()
     login_timeout_min: int = 10
     open_browser: bool = True
+    timeouts: TimeoutSettings = field(default_factory=TimeoutSettings)
 
 
 @dataclass(frozen=True)

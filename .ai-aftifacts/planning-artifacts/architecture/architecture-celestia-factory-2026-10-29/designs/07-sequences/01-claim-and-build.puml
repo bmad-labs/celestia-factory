@@ -97,9 +97,22 @@ DEV -> T : Stop hook → hook.stop
 activate T $CTL
 T -> RBR : execute(session)
 activate RBR $UC
-RBR -> GIT : status, HEAD vs baseline_revision; spec frontmatter
+RBR -> GIT : local facts only, within the hook's 2 s budget: status, HEAD vs baseline_revision; spec frontmatter
 activate GIT $EXT
 GIT --> RBR : in-review, head 3f9a1c2, clean
+deactivate GIT
+RBR --> T : no result yet: the remote side is not proven in 2 s
+deactivate RBR
+deactivate T
+DEV -> T : celestia handover write --scope story; celestia final-save
+activate T $CTL
+T --> DEV : ok
+deactivate T
+== Loop proof ==
+activate RBR $UC
+RBR -> GIT : fetch; the remote branch holds HEAD and an open Story PR has that head
+activate GIT $EXT
+GIT --> RBR : proven at 3f9a1c2
 deactivate GIT
 RBR -> REPO : append run.build-result {status in-review, head}
 activate REPO $DB
@@ -107,11 +120,7 @@ REPO --> RBR : ok
 deactivate REPO
 RBR -> DM : WakeAgentCommand to the App Validator (validate this SHA) and the DM (inbox item build-result)
 note right of RBR : If lost: the loop reads the build result again (ReadBuildResultUseCase, timer loop)
+RBR -> DEV : session ends (story-end)
 deactivate RBR
-deactivate T
-DEV -> T : celestia handover write --scope story; celestia final-save
-activate T $CTL
-T --> DEV : ok; session ends (story-end)
-deactivate T
 deactivate DEV
 @enduml

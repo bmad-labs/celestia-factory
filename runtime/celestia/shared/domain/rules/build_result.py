@@ -17,6 +17,8 @@ BUILD_RESULT = "run.build-result"
 CLAIMED = "claimed"
 IN_REVIEW = "in-review"
 BLOCKED = "blocked"
+# A turn that ends here is a background subagent still building: it has no build result to report (AC4).
+PRE_BUILD_STATUSES = ("draft", "ready-for-dev", "in-progress")
 # AD-6 `:228`: a Story PR carries only that Story's own spec, and never one of these four paths.
 TICKET_TREE = ("sprint-status.yaml", "epics.md", "epic-*-context.md", "factory-plan.yaml")
 # AD-6 `:237`: the evidence a Lab run leaves behind, which never enters a Story PR.
@@ -72,6 +74,45 @@ def _head_of(record: Record) -> str | None:
     return head if isinstance(head, str) and head != UNKNOWN_COMMIT else None
 
 
+def result_for_head(records: Iterable[Record], head: str) -> Record | None:
+    """The current attempt's last `run.build-result` that names `head`, or None.
+
+    A claim after a result starts a new attempt, so a send-back never reads the record of the attempt it
+    replaced. The late ring needs the record itself, because its id keys the inbox items it writes.
+    """
+    claimed, found = False, None
+    for record in records:
+        if record.kind == STATE_CHANGED and record.fields.get("to") == CLAIMED:
+            claimed, found = True, None
+        elif record.kind == BUILD_RESULT and claimed and _head_of(record) == head:
+            found = record
+    return found
+
+
+def pr_wait_outcome(
+    outcome: BuildOutcome | None,
+    pr_at_head: bool,
+    waited_seconds: float | None,
+    wait_min: int,
+    head: str,
+) -> BuildOutcome | None:
+    """What an `in-review` read answers while the PR is missing.
+
+    `in-review` once the remote branch holds `head` and an open Story PR has that head. While the wait
+    runs, None: no record, no stop and no ring, so the Dev session keeps running. When `wait_min` of
+    awake time has passed since the first sighting, `blocked` with the reason `no PR at <head>`.
+
+    `waited_seconds` is awake time (`ClockApi.awake_since`), so a Mac sleep never expires the wait. It is
+    the runner's own memory, so a restart restarts the wait; the caller records the first sighting. Any
+    other outcome passes through unchanged, including a `blocked` build.
+    """
+    if outcome is None or outcome.status != IN_REVIEW or pr_at_head:
+        return outcome
+    if waited_seconds is not None and waited_seconds >= wait_min * 60:
+        return BuildOutcome(BLOCKED, f"no PR at {head[:12]}")
+    return None
+
+
 def build_outcome(
     spec_status: str | None,
     head: str | None,
@@ -87,10 +128,10 @@ def build_outcome(
     relative to its root. `dirty` is not a fact here: AD-6 makes the missed flip the reason, and a tree
     with uncommitted work reaches the DM as `in-review, dirty`.
 
-    A `Stop` lands at every turn end, so a turn that commits nothing past `baseline` and leaves the spec
-    short of `in-review` or `blocked` writes no result: the Dev session stays alive, no Lab loop is spent,
-    and the run waits for the reconcile or health path (Story 4.8). A spec that already says `in-review`
-    or `blocked` is a build that reached a verdict, so it is still read.
+    A `Stop` lands at every turn end, so a turn that leaves the spec at `draft`, `ready-for-dev` or
+    `in-progress` writes no result: a background subagent is still building, the Dev session stays alive,
+    no Lab loop is spent, and the run waits for the reconcile or health path (Story 4.8). A spec that says
+    `blocked`, or one this read cannot parse, still writes its reason.
     """
     if head is None:
         return BuildOutcome(BLOCKED, "the worktree has no HEAD: no commit to read")
@@ -100,7 +141,7 @@ def build_outcome(
         )
     if baseline is None:
         return BuildOutcome(BLOCKED, "the claim recorded no revision: no commit to compare")
-    if head == baseline and spec_status not in (IN_REVIEW, BLOCKED):
+    if spec_status in PRE_BUILD_STATUSES:
         return None
     if spec_status != IN_REVIEW:
         return BuildOutcome(BLOCKED, f"status stayed {spec_status or 'unreadable'}: no flip to in-review")

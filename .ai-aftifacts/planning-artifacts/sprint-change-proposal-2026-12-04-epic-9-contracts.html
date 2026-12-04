@@ -4,7 +4,7 @@
   Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
   Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
   (references/review-pack.md, "Diagram rules").
-  The seven clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  The ten clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
   by "Correct the line"), so no
   "your decision" badge appears and every review row states the recorded answer.
 -->
@@ -93,7 +93,7 @@
 
 <header>
   <h1>Epic 9 contract corrections</h1>
-  <p class="meta">Celestia Factory · 2026-12-04 · 7 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <p class="meta">Celestia Factory · 2026-12-04 · 10 clauses in 1 batch · source tree <code>003bdec</code></p>
   <nav class="nav">
     <a href="#overview">Overview</a>
     <a href="#purpose">Purpose</a>
@@ -121,9 +121,9 @@
 <table>
   <tbody>
     <tr><td style="width:170px"><b>Scope</b></td>
-        <td><b>7 clauses</b>: <b>5</b> technical-design contract, <b>1</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>7 applied</b>, <b>0 proposed</b>. Eleven files change; four are generated and were rebuilt.</td></tr>
+        <td><b>10 clauses</b>: <b>6</b> technical-design contract, <b>3</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>10 applied</b>, <b>0 proposed</b>. Fifteen files change; five are generated and were rebuilt.</td></tr>
     <tr><td><b>Reason</b></td>
-        <td>Epic 9 has <b>four acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>three sentences</b> that contradict the documents above them, and <b>one row</b> that states a stdin wait without its bound. A builder would invent a contract of its own.</td></tr>
+        <td>Epic 9 has <b>four acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>several sentences</b> that contradict the documents above them or omit a fact the code holds, and <b>one config schema</b> that refuses the table its design names. A builder would invent a contract of its own.</td></tr>
     <tr><td><b>Effect on the user's work</b></td>
         <td><b class="v-ok">No change.</b> The same tasks remain: start the court, answer questions, stop it. No new setting of yours, and no command you type that you did not type before.</td></tr>
     <tr><td><b>Status</b></td>
@@ -385,7 +385,7 @@ runner wants the send-keys rung
 
 <h2 id="documents">4. Document-only changes</h2>
 
-<p>Three clauses: three design sentences, one build-plan sentence, and one design row. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document or the code already gives, or states a case an Epic 9 acceptance criterion already tests.</p>
+<p>Six clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, and one sequence diagram. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
 
 <div class="scroll">
 <table>
@@ -416,6 +416,21 @@ runner wants the send-keys rung
         <td><span class="del">"stdin is read only when input is ready at once"</span>, with no bound.</td>
         <td><span class="add">"the CLI waits at most 0.2 s for the first byte and at most 5 s for the whole object"</span>.</td>
         <td>The row promises an instant read, and <strong>a caller cannot tell how long a call may hold</strong>.</td></tr>
+    <tr><td>8</td>
+        <td><code>designs/06-data-modeling/factory-config.schema.json:107</code><br>The config schema: which keys <code>factory.toml</code> accepts.</td>
+        <td>The object is closed with <span class="del"><code>additionalProperties: false</code></span> and has <span class="del">no <code>timeouts</code> key</span>.</td>
+        <td><span class="add">An optional <code>timeouts</code> object with <code>busy_no_progress_min</code> (5), <code>build_pr_wait_min</code> (15) and <code>metric_reading_stale_min</code> (5), each an integer of at least 1.</span></td>
+        <td>A config that sets RD-1's waits is <strong>refused</strong>, so the settings cannot ship.</td></tr>
+    <tr><td>9</td>
+        <td><code>designs/01-project-structure/modules.md:93</code><br>The <code>ConfirmFinalSaveUseCase</code> row: what a Dev session's final save writes.</td>
+        <td>The row says <span class="del">the save marks the step done and stops there</span>; no end reason is named.</td>
+        <td><span class="add">With no stop in progress it writes <code>session.ended</code> with <code>story-end</code>, so the reconcile pass may re-dispatch; with a stop in progress the stop's reason is kept.</span></td>
+        <td>Story 9.3's sixth AC names <code>story-end</code>, and <strong>the reader must infer the reason</strong>.</td></tr>
+    <tr><td>10</td>
+        <td><code>designs/07-sequences/01-claim-and-build.puml:92</code><br>The sequence around the Stop hook, and its regenerated SVG.</td>
+        <td><span class="del">The Stop hook reads git, writes <code>run.build-result</code> and wakes both Agents.</span></td>
+        <td><span class="add">The hook reads local facts only within its 2 s budget; the <code>loop</code> fetches, proves the branch and the open PR at <code>HEAD</code>, writes the result, wakes both Agents, and ends the session.</span></td>
+        <td>The diagram contradicts AC 9.3-1, which writes <strong>no result without an open PR at <code>HEAD</code></strong>.</td></tr>
   </tbody>
 </table>
 </div>
@@ -432,7 +447,7 @@ runner wants the send-keys rung
     <tr><td>Agent behaviour</td><td><span class="v-watch">Three changes:</span> a new refusal code for an unparseable command; a new refusal code for a failed view; a new flag that clears a draft.</td></tr>
     <tr><td>Stored data</td><td><span class="v-watch">Two additions.</span> One optional field on <code>inbox.item</code>, and one record kind, <code>hold.draft-cleared</code>, on the existing inbox file.</td></tr>
     <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> The rebuilt schema, doc and index files revert with their sources; no data migration exists.</td></tr>
-    <tr><td>If not applied</td><td><span class="v-watch">Five Stories stop at a missing contract.</span> 9.14 mints a code, 9.8 returns a bare error, 9.12 truncates the output, 9.9 cannot add the flag, and 9.3, 9.4 and 9.1 build against a false sentence; 9.2 reads the opposite rule in the build plan.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Six Stories stop at a missing contract.</span> 9.14 mints a code, 9.8 returns a bare error, 9.12 truncates the output, 9.9 cannot add the flag, 9.5 cannot set RD-1's waits, and 9.3, 9.4 and 9.1 build against a false sentence; 9.2 reads the opposite rule in the build plan.</td></tr>
   </tbody>
 </table>
 </div>
@@ -478,7 +493,7 @@ runner wants the send-keys rung
 
 <h3>6.2 How the batch is applied</h3>
 <pre>PROPOSAL            USER APPROVAL      EDIT SOURCES         REGENERATE          VERIFY              COMMIT
-7 clauses      ───▶ "Approve all   ───▶ 11 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
+10 clauses     ───▶ "Approve all   ───▶ 15 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
 with before/        five"              error-codes.md       render_api           checks, all     then Story 9.2
 after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)    pass            (build order)</pre>
 
@@ -488,20 +503,21 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
   <tbody>
     <tr><td><b>9.1</b> A stop notice ends with its session</td><td>Clause 5.3</td><td>The hook denies an exclude pathspec, and <strong>the fifth AC cannot pass</strong>.</td></tr>
-    <tr><td><b>9.3</b> The build-result waits for the PR and wakes the App Validator</td><td>Clause 5.1</td><td>The row names one receiver, so <strong>the Validator is never woken</strong> by the reader.</td></tr>
+    <tr><td><b>9.3</b> The build-result waits for the PR and wakes the App Validator</td><td>Clauses 5.1, 9, 10</td><td>The row names one receiver, the final-save row gives no end reason, and the diagram gives the write to the hook, so <strong>the diagram and the AC disagree</strong>.</td></tr>
     <tr><td><b>9.4</b> A setup Story reaches <code>main</code></td><td>Clause 5.2</td><td>The module map forbids the sync's <code>done</code> write, so <strong>the Story never reaches <code>done</code></strong>.</td></tr>
     <tr><td><b>9.8</b> Every command ends with a sentence</td><td>Clause 2</td><td>No <code>CF</code> code exists for a failed view, so <strong>the fourth AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.9</b> Small failures speak once</td><td>Clause 4</td><td>No request field and no record kind exist, so <strong>the fourth AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.12</b> Gates judge the real thing</td><td>Clause 3</td><td>No field holds a check's output, so <strong>the fifth AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.14</b> Guards judge the command, not its text</td><td>Clause 1</td><td>An unparseable command borrows <code>CF204</code>, so <strong>the second AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.2</b> A <code>celestia</code> call never waits on its own input</td><td>Clauses 6, 7</td><td>Story 2.1 says the opposite of Story 9.2's rule, and the design row names no bound, so <strong>one document fails whichever way the builder reads it</strong>.</td></tr>
+    <tr><td><b>9.5</b> No work waits on an Agent that cannot take it</td><td>Clause 8</td><td>The schema refuses <code>[timeouts]</code>, so <strong>RD-1's waits cannot be set in <code>factory.toml</code></strong>.</td></tr>
   </tbody>
 </table>
 </div>
 
 <h2 id="decisions">8. Decisions</h2>
 
-<p>All seven clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with the answer "Micro-fix, verifier only". No clause waits for an answer.</p>
+<p>All ten clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 were approved together. No clause waits for an answer.</p>
 
 <ol>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
@@ -511,11 +527,14 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>Correct three design sentences with no behaviour change.</b> They contradict the sequence diagram, AD-6 and AC 9.1-5.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Correct Story 2.1's stdin rule in <code>epics.md</code> to the CAP-2 rule.</b> With any flag, stdin is not read; with no flag, stdin is read only when input is ready at once.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>State the bounded stdin wait in the Input row.</b> At most 0.2 s for the first byte and at most 5 s for the whole object.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Add an optional <code>[timeouts]</code> table to the config schema.</b> RD-1's three waits become settings, with 5, 15 and 5 as their defaults.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>State the final-save end reason in the module row.</b> <code>story-end</code> with no stop; the stop's reason with one.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Split the build-result write in the sequence.</b> The Stop hook reads local facts; the <code>loop</code> proves the PR, writes, wakes and ends the session.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
 <details>
-<summary>7 clauses with path, line, before, after, change and reason</summary>
+<summary>10 clauses with path, line, before, after, change and reason</summary>
 <div class="scroll">
 <table>
   <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
@@ -548,12 +567,24 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>"stdin is read only when <span class="del">input is ready at once</span>"; no bound.</td>
         <td><span class="add">"stdin is read only when it is ready at once — the CLI waits at most 0.2 s for the first byte and at most 5 s for the whole object"</span>.</td>
         <td>One sentence; the rest of the row stays</td><td><strong class="hl">The implementation waits these bounds.</strong> The User approved the row on 2026-12-04.</td></tr>
+    <tr><td>8</td><td><code>designs/06-data-modeling/factory-config.schema.json:107</code> — the config schema, after <code>open_iterm_on_start</code>; the shipped copy at <code>runtime/celestia/shared/config/schemas/factory-config.schema.json</code> is byte-equal</td>
+        <td>No <code>timeouts</code> key; <code>additionalProperties: false</code> refuses one.</td>
+        <td><span class="add">Optional <code>timeouts</code> object: <code>busy_no_progress_min</code>, <code>build_pr_wait_min</code>, <code>metric_reading_stale_min</code>, each integer ≥ 1, defaults 5, 15, 5.</span></td>
+        <td>One optional object</td><td><strong class="hl">RD-1 puts the three values in <code>factory.toml</code>.</strong> Story 9.5.</td></tr>
+    <tr><td>9</td><td><code>designs/01-project-structure/modules.md:93</code> — the <code>ConfirmFinalSaveUseCase</code> row</td>
+        <td>Marks the shutdown step done; no end reason.</td>
+        <td><span class="add">No stop: writes <code>session.ended</code> with <code>story-end</code>, so reconcile may re-dispatch. A stop in progress: the stop's reason is kept.</span></td>
+        <td>One sentence inside the row</td><td><strong class="hl">AC 9.3-6 names the reason.</strong> Story 9.3.</td></tr>
+    <tr><td>10</td><td><code>designs/07-sequences/01-claim-and-build.puml:92-122</code> — the Stop-hook block and the steps after it; the SVG is regenerated</td>
+        <td>The Stop hook reads git, writes <code>run.build-result</code>, wakes both Agents.</td>
+        <td><span class="add">The hook reads local facts within 2 s; the <code>loop</code> fetches, proves branch and open PR at <code>HEAD</code>, writes the result, wakes both Agents, ends the session.</span></td>
+        <td>One block rewritten; actors and the lost-result note stay</td><td><strong class="hl">AC 9.3-1 writes no result without an open PR at HEAD.</strong> Story 9.3.</td></tr>
   </tbody>
 </table>
 </div>
 </details>
 
-<footer>Sources: <code>error-codes.md</code>, <code>modules.md</code>, <code>P_INBOX_ITEM.schema.json</code>, <code>P_HOLD_DRAFT_CLEARED.schema.json</code>, <code>_catalog.json</code>, <code>_api.json</code>, <code>user-control.md</code>, <code>hooks.md</code>, <code>designs/README.md</code>, <code>epics.md</code>, <code>reliability-decisions.md</code>, <code>01-claim-and-build.puml</code>. Colour marks the difference; layout is unchanged.</footer>
+<footer>Sources: <code>error-codes.md</code>, <code>modules.md</code>, <code>P_INBOX_ITEM.schema.json</code>, <code>P_HOLD_DRAFT_CLEARED.schema.json</code>, <code>_catalog.json</code>, <code>_api.json</code>, <code>user-control.md</code>, <code>agent-commands.md</code>, <code>hooks.md</code>, <code>factory-config.schema.json</code>, <code>01-claim-and-build.puml</code>, <code>designs/README.md</code>, <code>epics.md</code>, <code>reliability-decisions.md</code>. Colour marks the difference; layout is unchanged.</footer>
 
 <script>
 (function () {

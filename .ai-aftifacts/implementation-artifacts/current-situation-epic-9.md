@@ -15,7 +15,8 @@ Updated: 2026-12-04, at Epic 9 activation.
 | Autonomy | **Granted 2026-12-04**: auto commit and merge a verified Story branch without a per-commit prompt. A push of the Factory repo, a history rewrite, and a scope change still need the User's word |
 | UAT level | **UAT per Story** on `factory-lab`, after the four gates. One folder per run under `tests/uat/run/<date>-<nn>/` |
 | Docs | Contract stays in the reliability spec folder; Story records at `spec-9-<x>-<slug>.md`; cases at `tests/uat/testcases/TC-9.<x>-<nn>-<slug>.md` |
-| Next | Story 9.3, then 9.11, 9.12, 9.4, 9.13, 9.1, 9.5, 9.14, 9.6-9.9, 9.10 |
+| Next | Story 9.3 building on `feat/9-3-build-result-waits`, then 9.11, 9.12, 9.4, 9.13, 9.1, 9.5, 9.14, 9.6-9.9, 9.10 |
+| 9.3 decisions | G1 in-memory first sighting (restart restarts the wait; deferred to 9.13); G2 late ring for a recorded `in-review` head only; G3 `modules.md:93` doc clause pending; config `[timeouts]` clause 8 landed at `f998d7c` |
 | Stories done | 9.2 (branch `fix/9-2-stdin-no-wait`, head `e06c17f`): stdin never blocks; Term Set names read as strings; baseline parity repaired |
 | Epic plan | `epic-9-context.md` approved; order stands |
 | Design batch | User approved 2026-12-04: `CF209`, `CF613`, `inbox.item.detail`, `hold --clear-draft` + `hold.draft-cleared`, and three doc fixes; correct-course subagent applies them |

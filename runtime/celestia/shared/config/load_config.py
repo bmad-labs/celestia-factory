@@ -13,6 +13,7 @@ from celestia.shared.domain.entities.config import (
     Profile,
     QualityCheck,
     TermSet,
+    TimeoutSettings,
     name_of,
 )
 from celestia.shared.domain.enums.role import Role
@@ -188,4 +189,5 @@ def _factory_settings(factory: dict[str, Any]) -> FactorySettings:
         if key in settings:
             settings[key] = tuple(settings[key])
     settings["app_start_command"] = _stack_setting(settings.get("app_start_command", ""))
+    settings["timeouts"] = TimeoutSettings(**settings.get("timeouts", {}))
     return FactorySettings(**settings)
