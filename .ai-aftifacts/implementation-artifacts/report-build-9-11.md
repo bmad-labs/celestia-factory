@@ -190,3 +190,36 @@ Gates after this round:
 
 Clause 16 is the leader's uncommitted design edit in this worktree; this commit does not stage the design
 package.
+
+## Fix round 3
+
+Triage `.ai-aftifacts/implementation-artifacts/triage-9-11-r3.md`. Q1–Q9 fixed.
+
+| Id | What changed | Test, and the mutation that fails it |
+| --- | --- | --- |
+| Q1 | `_outcome_of` treats every `Status.FAILED` code (and `CF610`) as retryable, so a stored `CF501`/`CF502` refusal no longer answers a same-id retry. | the canonical-id ready/retry test; returning to the `CF610`-only skip fails it |
+| Q2 | `_ensure_ready(state, "Story")` runs after `_merging` and before `_done_commit`; a draft refusal calls `_hand_back` and pushes nothing. | the draft Story test asserts the origin head and the `claimed` run state; removing the block fails it |
+| Q3 | The ready/retry test reads `origin/plan/<slug>` after the failed call and compares it to `world.head`. | moving `_ensure_ready` after `_approve` fails it |
+| Q4 | `_inline` seeds its per-PR cursor at `now` on the first read and reports only comments created at or after it. | history test; dropping the time filter reports the old comment |
+| Q5 | Failures per PR are counted in memory; at `INLINE_RETRY_CAP` (3) one health row `github-inline:<pr>` is opened and the read is skipped for the process. | 4-loop rim test; raising the cap fails it |
+| Q6 | Inline keys are `runner:user-review:review-comment:<id>`; the single `pulls/<n>/comments` read makes a missing review id irrelevant, and an id-less entry is skipped by the adapter. | key-prefix assertion; the old key fails it; API test skips the id-less entry |
+| Q7 | `escalation_context` prints whole flag blocks only and ends with `… and N more`. | 13-flag test asserts a literal 20 000 bound, the marker and balanced fences; `CONTEXT_CHARS = 10**9` fails it |
+| Q8 | `review_comment` is capped at 65 000; the inline item's `ref` is the `#discussion_r<id>` permalink; the inline read catches `ValueError`. | 44-flag comment test, `ref` assertion, and the bad-page test; each mutation fails |
+| Q9 | The Story record quotes the clause-16 sentence and names an owner for the live case. | record-only; no code test |
+
+The inline design changed from one read per review to one read per PR per loop: that removes the
+per-tick history scan (Q5's cost half), gives each comment its own `created_at`, `html_url` and id, and
+lets the cursor seed at `now` (Q4). `review_comments` stays for the verdict path.
+
+New tests this round: 1 inline read API, 1 history, 1 retry cap + health, 1 flag-boundary context, 1
+PR-comment cap, 1 inline cap/`ValueError`/`ref`; Q1/Q2/Q3/Q6 strengthen existing tests. Rows Q1–Q8 all
+mutated in place, the named test failed, and the file was restored.
+
+Gates after this round:
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` | **6145 passed, 0 failed** |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |

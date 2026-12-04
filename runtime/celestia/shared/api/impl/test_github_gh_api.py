@@ -1039,6 +1039,39 @@ def test_should_read_whether_the_pull_request_is_a_draft_when_the_merge_needs_it
     assert state.is_draft is True
 
 
+def test_should_read_the_inline_comments_of_a_pull_request_when_the_watch_reads_them():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "id": 9001,
+                "user": {"login": "octocat"},
+                "body": "Rename this flag.",
+                "created_at": "2026-11-02T08:45:00Z",
+                "html_url": f"{PR_URL}#discussion_r9001",
+            },
+            {"body": "No id at all."},
+        ]
+    )
+    mock_run = FakeRun((0, answer, ""))
+    target = _target(mock_run)
+
+    # Act
+    comments = target.pull_inline_comments(51)
+
+    # Assert
+    [comment] = comments
+    assert (comment.id, comment.author, comment.body) == (9001, "octocat", "Rename this flag.")
+    assert comment.url == f"{PR_URL}#discussion_r9001"
+    assert comment.created_at == datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
+    assert mock_run.argvs[0] == [
+        "gh",
+        "api",
+        "repos/acme/shop/pulls/51/comments",
+        "--paginate",
+    ]
+
+
 def test_should_mark_a_draft_pull_request_ready_when_the_merge_asks():
     # Arrange
     mock_run = FakeRun((0, "", ""))

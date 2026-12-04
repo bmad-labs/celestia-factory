@@ -11,6 +11,7 @@ from celestia.modules.observing.models.requests.watch_github_request import Watc
 from celestia.modules.observing.usecases.fakes import (
     FakeConfig,
     FakeGitHub,
+    FakeHealth,
     FakeJournal,
     FakeRecords,
     FakeSnapshots,
@@ -82,7 +83,9 @@ def _comment(
     )
 
 
-def _target(records, github=None, snapshots=None, config=None, woken=None, synced=None, sync_error=None):
+def _target(
+    records, github=None, snapshots=None, config=None, woken=None, synced=None, sync_error=None, health=None
+):
     """The real record store and bus; each wake and sync notes its command, and an item count."""
     bus = CommandBus()
     woken = woken if woken is not None else []
@@ -103,6 +106,7 @@ def _target(records, github=None, snapshots=None, config=None, woken=None, synce
         records,
         snapshots or FakeSnapshots(),
         config or FakeConfig(),
+        health or FakeHealth(),
         bus,
         lambda: NOW,
     )
@@ -1218,6 +1222,7 @@ def test_should_keep_the_issue_item_when_the_wake_fails(tmp_path):
         records,
         snapshots,
         FakeConfig(),
+        FakeHealth(),
         bus,
         lambda: NOW,
     )
@@ -1347,15 +1352,16 @@ def test_should_keep_one_review_item_and_advance_the_cursor_when_the_user_edits_
     assert snapshots.document["silver_prs"] == [{"pr": SILVER_PR, "seen_until": "2026-11-02T09:00:00Z"}]
 
 
-def test_should_write_one_item_for_a_review_and_one_for_its_inline_comment(tmp_path):
+def _inline(number: int = 9001, created_at: datetime = NOW, body: str = "Rename this flag."):
+    return IssueComment(number, "octocat", created_at, f"{_pull_url()}#discussion_r{number}", body)
+
+
+def test_should_write_one_review_item_and_one_for_its_inline_comment(tmp_path):
     # Arrange
     records = _records(tmp_path)
     _seed_run(records)
-    review = _review("1000", body="Approved with one note.")
-    github = FakeGitHub(
-        reviews={SILVER_PR: (review,)},
-        review_inline={1000: ((9001, "src/auth/login.py", 12, "Rename this flag."),)},
-    )
+    review = _review("1000", submitted_at=NOW, body="Approved with one note.")
+    github = FakeGitHub(reviews={SILVER_PR: (review,)}, inline_comments=(_inline(),))
     target = _target(records, github)
 
     # Act
@@ -1364,7 +1370,8 @@ def test_should_write_one_item_for_a_review_and_one_for_its_inline_comment(tmp_p
     # Assert
     items = records.records(inbox_log(OPENER))
     assert [item.fields["text"] for item in items] == ["Approved with one note.", "Rename this flag."]
-    assert items[1].request_id == "runner:user-review:9001"
+    assert items[1].request_id == "runner:user-review:review-comment:9001"
+    assert items[1].fields["ref"] == f"{_pull_url()}#discussion_r9001"
 
 
 def test_should_skip_the_review_when_the_inline_read_fails_and_retry_it_next_loop(tmp_path):
@@ -1375,8 +1382,8 @@ def test_should_skip_the_review_when_the_inline_read_fails_and_retry_it_next_loo
     review = _review("1000", submitted_at=NOW, body="Approved with one note.")
     github = FakeGitHub(
         reviews={SILVER_PR: (review,)},
-        review_inline={1000: ((9001, "src/auth/login.py", 12, "Rename this flag."),)},
-        review_inline_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the read was cut"),
+        inline_comments=(_inline(),),
+        inline_errors_left=1,
     )
     first = _target(records, github, snapshots=snapshots)
 
@@ -1399,16 +1406,11 @@ def test_should_write_one_item_for_an_inline_comment_added_after_its_review(tmp_
     records = _records(tmp_path)
     _seed_run(records)
     snapshots = FakeSnapshots()
-    review = _review("1000", submitted_at=ANSWER, body="Approved with one note.")
-    _target(
-        records,
-        FakeGitHub(reviews={SILVER_PR: (review,)}),
-        snapshots=snapshots,
-    ).execute(WatchGitHubRequest())
-    github = FakeGitHub(
-        reviews={SILVER_PR: (review,)},
-        review_inline={1000: ((9001, "src/auth/login.py", 12, "Rename this flag."),)},
+    review = _review("1000", submitted_at=NOW, body="Approved with one note.")
+    _target(records, FakeGitHub(reviews={SILVER_PR: (review,)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
     )
+    github = FakeGitHub(reviews={SILVER_PR: (review,)}, inline_comments=(_inline(),))
     target = _target(records, github, snapshots=snapshots)
 
     # Act
@@ -1417,7 +1419,72 @@ def test_should_write_one_item_for_an_inline_comment_added_after_its_review(tmp_
     # Assert
     items = records.records(inbox_log(OPENER))
     assert [item.fields["text"] for item in items] == ["Approved with one note.", "Rename this flag."]
-    assert items[1].request_id == "runner:user-review:9001"
+    assert items[1].request_id == "runner:user-review:review-comment:9001"
+
+
+def test_should_report_no_historical_inline_comment_when_the_first_read_seeds_now(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    review = _review("1000", submitted_at=ANSWER, body="Approved.")
+    history = _inline(created_at=ANSWER, body="An old note from before this build")
+    github = FakeGitHub(reviews={SILVER_PR: (review,)}, inline_comments=(history,))
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    texts = [item.fields["text"] for item in records.records(inbox_log(OPENER))]
+    assert texts == ["Approved."]
+
+
+def test_should_open_one_health_row_and_stop_reading_when_the_inline_fault_repeats(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    health = FakeHealth()
+    review = _review("1000", submitted_at=NOW, body="Approved with one note.")
+    github = FakeGitHub(reviews={SILVER_PR: (review,)}, inline_errors_left=99)
+    target = _target(records, github, snapshots=snapshots, health=health)
+
+    # Act
+    for _ in range(4):
+        target.execute(WatchGitHubRequest())
+
+    # Assert
+    [problem] = health.problems()
+    assert problem.key == f"github-inline:{SILVER_PR}"
+    assert "3 tries" in problem.message
+    assert github.inline_reads == 3
+    assert [item.fields["text"] for item in records.records(inbox_log(OPENER))] == ["Approved with one note."]
+
+
+def test_should_cap_an_inline_body_and_catch_a_value_error_when_the_page_is_bad(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    review = _review("1000", submitted_at=NOW, body="Approved.")
+    long = _inline(body="x" * 4001)
+    github = FakeGitHub(
+        reviews={SILVER_PR: (review,)},
+        inline_comments=(long,),
+        inline_errors_left=1,
+        inline_error=ValueError("Expecting value"),
+    )
+    target = _target(records, github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log(OPENER))
+    assert len(items[1].fields["text"]) == 4000
+    assert items[1].fields["text"].endswith("…")
+    assert items[1].fields["ref"] == f"{_pull_url()}#discussion_r9001"
 
 
 def test_should_write_no_second_item_when_the_old_node_id_key_already_names_the_review(tmp_path):

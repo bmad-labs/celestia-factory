@@ -8,7 +8,6 @@ import pytest
 
 from celestia.shared.domain.rules.risk_flags import RiskFlag
 from celestia.shared.domain.rules.silver_review import (
-    CONTEXT_CHARS,
     QUOTE_CHARS,
     QUOTE_LINE_CHARS,
     QUOTE_LINES,
@@ -123,7 +122,21 @@ def test_should_cut_the_joined_quote_at_the_total_bound_when_twelve_lines_are_lo
     assert text.endswith("…")
 
 
-def test_should_cap_the_whole_escalation_context_when_thirteen_flags_quote_full_diffs():
+def test_should_cap_the_pr_comment_when_forty_four_flags_quote_full_diffs():
+    # Arrange
+    target = review_comment
+    flags = tuple(RiskFlag("always-review", f"src/area_{index}.py") for index in range(44))
+    quotes = {flag.path: "+" + "z" * QUOTE_CHARS for flag in flags}
+
+    # Act
+    body = target(52, flags, quotes)
+
+    # Assert
+    assert len(body) == 65_000
+    assert body.endswith("…")
+
+
+def test_should_cut_the_context_at_a_flag_boundary_when_thirteen_flags_overflow():
     # Arrange
     target = escalation_context
     flags = tuple(RiskFlag("always-review", f"src/area_{index}.py") for index in range(13))
@@ -134,8 +147,11 @@ def test_should_cap_the_whole_escalation_context_when_thirteen_flags_quote_full_
     context = target(52, sha, flags, quotes)
 
     # Assert
-    assert len(context) <= CONTEXT_CHARS
-    assert context.endswith("…")
+    assert len(context) <= 20_000
+    assert len(context) > 19_000
+    assert context.endswith("… and 1 more")
+    assert context.count("```diff") * 2 == context.count("```")
+    assert "Read the area's logic" in context
 
 
 def test_should_keep_the_hunk_header_and_the_added_line_when_the_diff_holds_them():

@@ -25,6 +25,8 @@ QUOTE_LINE_CHARS = 200
 QUOTE_CHARS = 1500
 # `_common.schema.json#/$defs/text` caps one record's context at 20 000 characters.
 CONTEXT_CHARS = 20_000
+# GitHub caps a comment body at 65 536; a wide always-review PR must still post its ask.
+COMMENT_CHARS = 65_000
 SHA_CHARS = 12
 ELLIPSIS = "…"
 FENCE = "```diff"
@@ -93,7 +95,10 @@ def review_comment(pr: int, flags: Sequence[RiskFlag], quotes: Mapping[str, str]
         lines.extend(_quote_lines(flag, quotes))
         lines.append("")
     lines.append(ACTION)
-    return "\n".join(lines)
+    body = "\n".join(lines)
+    if len(body) <= COMMENT_CHARS:
+        return body
+    return body[: COMMENT_CHARS - len(ELLIPSIS)] + ELLIPSIS
 
 
 def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
@@ -103,21 +108,32 @@ def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Map
     fact in both places. The recommendation sits after its flag's code, because a generic sentence at
     the end is what J24 found unusable.
     """
-    lines = [ESCALATION_HEADING.format(pr=pr, sha=sha[:SHA_CHARS]), ""]
-    for number, flag in enumerate(flags, start=1):
-        lines.append(_flag_line(number, flag))
-        lines.extend(_quote_lines(flag, quotes))
-        lines.extend([recommendation(flag), ""])
-    context = "\n".join(lines).rstrip()
-    if len(context) <= CONTEXT_CHARS:
-        return context
-    return context[: CONTEXT_CHARS - len(ELLIPSIS)] + ELLIPSIS
+    lines = [ESCALATION_HEADING.format(pr=pr, sha=sha[:SHA_CHARS])]
+    blocks = [
+        "\n".join([_flag_line(number, flag), *_quote_lines(flag, quotes), recommendation(flag)])
+        for number, flag in enumerate(flags, start=1)
+    ]
+    kept: list[str] = []
+    for index, block in enumerate(blocks):
+        omitted_after = len(blocks) - index - 1
+        marker = _omitted(omitted_after)
+        candidate = "\n\n".join([*lines, *kept, block, marker]).rstrip()
+        if len(candidate) > CONTEXT_CHARS:
+            break
+        kept.append(block)
+    context = "\n\n".join([*lines, *kept, _omitted(len(blocks) - len(kept))]).rstrip()
+    return context
 
 
 def _quote_lines(flag: RiskFlag, quotes: Mapping[str, str]) -> list[str]:
     """One flag's changed lines in a fenced block; no fence when the path has no code to show."""
     quote = quotes.get(flag.path, "") if flag.path else ""
     return [FENCE, quote, "```"] if quote else []
+
+
+def _omitted(count: int) -> str:
+    """The marker a capped context ends with: how many flags the User has to read elsewhere."""
+    return f"{ELLIPSIS} and {count} more" if count else ""
 
 
 def _kept(line: str) -> bool:

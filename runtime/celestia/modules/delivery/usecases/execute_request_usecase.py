@@ -134,7 +134,7 @@ from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_wo
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.shared.domain.types.session_verdict import EndReason
-from celestia.utils.error_codes import ErrorCode
+from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
 
 OUTCOME = "request-outcome"
@@ -164,6 +164,10 @@ STATE_CHANGED = "run.state-changed"
 COST = "cost"
 GRADE_SHORT_SHA = 12
 MOVE_CODES = {"CF302": ErrorCode.STATE_MOVE_INVALID, "CF303": ErrorCode.NOT_OWNER}
+# A code whose message says "call again": its refusal is no final outcome for the request id.
+RETRYABLE = frozenset(
+    code.code for code in ErrorCode if code.status is Status.FAILED or code is ErrorCode.PLAN_INVALID
+)
 MERGE_STATE = "runner:merge-state:{pr}:{sha}"
 MERGED_STATE = "runner:merged-state:{pr}:{sha}"
 MERGE_CLAIM = "runner:merge-claim:{pr}:{sha}"
@@ -380,13 +384,15 @@ class ExecuteRequestUseCase:
     def _outcome_of(self, request_id: str) -> Record | None:
         """The outcome a retried request already produced, so a lost answer is not acted on twice.
 
-        A `CF610` refusal is retryable: the plan was unreadable, and the documented fix is to repair
-        it and ask again with the same id. Every later outcome for that id answers the retry.
+        A transient GitHub or store failure is no outcome: `CF501`, `CF502`, a push refusal and a busy
+        record all say "call again", so a retry with the same id runs the path again. `CF610` is retryable
+        for the same reason: the plan was unreadable and the documented fix is to repair it. Every other
+        refusal is final for that id.
         """
         for record in self._records.records(REQUESTS_LOG):
             if record.kind not in (DONE, REFUSED) or record.fields.get("request_ref") != request_id:
                 continue
-            if record.kind == REFUSED and record.fields.get("code") == ErrorCode.PLAN_INVALID.code:
+            if record.kind == REFUSED and str(record.fields.get("code", "")) in RETRYABLE:
                 continue
             return record
         return None
@@ -732,9 +738,6 @@ class ExecuteRequestUseCase:
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_plan_pr(state)
         self._check_pr(state, sha)
-        # Ready before the approval commit moves the head: a ready failure leaves the branch at this SHA,
-        # so a retry still finds the Decision Record here (P2).
-        self._ensure_ready(state, "Plan")
         self._git.fetch(self._gate, self._app_token.current())
         remedy = EPIC_REMEDY if self._staging_approves(unit) else PLAN_REMEDY
         base = self._merge_base(sha, remedy)
@@ -749,6 +752,9 @@ class ExecuteRequestUseCase:
             )
         decision = self._approval(pr, sha, unit, stay)
         self._check_harmless(base, PLAN_REMEDY)
+        # Ready after every check that can refuse, still before the approval commit moves the head: a
+        # ready failure leaves the branch at this SHA, so a retry still finds the Decision Record (P2).
+        self._ensure_ready(state, "Plan")
         head, before, after = self._approve(state, unit, decision)
         if not done_diff_only(before, after, unit):
             raise FactoryError(
@@ -858,6 +864,7 @@ class ExecuteRequestUseCase:
         """The in-Epic path: the verdict at the head, then the merge at that head."""
         self._verdict(state.number, sha, "this Plan PR merges")
         self._check_harmless(base, EPIC_REMEDY)
+        self._ensure_ready(state, "Plan")
         self._merge_pr(
             request.pr,
             sha,
@@ -1067,6 +1074,13 @@ class ExecuteRequestUseCase:
                 f"{sha[:GRADE_SHORT_SHA]}; grade the head and ask again",
             )
         merging = self._merging(run, story_id, pr, sha, now)
+        try:
+            # A User's draft is a hold: refuse it before the `done` commit pushes a head, or the hold
+            # moves the PR and the run is stranded at `merging` (Q2).
+            self._ensure_ready(state, "Story")
+        except FactoryError:
+            self._hand_back(merging, story_id, pr, sha, now)
+            raise
         self._moved_base(sha, STORY_REMEDY)
         head = self._done_commit(state, story_id, sha)
         self._merge_story_pr(pr, head, grade, state, story_id, merging, sha, now)
@@ -1437,7 +1451,6 @@ class ExecuteRequestUseCase:
         # must never reach `gh pr merge`, which merges into whatever base the PR names.
         current = self._github.read_pr(pr)
         self._story_pr(current, story_id)
-        self._ensure_ready(current, "Story")
         self._github.post_check_run(
             CHECK_RUN,
             head,

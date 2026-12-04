@@ -120,6 +120,14 @@ class GitHubApi(Protocol):
         """`gh api repos/<r>/issues/<n>/comments --paginate`: each PR comment's author and body."""
         ...
 
+    def pull_inline_comments(self, number: int) -> tuple[IssueComment, ...]:
+        """`gh api repos/<r>/pulls/<n>/comments --paginate`: every inline review comment of the PR.
+
+        Each entry carries the author, `created_at`, the `#discussion_r<id>` permalink and the body, so
+        the watch can report one item per comment and start its cursor at "now".
+        """
+        ...
+
     def review_comments(
         self, number: int, review_id: int
     ) -> tuple[tuple[int | None, str, int | None, str], ...]:

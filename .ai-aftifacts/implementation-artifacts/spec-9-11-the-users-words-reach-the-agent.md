@@ -13,7 +13,7 @@ deferred:
   - summary: 'A Plan PR assigns the User only when the PO passes `assignee` with the `user_github_login` it reads from `factory.toml`; an empty setting leaves the PR draft with no assignee. The schema treats the field as optional.'
     owner: 'accepted'
   - summary: 'AC3’s "question at the top" is proved by the PO skill text and the request shape, not by an executed `pr open`; the live court case `TC-9.11-01` scenario 3 is the execution proof and is NOT RUN (triage T13, accepted for this Story).'
-    owner: 'accepted'
+    owner: '9.11 live court case'
   - summary: '`assignee` is checked for login shape only; an organisation or another user login still reaches `gh pr create`. Comparing it with `factory.toml`’s `user_github_login` is the remaining half of r1 F3 (r2 L1).'
     owner: '9.11 follow-up'
   - summary: 'A review id and a conversation-comment id share the `runner:user-review:<id>` prefix; a collision would drop one message. GitHub ids are globally unique in practice (r2 L1, theoretical).'
@@ -108,7 +108,7 @@ Escalation quotes each flag's changed lines and gives that flag its own next ste
   GitHub login, each with `CF101` naming the field.
 - **Skill contradiction (T5).** The Plan section now says "in the draft Plan PR that adds a work unit",
   and the test asserts it.
-- **Role path (T6).** `CF208` reads "the Plan PR for a split, or an Escalation your Role may open".
+- **Role path (T6, M6).** `CF208` reads "the Plan PR for a split, or an Escalation the Delivery Manager raises".
 - **DM skill (T7).** `user-review` and `user-issue` items are read from `text`; `ref` is the link.
 - **Inline comments (T8).** `pull_reviews` reads the REST reviews page (the design's row), whose numeric
   id lets `_inline_bodies` read `review_comments` and fold those bodies into the `user-review` text.
@@ -172,6 +172,20 @@ is in `report-build-9-11.md` `## Fix round 2`.
 | 3 | `pytest` | **6140 passed, 0 failed** |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
+**Fix round 3** (`triage-9-11-r3.md`): Q1–Q9 fixed. A stored `CF501`/`CF502` refusal is retryable; a
+draft Story PR is refused before the `done` commit and the run returns to `claimed`; the ready/retry test
+reads the remote head; inline comments are one `pulls/<n>/comments` read per PR, cursor at `now`, one
+item per comment keyed `review-comment:<id>` with the discussion permalink, a 3-try cap and one health
+row; the Silver context and PR comment are capped at flag boundaries and 65 000. Per-row mutation proof
+is in `report-build-9-11.md` `## Fix round 3`.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` | **6145 passed, 0 failed** |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
 **UAT:** `TC-9.11-01` is **NOT RUN**, not BLOCKED. The live leg needs a court on `factory-lab` and a real
 GitHub App comment; the unit tests prove every decision, and this build started no court and touched no
 `tests/uat/run/` folder.
@@ -194,7 +208,7 @@ ready`), a real court acting on the words, and the inline-comment read against r
 | T9 silent cut | Fixed | `CUT_MARKER` inside 4000; 4001 test asserts it |
 | T10 deny tested at one Role | Fixed | every rendered template test, `dev` included |
 | T11 one flag proven | Fixed | two-flag usecase test with both quotes and two recommendations |
-| T12 UAT NOT RUN | Accepted | the case names the missing court and real App comment |
+| T12 UAT NOT RUN | Accepted | the case names the missing court and real App comment; owner 9.11 live court case |
 | T13 question-at-top only in text | Accepted | deferred row; live case scenario 3 is the execution proof |
 | P1 inline fault loses words | Fixed | `_inline_comments` returns `None`, the review is skipped and the cursor holds at it; fault/retry test |
 | P2 ready after the approve push | Fixed | ready runs before `_approve`; ready-fails-then-retry test |
@@ -206,3 +220,12 @@ ready`), a real court acting on the words, and the inline-comment read against r
 | M5 untested branches and text | Fixed | fault test, PO skill pin, quote-bound tests |
 | M6 CF208 names no DM route | Fixed | clause 16 sentence; sync test |
 | L1 residual low items | Accepted | deferred rows with owners |
+| Q1 transient refusal replayed | Fixed | `_outcome_of` skips every `Status.FAILED` code; canonical-id retry test |
+| Q2 draft Story refused after the push | Fixed | ready check before `_done_commit`, `_hand_back`; head and run-state assertions |
+| Q3 ready-order test tautology | Fixed | remote `origin/plan/<slug>` read after the failure |
+| Q4 history re-announced | Fixed | inline cursor seeds at `now`; history test |
+| Q5 unbounded inline retry | Fixed | 3-try cap, one health row, process skip; 4-loop test |
+| Q6 inline key namespace | Fixed | `review-comment:<id>`; key and API tests |
+| Q7 context cut mid-flag | Fixed | flag-boundary cut with `… and N more`; 13-flag test |
+| Q8 comment cap and inline ref | Fixed | 65 000 cap, `#discussion_r<id>`, `ValueError` catch; tests |
+| Q9 record text and T12 owner | Fixed | record quotes clause 16 and names the owner |

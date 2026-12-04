@@ -403,6 +403,29 @@ class GitHubGhApi:
             if isinstance(entry, dict)
         )
 
+    def pull_inline_comments(self, number: int) -> tuple[IssueComment, ...]:
+        """`gh api repos/<r>/pulls/<n>/comments --paginate`: the PR's inline review comments.
+
+        Each comment carries the User, its time, its `#discussion_r<id>` permalink and its body, so the
+        watch can key one item per comment and start its cursor at "now". A malformed page raises
+        `ValueError` from the JSON read; the caller treats that as a failed read and retries.
+        """
+        comments: list[IssueComment] = []
+        for entry in self._documents(["api", f"repos/{self._repo}/pulls/{number}/comments", "--paginate"]):
+            try:
+                comments.append(
+                    IssueComment(
+                        _integer(entry, "id"),
+                        _text(entry.get("user") if isinstance(entry, dict) else None, "login"),
+                        _moment(entry, "created_at"),
+                        _text(entry, "html_url"),
+                        _body(entry),
+                    )
+                )
+            except FactoryError:
+                continue
+        return tuple(comments)
+
     def bot_login(self) -> str:
         return self._token.identity().author_name
 

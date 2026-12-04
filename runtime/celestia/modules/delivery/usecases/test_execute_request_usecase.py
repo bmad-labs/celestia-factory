@@ -639,15 +639,17 @@ def test_should_leave_the_head_at_the_record_when_ready_fails_so_a_retry_merges(
     world = _world(tmp_path)
     _seed_decision(world.records, sha=world.head)
     world.github.state = replace(world.github.state, is_draft=True)
-    approved = world.github.state.head_sha
+    approved = run_git("rev-parse", world.github.state.head_branch, cwd=world.origin).strip()
     world.github.ready_error = FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the ready call was cut")
 
     # Act
     first = world.target.execute(_request(sha=world.head))
-    second = world.target.execute(_request(sha=world.head, request_id="delivery-manager:request:merge:retry"))
+    after_fault = run_git("rev-parse", world.github.state.head_branch, cwd=world.origin).strip()
+    second = world.target.execute(_request(sha=world.head))
 
     # Assert
     assert first.to_data()["code"] == "CF501"
+    assert after_fault == approved
     assert approved == world.head
     assert second.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
     kinds = [event[0] for event in world.github.events]
@@ -666,6 +668,8 @@ def test_should_refuse_a_draft_story_pr_and_name_the_kind_when_the_merge_asks(tm
     # Assert
     assert result.to_data()["code"] == "CF101"
     assert _story_merge_events(world)[1] == []
+    assert run_git("rev-parse", world.github.state.head_branch, cwd=world.origin).strip() == world.head
+    assert _states(world)[-1].fields["to"] == "claimed"
     [refused] = _records_of(world.records, "request.refused")
     assert "draft" in refused.fields["message"] and "Story" in refused.fields["message"]
 

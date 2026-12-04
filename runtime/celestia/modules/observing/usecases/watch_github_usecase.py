@@ -14,6 +14,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG, answered_by, escalations_from
@@ -57,6 +58,8 @@ logger = logging.getLogger(__name__)
 GRADES = "grades"
 GRADE_PR = "grade.pr"
 RUN_STATES = "runs/*/state.jsonl"
+# A permanent inline read fault is retried this many times before one health row and a process-wide skip.
+INLINE_RETRY_CAP = 3
 
 
 class WatchGitHubUseCase:
@@ -77,6 +80,7 @@ class WatchGitHubUseCase:
         records: RecordRepository,
         snapshots: SnapshotRepository,
         config: ConfigRepository,
+        health: HealthProblemRepository,
         bus: CommandBus,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
@@ -84,8 +88,13 @@ class WatchGitHubUseCase:
         self._records = records
         self._snapshots = snapshots
         self._config = config
+        self._health = health
         self._bus = bus
         self._now = now
+        # In memory per process: the first inline read starts at "now", so an upgrade reports no history.
+        self._inline_since: dict[int, datetime] = {}
+        self._inline_failures: dict[int, int] = {}
+        self._inline_given_up: set[int] = set()
 
     def execute(self, request: WatchGitHubRequest) -> ObservePresenter:
         now = self._now()
@@ -193,25 +202,19 @@ class WatchGitHubUseCase:
             fresh_reviews = new_reviews(reviews, login, since)
             for comment in fresh_comments:
                 self._report_silver(silver_comment_item(pr, comment, now), items, openers)
-            reported: list[PullReview] = []
-            fresh_ids = {review.id for review in fresh_reviews}
-            for review in fresh_reviews:
-                if not self._report_review(pr, review, now, items, openers):
-                    # The inline read failed: write nothing and leave the review out of the cursor, so
-                    # the next loop retries it rather than making a wordless item permanent.
-                    continue
-                reported.append(review)
-            wanted = login.casefold()
-            for review in reviews:
-                if review.id in fresh_ids or review.author.casefold() != wanted:
-                    continue
-                inline = self._inline_comments(pr, review)
-                if inline is not None:
-                    self._report_inline(pr, inline, review.pull_url, now, items, openers)
-            reported_ids = {review.id for review in reported}
-            skipped = [review.submitted_at for review in fresh_reviews if review.id not in reported_ids]
-            # A skipped review holds the cursor at its own time, so the next loop lists it again and
-            # retries the inline read; moving past it would make the User's words unrecoverable.
+            inline = self._inline(pr, login, now)
+            if inline is None:
+                # The inline read failed below its retry cap: write no review this pass and hold the
+                # cursor at the oldest one, so the next loop retries the words instead of losing them.
+                reported: list[PullReview] = []
+                skipped = [review.submitted_at for review in fresh_reviews]
+            else:
+                reported = list(fresh_reviews)
+                skipped = []
+                for review in fresh_reviews:
+                    self._report_silver(review_item(pr, review, now), items, openers)
+                for comment in inline:
+                    self._report_inline(pr, comment, now, items, openers)
             silver_moved[pr] = (
                 min(skipped) if skipped else silver_last_seen(fresh_comments, tuple(reported), since or now)
             )
@@ -389,55 +392,52 @@ class WatchGitHubUseCase:
         items.append(written)
         openers[DM] = USER_REVIEW
 
-    def _report_review(
-        self, pr: int, review: PullReview, now: datetime, items: list[Record], openers: dict[str, str]
-    ) -> bool:
-        """Write one review and each of its inline comments; False when the inline read failed.
-
-        A review and its inline comments are one read: a failed inline read writes neither, and the
-        caller leaves the review out of the cursor, so the next loop retries the whole item.
-        """
-        inline = self._inline_comments(pr, review)
-        if inline is None:
-            return False
-        self._report_silver(review_item(pr, review, now), items, openers)
-        self._report_inline(pr, inline, review.pull_url, now, items, openers)
-        return True
-
     def _report_inline(
-        self,
-        pr: int,
-        inline: tuple[tuple[int | None, str], ...],
-        pull_url: str,
-        now: datetime,
-        items: list[Record],
-        openers: dict[str, str],
+        self, pr: int, comment: IssueComment, now: datetime, items: list[Record], openers: dict[str, str]
     ) -> None:
-        """Write one item per inline comment the DM has not seen; the comment id keeps a re-read quiet."""
-        for comment_id, body in inline:
-            if comment_id is None or not body.strip():
-                continue
-            self._report_silver(inline_comment_item(pr, comment_id, body, pull_url, now), items, openers)
+        """Write one item for an inline comment the DM has not seen; the comment id keeps a re-read quiet."""
+        if not comment.body.strip():
+            return
+        item = inline_comment_item(pr, comment.id, comment.body, comment.url, now)
+        self._report_silver(item, items, openers)
 
-    def _inline_comments(self, pr: int, review: PullReview) -> tuple[tuple[int | None, str], ...] | None:
-        """One review's inline comments as `(comment id, body)`; `None` when the read failed.
+    def _inline(self, pr: int, login: str, now: datetime) -> tuple[IssueComment, ...] | None:
+        """The PR's inline comments the User wrote since this watch first read the PR, or None on a fault.
 
-        A comment on the diff is a comment on the PR (CAP-11). A refused read answers `None`, so the
-        caller skips the review and retries it next loop instead of writing a wordless item and marking
-        the review seen, which would lose the words for good.
+        The cursor starts at "now" on the first read, so an upgrade reports no historical comment. One
+        read covers the whole PR, and a failed read answers None until `INLINE_RETRY_CAP`; after the cap
+        one health row is opened and the read is skipped for the rest of the process, so a permanent
+        fault cannot cost a GitHub call every loop.
         """
-        review_id = review.numeric_id
-        if review_id is None:
-            try:
-                review_id = int(review.id)
-            except ValueError:
-                return ()
+        if pr in self._inline_given_up:
+            return ()
+        since = self._inline_since.setdefault(pr, now)
         try:
-            found = self._github.review_comments(pr, review_id)
-        except FactoryError as error:
-            logger.warning("the inline comments of review %s did not read: %s", review.id, error.message)
-            return None
-        return tuple((comment_id, body) for comment_id, _, _, body in found)
+            found = self._github.pull_inline_comments(pr)
+        except (FactoryError, ValueError) as error:
+            failures = self._inline_failures.get(pr, 0) + 1
+            self._inline_failures[pr] = failures
+            logger.warning("the inline comments of PR %d did not read: %r", pr, error)
+            if failures < INLINE_RETRY_CAP:
+                return None
+            self._inline_given_up.add(pr)
+            self._health.add(
+                f"github-inline:{pr}",
+                f"PR {pr}: the inline review comments could not be read after {failures} tries; "
+                "the watch continues without them",
+                now,
+            )
+            return ()
+        self._inline_failures.pop(pr, None)
+        wanted = login.casefold()
+        fresh = tuple(
+            comment
+            for comment in found
+            if comment.author.casefold() == wanted and comment.created_at >= since
+        )
+        if fresh:
+            self._inline_since[pr] = max(comment.created_at for comment in fresh)
+        return fresh
 
     def _save(
         self,
