@@ -123,10 +123,10 @@ class FakeGitHub:
 
     comments: dict[int, tuple[IssueComment, ...]] = field(default_factory=dict)
     reviews: dict[int, tuple[PullReview, ...]] = field(default_factory=dict)
-    review_inline: dict[int, tuple[tuple[int | None, str, int | None, str], ...]] = field(
-        default_factory=dict
-    )
-    review_inline_error: FactoryError | None = None
+    inline_comments: tuple[IssueComment, ...] = ()
+    inline_error: Exception | None = None
+    inline_errors_left: int = 0
+    inline_reads: int = 0
     pulls: tuple[OpenPull, ...] = ()
     issues: tuple[UserIssue, ...] = ()
     head: str = "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
@@ -160,13 +160,14 @@ class FakeGitHub:
             raise FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 404: Not Found")
         return self.reviews.get(number, ())
 
-    def review_comments(
-        self, number: int, review_id: int
-    ) -> tuple[tuple[int | None, str, int | None, str], ...]:
-        if self.review_inline_error is not None:
-            error, self.review_inline_error = self.review_inline_error, None
-            raise error
-        return self.review_inline.get(review_id, ())
+    def pull_inline_comments(self, number: int) -> tuple[IssueComment, ...]:
+        self.inline_reads += 1
+        if self.inline_errors_left > 0:
+            self.inline_errors_left -= 1
+            if self.inline_error is not None:
+                raise self.inline_error
+            raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the inline read was cut")
+        return self.inline_comments
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
         self.listed += 1

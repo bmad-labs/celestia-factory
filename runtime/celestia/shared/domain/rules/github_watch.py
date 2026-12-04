@@ -242,20 +242,21 @@ def silver_comment_item(pr: int, comment: IssueComment, now: datetime) -> Record
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{comment.id}", fields, now)
 
 
-def inline_comment_item(pr: int, comment_id: int, body: str, pull_url: str, now: datetime) -> Record:
-    """One `inbox.item` of `user-review` for an inline comment that arrived after its review was reported.
+def inline_comment_item(pr: int, comment_id: int, body: str, comment_url: str, now: datetime) -> Record:
+    """One `inbox.item` of `user-review` for an inline review comment.
 
-    `ref` is the PR link (gives no review permalink), and the comment id keys the item, so a later pass
-    that re-reads the same review writes no second one. The words are the comment's own body (CAP-11).
+    `ref` is the comment's own `#discussion_r<id>` permalink, and the key names the source
+    (`review-comment:<id>`) so it never collides with a PR conversation comment's key. The words are the
+    comment's own body, cut by `user_words` (CAP-11).
     """
     fields = {
         "to": DM,
         "item": USER_REVIEW,
-        "ref": pull_url,
+        "ref": comment_url,
         "summary": summary(SILVER_COMMENT_HINT.format(pr=pr)),
         **_words(body),
     }
-    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{comment_id}", fields, now)
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:review-comment:{comment_id}", fields, now)
 
 
 def new_issues(issues: Sequence[UserIssue], since: datetime) -> tuple[UserIssue, ...]:
