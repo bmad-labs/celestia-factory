@@ -12,9 +12,9 @@ from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import (
-    MERGE_WORKTREE,
     REMOTE_STAGING_BRANCH,
     STAGING_BRANCH,
+    WIKI_WORKTREE,
 )
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.wiki_publish_repository import WikiPublishRepository
@@ -44,11 +44,12 @@ logger = logging.getLogger(__name__)
 class PublishWikiHandler:
     """`PublishWikiCommand`: copy `.factory/wiki/` to `factory_wiki_path` and merge it to `staging` (D17).
 
-    The copy is committed on `wiki/<date>` in the gate's `merge/` worktree, checked path by path with
-    `wiki_publish_only`, pushed, opened as one PR to `staging`, given the `factory/graded` check and
-    squash-merged. The outside key is `wiki:<date>:<head sha>`: a publish a crash cut in half is finished
-    by the next trigger from the open PR, not closed a second time. A Lab Wiki is a different folder and
-    is never read here.
+    The copy is committed on `wiki/<date>` in the gate's own `wiki/` worktree, checked path by path
+    with `wiki_publish_only`, pushed, opened as one PR to `staging`, given the `factory/graded` check
+    and squash-merged. The tree the plan is read from is not touched: a refused publish leaves the
+    Story specs where the last board sync put them, so no claim reads a stale `done`. The outside key
+    is `wiki:<date>:<head sha>`: a publish a crash cut in half is finished by the next trigger from
+    the open PR, not closed a second time. A Lab Wiki is a different folder and is never read here.
     """
 
     command_type: ClassVar[type[PublishWikiCommand]] = PublishWikiCommand
@@ -200,11 +201,12 @@ class PublishWikiHandler:
             path.write_text(text, encoding="utf-8")
 
     def _worktree(self, day: str) -> Path:
-        """The gate's `merge/` worktree, detached at `origin/staging` (D17, `git.md:33`).
+        """The gate's `wiki/` worktree, detached at the publish base (D17, `git.md:33`).
 
         A day that already published starts its second publish on the day's own branch, so the push is a
         fast-forward and the PR shows only what changed since: `wiki/<date>` is one branch per day, not one
-        publish per day (AD-7).
+        publish per day (AD-7). The worktree is the publish's own: `merge/` stays on `origin/staging`,
+        where the board sync leaves the plan and the Story specs the claim path reads.
         """
         if not self._git.is_repository(self._gate):
             with_token(self._app_token, lambda token: self._git.clone(self._origin_url, self._gate, token))
@@ -216,11 +218,11 @@ class PublishWikiHandler:
             )
         published = self._git.ref_sha(self._gate, f"refs/remotes/origin/{wiki_branch(day)}")
         base = REMOTE_STAGING_BRANCH if published is None else f"origin/{wiki_branch(day)}"
-        merge = self._gate / MERGE_WORKTREE
-        if self._git.is_repository(merge):
-            self._git.worktree_detach(merge)
-            self._git.reset_hard(merge, base)
+        worktree = self._gate / WIKI_WORKTREE
+        if self._git.is_repository(worktree):
+            self._git.worktree_detach(worktree)
+            self._git.reset_hard(worktree, base)
         else:
             self._git.worktree_prune(self._gate)
-            self._git.worktree_add_detached(self._gate, merge, base)
-        return merge
+            self._git.worktree_add_detached(self._gate, worktree, base)
+        return worktree
