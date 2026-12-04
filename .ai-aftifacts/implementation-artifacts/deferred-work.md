@@ -524,3 +524,9 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md`
   summary: A regular-file stdin counts characters against the 1 MiB cap while a pipe counts bytes, so a multi-byte file can pass the file cap slightly above 1 MiB of bytes.
   evidence: low. The cap bounds memory, and 1 MiB of characters is at most 4 MiB of UTF-8 bytes; every Factory request is far smaller. Owner: a 9.2 follow-up Story.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-3-the-build-result-waits-for-the-pr-and-wakes-the-app-validator.md`
+  summary: A chain of crashed Dev attempts, each shorter than `build_pr_wait_min`, never writes a build verdict, because the wait belongs to one Dev session (Story 9.3 G1/H1) and the reconcile path has no attempt budget.
+  evidence: medium. Each re-dispatch starts a new `session.started` and a fresh wait; nothing counts the chain, and the crash retry budget lives in runner memory (spec-1-11 deferral). Blocker: a reconcile/health owner. Unblock: 9.5's health rows and a reconcile attempt count.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-3-the-build-result-waits-for-the-pr-and-wakes-the-app-validator.md`
+  summary: `runtime/config/factory.toml` holds no `[timeouts]` table, so every install uses RD-1 defaults (5/15/5) until a User writes the table; the schema and `FactorySettings` accept it.
+  evidence: low. The defaults are the accepted values; a User who wants other values adds the table. Owner: installer/config follow-up.
