@@ -28,6 +28,8 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 |  | `item` | string | Yes |  |
 |  | `ref` | string | Yes |  |
 |  | `summary` | string | Yes |  |
+|  | `text` | string | No | The User's own words for a `user-reply`, `user-review` or `user-issue` item, as written on GitHub, cut at 4000 characters; `ref` keeps the link (CAP-11) |
+|  | `detail` | string | No | The failing check's summary and the last lines of its output, on the Delivery Manager's item about a red check, cut at 4000 characters; `ref` keeps the check link (Story 9.12) |
 
 ## Errors
 
