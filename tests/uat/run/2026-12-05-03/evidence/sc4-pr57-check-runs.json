@@ -1,0 +1,9 @@
+{"conclusion":"success","name":"quality-weakened","status":"completed"}
+{"conclusion":"failure","name":"factory-quality","status":"completed"}
+{"conclusion":"success","name":"factory-quality/types","status":"completed"}
+{"conclusion":"success","name":"factory-quality/tests","status":"completed"}
+{"conclusion":"success","name":"factory-quality/lint","status":"completed"}
+{"conclusion":"failure","name":"factory-quality/duplication","status":"completed"}
+{"conclusion":"success","name":"factory-quality/coverage-changed-lines","status":"completed"}
+{"conclusion":"success","name":"factory-quality/architecture","status":"completed"}
+{"conclusion":"failure","name":"quality","status":"completed"}

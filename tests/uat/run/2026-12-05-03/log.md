@@ -1,0 +1,3 @@
+2026-12-04T20:46:22Z nudge: typed "Review PR 57 at head 6a282df2b486 and record your verdict." into the Review Lead pane; the DM said it waited for validation, the Validator recorded green but sent no item, so no verdict request reached the Review Lead.
+2026-12-04T20:48:23Z nudge: typed "todo-cli.1 is claimed at lab_loop 1 but no Dev session was launched; dispatch the Dev for the rebuild so the duplication fix can start." into the DM pane; no dispatch request or Dev session followed the run set.
+2026-12-04T20:54:51Z restart: killed the runner; launchd restarted it on the ad64a7f tree to clear the claimed Story with no Dev session.
