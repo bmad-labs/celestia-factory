@@ -17,7 +17,8 @@ Branch `feat/9-12-gates-judge-the-real-thing`, from `main` at `67de6ed`. Baselin
 - **AC5 CF304 detail.** `CheckRun.summary` reads `output.summary` (else `output.title`); a failed check's
   `CheckVerdict.tail` is the last 10 lines / 1000 characters, posted as the check-run summary.
   `review_refusal` appends it to the red check's line. A `CF304` on `reviewing` writes one `health` DM item
-  keyed `runner:review-blocked:<story>:<sha>` with `detail` holding the PR, SHA and the same text.
+  keyed `runner:review-blocked:<story>:<sha>:<refusal digest>` with `detail` holding the PR, SHA and the
+  same text.
 - **Skill.** `skills/factory-validator/SKILL.md` teaches the `criterion` record beside the Scenario one.
 
 ## Red proof
@@ -169,3 +170,24 @@ added under S3. S10 and S11 are recorded.
 | 2 | `ruff check` | All checks passed! |
 | 3 | `pytest` | 6200 passed, 0 failed |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+## Final fix
+
+`report-verify-9-12-final.md`. F1 fixed; the design-schema parity is restored; F2 and F3 corrected.
+
+| Finding | Fix | Test |
+| --- | --- | --- |
+| F1 | Each failed check line keeps its first 200 and last 800 characters with an ellipsis, so a 64 KB single-line summary names the check and carries both ends; the total cap and the marker stay | `test_should_keep_the_check_name_and_both_ends_when_the_summary_is_one_long_line`, `test_should_keep_the_check_name_and_both_ends_in_the_dm_detail_when_the_summary_is_one_line`; the 64 KB tests assert the name and both fragments |
+| Parity | `P_RUN_STATE.schema.json` copied verbatim to the shipped path; `tools/render_agent_commands.py` re-run for the `_api.json` change | `test_schemas.py` and `test_agent_command_catalog.py` pass on the live tree |
+| F2 | The Story record now says each line is head+tail cut and the total is capped at 4000 | record rows corrected |
+| F3 | The build report names the DM key with its refusal digest; the UAT case line still shows the old key and is noted, not edited | — |
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` (live tree) | 6202 passed, 0 failed |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+The UAT case `TC-9.12-01:117` still names `runner:review-blocked:<story>:<sha>`; it is NOT RUN and is left
+unedited (case owner).

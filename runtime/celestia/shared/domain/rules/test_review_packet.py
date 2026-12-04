@@ -286,7 +286,9 @@ def test_should_cap_the_refusal_when_the_check_summary_is_sixty_four_kilobytes()
     # Assert
     assert len(summary) >= 64_000
     assert len(refusal) <= REFUSAL_LIMIT
-    assert refusal.endswith("… and 1 more check")
+    assert "factory-quality/tests: failure" in refusal
+    assert "E   line 1 " in refusal
+    assert "E   line 320" in refusal
 
 
 def test_should_read_only_the_newest_attempt_when_an_old_failure_has_a_green_retry():
@@ -321,7 +323,8 @@ def test_should_cap_the_whole_refusal_when_six_checks_fail():
     # Assert
     assert len(summary) >= 64_000
     assert len(refusal) <= REFUSAL_LIMIT
-    assert refusal.endswith("… and 6 more checks")
+    assert "factory-quality/check-1" in refusal
+    assert refusal.endswith("… and 3 more checks")
 
 
 def test_should_read_the_newest_attempt_when_the_green_run_is_listed_first():
@@ -338,3 +341,18 @@ def test_should_read_the_newest_attempt_when_the_green_run_is_listed_first():
 
     # Assert
     assert refusal is None
+
+
+def test_should_keep_the_check_name_and_both_ends_when_the_summary_is_one_long_line():
+    # Arrange
+    summary = "HEAD-FRAGMENT " + "x" * 64_000 + " TAIL-FRAGMENT"
+    run = CheckRun("factory-quality/tests", "completed", "failure", 41, summary)
+    target = review_refusal
+
+    # Act
+    refusal = target((GATE, run), (), SHA, SHA)
+
+    # Assert
+    assert "factory-quality/tests: failure" in refusal
+    assert "HEAD-FRAGMENT" in refusal
+    assert "TAIL-FRAGMENT" in refusal

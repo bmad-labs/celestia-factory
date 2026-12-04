@@ -825,7 +825,12 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                    'description': 'GitHub pull request number'},
                             'sha': {'type': 'string',
                                     'pattern': '^[0-9a-f]{40}$',
-                                    'description': 'Full git commit SHA'},
+                                    'description': 'The SHA the new state is about: on `claimed`, '
+                                                   'the `origin/staging` commit a `feature` or '
+                                                   '`fix` Story starts from, or the `origin/main` '
+                                                   'commit a `kind: setup` Story starts from '
+                                                   '(AD-23); from `validating` on, the validated, '
+                                                   'reviewed or graded SHA'},
                             'reason': {'type': 'string', 'minLength': 1, 'maxLength': 300}},
              'required': ['request_id', 'story_id', 'to'],
              'additionalProperties': False,
