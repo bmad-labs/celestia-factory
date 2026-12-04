@@ -2,7 +2,7 @@ from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.enums.role import SHARED_ROLES, Role
 
 
-def lab_lists(term_set: TermSet, lab_id: str, dev_name: str, validator_name: str) -> dict[str, list[str]]:
+def lab_lists(lab_id: str) -> dict[str, list[str]]:
     """The Lab entries a `lab-create` adds: each member reaches the other and the Delivery Manager.
 
     AD-3 keeps the fixed ids in the file; the generated names are for the Agents, never for `contacts.json`.

@@ -45,6 +45,7 @@ from celestia.shared.domain.rules.health_digest import (
     failing_checks,
     hung_sessions,
     last_digest,
+    last_scheduled_digest,
     new_problems,
     problems_in,
     recorded_problems,
@@ -68,12 +69,13 @@ RECORDED = "registry/health.json"
 class RunHealthDigestUseCase:
     """`loop`: one `health.digest` every 15 awake minutes, and the Delivery Manager only on a new problem.
 
-    The record is the clock (AD-12): the gate reads the newest `health.digest` and asks for the awake time
-    since it, so no process timer runs and a sleep owes no digest. Five scheduled checks answer at that
-    cadence; the Agent rows answer every loop, so a stranded owner or a waiting Agent shows in one minute.
-    A read that fails adds one `health-problem` naming the input, so the Delivery Manager hears of the
-    fault and the digest still lands. A problem that the previous digest named rides its unacked item,
-    which the tick rings again, so only a new problem writes an item and a wake.
+    The scheduled record is the clock (AD-12): the gate reads the newest non-early `health.digest` and
+    asks for the awake time since it, so no process timer runs and a sleep owes no digest. Five scheduled
+    checks answer at that cadence; the Agent rows answer every loop, so a stranded owner or a waiting
+    Agent shows in one minute, and an early write carries the earlier problems forward without moving the
+    15-minute gate. A read that fails adds one `health-problem` naming the input, so the Delivery Manager
+    hears of the fault and the digest still lands. A problem that the previous digest named rides its
+    unacked item, which the tick rings again, so only a new problem writes an item and a wake.
     """
 
     def __init__(
@@ -110,12 +112,15 @@ class RunHealthDigestUseCase:
         now = self._clock.now()
         digests, unreadable = self._read(HEALTH)
         previous = last_digest(digests)
-        agents = self._agent_rows(now)
-        if not digest_due(previous, self._clock):
-            problems = dedupe((*problems_in(previous), *agents))
-            if not new_problems(previous, problems, self._held(digests)):
+        scheduled = last_scheduled_digest(digests)
+        agents = self._agent_rows()
+        if not digest_due(scheduled, self._clock):
+            # Only the Agent rows were re-read, so only they may become a new item: a scheduled problem
+            # that healed or was acked waits for the next scheduled digest to prove it still stands (W2).
+            if not new_problems(previous, agents, self._held(digests)):
                 return ClockResponse(())
-            return self._write(previous, problems, digests, now)
+            problems = dedupe((*problems_in(previous), *agents))
+            return self._write(previous, problems, digests, now, scheduled=False)
         problems = dedupe(
             (
                 *unreadable,
@@ -125,7 +130,7 @@ class RunHealthDigestUseCase:
                 *self._recorded(),
             )
         )
-        return self._write(previous, problems, digests, now)
+        return self._write(previous, problems, digests, now, scheduled=True)
 
     def _write(
         self,
@@ -133,9 +138,10 @@ class RunHealthDigestUseCase:
         problems: tuple[Problem, ...],
         digests: Sequence[Record],
         now: datetime,
+        scheduled: bool,
     ) -> ClockResponse:
         """Write the digest and, for a new problem, its item and wake; a refused item writes nothing."""
-        digest = digest_record(problems, now)
+        digest = digest_record(problems, now, scheduled)
         new = new_problems(previous, problems, self._held(digests))
         woken: tuple[str, ...] = ()
         if new:
@@ -184,7 +190,7 @@ class RunHealthDigestUseCase:
             *stale_claims(logs, sessions, self._locks, self._process, self._clock),
         )
 
-    def _agent_rows(self, now: datetime) -> tuple[Problem, ...]:
+    def _agent_rows(self) -> tuple[Problem, ...]:
         """`stuck-lab`, `blocked-session` and `hung-session`: the rows a silent wait needs within one loop.
 
         The registry, the Lab log and the help log are read once. A `busy` Agent's inbox, transcript and
@@ -222,7 +228,10 @@ class RunHealthDigestUseCase:
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("factory.toml did not read: %s", error)
             return (*rows, _unreadable("factory.toml", error))
-        return (*rows, *hung_sessions(sessions, unacked_by_agent, last_growth, child_commands, now, minutes))
+        return (
+            *rows,
+            *hung_sessions(sessions, unacked_by_agent, last_growth, child_commands, self._clock, minutes),
+        )
 
     def _growth(self, session: Session) -> datetime | None:
         """When the session's transcript last grew; None when it is missing or cannot be read."""

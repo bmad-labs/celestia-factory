@@ -36,3 +36,33 @@ Branch `feat/9-5-no-work-waits`, from `main` at `c1b09141`. Plan: `plan-9-5.md`.
 - **Pre-existing break.** `c1b09141` changed the CF610 design row only. The runtime message was corrected
   in the same line set `feat/9-4` holds, so the pytest gate could pass.
 - **Not run.** No guest VM and no `tests/uat/run/` folder; the UAT case is drivable but unscheduled.
+
+## Fix round 1
+
+Base `8bd64c25`; triage `triage-9-5-r1.md`. Every row has a test that fails when its fix is reverted.
+
+| Row | Fix | New or changed test |
+| --- | --- | --- |
+| W1 | `blocked_sessions` reads `BLOCKED` and keeps `WAITING` for old registries | `test_should_report_a_waiting_agent_when_the_refresh_maps_it_to_blocked` builds the status through `verdict_for` |
+| W2 | An early digest names `health-early`; the 15-minute gate reads `last_scheduled_digest`; a non-due pass re-checks only the Agent rows before re-iteming | `test_should_keep_the_fifteen_minute_clock_on_the_last_scheduled_digest_after_an_early_write`; `test_should_not_re_item_a_healed_acked_agent_row_on_a_non_due_pass`; `test_should_name_an_early_pass_so_it_never_becomes_the_fifteen_minute_clock` |
+| W3 | The PO asks with a `message` or `help` item; the Review Lead answers the asker; the verdict still goes to the DM | `test_plan_review_request.py` |
+| W4 | A blocked Agent writes the row and one DM `health` item | `test_should_write_one_blocked_session_row_and_one_dm_item_when_an_agent_is_blocked` |
+| W5 | The help log is wired into `_agent_rows` | `test_should_report_a_help_request_to_an_absent_helper_when_the_loop_runs` |
+| W6 | No-progress measures `ClockApi.awake_since`, not wall time | `test_should_count_awake_time_when_the_mac_slept_through_the_progress_window` |
+| W7 | The window starts no earlier than `session.started_at` | `test_should_start_the_progress_window_at_the_session_start_when_it_was_just_relaunched` |
+| W8 | The help problem key holds the helper and the request id | `test_should_keep_two_help_requests_to_one_gone_helper_as_two_problems` (also asserts `dedupe` keeps two) |
+| W9 | Two children prove the oldest is named | `test_should_name_the_oldest_of_two_child_commands_when_a_busy_agent_stalls` |
+| W10 | Skill text moved to `### The Plan PR`; the UAT case belongs to the case owner | `test_plan_review_request.py` reads `### The Plan PR` |
+| W11 | `lab_lists(lab_id)`; the `_add_lab_contacts` docstring says how a failed write is repaired | `test_contacts_seed.py` calls the one-argument form |
+
+**Gates (fix round 1):**
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1138 files already formatted |
+| 2 | `ruff check` | All checks passed |
+| 3 | `pytest` | 6245 passed, 0 failed |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+The delivery suite (`test_execute_request_usecase.py`) ran 263 passed. No UAT run was made; `TC-9.5-01`
+stays `NOT RUN`.

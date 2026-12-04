@@ -101,12 +101,13 @@ ImportError: cannot import name 'BLOCKED_SESSION' from
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1138 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6225 passed, 0 failed** (6 min 13 s) |
+| 3 | `pytest` | **6245 passed, 0 failed** (5 min 58 s) |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
-Targeted suites: `test_health_digest.py` 39, `test_run_health_digest_usecase.py` 33,
-`test_contacts_seed.py` 4, `test_plan_review_request.py` 10, plus the two lab-create cases in
-`test_execute_request_usecase.py` — 88 together with the existing delivery suite at 267 passed.
+Targeted suites after fix round 1: `test_health_digest.py` 44,
+`test_run_health_digest_usecase.py` 38, `test_contacts_seed.py` 4, `test_plan_review_request.py` 20,
+plus the two lab-create cases in `test_execute_request_usecase.py` — 106 together, and the delivery suite
+at 263 passed.
 
 **AC result:**
 

@@ -26,6 +26,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.health_digest import DELIVERY_MANAGER, DEPENDENCY_KEY
+from celestia.shared.domain.rules.help_ladder import HELP_LOG
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.rules.sleep_gap import SLEEP_LOG
 from celestia.shared.domain.types.github_objects import CheckRun
@@ -932,3 +933,143 @@ def test_should_use_busy_no_progress_min_when_the_config_sets_two_minutes(tmp_pa
     # Assert
     [saved] = [record for path, record in records.appended if path == "health.jsonl"]
     assert "hung-session" in [problem["check"] for problem in saved.fields["problems"]]
+
+
+def test_should_keep_the_fifteen_minute_clock_on_the_last_scheduled_digest_after_an_early_write():
+    # Arrange
+    scheduled = _digest(minutes_ago=20)
+    early = _digest(minutes_ago=1, request_id="runner:health-early:2026-11-02T08:59")
+    records, checks, _, target = _case(
+        seeded={"health.jsonl": [scheduled, early]},
+        awake_by_moment={
+            NOW - timedelta(minutes=20): timedelta(minutes=20),
+            NOW - timedelta(minutes=1): timedelta(minutes=1),
+        },
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert checks.asked == [STAGING_SHA]
+    assert [record.kind for path, record in records.appended if path == "health.jsonl"] == ["health.digest"]
+
+
+def test_should_not_re_item_a_healed_acked_agent_row_on_a_non_due_pass():
+    # Arrange
+    scheduled = _digest(minutes_ago=14)
+    early = _digest(
+        problems=[{"check": "blocked-session", "subject": "po", "detail": "waiting for the User"}],
+        minutes_ago=1,
+        request_id="runner:health-early:2026-11-02T08:59",
+    )
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:health-item:early",
+        {"to": DELIVERY_MANAGER, "item": "health", "ref": early.id, "summary": "Health digest found"},
+        NOW - timedelta(minutes=1),
+    )
+    acked = Record.create(
+        DELIVERY_MANAGER,
+        "inbox.acked",
+        "delivery-manager:ack:early",
+        {"items": [item.id]},
+        NOW - timedelta(seconds=30),
+    )
+    records, _, bus, target = _case(
+        seeded={
+            "health.jsonl": [scheduled, early],
+            inbox_log(DELIVERY_MANAGER): [item, acked],
+        },
+        awake_by_moment={
+            NOW - timedelta(minutes=14): timedelta(minutes=14),
+            NOW - timedelta(minutes=1): timedelta(minutes=1),
+        },
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert records.appended == []
+    assert bus.commands == []
+
+
+def test_should_write_one_blocked_session_row_and_one_dm_item_when_an_agent_is_blocked():
+    # Arrange
+    blocked = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BLOCKED, story_id=None)
+    records, _, bus, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        sessions=[blocked],
+        locks=FakeLocks(held={SESSION}),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert ("blocked-session", "po") in [
+        (problem["check"], problem["subject"]) for problem in saved.fields["problems"]
+    ]
+    [item] = _items(records)
+    assert item.fields["ref"] == saved.id
+    assert "blocked-session po" in item.fields["summary"]
+    assert bus.commands == [WakeAgentCommand(DELIVERY_MANAGER, "health")]
+
+
+def test_should_report_a_help_request_to_an_absent_helper_when_the_loop_runs():
+    # Arrange
+    request = Record.create(
+        "lab-1-dev",
+        "help.opened",
+        "seed:help:1",
+        {"step": "lab", "helpers": ["po"]},
+        NOW - timedelta(minutes=1),
+    )
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)], HELP_LOG: [request]},
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    [problem] = [entry for entry in saved.fields["problems"] if entry["check"] == "health-problem"]
+    assert problem["subject"] == f"po:{request.id}"
+    assert f"help request {request.id} has no live session" in problem["detail"]
+
+
+def test_should_name_the_oldest_of_two_child_commands_when_a_busy_agent_stalls(tmp_path):
+    # Arrange
+    transcript = tmp_path / "session.jsonl"
+    transcript.touch()
+    moment = (NOW - timedelta(minutes=10)).timestamp()
+    os.utime(transcript, (moment, moment))
+    item = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=10))
+    busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY, story_id=None)
+    process = FakeProcess(
+        children_of={PID: [9001, 9002]},
+        commands={9001: "claude -p oldest", 9002: "claude -p newer"},
+    )
+    records, _, _, target = _case(
+        seeded={
+            "health.jsonl": [_digest(minutes_ago=20)],
+            inbox_log("po"): [item],
+        },
+        sessions=[busy],
+        locks=FakeLocks(held={SESSION}),
+        process=process,
+        transcripts=FakeTranscripts({SESSION: transcript}),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    [problem] = [entry for entry in saved.fields["problems"] if entry["check"] == "hung-session"]
+    assert "claude -p oldest" in problem["detail"]
+    assert "claude -p newer" not in problem["detail"]
