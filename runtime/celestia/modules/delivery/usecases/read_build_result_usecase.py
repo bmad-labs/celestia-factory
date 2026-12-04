@@ -23,6 +23,7 @@ from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.build_result import (
     BUILD_RESULT,
     EVIDENCE,
@@ -60,6 +61,8 @@ VALIDATOR = Role.VALIDATOR.value
 BUILD_RESULT_ITEM = "build-result"
 STORY_END = "story-end"
 OPEN = "OPEN"
+WORKTREES = "worktrees.json"
+SETUP = "setup"
 
 
 class ReadBuildResultUseCase:
@@ -97,6 +100,7 @@ class ReadBuildResultUseCase:
         home: FactoryHome,
         clock: ClockApi,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        snapshots: SnapshotRepository | None = None,
     ) -> None:
         self._records = records
         self._registry = registry
@@ -110,6 +114,7 @@ class ReadBuildResultUseCase:
         self._home = home
         self._clock = clock
         self._now = now
+        self._snapshots = snapshots
         # The first sighting of each Dev session's attempt in `in-review` with no PR; a restart loses it
         # (G1).
         self._first_seen: dict[tuple[str, str], datetime] = {}
@@ -320,7 +325,7 @@ class ReadBuildResultUseCase:
         build (T6, T12).
         """
         branch = self._git.current_branch(worktree)
-        if not branch_is_ours(story_id, branch, setup=True):
+        if not branch_is_ours(story_id, branch, self._recorded_setup_branch(worktree)):
             return False
         try:
             self._git.fetch(worktree, self._app_token.current())
@@ -334,6 +339,25 @@ class ReadBuildResultUseCase:
             logger.warning("%s: the Story PR did not read, the build result waits: %s", story_id, error)
             return None
         return state.state == OPEN and state.head_sha == head
+
+    def _recorded_setup_branch(self, worktree: Path) -> str | None:
+        """The `setup/<slug>` branch `worktrees.json` records for this worktree, when it says `setup`.
+
+        A record that does not read answers None, so only a `story/<id>-` branch proves the build.
+        """
+        if self._snapshots is None:
+            return None
+        try:
+            document = self._snapshots.read(WORKTREES)
+        except FactoryError, OSError:
+            return None
+        if not isinstance(document, dict):
+            return None
+        for entry in document.get("worktrees", []):
+            if entry.get("path") == str(worktree) and entry.get("kind") == SETUP:
+                branch = entry.get("branch")
+                return branch if isinstance(branch, str) else None
+        return None
 
     def _ring_late(
         self, story_id: str, lab_id: str, records: list[Record], worktree: Path, head: str | None

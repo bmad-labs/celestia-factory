@@ -176,10 +176,10 @@ def _allowed(
     if branch.casefold().startswith(BLUEPRINT_BRANCH):
         return _matches(relative, BLUEPRINT_WRITABLE.get(role, ()))
     if not _matches(relative, PROTECTED):
-        # A Lab run writes no Ticket Tree file but its own Story spec (AD-9, R56); the runner's merge
-        # check still refuses a second spec for the same Story (AD-6).
+        # A Lab run writes no Ticket Tree file but its own Story spec (AD-9, R56); a Setup PR carries
+        # product files only, so no Ticket Tree file, not even its own spec (AD-23, J13).
         if role in LAB_ROLES and _matches(relative, TICKET_TREE):
-            return _own_spec(relative, story_id)
+            return _own_spec(relative, story_id) and not branch.casefold().startswith(SETUP)
         return True
     return _matches(relative, _row(role, branch))
 

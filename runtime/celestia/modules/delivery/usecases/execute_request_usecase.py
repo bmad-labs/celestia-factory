@@ -41,6 +41,7 @@ from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
     IMPLEMENTATION_ARTIFACTS,
+    MAIN_BRANCH,
     PLAN_BRANCH_PREFIX,
     PLANNING_ARTIFACTS,
     REMOTE_MAIN_BRANCH,
@@ -460,7 +461,7 @@ class ExecuteRequestUseCase:
         run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
         moved = self._grading(run)
         checks = self._settled_checks(sha, pr)
-        base = self._grade_base(sha)
+        base = self._grade_base(sha, state.base_branch)
         drifted = self._drifted(story_id)
         changed = self._git.changed_paths(self._gate, base, sha)
         settings = self._config.load().factory
@@ -647,15 +648,21 @@ class ExecuteRequestUseCase:
         except RunMoveRefused as refused:
             raise FactoryError(MOVE_CODES[refused.code]) from None
 
-    def _grade_base(self, sha: str) -> str:
-        """The PR's merge base on `staging`: one base for the diff, the two contracts and the tests."""
+    def _grade_base(self, sha: str, base_branch: str = STAGING_BRANCH) -> str:
+        """The PR's merge base on its own base: `main` for a Setup PR, `staging` otherwise.
+
+        A Setup PR targets `main` (AD-23), so measuring it from `staging` would put every `staging`-only
+        commit into its diff and flag files the PR never touched.
+        """
+        base_name = MAIN_BRANCH if base_branch == MAIN_BRANCH else STAGING_BRANCH
+        base_ref = REMOTE_MAIN_BRANCH if base_name == MAIN_BRANCH else REMOTE_STAGING_BRANCH
         self._git.fetch(self._gate, self._app_token.current())
-        base = self._git.merge_base(self._gate, REMOTE_STAGING_BRANCH, sha)
+        base = self._git.merge_base(self._gate, base_ref, sha)
         if base is None:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                f"sha: PR head {sha[:GRADE_SHORT_SHA]} shares no history with `{STAGING_BRANCH}`; "
-                f"rebase it on `{STAGING_BRANCH}` and grade again",
+                f"sha: PR head {sha[:GRADE_SHORT_SHA]} shares no history with `{base_name}`; "
+                f"rebase it on `{base_name}` and grade again",
             )
         return base
 

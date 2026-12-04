@@ -744,6 +744,7 @@ def build_runner(
             bus,
             home,
             outside.clock(records),
+            snapshots=snapshots,
         ),
         refresh_worktrees,
         grade_readiness,

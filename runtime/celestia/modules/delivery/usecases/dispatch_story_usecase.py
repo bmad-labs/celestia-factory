@@ -14,6 +14,7 @@ from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
     IMPLEMENTATION_ARTIFACTS,
     REMOTE_MAIN_BRANCH,
+    SETUP_BRANCH_PREFIX,
     setup_branch,
 )
 from celestia.shared.domain.entities.run import Run
@@ -99,8 +100,15 @@ class DispatchStoryUseCase:
         worktree = story_worktree(self._home.work, command.lab_id, command.story_id)
         branch = self._git.current_branch(worktree)
         slug = slug_of(story.title)
+        setup = story.kind == SETUP
+        if setup:
+            self._check_setup_slug(story, slug)
+        # A setup branch carries no second Story id, so the Story's own folder is the proof: any
+        # `setup/` branch checked out there is this Story's, whatever slug a later title edit chose.
         reuse = (
-            branch == setup_branch(slug) if story.kind == SETUP else branch_is_ours(command.story_id, branch)
+            branch is not None and branch.startswith(SETUP_BRANCH_PREFIX)
+            if setup
+            else branch_is_ours(command.story_id, branch)
         )
         # A leftover's spec is about to move to the trash, so neither its `done` nor its two-spec answer
         # may keep the Story from dispatching: only a worktree this Story's branch holds is read.
@@ -144,6 +152,24 @@ class DispatchStoryUseCase:
             raise FactoryError(
                 ErrorCode.SESSION_RUNNING,
                 f"a live Dev Agent session {session.session_id} holds Story {command.story_id}",
+            )
+
+    def _check_setup_slug(self, story: Story, slug: str) -> None:
+        """`CF610` when two Setup Stories would share one `setup/<slug>` branch.
+
+        A setup branch carries the Story's title slug and no Story id (AD-7), so a duplicate would give
+        two worktrees one branch. The second dispatch is refused, and the plan's title must change.
+        """
+        others = [
+            other
+            for other in self._plan.stories()
+            if other.id != story.id and other.kind == SETUP and slug_of(other.title) == slug
+        ]
+        if others:
+            raise FactoryError(
+                ErrorCode.PLAN_INVALID,
+                f"Stories {story.id} and {others[0].id} share the setup slug `{slug}`; change one title "
+                "so each Setup Story has its own `setup/<slug>` branch",
             )
 
     def _unit(self, unit_id: str) -> WorkUnit:

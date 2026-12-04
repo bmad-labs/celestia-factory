@@ -645,3 +645,25 @@ def test_should_refuse_a_ticket_tree_file_when_the_branch_is_a_setup_branch():
 
     # Assert
     assert target == (sprint,)
+
+
+def test_should_deny_the_storys_own_spec_when_the_branch_is_a_setup_branch():
+    # Arrange
+    spec = LAB / f"{spec_folder('project', '4-4')}/spec-4-4-a-build.md"
+
+    # Act
+    allowed = may_write(Role.DEV, LAB, spec, PRIORITIES, WIKI, "setup/ci-workflow")
+
+    # Assert
+    assert allowed is False
+
+
+def test_should_refuse_the_storys_own_spec_when_a_setup_pr_carries_it():
+    # Arrange
+    spec = ".ai-aftifacts/implementation-artifacts/spec-4-4-a-build.md"
+
+    # Act
+    offenders = story_pr_offenders((spec,), "4-4", "setup/ci-workflow", PRIORITIES, WIKI)
+
+    # Assert
+    assert offenders == (spec,)

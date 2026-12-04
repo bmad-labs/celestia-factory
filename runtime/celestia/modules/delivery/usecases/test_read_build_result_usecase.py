@@ -16,6 +16,7 @@ import pytest
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
+from celestia.modules.observing.usecases.fakes import FakeSnapshots
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
@@ -222,6 +223,7 @@ def _case(
     status="in-review",
     names=(SPEC,),
     evidence=(),
+    snapshots=None,
 ):
     records = WindowRecords(runs)
     bus = FakeBus()
@@ -239,6 +241,7 @@ def _case(
         FactoryHome(tmp_path / "home"),
         clock or FakeClock(current),
         current,
+        snapshots,
     )
     worktree = _worktree(tmp_path, story_id, lab_id, status, names, evidence)
     return Case(target, records, bus, worktree)
@@ -1434,7 +1437,12 @@ def test_should_read_the_next_story_when_one_run_cannot_be_read(tmp_path):
 
 def test_should_write_the_result_when_a_setup_branch_and_pr_hold_head(tmp_path):
     # Arrange
-    case = _dev(tmp_path, git=_read_git(branch="setup/ci-workflow"))
+    worktree = _worktree(tmp_path, STORY, LAB, "in-review", (SPEC,), ())
+    case = _dev(
+        tmp_path,
+        git=_read_git(branch="setup/ci-workflow"),
+        snapshots=_setup_snapshots(worktree),
+    )
 
     # Act
     case.target.execute_loop()
@@ -1443,3 +1451,48 @@ def test_should_write_the_result_when_a_setup_branch_and_pr_hold_head(tmp_path):
     [result] = case.results()
     assert (result.fields["status"], result.fields["head"]) == ("in-review", HEAD)
     assert case.target._github.looked_up == ["setup/ci-workflow"]
+
+
+def _setup_snapshots(worktree, branch="setup/ci-workflow"):
+    return FakeSnapshots(
+        {
+            "worktrees": [
+                {"path": str(worktree), "kind": "setup", "branch": branch, "head": HEAD, "dirty": False}
+            ]
+        }
+    )
+
+
+def test_should_write_the_result_when_a_recorded_setup_branch_matches_the_worktree(tmp_path):
+    # Arrange
+    branch = "setup/ci-workflow"
+    worktree = _worktree(tmp_path, STORY, LAB, "in-review", (SPEC,), ())
+    case = _dev(
+        tmp_path,
+        git=_read_git(branch=branch),
+        snapshots=_setup_snapshots(worktree, branch),
+    )
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", HEAD)
+
+
+def test_should_write_no_result_when_a_setup_branch_is_not_the_recorded_one(tmp_path):
+    # Arrange
+    worktree = _worktree(tmp_path, STORY, LAB, "in-review", (SPEC,), ())
+    case = _dev(
+        tmp_path,
+        git=_read_git(branch="setup/another-workflow"),
+        snapshots=_setup_snapshots(worktree, "setup/ci-workflow"),
+    )
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
+    assert case.target._github.looked_up == []

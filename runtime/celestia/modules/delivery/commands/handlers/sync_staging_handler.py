@@ -89,7 +89,7 @@ class SyncStagingHandler:
         try:
             self._clone()
             self._fetch()
-            head = self._merge_staging(previous)
+            head = self._merge_staging()
         except FactoryError as error:
             # The DM sees every refusal in `celestia status`; the loop retries nothing (AD-7).
             self._health.add(SYNC_PROBLEM, f"{error.error_code.code} {error.message}", self._now())
@@ -176,18 +176,18 @@ class SyncStagingHandler:
     def _fetch(self) -> None:
         with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
 
-    def _merge_staging(self, previous: str | None) -> str:
+    def _merge_staging(self) -> str:
         """The `main` head this sync merges; the retry after a rejected push merges the head it re-fetched."""
         try:
-            return self._merge_and_push(previous)
+            return self._merge_and_push()
         except FactoryError as error:
             if error.error_code is not ErrorCode.PUSH_REJECTED:
                 raise
             # Someone pushed `staging` between the fetch and the push: merge their commits too, once.
             self._fetch()
-            return self._merge_and_push(previous)
+            return self._merge_and_push()
 
-    def _merge_and_push(self, previous: str | None) -> str:
+    def _merge_and_push(self) -> str:
         merge = self._gate / MERGE_WORKTREE
         head = self._head()
         staging_sha = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_STAGING_BRANCH}")
@@ -208,7 +208,7 @@ class SyncStagingHandler:
             )
         # AD-6, AD-7: a Setup Story merged to `main` gets its status-only `done` in this same sync, so
         # one push carries the merge and the `done`.
-        self._write_setup_done(merge, previous, head)
+        self._write_setup_done(merge, head)
         if self._git.ref_sha(merge, HEAD) != staging_sha:
             with_token(self._app_token, lambda token: self._git.push(merge, STAGING_BRANCH, token))
         return head
@@ -244,21 +244,22 @@ class SyncStagingHandler:
         except Exception as error:  # noqa: BLE001 -- the refusal stands; the next loop reports it again
             logger.warning("the sync-conflict Escalation was not opened: %r", error)
 
-    def _write_setup_done(self, merge: Path, previous: str | None, head: str) -> None:
+    def _write_setup_done(self, merge: Path, head: str) -> None:
         """Write each Setup Story merged to `main` its status-only `done` before the one push.
 
-        The squash-merge subject starts with the Factory Story id (`github.md:74`), so the commits since
-        the last seen `main` head name the Setup Stories this sync brought in. A Story whose spec is
-        already `done`, or that has no readable spec, writes nothing.
+        The squash-merge subject starts with the Factory Story id (`github.md:74`). The whole `main`
+        history is read, not the watch cursor: a refused sync stores the new head in that cursor, and the
+        retry after a hand-merge must still find the Setup PR. A Story whose spec is already `done`, or
+        that has no readable spec, writes nothing.
         """
-        if previous is None or previous == head:
-            return
         try:
             stories = self._plan.stories()
+            if not any(story.kind == SETUP for story in stories):
+                return
+            subjects = self._git.commit_subjects(self._gate, None, head)
         except (FactoryError, OSError) as error:
-            logger.warning("the plan did not read, so no Setup Story `done` is written: %r", error)
+            logger.warning("no Setup Story `done` is written; the plan or history did not read: %r", error)
             return
-        subjects = self._git.commit_subjects(self._gate, previous, head)
         for story in stories:
             if story.kind != SETUP:
                 continue
@@ -281,14 +282,7 @@ class SyncStagingHandler:
         after = None if text is None else done_commit.spec_status_done(text)
         sprint: tuple[str, tuple[str, ...]] | None = None
         sprint_text = self._git.file_at(merge, HEAD, done_commit.SPRINT_STATUS)
-        if sprint_text is not None:
-            if not done_commit.sprint_has_story(sprint_text, story_id):
-                logger.warning(
-                    "`%s` holds no line for Story %s; no `done` is written",
-                    done_commit.SPRINT_STATUS,
-                    story_id,
-                )
-                return
+        if sprint_text is not None and done_commit.sprint_has_story(sprint_text, story_id):
             sprint = done_commit.sprint_status_done(sprint_text, story_id)
         if after is None and sprint is None:
             return
@@ -307,7 +301,8 @@ class SyncStagingHandler:
             done_commit.TRAILER,
         )
         diff = self._git.diff(merge, before, head, (spec, done_commit.SPRINT_STATUS))
-        if not done_commit.status_lines_only(diff, spec):
+        changed = self._git.changed_paths(merge, before, head)
+        if set(changed) - {spec, done_commit.SPRINT_STATUS} or not done_commit.status_lines_only(diff, spec):
             raise FactoryError(
                 ErrorCode.DONE_DIFF_INVALID,
                 f"the `done` commit of Story {story_id} changes more than its status lines",

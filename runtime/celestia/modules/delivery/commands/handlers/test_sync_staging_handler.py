@@ -1430,3 +1430,194 @@ def test_should_write_no_done_when_the_setup_storys_spec_already_says_done(tmp_p
     # Assert
     assert run_git("log", "-1", "--format=%s", "staging", cwd=origin).strip() != "4-2: done"
     assert git.pushes == ["staging"]
+
+
+QUICK_PLAN = f"""\
+version: 1
+work_units:
+  - id: spec-checkout
+    flow: quick
+    path: .ai-aftifacts/specs/spec-checkout/SPEC.md
+    reason: One small requirement.
+stories:
+  - id: checkout.1
+    unit: spec-checkout
+    title: Set the stack commands
+    kind: setup
+    depends_on: []
+    touches: ["config/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md
+        anchor: fr-1
+        sha256: {"a" * 64}
+"""
+QUICK_SPEC = ".ai-aftifacts/specs/spec-checkout/stories/1-set-the-stack-commands.md"
+
+
+def _quick_spec(status="ready-for-dev"):
+    return f"---\ntitle: Set the stack commands\nstatus: {status}\n---\n\n# Set the stack commands\n"
+
+
+def _merge_setup_to_main(origin, tmp_path, *, subject="4-2: Set the stack commands (#7)"):
+    """Squash-merge one setup commit into `main`, as the User does."""
+    scratch = tmp_path / "setup-pr"
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
+    (scratch / "config").mkdir()
+    (scratch / "config" / "stack.toml").write_text("python\n")
+    run_git("add", "config/stack.toml", cwd=scratch)
+    run_git("commit", "--quiet", "-m", subject, cwd=scratch)
+    run_git("push", "--quiet", "origin", "setup/stack", cwd=scratch)
+    run_git("checkout", "--quiet", "main", cwd=scratch)
+    run_git("merge", "--quiet", "--squash", "setup/stack", cwd=scratch)
+    run_git("commit", "--quiet", "-m", subject, cwd=scratch)
+    run_git("push", "--quiet", "origin", "main", cwd=scratch)
+
+
+def test_should_write_the_setup_done_on_the_retry_after_a_refused_sync(tmp_path):
+    # Arrange
+    origin = make_origin(tmp_path)
+    push_change(origin, "staging", PLAN_PATH, SETUP_PLAN, tmp_path / "plan")
+    push_change(origin, "staging", SETUP_SPEC, _setup_spec(), tmp_path / "spec")
+    push_change(origin, "staging", SETUP_SPRINT, _sprint(), tmp_path / "sprint")
+    push_change(origin, "staging", "config/stack.toml", "staging\n", tmp_path / "conflict")
+    _merge_setup_to_main(origin, tmp_path)
+    main_now = run_git("rev-parse", "main", cwd=origin).strip()
+    gate = tmp_path / "gate"
+    first = _target(
+        RecordingGit(),
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"main_sha": main_now}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    with pytest.raises(FactoryError) as refused:
+        first.execute(SyncStagingCommand())
+    assert refused.value.error_code is ErrorCode.STAGING_CONFLICT
+    hand = tmp_path / "hand"
+    run_git("clone", "--quiet", str(origin), str(hand))
+    run_git("checkout", "--quiet", "staging", cwd=hand)
+    run_git("merge", "--quiet", "--no-edit", "-X", "ours", "origin/main", cwd=hand)
+    run_git("push", "--quiet", "origin", "staging", cwd=hand)
+    gate2 = tmp_path / "gate2"
+    git = RecordingGit()
+    retry = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate2,
+        snapshots=FakeSnapshots({"main_sha": main_now}),
+        plan=YamlPlanRepository(gate2 / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    retry.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert run_git("log", "-1", "--format=%s", "staging", cwd=origin).strip() == "4-2: done"
+    assert git.pushes == ["staging"]
+
+
+def test_should_write_a_quick_flow_setup_storys_spec_done_when_sprint_holds_no_line(tmp_path):
+    # Arrange
+    origin = make_origin(tmp_path)
+    push_change(origin, "staging", PLAN_PATH, QUICK_PLAN, tmp_path / "plan")
+    push_change(origin, "staging", QUICK_SPEC, _quick_spec(), tmp_path / "spec")
+    sprint = "development_status:\n  4-1-other: done\n"
+    push_change(origin, "staging", SETUP_SPRINT, sprint, tmp_path / "sprint")
+    _merge_setup_to_main(origin, tmp_path, subject="checkout.1: Set the stack commands (#9)")
+    gate = tmp_path / "gate"
+    target = _target(
+        RecordingGit(),
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"main_sha": run_git("rev-parse", "main", cwd=origin).strip()}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{QUICK_SPEC}", cwd=origin)
+    assert run_git("show", f"staging:{SETUP_SPRINT}", cwd=origin) == sprint
+
+
+def test_should_refuse_a_done_commit_that_touches_a_third_file(tmp_path):
+    # Arrange
+    origin = make_origin(tmp_path)
+    push_change(origin, "staging", PLAN_PATH, SETUP_PLAN, tmp_path / "plan")
+    push_change(origin, "staging", SETUP_SPEC, _setup_spec(), tmp_path / "spec")
+    gate = tmp_path / "gate"
+    git = RecordingGit()
+    git.clone(str(origin), gate, "token")
+    git.fetch(gate, "token")
+    git.worktree_add_detached(gate, gate / "merge", "origin/staging")
+    (gate / "merge" / "stray.txt").write_text("not a status line\n")
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    act = lambda: target._done_on(gate / "merge", "4-2")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.DONE_DIFF_INVALID
+    assert git.pushes == []
+
+
+def test_should_use_a_distinct_escalation_id_when_another_main_head_is_refused():
+    # Arrange
+    escalations = []
+    first_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s1"})
+    first_git.conflicts = ["src/app.py"]
+    second_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m2", STAGING_REF: "s1", "HEAD": "s1"})
+    second_git.conflicts = ["src/app.py"]
+    first = _target(first_git, escalations=escalations)
+    second = _target(second_git, escalations=escalations)
+
+    # Act
+    with pytest.raises(FactoryError):
+        first.execute(SyncStagingCommand())
+    with pytest.raises(FactoryError):
+        second.execute(SyncStagingCommand())
+
+    # Assert
+    assert [ask.request_id for ask in escalations] == [
+        "runner:sync-staging:m1:s1",
+        "runner:sync-staging:m2:s1",
+    ]
+
+
+class BrokenSubjects(RecordingGit):
+    """The real git API whose history read fails, so the sync must merge without writing a `done`."""
+
+    def commit_subjects(self, path, base, head):
+        raise FactoryError(ErrorCode.UNKNOWN, "git log failed")
+
+
+def test_should_merge_without_a_done_when_the_main_history_does_not_read(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    gate = tmp_path / "gate"
+    git = BrokenSubjects()
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"main_sha": first}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert "config/stack.toml" in run_git("ls-tree", "-r", "--name-only", "staging", cwd=origin)
+    assert git.pushes == ["staging"]
