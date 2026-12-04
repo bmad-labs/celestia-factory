@@ -75,7 +75,7 @@ class OpenPrUseCase:
                 ErrorCode.ROLE_NOT_ALLOWED, f"Your Role cannot open a {request.kind} PR (AD-23)"
             )
         worktree = own_worktree_for_branch(
-            self._git, self._work, request.agent_id, request.role, request.branch
+            self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )
         base = pr_base(request.kind)
         if request.kind == PROPOSAL:

@@ -684,7 +684,7 @@ def build_runner(
         RecordDecisionUseCase(github, records, sessions.registry),
     )
     github_writes = GithubWritesController(
-        PushOwnBranchUseCase(outside.git, app_token, home.work),
+        PushOwnBranchUseCase(outside.git, app_token, home.work, snapshots),
         OpenPrUseCase(
             github, sessions.registry, outside.git, home.work, config_repository, snapshots, merge_plan
         ),
@@ -744,6 +744,7 @@ def build_runner(
             bus,
             home,
             outside.clock(records),
+            snapshots=snapshots,
         ),
         refresh_worktrees,
         grade_readiness,
@@ -893,6 +894,7 @@ def _command_handlers(
             health,
             bus,
             merge_plan,
+            github=github,
         ),
         DispatchStoryHandler: DispatchStoryHandler(
             DispatchStoryUseCase(

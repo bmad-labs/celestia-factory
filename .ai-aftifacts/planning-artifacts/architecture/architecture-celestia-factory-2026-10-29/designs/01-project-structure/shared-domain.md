@@ -35,7 +35,7 @@ catalog. An entity holds its own state rules as methods; it never loads or saves
 | `GitHubRepo` | `<owner>/<name>`; `slug` = `<owner>-<name>` (`<repo>`), `url` |
 | `AppIdentity` | App `slug` and bot user id; commit author name and noreply email |
 | `FileChange` | One changed worktree path: `tracked`, `deleted` |
-| `FactoryHome` | `~/.celestia/<repo>/` and every runner path under it: `socket`, `runner_lock`, `sessions_file`, `health_file`, `write_journal`, `logs`, `gate`, `state_worktree`, `factory_root` (= `gate/state/.factory`); `socket_path_fits` (at most 103 bytes) |
+| `FactoryHome` | `~/.celestia/<repo>/` and every runner path under it: `socket`, `runner_lock`, `sessions_file`, `health_file`, `write_journal`, `logs`, `gate`, `state_worktree`, `wiki_worktree`, `factory_root` (= `gate/state/.factory`); `socket_path_fits` (at most 103 bytes) |
 | `Caller` | Fixed id, Role and session id of a runner call; none of them for the User |
 | `HealthProblem` | `key` (its source, e.g. `timer:publishing.loop`, `config`), `message`, `since` |
 

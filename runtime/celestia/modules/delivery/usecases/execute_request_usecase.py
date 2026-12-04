@@ -12,6 +12,7 @@ from celestia.modules.delivery.commands.announce_retro_command import (
     RETRO_EDGE_FAILURES,
     AnnounceRetroCommand,
 )
+from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.delivery.models.presenters.request_presenter import ACCEPTED, RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases.blueprint_drift_report import (
@@ -40,8 +41,10 @@ from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
     IMPLEMENTATION_ARTIFACTS,
+    MAIN_BRANCH,
     PLAN_BRANCH_PREFIX,
     PLANNING_ARTIFACTS,
+    REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
     RETRO_BRANCH_PREFIX,
     STAGING_BRANCH,
@@ -53,6 +56,7 @@ from celestia.shared.domain.constants.requests import (
     REFUSED,
     REQUESTS_LOG,
     SUBMITTED,
+    SYNC_STAGING,
 )
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
@@ -155,7 +159,7 @@ LAB_NAME_KEYS = ("lab", "dev", "validator")
 VALIDATOR_AGENT = "validator"
 REFUSED_LAUNCH_SUFFIX = ":launch-refused"
 BOARD_STATUS = "board-status"
-BUILT_ACTIONS = (MERGE, GRADE, LAB_CREATE, LAB_DESTROY, BOARD_STATUS)
+BUILT_ACTIONS = (MERGE, GRADE, SYNC_STAGING, LAB_CREATE, LAB_DESTROY, BOARD_STATUS)
 RUN_STATE = "run-state"
 HOLDOUTS = "holdouts"
 GRADES = "grades"
@@ -176,9 +180,6 @@ HEALTH_DIGEST = "health.digest"
 # D15: the one column a landed merge writes.
 MERGED_COLUMN = "Merged"
 DEV_AGENT = "dev"
-# AD-6, `git.md:31`: the `done` commit's message and the trailer that names who wrote it.
-DONE_MESSAGE = "{story_id}: done"
-DONE_TRAILER = (("Factory-Agent", "runner"),)
 # Both cost edges log these: a reading or a summary that fails never fails the move or the merge.
 COST_EDGE_FAILURES = (FactoryError, OSError, LookupError)
 
@@ -318,6 +319,8 @@ class ExecuteRequestUseCase:
     ) -> Record:
         """The action's record; a folder this Mac will not write is a refusal, not an answer lost."""
         try:
+            if request.action == SYNC_STAGING:
+                return self._sync_staging(request, submitted, now)
             if request.action == LAB_CREATE:
                 return self._create_lab(request, submitted, now, create)
             if request.action == LAB_DESTROY:
@@ -403,6 +406,19 @@ class ExecuteRequestUseCase:
             return RequestPresenter(request_id, ACCEPTED, outcome=str(outcome.fields["outcome"]))
         return RequestPresenter(request_id, ACCEPTED, code=str(outcome.fields["code"]))
 
+    def _sync_staging(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
+        """AD-7: the Delivery Manager's retry of the `main` → `staging` sync.
+
+        The command is the same one the watch and `start` send, so a refusal answers its `CF` code and
+        a retry with a new request id runs it again.
+        """
+        self._bus.execute(SyncStagingCommand())
+        head = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        short = head[:GRADE_SHORT_SHA] if head is not None else "no main head"
+        return self._done(
+            request, submitted, now, f"main and staging agree at {short}", f"sync-staging:{head}"
+        )
+
     def _grade(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
         """AD-16, FR-33: one PR Grade from results keyed by `sha`, then the move to `grading`.
 
@@ -445,7 +461,7 @@ class ExecuteRequestUseCase:
         run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
         moved = self._grading(run)
         checks = self._settled_checks(sha, pr)
-        base = self._grade_base(sha)
+        base = self._grade_base(sha, state.base_branch)
         drifted = self._drifted(story_id)
         changed = self._git.changed_paths(self._gate, base, sha)
         settings = self._config.load().factory
@@ -632,15 +648,21 @@ class ExecuteRequestUseCase:
         except RunMoveRefused as refused:
             raise FactoryError(MOVE_CODES[refused.code]) from None
 
-    def _grade_base(self, sha: str) -> str:
-        """The PR's merge base on `staging`: one base for the diff, the two contracts and the tests."""
+    def _grade_base(self, sha: str, base_branch: str = STAGING_BRANCH) -> str:
+        """The PR's merge base on its own base: `main` for a Setup PR, `staging` otherwise.
+
+        A Setup PR targets `main` (AD-23), so measuring it from `staging` would put every `staging`-only
+        commit into its diff and flag files the PR never touched.
+        """
+        base_name = MAIN_BRANCH if base_branch == MAIN_BRANCH else STAGING_BRANCH
+        base_ref = REMOTE_MAIN_BRANCH if base_name == MAIN_BRANCH else REMOTE_STAGING_BRANCH
         self._git.fetch(self._gate, self._app_token.current())
-        base = self._git.merge_base(self._gate, REMOTE_STAGING_BRANCH, sha)
+        base = self._git.merge_base(self._gate, base_ref, sha)
         if base is None:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                f"sha: PR head {sha[:GRADE_SHORT_SHA]} shares no history with `{STAGING_BRANCH}`; "
-                f"rebase it on `{STAGING_BRANCH}` and grade again",
+                f"sha: PR head {sha[:GRADE_SHORT_SHA]} shares no history with `{base_name}`; "
+                f"rebase it on `{base_name}` and grade again",
             )
         return base
 
@@ -1392,9 +1414,9 @@ class ExecuteRequestUseCase:
             (self._approve_worktree / done_commit.SPRINT_STATUS).write_text(text, encoding="utf-8")
         head = self._git.commit_all(
             self._approve_worktree,
-            DONE_MESSAGE.format(story_id=story_id),
+            done_commit.MESSAGE.format(story_id=story_id),
             self._app_token.identity(),
-            DONE_TRAILER,
+            done_commit.TRAILER,
         )
         changed = self._git.changed_paths(self._approve_worktree, sha, head)
         if set(changed) - ({spec} | ({done_commit.SPRINT_STATUS} if edited else set())):

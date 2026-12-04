@@ -4,6 +4,7 @@ import pytest
 
 from celestia.modules.github_writes.models.requests.push_branch_request import PushBranchRequest
 from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
+from celestia.modules.observing.usecases.fakes import FakeSnapshots
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit, token_refused
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
@@ -192,3 +193,77 @@ def test_should_read_the_worktree_from_the_work_clone_when_a_shared_role_pushes(
 
     # Assert
     assert git.worktrees == [tmp_path / "po"]
+
+
+def _setup_snapshots(worktree, branch="setup/ci-workflow", kind="setup"):
+    return FakeSnapshots(
+        {
+            "worktrees": [
+                {
+                    "path": str(worktree),
+                    "kind": kind,
+                    "branch": branch,
+                    "head": "c9",
+                    "dirty": False,
+                }
+            ]
+        }
+    )
+
+
+def test_should_push_the_recorded_setup_branch_when_a_setup_storys_worktree_owns_it(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = FakePushGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/setup/ci-workflow": "c9"},
+    )
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, _setup_snapshots(worktree))
+
+    # Act
+    result = target.execute(_request(DEV, "setup/ci-workflow"))
+
+    # Assert
+    assert (result.branch, result.sha) == ("setup/ci-workflow", "c9")
+    assert git.worktrees == [worktree]
+
+
+def test_should_refuse_cf206_when_a_setup_worktree_pushes_another_setup_branch(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = FakePushGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/setup/other-workflow": "c9"},
+    )
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, _setup_snapshots(worktree))
+
+    # Act
+    act = lambda: target.execute(_request(DEV, "setup/other-workflow"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.BRANCH_NOT_OWN
+    assert git.calls == []
+
+
+def test_should_refuse_cf206_when_a_setup_worktree_pushes_a_story_branch(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = FakePushGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/story/0-1-login": "c9"},
+    )
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, _setup_snapshots(worktree))
+
+    # Act
+    act = lambda: target.execute(_request(DEV, "story/0-1-login"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.BRANCH_NOT_OWN
+    assert git.calls == []

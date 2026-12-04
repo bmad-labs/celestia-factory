@@ -144,6 +144,7 @@ def _world(
     documents=None,
     broken=None,
     staging=STAGING,
+    main=None,
     bus=None,
     checks=(),
     plan_repository=None,
@@ -167,6 +168,8 @@ def _world(
     )
     snapshots = FakeSnapshots(dict(documents or {}), dict(broken or {}))
     git = FakeGit(refs={"origin/staging": staging} if staging is not None else {})
+    if main is not None:
+        git.refs["origin/main"] = main
     bus = bus or FakeBus()
     github = FakeChecks(tuple(checks))
     target = SetRunStateUseCase(
@@ -334,6 +337,23 @@ def test_should_write_one_claimed_move_when_every_check_passes(tmp_path):
         "lab_loop": 0,
         "review_cycle": 0,
     }
+
+
+def test_should_record_the_origin_main_commit_when_a_setup_story_is_claimed(tmp_path):
+    # Arrange
+    main = "d" * 40
+    setup_plan = PLAN.replace(
+        "    title: Claim the next ready Story\n    kind: feature",
+        "    title: Claim the next ready Story\n    kind: setup",
+    )
+    world = _world(tmp_path, plan=setup_plan, main=main)
+
+    # Act
+    world.target.execute(_request())
+
+    # Assert
+    [record] = _state_records(world)
+    assert record.fields["sha"] == main
 
 
 def test_should_stamp_the_move_with_the_caller_when_the_dm_claims(tmp_path):

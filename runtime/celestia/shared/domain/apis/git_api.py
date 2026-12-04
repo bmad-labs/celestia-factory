@@ -138,6 +138,19 @@ class GitApi(Protocol):
         """`git diff -U0 <base> <head>` over `paths` when given: the added and removed lines, which step 3 reads."""
         ...
 
+    def commit_subjects(self, path: Path, base: str | None, head: str) -> tuple[str, ...]:
+        """`git log --format=%s <base>..<head>`, or every subject of `head` when `base` is None.
+
+        The gate clone's squash merge of a Setup PR carries `<Story id>: <title>` (`github.md:74`), so the
+        sync matches a merged Setup Story to the commit that brought it to `main`. A `base` of None reads
+        the whole history, which a retry after a refused sync needs: `staging` may already hold `main`.
+        """
+        ...
+
+    def commit_ids(self, path: Path, base: str, head: str) -> tuple[str, ...]:
+        """`git log --format=%H <base>..<head>`: the commits after `base` that reached `head`."""
+        ...
+
     def file_at(self, path: Path, ref: str, file: str) -> str | None:
         """`git show <ref>:<file>`: the text the commit holds, or None when it holds no such file."""
         ...

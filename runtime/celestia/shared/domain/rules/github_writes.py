@@ -11,7 +11,11 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from celestia.shared.domain.apis.github_api import GitHubApi
-from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX, RETRO_BRANCH_PREFIX
+from celestia.shared.domain.constants.branches import (
+    PLAN_BRANCH_PREFIX,
+    RETRO_BRANCH_PREFIX,
+    SETUP_BRANCH_PREFIX,
+)
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.github_objects import Comment
@@ -132,15 +136,21 @@ def may_assign_user(role: Role) -> bool:
     return role in ASSIGN_USER_ROLES
 
 
-def own_branch(role: Role, worktree: Path, branch: str) -> bool:
+def own_branch(role: Role, worktree: Path, branch: str, setup_branch: str | None = None) -> bool:
     """True when `branch` is the caller's own branch: its Role's kind, and its own Story for a Dev Agent.
 
     A shared Role's worktree is `<work>/<role>`; a Dev Agent's is `<work>/lab-<n>/story-<id>`, so the Story
-    id comes from the folder AD-8 gives it (AD-23: a Dev Agent pushes only its own Story branch).
+    id comes from the folder AD-8 gives it (AD-23: a Dev Agent pushes only its own Story branch). A Dev
+    worktree whose `worktrees.json` entry says `kind: setup` also owns that one recorded `setup/<slug>`
+    branch, and no other setup branch: a setup Story starts on `main`, so its name carries no Story id.
     """
     if role is Role.DEV:
         story = worktree.name.removeprefix(_STORY_WORKTREE)
         if not worktree.name.startswith(_STORY_WORKTREE) or not story:
             return False
+        # A setup worktree owns the one recorded `setup/<slug>` branch and no `story/` branch: a setup
+        # Story starts on `main`, so its spec is no Ticket Tree file its PR may carry (AD-23, J13).
+        if setup_branch is not None:
+            return branch == setup_branch and branch.startswith(SETUP_BRANCH_PREFIX)
         return branch.startswith(f"story/{story}-")
     return any(branch.startswith(prefix) for prefix in BRANCH_PREFIXES.get(role, ()))

@@ -195,7 +195,14 @@ User, body read-back → gaps → question, and it merged with `approved_by`. Sc
 stdout/stderr defect that Story 9.12 fixes; PR #54 was validated green but graded Bronze. The case's
 scenario-2 environment line, spool path and `records tail` refusal are case defects (recorded in the
 run's `summary.md`). A fifth finding: the DM never delivered a verdict request to the Review Lead (one
-logged pane nudge), which is 9.5's. Re-run scenario 4 after 9.12 merges.
+logged pane nudge), which is 9.5's.
+
+A second attempt after 9.12 merged, `tests/uat/run/2026-12-05-03/`, is also **BLOCKED** on scenario 4:
+the 9.12 coverage fix works (`coverage-changed-lines` success), but a real `factory-quality/duplication`
+red (`5.32121 > 5.30224`) made the grade Bronze, so no Silver Escalation existed to read. The DM sent the
+Story back (`run set claimed`, lab_loop 1) and **no Dev session launched**, through the reconcile loop and
+a runner restart; a defect outside this Story (fix branch `fix/reconcile-claimed`). The DM block item and
+the `CF304` refusal both carried the check name and its head/tail, so 9.12's carrier works.
 
 **Not proven:** the live GitHub round trip (a real `gh` body parse, a real App comment, a real `gh pr
 ready`), a real court acting on the words, and the inline-comment read against real review data.

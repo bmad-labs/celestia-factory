@@ -18,6 +18,9 @@ from celestia.shared.domain.rules.story_spec import STATUS_LINE, frontmatter_lin
 
 SPRINT_STATUS = f"{IMPLEMENTATION_ARTIFACTS}/sprint-status.yaml"
 DONE = "done"
+# AD-6, `git.md:31`: the `done` commit's message and the trailer that names who wrote it.
+MESSAGE = "{story_id}: done"
+TRAILER = (("Factory-Agent", "runner"),)
 _SPRINT_LINE = re.compile(
     r"^(?P<lead>\s*)(?P<key>[A-Za-z0-9_.-]+):\s*(?P<value>[a-z-]+)(?P<tail>\s*(?:#.*)?)$"
 )

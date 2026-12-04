@@ -10,24 +10,36 @@ from celestia.modules.delivery.usecases.blueprint_drift_report import (
     reconcile_drift,
     sections_digest,
 )
+from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import (
     MERGE_WORKTREE,
     REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
     STAGING_BRANCH,
 )
+from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.blueprint_drift import Drift
 from celestia.shared.domain.rules.github_watch import main_cursor, watch_snapshot
 from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
+from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.setup_worktree import (
+    load_worktrees,
+    mentions_story,
+    setup_branches,
+)
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -35,7 +47,10 @@ from celestia.utils.factory_error import FactoryError
 SYNC_PROBLEM = "sync:main-staging"
 PO = "po"
 DELIVERY_MANAGER = "delivery-manager"
+SETUP = "setup"
+DONE = "done"
 HEAD = "HEAD"
+RUN_STATE = "run-state"
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +80,7 @@ class SyncStagingHandler:
         bus: CommandBus,
         plan: PlanRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        github: GitHubApi | None = None,
     ) -> None:
         self._git = git
         self._app_token = app_token
@@ -76,6 +92,7 @@ class SyncStagingHandler:
         self._bus = bus
         self._plan = plan
         self._now = now
+        self._github = github
 
     def execute(self, command: SyncStagingCommand) -> None:
         # The watch still holds the old head: it saves its cursor only after this command returns.
@@ -194,14 +211,174 @@ class SyncStagingHandler:
             self._git.worktree_add_detached(self._gate, merge, base)
         conflicts = self._git.merge(merge, REMOTE_MAIN_BRANCH, self._app_token.identity())
         if conflicts:
+            self._ask_to_merge(head, staging_sha, conflicts)
             raise FactoryError(
                 ErrorCode.STAGING_CONFLICT,
                 f"main does not merge into staging: both changed {', '.join(conflicts)}; "
                 "merge main into staging by hand, push staging, and start again",
             )
-        if self._git.ref_sha(merge, "HEAD") != staging_sha:
+        # AD-6, AD-7: a Setup Story merged to `main` gets its status-only `done` in this same sync, so
+        # one push carries the merge and the `done`.
+        self._write_setup_done(merge, head, staging_sha)
+        if self._git.ref_sha(merge, HEAD) != staging_sha:
             with_token(self._app_token, lambda token: self._git.push(merge, STAGING_BRANCH, token))
         return head
+
+    def _ask_to_merge(self, head: str, staging_sha: str | None, conflicts: list[str]) -> None:
+        """AD-7: one `decision` Escalation naming the paths a refused sync could not merge.
+
+        Its request id names both heads, so a second refusal for the same heads finds the first issue.
+        The health problem still opens in the caller, so `celestia status` shows the same fact.
+        """
+        context = (
+            f"`main` at {head} and `staging` at {staging_sha or 'no branch'} both changed: "
+            f"{', '.join(conflicts)}. `staging` did not move."
+        )
+        try:
+            self._bus.execute(
+                OpenEscalationCommand(
+                    agent_id=DELIVERY_MANAGER,
+                    role=Role.DELIVERY_MANAGER,
+                    request_id=f"runner:sync-staging:{head}:{staging_sha or 'none'}",
+                    escalation_kind=EscalationKind.DECISION,
+                    question="May I merge main into staging? It refused on conflicting paths.",
+                    context=context,
+                    options=("I merged main into staging by hand", "Leave staging behind main"),
+                    recommendation=(
+                        "merge main into staging by hand, push staging, then ask "
+                        "`celestia request sync-staging` again"
+                    ),
+                    default="staging stays behind main, and the next sync refuses again.",
+                    default_safe=True,
+                )
+            )
+        except Exception as error:  # noqa: BLE001 -- the refusal stands; the next loop reports it again
+            logger.warning("the sync-conflict Escalation was not opened: %r", error)
+
+    def _write_setup_done(self, merge: Path, head: str, staging_sha: str | None) -> None:
+        """Write each Setup Story merged to `main` its status-only `done` before the one push.
+
+        Two facts prove one merge, never a coincidence. A squash subject in this sync's own commits
+        (`staging_sha..head`) that starts with the Story id and a canonical separator names the Story,
+        whether the title used a colon or a space (`github.md:74`). And the branch `worktrees.json`
+        records for the Story must hold, in `main`, exactly the content it changed: that survives a
+        retry after a refused sync and a hand-merge, where this sync's commit range is empty. A Story
+        whose spec is already `done`, or that has no readable spec, writes nothing.
+        """
+        try:
+            stories = self._plan.stories()
+            if not any(story.kind == SETUP for story in stories):
+                return
+            subjects = self._git.commit_subjects(self._gate, staging_sha, head)
+        except (FactoryError, OSError) as error:
+            logger.warning("no Setup Story `done` is written; the plan or history did not read: %r", error)
+            return
+        document, _, _ = load_worktrees(self._snapshots)
+        branches = setup_branches(document)
+        for story in stories:
+            if story.kind != SETUP:
+                continue
+            merged = any(mentions_story(subject, story.id) for subject in subjects)
+            branch = branches.get(story.id)
+            if not merged and branch is not None:
+                merged = self._branch_content_merged(branch)
+            if not merged and branch is not None:
+                merged = self._merged_pr(story.id, branch, head)
+            if merged:
+                self._done_on(merge, story.id)
+
+    def _branch_content_merged(self, branch: str) -> bool:
+        """True when `main` holds, at every path the branch changed, the branch tip's content.
+
+        A squash merge keeps no branch commit in `main`'s history, so the content is the proof. A branch
+        that is absent, or whose files differ, is not merged; a read fault answers False and the next
+        sync or the request retry reads again.
+        """
+        try:
+            tip = self._git.ref_sha(self._gate, f"refs/remotes/origin/{branch}")
+            if tip is None:
+                return False
+            base = self._git.merge_base(self._gate, REMOTE_MAIN_BRANCH, tip)
+            if base is None:
+                return False
+            if base == tip:
+                # The branch tip is an ancestor of `main`: a normal merge, not only a squash.
+                return True
+            changed = self._git.changed_paths(self._gate, base, tip)
+            if not changed:
+                return False
+            return all(
+                self._git.file_at(self._gate, tip, path)
+                == self._git.file_at(self._gate, REMOTE_MAIN_BRANCH, path)
+                for path in changed
+            )
+        except (FactoryError, OSError) as error:
+            logger.warning("the setup branch %s did not read: %r", branch, error)
+            return False
+
+    def _merged_pr(self, story_id: str, branch: str, head: str) -> bool:
+        """True when a merged PR whose head branch is the Story's brought its commit to `main`.
+
+        This is the proof that survives a deleted head branch: GitHub still names the PR of a squash
+        commit. The range starts at the claim's `main` SHA, so no commit before this Story can match.
+        """
+        if self._github is None:
+            return False
+        sha = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id))).sha
+        if sha is None:
+            return False
+        try:
+            for commit in self._git.commit_ids(self._gate, sha, head):
+                number = self._github.pull_for_commit(commit)
+                if number is None:
+                    continue
+                state = self._github.read_pr(number)
+                if state.merged_at is not None and state.head_branch == branch:
+                    return True
+        except (FactoryError, OSError) as error:
+            logger.warning("Story %s: the merged PR did not read: %r", story_id, error)
+        return False
+
+    def _done_on(self, merge: Path, story_id: str) -> None:
+        """One status-only `done` commit for one Story on the merge worktree; a spec that cannot be
+        read, or that already says `done`, writes nothing for that Story alone."""
+        found = self._git.ls_tree(merge, HEAD)
+        paths = spec_paths(found, story_id)
+        if len(paths) != 1:
+            logger.warning(
+                "Story %s holds %d specs in the merged tree; no `done` is written", story_id, len(paths)
+            )
+            return
+        spec = paths[0]
+        text = self._git.file_at(merge, HEAD, spec)
+        after = None if text is None else done_commit.spec_status_done(text)
+        sprint: tuple[str, tuple[str, ...]] | None = None
+        sprint_text = self._git.file_at(merge, HEAD, done_commit.SPRINT_STATUS)
+        if sprint_text is not None and done_commit.sprint_has_story(sprint_text, story_id):
+            sprint = done_commit.sprint_status_done(sprint_text, story_id)
+        if after is None and sprint is None:
+            return
+        if text is not None and after is not None:
+            (merge / spec).write_text(after, encoding="utf-8")
+        if sprint is not None:
+            sprint_after, _ = sprint
+            (merge / done_commit.SPRINT_STATUS).write_text(sprint_after, encoding="utf-8")
+        before = self._git.ref_sha(merge, HEAD)
+        if before is None:
+            return
+        head = self._git.commit_all(
+            merge,
+            done_commit.MESSAGE.format(story_id=story_id),
+            self._app_token.identity(),
+            done_commit.TRAILER,
+        )
+        diff = self._git.diff(merge, before, head, (spec, done_commit.SPRINT_STATUS))
+        changed = self._git.changed_paths(merge, before, head)
+        if set(changed) - {spec, done_commit.SPRINT_STATUS} or not done_commit.status_lines_only(diff, spec):
+            raise FactoryError(
+                ErrorCode.DONE_DIFF_INVALID,
+                f"the `done` commit of Story {story_id} changes more than its status lines",
+            )
 
     def _notify(self, previous: str | None, head: str, healed: bool, drift: tuple[Drift, ...] = ()) -> None:
         """One `notice` to the PO when `main` moved or a refused sync healed; a first start names nothing."""
