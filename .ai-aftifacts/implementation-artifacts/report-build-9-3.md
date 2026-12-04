@@ -218,3 +218,25 @@ Gates after the fix: format **1137 files already formatted**; checks **All check
 `test_build_result.py` 39, `test_confirm_final_save_usecase.py` 15, `test_load_config.py` 40 — 153.
 
 **Not proven:** the same real-call and court limits as round 0. `tests/uat/run/` was not touched.
+
+## Final fix
+
+Source: `triage-9-3-r4.md`, base `c0fd9e3`. H1, H2, H3 and L1 fixed; L2, L3 and L4 are accepted in the
+triage and need no code.
+
+| Id | Fix | Proven by |
+| --- | --- | --- |
+| H1 | `ReadBuildResultUseCase` takes `ClockApi`; the wait compares `clock.awake_since(first_seen).total_seconds` (`read_build_result_usecase.py:291`) with `wait_min * 60`. `pr_wait_outcome` takes awake `waited_seconds`, not a wall-clock pair. `runner_app.py` passes `outside.clock(records)` | `test_should_keep_waiting_when_a_logged_sleep_spans_the_wait_window`; `test_should_write_the_blocked_result_when_the_awake_time_reaches_the_wait_window` |
+| H2 | `_attempt(story_id, ...)` keeps only `session.started` records whose `story_id` is this Story's, then takes the newest; the Lab loop count stays the fallback | `test_should_key_the_wait_to_its_own_story_when_the_lab_log_holds_two_stories` |
+| H3 | The first sighting is set before `_pr_at_head`, so a fault at the first read starts the clock; a later clean read past the window blocks | `test_should_start_the_clock_at_a_faulting_first_read_and_block_at_a_clean_read_past_the_window` |
+| L1 | `_forget_story(story_id, keep)` drops the Story's wait and evidence keys when its run leaves `building`, or keeps only the newest attempt when a newer session appears | `test_should_drop_the_storys_wait_and_evidence_when_its_run_leaves_building`; `test_should_drop_the_old_attempt_when_a_newer_session_starts` |
+
+Revert check, one at a time: wall time in `_await_pr` fails the logged-sleep test; dropping the
+`story_id` filter fails the two-Story test; moving `setdefault` after the proof fails the faulting-first-read
+test; deleting both `_forget_story` calls fails the two L1 tests. Each was restored before the gates.
+
+Gates after the fix: format **1137 files already formatted**; checks **All checks passed!**; pytest
+**6081 passed, 0 failed**; installer **36 pass, 0 fail**. Targeted: `test_read_build_result_usecase.py` 65,
+`test_build_result.py` 39 — 104 together.
+
+**Not proven:** the same real-call and court limits as round 0. `tests/uat/run/` was not touched.
