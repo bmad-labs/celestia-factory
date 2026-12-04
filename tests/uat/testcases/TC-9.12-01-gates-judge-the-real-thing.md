@@ -5,8 +5,8 @@ its criterion records, a measured check reads stdout only, a planned package rai
 unit's Retro PR merges without a `sprint-status.yaml`, and a red check's `CF304` refusal and Delivery Manager
 item carry the check's summary and the last lines of its output.
 
-**Status**: NOT RUN — the case needs a court on `factory-lab` with a real subscription turn; the build fixed
-the code, wrote this case and started no court.
+**Status**: NOT RUN — the case needs a court on `factory-lab` with a real subscription turn; no court was
+started, and no block below has been executed against one.
 
 **Host / environment**: the VM `factory-lab` (`tart-box start`), the Factory source at `$PROJECT_ROOT`, the
 scratch product repo at `$PRODUCT_ROOT`, and the Factory home at `$FACTORY_HOME`. The court spends real Claude
@@ -15,6 +15,10 @@ Code tokens.
 **Harness gate**: Control YES — the agent runs the real `celestia` CLI and the runner socket on the guest.
 Observation YES — the run records `runs/<id>/holdouts.jsonl`, `runs/<id>/state.jsonl`, the PR check runs and
 `agents/delivery-manager/inbox.jsonl` are read back; no assertion rests on what a CLI prints about itself.
+
+**Limits**: every command below uses a flag the shipped catalog declares
+(`shared/domain/rules/agent_command_catalog.py`) and carries a `--request-id` on a write; an agent command
+prints its response object, so no call adds an output switch. No command has run yet, so the case is NOT RUN.
 
 **Priority**: Critical.
 
@@ -40,18 +44,26 @@ export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the Factory source}"
 export PRODUCT_ROOT="${PRODUCT_ROOT:?export PRODUCT_ROOT to the scratch product repo}"
 export FACTORY_HOME="${FACTORY_HOME:?export FACTORY_HOME to the Factory home}"
 export RUN_DIR="${RUN_DIR:?export RUN_DIR to this run's folder}"
+export HEAD="${HEAD:?export HEAD to the Story PR head SHA}"
+export PR="${PR:?export PR to the Story PR number}"
+export RETRO_PR="${RETRO_PR:?export RETRO_PR to the Retro PR number}"
+export RETRO_HEAD="${RETRO_HEAD:?export RETRO_HEAD to the Retro PR head SHA}"
+export SLUG="${SLUG:?export SLUG to the quick spec slug}"
 export CELESTIA="$FACTORY_HOME/bin/celestia"
 export FACTORY="$FACTORY_HOME/gate/state/.factory"
 ```
 
 ## Scenario 1: an uncovered Story reviews on its criterion records
 
-**Given** a Story no Holdout Scenario covers is `validating` at the PR head, and the App Validator records each proven criterion with `"$CELESTIA" holdout result --target story --story_id 9-12 --criterion 1-2-3 --sha <head> --result pass`  
+**Given** a Story no Holdout Scenario covers is `validating` at the PR head, and the App Validator records each proven criterion with `"$CELESTIA" holdout result --target story --story-id 9-12 --criterion 1-2-3 --sha "$HEAD" --result pass --request-id uat-9-12-s1-holdout`  
 **When** the Review Lead moves the Story to `reviewing` at that SHA  
 **Then** `runs/9-12/holdouts.jsonl` holds one `holdout.result` whose fields carry `criterion: "1-2-3"` and no `scenario_id`, the move is written, and the packet names `criterion 1-2-3: pass`  
 
 ```bash
-"$CELESTIA" run set --story_id 9-12 --to reviewing --sha <head> --json \
+"$CELESTIA" holdout result --request-id "uat-9-12-s1-holdout" \
+  --target story --story-id 9-12 --criterion 1-2-3 --sha "$HEAD" --result pass
+"$CELESTIA" run set --request-id "uat-9-12-s1-reviewing" \
+  --story-id 9-12 --to reviewing --sha "$HEAD" \
   > "$RUN_DIR/evidence/reviewing.json"
 jq -c 'select(.kind == "holdout.result")' "$FACTORY/runs/9-12/holdouts.jsonl" \
   > "$RUN_DIR/evidence/criterion-record.jsonl"
@@ -66,7 +78,7 @@ grep -c 'criterion 1-2-3: pass' "$RUN_DIR/evidence/reviewing.json" \
 **Then** the `factory-quality/coverage-changed-lines` check run is `success` with title `40 >= 30`  
 
 ```bash
-gh api "repos/<owner>/<repo>/commits/<head>/check-runs" \
+gh api "repos/<owner>/<repo>/commits/$HEAD/check-runs" \
   > "$RUN_DIR/evidence/check-runs.json"
 ```
 
@@ -77,8 +89,13 @@ gh api "repos/<owner>/<repo>/commits/<head>/check-runs" \
 **Then** the Grade holds no `unplanned-dependency` flag for that manifest, and a second PR that adds a package the entry does not list holds one  
 
 ```bash
-"$CELESTIA" request execute --action grade --pr <pr> --sha <head> --json \
+"$CELESTIA" request --request-id "uat-9-12-s3-grade" \
+  --action grade --story-id 9-12 --pr "$PR" --sha "$HEAD" \
   > "$RUN_DIR/evidence/grade.json"
+"$CELESTIA" request --request-id "uat-9-12-s3-grade-unlisted" \
+  --action grade --story-id 9-12 --pr "${OTHER_PR:?export OTHER_PR to the second PR number}" \
+  --sha "${OTHER_HEAD:?export OTHER_HEAD to the second PR head SHA}" \
+  > "$RUN_DIR/evidence/grade-unlisted.json"
 ```
 
 ## Scenario 4: a quick unit's Retro PR merges without a sprint-status line
@@ -88,7 +105,8 @@ gh api "repos/<owner>/<repo>/commits/<head>/check-runs" \
 **Then** the merge runs, the answer names the `spec-<slug>` retrospective, and no `CF412` names a path the PR did not change  
 
 ```bash
-"$CELESTIA" request execute --action merge --pr <retro-pr> --sha <retro-head> --work_unit spec-<slug> --json \
+"$CELESTIA" request --request-id "uat-9-12-s4-merge" \
+  --action merge --pr "$RETRO_PR" --sha "$RETRO_HEAD" --work-unit "spec-$SLUG" \
   > "$RUN_DIR/evidence/retro-merge.json"
 ```
 
@@ -99,7 +117,8 @@ gh api "repos/<owner>/<repo>/commits/<head>/check-runs" \
 **Then** the answer is `CF304`, its message names `factory-quality/tests: failure — 3 tests failed` and the assert line, and `agents/delivery-manager/inbox.jsonl` holds one `health` item keyed `runner:review-blocked:<story>:<sha>` whose `detail` holds the same text, the SHA and the PR number  
 
 ```bash
-"$CELESTIA" run set --story_id 9-12 --to reviewing --sha <head> --pr <pr> --json \
+"$CELESTIA" run set --request-id "uat-9-12-s5-reviewing" \
+  --story-id 9-12 --to reviewing --sha "$HEAD" --pr "$PR" \
   > "$RUN_DIR/evidence/cf304.json" 2>&1 || true
 cp "$FACTORY/agents/delivery-manager/inbox.jsonl" \
   "$RUN_DIR/evidence/dm-inbox.jsonl"
