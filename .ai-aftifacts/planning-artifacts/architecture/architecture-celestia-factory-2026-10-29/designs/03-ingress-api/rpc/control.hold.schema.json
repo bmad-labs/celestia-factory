@@ -37,7 +37,8 @@
             "description": "A fixed Agent id (`po`, `lab-1-dev`) or the display name the active Term Set gives it"
           },
           "hold": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Set or clear the flag. Omit it, with `clear_draft`, to leave the flag as it is"
           },
           "clear_draft": {
             "type": "boolean",
@@ -46,8 +47,7 @@
           }
         },
         "required": [
-          "agent_id",
-          "hold"
+          "agent_id"
         ],
         "additionalProperties": false
       }
@@ -149,6 +149,7 @@
                     "CF201",
                     "CF101",
                     "CF102",
+                    "CF302",
                     "CF302"
                   ]
                 }

@@ -3733,7 +3733,7 @@
     },
     {
       "name": "control.hold",
-      "summary": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. With `clear_draft`, clear the Agent's stuck prompt line and record the cleared text; the Agent must be `idle`.",
+      "summary": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. With `clear_draft`, clear the Agent's stuck prompt line and record the cleared text; the Agent must be `idle`. Give `hold`, `clear_draft`, or both; with `clear_draft` alone the hold flag does not change.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -3747,9 +3747,10 @@
         },
         {
           "name": "hold",
-          "required": true,
+          "required": false,
           "schema": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Set or clear the flag. Omit it, with `clear_draft`, to leave the flag as it is"
           }
         },
         {

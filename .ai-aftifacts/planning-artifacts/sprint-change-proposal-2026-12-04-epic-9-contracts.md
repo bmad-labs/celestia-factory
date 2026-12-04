@@ -212,10 +212,10 @@ OLD:
 NEW:
 
 ```
-    "description": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. With `clear_draft`, clear the Agent's stuck prompt line and record the cleared text; the Agent must be `idle`.",
+    "description": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. With `clear_draft`, clear the Agent's stuck prompt line and record the cleared text; the Agent must be `idle`. Give `hold`, `clear_draft`, or both; with `clear_draft` alone the hold flag does not change.",
 ```
 
-**C4.2 — `designs/03-ingress-api/_api.json:5102`** (the request schema; new optional property, after `hold`).
+**C4.2 — `designs/03-ingress-api/_api.json:5099`** (the request schema; `hold` becomes optional and `clear_draft` is added after it).
 
 OLD:
 
@@ -234,7 +234,8 @@ NEW:
 
 ```
         "hold": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Set or clear the flag. Omit it, with `clear_draft`, to leave the flag as it is"
         },
         "clear_draft": {
           "type": "boolean",
@@ -243,14 +244,15 @@ NEW:
         }
       },
       "required": [
-        "agent_id",
-        "hold"
+        "agent_id"
       ],
 ```
 
-`clear_draft` is not required, so an existing call keeps its meaning. The `default: false` states the absent case.
+`hold` is optional, so `celestia hold <agent> --clear-draft` can clear a draft without setting the flag; with
+`clear_draft` alone the flag keeps its value. A call gives `hold`, `clear_draft`, or both; with neither the use case
+refuses `CF302` (C4.3). The `default: false` states the absent case.
 
-**C4.3 — `designs/03-ingress-api/_api.json:5194`** (the error list; one row after `CF102`).
+**C4.3 — `designs/03-ingress-api/_api.json:5193`** (the error list; two rows after `CF102`).
 
 OLD:
 
@@ -272,12 +274,18 @@ NEW:
       [
         "CF302",
         "`clear_draft` was asked for, and the Agent is not idle"
+      ],
+      [
+        "CF302",
+        "Neither `hold` nor `clear_draft` is given"
       ]
     ],
 ```
 
 `CF302` (`STATE_MOVE_INVALID`, `error-codes.md`) is the existing code for a state change from the wrong state. RD-2
-asks for a refusal, not a new code.
+asks for a refusal, not a new code. Both cases use it: a non-`idle` Agent, and a call that names neither action. The
+second case is a use-case refusal, not a schema `anyOf`, because an `anyOf` would answer `CF101` (input does not
+match the schema) and the clause names `CF302`.
 
 **C4.4 — `designs/03-ingress-api/user-control.md:14`** (the User command row).
 
@@ -396,6 +404,12 @@ Rebuilt by `tools/render_api.py`: `rpc/control.hold.md`, `rpc/control.hold.schem
 `03-ingress-api/README.md`. Rebuilt by `tools/render_records.py`: `hold.draft-cleared.md`,
 `hold.draft-cleared.schema.json`, `hold.draft-cleared.examples.json`, `02-factory-records/README.md`.
 
+**Amendment — review round 1 (T10), 2026-12-04.** The first shape kept `hold` required, so
+`celestia hold <agent> --clear-draft` could not run without also setting the flag, and RD-2's command was not
+executable. C4.2 now makes `hold` optional and C4.3 adds the `CF302` refusal for a call that names neither action.
+With `clear_draft` alone the flag keeps its value. One example, "Clear a draft without changing the hold flag", shows
+the shape.
+
 ### C5 — Three design sentences
 
 - Tier: **detail**. No decision. Each edit stays inside a line that already states the rule, or removes a line that
@@ -499,6 +513,7 @@ Success criteria:
 | E3 | Clause 5 cites `modules.md:189` for the removed `done` sentence. In tree `003bdec` the sentence is on `modules.md:190`. | Settled: C5.2 quotes line 190. |
 | E4 | Clause 5 calls the third edit a "holdout row". `hooks.md` has no holdout table row; the sentence that matches holdout reads through `Bash` is the note under the Events table at `:48-51`. | Settled: C5.3 edits that note, which is where the PreToolUse row's holdout rule is explained. |
 | E5 | Clause 5 says `01-claim-and-build.puml:108` shows the Validator wake. | Confirmed at that line. |
+| E6 | Review round 1 (T10): clause 4's first shape kept `hold` required, so `celestia hold <agent> --clear-draft` could not clear a draft without also setting the flag, which RD-2 does not ask for (`reliability-decisions.md:27-29`). | Settled by the leader on 2026-12-04: `hold` is optional, a call names `hold`, `clear_draft`, or both, and a call with neither refuses `CF302`. With `clear_draft` alone the flag keeps its value. See C4.2, C4.3 and the amendment note in §4. |
 
 Out of scope, recorded for the leader:
 
