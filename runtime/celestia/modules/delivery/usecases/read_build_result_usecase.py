@@ -103,10 +103,12 @@ class ReadBuildResultUseCase:
         self._bus = bus
         self._home = home
         self._now = now
-        # The first sighting of each `(story, head)` in `in-review` with no PR; a restart loses it (G1).
-        self._first_seen: dict[tuple[str, str], datetime] = {}
-        # Evidence moved out of the worktree before the verdict, kept for the read that writes the result.
-        self._evidence: dict[tuple[str, str], list[str]] = {}
+        # The first sighting of each attempt (`story`, `lab_loop`) in `in-review` with no PR; a restart
+        # loses it (G1).
+        self._first_seen: dict[tuple[str, int], datetime] = {}
+        # Evidence moved out of the worktree before the verdict, kept per attempt for the read that writes
+        # the result.
+        self._evidence: dict[tuple[str, int], list[str]] = {}
 
     def execute(self, session_id: str) -> BuildResultResponse:
         """`hook.stop`: a turn ended, so read the build of the Dev Agent session that ended.
@@ -127,17 +129,18 @@ class ReadBuildResultUseCase:
         if session.role is not Role.DEV or session.story_id is None:
             return BuildResultResponse()
         records = self._records.records(record_source(RUN_STATE, story_id=session.story_id))
-        outcome = self._read(session.story_id, records, prove=False, live=False)
+        outcome = self._read(session.story_id, records, prove=False)
         if outcome is not None:
             self._bus.execute(StopSessionCommand(session.agent_id, STORY_END))
         return BuildResultResponse()
 
     def execute_loop(self) -> BuildResultResponse:
-        """`loop`: read every `building` run whose Dev Agent session is gone and whose HEAD has no result.
+        """`loop`: read every `building` run, and retry a lost `story-end` stop.
 
         This runs before the reconcile pass, so the record a killed Dev Agent never wrote is in the log
-        the reconcile reads in the same loop. A run whose session still lives is left alone: its `Stop`
-        hook is the reader, and its build may not be finished yet.
+        the reconcile reads in the same loop. A run whose Dev lives is read too: only the loop calls `gh`,
+        so the `Stop` hook alone could never prove the PR (T1). A live Dev Agent whose run already holds a
+        result at its HEAD is stopped again, whatever state the run moved to since (T2).
         """
         sessions = self._sessions()
         if sessions is None:
@@ -153,37 +156,43 @@ class ReadBuildResultUseCase:
     def _pass(self, path: str, sessions: list[Session]) -> None:
         records = self._records.records(path)
         run = Run.from_records(records)
-        if run.state is not RunState.BUILDING or run.lab_id is None:
+        if run.lab_id is None:
             return
         agent_id = f"{run.lab_id}-{DEV_AGENT}"
         live = live_dev_session(sessions, run.story_id, agent_id, self._locks, self._process) is not None
-        outcome = self._read(run.story_id, records, prove=True, live=live)
+        if live and has_result(records, self._head(run)):
+            # A stop the session never took is retried whatever state the run moved to since (T2).
+            self._bus.execute(StopSessionCommand(agent_id, STORY_END))
+        if run.state is not RunState.BUILDING:
+            return
+        outcome = self._read(run.story_id, records, prove=True)
         if outcome is not None:
             self._bus.execute(StopSessionCommand(agent_id, STORY_END))
 
-    def _read(self, story_id: str, records: list[Record], prove: bool, live: bool) -> BuildOutcome | None:
+    def _head(self, run: Run) -> str | None:
+        """The HEAD of this Story's worktree, or None when the pass cannot read one."""
+        return self._git.ref_sha(story_worktree(self._home.work, run.lab_id, run.story_id), HEAD)
+
+    def _read(self, story_id: str, records: list[Record], prove: bool) -> BuildOutcome | None:
         """One run's result, written and reported; None when this attempt is read already, not building,
         waiting for its PR, or a turn that ended before a build verdict.
 
         `prove` is True only on the loop path: the hook answers in 2 s and never fetches or calls `gh`
-        (`hooks.md:14`). `live` is True when the Dev session still runs, so a result already written can
-        have its `story-end` stop retried (T2).
+        (`hooks.md:14`).
         """
         run = Run.from_records(records)
         if run.state is not RunState.BUILDING or run.lab_id is None:
             return None
         baseline = baseline_revision(records)
         worktree = story_worktree(self._home.work, run.lab_id, story_id)
-        head = self._git.ref_sha(worktree, HEAD)
+        head = self._head(run)
         if has_result(records, head):
-            # The head's result is written: only a PR that arrived late, or a lost stop, is news.
+            # The head's result is written: only a PR that arrived late is news.
             if prove:
                 self._ring_late(story_id, run.lab_id, records, worktree, head)
-            if prove and live:
-                self._bus.execute(StopSessionCommand(f"{run.lab_id}-{DEV_AGENT}", STORY_END))
             return None
         moved = self._keep_evidence(worktree, story_id)
-        self._kept_evidence(story_id, head, moved)
+        self._kept_evidence(story_id, run.lab_loop, moved)
         specs = self._committed_specs(worktree, head, story_id)
         paths = tuple(path for path, _ in specs)
         spec_path = paths[0] if paths else spec_hint(story_id)
@@ -198,40 +207,50 @@ class ReadBuildResultUseCase:
             story_id,
         )
         if outcome is None:
+            # A turn that ended before a verdict leaves no wait behind (F1).
+            self._forget_wait(story_id)
             return None
         if outcome.status == IN_REVIEW and not prove:
             return None
-        outcome = self._await_pr(story_id, worktree, head, outcome)
+        outcome = self._await_pr(story_id, worktree, head, outcome, run.lab_loop)
         if outcome is None:
             return None
         # A worktree this read cannot inspect counts as uncommitted work: no HEAD means no commit to read.
         dirty = True if head is None else bool(self._git.status(worktree))
-        evidence = self._kept_evidence(story_id, head, [])
+        evidence = self._kept_evidence(story_id, run.lab_loop, [])
         record = self._write(story_id, outcome, spec_path, head, baseline, dirty, evidence, run.lab_loop)
-        self._evidence.pop(self._evidence_key(story_id, head), None)
+        self._evidence.pop((story_id, run.lab_loop), None)
         if record is None:
             return None
         self._ring(story_id, run.lab_id, record, outcome)
         return outcome
 
     def _await_pr(
-        self, story_id: str, worktree: Path, head: str | None, outcome: BuildOutcome
+        self,
+        story_id: str,
+        worktree: Path,
+        head: str | None,
+        outcome: BuildOutcome,
+        lab_loop: int,
     ) -> BuildOutcome | None:
         """The outcome once its PR proof holds, or None while the wait runs.
 
         Only an `in-review` build needs the proof: a `blocked` build already names its reason and keeps
-        its DM ring (Story 9.3 G2). The first sighting is keyed by Story and head, so a new attempt at a
-        new head waits its own time and a re-dispatch never inherits the last attempt's wait (T3).
+        its DM ring (Story 9.3 G2). The wait belongs to the attempt (`lab_loop`), so a re-dispatch at the
+        same HEAD waits its own time and never inherits the attempt before it (T3, F1). A read fault moves
+        the first sighting to now, so an outage is not counted as the Dev's absence (T7, F3).
         """
         if head is None or outcome.status != IN_REVIEW:
-            self._forget_wait(story_id, head)
+            self._forget_wait(story_id)
             return outcome
+        key = (story_id, lab_loop)
         now = self._now()
-        first_seen = self._first_seen.setdefault((story_id, head), now)
         proof = self._pr_at_head(worktree, story_id, head)
         if proof is None:
-            # A read fault is not "no PR": no evidence writes nothing and the wait keeps running (T7).
+            # A read fault is not "no PR": the clock restarts and nothing is written (T7).
+            self._first_seen[key] = now
             return None
+        first_seen = self._first_seen.setdefault(key, now)
         outcome = pr_wait_outcome(
             outcome,
             proof,
@@ -241,15 +260,13 @@ class ReadBuildResultUseCase:
             head,
         )
         if outcome is not None:
-            self._forget_wait(story_id, head)
+            self._forget_wait(story_id)
         return outcome
 
-    def _forget_wait(self, story_id: str, head: str | None) -> None:
-        """Drop the wait of this head, and of any earlier head of the same Story."""
-        for key in [key for key in self._first_seen if key[0] == story_id and key[1] != head]:
+    def _forget_wait(self, story_id: str) -> None:
+        """Drop this Story's wait: its attempt wrote its result, left `in-review`, or ended."""
+        for key in [key for key in self._first_seen if key[0] == story_id]:
             del self._first_seen[key]
-        if head is not None:
-            self._first_seen.pop((story_id, head), None)
 
     def _pr_at_head(self, worktree: Path, story_id: str, head: str) -> bool | None:
         """True when the remote Story branch and an open PR both name `head`; False when absent; None on
@@ -329,16 +346,15 @@ class ReadBuildResultUseCase:
                 moved.append(f"{RUNS}/{story_id}/{path.name}")
         return moved
 
-    def _evidence_key(self, story_id: str, head: str | None) -> tuple[str, str]:
-        return story_id, head or UNKNOWN_COMMIT
-
-    def _kept_evidence(self, story_id: str, head: str | None, moved: list[str]) -> list[str]:
+    def _kept_evidence(self, story_id: str, lab_loop: int, moved: list[str]) -> list[str]:
         """Every path this attempt's earlier reads moved out, plus this read's, in order.
 
         The hook moves evidence before it knows whether a result is written, so the memory carries the
-        paths to the loop pass that writes it (T8).
+        paths to the loop pass that writes it (T8). Evidence belongs to the attempt, not to a commit: the
+        Dev can commit the flip after the move, so a later HEAD of the same attempt still carries the
+        paths.
         """
-        key = self._evidence_key(story_id, head)
+        key = (story_id, lab_loop)
         if moved:
             kept = self._evidence.setdefault(key, [])
             kept.extend(path for path in moved if path not in kept)

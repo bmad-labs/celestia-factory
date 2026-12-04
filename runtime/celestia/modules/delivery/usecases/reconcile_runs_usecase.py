@@ -48,11 +48,11 @@ class ReconcileRunsUseCase:
     work the User paused.
 
     A `building` run whose log holds a `run.build-result` for its current HEAD is left to the Delivery
-    Manager: every move after a result is the DM's (`designs/README.md:165-167`), and
-    `ReadBuildResultUseCase` writes that result at the `Stop` hook, before this pass reads the same log. A
-    result that names another commit is stale, because the branch moved after that read: the run is
-    dispatched again only if its Dev Agent session is gone, and the read pass that runs before this one
-    has already recorded the new HEAD.
+    Manager: every move after a result is the DM's (`designs/README.md:165-167`), and the build-result pass
+    before this one writes the result once the remote branch and an open PR name HEAD. A result that names
+    another commit is stale, because the branch moved after that read, so the run is dispatched again only
+    if its Dev Agent session is gone. A run still waiting on its PR holds no result: this pass sends it
+    back when its Dev Agent session is gone, and the new attempt waits its own `build_pr_wait_min`.
 
     The runner has one worker thread, so no tick and no claim can interleave with this pass: a claim whose
     dispatch is still running cannot be seen here as a Story that never dispatched.

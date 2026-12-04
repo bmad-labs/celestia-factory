@@ -148,3 +148,39 @@ the "read fault" record gap, both 9.3 follow-ups, are in the Story record.
 
 **Not proven:** the same real-call and court limits as round 0; the fakes prove the decisions, not `gh`,
 `git fetch` or a live court.
+
+## Fix round 2
+
+Triage `.ai-aftifacts/implementation-artifacts/triage-9-3-r2.md`; reviewed head `e638799`. One commit on
+top of it.
+
+| Row | Result | Change |
+| --- | --- | --- |
+| F1 | fixed | The wait is keyed by the attempt `(story_id, lab_loop)`, and `_forget_wait` drops it when the attempt writes its result, leaves `in-review`, or ends before a verdict. A re-dispatch at the same HEAD therefore waits its own `build_pr_wait_min`. The two docstrings that still claimed the hook writes the result (`reconcile_runs_usecase.py`, `delivery_controller.py`) and `execute_loop`'s own now-correct split are rewritten (F5). |
+| F2 | fixed | `_evidence` is keyed by the attempt, `_kept_evidence` merges every read's moved paths into one list, and the result carries the whole list, so a commit made after the hook moved a file no longer loses it. The entry is popped when the result is written. |
+| F3 | fixed | `_await_pr` sets the first sighting to `now` when `_pr_at_head` answers None, so time in which the absence could not be read never counts. A fault longer than the window no longer writes `blocked: no PR at <head>`. |
+| F4 | fixed | `_pass` retries the `story-end` stop for any run with a live Dev session and a result at `HEAD`, before the `building` check, so a run the DM moved on no longer keeps a live Dev that wedges `CF602`. |
+| F5 | fixed | Both stale docstrings name the new split; `read_build_result_usecase.py`'s `execute_loop` docstring is corrected with them. |
+| F6 | fixed | A test drives `_pr_at_head` with a worktree on another Story's branch, whose `origin` ref and open PR do hold `HEAD`. Deleting the guard writes the result and fails it. |
+| F7 | fixed | The Story record names head `e638799`, the 143 targeted tests it collects, and the round-2 counts. |
+| F8 | refused | Not cheap in this Story: an immediate branch-shaped `blocked` would end a live Dev that is mid-rebase (`current_branch` answers None) or mid-rename, and the loop reads live sessions. The silent `setup/` branch rule is already deferred to 9.4 (T16), so a branch verdict now would pre-empt it. The wait still ends `blocked: no PR at <head>` after `build_pr_wait_min`. |
+| F9 | not this round | Design edit; owner `Epic 9 docs batch`. No design file touched. |
+
+New tests (`test_read_build_result_usecase.py`):
+
+- `test_should_wait_again_when_a_new_attempt_starts_at_the_same_head` (fails when the wait is keyed by head)
+- `test_should_carry_evidence_moved_at_an_earlier_head_when_the_result_lands_at_a_later_head` (fails when the evidence is keyed by head)
+- `test_should_restart_the_wait_when_a_read_fault_outlasts_build_pr_wait_min` (fails when a fault leaves the clock)
+- `test_should_write_the_blocked_result_when_the_wait_runs_out_after_a_read_fault` (the wait still ends)
+- `test_should_stop_the_live_dev_agent_again_when_the_run_left_building` (fails at the old `building` gate)
+- `test_should_write_no_result_when_the_worktree_is_on_another_story_branch` (fails with the guard deleted)
+
+Revert check, one at a time: the use case at `e638799` fails F1–F4's four tests; deleting the two
+`branch_is_ours` lines fails F6's test. Restored before the gates.
+
+Gates after the fix: format **1137 files already formatted**; checks **All checks passed!**; **pytest
+6071 passed, 0 failed**; installer **36 pass, 0 fail**. Targeted: `test_read_build_result_usecase.py` 55,
+`test_build_result.py` 39, `test_confirm_final_save_usecase.py` 15, `test_load_config.py` 40 — 149.
+
+**Not proven:** the same real-call and court limits as round 0. `tests/uat/run/2026-11-10-01/` was not
+touched.
