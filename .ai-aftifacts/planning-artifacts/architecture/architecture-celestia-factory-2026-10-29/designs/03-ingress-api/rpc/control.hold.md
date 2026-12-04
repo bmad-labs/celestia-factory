@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Method | `control.hold` |
-| Description | Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. |
+| Description | Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. With `clear_draft`, clear the Agent's stuck prompt line and record the cleared text; the Agent must be `idle`. Give `hold`, `clear_draft`, or both; with `clear_draft` alone the hold flag does not change. |
 | Group | control |
 | Called by | `user` |
 | Handled by | `control` · `ControlController` → `SetHoldUseCase` |
@@ -16,7 +16,8 @@
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `agent_id` | string | Yes | A fixed Agent id (`po`, `lab-1-dev`) or the display name the active Term Set gives it |
-| `hold` | boolean | Yes |  |
+| `hold` | boolean | No | Set or clear the flag. Omit it, with `clear_draft`, to leave the flag as it is |
+| `clear_draft` | boolean | No | Clear the Agent's prompt line with an interrupt and a line kill, and write one `hold.draft-cleared` record (RD-2). Refused when the Agent is not `idle` |
 
 ## Result
 
@@ -43,6 +44,8 @@ In the order the handler checks them.
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Called from inside an Agent session: only the User controls the Factory |
 | invalid | CF101 | `INPUT_INVALID` | Input does not match the schema |
 | invalid | CF102 | `RECORD_UNKNOWN` | No such Agent |
+| refused | CF302 | `STATE_MOVE_INVALID` | `clear_draft` was asked for, and the Agent is not idle |
+| refused | CF302 | `STATE_MOVE_INVALID` | Neither `hold` nor `clear_draft` is given |
 
 ## Examples
 
@@ -64,6 +67,31 @@ In the order the handler checks them.
   "data": {
     "state": "running",
     "summary": "Neuvillette is on hold.",
+    "agents": [],
+    "budget_used": 0.4,
+    "open_escalations": 0
+  }
+}
+```
+
+### Clear a draft without changing the hold flag
+
+**On the socket**
+
+```json
+{"jsonrpc": "2.0", "id": 7, "method": "control.hold", "params": {"agent_id": "lab-1-dev", "clear_draft": true}}
+```
+
+**Result** (stdout, and the JSON-RPC `result`)
+
+```json
+{
+  "status": "ok",
+  "code": "CF000",
+  "message": "Done",
+  "data": {
+    "state": "running",
+    "summary": "Albedo's draft was cleared; the hold flag did not change.",
     "agents": [],
     "budget_used": 0.4,
     "open_escalations": 0

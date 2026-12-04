@@ -34,44 +34,64 @@
       ],
       "properties": {
         "factory": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/nameEntry"
         },
         "operations-director": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/nameEntry"
         },
         "review-lead": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/nameEntry"
         },
         "delivery-manager": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/nameEntry"
         },
         "po": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/nameEntry"
         },
         "architect": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/nameEntry"
         },
         "user": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/nameEntry"
         },
         "lab": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/nameEntry"
         },
         "factory-wiki": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/nameEntry"
         }
       },
       "additionalProperties": false
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "nameEntry": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pronouns": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        }
+      ],
+      "description": "A display name, or a name with its pronouns; a name without pronouns reads `they/them` (CAP-10)"
+    }
+  }
 }

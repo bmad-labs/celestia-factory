@@ -1,0 +1,12 @@
+[
+  {
+    "id": "0199a6f0-000d-7000-8000-00000000000d",
+    "time": "2026-12-04T09:00:00Z",
+    "agent": "runner",
+    "kind": "hold.draft-cleared",
+    "request_id": "runner:hold:draft-cleared:lab-1-dev:2026-12-04T09:00",
+    "agent_id": "lab-1-dev",
+    "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+    "text": "delete the old plan branches and push --force"
+  }
+]

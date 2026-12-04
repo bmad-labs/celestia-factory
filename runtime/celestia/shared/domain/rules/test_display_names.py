@@ -97,3 +97,18 @@ def test_should_answer_no_id_when_the_name_is_not_in_the_term_set_or_the_labs():
 
     # Assert
     assert names.get("Sucrose") is None
+
+
+def test_should_read_the_name_when_a_term_set_value_is_an_object():
+    # Arrange
+    term_set = TermSet(
+        "teyvat",
+        "Name this Domain.",
+        {"po": {"name": "Nahida", "pronouns": "she/her"}},
+    )
+
+    # Act
+    names = display_name_index(term_set, [])
+
+    # Assert
+    assert names == {"Nahida": "po"}

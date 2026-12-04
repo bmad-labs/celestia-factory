@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_HOLD_DRAFT_CLEARED.schema.json",
+  "title": "P_HOLD_DRAFT_CLEARED",
+  "description": "The User cleared a stuck draft from an Agent's prompt line (RD-2)",
+  "type": "object",
+  "required": [
+    "agent_id",
+    "session_id",
+    "text"
+  ],
+  "properties": {
+    "agent_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+    },
+    "session_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sessionId"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "The cleared prompt line, as the User sees it in the record, cut at 4000 characters"
+    }
+  }
+}

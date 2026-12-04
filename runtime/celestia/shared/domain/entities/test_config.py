@@ -3,7 +3,7 @@ from types import MappingProxyType
 
 import pytest
 
-from celestia.shared.domain.entities.config import Profile, TermSet
+from celestia.shared.domain.entities.config import Profile, TermSet, name_of
 
 TEYVAT_NAMES = {
     "factory": "Celestia Factory",
@@ -73,6 +73,19 @@ def test_should_return_the_generated_name_when_a_lab_member_has_one(target):
     assert name == "Cyno"
 
 
+def test_should_raise_when_a_lab_member_name_is_asked_and_the_term_set_holds_no_lab():
+    # Arrange
+    target = TermSet(name="teyvat", lab_naming_prompt="Name this Domain.", names={"po": "Nahida"})
+    lab_names = None
+
+    # Act
+    act = lambda: target.display_name("lab-1-dev", lab_names)
+
+    # Assert
+    with pytest.raises(ValueError, match="holds no lab name"):
+        act()
+
+
 @pytest.mark.parametrize("fixed_id", ["lab-1-reviewer", "lab-0-dev", "lab-01-dev", "lab-1-dev\n"])
 def test_should_raise_when_the_id_is_not_a_fixed_id(target, fixed_id):
     # Arrange
@@ -96,6 +109,57 @@ def test_should_refuse_a_change_when_a_term_set_is_built(target):
     # Assert
     with pytest.raises(dataclasses.FrozenInstanceError):
         act()
+
+
+def test_should_return_the_name_when_the_term_set_value_is_an_object():
+    # Arrange
+    names = MappingProxyType({**TEYVAT_NAMES, "po": {"name": "Nahida", "pronouns": "she/her"}})
+    target = TermSet(name="teyvat", lab_naming_prompt="Name this Domain.", names=names)
+
+    # Act
+    name = target.display_name("po")
+    names_by_id = target.display_names
+
+    # Assert
+    assert name == "Nahida"
+    assert names_by_id["po"] == "Nahida"
+
+
+def test_should_answer_no_name_when_a_term_set_value_has_no_string_name():
+    # Arrange
+    target = TermSet(
+        name="teyvat",
+        lab_naming_prompt="Name this Domain.",
+        names={"po": {"pronouns": "she/her"}, "lab": {"name": 5}},
+    )
+
+    # Act
+    names_by_id = target.display_names
+
+    # Assert
+    assert names_by_id == {"po": "", "lab": ""}
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("Nahida", "Nahida"),
+        ({"name": "Nahida", "pronouns": "she/her"}, "Nahida"),
+        ({}, ""),
+        ({"name": 5}, ""),
+        (None, ""),
+    ],
+    ids=["a-string", "an-object", "an-empty-object", "a-number-name", "none"],
+)
+def test_should_read_the_display_name_whichever_form_the_value_holds(value, expected):
+    # Arrange
+    entry = value
+
+    # Act
+    name = name_of(entry)
+
+    # Assert
+    assert name == expected
 
 
 PROFILE_DOCUMENT = {
