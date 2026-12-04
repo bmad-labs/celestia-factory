@@ -6,22 +6,18 @@ Updated: 2026-12-04, at Epic 9 activation.
 
 | Item | Value |
 | --- | --- |
-| Branch | `main` at `003bdec`, level with `origin/main` |
+| Branch | `feat/9-11-user-words` at `7d641b1`; `main` at `57dd975` |
 | Dirty tree | two submodule pointers under `tests/uat/run/2026-11-10-01/` (`product`, `product19`); pre-existing, untouched |
 | Epic | Epic 9 "The court runs without a babysitter" — `epics.md:2211`, fourteen Stories (`9.1`…`9.14`) |
 | Contract | `.ai-aftifacts/specs/spec-factory-reliability/` — `SPEC.md`, `issue-map.md`, `reliability-decisions.md`, `stories.yaml` |
-| Stories done | none |
 | Agent config | `.leader.json`, preset `deepseek-balanced`, harness `opencode` (Phase split) |
 | Autonomy | **Granted 2026-12-04**: auto commit and merge a verified Story branch without a per-commit prompt. A push of the Factory repo, a history rewrite, and a scope change still need the User's word |
 | UAT level | **UAT per Story** on `factory-lab`, after the four gates. One folder per run under `tests/uat/run/<date>-<nn>/` |
 | Docs | Contract stays in the reliability spec folder; Story records at `spec-9-<x>-<slug>.md`; cases at `tests/uat/testcases/TC-9.<x>-<nn>-<slug>.md` |
-| Next | Story 9.3 building on `feat/9-3-build-result-waits`, then 9.11, 9.12, 9.4, 9.13, 9.1, 9.5, 9.14, 9.6-9.9, 9.10 |
-| 9.3 decisions | G1 in-memory first sighting (restart restarts the wait; deferred to 9.13); G2 late ring for a recorded `in-review` head only; G3 `modules.md:93` doc clause pending; config `[timeouts]` clause 8 landed at `f998d7c` |
-| Stories done | 9.2 (branch `fix/9-2-stdin-no-wait`, head `e06c17f`): stdin never blocks; Term Set names read as strings; baseline parity repaired |
+| Next | Story 9.11 in review on `feat/9-11-user-words`, then 9.12, 9.4, 9.13, 9.1, 9.5, 9.14, 9.6-9.9, 9.10 |
+| Design clauses | 1-16 applied in `sprint-change-proposal-2026-12-04-epic-9-contracts.md`; the merged `main` carries 1-8, the 9.11 branch carries 11-16 |
+| Stories done | 9.2 (`e06c17f`) and 9.3 (`af6366e`): 9.3's UAT is live PASS `2026-12-05-01` after a FAIL `2026-12-04-01`; the `story-end` fix is `8316d74` |
 | Epic plan | `epic-9-context.md` approved; order stands |
-| Design batch | User approved 2026-12-04: `CF209`, `CF613`, `inbox.item.detail`, `hold --clear-draft` + `hold.draft-cleared`, and three doc fixes; correct-course subagent applies them |
-| Story 9.2 plan | `plan-9-2.md` approved; branch `fix/9-2-stdin-no-wait`, code commit `e143977` |
-| Baseline defect | `main` at `003bdec` is red: five parity tests fail because the design changed without the shipped schema and error-code copies. Builder repairs it on the 9.2 branch in two commits before review |
 
 ## Build order — approved
 
