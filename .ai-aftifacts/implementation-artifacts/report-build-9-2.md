@@ -183,3 +183,47 @@ New tests:
 
 Gates after the fix: format 1136 files already formatted, checks passed, **pytest 6000 passed, 0
 failed**, installer 36 pass, 0 fail. `test_agent_command.py` 57 passed.
+
+## Fix round 2
+
+Triage `.ai-aftifacts/implementation-artifacts/triage-9-2-r2.md`; reviewed head `1fbab22`. One commit
+on top of `860d444`.
+
+| Row | Result | Change |
+| --- | --- | --- |
+| R1 | fixed | `_drained_text` now waits `STDIN_FIRST_BYTE_WAIT` (0.2 s) for the first byte with `select.poll`, then reads while ready. The writer-not-scheduled race is measured: a 20 KiB object written 50 ms later was lost on 1 of 5 zero-timeout runs. Test: a writer that sleeps 50 ms after the reader opens. |
+| R2 | fixed | The same loop keeps reading chunks up to the cap, so a multi-chunk object arrives. A pipe holds about 64 KiB and a quiet `STDIN_QUIET_WAIT` (0.1 s) ends the drain; `STDIN_TOTAL_WAIT` (5 s) bounds it. Test: a 100 KiB object parses. |
+| R3 | fixed | `total > STDIN_LIMIT` raises `InputError` saying the input is larger than the stdin limit of `STDIN_LIMIT` bytes, not "not JSON". Tests at the cap, one byte below, one byte above. |
+| R4 | fixed | `name_of(value)` in `entities/config.py` is the one reader of the bare string and the `{name, pronouns}` form. `TermSet.display_names` maps id to name string and `display_name` uses it. `display_names.py`, the name reservation in `execute_request_usecase.py` and the hold resolver in `set_hold_usecase.py` read `display_names`. `load_config.py` refuses a nameless entry as `CF608` naming file and key. |
+| R5 | fixed | `FlagStream` raises on `isatty`, `fileno` and `read`, so a flags call that touches stdin fails. `test_should_leave_the_pipe_unread_when_the_call_has_flags` writes an object into a pipe, makes the flags call, then reads the pipe and gets the object back. |
+| R6 | fixed | `name_of` answers `""` for a mapping with no string `name` instead of `KeyError`/`TypeError`; the loader refuses that config as `CF608`. Tests build malformed `TermSet` values and load a malformed file through a validator that accepts everything. |
+| R7 | fixed | `_drained_text` decodes with `source.encoding`, defaulting to UTF-8. A `poll` or `read` `OSError` (directory, unreadable descriptor) is no input. The over-cap message is R3's. `select.poll` has no `FD_SETSIZE` limit, so the high-descriptor case is removed rather than accepted. Tests: a Latin-1 pipe and a directory descriptor. |
+| R8 | deferred | Not this Story: the design's `--clear-draft` needs the CLI, request and use case, which Story 9.9 builds. Recorded in the Story record's `deferred` list with owner `9.9`. |
+| R9 | fixed | The Story record names `_stdin_text`/`_drained_text`, states `6445dd5` and `860d444` and that 9.2 edits no design row for AC 4, gives the `TC-2.1-03` state (`NOT RUN`, updated by `fb10afa`) and the no-UAT reason, and sets `review_loop_iteration: 2`. |
+
+R10 is not this round's row; the record still gives the no-UAT reason and the case state above.
+
+New tests:
+
+- `test_should_leave_the_pipe_unread_when_the_call_has_flags`
+- `test_should_read_the_object_when_the_pipe_writer_writes_after_the_reader_opens`
+- `test_should_parse_the_object_when_the_pipe_carries_more_than_one_pipe_buffer`
+- `test_should_parse_the_object_when_the_pipe_carries_the_stdin_limit`
+- `test_should_parse_the_object_when_the_pipe_carries_one_byte_less_than_the_stdin_limit`
+- `test_should_refuse_a_pipe_input_larger_than_the_stdin_limit`
+- `test_should_decode_a_pipe_with_the_stream_encoding`
+- `test_should_return_no_object_when_stdin_is_a_directory`
+- `test_should_return_the_name_when_the_term_set_value_is_an_object` (`test_config.py`)
+- `test_should_answer_no_name_when_a_term_set_value_has_no_string_name`
+- `test_should_read_the_display_name_whichever_form_the_value_holds`
+- `test_should_read_the_name_when_a_term_set_entry_is_an_object` (`test_load_config.py`)
+- `test_should_refuse_cf608_when_a_term_set_entry_has_no_string_name`
+- `test_should_refuse_cf407_when_a_name_would_shadow_an_object_form_term_set_name`
+- `test_should_resolve_the_name_when_the_term_set_entry_is_an_object`
+
+Gates after the fix: format **1136 files already formatted**, checks **All checks passed!**, **pytest
+6019 passed, 0 failed**, installer **36 pass, 0 fail**. Targeted: `test_agent_command.py` 65,
+`apps/test_cli_app.py` 64, `test_display_names.py` 6, `entities/test_config.py` 30,
+`test_load_config.py` 38, `test_set_hold_usecase.py` 7 — 210 together.
+
+Refused: none, other than R8's deferral above. `tests/uat/run/2026-11-10-01/` was left untouched.

@@ -44,6 +44,7 @@ from celestia.shared.domain.constants.branches import (
     PLANNING_ARTIFACTS,
     REMOTE_STAGING_BRANCH,
 )
+from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import (
@@ -199,7 +200,7 @@ class FakeConfig:
                 always_review=self.always_review,
                 user_priorities_path=self.priorities,
             ),
-            term_set=SimpleNamespace(name=self.term_set, names=self.names),
+            term_set=TermSet(name=self.term_set, lab_naming_prompt="Name this Domain.", names=self.names),
         )
 
 
@@ -2464,6 +2465,21 @@ def test_should_refuse_cf407_when_a_name_would_shadow_a_reserved_name(tmp_path, 
     # Assert
     assert (result.to_data()["code"], reserved) == ("CF407", reserved)
     assert [record.fields["lab_id"] for record in _lab_records(world, "lab.created")] == ["lab-1"]
+
+
+def test_should_refuse_cf407_when_a_name_would_shadow_an_object_form_term_set_name(tmp_path):
+    # Arrange
+    config = FakeConfig(names={"po": {"name": "Nahida", "pronouns": "she/her"}})
+    world = _world(tmp_path, config=config)
+    _seed_lab(world.records)
+
+    # Act
+    result = world.target.execute(
+        _lab_request(lab_id="lab-2", names={"lab": "Nahida", "dev": "Keqing", "validator": "Ganyu"})
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF407"
 
 
 def test_should_refuse_cf101_when_the_replay_names_another_work_unit(tmp_path):

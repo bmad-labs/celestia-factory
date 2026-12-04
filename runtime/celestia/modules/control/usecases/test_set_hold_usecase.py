@@ -1,10 +1,12 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
 from celestia.modules.control.models.requests.set_hold_request import SetHoldRequest
 from celestia.modules.control.usecases.fakes import FakeConfig, FakeHealth, FakeRegistry, FakeSnapshots
 from celestia.modules.control.usecases.set_hold_usecase import SetHoldUseCase
+from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
 from celestia.utils.error_codes import ErrorCode
@@ -59,6 +61,24 @@ def test_should_resolve_a_shared_agent_with_no_session_from_the_term_set(config)
 
     # Assert
     assert snapshots.documents["control.json"]["holds"] == ["po"]
+
+
+def test_should_resolve_the_name_when_the_term_set_entry_is_an_object():
+    # Arrange
+    term_set = TermSet(
+        name="teyvat",
+        lab_naming_prompt="Name this Domain.",
+        names={"po": {"name": "Nahida", "pronouns": "she/her"}},
+    )
+    snapshots = FakeSnapshots()
+    target = _target(SimpleNamespace(term_set=term_set), snapshots, FakeRegistry())
+
+    # Act
+    result = target.execute(SetHoldRequest("Nahida", True))
+
+    # Assert
+    assert snapshots.documents["control.json"]["holds"] == ["po"]
+    assert result.to_data()["summary"].startswith("Nahida is on hold.")
 
 
 def test_should_clear_the_hold_and_keep_the_others_when_off_is_asked(config):

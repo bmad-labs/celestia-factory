@@ -413,3 +413,46 @@ def test_should_use_the_active_term_set_when_enterprise_is_chosen(node_config):
     # Assert
     assert config.term_set.display_name("po") == "Product Owner"
     assert config.term_set.display_name("lab-1-dev") == "Squad 1 Dev Agent"
+
+
+class AcceptingValidator:
+    """Answers no violation, so a test reaches the loader's own checks."""
+
+    def first_violation(self, document, schema):
+        return None
+
+
+def test_should_read_the_name_when_a_term_set_entry_is_an_object(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = "Nahida"', 'po = { name = "Nahida", pronouns = "she/her" }'
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.term_set.display_name("po") == "Nahida"
+    assert config.term_set.display_names["po"] == "Nahida"
+
+
+def test_should_refuse_cf608_when_a_term_set_entry_has_no_string_name(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace('po = "Nahida"', "po = { name = 5 }"),
+        encoding="utf-8",
+    )
+
+    # Act
+    with pytest.raises(ConfigError) as caught:
+        load_config(node_config, AcceptingValidator())
+
+    # Assert
+    error = caught.value
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert error.message == "term-sets/teyvat.toml: names.po: the display name must be a string"

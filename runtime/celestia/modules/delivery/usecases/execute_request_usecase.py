@@ -1605,7 +1605,7 @@ class ExecuteRequestUseCase:
 
     def _reserved_names(self, config, records: list[Record], lab_id: str) -> list[str]:
         """Names a Lab may not take: the Term Set's names, the fixed Agent ids and every slot's ids."""
-        names = [*config.term_set.names.values(), *(role.value for role in Role)]
+        names = [*config.term_set.display_names.values(), *(role.value for role in Role)]
         slots = [lab_id]
         slots += [str(record.fields["lab_id"]) for record in records if record.kind == LAB_CREATED]
         for slot in slots:
