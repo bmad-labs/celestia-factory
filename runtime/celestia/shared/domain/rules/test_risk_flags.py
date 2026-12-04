@@ -416,3 +416,25 @@ def test_should_still_flag_a_major_upgrade_when_the_package_is_planned():
 
     # Assert
     assert target == (RiskFlag(MAJOR_UPGRADE, "package.json"),)
+
+
+def test_should_match_a_planned_package_case_insensitively():
+    # Arrange
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"PyYAML": "^6.0.0"}}')}
+
+    # Act
+    target = dependency_flags(manifests, ("pyyaml",))
+
+    # Assert
+    assert target == ()
+
+
+def test_should_match_a_planned_package_across_a_dot_and_a_hyphen():
+    # Arrange
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"zope-interface": "^7.0.0"}}')}
+
+    # Act
+    target = dependency_flags(manifests, ("zope.interface",))
+
+    # Assert
+    assert target == ()

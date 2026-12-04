@@ -120,3 +120,29 @@ recorded with the Story 5.6 owner.
 | 2 | `ruff check` | All checks passed! |
 | 3 | `pytest` | 6179 passed, 0 failed |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+## Fix round 2
+
+`triage-9-12-r2.md`. Fixed S1–S7 and S9. S8 is the leader's case fix (`02bd2da`); its DM slice test is
+added under S3. S10 and S11 are recorded.
+
+| Row | Fix | New test / revert proof |
+| --- | --- | --- |
+| S1 | A `min`/`max`/`no-new` failure carries the output tail | `test_should_attach_the_output_tail_when_a_measured_check_fails`; reverting the branch fails it |
+| S2 | `InboxItem` and its answer carry `detail` | `test_should_return_the_detail_when_a_dm_item_carries_one`, `test_should_leave_the_detail_out_when_the_item_holds_none` |
+| S3 | The whole `CF304` is cut at `REFUSAL_LIMIT` 4000 | `test_should_cap_the_whole_refusal_when_six_checks_fail`; `test_should_slice_the_dm_detail_at_the_item_limit_when_six_checks_fail` pins the slice |
+| S4 | Package names compare case-folded with `-`/`_`/`.` equal | `test_should_match_a_planned_package_case_insensitively`, `test_should_match_a_planned_package_across_a_dot_and_a_hyphen` |
+| S5 | Unescape first, then strip only real tag names | `test_should_strip_an_escaped_tag_when_the_check_summary_holds_one`, `test_should_keep_angle_bracket_output_when_it_is_not_a_tag` |
+| S6 | Newest attempt per check name by highest `CheckRun.id` | `test_should_read_only_the_newest_attempt_when_an_old_failure_has_a_green_retry`, `test_should_pass_a_retried_check_when_its_newer_attempt_is_green` |
+| S7 | Each stream capped on its own, stdout first | `test_should_keep_the_stdout_error_when_ten_stderr_lines_follow_it`; reverting the pair fails it |
+| S8 | Leader's case fix; slice test added under S3 | — |
+| S9 | `NO_SCENARIO` asserted as its literal sentence | `test_should_write_that_no_scenario_ran_when_the_story_has_no_holdout_at_the_sha` |
+| S10 | Catalog `staging` + `criterion` recorded with the design owner | deferred row |
+| S11 | Covered-Story criterion gap recorded with the Story 5.6 owner | deferred row |
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` | 6191 passed, 0 failed |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |

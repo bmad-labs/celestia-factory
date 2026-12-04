@@ -26,13 +26,15 @@ def _repository(factory_root, lock_wait=timedelta(seconds=1)):
     return JsonlRecordRepository(factory_root, FakeJournal(), JsonschemaValidator(), lambda: NOW, lock_wait)
 
 
-def _item(repository, name, summary="Sucrose answered your question."):
+def _item(repository, name, summary="Sucrose answered your question.", detail=None):
     fields = {
         "to": "lab-1-dev",
         "item": "help-reply",
         "ref": "0199a6f0-0100-7000-8000-000000000100",
         "summary": summary,
     }
+    if detail is not None:
+        fields["detail"] = detail
     request_id = f"lab-1-validator:inbox:{name}"
     return repository.append(LOG, Record.create("lab-1-validator", "inbox.item", request_id, fields, NOW))
 
@@ -188,3 +190,32 @@ def test_should_refuse_with_cf301_when_the_inbox_file_stays_locked(tmp_path):
         act()
     assert raised.value.error_code is ErrorCode.LOCK_TIMEOUT
     holder.close()
+
+
+def test_should_return_the_detail_when_a_dm_item_carries_one(tmp_path):
+    # Arrange
+    records = _repository(tmp_path)
+    detail = "3 tests failed\nE   assert 1 == 2"
+    _item(records, "review-blocked", detail=detail)
+    target = ReadInboxUseCase(records, lambda: NOW)
+
+    # Act
+    result = target.execute(ReadInboxRequest("lab-1-dev"))
+
+    # Assert
+    [item] = result.to_data()["items"]
+    assert (item["item"], item["detail"]) == ("help-reply", detail)
+
+
+def test_should_leave_the_detail_out_when_the_item_holds_none(tmp_path):
+    # Arrange
+    records = _repository(tmp_path)
+    _item(records, "help-1")
+    target = ReadInboxUseCase(records, lambda: NOW)
+
+    # Act
+    result = target.execute(ReadInboxRequest("lab-1-dev"))
+
+    # Assert
+    [item] = result.to_data()["items"]
+    assert "detail" not in item

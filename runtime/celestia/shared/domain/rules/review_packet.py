@@ -23,6 +23,8 @@ PASS = "pass"
 # What this gate reads as green: a skipped run proves nothing, so it is not a pass here.
 REVIEW_PASSING = ("success", "neutral")
 SHORT_SHA = 7
+# `CF304` is one sentence a reader acts on; six red checks must not grow it past the DM item's own cap.
+REFUSAL_LIMIT = 4000
 
 
 @dataclass(frozen=True)
@@ -37,7 +39,15 @@ class HoldoutOutcome:
 def review_refusal(
     checks: Iterable[CheckRun], holdouts: Iterable[Record], sha: str, validated_sha: str | None
 ) -> str | None:
-    """The detail `CF304` names, or None when this SHA is ready for review.
+    """The detail `CF304` names, cut at the item's own limit, or None when this SHA is ready for review."""
+    refusal = _refusal(checks, holdouts, sha, validated_sha)
+    return None if refusal is None else refusal[:REFUSAL_LIMIT]
+
+
+def _refusal(
+    checks: Iterable[CheckRun], holdouts: Iterable[Record], sha: str, validated_sha: str | None
+) -> str | None:
+    """The whole refusal, before the cap.
 
     The SHA question comes first: a review of another commit is not a review of this PR, and a run whose
     App Validator recorded no SHA cannot prove it looked at anything. A failed fact is named as the
@@ -48,7 +58,7 @@ def review_refusal(
         return "the App Validator validated no SHA for this Story; take it to `validating` with the PR SHA"
     if validated_sha != sha:
         return f"the App Validator validated `{_short(validated_sha)}`, not `{short}`; review the SHA it validated"
-    checked = tuple(checks)
+    checked = newest_checks(checks)
     if not checked:
         return f"no check ran at `{short}`"
     if not _all_review_checks_passed(checked):
@@ -66,6 +76,23 @@ def review_refusal(
     return None
 
 
+def newest_checks(checks: Iterable[CheckRun]) -> tuple[CheckRun, ...]:
+    """One run per check name: the newest attempt, by the highest GitHub id; a missing id is oldest.
+
+    GitHub lists a superseded attempt beside its retry, so an old red run must not block a green one.
+    """
+    newest: dict[str, CheckRun] = {}
+    for run in checks:
+        current = newest.get(run.name)
+        if current is None or _attempt(run) >= _attempt(current):
+            newest[run.name] = run
+    return tuple(newest.values())
+
+
+def _attempt(run: CheckRun) -> int:
+    return run.id if run.id is not None else -1
+
+
 def _all_review_checks_passed(checks: Iterable[CheckRun]) -> bool:
     """True when every check finished green; `skipped` is not green for a review."""
     return all(run.status == COMPLETED and run.conclusion in REVIEW_PASSING for run in checks)
@@ -75,7 +102,7 @@ def review_packet(sha: str, checks: Iterable[CheckRun], holdouts: Iterable[Recor
     """The review input: every check of `sha` and every Scenario result at it, in name and id order."""
     short = _short(sha)
     lines = [f"## CI at {short}"]
-    lines += [_check_line(run) for run in sorted(checks, key=lambda run: run.name)]
+    lines += [_check_line(run) for run in sorted(newest_checks(checks), key=lambda run: run.name)]
     lines += ["", f"## Holdout Scenarios at {short}"]
     results = holdout_results(holdouts, sha)
     if results:

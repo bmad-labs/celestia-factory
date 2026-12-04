@@ -12,7 +12,7 @@ import pytest
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.quality_contract import CHECK_TAIL_CHARS
 from celestia.shared.domain.rules.review_packet import (
-    NO_SCENARIO,
+    REFUSAL_LIMIT,
     review_packet,
     review_refusal,
 )
@@ -196,7 +196,7 @@ def test_should_write_that_no_scenario_ran_when_the_story_has_no_holdout_at_the_
     packet = target(SHA, (GATE,), holdouts)
 
     # Assert
-    assert packet.splitlines()[-1] == NO_SCENARIO
+    assert packet.splitlines()[-1] == "(no Holdout Scenario or criterion result ran at this SHA)"
 
 
 def _criterion(criterion: str, result: str, sha: str = SHA) -> Record:
@@ -289,3 +289,37 @@ def test_should_cap_the_refusal_when_the_check_summary_is_sixty_four_kilobytes()
     assert len(summary) >= 64_000
     assert len(tail) <= CHECK_TAIL_CHARS
     assert tail.splitlines()[-1].startswith("E   line 320")
+
+
+def test_should_read_only_the_newest_attempt_when_an_old_failure_has_a_green_retry():
+    # Arrange
+    checks = (
+        CheckRun("factory-quality/tests", "completed", "failure", 41),
+        CheckRun("factory-quality/tests", "completed", "success", 42),
+        CheckRun("factory-quality", "completed", "success", 43),
+    )
+    target = review_refusal
+
+    # Act
+    refusal = target(checks, (_holdout("HS-07", "pass"),), SHA, SHA)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_cap_the_whole_refusal_when_six_checks_fail():
+    # Arrange
+    summary = "".join(f"E   line {number} " + "x" * 190 + "\n" for number in range(1, 321))
+    failing = tuple(
+        CheckRun(f"factory-quality/check-{number}", "completed", "failure", number, summary)
+        for number in range(1, 7)
+    )
+    checks = (CheckRun("factory-quality", "completed", "success", 99), *failing)
+    target = review_refusal
+
+    # Act
+    refusal = target(checks, (), SHA, SHA)
+
+    # Assert
+    assert len(summary) >= 64_000
+    assert len(refusal) == REFUSAL_LIMIT

@@ -12,6 +12,8 @@ class InboxItem:
 
     `text` is absent for every item kind but `user-reply`, `user-review` and `user-issue`: D10 makes the
     answer a pointer, and CAP-11 adds the words an Agent can act on without a second GitHub read.
+    `detail` is the failing check's summary and tail on the Delivery Manager's item about a red check,
+    because `summary` holds one line and cuts at 200.
     """
 
     id: str
@@ -20,11 +22,13 @@ class InboxItem:
     ref: str
     summary: str
     text: str | None = None
+    detail: str | None = None
 
     @classmethod
     def of(cls, record: Record) -> InboxItem:
         fields = record.fields
         text = fields.get("text")
+        detail = fields.get("detail")
         return cls(
             record.id,
             record.time,
@@ -32,6 +36,7 @@ class InboxItem:
             str(fields.get("ref", "")),
             str(fields.get("summary", "")),
             text if isinstance(text, str) and text else None,
+            detail if isinstance(detail, str) and detail else None,
         )
 
     def to_data(self) -> dict[str, str]:
@@ -44,6 +49,8 @@ class InboxItem:
         }
         if self.text is not None:
             data["text"] = self.text
+        if self.detail is not None:
+            data["detail"] = self.detail
         return data
 
 

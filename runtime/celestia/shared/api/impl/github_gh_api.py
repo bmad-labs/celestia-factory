@@ -795,14 +795,21 @@ def _conclusion(run: Any) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-_HTML_TAG = re.compile(r"<[^>]*>")
+# The HTML a check summary writes, which the review prompt and the DM inbox must not carry. Only these
+# names are tags: `<nil>` and `Vec<String>` are real output and stay.
+_HTML_TAG = re.compile(
+    r"</?(?:a|abbr|b|blockquote|br|code|del|details|div|em|h[1-6]|hr|i|img|ins|kbd|li|ol|p|pre|s|"
+    r"script|span|strong|style|sub|summary|sup|table|tbody|td|th|thead|tr|u|ul)\b[^<>]*>",
+    re.IGNORECASE,
+)
 
 
 def _check_summary(run: Any) -> str | None:
     """`check_runs[].output.summary`, or its title when the summary is empty; None when it has neither.
 
-    GitHub lets a check write HTML, and this text reaches the review prompt and the DM inbox, so the tags
-    are stripped and their entities decoded here, at the read.
+    GitHub lets a check write HTML, and this text reaches the review prompt and the DM inbox. Entities are
+    decoded first, so an escaped `&lt;script&gt;` becomes the tag it is, and only real tag names are then
+    stripped; `<nil>` and `Vec<String>` stay as output.
     """
     output = run.get("output") if isinstance(run, dict) else None
     if not isinstance(output, dict):
@@ -810,7 +817,7 @@ def _check_summary(run: Any) -> str | None:
     for field in ("summary", "title"):
         value = output.get(field)
         if isinstance(value, str) and value:
-            return html.unescape(_HTML_TAG.sub("", value))
+            return _HTML_TAG.sub("", html.unescape(value))
     return None
 
 

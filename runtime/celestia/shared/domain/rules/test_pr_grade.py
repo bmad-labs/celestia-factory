@@ -315,3 +315,19 @@ def test_should_answer_bronze_naming_stale_blueprint_when_a_section_drifted():
     assert target.grade == BRONZE
     assert target.failed_checks == ("stale-blueprint",)
     assert target.risk_flags == ()
+
+
+def test_should_pass_a_retried_check_when_its_newer_attempt_is_green():
+    # Arrange
+    checks = (
+        GATE,
+        CheckRun(TESTS_CHECK, "completed", "failure", 41),
+        CheckRun(TESTS_CHECK, "completed", "success", 42),
+    )
+    holdouts = (_holdout("HS-01", "pass"),)
+
+    # Act
+    target = pr_grade(checks, holdouts, SHA, APPROVE, (), ())
+
+    # Assert
+    assert (target.grade, target.failed_checks) == (GOLD, ())
