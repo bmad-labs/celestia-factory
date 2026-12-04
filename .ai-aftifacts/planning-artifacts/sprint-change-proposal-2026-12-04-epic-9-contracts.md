@@ -47,6 +47,7 @@ one gap.
 | C18 | `risk_flags` flags every added dependency | AC 9.12-3 (`epics.md:2496-2497`); RD-8 | `shared-domain.md:49` says "always raises `unplanned-dependency`", so a planned package is a flag |
 | C19 | `worktrees.json` cannot record a setup worktree | AC 9.4-1 (`epics.md:2307-2308`); AD-23 | The `kind` enum holds four values and no `setup` |
 | C20 | A setup Story's claim records the `staging` SHA | AC 9.4-1; AD-23 | Both `sha` descriptions say `origin/staging` for every `claimed` move |
+| C21 | The layout names no `gate/wiki/` | D17; AD-1 | `README.md:129` names `state/` and `merge/`; a publish that resets `merge/` breaks the plan read |
 
 ## 2. Impact analysis
 
@@ -85,7 +86,8 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
 | `designs/03-ingress-api/_api.json` | C4, C11, C12 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee` |
 | `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
-| `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule |
+| `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18, C21 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule; `wiki_worktree` |
+| `designs/01-project-structure/README.md` | C21 | `gate/wiki/` and the one-owner sentence |
 | `designs/01-project-structure/error-codes.md` | C1, C2, C15 | The `CF208` message names both routes |
 | `designs/06-data-modeling/factory-config.schema.json` | C8 | One optional `timeouts` object |
 | `designs/06-data-modeling/worktrees.schema.json` | C19 | `setup` in the `kind` enum |
@@ -113,7 +115,7 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty clauses, one clause per gap, no rollback. Each clause changed a document before any
+**Direct adjustment.** Twenty-one clauses, one clause per gap, no rollback. Each clause changed a document before any
 code depended on the old wording; where code exists (9.2, 9.3, 9.11, 9.12), the clause makes the document match it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
@@ -1190,6 +1192,56 @@ Field names are unchanged: `sha`, `baseline_revision` and `kind` keep their name
 `kind: setup` changes. `tools/render_records.py` rebuilds `run.state-changed.md` and
 `tools/render_api.py` rebuilds `rpc/agent.run.set.md`.
 
+### C21 — Publish owns `gate/wiki/`
+
+- Tier: **detail inside D17 and the layout**. The boundary is D17 (`designs/README.md`, the Wiki publish root) and
+  AD-5/AD-1 (the runner owns its worktrees).
+- Boundary: D17; AD-1; the layout section of `01-project-structure/README.md`.
+- Owner Story: **9.4** (the observed defect: a refused publish left the plan read on a wiki branch and stalled every
+  re-dispatch; the fix is in the publish path).
+- Blocks it: **no**. The code now uses `gate/wiki/`; the layout names `state/` and `merge/` only.
+- Evidence: `PublishWikiHandler` reset `gate/merge` to `origin/wiki/<date>` on a refused publish, so the plan read
+  read the wiki branch; the code now resets `gate/wiki/` and keeps `merge/` on `origin/staging`.
+- Why no new decision: the defect is fixed and verified; the layout must name the path the code uses.
+
+File: `designs/01-project-structure/README.md:129` (the `gate/` line of "Layout on the User's Mac").
+
+OLD:
+
+```
+├── gate/                           # runner clone: state/ (factory/state, holds .factory/) + merge/
+```
+
+NEW:
+
+```
+├── gate/                           # runner clone: state/ (factory/state, holds .factory/), merge/ (plan and board read), wiki/ (Wiki publish)
+```
+
+Same clause, one sentence after the code block:
+
+```
+Each shared gate worktree has one owner: `gate/merge/` stays on `origin/staging` for the plan and board read, and
+`gate/wiki/` holds the Wiki publish at `origin/wiki/<date>`; a refused publish resets `gate/wiki/`, never
+`gate/merge/` (D17).
+```
+
+**C21.2 — `designs/01-project-structure/shared-domain.md:38`** (the `FactoryHome` path list).
+
+OLD:
+
+```
+..., `gate`, `state_worktree`, `factory_root` (= `gate/state/.factory`); ...
+```
+
+NEW:
+
+```
+..., `gate`, `state_worktree`, `wiki_worktree`, `factory_root` (= `gate/state/.factory`); ...
+```
+
+One `gate/` folder, three worktrees, one owner each, so a refused publish cannot disturb the plan read.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -1204,7 +1256,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the twenty-one contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1234,6 +1286,7 @@ Success criteria:
 - C18: `risk_flags` takes the Story's planned packages and flags only one outside that list, citing RD-8.
 - C19: `worktrees.json` accepts `kind: setup`, and the jsonc comment lists it.
 - C20: both `sha` descriptions record `origin/main` for a `kind: setup` claim and `origin/staging` otherwise.
+- C21: the layout names `gate/wiki/` and states one owner per shared gate worktree.
 - No other line changes.
 
 ## 6. Evidence conflicts

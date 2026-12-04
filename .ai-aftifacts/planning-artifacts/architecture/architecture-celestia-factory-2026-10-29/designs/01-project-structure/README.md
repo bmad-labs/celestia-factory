@@ -126,10 +126,14 @@ The runner owns every path below; the canon's Endpoints table names the ones oth
 ├── spool/hooks.jsonl               # hook reports while the runner is down (D13)
 ├── meter/<session_id>.json         # status-line readings
 ├── logs/                           # runner logs
-├── gate/                           # runner clone: state/ (factory/state, holds .factory/) + merge/
+├── gate/                           # runner clone: state/ (factory/state, holds .factory/), merge/ (plan and board read), wiki/ (Wiki publish)
 ├── work/                           # Agent clone: staging/, lab-<n>/{story-<id>,validator}/, <role>/
 └── claude/                         # shared CLAUDE_CONFIG_DIR; skills/ → ~/.claude/skills
 ```
+
+Each shared gate worktree has one owner: `gate/merge/` stays on `origin/staging` for the plan and board read, and
+`gate/wiki/` holds the Wiki publish at `origin/wiki/<date>`; a refused publish resets `gate/wiki/`, never
+`gate/merge/` (D17).
 
 ## Processes
 
