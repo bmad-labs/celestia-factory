@@ -94,6 +94,25 @@ def test_should_open_the_draft_question_before_the_user_answers_when_the_po_read
     assert "whose read-back and question the record covers after the answer" in next_unit
 
 
+def test_should_name_the_draft_fields_and_the_question_when_the_po_reads_the_plan_pr_section():
+    # Arrange
+    plan_pr = _prose("### The Plan PR")
+    approval = _prose(APPROVAL)
+    expected = [
+        "`draft: true`",
+        "`user_github_login`",
+        "`**The question**`",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in plan_pr]
+    reads_text = "`user-reply` item whose `text` holds the User's words" in approval
+
+    # Assert
+    assert missing == []
+    assert reads_text is True
+
+
 def test_should_call_the_copy_on_the_pr_a_correction_when_the_record_lands():
     # Arrange
     approval = _prose(APPROVAL)

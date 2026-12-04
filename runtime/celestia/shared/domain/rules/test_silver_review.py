@@ -8,7 +8,9 @@ import pytest
 
 from celestia.shared.domain.rules.risk_flags import RiskFlag
 from celestia.shared.domain.rules.silver_review import (
+    CONTEXT_CHARS,
     QUOTE_CHARS,
+    QUOTE_LINE_CHARS,
     QUOTE_LINES,
     escalation_context,
     quoted,
@@ -95,7 +97,7 @@ def test_should_cut_the_quote_at_the_line_limit_when_the_diff_is_longer():
     assert len(text.splitlines()) == QUOTE_LINES + 1
 
 
-def test_should_cut_one_huge_line_at_the_character_bound_when_the_diff_is_minified():
+def test_should_cut_one_minified_line_at_the_line_bound_when_it_is_300_kilobytes():
     # Arrange
     target = quoted
     diff = "+" + "x" * 300_000 + "\n"
@@ -104,8 +106,36 @@ def test_should_cut_one_huge_line_at_the_character_bound_when_the_diff_is_minifi
     text = target(diff)
 
     # Assert
-    assert len(text) <= QUOTE_CHARS
+    assert len(text) == QUOTE_LINE_CHARS
+    assert text.endswith("…") and "\n" not in text
+
+
+def test_should_cut_the_joined_quote_at_the_total_bound_when_twelve_lines_are_long():
+    # Arrange
+    target = quoted
+    diff = "".join("+" + "y" * 150 + "\n" for _ in range(QUOTE_LINES))
+
+    # Act
+    text = target(diff)
+
+    # Assert
+    assert len(text) == QUOTE_CHARS
     assert text.endswith("…")
+
+
+def test_should_cap_the_whole_escalation_context_when_thirteen_flags_quote_full_diffs():
+    # Arrange
+    target = escalation_context
+    flags = tuple(RiskFlag("always-review", f"src/area_{index}.py") for index in range(13))
+    quotes = {flag.path: "+" + "z" * QUOTE_CHARS for flag in flags}
+    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+
+    # Act
+    context = target(52, sha, flags, quotes)
+
+    # Assert
+    assert len(context) <= CONTEXT_CHARS
+    assert context.endswith("…")
 
 
 def test_should_keep_the_hunk_header_and_the_added_line_when_the_diff_holds_them():

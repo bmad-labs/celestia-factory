@@ -47,6 +47,12 @@ class OpenPullRequestRequest:
                 f"story_id: a `{kind}` PR names the Factory Story id; add it",
             )
         assignee = params.get("assignee")
+        draft = _draft(params.get("draft"))
+        if draft and kind != "plan":
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"draft: only a Plan PR opens as a draft (RD-6); a {kind} PR sets no draft",
+            )
         return cls(
             agent_id=call.agent_id,
             role=call.role,
@@ -57,7 +63,7 @@ class OpenPullRequestRequest:
             summary=str(params["summary"]),
             body=str(params["body"]),
             story_id=story_id,
-            draft=_draft(params.get("draft")),
+            draft=draft,
             assignee=_assignee(assignee),
         )
 

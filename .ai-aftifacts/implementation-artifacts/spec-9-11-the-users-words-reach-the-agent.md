@@ -14,6 +14,12 @@ deferred:
     owner: 'accepted'
   - summary: 'AC3’s "question at the top" is proved by the PO skill text and the request shape, not by an executed `pr open`; the live court case `TC-9.11-01` scenario 3 is the execution proof and is NOT RUN (triage T13, accepted for this Story).'
     owner: 'accepted'
+  - summary: '`assignee` is checked for login shape only; an organisation or another user login still reaches `gh pr create`. Comparing it with `factory.toml`’s `user_github_login` is the remaining half of r1 F3 (r2 L1).'
+    owner: '9.11 follow-up'
+  - summary: 'A review id and a conversation-comment id share the `runner:user-review:<id>` prefix; a collision would drop one message. GitHub ids are globally unique in practice (r2 L1, theoretical).'
+    owner: 'accepted'
+  - summary: '`_body` turns a JSON `null` into the text `None`; the REST schema types the body as a string, so the branch is theoretical (r2 L1). The wiki handler’s ready call is unreachable because a wiki PR is never a draft.'
+    owner: 'accepted'
 ---
 
 # 9.11 The User's words reach the Agent
@@ -156,6 +162,16 @@ the old rule they encoded.
 | 3 | `pytest` | **6130 passed, 0 failed** |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
+**Fix round 2** (`triage-9-11-r2.md`): P1–P3 and M1–M6 fixed, L1 accepted. The per-row mutation proof
+is in `report-build-9-11.md` `## Fix round 2`.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` | **6140 passed, 0 failed** |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
 **UAT:** `TC-9.11-01` is **NOT RUN**, not BLOCKED. The live leg needs a court on `factory-lab` and a real
 GitHub App comment; the unit tests prove every decision, and this build started no court and touched no
 `tests/uat/run/` folder.
@@ -180,3 +196,13 @@ ready`), a real court acting on the words, and the inline-comment read against r
 | T11 one flag proven | Fixed | two-flag usecase test with both quotes and two recommendations |
 | T12 UAT NOT RUN | Accepted | the case names the missing court and real App comment |
 | T13 question-at-top only in text | Accepted | deferred row; live case scenario 3 is the execution proof |
+| P1 inline fault loses words | Fixed | `_inline_comments` returns `None`, the review is skipped and the cursor holds at it; fault/retry test |
+| P2 ready after the approve push | Fixed | ready runs before `_approve`; ready-fails-then-retry test |
+| P3 hollow edit-guard tests | Fixed | cursor and fixture both at `NOW`; deleting each guard fails its test |
+| M1 node-id key changed | Fixed | `PullReview.id` is `node_id`, `numeric_id` for inline reads; API and old-key tests |
+| M2 later inline comment lost | Fixed | one item per inline comment keyed by comment id; later-comment test |
+| M3 context over 20 000 | Fixed | `CONTEXT_CHARS` cap; 13-flag test |
+| M4 draft of any kind readied | Fixed | only a Plan PR is readied; Story/Retro refused and named; both tests |
+| M5 untested branches and text | Fixed | fault test, PO skill pin, quote-bound tests |
+| M6 CF208 names no DM route | Fixed | clause 16 sentence; sync test |
+| L1 residual low items | Accepted | deferred rows with owners |

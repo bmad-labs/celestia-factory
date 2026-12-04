@@ -217,15 +217,15 @@ def review_item(pr: int, review: PullReview, now: datetime) -> Record:
 
     It points at the PR, because `gh` answers no permalink for a review, and its text names the review's
     id and state: one PR may hold an approval and a later change request, and the DM must know which one
-    it reads. The review's own body and the bodies of its inline comments are the `text`; a review with
-    neither leaves it out. The review's id keys the item, so a loop that re-reads it writes no second one.
+    it reads. The review's own body is the `text`; each inline comment is its own item. The review's id
+    keys the item, so a loop that re-reads it writes no second one.
     """
     fields = {
         "to": DM,
         "item": USER_REVIEW,
         "ref": review.pull_url,
         "summary": summary(REVIEW_HINT.format(pr=pr, review=review.id, state=review.state)),
-        **_words("\n\n".join(part for part in (review.body, *review.inline) if part.strip())),
+        **_words(review.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{review.id}", fields, now)
 
@@ -240,6 +240,22 @@ def silver_comment_item(pr: int, comment: IssueComment, now: datetime) -> Record
         **_words(comment.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{comment.id}", fields, now)
+
+
+def inline_comment_item(pr: int, comment_id: int, body: str, pull_url: str, now: datetime) -> Record:
+    """One `inbox.item` of `user-review` for an inline comment that arrived after its review was reported.
+
+    `ref` is the PR link (gives no review permalink), and the comment id keys the item, so a later pass
+    that re-reads the same review writes no second one. The words are the comment's own body (CAP-11).
+    """
+    fields = {
+        "to": DM,
+        "item": USER_REVIEW,
+        "ref": pull_url,
+        "summary": summary(SILVER_COMMENT_HINT.format(pr=pr)),
+        **_words(body),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{comment_id}", fields, now)
 
 
 def new_issues(issues: Sequence[UserIssue], since: datetime) -> tuple[UserIssue, ...]:

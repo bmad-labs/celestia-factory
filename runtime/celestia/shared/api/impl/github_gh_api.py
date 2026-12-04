@@ -275,8 +275,9 @@ class GitHubGhApi:
     def pull_reviews(self, number: int) -> tuple[PullReview, ...]:
         """`gh api .../pulls/<n>/reviews --paginate`; an entry without a readable id, author, state or time is dropped.
 
-        The REST read gives the numeric review id, so `review_comments` can ask for that review's inline
-        comments. `submitted_at` may be null while a pending review waits; that review is no answer yet.
+        The node id keys the item, as the old `gh pr view --json reviews` read did, so an upgrade writes no
+        duplicate. The numeric id is kept for the inline-comment read. `submitted_at` may be null while a
+        pending review waits; that review is no answer yet.
         """
         pull_url = f"https://github.com/{self._repo}/pull/{number}"
         reviews: list[PullReview] = []
@@ -284,12 +285,13 @@ class GitHubGhApi:
             try:
                 reviews.append(
                     PullReview(
-                        str(_integer(entry, "id")),
+                        _text(entry, "node_id"),
                         _text(entry.get("user") if isinstance(entry, dict) else None, "login"),
                         _text(entry, "state"),
                         _moment(entry, "submitted_at"),
                         pull_url,
                         _body(entry),
+                        numeric_id=_integer(entry, "id"),
                     )
                 )
             except FactoryError:

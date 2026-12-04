@@ -1,6 +1,5 @@
 import logging
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -26,6 +25,7 @@ from celestia.shared.domain.rules.github_watch import (
     USER_REVIEW,
     WATCH,
     cursor,
+    inline_comment_item,
     issue_item,
     issues_since,
     last_issue_seen,
@@ -193,10 +193,28 @@ class WatchGitHubUseCase:
             fresh_reviews = new_reviews(reviews, login, since)
             for comment in fresh_comments:
                 self._report_silver(silver_comment_item(pr, comment, now), items, openers)
+            reported: list[PullReview] = []
+            fresh_ids = {review.id for review in fresh_reviews}
             for review in fresh_reviews:
-                review = replace(review, inline=self._inline_bodies(pr, review))
-                self._report_silver(review_item(pr, review, now), items, openers)
-            silver_moved[pr] = silver_last_seen(fresh_comments, fresh_reviews, since or now)
+                if not self._report_review(pr, review, now, items, openers):
+                    # The inline read failed: write nothing and leave the review out of the cursor, so
+                    # the next loop retries it rather than making a wordless item permanent.
+                    continue
+                reported.append(review)
+            wanted = login.casefold()
+            for review in reviews:
+                if review.id in fresh_ids or review.author.casefold() != wanted:
+                    continue
+                inline = self._inline_comments(pr, review)
+                if inline is not None:
+                    self._report_inline(pr, inline, review.pull_url, now, items, openers)
+            reported_ids = {review.id for review in reported}
+            skipped = [review.submitted_at for review in fresh_reviews if review.id not in reported_ids]
+            # A skipped review holds the cursor at its own time, so the next loop lists it again and
+            # retries the inline read; moving past it would make the User's words unrecoverable.
+            silver_moved[pr] = (
+                min(skipped) if skipped else silver_last_seen(fresh_comments, tuple(reported), since or now)
+            )
         return read
 
     def _silver_prs(self) -> tuple[int, ...]:
@@ -371,19 +389,55 @@ class WatchGitHubUseCase:
         items.append(written)
         openers[DM] = USER_REVIEW
 
-    def _inline_bodies(self, pr: int, review: PullReview) -> tuple[str, ...]:
-        """The bodies of one review's inline comments; an unreadable review keeps its own body alone.
+    def _report_review(
+        self, pr: int, review: PullReview, now: datetime, items: list[Record], openers: dict[str, str]
+    ) -> bool:
+        """Write one review and each of its inline comments; False when the inline read failed.
 
-        A comment on the diff is a comment on the PR, and the User's words there reach the DM with the
-        review's (CAP-11). A refused read logs and answers empty, so one lost read never stops the poll
-        or hides the review itself.
+        A review and its inline comments are one read: a failed inline read writes neither, and the
+        caller leaves the review out of the cursor, so the next loop retries the whole item.
         """
+        inline = self._inline_comments(pr, review)
+        if inline is None:
+            return False
+        self._report_silver(review_item(pr, review, now), items, openers)
+        self._report_inline(pr, inline, review.pull_url, now, items, openers)
+        return True
+
+    def _report_inline(
+        self,
+        pr: int,
+        inline: tuple[tuple[int | None, str], ...],
+        pull_url: str,
+        now: datetime,
+        items: list[Record],
+        openers: dict[str, str],
+    ) -> None:
+        """Write one item per inline comment the DM has not seen; the comment id keeps a re-read quiet."""
+        for comment_id, body in inline:
+            if comment_id is None or not body.strip():
+                continue
+            self._report_silver(inline_comment_item(pr, comment_id, body, pull_url, now), items, openers)
+
+    def _inline_comments(self, pr: int, review: PullReview) -> tuple[tuple[int | None, str], ...] | None:
+        """One review's inline comments as `(comment id, body)`; `None` when the read failed.
+
+        A comment on the diff is a comment on the PR (CAP-11). A refused read answers `None`, so the
+        caller skips the review and retries it next loop instead of writing a wordless item and marking
+        the review seen, which would lose the words for good.
+        """
+        review_id = review.numeric_id
+        if review_id is None:
+            try:
+                review_id = int(review.id)
+            except ValueError:
+                return ()
         try:
-            found = self._github.review_comments(pr, int(review.id))
-        except (FactoryError, ValueError) as error:
-            logger.warning("the inline comments of review %s did not read: %r", review.id, error)
-            return ()
-        return tuple(body for _, _, _, body in found if body.strip())
+            found = self._github.review_comments(pr, review_id)
+        except FactoryError as error:
+            logger.warning("the inline comments of review %s did not read: %s", review.id, error.message)
+            return None
+        return tuple((comment_id, body) for comment_id, _, _, body in found)
 
     def _save(
         self,
