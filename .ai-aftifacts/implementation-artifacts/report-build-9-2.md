@@ -117,6 +117,27 @@ UAT: none. No user-visible behaviour changes; the unit tests prove the rule (epi
 3. **The help text.** `help_text` said `Stdin wins when you give both.` in `agent_command.py:35`, which
    the reversal makes false. It now states the design rule. No test asserted the old sentence.
 
+## Baseline repair
+
+`main` at `003bdec` was red: the design package changed but the shipped copies did not.
+
+- `e620bc5` `docs(design): apply the approved Epic 9 contract clauses` — the Epic 9 design clauses and
+  `sprint-change-proposal-2026-12-04-epic-9-contracts.md` / `.html`.
+- `e6ad16c` `fix: sync shipped schemas and error codes to the design`:
+  - copied every `designs/02-factory-records/*.schema.json` into
+    `runtime/celestia/shared/files/repositories/schemas/02-factory-records/` (adds
+    `P_HOLD_DRAFT_CLEARED` and `hold.draft-cleared`; updates `P_INBOX_ITEM`, `P_LAB_CREATED`);
+  - copied `designs/06-data-modeling/factory-plan.schema.json` into the shipped 06 folder;
+  - copied `designs/06-data-modeling/term-set.schema.json` into `shared/config/schemas/`
+    (`factory-config`, `profile` and `quality` already matched);
+  - added `hold.draft-cleared` to the `inbox` tuple of `NAME_KINDS` in
+    `tools/render_record_catalog.py`, re-ran the renderer, and raised the catalog count to 41;
+  - added `CF208 PANE_QUESTION_DENIED` (refused), `CF209 GUARD_UNPARSEABLE` (refused) and
+    `CF613 VIEW_FAILED` (failed) to `runtime/celestia/utils/error_codes.py`, in the document's order.
+
+Gates after the repair: format 1136 files already formatted, checks passed, **pytest 5993 passed, 0
+failed**, installer 36 pass, 0 fail.
+
 ## Deferred
 
 - A writer that sends half an object and keeps the pipe open still blocks in `read()`. `select` proves a
