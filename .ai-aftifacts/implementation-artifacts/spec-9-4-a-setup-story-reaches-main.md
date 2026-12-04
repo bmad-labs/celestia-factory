@@ -6,9 +6,11 @@ epic: '9'
 review_loop_iteration: 1
 baseline_commit: '48d90174'
 deferred:
-  - summary: 'The sync learns which Setup Stories a `main` move merged from the squash-commit subject `<story id>: <title>`, the fact `04-egress-api/github.md:74` already fixes for the retrospective match. It adds one read to `GitApi`, `commit_subjects(base, head)`. No other detector exists in the design: a setup PR carries no Ticket Tree file, so its spec on `staging` names no PR and no merge.'
+  - summary: 'The sync learns which Setup Stories `main` holds from the squash-commit subject `<story id>: <title>`, the fact `04-egress-api/github.md:74` already fixes for the retrospective match. It reads the whole `main` history, not the watch cursor, so the retry after a refused sync and a hand-merge still finds the PR. It adds one read to `GitApi`, `commit_subjects(base, head)`. No other detector exists in the design: a setup PR carries no Ticket Tree file, so its spec on `staging` names no PR and no merge.'
     owner: 'Architect — `04-egress-api/git.md` may name the `git log` read (detail)'
-  - summary: 'A fresh install has no `main_sha` cursor, so its first sync writes no Setup Story `done`. No Setup PR can predate that cursor: the watch stores the head on its first loop, before any Story exists.'
+  - summary: 'Two Setup Stories with one title slug would share `setup/<slug>`; dispatch refuses the second with `CF610` and names both Stories. The branch keeps its AD-7 `setup/<slug>` shape.'
+    owner: 'Story 9.4 builder (accepted)'
+  - summary: 'A whole-history subject read may name an old Story id once more; the spec `done` check makes the write idempotent, so no second commit is made.'
     owner: 'Story 9.4 builder (accepted)'
   - summary: '`test_runner_app` proves `CF611` by removing `sync-staging` from `BUILT_ACTIONS` for that test, because the catalog now names only built actions; the refusal remains for a later action.'
     owner: 'Story 9.4 builder (accepted test seam)'
@@ -72,14 +74,21 @@ kind is added. A Dev worktree whose record says `kind: setup` may push exactly i
 - **Ownership.** `own_branch` accepts one `setup/<slug>` branch only when `worktrees.json` records that
   branch for a worktree of `kind: setup`; any other setup branch, and a setup branch with no record, is
   refused. `PushOwnBranchUseCase` and `OpenPrUseCase` pass the record through `own_worktree_for_branch`.
-- **Build result.** The PR proof reads the worktree's own branch, so a `setup/` branch is accepted beside
-  `story/<id>-`; the worktree is the Story's, which is what T16 of Story 9.3 asked for.
-- **Sync `done`.** After a clean merge the sync reads the commits between the last seen `main` head and
-  the new one and matches a Setup Story by the squash subject `<story id>: <title>`. For each match it
-  moves the spec's `status:` line, and its `sprint-status.yaml` line, to `done` in the `merge/` worktree,
-  commits with `Factory-Agent: runner`, proves the diff with `status_lines_only`, and pushes once after
-  every `done`. A Story that already says `done` writes nothing. A spec that does not read, or a sprint
-  file with no line for the Story, logs and writes nothing for that Story alone.
+- **Build result.** The PR proof accepts a `setup/` branch only when it equals the exact branch
+  `worktrees.json` records for that worktree (T16 of Story 9.3).
+- **Grade base.** A grade measures a Setup PR from `main` and every other PR from `staging`, so a diverged
+  `staging` puts no unrelated file into the setup PR's diff. The Protected hook and `story_pr_offenders`
+  refuse every Ticket Tree file on a `setup/` branch, the Story's own spec included.
+- **Reuse.** A setup worktree is its Story's own folder, so dispatch reuses any `setup/` branch checked out
+  there after a title edit, and never trashes a live one.
+- **Sync `done`.** After a clean merge the sync reads the whole `main` history and matches a Setup Story by
+  the squash subject `<story id>: <title>`; the watch cursor is never the base, so a retry after a refused
+  sync and a hand-merge still writes the `done`. For each match it moves the spec's `status:` line, and its
+  `sprint-status.yaml` line when the file holds that line, to `done` in the `merge/` worktree, commits with
+  `Factory-Agent: runner`, refuses a commit that changes any third path or any line outside the status
+  lines, and pushes once after every `done`. A quick-flow Story writes its spec alone, because its sprint
+  file has no line for it. A Story that already says `done` writes nothing. A spec that does not read, or a
+  history that does not read, logs and writes nothing for that Story alone; the merge still pushes.
 - **Refused sync.** A `CF609` opens one `decision` Escalation with the conflicting paths in its context,
   the recommendation to merge by hand and ask again, and a request id keyed on both heads, so a second
   refusal for the same heads finds the first issue. The health problem `sync:main-staging` still opens.

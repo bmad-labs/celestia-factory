@@ -3172,10 +3172,16 @@ def _grade_request(sha, request_id=None, **changes):
 
 
 def _story_head(
-    world, tmp_path, path="src/app.py", text="APP = True\n", name="story", branch="story/5-6-pr-grade"
+    world,
+    tmp_path,
+    path="src/app.py",
+    text="APP = True\n",
+    name="story",
+    branch="story/5-6-pr-grade",
+    start="staging",
 ):
     """A Story branch from `staging`, so the PR changes a product path and not a Ticket Tree file."""
-    head = push_change(world.origin, branch, path, text, tmp_path / name, start="staging")
+    head = push_change(world.origin, branch, path, text, tmp_path / name, start=start)
     world.github.state = replace(world.github.state, head_sha=head, head_branch=branch)
     world.head = head
     return head
@@ -5806,3 +5812,23 @@ def test_should_grade_bronze_when_a_setup_pr_carries_sprint_status(tmp_path):
     grade = _grades(world)[-1]
     assert grade.fields["grade"] == "bronze"
     assert "protected-paths" in grade.fields["failed_checks"]
+
+
+def test_should_grade_a_setup_pr_against_main_when_staging_has_diverged(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    push_change(world.origin, "staging", SPRINT, "development_status: {}\n", tmp_path / "sprint")
+    head = _story_head(world, tmp_path, start="main")
+    world.github.state = replace(world.github.state, base_branch="main", head_branch="setup/ci-workflow")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "gold"
+    assert grade.fields["failed_checks"] == []

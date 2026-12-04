@@ -242,8 +242,9 @@ class GitCliApi:
             arguments += ["--", *paths]
         return self._local(path, arguments, strip=False)
 
-    def commit_subjects(self, path: Path, base: str, head: str) -> tuple[str, ...]:
-        text = self._local(path, ["log", "--format=%s", f"{base}..{head}"])
+    def commit_subjects(self, path: Path, base: str | None, head: str) -> tuple[str, ...]:
+        span = head if base is None else f"{base}..{head}"
+        text = self._local(path, ["log", "--format=%s", span])
         return tuple(line for line in text.splitlines() if line)
 
     def file_at(self, path: Path, ref: str, file: str) -> str | None:

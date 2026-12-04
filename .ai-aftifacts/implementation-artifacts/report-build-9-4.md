@@ -62,3 +62,24 @@ court on `factory-lab`, a real Dev turn, and the User's merge of the setup PR. N
 
 None. Not proven: the live court leg (real setup Story, PR to `main`, User merge, next sync's `done`)
 and a real GitHub App push of the sync's `done`.
+
+## Fix round 1
+
+All nine triage rows are fixed on top of `52d9c01f`; one Conventional Commit follows.
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| U1 | The sync reads the whole `main` history instead of the watch cursor, so a refused sync, a hand-merge and `request sync-staging` still find the Setup PR and write `done` with one push. | `test_should_write_the_setup_done_on_the_retry_after_a_refused_sync` |
+| U2 | A `setup/` branch refuses every Ticket Tree file, its own spec included; `story_pr_offenders` returns that spec. | `test_should_deny_the_storys_own_spec_when_the_branch_is_a_setup_branch`, `test_should_refuse_the_storys_own_spec_when_a_setup_pr_carries_it` |
+| U3 | A grade measures the PR from its own base: `main` for a Setup PR, `staging` otherwise. | `test_should_grade_a_setup_pr_against_main_when_staging_has_diverged` |
+| U4 | A sprint file with no line for a quick-flow Setup Story no longer stops the spec `done`. | `test_should_write_a_quick_flow_setup_storys_spec_done_when_sprint_holds_no_line` |
+| U5 | Dispatch refuses a second Setup Story with the same title slug (`CF610`, naming both), so `setup/<slug>` stays unique. | `test_should_refuse_a_second_setup_story_when_two_titles_share_one_slug` |
+| U6 | A setup worktree is reused by its Story folder, so a title edit never trashes a live worktree. | `test_should_reuse_the_setup_worktree_when_the_title_changed_after_claim` |
+| U7 | The `done` commit refuses any changed path outside the spec and `sprint-status.yaml`. | `test_should_refuse_a_done_commit_that_touches_a_third_file` |
+| U8 | A `fix` Story keeps `story/<id>-<slug>`; two refusals at different `main` heads open distinct Escalation ids. | `test_should_add_the_story_worktree_from_the_claim_sha_when_a_fix_story_is_claimed`, `test_should_use_a_distinct_escalation_id_when_another_main_head_is_refused` |
+| U9 | `branch_is_ours` accepts only the exact recorded `setup/` branch; a failing `commit_subjects` logs and the merge still pushes. | `test_should_accept_only_the_recorded_setup_branch_when_a_setup_branch_is_asked_about`, `test_should_write_no_result_when_a_setup_branch_is_not_the_recorded_one`, `test_should_merge_without_a_done_when_the_main_history_does_not_read` |
+
+**Gates after the fix:** `ruff format --check` 1137 files formatted; `ruff check` passed; `pytest` 6230
+passed, 0 failed; `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
+
+No design, `epics.md`, UAT or harness file changed. `TC-9.4-01` stays NOT RUN.

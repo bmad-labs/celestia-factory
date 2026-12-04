@@ -960,3 +960,51 @@ def test_should_keep_the_other_worktrees_when_the_document_already_holds_them(tm
         "/elsewhere/staging",
         str(world.worktree),
     ]
+
+
+def test_should_reuse_the_setup_worktree_when_the_title_changed_after_claim(tmp_path):
+    # Arrange
+    old = "setup/old-title"
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    git.branches[world.worktree] = old
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["branch"] == old
+    assert not any(call[0] in ("worktree_add", "worktree_move") for call in git.calls)
+    [entry] = _worktrees(world)["worktrees"]
+    assert (entry["kind"], entry["branch"]) == ("setup", old)
+
+
+def test_should_refuse_a_second_setup_story_when_two_titles_share_one_slug(tmp_path):
+    # Arrange
+    first = _story(story_id="4-3", kind="setup")
+    second = _story(story_id="4-4", kind="setup")
+    world = _world(tmp_path, stories=[first, second], claim=None)
+
+    # Act
+    act = lambda: world.target.execute(DispatchStoryCommand("4-4", LAB))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_INVALID
+    assert "4-3" in raised.value.message and "4-4" in raised.value.message
+    assert not any(call[0] == "worktree_add" for call in world.git.calls)
+
+
+def test_should_add_the_story_worktree_from_the_claim_sha_when_a_fix_story_is_claimed(tmp_path):
+    # Arrange
+    world = _world(tmp_path, stories=[_story(kind="fix")])
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["branch"] == BRANCH
+    assert ("worktree_add", world.home.work, world.worktree, BRANCH, SHA) in world.git.calls
+    [entry] = _worktrees(world)["worktrees"]
+    assert entry["kind"] == "story"

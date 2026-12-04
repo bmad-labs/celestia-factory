@@ -147,7 +147,9 @@ class FakeGit:
         return tuple(self.changed)
 
     def commit_subjects(self, path, base, head):
-        return tuple(self.subjects.get(f"{base}..{head}", ()))
+        self._call("commit_subjects", base, head)
+        span = head if base is None else f"{base}..{head}"
+        return tuple(self.subjects.get(span, ()))
 
     def file_at(self, path, ref, file):
         self._call("file_at", ref, file)

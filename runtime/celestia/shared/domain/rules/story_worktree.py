@@ -8,8 +8,6 @@ trashing a worktree because its slug differs would throw away work the Lab alrea
 import re
 from pathlib import Path
 
-from celestia.shared.domain.constants.branches import SETUP_BRANCH_PREFIX
-
 STORY_FOLDER_PREFIX = "story-"
 STORY_BRANCH_PREFIX = "story/"
 _LAB_FOLDER = re.compile(r"lab-[1-9][0-9]*")
@@ -48,17 +46,18 @@ def story_branch(story_id: str, slug: str) -> str:
     return f"{STORY_BRANCH_PREFIX}{story_id}-{slug}"
 
 
-def branch_is_ours(story_id: str, branch: str | None, setup: bool = False) -> bool:
+def branch_is_ours(story_id: str, branch: str | None, setup_branch: str | None = None) -> bool:
     """True when `branch` is a branch of this Story; the slug the first run chose never has to match.
 
-    `setup` also accepts a `setup/` branch, because a Setup Story starts on `main` and its name carries
-    no Story id. Its own worktree is where the runner reads it, so no other Story's branch can answer.
+    `setup_branch` is the `setup/<slug>` branch `worktrees.json` records for this Story. A Setup Story
+    starts on `main`, so its name carries no Story id; only that exact recorded branch answers True, and
+    no other `setup/*` does.
     """
     if branch is None:
         return False
     if branch.startswith(f"{STORY_BRANCH_PREFIX}{story_id}-"):
         return True
-    return setup and branch.startswith(SETUP_BRANCH_PREFIX)
+    return setup_branch is not None and branch == setup_branch
 
 
 def slug_of(title: str) -> str:
