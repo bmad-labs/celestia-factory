@@ -3,11 +3,19 @@ id: '9.2'
 title: 'A `celestia` call never waits on its own input'
 status: 'in-progress'
 epic: '9'
-review_loop_iteration: 2
+review_loop_iteration: 3
 baseline_commit: '003bdec'
 deferred:
   - summary: '`control.hold --clear-draft` is design-only on this branch; the CLI flag, request field and use case come with Story 9.9.'
     owner: '9.9'
+  - summary: 'The `CF608` refusal for a nameless Term Set entry in `load_config.py` is a second guard: `term-set.schema.json` already requires a string `name`, so the real validator refuses such a document before the loop runs.'
+    owner: '9.10'
+  - summary: 'Two Term Set entries may share a display name; `display_names.py:35` keeps the last fixed id and `set_hold_usecase.py:92` resolves the first, so the schema should refuse a duplicate as `CF608`.'
+    owner: '9.10'
+  - summary: 'The UTF-8 decode fallback in `_drained_text` has no test, and a stream whose encoding is ASCII refuses a valid non-ASCII object as "not JSON".'
+    owner: '9.2 follow-up'
+  - summary: 'The 1 MiB stdin limit and the bounded read are absent from `celestia <command> --help`.'
+    owner: '9.2 follow-up'
 ---
 
 # 9.2 A `celestia` call never waits on its own input
@@ -56,18 +64,22 @@ already states (`03-ingress-api/agent-commands.md:12`):
 - `params_from` reads the words after the command first. Any word means `_flag_params`; stdin is never
   touched. With no word, `object_on_stdin(...) or {}` keeps the old `{}` answer when stdin is empty.
 - `object_on_stdin` gates in order: `isatty()` is True gives `None`; then `_stdin_text`; empty gives
-  `None`; only a non-empty text is parsed. The JSON messages stay verbatim.
+  `None`; only a non-empty text is parsed. The JSON messages stay verbatim, except that a text the drain
+  cut (silence or the total bound) says the input ended before the object was complete.
 - `_stdin_text(source, name)` never makes a blocking call on a non-regular stream. A terminal, a closed
   or unreadable stream, and a refused descriptor give no input. A stream with no descriptor
-  (`io.StringIO`, which raises `io.UnsupportedOperation`) and a regular file (`stat.S_ISREG`) use
-  `read()`, because both return at once. A pipe or a socket goes to `_drained_text`.
+  (`io.StringIO`, which raises `io.UnsupportedOperation`) uses `read()`, because it returns at once. A
+  regular file (`stat.S_ISREG`) reads at most `STDIN_LIMIT + 1`, so it obeys the same size refusal. A
+  pipe or a socket goes to `_drained_text`.
 - `_drained_text(descriptor, source, name)` uses `select.poll`, which has no `FD_SETSIZE` limit. It waits
   `STDIN_FIRST_BYTE_WAIT` (0.2 s) for the first byte, because a shell pipe writer may not have run yet;
   measured, a 20 KiB object written 50 ms after the reader opened was missed on 1 of 5 zero-timeout runs.
-  After data, a `STDIN_QUIET_WAIT` (0.1 s) of silence means the writer is done, because a pipe holds
-  about 64 KiB and a larger object arrives in chunks. `STDIN_TOTAL_WAIT` (5 s) bounds the whole drain.
-  An object over `STDIN_LIMIT` (1 MiB) is `InputError` saying it is larger than the stdin limit, not
-  "not JSON". The text decodes with the stream's encoding, defaulting to UTF-8.
+  After data, a `STDIN_QUIET_WAIT` (0.5 s) of silence means the writer is done, because a pipe holds
+  about 64 KiB and a larger object arrives in chunks; measured, a writer that paused 150 ms mid-object
+  was refused at 0.1 s. `STDIN_TOTAL_WAIT` (5 s) bounds the whole drain. An object over `STDIN_LIMIT`
+  (1 MiB), on a pipe or on a regular file, is `InputError` saying it is larger than the stdin limit, not
+  "not JSON". Text cut by the silence or the total bound is `InputError` saying the input ended before
+  the object was complete. The text decodes with the stream's encoding, defaulting to UTF-8.
 - The help text line "Stdin wins when you give both." became false with the reversal. It now states
   the design rule. No test asserted the old sentence.
 - The seven Role skills said the same false sentence; each now states the design rule.
@@ -86,8 +98,8 @@ already states (`03-ingress-api/agent-commands.md:12`):
   method, so a flags call that touches stdin fails at contact. A test that reaches a real read
   fails fast, never hangs.
 - Accepted, recorded not fixed: `celestia cmd -- <<JSON` is refused because `--` is not a documented
-  input form. Bytes already in a `TextIOWrapper` buffer are invisible to `select`; the CLI reads stdin
-  once per process, so no buffer exists when it reads.
+  input form. Bytes already in a `TextIOWrapper` buffer are invisible to `select.poll`; the CLI reads
+  stdin once per process, so no buffer exists when it reads.
 - UAT: none for this Story. The rule has no separate screen or file a person sees; the two visible
   effects are flags beating stdin and the `--help` line, both unit-proved. The UAT case that covers the
   contract, `TC-2.1-03`, was updated by `fb10afa` to the CAP-2 rule and is `NOT RUN` in
@@ -110,18 +122,18 @@ FAILED ...::test_should_answer_with_flags_and_never_read_stdin_when_the_shell_gi
 1 failed in 0.03s
 ```
 
-**Commands (head of `fix/9-2-stdin-no-wait`, after fix round 2):**
+**Commands (head of `fix/9-2-stdin-no-wait`, after fix round 3):**
 
 | Gate | Command | Result |
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1136 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6019 passed, 0 failed** |
+| 3 | `pytest` | **6026 passed, 0 failed** |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
-Targeted suites: `test_agent_command.py` 65 passed, `apps/test_cli_app.py` 64 passed,
-`test_display_names.py` 6 passed, `entities/test_config.py` 30 passed, `test_load_config.py` 38 passed,
-`test_set_hold_usecase.py` 7 passed — 210 together.
+Targeted suites: `test_agent_command.py` 69 passed, `apps/test_cli_app.py` 64 passed,
+`test_display_names.py` 6 passed, `entities/test_config.py` 31 passed, `test_load_config.py` 38 passed,
+`test_set_hold_usecase.py` 8 passed — 216 together.
 
 The baseline repair is in `e620bc5` (`docs(design): apply the approved Epic 9 contract clauses`) and
 `e6ad16c` (`fix: sync shipped schemas and error codes to the design`). Gate 3 was red at `003bdec`
@@ -141,9 +153,9 @@ prove flags beat stdin and the `--help` line states the rule. `TC-2.1-03` was up
 by `fb10afa` and is `NOT RUN` in `tests/uat/test-plan.md:371`, awaiting the next scheduled UAT run.
 
 **Not proven:** real Claude Code socket behaviour; the pipe and the half-object pipe model it, they
-are not the socket. Bytes already in a `TextIOWrapper` buffer are invisible to `select`; the CLI reads
-stdin once per process (T9, accepted). `celestia cmd -- <<JSON` stays refused; `--` is not a documented
-input form (T9, accepted).
+are not the socket. Bytes already in a `TextIOWrapper` buffer are invisible to `select.poll`; the CLI
+reads stdin once per process (T9, accepted). `celestia cmd -- <<JSON` stays refused; `--` is not a
+documented input form (T9, accepted).
 
 
 ## Review Triage Log

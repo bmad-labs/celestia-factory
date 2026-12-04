@@ -7,8 +7,8 @@ import time
 import pytest
 
 from celestia.shared.domain.rules.agent_commands import COMMANDS, METHODS
+from celestia.shared.transports.cli import agent_command
 from celestia.shared.transports.cli.agent_command import (
-    STDIN_LIMIT,
     InputError,
     help_text,
     object_on_stdin,
@@ -80,14 +80,31 @@ def _with_writer(payload):
     return read_fd, writer
 
 
+def _with_paused_writer(chunks, pause):
+    """The read end of a pipe a daemon thread fills chunk by chunk, pausing between them."""
+    read_fd, write_fd = os.pipe()
+
+    def run():
+        with os.fdopen(write_fd, "wb") as target:
+            for index, chunk in enumerate(chunks):
+                target.write(chunk)
+                target.flush()
+                if index < len(chunks) - 1:
+                    time.sleep(pause)
+
+    writer = threading.Thread(target=run, daemon=True)
+    writer.start()
+    return read_fd, writer
+
+
 def _padded_object(size):
     """One valid input object padded with spaces to exactly `size` bytes."""
     body = b'{"record": "diary"}'
     return body + b" " * (size - len(body))
 
 
-def _call_within_two_seconds(call):
-    """Run `call` in a daemon thread and fail when it has not answered within 2 seconds."""
+def _answered_within(call, seconds):
+    """Run `call` in a daemon thread and fail when it has not answered within `seconds`."""
     outcome = {}
 
     def run():
@@ -98,8 +115,8 @@ def _call_within_two_seconds(call):
 
     worker = threading.Thread(target=run, daemon=True)
     worker.start()
-    worker.join(2)
-    assert not worker.is_alive(), "the call did not answer within 2 seconds"
+    worker.join(seconds)
+    assert not worker.is_alive(), f"the call did not answer within {seconds} seconds"
     return outcome
 
 
@@ -332,9 +349,25 @@ def test_should_parse_the_object_when_the_pipe_carries_more_than_one_pipe_buffer
     assert len(params["agent_id"]) == 100 * 1024
 
 
+def test_should_parse_the_object_when_the_writer_pauses_before_the_second_half():
+    # Arrange
+    payload = json.dumps({"record": "diary", "agent_id": "x" * (100 * 1024)}).encode("utf-8")
+    half = len(payload) // 2
+    read_fd, writer = _with_paused_writer([payload[:half], payload[half:]], 0.15)
+
+    # Act
+    with os.fdopen(read_fd, "r") as source:
+        params = params_from(RECORDS_TAIL, ["records", "tail"], source)
+    writer.join(2)
+
+    # Assert
+    assert params["record"] == "diary"
+    assert len(params["agent_id"]) == 100 * 1024
+
+
 def test_should_parse_the_object_when_the_pipe_carries_the_stdin_limit():
     # Arrange
-    payload = _padded_object(STDIN_LIMIT)
+    payload = _padded_object(1024 * 1024)
     read_fd, writer = _with_writer(payload)
 
     # Act
@@ -348,7 +381,7 @@ def test_should_parse_the_object_when_the_pipe_carries_the_stdin_limit():
 
 def test_should_parse_the_object_when_the_pipe_carries_one_byte_less_than_the_stdin_limit():
     # Arrange
-    payload = _padded_object(STDIN_LIMIT - 1)
+    payload = _padded_object(1024 * 1024 - 1)
     read_fd, writer = _with_writer(payload)
 
     # Act
@@ -362,7 +395,7 @@ def test_should_parse_the_object_when_the_pipe_carries_one_byte_less_than_the_st
 
 def test_should_refuse_a_pipe_input_larger_than_the_stdin_limit():
     # Arrange
-    payload = _padded_object(STDIN_LIMIT + 1)
+    payload = _padded_object(1024 * 1024 + 1)
     read_fd, writer = _with_writer(payload)
     source = os.fdopen(read_fd, "r")
 
@@ -374,11 +407,71 @@ def test_should_refuse_a_pipe_input_larger_than_the_stdin_limit():
         with pytest.raises(InputError) as raised:
             act()
         assert raised.value.args[0] == (
-            f"The records tail input is larger than the stdin limit of {STDIN_LIMIT} bytes"
+            "The records tail input is larger than the stdin limit of 1048576 bytes"
         )
     finally:
         source.close()
         writer.join(2)
+
+
+def test_should_parse_a_regular_file_at_the_stdin_limit(tmp_path):
+    # Arrange
+    path = tmp_path / "input.json"
+    path.write_bytes(_padded_object(1024 * 1024))
+
+    # Act
+    with path.open(encoding="utf-8") as source:
+        params = params_from(RECORDS_TAIL, ["records", "tail"], source)
+
+    # Assert
+    assert params == {"record": "diary"}
+
+
+def test_should_refuse_a_regular_file_larger_than_the_stdin_limit(tmp_path):
+    # Arrange
+    path = tmp_path / "input.json"
+    path.write_bytes(_padded_object(2 * 1024 * 1024))
+
+    # Act
+    with path.open(encoding="utf-8") as source:
+        act = lambda: object_on_stdin(source, "records tail")
+
+        # Assert
+        with pytest.raises(InputError) as raised:
+            act()
+    assert raised.value.args[0] == ("The records tail input is larger than the stdin limit of 1048576 bytes")
+
+
+def test_should_end_the_drain_when_the_total_wait_expires(monkeypatch):
+    # Arrange
+    monkeypatch.setattr(agent_command, "STDIN_TOTAL_WAIT", 0.05)
+    stop = threading.Event()
+    read_fd, write_fd = os.pipe()
+
+    def drip():
+        try:
+            while not stop.is_set():
+                os.write(write_fd, b"x")
+                time.sleep(0.01)
+        except OSError:
+            pass
+
+    writer = threading.Thread(target=drip, daemon=True)
+    writer.start()
+    stream = os.fdopen(read_fd, "r")
+
+    try:
+        # Act
+        outcome = _answered_within(lambda: object_on_stdin(stream, "records tail"), 1)
+    finally:
+        stop.set()
+        writer.join(2)
+        stream.close()
+        os.close(write_fd)
+
+    # Assert
+    assert isinstance(outcome.get("error"), InputError)
+    assert outcome["error"].args[0] == "The records tail input ended before the object was complete"
 
 
 def test_should_decode_a_pipe_with_the_stream_encoding():
@@ -423,7 +516,7 @@ def test_should_refuse_a_prefix_when_an_open_socket_holds_half_an_object():
         # Assert
         with pytest.raises(InputError) as raised:
             act()
-        assert raised.value.args[0] == "The records tail input is not JSON"
+        assert raised.value.args[0] == "The records tail input ended before the object was complete"
     finally:
         stream.close()
         os.close(write_fd)
@@ -437,8 +530,8 @@ def test_should_answer_within_two_seconds_when_a_call_has_flags_and_an_open_sile
 
     try:
         # Act
-        outcome = _call_within_two_seconds(
-            lambda: params_from(RECORDS_TAIL, ["records", "tail", "--record", "diary"], source)
+        outcome = _answered_within(
+            lambda: params_from(RECORDS_TAIL, ["records", "tail", "--record", "diary"], source), 2
         )
     finally:
         stream.close()
@@ -456,7 +549,7 @@ def test_should_refuse_within_two_seconds_when_an_open_socket_holds_half_an_obje
 
     try:
         # Act
-        outcome = _call_within_two_seconds(lambda: object_on_stdin(stream, "records tail"))
+        outcome = _answered_within(lambda: object_on_stdin(stream, "records tail"), 2)
     finally:
         stream.close()
         os.close(write_fd)

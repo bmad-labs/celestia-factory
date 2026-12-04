@@ -227,3 +227,32 @@ Gates after the fix: format **1136 files already formatted**, checks **All check
 `test_load_config.py` 38, `test_set_hold_usecase.py` 7 — 210 together.
 
 Refused: none, other than R8's deferral above. `tests/uat/run/2026-11-10-01/` was left untouched.
+
+## Micro-fix
+
+Final micro-fix from the round-3 reviews; one commit on top of `a89bd8f` (base `003bdec`).
+
+| Item | Change |
+| --- | --- |
+| 1 | `STDIN_QUIET_WAIT` is 0.5 s. The comment keeps the measured reason: a writer that paused 150 ms mid-object was refused at 0.1 s. |
+| 2 | A text the drain cut by the quiet window or the total bound is refused as "the input ended before the object was complete", not "not JSON". The size message keeps the 1 MiB limit; the `InputError` → `CF101` path is unchanged. |
+| 3 | A regular-file stdin reads at most `STDIN_LIMIT + 1` and refuses over the limit with the same size message as a pipe. |
+| 4 | `STDIN_TOTAL_WAIT` has a test: monkeypatched to 0.05 s, an endless drip writer ends the call inside 1 s with the incomplete-input refusal. |
+| 5 | The cap tests use literal 1 MiB sizes and assert the literal `1048576` in the message, so raising the constant turns them red. |
+| 6 | `_reserved_names` skips a `lab.created` record whose `lab_id` is not a string. `TermSet.display_name` raises `ValueError` when the Term Set holds no lab name. `control.hold` keeps the config's `CF608` when the named Agent needed the Term Set to resolve; a fixed id, shared id or session name still resolves without it. |
+| 7 | The Story record uses `poll` and lists four remaining lows as deferred with owners. |
+
+New tests:
+
+- `runtime/celestia/shared/transports/cli/test_agent_command.py` — `test_should_parse_the_object_when_the_writer_pauses_before_the_second_half` (150 ms mid-object), `test_should_parse_a_regular_file_at_the_stdin_limit`, `test_should_refuse_a_regular_file_larger_than_the_stdin_limit` (2 MiB), `test_should_end_the_drain_when_the_total_wait_expires`.
+- `runtime/celestia/shared/domain/entities/test_config.py` — `test_should_raise_when_a_lab_member_name_is_asked_and_the_term_set_holds_no_lab`.
+- `runtime/celestia/modules/control/usecases/test_set_hold_usecase.py` — `test_should_keep_cf608_when_the_term_set_does_not_load`.
+- `runtime/celestia/modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_skip_a_lab_created_record_with_no_string_lab_id_when_names_are_reserved`.
+
+The pause test is red at `STDIN_QUIET_WAIT = 0.1` (measured: `InputError: ... ended before the object was complete`) and green at 0.5.
+
+Gates: format **1136 files already formatted**, checks **All checks passed!**, **pytest 6026 passed, 0 failed**, installer **36 pass, 0 fail**. The two suites touched after the full run (set_hold and `apps/test_cli_app.py`) re-ran green: 72 passed.
+
+Deferred, with owners in the Story record: the `CF608` loader loop that the schema already blocks (`9.10`); duplicate display names in a Term Set (`9.10`); the untested UTF-8 decode fallback (`9.2 follow-up`); the limit absent from `--help` (`9.2 follow-up`).
+
+Not touched: the design package, `epics.md`, the UAT cases and the harness. A design-file and sprint-proposal change from another session was left unstaged.

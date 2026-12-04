@@ -1607,7 +1607,11 @@ class ExecuteRequestUseCase:
         """Names a Lab may not take: the Term Set's names, the fixed Agent ids and every slot's ids."""
         names = [*config.term_set.display_names.values(), *(role.value for role in Role)]
         slots = [lab_id]
-        slots += [str(record.fields["lab_id"]) for record in records if record.kind == LAB_CREATED]
+        slots += [
+            lab
+            for record in records
+            if record.kind == LAB_CREATED and isinstance(lab := record.fields.get("lab_id"), str)
+        ]
         for slot in slots:
             names += [slot, f"{slot}-dev", f"{slot}-validator"]
         return names
