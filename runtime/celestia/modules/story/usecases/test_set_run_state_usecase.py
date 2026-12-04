@@ -2275,3 +2275,26 @@ def test_should_cap_the_dm_detail_when_the_check_summary_is_sixty_four_kilobytes
     assert len(refused.value.message) < 1_200
     assert len(item.fields["detail"]) <= 4_000
     assert "E   line 320" in item.fields["detail"]
+
+
+def test_should_slice_the_dm_detail_at_the_item_limit_when_six_checks_fail(tmp_path):
+    # Arrange
+    summary = "".join(f"E   line {number} " + "x" * 190 + "\n" for number in range(1, 321))
+    failing = tuple(
+        CheckRun(f"factory-quality/check-{number}", "completed", "failure", number, summary)
+        for number in range(1, 7)
+    )
+    world = _world(tmp_path, checks=(CheckRun("factory-quality", "completed", "success", 99), *failing))
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(pr=51))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    [item] = _dm_items(world)
+    expected = (f"PR 51 at {VALIDATED_SHA}:\n" + refused.value.message)[:4_000]
+    assert item.fields["detail"] == expected
+    assert len(item.fields["detail"]) == 4_000

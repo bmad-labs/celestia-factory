@@ -91,19 +91,24 @@ def dependency_flags(
     outside it is `unplanned-dependency` (RD-8). A removed dependency and a compatible upgrade raise
     nothing; a major upgrade of a planned package still does.
     """
-    named = frozenset(planned)
+    named = frozenset(_package_name(name) for name in planned)
     found = []
     for path, (base_text, head_text) in manifests.items():
         base = _dependencies(path, base_text)
         head = _dependencies(path, head_text)
         for name, version in head.items():
             if name not in base:
-                if name not in named:
+                if _package_name(name) not in named:
                     found.append(RiskFlag(UNPLANNED_DEPENDENCY, path))
                 continue
             if _first_number(version) > _first_number(base[name]):
                 found.append(RiskFlag(MAJOR_UPGRADE, path))
     return tuple(found)
+
+
+def _package_name(name: str) -> str:
+    """A package name as the ecosystems compare it: case-folded, and runs of `-`, `_` and `.` as one `-`."""
+    return re.sub(r"[-_.]+", "-", name).casefold()
 
 
 def finding_flags(

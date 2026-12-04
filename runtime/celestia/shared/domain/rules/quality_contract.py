@@ -270,7 +270,7 @@ def verdict(
     name = f"{CHECK_PREFIX}{check.name}"
     if check.command is None:
         return CheckVerdict(name, FAILURE, NOT_SET)
-    tail = _pair(output, error_output)
+    tail = _paired(output, error_output)
     if check.rule == "zero":
         # A tool's exit code is the whole answer, so the reason is the line it printed last.
         shown = error_output or output
@@ -290,15 +290,15 @@ def verdict(
             return _failed(name, NO_BASE_RESULT, tail)
         passed = measured <= base
         comparison = "<=" if passed else ">"
-        return CheckVerdict(name, SUCCESS if passed else FAILURE, f"{measured:g} {comparison} base {base:g}")
+        reason = f"{measured:g} {comparison} base {base:g}"
+        return CheckVerdict(name, SUCCESS, reason) if passed else _failed(name, reason, tail)
     if check.threshold is None:
         return _failed(name, NO_THRESHOLD, tail)
     if check.rule in ("min", "max"):
         passed = measured >= check.threshold if check.rule == "min" else measured <= check.threshold
         comparison = (">=" if passed else "<") if check.rule == "min" else ("<=" if passed else ">")
-        return CheckVerdict(
-            name, SUCCESS if passed else FAILURE, f"{measured:g} {comparison} {check.threshold:g}"
-        )
+        reason = f"{measured:g} {comparison} {check.threshold:g}"
+        return CheckVerdict(name, SUCCESS, reason) if passed else _failed(name, reason, tail)
     return _failed(name, f"unknown rule {check.rule}", tail)
 
 
@@ -365,11 +365,11 @@ def capped_tail(output: str) -> str:
     return "\n".join(lines[-CHECK_TAIL_LINES:])[-CHECK_TAIL_CHARS:]
 
 
-def _pair(stdout: str, stderr: str) -> str:
-    """The two streams in the order a reader wants them: stdout first, then stderr."""
-    return "\n".join(part for part in (stdout, stderr) if part)
+def _paired(stdout: str, stderr: str) -> str:
+    """Each stream capped on its own, stdout first, so stderr cannot push stdout's error out."""
+    return "\n".join(part for part in (capped_tail(stdout), capped_tail(stderr)) if part)
 
 
 def _failed(name: str, reason: str, tail: str) -> CheckVerdict:
-    """A failed verdict with the capped output tail the grade reads as its summary."""
-    return CheckVerdict(name, FAILURE, reason, tail=capped_tail(tail))
+    """A failed verdict with the already-capped output tail the grade reads as its summary."""
+    return CheckVerdict(name, FAILURE, reason, tail=tail)
