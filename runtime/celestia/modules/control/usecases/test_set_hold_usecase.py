@@ -107,6 +107,26 @@ def test_should_keep_the_pause_when_a_hold_is_set_on_a_paused_factory(config):
     assert result.to_data()["state"] == "paused"
 
 
+def test_should_keep_cf608_when_the_term_set_does_not_load():
+    # Arrange
+    message = "term-sets/teyvat.toml: names.po: the display name must be a string"
+    target = SetHoldUseCase(
+        FakeSnapshots(),
+        FakeRegistry(),
+        FakeConfig(error=FactoryError(ErrorCode.CONFIG_INVALID, message)),
+        FakeHealth(),
+        now=lambda: NOW,
+    )
+
+    # Act
+    act = lambda: target.execute(SetHoldRequest("Nahida", True))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert (raised.value.error_code, raised.value.message) == (ErrorCode.CONFIG_INVALID, message)
+
+
 def test_should_raise_cf102_when_no_agent_has_that_id_or_name(config):
     # Arrange
     target = _target(config)

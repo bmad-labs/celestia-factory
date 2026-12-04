@@ -2482,6 +2482,37 @@ def test_should_refuse_cf407_when_a_name_would_shadow_an_object_form_term_set_na
     assert result.to_data()["code"] == "CF407"
 
 
+def test_should_skip_a_lab_created_record_with_no_string_lab_id_when_names_are_reserved(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    labs = tmp_path / "factory" / "labs.jsonl"
+    labs.parent.mkdir(parents=True, exist_ok=True)
+    labs.write_text(
+        json.dumps(
+            {
+                "id": "old",
+                "time": NOW.isoformat(),
+                "agent": "runner",
+                "kind": "lab.created",
+                "request_id": "runner:lab-create:old",
+                "work_unit": UNIT,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["outcome"] == f"Lab lab-1 opened for {UNIT}"
+    assert [record.fields.get("lab_id") for record in _lab_records(world, "lab.created")] == [
+        None,
+        "lab-1",
+    ]
+
+
 def test_should_refuse_cf101_when_the_replay_names_another_work_unit(tmp_path):
     # Arrange
     world = _world(tmp_path)

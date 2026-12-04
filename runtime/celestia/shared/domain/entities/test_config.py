@@ -73,6 +73,19 @@ def test_should_return_the_generated_name_when_a_lab_member_has_one(target):
     assert name == "Cyno"
 
 
+def test_should_raise_when_a_lab_member_name_is_asked_and_the_term_set_holds_no_lab():
+    # Arrange
+    target = TermSet(name="teyvat", lab_naming_prompt="Name this Domain.", names={"po": "Nahida"})
+    lab_names = None
+
+    # Act
+    act = lambda: target.display_name("lab-1-dev", lab_names)
+
+    # Assert
+    with pytest.raises(ValueError, match="holds no lab name"):
+        act()
+
+
 @pytest.mark.parametrize("fixed_id", ["lab-1-reviewer", "lab-0-dev", "lab-01-dev", "lab-1-dev\n"])
 def test_should_raise_when_the_id_is_not_a_fixed_id(target, fixed_id):
     # Arrange

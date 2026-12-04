@@ -134,7 +134,10 @@ class TermSet:
         if lab_names and fixed_id in lab_names:
             return lab_names[fixed_id]
         lab_number, member = match.groups()
-        return f"{names['lab']} {lab_number} {_LAB_MEMBER_TITLES[member]}"
+        lab_name = names.get("lab")
+        if not lab_name:
+            raise ValueError("the Term Set holds no lab name")
+        return f"{lab_name} {lab_number} {_LAB_MEMBER_TITLES[member]}"
 
 
 @dataclass(frozen=True)
