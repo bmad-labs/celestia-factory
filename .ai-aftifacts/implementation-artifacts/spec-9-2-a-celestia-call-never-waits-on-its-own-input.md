@@ -53,21 +53,28 @@ already states (`03-ingress-api/agent-commands.md:12`):
   touched. With no word, `object_on_stdin(...) or {}` keeps the old `{}` answer when stdin is empty.
 - `object_on_stdin` gates in order: `isatty()` is True gives `None`; `_input_ready` is False gives
   `None`; only then `read()`. The JSON messages stay verbatim.
-- `_input_ready(source)` asks `select.select([source], [], [], 0)` and never calls `read()`. A stream
-  with no file descriptor (`io.StringIO`, which raises `io.UnsupportedOperation`) cannot block, so it
-  is ready. A descriptor that is refused (`OSError`, `ValueError`, such as a closed stream) is **not**
-  ready: the plan's risk row says a closed fd must never count as ready, and reading it would raise
-  an uncaught `ValueError`. This is the one place the plan's behaviour list and its risk list differ;
-  the risk list wins. A plan note, not a blocker.
+- `_stdin_text(source, name)` never makes a blocking call on a non-regular stream. A terminal, a closed
+  or unreadable stream, and a refused descriptor give no input. A stream with no descriptor
+  (`io.StringIO`, which raises `io.UnsupportedOperation`) and a regular file (`stat.S_ISREG`) use
+  `read()`, because both return at once. A pipe or a socket is drained with `os.read` only while
+  `select` says bytes are ready, up to `STDIN_LIMIT` (1 MiB, documented at the constant). A half object
+  after the drain is `InputError`, never a wait. A decode failure is the same `not JSON` refusal.
 - The help text line "Stdin wins when you give both." became false with the reversal. It now states
   the design rule. No test asserted the old sentence.
+- The seven Role skills said the same false sentence; each now states the design rule.
 - The existing `apps/test_cli_app.py` case that asserted stdin wins was rewritten to assert flags win:
   `test_should_send_the_flags_and_not_the_stdin_object_when_both_are_given`. The plan names only the
   new inbox case for that file, but the old case encodes the reversed rule and cannot stay green.
+- `display_name_index` reads both Term Set name forms: a bare string, or the `{name, pronouns}` object
+  the synced schema accepts, where a mapping yields its `name`. Pronouns stay with Story 9.10.
 - `SilentStream` in the test module wraps a pipe file object, forwards `isatty()` and `fileno()`, and
   its `read()` increments `read_calls` and raises instead of blocking. A test that reaches a real read
   fails fast, never hangs.
-- No UAT. No user-visible behaviour changes; the unit tests prove the rule (epic-9 context §8).
+- Accepted, recorded not fixed: `celestia cmd -- <<JSON` is refused because `--` is not a documented
+  input form. Bytes already in a `TextIOWrapper` buffer are invisible to `select`; the CLI reads stdin
+  once per process, so no buffer exists when it reads.
+- UAT: none. The rule has no separate user-visible surface; flags now beat stdin and the `--help`
+  line states the rule, and the unit tests prove both.
 
 ## Verification
 
@@ -85,41 +92,37 @@ FAILED ...::test_should_answer_with_flags_and_never_read_stdin_when_the_shell_gi
 1 failed in 0.03s
 ```
 
-**Commands:**
+**Commands (head of `fix/9-2-stdin-no-wait`, after fix round 1):**
 
 | Gate | Command | Result |
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1136 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **5984 passed, 9 failed**; none of the 9 touches this Story's files (see below) |
+| 3 | `pytest` | **6000 passed, 0 failed** |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
-The targeted suites are green: `test_agent_command.py` 51 passed, `apps/test_cli_app.py` 64 passed.
+Targeted suites: `test_agent_command.py` 57 passed, `apps/test_cli_app.py` 64 passed,
+`test_display_names.py` 6 passed.
 
-The nine gate-3 failures are environment state, not a regression:
-
-- Five fail on a clean `003bdec` worktree without this diff: `term-set` schema copy, `P_INBOX_ITEM`,
-  `P_LAB_CREATED`, `factory-plan` schema copy, and `test_error_codes`. The design sources and the
-  shipped copies already disagreed at the baseline commit.
-- Four come from another agent's uncommitted design edits in the working tree
-  (`P_HOLD_DRAFT_CLEARED`, `hold.draft-cleared`, the record catalog, the shipped-schema list).
-- A clean `003bdec` worktree with only this Story's four code files answers **5986 passed, 5 failed**,
-  the same five pre-existing failures. The diff adds no failure.
+The baseline repair is in `e620bc5` (`docs(design): apply the approved Epic 9 contract clauses`) and
+`e6ad16c` (`fix: sync shipped schemas and error codes to the design`). Gate 3 was red at `003bdec`
+before them; it is green after them.
 
 **AC result:**
 
 | AC | Result |
 | --- | --- |
-| 9.2-1 | PASS — flags path never calls `read`; `source.read_calls == 0` |
-| 9.2-2 | PASS — no-flag heredoc object is the input |
+| 9.2-1 | PASS — flags never read stdin; a daemon thread with `join(2)` proves the call answers; an open socket holding half an object is refused, not waited on |
+| 9.2-2 | PASS — no-flag heredoc object is the input, from `StringIO`, a regular file, and a closed pipe |
 | 9.2-3 | PASS — open silent stdin gives `None`, so the caller sends `{}`; `celestia inbox` answers `CF207` |
-| 9.2-4 | PASS — `03-ingress-api/agent-commands.md:12` states the rule; the design was not edited |
+| 9.2-4 | PASS — `03-ingress-api/agent-commands.md:12` states the rule; read back, not edited by this Story |
 
-**UAT:** none. No user-visible behaviour changes; the unit tests prove the rule (epic-9 context §8).
+**UAT:** none. The rule has no separate user-visible surface; flags now beat stdin and the `--help`
+line states the rule, and the unit tests prove both.
 
-**Not proven:** a writer that sends half an object and keeps the pipe open still blocks in `read()`.
-`select` proves a byte is ready, not that the object is whole. Claude Code's case is an open socket with
-no data (plan risk row); heredocs and redirected files close.
+**Not proven:** a stdin object above 1 MiB is refused at the cap rather than read. Bytes already in a
+`TextIOWrapper` buffer are invisible to `select`; the CLI reads stdin once per process (T9, accepted).
+`celestia cmd -- <<JSON` stays refused; `--` is not a documented input form (T9, accepted).
 
 
 ## Review Triage Log
