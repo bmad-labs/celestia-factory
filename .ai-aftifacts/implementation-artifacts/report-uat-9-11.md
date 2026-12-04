@@ -88,3 +88,26 @@ Silver text.
 
 About 50 minutes: VM start to VM stop; court 18:27Z, plan PR 18:32Z, Story PR #54 18:44Z, the
 Review Lead's finding 19:13Z, stop 19:19Z.
+
+## Scenario 4 rerun after Story 9.12 — run `2026-12-05-03`
+
+Verdict: **NOT OBSERVED (BLOCKED)**. No Story PR reached Silver, so no Silver Escalation opened.
+
+- Deploy: `origin/main` `cf498c7`, `.factory-runtime` tree `ad64a7f`, `VERSION` `0.1.0`; the tree
+  holds the 9.12 markers ("stdout only", "CF304 and the DM item carry them"); 0 tracked `.pyc`.
+- Court `20:22Z`; new Lab `lab-1` (Dev Thoma, Validator Kujou Sara). `todo-cli.1` built to
+  `in-review` at `6a282df`; PR #57 against `staging`.
+- Check-runs at `6a282df` (`evidence/sc4-pr57-check-runs.json`):
+  `factory-quality/coverage-changed-lines` **success**, `factory-quality/duplication` **failure**,
+  gate `factory-quality` and `quality` failure. The 9.12 coverage false red is gone; the duplication
+  rule `no-new` fails on a real increase: `5.32121 > base 5.30224`.
+- The DM's review-block item carries the check's name and both ends of its output
+  (`evidence/sc4-dm-review-blocked.json`): the 9.12 CF304/DM detail fix works.
+- The grade stayed Bronze. The DM sent the Story back at `20:46:45` (`run set claimed`, lab_loop 1)
+  but no Dev session launched; the reconcile loop and one runner restart (`20:57`) did not launch
+  one, so the duplication fix loop never ran. There is no `grade.pr` record and no Silver ask.
+- The Silver Escalation text remains proven by the unit tests only. This is a product finding: the
+  Story re-dispatch after a send-back starts no Dev session; the duplication failure itself is a
+  real Lab fix, not a 9.12 regression.
+- Cleanup: PR #57 closed with its branch; `always_review` restored to `[]` (`02bdace`); run folder
+  copied to the host; `tart-box status` says `factory-lab is off`.
