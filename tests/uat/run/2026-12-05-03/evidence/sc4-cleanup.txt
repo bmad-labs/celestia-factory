@@ -1,0 +1,3 @@
+✓ Closed pull request bmad-labs/celestia-factory-test#57 (todo-cli.1: build the todo CLI with its JSON store and the add, list and done commands)
+✓ Deleted branch story/todo-cli.1-build-the-todo-cli-with-its-json-store-and-the-add-list-and-done-commands
+[]

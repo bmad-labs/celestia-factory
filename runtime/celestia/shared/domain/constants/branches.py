@@ -18,6 +18,9 @@ PLANNING_ARTIFACTS = ".ai-aftifacts/planning-artifacts"
 IMPLEMENTATION_ARTIFACTS = ".ai-aftifacts/implementation-artifacts"
 # The gate clone's runner-only merge workspace, `~/.celestia/<repo>/gate/merge/`.
 MERGE_WORKTREE = "merge"
+# The gate clone's Wiki publish checkout, `~/.celestia/<repo>/gate/wiki/`: its own tree, so a publish
+# never moves the folder the plan is read from.
+WIKI_WORKTREE = "wiki"
 # The gate clone's readiness checkout, `~/.celestia/<repo>/gate/readiness/`; the sync owns `merge/`.
 READINESS_WORKTREE = "readiness"
 # The gate clone's worktree at a Plan PR head, `~/.celestia/<repo>/gate/approve/`: one commit is made there.
