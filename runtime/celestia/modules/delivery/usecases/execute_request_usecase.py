@@ -122,14 +122,19 @@ from celestia.shared.domain.rules.risk_flags import (
     quality_flags,
     risk_flags,
 )
-from celestia.shared.domain.rules.silver_review import quoted, quoted_paths, review_comment
+from celestia.shared.domain.rules.silver_review import (
+    escalation_context,
+    quoted,
+    quoted_paths,
+    review_comment,
+)
 from celestia.shared.domain.rules.staging_move import staging_move_harmless
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.shared.domain.types.session_verdict import EndReason
-from celestia.utils.error_codes import ErrorCode
+from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
 
 OUTCOME = "request-outcome"
@@ -159,6 +164,10 @@ STATE_CHANGED = "run.state-changed"
 COST = "cost"
 GRADE_SHORT_SHA = 12
 MOVE_CODES = {"CF302": ErrorCode.STATE_MOVE_INVALID, "CF303": ErrorCode.NOT_OWNER}
+# A code whose message says "call again": its refusal is no final outcome for the request id.
+RETRYABLE = frozenset(
+    code.code for code in ErrorCode if code.status is Status.FAILED or code is ErrorCode.PLAN_INVALID
+)
 MERGE_STATE = "runner:merge-state:{pr}:{sha}"
 MERGED_STATE = "runner:merged-state:{pr}:{sha}"
 MERGE_CLAIM = "runner:merge-claim:{pr}:{sha}"
@@ -375,13 +384,15 @@ class ExecuteRequestUseCase:
     def _outcome_of(self, request_id: str) -> Record | None:
         """The outcome a retried request already produced, so a lost answer is not acted on twice.
 
-        A `CF610` refusal is retryable: the plan was unreadable, and the documented fix is to repair
-        it and ask again with the same id. Every later outcome for that id answers the retry.
+        A transient GitHub or store failure is no outcome: `CF501`, `CF502`, a push refusal and a busy
+        record all say "call again", so a retry with the same id runs the path again. `CF610` is retryable
+        for the same reason: the plan was unreadable and the documented fix is to repair it. Every other
+        refusal is final for that id.
         """
         for record in self._records.records(REQUESTS_LOG):
             if record.kind not in (DONE, REFUSED) or record.fields.get("request_ref") != request_id:
                 continue
-            if record.kind == REFUSED and record.fields.get("code") == ErrorCode.PLAN_INVALID.code:
+            if record.kind == REFUSED and str(record.fields.get("code", "")) in RETRYABLE:
                 continue
             return record
         return None
@@ -460,8 +471,12 @@ class ExecuteRequestUseCase:
             drifted=drifted,
         )
         if grade.grade == SILVER:
-            self._ask_silver(request, grade, changed, base)
-            self._escalate_silver(request, grade)
+            quotes = {
+                path: quoted(self._git.diff(self._gate, base, sha, (path,)))
+                for path in quoted_paths(grade.risk_flags, changed)
+            }
+            self._ask_silver(request, grade, quotes)
+            self._escalate_silver(request, grade, quotes)
         fields = {
             "story_id": story_id,
             "pr": pr,
@@ -544,19 +559,14 @@ class ExecuteRequestUseCase:
             )
         return checks
 
-    def _ask_silver(
-        self, request: ExecuteRequestRequest, grade: Grade, changed: tuple[str, ...], base: str
-    ) -> None:
+    def _ask_silver(self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str]) -> None:
         """AC 1's ask on the graded PR: the grade, each flag, and its code quoted at the graded SHA.
 
         Only the runner can quote it: the DM's worktree is a detached `staging` checkout, so the graded
         SHA may hold no object there. `comment_once` finds the earlier comment by its key, so a second
-        `grade` at one SHA posts nothing.
+        `grade` at one SHA posts nothing. `_grade` computes the quotes once, so the Escalation and this
+        comment quote the same lines.
         """
-        quotes = {
-            path: quoted(self._git.diff(self._gate, base, request.sha, (path,)))
-            for path in quoted_paths(grade.risk_flags, changed)
-        }
         text = review_comment(request.pr, grade.risk_flags, quotes)
         comment_once(
             self._github,
@@ -569,9 +579,10 @@ class ExecuteRequestUseCase:
             f"runner:silver-review:{request.pr}:{request.sha[:GRADE_SHORT_SHA]}",
         )
 
-    def _escalate_silver(self, request: ExecuteRequestRequest, grade: Grade) -> None:
-        """One `silver-review` Escalation that names every flag and its path, so the User decides."""
-        flags = "; ".join(f"{flag.flag} at {flag.path}" for flag in grade.risk_flags)
+    def _escalate_silver(
+        self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str]
+    ) -> None:
+        """One `silver-review` Escalation that quotes each flag's code and gives its next step (J24)."""
         self._bus.execute(
             OpenEscalationCommand(
                 agent_id=RUNNER,
@@ -579,12 +590,11 @@ class ExecuteRequestUseCase:
                 request_id=f"runner:grade-escalation:{request.pr}:{request.sha[:GRADE_SHORT_SHA]}",
                 escalation_kind=EscalationKind.SILVER_REVIEW,
                 question=f"Approve merging PR {request.pr}? It is Silver.",
-                context=(
-                    f"PR {request.pr} at `{request.sha[:GRADE_SHORT_SHA]}` is Silver. "
-                    f"Every risk flag: {flags}."
-                ),
+                context=escalation_context(request.pr, request.sha, grade.risk_flags, quotes),
                 options=("Approve the merge", "Send it back to the Lab"),
-                recommendation="Read every flag; approve only when its risk is acceptable.",
+                recommendation=(
+                    "Read each flag's code and its next step; approve only when every answer is acceptable."
+                ),
                 default="The PR waits; no merge runs.",
                 default_safe=True,
                 story_id=request.story_id,
@@ -742,6 +752,9 @@ class ExecuteRequestUseCase:
             )
         decision = self._approval(pr, sha, unit, stay)
         self._check_harmless(base, PLAN_REMEDY)
+        # Ready after every check that can refuse, still before the approval commit moves the head: a
+        # ready failure leaves the branch at this SHA, so a retry still finds the Decision Record (P2).
+        self._ensure_ready(state, "Plan")
         head, before, after = self._approve(state, unit, decision)
         if not done_diff_only(before, after, unit):
             raise FactoryError(
@@ -781,6 +794,7 @@ class ExecuteRequestUseCase:
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_retro_pr(state)
         self._check_pr(state, sha)
+        self._ensure_ready(state, "Retro")
         self._git.fetch(self._gate, self._app_token.current())
         base = self._merge_base(sha, RETRO_REMEDY)
         changed = self._check_retro_paths(pr, base, sha)
@@ -850,6 +864,7 @@ class ExecuteRequestUseCase:
         """The in-Epic path: the verdict at the head, then the merge at that head."""
         self._verdict(state.number, sha, "this Plan PR merges")
         self._check_harmless(base, EPIC_REMEDY)
+        self._ensure_ready(state, "Plan")
         self._merge_pr(
             request.pr,
             sha,
@@ -1059,6 +1074,13 @@ class ExecuteRequestUseCase:
                 f"{sha[:GRADE_SHORT_SHA]}; grade the head and ask again",
             )
         merging = self._merging(run, story_id, pr, sha, now)
+        try:
+            # A User's draft is a hold: refuse it before the `done` commit pushes a head, or the hold
+            # moves the PR and the run is stranded at `merging` (Q2).
+            self._ensure_ready(state, "Story")
+        except FactoryError:
+            self._hand_back(merging, story_id, pr, sha, now)
+            raise
         self._moved_base(sha, STORY_REMEDY)
         head = self._done_commit(state, story_id, sha)
         self._merge_story_pr(pr, head, grade, state, story_id, merging, sha, now)
@@ -1425,6 +1447,10 @@ class ExecuteRequestUseCase:
         now: datetime,
     ) -> None:
         """AD-16 steps 4 and 5: the gate's check on the new head, then the squash merge at that head."""
+        # The base is read again right here: a retarget to `main` between the first read and this call
+        # must never reach `gh pr merge`, which merges into whatever base the PR names.
+        current = self._github.read_pr(pr)
+        self._story_pr(current, story_id)
         self._github.post_check_run(
             CHECK_RUN,
             head,
@@ -1433,9 +1459,6 @@ class ExecuteRequestUseCase:
             f"Story {story_id} graded {grade.fields.get('grade')} at {sha[:GRADE_SHORT_SHA]}; the commit "
             "moves status lines only",
         )
-        # The base is read again right here: a retarget to `main` between the first read and this call
-        # must never reach `gh pr merge`, which merges into whatever base the PR names.
-        self._story_pr(self._github.read_pr(pr), story_id)
         try:
             self._github.merge_pr(pr, head, f"{story_id}: {state.title} (#{pr})")
         except FactoryError as error:
@@ -1972,6 +1995,22 @@ class ExecuteRequestUseCase:
                 ErrorCode.GRADE_BLOCKS_MERGE,
                 f"GitHub did not merge PR {pr}: {error.message}; the Delivery Manager decides",
             ) from error
+
+    def _ensure_ready(self, state: PullRequestState, kind: str) -> None:
+        """Ready a draft Plan PR; refuse a draft of any other kind (RD-6, clause 14).
+
+        Only the PO's Plan PR opens as a draft. A Story or Retro PR a User marked draft is a hold, and
+        clearing it and merging would override the hold, so the request is refused and names the kind.
+        """
+        if not state.is_draft:
+            return
+        if kind != "Plan":
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {state.number} is a draft; only a Plan PR opens as a draft (RD-6), so a {kind} PR "
+                "waits until it is marked ready",
+            )
+        self._github.ready_pr(state.number)
 
     def _done(
         self, request: ExecuteRequestRequest, submitted: Record, now: datetime, outcome: str, outside_key: str

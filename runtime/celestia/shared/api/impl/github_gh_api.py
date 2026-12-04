@@ -103,22 +103,23 @@ class GitHubGhApi:
         return None
 
     def open_pr(self, request: NewPullRequest) -> PullRequest:
-        url = self._call(
-            [
-                "pr",
-                "create",
-                "--head",
-                request.branch,
-                "--base",
-                request.base,
-                "--title",
-                request.title,
-                "--body-file",
-                "-",
-            ],
-            request.body,
-            write=True,
-        ).strip()
+        arguments = [
+            "pr",
+            "create",
+            "--head",
+            request.branch,
+            "--base",
+            request.base,
+            "--title",
+            request.title,
+            "--body-file",
+            "-",
+        ]
+        if request.draft:
+            arguments += ["--draft"]
+        if request.assignee is not None:
+            arguments += ["--assignee", request.assignee]
+        url = self._call(arguments, request.body, write=True).strip()
         return PullRequest(_url_number(url), url)
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
@@ -184,6 +185,7 @@ class GitHubGhApi:
                 _login(entry),
                 _moment(entry, "createdAt"),
                 _text(entry, "url"),
+                _body(entry),
             )
             for entry in answer.get("comments", [])
         )
@@ -220,6 +222,7 @@ class GitHubGhApi:
                         _moment(entry, "createdAt"),
                         _excerpt(body),
                         FACTORY_MARKER in body,
+                        body,
                     )
                 )
             except FactoryError:
@@ -233,7 +236,7 @@ class GitHubGhApi:
                 "view",
                 str(number),
                 "--json",
-                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title",
+                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft",
             ]
         )
         merged_at = answer.get("mergedAt") if isinstance(answer, dict) else None
@@ -246,6 +249,7 @@ class GitHubGhApi:
             _text(answer, "state"),
             merged_at if isinstance(merged_at, str) and merged_at else None,
             _text(answer, "title"),
+            answer.get("isDraft") is True if isinstance(answer, dict) else False,
         )
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
@@ -263,24 +267,31 @@ class GitHubGhApi:
                 _login(entry),
                 _moment(entry, "createdAt"),
                 _text(entry, "url"),
+                _body(entry),
             )
             for entry in answer.get("comments", [])
         )
 
     def pull_reviews(self, number: int) -> tuple[PullReview, ...]:
-        """`gh pr view --json reviews`; an entry without a readable id, author, state or time is skipped."""
-        answer = self._json(["pr", "view", str(number), "--json", "reviews"])
+        """`gh api .../pulls/<n>/reviews --paginate`; an entry without a readable id, author, state or time is dropped.
+
+        The node id keys the item, as the old `gh pr view --json reviews` read did, so an upgrade writes no
+        duplicate. The numeric id is kept for the inline-comment read. `submitted_at` may be null while a
+        pending review waits; that review is no answer yet.
+        """
         pull_url = f"https://github.com/{self._repo}/pull/{number}"
         reviews: list[PullReview] = []
-        for entry in answer.get("reviews", []) if isinstance(answer, dict) else []:
+        for entry in self._documents(["api", f"repos/{self._repo}/pulls/{number}/reviews", "--paginate"]):
             try:
                 reviews.append(
                     PullReview(
-                        _text(entry, "id"),
-                        _login(entry),
+                        _text(entry, "node_id"),
+                        _text(entry.get("user") if isinstance(entry, dict) else None, "login"),
                         _text(entry, "state"),
-                        _moment(entry, "submittedAt"),
+                        _moment(entry, "submitted_at"),
                         pull_url,
+                        _body(entry),
+                        numeric_id=_integer(entry, "id"),
                     )
                 )
             except FactoryError:
@@ -301,6 +312,10 @@ class GitHubGhApi:
             body=json.dumps(document),
             write=True,
         )
+
+    def ready_pr(self, number: int) -> None:
+        """`gh pr ready`: a draft PR is marked ready before its merge, since GitHub refuses a draft."""
+        self._call(["pr", "ready", str(number)], None, write=True)
 
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         """`--subject` names the Story id, so the retrospective matches the squash commit to it.
@@ -387,6 +402,29 @@ class GitHubGhApi:
             for entry in pages
             if isinstance(entry, dict)
         )
+
+    def pull_inline_comments(self, number: int) -> tuple[IssueComment, ...]:
+        """`gh api repos/<r>/pulls/<n>/comments --paginate`: the PR's inline review comments.
+
+        Each comment carries the User, its time, its `#discussion_r<id>` permalink and its body, so the
+        watch can key one item per comment and start its cursor at "now". A malformed page raises
+        `ValueError` from the JSON read; the caller treats that as a failed read and retries.
+        """
+        comments: list[IssueComment] = []
+        for entry in self._documents(["api", f"repos/{self._repo}/pulls/{number}/comments", "--paginate"]):
+            try:
+                comments.append(
+                    IssueComment(
+                        _integer(entry, "id"),
+                        _text(entry.get("user") if isinstance(entry, dict) else None, "login"),
+                        _moment(entry, "created_at"),
+                        _text(entry, "html_url"),
+                        _body(entry),
+                    )
+                )
+            except FactoryError:
+                continue
+        return tuple(comments)
 
     def bot_login(self) -> str:
         return self._token.identity().author_name

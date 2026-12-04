@@ -31,6 +31,10 @@ ISSUE_SEPARATOR = " — "
 ISSUE_EXCERPT_MIN = 20
 REPLY_HINT = "The User replied on Escalation issue {issue}. Read the comment, then record the decision."
 ISSUE_HINT = "The User filed issue #{number}: {title}. Read it, then ask the PO for a fix Story."
+# `P_INBOX_ITEM.text.maxLength`: the User's own words, cut as late as the record takes them (CAP-11).
+WORDS_LIMIT = 4000
+# The marker a cut body ends with, inside the cap, so the Agent knows the words are partial (J5).
+CUT_MARKER = "…"
 # A Plan PR is the PO's: its comment answers a question only the PO asked (AD-16, FR-5).
 PLAN_REPLY_HINT = "The User replied on Plan PR #{pr}. Read the comment, then record the decision."
 # A waiting Silver PR is the DM's: the User's review or comment is the answer the grade asked for (FR-33).
@@ -180,16 +184,18 @@ def silver_last_seen(
 
 
 def reply_item(issue: int, comment: IssueComment, opener: str, now: datetime) -> Record:
-    """One `inbox.item` of `user-reply`: it points at the comment and copies nothing of it.
+    """One `inbox.item` of `user-reply`: the User's words in `text`, the comment link in `ref`.
 
-    The request id names the comment, so a loop that re-reads it writes no second item. A question the
-    runner asked goes to the DM: no Agent holds the id `runner` (`answered_by`).
+    The request id names the comment, so a loop that re-reads it writes no second item. An edited body
+    keeps the same id, so the edit is no new item either. A question the runner asked goes to the DM: no
+    Agent holds the id `runner` (`answered_by`).
     """
     fields = {
         "to": answered_by(opener),
         "item": USER_REPLY,
         "ref": comment.url,
         "summary": summary(REPLY_HINT.format(issue=issue)),
+        **_words(comment.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
 
@@ -201,6 +207,7 @@ def plan_reply_item(pr: int, comment: IssueComment, now: datetime) -> Record:
         "item": USER_REPLY,
         "ref": comment.url,
         "summary": summary(PLAN_REPLY_HINT.format(pr=pr)),
+        **_words(comment.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
 
@@ -210,13 +217,15 @@ def review_item(pr: int, review: PullReview, now: datetime) -> Record:
 
     It points at the PR, because `gh` answers no permalink for a review, and its text names the review's
     id and state: one PR may hold an approval and a later change request, and the DM must know which one
-    it reads. The review's id keys the item, so a loop that re-reads it writes no second one.
+    it reads. The review's own body is the `text`; each inline comment is its own item. The review's id
+    keys the item, so a loop that re-reads it writes no second one.
     """
     fields = {
         "to": DM,
         "item": USER_REVIEW,
         "ref": review.pull_url,
         "summary": summary(REVIEW_HINT.format(pr=pr, review=review.id, state=review.state)),
+        **_words(review.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{review.id}", fields, now)
 
@@ -228,8 +237,26 @@ def silver_comment_item(pr: int, comment: IssueComment, now: datetime) -> Record
         "item": USER_REVIEW,
         "ref": comment.url,
         "summary": summary(SILVER_COMMENT_HINT.format(pr=pr)),
+        **_words(comment.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{comment.id}", fields, now)
+
+
+def inline_comment_item(pr: int, comment_id: int, body: str, comment_url: str, now: datetime) -> Record:
+    """One `inbox.item` of `user-review` for an inline review comment.
+
+    `ref` is the comment's own `#discussion_r<id>` permalink, and the key names the source
+    (`review-comment:<id>`) so it never collides with a PR conversation comment's key. The words are the
+    comment's own body, cut by `user_words` (CAP-11).
+    """
+    fields = {
+        "to": DM,
+        "item": USER_REVIEW,
+        "ref": comment_url,
+        "summary": summary(SILVER_COMMENT_HINT.format(pr=pr)),
+        **_words(body),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:review-comment:{comment_id}", fields, now)
 
 
 def new_issues(issues: Sequence[UserIssue], since: datetime) -> tuple[UserIssue, ...]:
@@ -272,8 +299,29 @@ def issue_item(issue: UserIssue, now: datetime) -> Record:
         "item": USER_ISSUE,
         "ref": issue.url,
         "summary": summary(f"{hint}{ISSUE_SEPARATOR}{issue.excerpt[: max(0, budget)]}"),
+        **_words(issue.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_ISSUE}:{issue.number}", fields, now)
+
+
+def user_words(body: str) -> str:
+    """The User's own words for an item: as written, cut at the schema's 4000 characters.
+
+    Whitespace is kept because the Agent acts on the words: a list or a diff in a comment must read as
+    the User wrote it. A body past the cap ends with `CUT_MARKER` inside the cap, so the Agent knows an
+    instruction may be missing. A body that holds no word answers empty text, and the builder leaves
+    `text` out; the field is optional and its schema refuses an empty string.
+    """
+    words = body.strip()
+    if len(words) <= WORDS_LIMIT:
+        return words
+    return words[: WORDS_LIMIT - len(CUT_MARKER)] + CUT_MARKER
+
+
+def _words(body: str) -> dict[str, str]:
+    """The `text` field when the body holds words, and nothing when it does not."""
+    words = user_words(body)
+    return {"text": words} if words else {}
 
 
 def _text(moment: datetime) -> str:

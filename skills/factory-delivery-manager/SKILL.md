@@ -261,8 +261,8 @@ Story and keep the Lab working:
    move from `grading` spends no Review Cycle.
 2. Claim the next ready Story in the global order. Do not wait for the User.
 
-A `user-review` inbox item means the User wrote on the PR. Read the review or the comment at the item's
-`ref`, then act on it:
+A `user-review` inbox item means the User wrote on the PR. Read the User's words in the item's `text`;
+its `ref` is the PR link. Then act on them:
 
 - **The User approves.** Record the answer at once: one `celestia decision record` with `subject`
   `silver-pr`, the `pr`, the graded `sha` and the `where` link to the review or the comment. Then ask for
@@ -438,10 +438,10 @@ Escalation: the User tests when they choose, and the Factory carries on with the
 A `user-issue` inbox item is one issue the User filed against a Release. The User describes the problem
 and never drives the fix (FR-14).
 
-1. Read the item. It names the issue number and title, carries the head of the body, and its `ref` is the
-   issue URL.
+1. Read the item. It names the issue number and title, and its `text` holds the body the User wrote; its
+   `ref` is the issue URL. The item's `summary` is only a hint.
 2. Ask the PO Agent for one `kind: fix` Story with one `SendMessage`: the issue number, its title, its
-   URL and the body excerpt. Ask for the Story in the current work unit, titled
+   URL and the body in `text`. Ask for the Story in the current work unit, titled
    `fix: <issue title> (#<n>)`. Do not write the Story yourself and do not ask the User.
 3. The PO adds it by Plan PR inside the current work unit, and the Story runs through the normal Lab
    loop. The suffix `(#<n>)` is the link back to the issue: never reword it.

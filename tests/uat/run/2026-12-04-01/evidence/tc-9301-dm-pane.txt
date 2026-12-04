@@ -1,0 +1,7 @@
+✢ Finagling… (5s · ↓ 497 tokens)
+  ⎿  Tip: Run Claude Code locally or
+     remotely using the Claude desktop
+     app · run /desktop
+
+──────────────────────── Domain Keeper ─
+❯ 

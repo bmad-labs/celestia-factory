@@ -1,0 +1,15 @@
+Runner poll at 2026-12-04T17:08:51Z, before the flip commit `373203d` existed. This is the
+runner's own observation of the court, not a product report.
+
+Worktree `work/lab-1/story-todo-cli.1`:
+
+- `HEAD aa0f458 feat: build the todo CLI with its JSON store and the add, list and done commands`
+- spec in the worktree: `status: 'in-review'`
+- spec in the commit at HEAD: `status: 'in-progress'`
+- `grep -c run.build-result` on `runs/todo-cli.1/state.jsonl`: `0`
+- `git ls-remote --heads origin 'story/todo-cli.1-*'`: `dfa436d…` on the Story branch, so the
+  remote did not hold `HEAD`
+- Dev Xiangling: `busy`
+
+The runner's next poll at 17:10:09Z (saved as `tc-9301-given.txt`) shows the same HEAD and the same
+`0` results while the Dev moved through its On Complete step.

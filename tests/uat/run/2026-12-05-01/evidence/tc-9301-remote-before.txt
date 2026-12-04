@@ -1,0 +1,4 @@
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+dfa436dca840f5e3f38c996abdd8ec402353a05e	refs/heads/story/todo-cli.1-build-the-todo-cli-with-its-json-store-and-the-add-list-and-done-commands
+a06c563aba83970ee84ff5797cfde2c475c664f8	refs/heads/story/todo-cli.1-create-the-todo-package-the-json-store-and-the-cli-entry-point

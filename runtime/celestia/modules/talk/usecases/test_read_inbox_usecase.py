@@ -133,6 +133,44 @@ def test_should_ack_only_what_waits_when_an_earlier_read_took_one_item(tmp_path)
     assert [item.id for item in result.items] == [second.id]
 
 
+def test_should_answer_the_users_words_in_text_when_a_reply_item_waits(tmp_path):
+    # Arrange
+    records = _repository(tmp_path)
+    words = "yes, approve the merge"
+    fields = {
+        "to": "lab-1-dev",
+        "item": "user-reply",
+        "ref": "https://github.com/acme/shop/issues/44#issuecomment-9",
+        "summary": "The User replied on Escalation issue 44.",
+        "text": words,
+    }
+    records.append(LOG, Record.create("runner", "inbox.item", "runner:user-reply:9", fields, NOW))
+    target = ReadInboxUseCase(records, lambda: NOW)
+
+    # Act
+    result = target.execute(ReadInboxRequest("lab-1-dev"))
+
+    # Assert
+    [item] = result.items
+    assert (item.text, item.ref) == (words, fields["ref"])
+    assert item.to_data()["text"] == words
+
+
+def test_should_leave_text_out_of_the_answer_when_the_item_holds_no_words(tmp_path):
+    # Arrange
+    records = _repository(tmp_path)
+    _item(records, "help-1")
+    target = ReadInboxUseCase(records, lambda: NOW)
+
+    # Act
+    result = target.execute(ReadInboxRequest("lab-1-dev"))
+
+    # Assert
+    [item] = result.items
+    assert item.text is None
+    assert "text" not in item.to_data()
+
+
 def test_should_refuse_with_cf301_when_the_inbox_file_stays_locked(tmp_path):
     # Arrange
     records = _repository(tmp_path, lock_wait=timedelta(milliseconds=10))

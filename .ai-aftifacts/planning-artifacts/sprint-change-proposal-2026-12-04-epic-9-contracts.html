@@ -4,7 +4,7 @@
   Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
   Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
   (references/review-pack.md, "Diagram rules").
-  The ten clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  The seventeen clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
   by "Correct the line"), so no
   "your decision" badge appears and every review row states the recorded answer.
 -->
@@ -93,7 +93,7 @@
 
 <header>
   <h1>Epic 9 contract corrections</h1>
-  <p class="meta">Celestia Factory · 2026-12-04 · 10 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <p class="meta">Celestia Factory · 2026-12-04 · 17 clauses in 1 batch · source tree <code>003bdec</code></p>
   <nav class="nav">
     <a href="#overview">Overview</a>
     <a href="#purpose">Purpose</a>
@@ -121,9 +121,9 @@
 <table>
   <tbody>
     <tr><td style="width:170px"><b>Scope</b></td>
-        <td><b>10 clauses</b>: <b>6</b> technical-design contract, <b>3</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>10 applied</b>, <b>0 proposed</b>. Fifteen files change; five are generated and were rebuilt.</td></tr>
+        <td><b>17 clauses</b>: <b>6</b> technical-design contract, <b>10</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>17 applied</b>, <b>0 proposed</b>. Seventeen files change; five are generated and were rebuilt.</td></tr>
     <tr><td><b>Reason</b></td>
-        <td>Epic 9 has <b>four acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>several sentences</b> that contradict the documents above them or omit a fact the code holds, and <b>one config schema</b> that refuses the table its design names. A builder would invent a contract of its own.</td></tr>
+        <td>Epic 9 has <b>acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>several sentences</b> that contradict the documents above them or omit a fact the code holds, and <b>one config schema</b> that refuses the table its design names. A builder would invent a contract of its own.</td></tr>
     <tr><td><b>Effect on the user's work</b></td>
         <td><b class="v-ok">No change.</b> The same tasks remain: start the court, answer questions, stop it. No new setting of yours, and no command you type that you did not type before.</td></tr>
     <tr><td><b>Status</b></td>
@@ -385,7 +385,7 @@ runner wants the send-keys rung
 
 <h2 id="documents">4. Document-only changes</h2>
 
-<p>Six clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, and one sequence diagram. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
+<p>Thirteen clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, and one interface read. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
 
 <div class="scroll">
 <table>
@@ -431,9 +431,46 @@ runner wants the send-keys rung
         <td><span class="del">The Stop hook reads git, writes <code>run.build-result</code> and wakes both Agents.</span></td>
         <td><span class="add">The hook reads local facts only within its 2 s budget; the <code>loop</code> fetches, proves the branch and the open PR at <code>HEAD</code>, writes the result, wakes both Agents, and ends the session.</span></td>
         <td>The diagram contradicts AC 9.3-1, which writes <strong>no result without an open PR at <code>HEAD</code></strong>.</td></tr>
+    <tr><td>11</td>
+        <td><code>designs/03-ingress-api/_api.json:1404</code><br>The <code>agent.inbox</code> answer item: what an Agent receives when it takes its inbox.</td>
+        <td>The item holds <span class="del"><code>id</code>, <code>time</code>, <code>item</code>, <code>ref</code>, <code>summary</code></span> and closes itself to any other field.</td>
+        <td><span class="add">Optional <code>text</code> and <code>detail</code>, max 4000 each, with the record's own descriptions.</span></td>
+        <td>The record holds the words, the answer drops them, and <strong>the Agent never reads the record</strong>.</td></tr>
+    <tr><td>12</td>
+        <td><code>designs/03-ingress-api/_api.json:3632</code><br>The <code>agent.pr.open</code> request; <code>designs/04-egress-api/github.md:30</code><br>the <code>gh pr create</code> command row and its field sources.</td>
+        <td><span class="del">No <code>draft</code> or <code>assignee</code></span>; the PR is never a draft and never assigned.</td>
+        <td><span class="add">Optional <code>draft</code> and <code>assignee</code>; <code>gh pr create … --draft --assignee &lt;login&gt;</code>, each flag present only when the request sets it.</span></td>
+        <td>RD-6's draft Plan PR assigned to the User <strong>cannot be opened</strong>.</td></tr>
+    <tr><td>13</td>
+        <td><code>designs/04-egress-api/github.md:47</code><br>The Watch PRs read field list; <code>designs/01-project-structure/shared-domain.md:132</code><br>the <code>GitHubApi</code> read calls.</td>
+        <td><span class="del">Reviews are read by <code>id</code>, author, state and time; comments by author</span>; neither names <code>body</code>.</td>
+        <td><span class="add"><code>comments[].body</code> and <code>reviews[].body</code>; the interface row states each read returns the <code>body</code>.</span></td>
+        <td>A body nobody reads cannot become <code>inbox.item.text</code>, so <strong>the AC cannot pass</strong>.</td></tr>
+    <tr><td>14</td>
+        <td><code>designs/04-egress-api/github.md:31</code>, <code>:40</code><br>The Read PR field list and the Merge row; <code>designs/01-project-structure/shared-domain.md:132</code><br>the <code>GitHubApi</code> methods.</td>
+        <td><span class="del">No <code>isDraft</code>, no ready row, and no way to un-draft</span>; <code>gh pr merge</code> refuses a draft.</td>
+        <td><span class="add"><code>isDraft</code> read; a <code>gh pr ready</code> write row; the merge row states the ready step; <code>ready_pr(n)</code> in the interface.</span></td>
+        <td>The draft Plan PR RD-6 opens <strong>can never be merged</strong>.</td></tr>
+    <tr><td>15</td>
+        <td><code>designs/01-project-structure/error-codes.md:25</code><br>The <code>CF208</code> message: where the denied Agent is told to ask.</td>
+        <td><span class="del">Every Role is sent to <code>celestia escalation open</code></span>, which the PO may not call (AD-23).</td>
+        <td><span class="add">"the Plan PR for a split, or an Escalation your Role may open"</span>; code, name and status unchanged.</td>
+        <td>The PO's split question is refused with <strong>no route it can take</strong>.</td></tr>
+    <tr><td>16</td>
+        <td><code>designs/01-project-structure/error-codes.md:25</code><br>The <code>CF208</code> message: who raises the Escalation it names.</td>
+        <td><span class="del">"an Escalation your Role may open"</span>: four Roles hold no <code>escalation open</code>.</td>
+        <td><span class="add">"an Escalation the Delivery Manager raises"</span>; code, name and status unchanged.</td>
+        <td>The PO, Architect, Dev and Validator are sent to <strong>a command they cannot run</strong>.</td></tr>
+    <tr><td>17</td>
+        <td><code>designs/04-egress-api/github.md:48</code><br>A new Watch row for inline review comments; <code>designs/01-project-structure/shared-domain.md:132</code><br>the <code>GitHubApi</code> methods.</td>
+        <td><span class="del">No row for <code>gh api …/pulls/&lt;n&gt;/comments</code> and no <code>pull_inline_comments</code></span>.</td>
+        <td><span class="add">The endpoint, its six fields, the item key <code>review-comment:&lt;id&gt;</code> and the <code>#discussion_r&lt;id&gt;</code> permalink; the method name in the interface.</span></td>
+        <td>The code reads a path no document names, so <strong>the next reader cannot find it</strong>.</td></tr>
   </tbody>
 </table>
 </div>
+
+<p class="note">A denied <code>AskUserQuestion</code> writes no <code>guard.alert</code>: <code>P_ALERT.rule</code> has no pane-question value, and the hook answer already carries <code>CF208</code>. Clause 11 records that; no schema changes.</p>
 
 <h2 id="impact">5. Impact</h2>
 
@@ -493,7 +530,7 @@ runner wants the send-keys rung
 
 <h3>6.2 How the batch is applied</h3>
 <pre>PROPOSAL            USER APPROVAL      EDIT SOURCES         REGENERATE          VERIFY              COMMIT
-10 clauses     ───▶ "Approve all   ───▶ 15 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
+17 clauses     ───▶ "Approve all   ───▶ 17 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
 with before/        five"              error-codes.md       render_api           checks, all     then Story 9.2
 after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)    pass            (build order)</pre>
 
@@ -511,13 +548,14 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
     <tr><td><b>9.14</b> Guards judge the command, not its text</td><td>Clause 1</td><td>An unparseable command borrows <code>CF204</code>, so <strong>the second AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.2</b> A <code>celestia</code> call never waits on its own input</td><td>Clauses 6, 7</td><td>Story 2.1 says the opposite of Story 9.2's rule, and the design row names no bound, so <strong>one document fails whichever way the builder reads it</strong>.</td></tr>
     <tr><td><b>9.5</b> No work waits on an Agent that cannot take it</td><td>Clause 8</td><td>The schema refuses <code>[timeouts]</code>, so <strong>RD-1's waits cannot be set in <code>factory.toml</code></strong>.</td></tr>
+    <tr><td><b>9.11</b> The User's words reach the Agent</td><td>Clauses 11–17</td><td>The answer drops <code>text</code>, the PO cannot open the draft Plan PR or merge it, the watch reads no body or no inline comment, and the deny names a route four Roles lack, so <strong>the ACs cannot pass</strong>.</td></tr>
   </tbody>
 </table>
 </div>
 
 <h2 id="decisions">8. Decisions</h2>
 
-<p>All ten clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 were approved together. No clause waits for an answer.</p>
+<p>All seventeen clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 17 by autonomous-mode instruction, since CAP-11, RD-6 and AC 9.11 already decide them. No clause waits for an answer.</p>
 
 <ol>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
@@ -530,11 +568,18 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>Add an optional <code>[timeouts]</code> table to the config schema.</b> RD-1's three waits become settings, with 5, 15 and 5 as their defaults.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>State the final-save end reason in the module row.</b> <code>story-end</code> with no stop; the stop's reason with one.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Split the build-result write in the sequence.</b> The Stop hook reads local facts; the <code>loop</code> proves the PR, writes, wakes and ends the session.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Carry <code>text</code> and <code>detail</code> in the <code>agent.inbox</code> answer.</b> Optional, max 4000, with the record's descriptions.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Let <code>celestia pr open</code> open a draft assigned to the User.</b> <code>draft</code>, <code>assignee</code>, and the two <code>gh pr create</code> flags.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Name the <code>body</code> in the PR watch reads.</b> Comment and review bodies reach <code>inbox.item.text</code>.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Let the merge path mark a draft PR ready.</b> <code>gh pr ready</code>, <code>isDraft</code> and <code>ready_pr(n)</code>.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Name both answer routes in the <code>CF208</code> message.</b> The Plan PR for a split, or a Role-legal Escalation.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Name the role that raises the Escalation.</b> "the Delivery Manager raises", so every Role has a route.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Name the inline-comment read.</b> <code>pull_inline_comments(pr)</code>, the endpoint and its six fields.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
 <details>
-<summary>10 clauses with path, line, before, after, change and reason</summary>
+<summary>17 clauses with path, line, before, after, change and reason</summary>
 <div class="scroll">
 <table>
   <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
@@ -579,12 +624,40 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>The Stop hook reads git, writes <code>run.build-result</code>, wakes both Agents.</td>
         <td><span class="add">The hook reads local facts within 2 s; the <code>loop</code> fetches, proves branch and open PR at <code>HEAD</code>, writes the result, wakes both Agents, ends the session.</span></td>
         <td>One block rewritten; actors and the lost-result note stay</td><td><strong class="hl">AC 9.3-1 writes no result without an open PR at HEAD.</strong> Story 9.3.</td></tr>
+    <tr><td>11</td><td><code>designs/03-ingress-api/_api.json:1404</code> — the <code>agent.inbox</code> answer item, after <code>summary</code></td>
+        <td><code>id</code>, <code>time</code>, <code>item</code>, <code>ref</code>, <code>summary</code>; closed to other fields.</td>
+        <td><span class="add">Optional <code>text</code> and <code>detail</code>, max 4000, with the record's descriptions.</span></td>
+        <td>Two optional fields; <code>required</code> unchanged</td><td><strong class="hl">AC 9.11-1 and CAP-11 name the words.</strong> Story 9.11.</td></tr>
+    <tr><td>12</td><td><code>designs/03-ingress-api/_api.json:3632</code>; <code>designs/04-egress-api/github.md:30</code>, <code>:61</code> — the <code>pr open</code> request and the egress row</td>
+        <td>No <code>draft</code> or <code>assignee</code>; <code>gh pr create</code> names neither flag.</td>
+        <td><span class="add">Optional <code>draft</code> and <code>assignee</code>; <code>--draft</code> and <code>--assignee &lt;login&gt;</code>, present only when the request sets them.</span></td>
+        <td>Two optional fields, two flags</td><td><strong class="hl">RD-6 and AC 9.11-3 name the draft, assigned Plan PR.</strong> Story 9.11.</td></tr>
+    <tr><td>13</td><td><code>designs/04-egress-api/github.md:47</code>; <code>designs/01-project-structure/shared-domain.md:132</code> — the PR watch read and the interface row</td>
+        <td>Reviews read by id, author, state, time; comments by author; no <code>body</code>.</td>
+        <td><span class="add"><code>comments[].body</code>, <code>reviews[].body</code>; each interface read returns the <code>body</code>.</span></td>
+        <td>Two field lists</td><td><strong class="hl">A body not read never reaches <code>inbox.item.text</code>.</strong> Story 9.11.</td></tr>
+    <tr><td>14</td><td><code>designs/04-egress-api/github.md:31</code>, <code>:40</code>; <code>designs/01-project-structure/shared-domain.md:132</code> — Read PR, the egress table and the interface row</td>
+        <td>No <code>isDraft</code>, no <code>gh pr ready</code> row, no <code>ready_pr</code>.</td>
+        <td><span class="add"><code>isDraft</code> in the read; a <code>gh pr ready &lt;n&gt;</code> gate row; the merge row marks a draft ready first; <code>ready_pr(n)</code>.</span></td>
+        <td>One field, one row, one method</td><td><strong class="hl">RD-6 opens a draft; <code>gh pr merge</code> refuses it.</strong> Story 9.11.</td></tr>
+    <tr><td>15</td><td><code>designs/01-project-structure/error-codes.md:25</code> — the <code>CF208</code> row's message</td>
+        <td>"Ask the User on GitHub: <span class="del"><code>celestia escalation open</code>, or the Plan PR for the split</span>".</td>
+        <td><span class="add">"Ask the User on GitHub: the Plan PR for a split, or an Escalation your Role may open; a question in your pane reaches nobody."</span></td>
+        <td>One message; code, name and status stay</td><td><strong class="hl">AD-23 forbids the PO <code>escalation.open</code>.</strong> Story 9.11.</td></tr>
+    <tr><td>16</td><td><code>designs/01-project-structure/error-codes.md:25</code> — the <code>CF208</code> row's message</td>
+        <td>"… or <span class="del">an Escalation your Role may open</span>".</td>
+        <td><span class="add">"… or an Escalation the Delivery Manager raises; a question in your pane reaches nobody."</span></td>
+        <td>One message; code, name and status stay</td><td><strong class="hl">Four Roles hold no <code>escalation open</code>.</strong> Story 9.11.</td></tr>
+    <tr><td>17</td><td><code>designs/04-egress-api/github.md:48</code>; <code>designs/01-project-structure/shared-domain.md:132</code> — the Watch table and the interface row</td>
+        <td>No inline-comment watch row, no <code>pull_inline_comments</code>.</td>
+        <td><span class="add"><code>gh api repos/&lt;r&gt;/pulls/&lt;n&gt;/comments --paginate</code>; fields <code>id</code>, <code>body</code>, <code>path</code>, <code>line</code>, <code>user.login</code>, <code>created_at</code>; item key <code>review-comment:&lt;id&gt;</code>; permalink <code>#discussion_r&lt;id&gt;</code>; the method.</span></td>
+        <td>One row, one method name</td><td><strong class="hl">The code reads it; no document names it.</strong> Story 9.11.</td></tr>
   </tbody>
 </table>
 </div>
 </details>
 
-<footer>Sources: <code>error-codes.md</code>, <code>modules.md</code>, <code>P_INBOX_ITEM.schema.json</code>, <code>P_HOLD_DRAFT_CLEARED.schema.json</code>, <code>_catalog.json</code>, <code>_api.json</code>, <code>user-control.md</code>, <code>agent-commands.md</code>, <code>hooks.md</code>, <code>factory-config.schema.json</code>, <code>01-claim-and-build.puml</code>, <code>designs/README.md</code>, <code>epics.md</code>, <code>reliability-decisions.md</code>. Colour marks the difference; layout is unchanged.</footer>
+<footer>Sources: <code>error-codes.md</code>, <code>modules.md</code>, <code>P_INBOX_ITEM.schema.json</code>, <code>P_HOLD_DRAFT_CLEARED.schema.json</code>, <code>_catalog.json</code>, <code>_api.json</code>, <code>user-control.md</code>, <code>agent-commands.md</code>, <code>hooks.md</code>, <code>factory-config.schema.json</code>, <code>01-claim-and-build.puml</code>, <code>github.md</code>, <code>shared-domain.md</code>, <code>designs/README.md</code>, <code>epics.md</code>, <code>reliability-decisions.md</code>. Colour marks the difference; layout is unchanged.</footer>
 
 <script>
 (function () {

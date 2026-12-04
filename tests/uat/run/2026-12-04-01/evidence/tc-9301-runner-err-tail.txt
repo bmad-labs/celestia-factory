@@ -1,0 +1,30 @@
+    raise FactoryError(
+    ...<2 lines>...
+    )
+celestia.utils.factory_error.FactoryError: the Wiki publish changes .ai-aftifacts/implementation-artifacts/factory-plan.yaml, which is outside `docs/wiki/`; nothing was pushed
+2026-12-04 16:11:01,947 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-04 16:11:01,947 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-04 16:11:02,962 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/64d23e3e419593e46cf7f7929dba06fbd29774b2/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/64d23e3e419593e46cf7f7929dba06fbd29774b2/celestia/modules/publishing/publishing_controller.py", line 30, in loop
+    self._publish_wiki.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/64d23e3e419593e46cf7f7929dba06fbd29774b2/celestia/modules/publishing/usecases/publish_wiki_usecase.py", line 41, in execute
+    self._bus.execute(PublishWikiCommand("changed"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/64d23e3e419593e46cf7f7929dba06fbd29774b2/celestia/shared/bus/command_bus.py", line 23, in execute
+    return handler(command)
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/64d23e3e419593e46cf7f7929dba06fbd29774b2/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 90, in execute
+    self._cut(state, prefix)
+    ~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/64d23e3e419593e46cf7f7929dba06fbd29774b2/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 106, in _cut
+    self._check_paths(head, prefix)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/64d23e3e419593e46cf7f7929dba06fbd29774b2/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 184, in _check_paths
+    raise FactoryError(
+    ...<2 lines>...
+    )
+celestia.utils.factory_error.FactoryError: the Wiki publish changes .ai-aftifacts/implementation-artifacts/factory-plan.yaml, which is outside `docs/wiki/`; nothing was pushed

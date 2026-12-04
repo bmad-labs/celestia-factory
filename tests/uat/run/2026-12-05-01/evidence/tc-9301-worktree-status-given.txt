@@ -1,0 +1,5 @@
+ M .ai-aftifacts/specs/spec-todo-cli/stories/1-package-store-entry-point.md
+ M todo/cli.py
+ M todo/store.py
+ M todo/test_cli.py
+ M todo/test_store.py

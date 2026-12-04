@@ -112,6 +112,36 @@ def test_should_open_a_plan_pr_on_staging_with_the_summary_first_when_the_po_ask
     assert "key=pr:plan/epic-2:" in opened.body
 
 
+def test_should_open_a_draft_plan_pr_assigned_to_the_user_when_a_split_is_asked(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(_request(PO, draft=True, assignee="octocat"))
+
+    # Assert
+    assert result.pr == 42
+    [opened] = github.pulled
+    assert (opened.draft, opened.assignee) == (True, "octocat")
+    assert opened.body.startswith(
+        "**[Nahida · PO]**\n\n**What I understood**\n\nEpic 2 splits into four Stories."
+    )
+
+
+def test_should_open_a_plan_pr_that_is_neither_draft_nor_assigned_when_no_split_is_asked(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    [opened] = github.pulled
+    assert (opened.draft, opened.assignee) == (False, None)
+
+
 def test_should_open_a_blueprint_pr_on_main_when_the_architect_asks(tmp_path):
     # Arrange
     github = FakeGitHub()
@@ -187,6 +217,58 @@ def test_should_return_the_open_pr_and_write_nothing_when_the_lookup_finds_it(tm
     assert (result.pr, result.url, result.base) == (41, existing.url, "staging")
     assert github.lookups == [("pr", "plan/epic-2")]
     assert github.pulled == []
+
+
+def test_should_open_no_second_draft_pr_when_the_first_one_exists(tmp_path):
+    # Arrange
+    existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
+    github = FakeGitHub(existing_pr=existing)
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(_request(PO, draft=True, assignee="octocat"))
+
+    # Assert
+    assert result.pr == 41
+    assert github.pulled == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"draft": "true"}, "draft"),
+        ({"draft": 1}, "draft"),
+        ({"assignee": ""}, "assignee"),
+        ({"assignee": "octo cat"}, "assignee"),
+    ],
+    ids=["draft-string", "draft-number", "assignee-empty", "assignee-space"],
+)
+def test_should_refuse_cf101_naming_the_field_when_draft_or_assignee_is_malformed(changes, field):
+    # Arrange
+    target = OpenPullRequestRequest
+
+    # Act
+    act = lambda: target.from_params({**PARAMS, **changes}, PO)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert raised.value.message.startswith(f"{field}:")
+
+
+def test_should_refuse_cf101_when_a_story_pr_asks_for_a_draft():
+    # Arrange
+    target = OpenPullRequestRequest
+
+    # Act
+    act = lambda: target.from_params({**PARAMS, "kind": "story", "story_id": "1-2", "draft": True}, PO)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert raised.value.message.startswith("draft:")
 
 
 def test_should_refuse_cf101_when_a_story_pr_names_no_story(tmp_path):

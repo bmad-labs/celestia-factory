@@ -14,6 +14,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG, answered_by, escalations_from
@@ -25,6 +26,7 @@ from celestia.shared.domain.rules.github_watch import (
     USER_REVIEW,
     WATCH,
     cursor,
+    inline_comment_item,
     issue_item,
     issues_since,
     last_issue_seen,
@@ -47,7 +49,7 @@ from celestia.shared.domain.rules.github_watch import (
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.rules.pr_grade import SILVER
 from celestia.shared.domain.rules.record_files import record_source
-from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -56,6 +58,8 @@ logger = logging.getLogger(__name__)
 GRADES = "grades"
 GRADE_PR = "grade.pr"
 RUN_STATES = "runs/*/state.jsonl"
+# A permanent inline read fault is retried this many times before one health row and a process-wide skip.
+INLINE_RETRY_CAP = 3
 
 
 class WatchGitHubUseCase:
@@ -76,6 +80,7 @@ class WatchGitHubUseCase:
         records: RecordRepository,
         snapshots: SnapshotRepository,
         config: ConfigRepository,
+        health: HealthProblemRepository,
         bus: CommandBus,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
@@ -83,8 +88,13 @@ class WatchGitHubUseCase:
         self._records = records
         self._snapshots = snapshots
         self._config = config
+        self._health = health
         self._bus = bus
         self._now = now
+        # In memory per process: the first inline read starts at "now", so an upgrade reports no history.
+        self._inline_since: dict[int, datetime] = {}
+        self._inline_failures: dict[int, int] = {}
+        self._inline_given_up: set[int] = set()
 
     def execute(self, request: WatchGitHubRequest) -> ObservePresenter:
         now = self._now()
@@ -192,9 +202,22 @@ class WatchGitHubUseCase:
             fresh_reviews = new_reviews(reviews, login, since)
             for comment in fresh_comments:
                 self._report_silver(silver_comment_item(pr, comment, now), items, openers)
-            for review in fresh_reviews:
-                self._report_silver(review_item(pr, review, now), items, openers)
-            silver_moved[pr] = silver_last_seen(fresh_comments, fresh_reviews, since or now)
+            inline = self._inline(pr, login, now)
+            if inline is None:
+                # The inline read failed below its retry cap: write no review this pass and hold the
+                # cursor at the oldest one, so the next loop retries the words instead of losing them.
+                reported: list[PullReview] = []
+                skipped = [review.submitted_at for review in fresh_reviews]
+            else:
+                reported = list(fresh_reviews)
+                skipped = []
+                for review in fresh_reviews:
+                    self._report_silver(review_item(pr, review, now), items, openers)
+                for comment in inline:
+                    self._report_inline(pr, comment, now, items, openers)
+            silver_moved[pr] = (
+                min(skipped) if skipped else silver_last_seen(fresh_comments, tuple(reported), since or now)
+            )
         return read
 
     def _silver_prs(self) -> tuple[int, ...]:
@@ -331,24 +354,90 @@ class WatchGitHubUseCase:
             return kept
 
     def _append_item(self, issue: int, comment: IssueComment, opener: str, now: datetime) -> Record | None:
-        """Write the opener's item; None when this call wrote nothing new, so a retry rings nobody twice."""
+        """Write the opener's item; None when this call wrote nothing new, so a retry rings nobody twice.
+
+        The first item for a comment wins, even when the User edited the body since: the item is the
+        pointer plus the words at first read, and `ref` opens the current text. Without this guard the
+        cursor at the comment's whole second re-lists it, the changed `text` answers `CF104`, and the
+        raise stops the whole watch before the cursor moves.
+        """
         item = reply_item(issue, comment, opener, now)
+        if self._records.find_by_request_id(inbox_log(opener), item.request_id) is not None:
+            return None
         written = self._records.append(inbox_log(opener), item)
         return written if written.id == item.id else None
 
     def _append_plan_item(self, pull: OpenPull, comment: IssueComment, now: datetime) -> Record | None:
-        """Write the PO's item for one Plan PR comment; None when it was already written."""
+        """Write the PO's item for one Plan PR comment; None when it was already written.
+
+        The guard is `_append_item`'s: an edited body is no second question, and the first item stands.
+        """
         item = plan_reply_item(pull.number, comment, now)
+        if self._records.find_by_request_id(inbox_log(PO), item.request_id) is not None:
+            return None
         written = self._records.append(inbox_log(PO), item)
         return written if written.id == item.id else None
 
     def _report_silver(self, item: Record, items: list[Record], openers: dict[str, str]) -> None:
-        """Write the DM's `user-review` item; a retry that wrote nothing new rings nobody a second time."""
+        """Write the DM's `user-review` item; a retry that wrote nothing new rings nobody a second time.
+
+        The guard is `_append_item`'s: an edited review body is no second answer, and the first item
+        stands.
+        """
+        if self._records.find_by_request_id(inbox_log(DM), item.request_id) is not None:
+            return
         written = self._records.append(inbox_log(DM), item)
         if written.id != item.id:
             return
         items.append(written)
         openers[DM] = USER_REVIEW
+
+    def _report_inline(
+        self, pr: int, comment: IssueComment, now: datetime, items: list[Record], openers: dict[str, str]
+    ) -> None:
+        """Write one item for an inline comment the DM has not seen; the comment id keeps a re-read quiet."""
+        if not comment.body.strip():
+            return
+        item = inline_comment_item(pr, comment.id, comment.body, comment.url, now)
+        self._report_silver(item, items, openers)
+
+    def _inline(self, pr: int, login: str, now: datetime) -> tuple[IssueComment, ...] | None:
+        """The PR's inline comments the User wrote since this watch first read the PR, or None on a fault.
+
+        The cursor starts at "now" on the first read, so an upgrade reports no historical comment. One
+        read covers the whole PR, and a failed read answers None until `INLINE_RETRY_CAP`; after the cap
+        one health row is opened and the read is skipped for the rest of the process, so a permanent
+        fault cannot cost a GitHub call every loop.
+        """
+        if pr in self._inline_given_up:
+            return ()
+        since = self._inline_since.setdefault(pr, now)
+        try:
+            found = self._github.pull_inline_comments(pr)
+        except (FactoryError, ValueError) as error:
+            failures = self._inline_failures.get(pr, 0) + 1
+            self._inline_failures[pr] = failures
+            logger.warning("the inline comments of PR %d did not read: %r", pr, error)
+            if failures < INLINE_RETRY_CAP:
+                return None
+            self._inline_given_up.add(pr)
+            self._health.add(
+                f"github-inline:{pr}",
+                f"PR {pr}: the inline review comments could not be read after {failures} tries; "
+                "the watch continues without them",
+                now,
+            )
+            return ()
+        self._inline_failures.pop(pr, None)
+        wanted = login.casefold()
+        fresh = tuple(
+            comment
+            for comment in found
+            if comment.author.casefold() == wanted and comment.created_at >= since
+        )
+        if fresh:
+            self._inline_since[pr] = max(comment.created_at for comment in fresh)
+        return fresh
 
     def _save(
         self,

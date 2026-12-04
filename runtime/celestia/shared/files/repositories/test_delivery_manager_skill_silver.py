@@ -54,6 +54,19 @@ def test_should_name_the_wait_step_when_the_dm_reads_the_silver_section(wording)
     assert missing is False
 
 
+def test_should_read_the_users_words_in_text_when_a_user_review_item_arrives():
+    # Arrange
+    wait = _prose(section(SECTION, DM_SKILL))
+
+    # Act
+    reads_text = "Read the User's words in the item's `text`" in wait
+    old_rule = "Read the review or the comment at the item's `ref`" in wait
+
+    # Assert
+    assert reads_text is True
+    assert old_rule is False
+
+
 def test_should_place_the_silver_section_after_the_gold_merge_when_the_dm_reads_the_skill():
     # Arrange
     headings = [line for line in DM_SKILL.read_text(encoding="utf-8").splitlines() if line.startswith("## ")]

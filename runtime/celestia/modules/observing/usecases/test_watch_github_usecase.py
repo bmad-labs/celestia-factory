@@ -11,6 +11,7 @@ from celestia.modules.observing.models.requests.watch_github_request import Watc
 from celestia.modules.observing.usecases.fakes import (
     FakeConfig,
     FakeGitHub,
+    FakeHealth,
     FakeJournal,
     FakeRecords,
     FakeSnapshots,
@@ -67,13 +68,24 @@ def _seed_escalation(
     records.append(ESCALATION_LOG, Record.create(opener, "escalation.opened", request_id, fields, OPENED))
 
 
-def _comment(number: int = 1003, author: str = "octocat", created_at: datetime = ANSWER) -> IssueComment:
+def _comment(
+    number: int = 1003,
+    author: str = "octocat",
+    created_at: datetime = ANSWER,
+    body: str = "",
+) -> IssueComment:
     return IssueComment(
-        number, author, created_at, f"https://github.com/acme/shop/issues/{ISSUE}#issuecomment-{number}"
+        number,
+        author,
+        created_at,
+        f"https://github.com/acme/shop/issues/{ISSUE}#issuecomment-{number}",
+        body,
     )
 
 
-def _target(records, github=None, snapshots=None, config=None, woken=None, synced=None, sync_error=None):
+def _target(
+    records, github=None, snapshots=None, config=None, woken=None, synced=None, sync_error=None, health=None
+):
     """The real record store and bus; each wake and sync notes its command, and an item count."""
     bus = CommandBus()
     woken = woken if woken is not None else []
@@ -94,6 +106,7 @@ def _target(records, github=None, snapshots=None, config=None, woken=None, synce
         records,
         snapshots or FakeSnapshots(),
         config or FakeConfig(),
+        health or FakeHealth(),
         bus,
         lambda: NOW,
     )
@@ -818,8 +831,9 @@ def _review(
     author: str = "octocat",
     submitted_at: datetime = ANSWER,
     pr: int = SILVER_PR,
+    body: str = "",
 ) -> PullReview:
-    return PullReview(review_id, author, "APPROVED", submitted_at, _pull_url(pr))
+    return PullReview(review_id, author, "APPROVED", submitted_at, _pull_url(pr), body)
 
 
 def _silver_comment(number: int = 3003, author: str = "octocat", created_at: datetime = ANSWER):
@@ -1053,6 +1067,7 @@ def _issue(
     excerpt: str = "The login page is blank.",
     factory: bool = False,
     title: str = "Login is blank",
+    body: str = "",
 ):
     return UserIssue(
         number,
@@ -1061,6 +1076,7 @@ def _issue(
         created_at,
         excerpt,
         factory,
+        body,
     )
 
 
@@ -1068,7 +1084,7 @@ def test_should_write_one_user_issue_item_and_move_the_cursor_when_the_user_file
     # Arrange
     records = _records(tmp_path)
     snapshots = FakeSnapshots(_watch_document())
-    github = FakeGitHub(issues=(_issue(),))
+    github = FakeGitHub(issues=(_issue(body="The login page is blank."),))
     woken = []
     target = _target(records, github, snapshots=snapshots, woken=woken)
 
@@ -1086,6 +1102,7 @@ def test_should_write_one_user_issue_item_and_move_the_cursor_when_the_user_file
             "The User filed issue #63: Login is blank. Read it, then ask the PO for a fix Story. — "
             "The login page is blank."
         ),
+        "text": "The login page is blank.",
     }
     assert result.to_data() == {"recorded": 1, "kind": "user-issue", "ids": [items[0].id]}
     assert snapshots.document["issues_since"] == "2026-11-02T08:30:00Z"
@@ -1205,6 +1222,7 @@ def test_should_keep_the_issue_item_when_the_wake_fails(tmp_path):
         records,
         snapshots,
         FakeConfig(),
+        FakeHealth(),
         bus,
         lambda: NOW,
     )
@@ -1262,3 +1280,237 @@ def test_should_write_no_second_item_when_the_user_edited_the_issue(tmp_path):
         )
     ]
     assert snapshots.document["issues_since"] == "2026-11-02T08:30:00Z"
+
+
+def test_should_keep_one_item_and_advance_the_cursor_when_the_user_edits_the_comment(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(records)
+    snapshots = FakeSnapshots()
+    first = _comment(created_at=NOW, body="yes, approve the merge")
+    _target(records, FakeGitHub(comments={ISSUE: (first,)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
+    )
+    edited = _comment(created_at=NOW, body="yes, approve the merge; keep the dependency bump")
+    target = _target(records, FakeGitHub(comments={ISSUE: (edited,)}), snapshots=snapshots)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert item.fields["text"] == "yes, approve the merge"
+    assert (result.to_data()["recorded"], result.to_data()["ids"]) == (0, [])
+    assert snapshots.document["escalations"] == [{"issue": ISSUE, "seen_until": "2026-11-02T09:00:00Z"}]
+
+
+def test_should_keep_one_plan_item_and_advance_the_cursor_when_the_user_edits_the_comment(
+    tmp_path,
+):
+    # Arrange
+    records = _records(tmp_path)
+    snapshots = FakeSnapshots()
+    first = _comment(2003, created_at=NOW, body="Unit one is fine")
+    pull = OpenPull(51, "plan/epic-3")
+    _target(records, FakeGitHub(pulls=(pull,), comments={51: (first,)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
+    )
+    edited = _comment(2003, created_at=NOW, body="Unit one is fine; drop unit two")
+    target = _target(records, FakeGitHub(pulls=(pull,), comments={51: (edited,)}), snapshots=snapshots)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log("po"))
+    assert item.fields["text"] == "Unit one is fine"
+    assert (result.to_data()["recorded"], result.to_data()["ids"]) == (0, [])
+    assert snapshots.document["plan_prs"] == [{"pr": 51, "seen_until": "2026-11-02T09:00:00Z"}]
+
+
+def test_should_keep_one_review_item_and_advance_the_cursor_when_the_user_edits_the_review(
+    tmp_path,
+):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    first = _review("1000", submitted_at=NOW, body="Approved.")
+    _target(records, FakeGitHub(reviews={SILVER_PR: (first,)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
+    )
+    edited = _review("1000", submitted_at=NOW, body="Approved, but rename the flag first.")
+    target = _target(records, FakeGitHub(reviews={SILVER_PR: (edited,)}), snapshots=snapshots)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert item.fields["text"] == "Approved."
+    assert (result.to_data()["recorded"], result.to_data()["ids"]) == (0, [])
+    assert snapshots.document["silver_prs"] == [{"pr": SILVER_PR, "seen_until": "2026-11-02T09:00:00Z"}]
+
+
+def _inline(number: int = 9001, created_at: datetime = NOW, body: str = "Rename this flag."):
+    return IssueComment(number, "octocat", created_at, f"{_pull_url()}#discussion_r{number}", body)
+
+
+def test_should_write_one_review_item_and_one_for_its_inline_comment(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    review = _review("1000", submitted_at=NOW, body="Approved with one note.")
+    github = FakeGitHub(reviews={SILVER_PR: (review,)}, inline_comments=(_inline(),))
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log(OPENER))
+    assert [item.fields["text"] for item in items] == ["Approved with one note.", "Rename this flag."]
+    assert items[1].request_id == "runner:user-review:review-comment:9001"
+    assert items[1].fields["ref"] == f"{_pull_url()}#discussion_r9001"
+
+
+def test_should_skip_the_review_when_the_inline_read_fails_and_retry_it_next_loop(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    review = _review("1000", submitted_at=NOW, body="Approved with one note.")
+    github = FakeGitHub(
+        reviews={SILVER_PR: (review,)},
+        inline_comments=(_inline(),),
+        inline_errors_left=1,
+    )
+    first = _target(records, github, snapshots=snapshots)
+
+    # Act
+    first.execute(WatchGitHubRequest())
+    after_fault = records.records(inbox_log(OPENER))
+    target = _target(records, github, snapshots=snapshots)
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert after_fault == []
+    assert [item.fields["text"] for item in records.records(inbox_log(OPENER))] == [
+        "Approved with one note.",
+        "Rename this flag.",
+    ]
+
+
+def test_should_write_one_item_for_an_inline_comment_added_after_its_review(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    review = _review("1000", submitted_at=NOW, body="Approved with one note.")
+    _target(records, FakeGitHub(reviews={SILVER_PR: (review,)}), snapshots=snapshots).execute(
+        WatchGitHubRequest()
+    )
+    github = FakeGitHub(reviews={SILVER_PR: (review,)}, inline_comments=(_inline(),))
+    target = _target(records, github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log(OPENER))
+    assert [item.fields["text"] for item in items] == ["Approved with one note.", "Rename this flag."]
+    assert items[1].request_id == "runner:user-review:review-comment:9001"
+
+
+def test_should_report_no_historical_inline_comment_when_the_first_read_seeds_now(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    review = _review("1000", submitted_at=ANSWER, body="Approved.")
+    history = _inline(created_at=ANSWER, body="An old note from before this build")
+    github = FakeGitHub(reviews={SILVER_PR: (review,)}, inline_comments=(history,))
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    texts = [item.fields["text"] for item in records.records(inbox_log(OPENER))]
+    assert texts == ["Approved."]
+
+
+def test_should_open_one_health_row_and_stop_reading_when_the_inline_fault_repeats(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    health = FakeHealth()
+    review = _review("1000", submitted_at=NOW, body="Approved with one note.")
+    github = FakeGitHub(reviews={SILVER_PR: (review,)}, inline_errors_left=99)
+    target = _target(records, github, snapshots=snapshots, health=health)
+
+    # Act
+    for _ in range(4):
+        target.execute(WatchGitHubRequest())
+
+    # Assert
+    [problem] = health.problems()
+    assert problem.key == f"github-inline:{SILVER_PR}"
+    assert "3 tries" in problem.message
+    assert github.inline_reads == 3
+    assert [item.fields["text"] for item in records.records(inbox_log(OPENER))] == ["Approved with one note."]
+
+
+def test_should_cap_an_inline_body_and_catch_a_value_error_when_the_page_is_bad(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    snapshots = FakeSnapshots()
+    review = _review("1000", submitted_at=NOW, body="Approved.")
+    long = _inline(body="x" * 4001)
+    github = FakeGitHub(
+        reviews={SILVER_PR: (review,)},
+        inline_comments=(long,),
+        inline_errors_left=1,
+        inline_error=ValueError("Expecting value"),
+    )
+    target = _target(records, github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log(OPENER))
+    assert len(items[1].fields["text"]) == 4000
+    assert items[1].fields["text"].endswith("…")
+    assert items[1].fields["ref"] == f"{_pull_url()}#discussion_r9001"
+
+
+def test_should_write_no_second_item_when_the_old_node_id_key_already_names_the_review(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    old = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:user-review:PRR_kwDOA",
+        {
+            "to": "delivery-manager",
+            "item": "user-review",
+            "ref": _pull_url(),
+            "summary": "The User's review PRR_kwDOA on Silver PR #52 is APPROVED.",
+        },
+        OPENED,
+    )
+    records.append(inbox_log(OPENER), old)
+    github = FakeGitHub(reviews={SILVER_PR: (_review("PRR_kwDOA", submitted_at=NOW),)})
+    woken = []
+    target = _target(records, github, woken=woken)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert len(records.records(inbox_log(OPENER))) == 1
+    assert woken == []
