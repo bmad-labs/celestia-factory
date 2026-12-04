@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Method | `control.hold` |
-| Description | Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. |
+| Description | Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. With `clear_draft`, clear the Agent's stuck prompt line and record the cleared text; the Agent must be `idle`. |
 | Group | control |
 | Called by | `user` |
 | Handled by | `control` · `ControlController` → `SetHoldUseCase` |
@@ -17,6 +17,7 @@
 | --- | --- | --- | --- |
 | `agent_id` | string | Yes | A fixed Agent id (`po`, `lab-1-dev`) or the display name the active Term Set gives it |
 | `hold` | boolean | Yes |  |
+| `clear_draft` | boolean | No | Clear the Agent's prompt line with an interrupt and a line kill, and write one `hold.draft-cleared` record (RD-2). Refused when the Agent is not `idle` |
 
 ## Result
 
@@ -43,6 +44,7 @@ In the order the handler checks them.
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Called from inside an Agent session: only the User controls the Factory |
 | invalid | CF101 | `INPUT_INVALID` | Input does not match the schema |
 | invalid | CF102 | `RECORD_UNKNOWN` | No such Agent |
+| refused | CF302 | `STATE_MOVE_INVALID` | `clear_draft` was asked for, and the Agent is not idle |
 
 ## Examples
 
