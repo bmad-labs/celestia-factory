@@ -1,0 +1,18 @@
+I can't read the GitHub checks tab, since `gh` isn't authenticated here. I'll look for the check text in the runner's state instead. There's also an existing branch, `proposal/quality-value-from-stdout`, that matches the Domain Keeper's theory, so I'll check whether it was merged.
+
+I couldn't get the text of the failing coverage check. `gh` isn't authenticated in my session, and the runner's refusal names only which checks failed, not what they printed.
+
+The Domain Keeper's theory matches a fix that already exists but was never merged. Asmoday (Operations Director) wrote commit `8e0ad4c` on branch `proposal/quality-value-from-stdout` on 2026-12-03 for exactly this bug. The quality checker reads the *last* number in a check's output, and today it puts stderr after stdout. A number in a `uv` warning on stderr can therefore stand in for the real coverage value; the commit message cites "51668 here, a small number in CI". The fix swaps the order:
+
+```python
+# staging and PR #54 today (quality_app.py:223)
+return completed.returncode, f"{completed.stdout}\n{completed.stderr}"
+# Asmoday's unmerged fix
+return completed.returncode, f"{completed.stderr}\n{completed.stdout}"
+```
+
+The Lab's clean local run of the same check gives 100% coverage at `655a5e9`. So PR #54's code is most likely fine, and the problem is in the quality checker.
+
+That file sits under `.factory-runtime/`, which only the Factory may change, so the Dev must not touch it. I've told the Domain Keeper to take it to Asmoday to merge the fix and re-run CI on `655a5e9`, rather than spend more Lab loops on it. I also added the symptom and the fix to my Agent Memory.
+
+PR #54 and PR #55 still have no verdict. I'll start reviewing each one when the Domain Keeper sends a head with passing CI.
