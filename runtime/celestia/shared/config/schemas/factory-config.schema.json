@@ -103,6 +103,28 @@
     "open_iterm_on_start": {
       "type": "boolean",
       "description": "D26: celestia start opens the iTerm2 view (default true)"
+    },
+    "timeouts": {
+      "type": "object",
+      "description": "RD-1: the three waits the runner reports, in minutes; absent means the defaults",
+      "properties": {
+        "busy_no_progress_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A busy Agent with unacked inbox items whose transcript has not grown for this many minutes is one health problem naming the Agent, the oldest item and its oldest child command (default 5)"
+        },
+        "build_pr_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "After a Dev spec reaches `in-review`, how long the runner waits for the remote branch to hold `HEAD` and an open Story PR to have it before it writes `blocked` with the reason `no PR at <head>` (default 15)"
+        },
+        "metric_reading_stale_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A meter reading older than this many minutes is ignored for the plan windows only (default 5)"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false
