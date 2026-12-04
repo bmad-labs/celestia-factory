@@ -49,14 +49,18 @@ RESULT = "run.build-result"
 class FakeBuildGitHub:
     """The PR the build-result read proves: `find_pr` by branch, `read_pr` by number."""
 
-    def __init__(self, pull: int | None = 42, head: str = HEAD):
+    def __init__(self, pull: int | None = 42, head: str = HEAD, state: str = "OPEN"):
         self.pull = pull
         self.head = head
+        self.state = state
+        self.failure: Exception | None = None
         self.looked_up: list[str] = []
         self.read: list[int] = []
 
     def find_pr(self, branch: str) -> PullRequest | None:
         self.looked_up.append(branch)
+        if self.failure is not None:
+            raise self.failure
         if self.pull is None:
             return None
         return PullRequest(self.pull, f"https://github.com/acme/shop/pull/{self.pull}")
@@ -69,7 +73,7 @@ class FakeBuildGitHub:
             self.head,
             BRANCH,
             "staging",
-            "OPEN",
+            self.state,
             None,
             "4-5: build",
         )
@@ -230,6 +234,7 @@ def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
 
     # Act
     answer = case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     [result] = case.results()
@@ -294,6 +299,7 @@ def test_should_read_a_spec_the_worktree_deleted_when_the_commit_still_holds_it(
 
     # Act
     case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     [result] = case.results()
@@ -307,6 +313,7 @@ def test_should_ignore_a_draft_spec_the_worktree_never_committed(tmp_path):
 
     # Act
     case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     [result] = case.results()
@@ -365,6 +372,7 @@ def test_should_write_an_in_review_result_when_the_flip_is_committed(tmp_path):
 
     # Act
     case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     [result] = case.results()
@@ -435,6 +443,7 @@ def test_should_ring_the_dm_with_one_build_result_item_when_the_result_is_writte
 
     # Act
     case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     [item] = case.records.paths[DM_INBOX]
@@ -449,6 +458,7 @@ def test_should_wake_the_dm_and_end_the_dev_agent_when_the_result_is_written(tmp
 
     # Act
     case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     assert case.bus.commands == [
@@ -466,6 +476,7 @@ def test_should_write_the_result_end_the_session_and_wake_the_dm_and_the_validat
 
     # Act
     case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     [result] = case.results()
@@ -492,6 +503,7 @@ def test_should_write_no_result_and_keep_the_dev_session_when_the_spec_is_in_rev
 
     # Act
     answer = case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     assert (case.results(), case.bus.commands, answer.to_data()) == ([], [], {})
@@ -499,16 +511,55 @@ def test_should_write_no_result_and_keep_the_dev_session_when_the_spec_is_in_rev
     assert case.records.paths.get(VALIDATOR_INBOX, []) == []
 
 
-def test_should_write_no_result_when_the_remote_branch_lags_head_even_with_an_open_pr(tmp_path):
+def test_should_do_no_network_call_on_the_stop_hook_when_the_spec_is_in_review(tmp_path):
     # Arrange
-    case = _dev(tmp_path, git=_read_git(remote=BASELINE))
+    case = _dev(tmp_path)
 
     # Act
     case.target.execute(SESSION)
 
     # Assert
     assert case.results() == []
+    assert [call[0] for call in case.target._git.calls if call[0] == "fetch"] == []
+    assert case.target._github.looked_up == []
+    assert case.target._github.read == []
+
+
+def test_should_write_no_result_when_the_remote_branch_lags_head_even_with_an_open_pr(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, git=_read_git(remote=BASELINE))
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
     assert case.records.paths.get(DM_INBOX, []) == []
+
+
+def test_should_write_no_result_when_the_branch_holds_head_and_the_pr_names_another(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, github=FakeBuildGitHub(head=BASELINE))
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
+    assert case.records.paths.get(DM_INBOX, []) == []
+
+
+def test_should_write_no_result_when_the_pr_is_closed_at_head(tmp_path):
+    # Arrange
+    github = FakeBuildGitHub()
+    case = _dev(tmp_path, github=github)
+
+    # Act
+    github.state = "CLOSED"
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
 
 
 def test_should_write_a_blocked_result_naming_the_head_when_build_pr_wait_min_passes_with_no_pr(tmp_path):
@@ -517,9 +568,9 @@ def test_should_write_a_blocked_result_naming_the_head_when_build_pr_wait_min_pa
     case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: clock[0])
 
     # Act
-    case.target.execute(SESSION)
+    case.target.execute_loop()
     clock[0] = NOW + timedelta(minutes=15)
-    case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     [result] = case.results()
@@ -530,15 +581,79 @@ def test_should_write_a_blocked_result_naming_the_head_when_build_pr_wait_min_pa
     assert case.bus.commands[-1] == StopSessionCommand(DEV_ID, "story-end")
 
 
+def test_should_use_build_pr_wait_min_when_the_config_sets_two_minutes(tmp_path):
+    # Arrange
+    clock = [NOW]
+    case = _dev(
+        tmp_path,
+        github=FakeBuildGitHub(pull=None),
+        config=FakeConfig(wait_min=2),
+        now=lambda: clock[0],
+    )
+
+    # Act
+    case.target.execute_loop()
+    clock[0] = NOW + timedelta(minutes=2)
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["reason"]) == ("blocked", f"no PR at {HEAD[:12]}")
+
+
 def test_should_write_nothing_when_the_wait_has_not_passed_at_a_second_read(tmp_path):
     # Arrange
     clock = [NOW]
     case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: clock[0])
 
     # Act
-    case.target.execute(SESSION)
+    case.target.execute_loop()
     clock[0] = NOW + timedelta(minutes=14)
-    case.target.execute(SESSION)
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
+
+
+def test_should_keep_waiting_and_write_nothing_when_the_pr_read_fails(tmp_path):
+    # Arrange
+    clock = [NOW]
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: clock[0])
+
+    # Act
+    case.target.execute_loop()
+    case.target._github.failure = FactoryError(ErrorCode.UNKNOWN, "gh did not answer")
+    clock[0] = NOW + timedelta(minutes=16)
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
+    assert case.records.paths.get(DM_INBOX, []) == []
+
+
+def test_should_wait_again_at_a_new_head_when_a_previous_head_waited(tmp_path):
+    # Arrange
+    clock = [NOW]
+    later = "7c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
+    case = _case(
+        tmp_path,
+        {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]},
+        sessions=[session],
+        github=FakeBuildGitHub(pull=None),
+        now=lambda: clock[0],
+    )
+    case.target.execute_loop()
+    case.records.paths[RUN_LOG].extend(
+        [_move("claimed", sha=later, lab_loop=1), _move("building", lab_loop=1)]
+    )
+    case.target._git.refs["HEAD"] = later
+    case.target._git.refs[f"origin/{BRANCH}"] = later
+    case.target._git.files[f"{later}:{SPEC}"] = _spec_text("in-review")
+
+    # Act
+    clock[0] = NOW + timedelta(minutes=16)
+    case.target.execute_loop()
 
     # Assert
     assert case.results() == []
@@ -571,6 +686,10 @@ def test_should_ring_the_dm_and_the_validator_once_when_the_pr_appears_for_a_rec
     # Assert
     assert [item.fields["ref"] for item in case.records.paths[DM_INBOX]] == [result.id]
     assert [item.fields["ref"] for item in case.records.paths[VALIDATOR_INBOX]] == [result.id]
+    assert case.bus.commands == [
+        WakeAgentCommand("delivery-manager", "build-result"),
+        WakeAgentCommand(VALIDATOR_ID, "build-result"),
+    ]
 
 
 def test_should_not_ring_the_validator_when_the_recorded_head_is_blocked(tmp_path):
@@ -597,6 +716,7 @@ def test_should_move_the_run_evidence_out_of_the_worktree_when_the_result_is_rea
 
     # Act
     case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     kept = FactoryHome(tmp_path / "home").factory_root / "runs" / STORY
@@ -634,6 +754,7 @@ def test_should_read_git_status_after_the_evidence_leaves_when_the_result_is_rea
 
     # Act
     case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     [result] = case.results()
@@ -643,14 +764,20 @@ def test_should_read_git_status_after_the_evidence_leaves_when_the_result_is_rea
 def test_should_write_nothing_on_a_repeat_read_when_the_attempt_already_has_a_result(tmp_path):
     # Arrange
     case = _dev(tmp_path)
-    case.target.execute(SESSION)
+    case.target.execute_loop()
     written = len(case.records.paths[RUN_LOG])
+    rung = len(case.bus.commands)
 
     # Act
     answer = case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
-    assert (len(case.records.paths[RUN_LOG]), answer.to_data()) == (written, {})
+    assert (len(case.records.paths[RUN_LOG]), len(case.bus.commands), answer.to_data()) == (
+        written,
+        rung,
+        {},
+    )
 
 
 def test_should_write_nothing_on_a_repeat_read_when_the_blocked_result_is_recorded(tmp_path):
@@ -679,10 +806,12 @@ def test_should_write_two_results_when_two_attempts_read_the_same_head(tmp_path)
 
     # Act
     case.target.execute(SESSION)
+    case.target.execute_loop()
     case.records.paths[RUN_LOG].extend(
         [_move("claimed", sha=later, lab_loop=1), _move("building", lab_loop=1)]
     )
     case.target.execute(SESSION)
+    case.target.execute_loop()
 
     # Assert
     first, second = case.results()
@@ -710,10 +839,10 @@ def test_should_answer_the_first_record_when_a_retry_writes_the_same_result(tmp_
         lambda: NOW,
     )
     _worktree(tmp_path)
-    target.execute(SESSION)
+    target.execute_loop()
     written, rung = len(records.paths[RUN_LOG]), list(bus.commands)
     # Act
-    target.execute(SESSION)
+    target.execute_loop()
 
     # Assert
     assert (len(records.paths[RUN_LOG]), bus.commands) == (written, rung)
@@ -771,17 +900,47 @@ def test_should_read_the_result_on_the_loop_when_a_building_story_has_no_dev_ses
     assert result.fields["status"] == "in-review"
 
 
-def test_should_write_nothing_on_the_loop_when_a_building_storys_dev_session_lives(tmp_path):
+def test_should_write_nothing_on_the_loop_when_a_live_dev_session_has_no_verdict(tmp_path):
     # Arrange
     session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
     runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]}
-    case = _case(tmp_path, runs, sessions=[session], locks=FakeLocks(held={SESSION}))
+    case = _case(tmp_path, runs, sessions=[session], status="in-progress", locks=FakeLocks(held={SESSION}))
 
     # Act
     case.target.execute_loop()
 
     # Assert
     assert case.results() == []
+
+
+def test_should_stop_the_live_dev_agent_again_when_the_result_already_exists(tmp_path):
+    # Arrange
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{HEAD[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": HEAD},
+        NOW,
+    )
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
+    runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building"), result]}
+    case = _case(
+        tmp_path,
+        runs,
+        sessions=[session],
+        locks=FakeLocks(held={SESSION}),
+        github=FakeBuildGitHub(pull=None),
+    )
+
+    # Act
+    case.target.execute_loop()
+    case.target.execute_loop()
+
+    # Assert
+    assert case.bus.commands == [
+        StopSessionCommand(DEV_ID, "story-end"),
+        StopSessionCommand(DEV_ID, "story-end"),
+    ]
 
 
 def test_should_write_nothing_on_the_loop_when_the_log_already_holds_a_result(tmp_path):

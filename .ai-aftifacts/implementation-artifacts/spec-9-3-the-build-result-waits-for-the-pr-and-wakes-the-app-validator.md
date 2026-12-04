@@ -6,11 +6,19 @@ epic: '9'
 review_loop_iteration: 0
 baseline_commit: 'f998d7c'
 deferred:
-  - summary: 'The wait for `build_pr_wait_min` starts at the first sighting in the use case memory, so a runner restart restarts the wait (Story 9.3 G1). The planned clean fix is a `GitApi.commit_time` row carrying the spec flip time.'
+  - summary: 'The wait for `build_pr_wait_min` starts at the first sighting in the use case memory, so a runner restart restarts the wait (Story 9.3 G1, triage T14). The planned clean fix is a `GitApi.commit_time` row carrying the spec flip time.'
     owner: '9.13'
   - summary: '`designs/01-project-structure/modules.md:93` does not name the final-save `story-end` behaviour in the `ConfirmFinalSaveUseCase` row (Story 9.3 G3); the code follows CAP-3 and AD-1 end reasons until the tier-detail doc pass.'
     owner: '9.5 doc-fix clause'
-  - summary: 'A failed `git fetch` or `gh` read while proving the PR is treated as "not proven", so the read waits and the wait still ends in `blocked`; the reason then names `no PR at <head>` even though the read failed. No record kind carries the read error.'
+  - summary: 'A recorded `blocked` head is not rung to the App Validator when its PR appears: a blocked build is not reviewable, and the DM item names the reason (Story 9.3 G2, triage T15). This is the accepted reading of SPEC J19.'
+    owner: '9.3, accepted'
+  - summary: 'A `setup/` branch PR is not proved, because `branch_is_ours` accepts only `story/<id>-`; setup Stories and their branch take their own PR rule (triage T16).'
+    owner: '9.4'
+  - summary: 'The App Validator may have no live session when the build-result wake arrives; the wake is logged and the result stands. The stuck-Agent health row is 9.5’s (triage T17).'
+    owner: '9.5'
+  - summary: '`busy_no_progress_min` has no reader yet; 9.5 reads it. `metric_reading_stale_min` keeps its current constant until a Story reads it (triage T18).'
+    owner: '9.5 / later Story'
+  - summary: 'A failed `git fetch` or `gh` read while proving the PR is "not proved": the read keeps waiting and writes no result (T7); the wait then ends in `blocked` only after a successful read sees no PR.'
     owner: '9.3 follow-up'
   - summary: '`runtime/config/factory.toml` holds no `[timeouts]` table, so every install uses RD-1 defaults (5/15/5) until a User writes the table; the schema and `FactorySettings` accept it.'
     owner: '9.3 follow-up'
@@ -54,13 +62,15 @@ use case's memory (G1). The late PR rings each Agent once for a recorded `in-rev
 
 | AC | Test |
 | --- | --- |
-| 1 | `modules/delivery/usecases/test_read_build_result_usecase.py` — `test_should_write_no_result_and_keep_the_dev_session_when_the_spec_is_in_review_and_no_pr_holds_head`; `test_should_write_no_result_when_the_remote_branch_lags_head_even_with_an_open_pr` |
-| 2 | `test_should_write_the_result_end_the_session_and_wake_the_dm_and_the_validator_when_the_branch_and_pr_hold_head`; `test_should_wake_the_dm_and_end_the_dev_agent_when_the_result_is_written` |
-| 3 | `test_should_write_a_blocked_result_naming_the_head_when_build_pr_wait_min_passes_with_no_pr`; `test_should_write_nothing_when_the_wait_has_not_passed_at_a_second_read`; `shared/domain/rules/test_build_result.py` — `test_should_answer_the_wait_state_when_an_in_review_head_has_no_pr` |
+| 1 | `modules/delivery/usecases/test_read_build_result_usecase.py` — `test_should_write_no_result_and_keep_the_dev_session_when_the_spec_is_in_review_and_no_pr_holds_head` (hook then loop); `test_should_do_no_network_call_on_the_stop_hook_when_the_spec_is_in_review`; `test_should_write_no_result_when_the_remote_branch_lags_head_even_with_an_open_pr` |
+| 2 | `test_should_write_the_result_end_the_session_and_wake_the_dm_and_the_validator_when_the_branch_and_pr_hold_head`; `test_should_wake_the_dm_and_end_the_dev_agent_when_the_result_is_written`; `test_should_stop_the_live_dev_agent_again_when_the_result_already_exists` (a lost stop is retried) |
+| 3 | `test_should_write_a_blocked_result_naming_the_head_when_build_pr_wait_min_passes_with_no_pr`; `test_should_use_build_pr_wait_min_when_the_config_sets_two_minutes`; `test_should_write_nothing_when_the_wait_has_not_passed_at_a_second_read`; `test_should_keep_waiting_and_write_nothing_when_the_pr_read_fails`; `test_should_wait_again_at_a_new_head_when_a_previous_head_waited`; `shared/domain/rules/test_build_result.py` — `test_should_answer_the_wait_state_when_an_in_review_head_has_no_pr` |
 | 4 | `test_should_write_nothing_when_the_turn_ends_with_the_spec_short_of_a_verdict` (three statuses); `test_should_write_nothing_when_the_flip_is_not_committed_and_the_spec_is_still_in_progress`; `test_should_answer_the_row_outcome_when_the_facts_are_read` rows for the three statuses |
-| 5 | `test_should_ring_the_dm_and_the_validator_once_when_the_pr_appears_for_a_recorded_in_review_head`; `test_should_not_ring_the_validator_when_the_recorded_head_is_blocked`; `test_should_answer_the_recorded_result_when_this_attempt_names_the_head` |
-| 6 | `modules/sessions/usecases/test_confirm_final_save_usecase.py` — `test_should_record_story_end_when_a_dev_session_saves_with_no_stop_in_progress`; `test_should_keep_the_story_end_record_when_the_window_closed_tick_names_the_same_launch`; `test_should_write_no_end_when_a_non_dev_session_saves_with_no_stop`; `test_should_keep_the_stop_save_when_a_dev_session_saves_inside_a_stop` |
+| 5 | `test_should_ring_the_dm_and_the_validator_once_when_the_pr_appears_for_a_recorded_in_review_head` (two passes; item and wake counts); `test_should_not_ring_the_validator_when_the_recorded_head_is_blocked`; `test_should_answer_the_recorded_result_when_this_attempt_names_the_head` |
+| 6 | `modules/sessions/usecases/test_confirm_final_save_usecase.py` — `test_should_record_story_end_when_a_dev_session_saves_with_no_stop_in_progress`; `test_should_write_no_end_when_the_save_names_another_session_of_the_same_agent`; `test_should_keep_the_first_save_when_the_same_session_saves_twice`; `test_should_write_no_end_when_a_stop_starts_before_the_write`; `test_should_write_no_end_when_a_non_dev_session_saves_with_no_stop`; `test_should_keep_the_stop_save_when_a_dev_session_saves_inside_a_stop`; `test_refresh_session_status_usecase.py` — `test_should_keep_the_story_end_when_the_window_closed_tick_follows_a_final_save` |
 | 7 | `modules/story/usecases/test_set_run_state_usecase.py:1097` proves the `building → validating` move writes the SHA and Lab; `:912-1000` prove `reviewing` refuses `CF304` at an unvalidated SHA. Code already built; no change this Story. |
+| T6, T12 | `test_should_write_no_result_when_the_branch_holds_head_and_the_pr_names_another`; `test_should_write_no_result_when_the_pr_is_closed_at_head` |
+| T8 | `test_should_move_the_run_evidence_out_of_the_worktree_when_the_result_is_read` (the hook moves, the loop writes the paths) |
 | config | `shared/config/test_load_config.py` — `test_should_read_the_timeouts_table_when_factory_toml_holds_one`; `test_should_keep_rd_1_defaults_when_factory_toml_holds_no_timeouts_table` |
 
 ## Implementation Notes
@@ -69,15 +79,21 @@ use case's memory (G1). The late PR rings each Agent once for a recorded `in-rev
   spec at `draft`, `ready-for-dev` or `in-progress` returns `None` even when HEAD moved past the claim, so
   a background subagent's turn writes nothing. `blocked`, a missing spec, a missing HEAD and an unreadable
   status still write their reasons.
+- **Hook and loop.** `ReadBuildResultUseCase.execute` (the `Stop` hook) reads only local facts and writes a
+  `blocked` verdict with its DM ring and its `story-end` stop; an `in-review` outcome returns `None` there
+  and touches no network, because `hooks.md:14` budgets `Stop` at 2 s. `execute_loop`/`_pass` proves the
+  PR, writes the `in-review` result, rings, and stops the session. The loop also re-issues the `story-end`
+  stop when a result at `HEAD` exists and the Dev session still lives, so a lost stop is retried (T2).
 - **PR proof.** `_pr_at_head` reads `current_branch`, refuses a branch outside `story/<id>-`, fetches once,
-  compares `origin/<branch>` with `head`, then `find_pr(branch)` and `read_pr(number).head_sha`. All of it
-  runs only for a computed `in-review` and only when the attempt has no result yet, or for the late ring.
-  A `FactoryError` there answers False and logs: no evidence never writes a result.
+  compares `origin/<branch>` with `head`, then `find_pr(branch)` and `read_pr(number)`. It answers True
+  only when the PR is `OPEN` and its head is `head` (T6, T12), False when a successful read finds no such
+  PR, and None on a `FactoryError`, so a read fault keeps waiting and never writes a false `no PR` (T7).
 - **Wait.** `pr_wait_outcome(outcome, pr_at_head, first_seen_at, now, wait_min, head)` grew the `head`
-  argument over the plan's five, because the `blocked` reason names the SHA. `_first_seen` is
-  `dict[story_id, datetime]`, so the first sighting needs no record and a restart restarts the wait (G1).
-  `build_pr_wait_min` is read through `ConfigRepository.load().factory.timeouts.build_pr_wait_min`; the
-  typed `TimeoutSettings` holds RD-1's 5/15/5 defaults.
+  argument over the plan's five, because the `blocked` reason names the SHA. `_first_seen` is keyed by
+  `(story_id, head)` and every earlier head of the Story is dropped, so a re-dispatch at a new head waits
+  its own time (T3). `build_pr_wait_min` is read through
+  `ConfigRepository.load().factory.timeouts.build_pr_wait_min`; the typed `TimeoutSettings` holds RD-1's
+  5/15/5 defaults.
 - **Ring.** `_ring(story_id, lab_id, record, outcome)` keeps the DM item and wake unchanged, and for an
   `in-review` result writes one more `build-result` item to `f"{lab_id}-validator"` with `ref` the result id
   and a summary naming `head[:12]`, then wakes it. A failed wake logs; the written item stays.
@@ -85,12 +101,16 @@ use case's memory (G1). The late PR rings each Agent once for a recorded `in-rev
   `_ring_late` leaves a `blocked` head alone (G2), skips when the Validator inbox already holds an item
   whose `ref` is that result (so no second fetch or `gh` read), and otherwise proves the PR and calls
   `_ring`. The item id is the same `runner:build-result:<record.id>`; the two logs are separate.
+- **Evidence.** The hook moves run evidence out of the worktree before the verdict and remembers the paths
+  per `(story_id, head)`; the loop pass that writes the result carries them, so a wait never loses the
+  paths (T8). The memory is cleared once the result is written.
 - **Final save.** `session_end_fields` and `session_end_request_id` moved to
   `shared/domain/rules/session_end.py`; the tick's `_end` and `ConfirmFinalSaveUseCase` share the key
   `runner:session:<session_id>:end:<marker>` and the field set. A Dev Agent's save outside a stop appends
-  `session.ended` `story-end` with `final_save: true`; the later `window-closed` tick finds the record by
-  request id, answers it, and resumes nothing. Any other Role, and any bad registry or record read, writes
-  nothing and logs.
+  `session.ended` `story-end` with `final_save: true`. The request carries the caller's `session_id`, so a
+  stale save never ends another launch of the same agent id (T9), and the stop state is re-read just before
+  the write, so a stop that started mid-call wins (T10). The later `window-closed` tick finds the record by
+  request id, answers it, and resumes nothing.
 - **Wiring.** `runner_app.build_runner` passes `github`, `app_token` and `config_repository` to
   `ReadBuildResultUseCase`, and `sessions.registry` to `ConfirmFinalSaveUseCase`.
 - **Validator start.** No code change: `set_run_state_usecase.py:404` records the SHA on the `validating`
@@ -119,7 +139,7 @@ FAILED ...::test_should_write_no_result_and_keep_the_dev_session_when_the_spec_i
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1137 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6054 passed, 0 failed** |
+| 3 | `pytest` | **6065 passed, 0 failed** |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
 Targeted suites: `test_read_build_result_usecase.py`, `test_build_result.py`,
@@ -137,7 +157,7 @@ Targeted suites: `test_read_build_result_usecase.py`, `test_build_result.py`,
 | 9.3-6 | PASS — final save writes `story-end` with the tick's key; the window-closed write is refused |
 | 9.3-7 | PASS — existing `building → validating` and `CF304` tests; no code change |
 
-**UAT:** `TC-9.3-01` is **NOT RUN**, not BLOCKED. The case applies and a harness exists. It runs only in
+**UAT:** `TC-9.3-01` is **NOT RUN**, not BLOCKED. The case applies and a harness exists; it runs only in
 a live court on `factory-lab` (build → validate with no manual nudge), and that run is not scheduled for
 this Story: a court costs 2+ hours and real subscription tokens, the 9.3 runtime must be on the product's
 `origin/main`, a clean journey also needs Stories 9.6, 9.4 and 9.1, and the guest Claude auth is
@@ -145,6 +165,17 @@ unverified this session. No court was run and no VM was started for this Story.
 
 **Not proven:** a real `gh` and `git fetch` round trip, a real court's timing around the PR, and the
 restart behaviour of G1. The fakes prove the decisions, not those calls.
+
+**Fix round 1** (`triage-9-3-r1.md`): T1–T12 fixed, T13 leader-owned, T14–T18 recorded in the deferred
+list. T1 splits the hook (local facts only) from the loop (PR proof and stop); T2 retries a lost stop; T3
+keys the wait by `(story_id, head)`; T4 asserts item and wake counts after two passes; T5 runs the tick
+after the final save; T6 requires `OPEN`; T7 separates "not proved" from "absent"; T8 carries moved
+evidence to the writing pass; T9 matches the registered session id; T10 re-reads the stop at write time;
+T11 proves a 2-minute setting; T12 proves a PR at another head writes nothing.
+
+**Fix round 1 gates:** ruff format 1137 files; ruff check clean; pytest **6065 passed**; node 36 pass,
+0 fail. The targeted suites (`test_read_build_result_usecase.py` 49, `test_confirm_final_save_usecase.py`
+and `test_refresh_session_status_usecase.py` 47) were green before the full run.
 
 ## Review Triage Log
 

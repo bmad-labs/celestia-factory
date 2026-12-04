@@ -4,8 +4,12 @@ from pathlib import Path
 from celestia.modules.control.usecases.fakes import FakeBus, FakeConfig
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.modules.sessions.models.requests.confirm_final_save_request import (
+    ConfirmFinalSaveRequest,
+)
 from celestia.modules.sessions.models.requests.refresh_sessions_request import RefreshSessionsRequest
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
+from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
 from celestia.modules.sessions.usecases.fakes import (
     FakeClaudeCli,
     FakeClaudeConfig,
@@ -682,3 +686,19 @@ def test_should_keep_the_pane_tail_in_the_problem_when_a_later_tick_runs(config)
 
     # Assert
     assert "Error: no API key" in case.health.messages[AGENTS_PROBLEM]
+
+
+def test_should_keep_the_story_end_when_the_window_closed_tick_follows_a_final_save(config):
+    # Arrange
+    entry = _entry(agent_id="lab-1-dev", role=Role.DEV, story_id="4-5")
+    case = Case(config, [entry], windows=[OTHER_WINDOW], transcripts=[SESSION])
+    save = ConfirmFinalSaveUseCase(case.stops, case.records, case.registry, now=case.clock)
+    save.execute(ConfirmFinalSaveRequest("lab-1-dev:final-save:1", "lab-1-dev", SESSION))
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    [record] = case.records.records("labs/lab-1/agents/lab-1-dev/sessions.jsonl")
+    assert record.fields["end_reason"] == "story-end"
+    assert (result.ended, case.bus.commands) == ((), [])
