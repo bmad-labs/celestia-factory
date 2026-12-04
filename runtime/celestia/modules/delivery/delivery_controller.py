@@ -51,7 +51,7 @@ class DeliveryController:
         return Response.ok("Done", presenter.to_data())
 
     def build_result(self) -> None:
-        """Read the build result of every `building` Story whose Dev Agent session is gone."""
+        """Read the build result of every `building` Story, prove its PR, and retry a lost `story-end`."""
         self._read_build_result.execute_loop()
 
     def worktrees(self) -> None:

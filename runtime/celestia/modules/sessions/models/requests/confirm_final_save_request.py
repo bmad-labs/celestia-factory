@@ -15,6 +15,8 @@ class ConfirmFinalSaveRequest:
 
     request_id: str
     agent_id: str
+    # The caller's registered session, so a save names its own launch and never another with the same id.
+    session_id: str | None = None
 
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> ConfirmFinalSaveRequest:
@@ -25,4 +27,4 @@ class ConfirmFinalSaveRequest:
             )
         if caller.agent_id is None:
             raise FactoryError(ErrorCode.SESSION_NOT_FACTORY)
-        return cls(request_id=request_id, agent_id=caller.agent_id)
+        return cls(request_id=request_id, agent_id=caller.agent_id, session_id=caller.session_id)
