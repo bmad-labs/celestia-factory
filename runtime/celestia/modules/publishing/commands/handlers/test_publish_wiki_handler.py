@@ -1,21 +1,40 @@
+import shutil
 from datetime import UTC, datetime
 
 import pytest
 
+from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks, FakeSnapshots
+from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.commands.handlers.dispatch_story_handler import DispatchStoryHandler
+from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
+from celestia.modules.delivery.usecases.fakes import FakeRecords
+from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.publishing.commands.handlers.publish_wiki_handler import PublishWikiHandler
 from celestia.modules.publishing.commands.publish_wiki_command import PublishWikiCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.publishing.usecases.wiki_pages import factory_wiki_pages
-from celestia.shared.domain.constants.branches import MERGE_WORKTREE, REMOTE_STAGING_BRANCH
+from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
+from celestia.shared.domain.constants.branches import (
+    MERGE_WORKTREE,
+    REMOTE_STAGING_BRANCH,
+    WIKI_WORKTREE,
+)
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.story import Story
+from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.rules.github_writes import agent_marker
 from celestia.shared.domain.rules.inbox import RUNNER
+from celestia.shared.domain.rules.story_worktree import story_branch, story_worktree
 from celestia.shared.domain.rules.wiki_publish import wiki_branch, wiki_digest, wiki_key
+from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import (
     NewPullRequest,
     PullRequest,
     PullRequestState,
 )
 from celestia.shared.domain.types.wiki_publish import WikiPublishPending, WikiPublishState
+from celestia.shared.files.repositories.story_spec_files import read_spec_status
 from celestia.shared.files.repositories.wiki_file_repository import WikiFileRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -147,7 +166,7 @@ def test_should_copy_only_the_factory_wiki_path_when_a_publish_is_cut(tmp_path):
     _run(target)
 
     # Assert
-    assert _files(tmp_path / GATE / MERGE_WORKTREE) == {
+    assert _files(tmp_path / GATE / WIKI_WORKTREE) == {
         "docs/wiki/index.md",
         "docs/wiki/testing/a.md",
     }
@@ -164,7 +183,7 @@ def test_should_copy_no_lab_wiki_page_when_a_lab_wiki_has_pages(tmp_path):
     _run(target)
 
     # Assert
-    assert _files(tmp_path / GATE / MERGE_WORKTREE) == {"docs/wiki/index.md"}
+    assert _files(tmp_path / GATE / WIKI_WORKTREE) == {"docs/wiki/index.md"}
 
 
 def test_should_push_the_day_branch_and_open_one_pr_to_staging_when_a_publish_is_cut(tmp_path):
@@ -390,7 +409,7 @@ def test_should_record_the_empty_digest_without_a_branch_when_the_factory_wiki_h
 
     # Assert
     assert states.saved == [WikiPublishState(digest=wiki_digest({}))]
-    assert not (tmp_path / GATE / MERGE_WORKTREE).exists()
+    assert not (tmp_path / GATE / WIKI_WORKTREE).exists()
 
 
 def test_should_start_the_second_publish_of_a_day_on_the_day_branch_when_it_published_already(tmp_path):
@@ -405,9 +424,225 @@ def test_should_start_the_second_publish_of_a_day_on_the_day_branch_when_it_publ
     assert (
         "worktree_add_detached",
         tmp_path / GATE,
-        tmp_path / GATE / MERGE_WORKTREE,
+        tmp_path / GATE / WIKI_WORKTREE,
         f"origin/{wiki_branch(DAY)}",
     ) in git.calls
+
+
+STORY = "todo-cli.1"
+UNIT = "spec-todo-cli"
+LAB = "lab-1"
+STORY_SPEC = ".ai-aftifacts/specs/spec-todo-cli/stories/1-package-store-entry-point.md"
+PLAN_PATH = ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"
+RUN_LOG = f"runs/{STORY}/state.jsonl"
+STAGING_SHA = "staging1"
+STORY_HEAD = "2b1c3d4e5f60718293a4b5c6d7e8f90123456789"
+DRAFT_SPEC = "---\nstatus: 'draft'\n---\n"
+DONE_SPEC = "---\nstatus: 'done'\n---\n"
+
+
+class WorktreeWritingGit(FakeGit):
+    """`FakeGit` whose checkout writes the ref's tree into the worktree, as detach and reset do."""
+
+    def __init__(self, trees=None, **arguments):
+        super().__init__(**arguments)
+        self.trees = dict(trees or {})
+
+    def worktree_add_detached(self, path, worktree, ref):
+        super().worktree_add_detached(path, worktree, ref)
+        self._checkout(worktree, ref)
+
+    def reset_hard(self, worktree, ref):
+        super().reset_hard(worktree, ref)
+        self._checkout(worktree, ref)
+
+    def _checkout(self, worktree, ref):
+        tree = self.trees.get(ref)
+        if tree is None:
+            return
+        if worktree.exists():
+            shutil.rmtree(worktree)
+        for name, text in tree.items():
+            target = worktree / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+
+
+class MergePlan:
+    """The plan read of `gate/merge`: a Story's status is the spec frontmatter at the read tree."""
+
+    def __init__(self, merge):
+        self._merge = merge
+
+    def story(self, story_id):
+        spec = self._merge / STORY_SPEC
+        return Story(
+            story_id,
+            UNIT,
+            "Build the todo CLI",
+            "feature",
+            (),
+            (),
+            (),
+            1,
+            spec,
+            read_spec_status(spec),
+        )
+
+    def work_units(self):
+        return [WorkUnit(UNIT, "quick", f".ai-aftifacts/specs/{UNIT}/SPEC.md", "one folder")]
+
+
+class DispatchBus(FakeBus):
+    """The bus the runner has: the real dispatch answers its command, and a launch is recorded."""
+
+    def __init__(self, dispatch):
+        super().__init__()
+        self._dispatch = dispatch
+
+    def execute(self, command):
+        if isinstance(command, DispatchStoryCommand):
+            return self._dispatch.execute(command)
+        return super().execute(command)
+
+
+class NoRequestReplay:
+    def execute(self, request):
+        pass
+
+
+def _run_log():
+    """The send-back of a Story whose Dev built it to `in-review`, at Lab loop 1."""
+    now = datetime(2026, 12, 4, 20, 0, tzinfo=UTC)
+
+    def record(who, request_id, fields):
+        return Record.create(who, "run.state-changed", request_id, {"story_id": STORY, **fields}, now)
+
+    return [
+        record(
+            "delivery-manager",
+            "dm:claim:1",
+            {
+                "from": None,
+                "to": "claimed",
+                "lab_loop": 0,
+                "review_cycle": 0,
+                "lab_id": LAB,
+                "sha": STAGING_SHA,
+            },
+        ),
+        record(
+            "lab-1-dev",
+            "dev:building:1",
+            {"from": "claimed", "to": "building", "lab_loop": 0, "review_cycle": 0},
+        ),
+        Record.create(
+            "runner",
+            "run.build-result",
+            f"runner:build:{STORY}:{STORY_HEAD[:12]}:0",
+            {"story_id": STORY, "status": "in-review", "head": STORY_HEAD},
+            now,
+        ),
+        record(
+            "lab-1-validator",
+            "val:1",
+            {
+                "from": "building",
+                "to": "validating",
+                "lab_loop": 0,
+                "review_cycle": 0,
+                "lab_id": LAB,
+                "sha": STORY_HEAD,
+            },
+        ),
+        record(
+            "delivery-manager",
+            "dm:claim:2",
+            {
+                "from": "validating",
+                "to": "claimed",
+                "lab_loop": 1,
+                "review_cycle": 0,
+                "lab_id": LAB,
+                "sha": STAGING_SHA,
+                "pr": 57,
+            },
+        ),
+    ]
+
+
+def test_should_launch_the_dev_when_a_sent_back_story_is_reclaimed_after_a_refused_wiki_publish(tmp_path):
+    # Arrange
+    gate = tmp_path / GATE
+    merge = gate / MERGE_WORKTREE
+    (merge / STORY_SPEC).parent.mkdir(parents=True)
+    (merge / STORY_SPEC).write_text(DRAFT_SPEC, encoding="utf-8")
+    wiki_ref = f"origin/{wiki_branch(DAY)}"
+    git = WorktreeWritingGit(
+        trees={wiki_ref: {STORY_SPEC: DONE_SPEC, PLAN_PATH: "version: 1\n"}},
+        repositories={gate, merge},
+        refs={
+            f"refs/remotes/{REMOTE_STAGING_BRANCH}": STAGING_SHA,
+            f"refs/remotes/{wiki_ref}": "wiki1",
+            "HEAD": STORY_HEAD,
+        },
+        changed=[f"{PREFIX}index.md", PLAN_PATH],
+    )
+    publisher = PublishWikiHandler(
+        git,
+        FakeAppToken(),
+        FakeGitHub(),
+        FakeConfig(),
+        _wiki(tmp_path, {"index.md": "# Index\n"}),
+        FakeStates(),
+        "https://github.com/acme/shop",
+        gate,
+        lambda: datetime(2026, 11, 8, 9, tzinfo=UTC),
+    )
+    home = FactoryHome(tmp_path / "home")
+    worktree = story_worktree(home.work, LAB, STORY)
+    (worktree / STORY_SPEC).parent.mkdir(parents=True)
+    (worktree / STORY_SPEC).write_text(DRAFT_SPEC, encoding="utf-8")
+    git.branches[worktree] = story_branch(STORY, "build-the-todo-cli")
+    records = FakeRecords()
+    records.paths[RUN_LOG] = _run_log()
+    registry = FakeRegistry()
+    bus = DispatchBus(None)
+    bus._dispatch = DispatchStoryHandler(
+        DispatchStoryUseCase(
+            MergePlan(merge),
+            git,
+            FakeAppToken(),
+            records,
+            FakeSnapshots(),
+            registry,
+            FakeLocks(),
+            FakeProcess(),
+            bus,
+            home,
+        )
+    )
+    target = ReconcileRunsUseCase(
+        records,
+        registry,
+        git,
+        FakeLocks(),
+        FakeProcess(),
+        FakeSnapshots(),
+        bus,
+        home,
+        NoRequestReplay(),
+    )
+
+    # Act
+    with pytest.raises(FactoryError) as refused:
+        publisher.execute(PublishWikiCommand("changed"))
+    target.execute()
+
+    # Assert
+    assert refused.value.error_code is ErrorCode.PLAN_PATH_REFUSED
+    assert sum(isinstance(command, LaunchSessionCommand) for command in bus.commands) == 1
+    assert read_spec_status(merge / STORY_SPEC) == "draft"
 
 
 def _pushed(git):
