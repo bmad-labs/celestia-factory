@@ -511,7 +511,7 @@ def test_should_replay_nothing_when_an_outcome_names_the_request():
 
 def test_should_replay_nothing_when_the_action_is_not_built():
     # Arrange
-    request = _submitted(action="sync-staging", story_id=None, pr=None, sha=None)
+    request = _submitted(action="announce-release", story_id=None, pr=None, sha=None)
 
     # Act
     case = _case({}, requests=[request])

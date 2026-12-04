@@ -303,14 +303,27 @@ def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
     github = FakeGitHub()
     worktree = tmp_path / "lab-1" / "story-3-4"
     worktree.mkdir(parents=True)
-    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/3-4-setup": "c9"})
-    target = OpenPrUseCase(
-        github, FakeSessions(()), git, tmp_path, FakeConfig(), FakeSnapshots(), _plan(tmp_path)
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/setup/ci-workflow": "c9"})
+    snapshots = FakeSnapshots(
+        {
+            "worktrees.json": {
+                "worktrees": [
+                    {
+                        "path": str(worktree),
+                        "kind": "setup",
+                        "branch": "setup/ci-workflow",
+                        "head": "c9",
+                        "dirty": False,
+                    }
+                ]
+            }
+        }
     )
+    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path, FakeConfig(), snapshots, _plan(tmp_path))
     params = {
         **PARAMS,
         "kind": "setup",
-        "branch": "story/3-4-setup",
+        "branch": "setup/ci-workflow",
         "story_id": "3-4",
     }
 

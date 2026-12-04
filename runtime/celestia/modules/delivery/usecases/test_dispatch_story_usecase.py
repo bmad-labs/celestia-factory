@@ -59,12 +59,12 @@ class FakePlan:
         return found
 
 
-def _story(story_id=STORY, unit=UNIT, title=TITLE, status=None):
+def _story(story_id=STORY, unit=UNIT, title=TITLE, status=None, kind="feature"):
     return Story(
         id=story_id,
         unit=unit,
         title=title,
-        kind="feature",
+        kind=kind,
         depends_on=(),
         touches=("src/**",),
         blueprint_refs=(),
@@ -197,6 +197,53 @@ def test_should_add_the_story_worktree_from_the_claim_sha_when_a_story_is_claime
         "branch": BRANCH,
     }
     assert ("worktree_add", world.home.work, world.worktree, BRANCH, SHA) in world.git.calls
+
+
+def test_should_create_a_setup_worktree_from_main_and_record_kind_setup_when_the_story_kind_is_setup(
+    tmp_path,
+):
+    # Arrange
+    main = "a" * 40
+    claimed = "b" * 40
+    git = CheckingOutGit(
+        files=(CONTEXT,),
+        refs={"HEAD": claimed, "refs/remotes/origin/main": main},
+    )
+    world = _world(tmp_path, stories=[_story(kind="setup")], claim=claimed, git=git)
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data() == {
+        "story_id": STORY,
+        "dispatched": True,
+        "path": str(world.worktree),
+        "branch": branch,
+    }
+    assert ("worktree_add", world.home.work, world.worktree, branch, main) in world.git.calls
+    [entry] = _worktrees(world)["worktrees"]
+    assert (entry["kind"], entry["branch"]) == ("setup", branch)
+
+
+def test_should_reuse_the_setup_worktree_when_a_second_dispatch_finds_its_branch(tmp_path):
+    # Arrange
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = CheckingOutGit(
+        files=(CONTEXT,),
+        refs={"HEAD": SHA, "refs/remotes/origin/main": SHA},
+        branches={},
+    )
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    git.branches[world.worktree] = branch
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["branch"] == branch
+    assert not any(call[0] == "worktree_add" for call in git.calls)
 
 
 def test_should_add_the_story_worktree_with_no_start_when_the_branch_survives(tmp_path):

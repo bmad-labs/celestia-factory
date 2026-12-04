@@ -10,6 +10,7 @@ import pytest
 
 from celestia.modules.control.usecases.fakes import FakeLocks
 from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
+from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
@@ -866,7 +867,7 @@ def test_should_refuse_cf611_when_the_action_is_not_built(tmp_path):
     # Arrange
     world = _world(tmp_path)
     request = ExecuteRequestRequest.from_params(
-        {"request_id": "delivery-manager:request:sync-staging:1", "action": "sync-staging"}, DM
+        {"request_id": "delivery-manager:request:watch:1", "action": "announce-release"}, DM
     )
 
     # Act
@@ -876,6 +877,7 @@ def test_should_refuse_cf611_when_the_action_is_not_built(tmp_path):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code.code == "CF611"
+    assert "`request announce-release`" in raised.value.message
     assert world.records.records("requests.jsonl") == []
 
 
@@ -5756,3 +5758,51 @@ def test_should_say_the_head_drops_sprint_status_when_a_retro_pr_deletes_it(tmp_
     refused = _records_of(world.records, "request.refused")[0]
     assert result.to_data()["code"] == "CF412"
     assert f"its head drops `{SPRINT}`" in refused.fields["message"]
+
+
+def _sync_request(request_id="delivery-manager:sync:1"):
+    return ExecuteRequestRequest.from_params({"request_id": request_id, "action": "sync-staging"}, DM)
+
+
+def test_should_run_the_sync_again_when_the_delivery_manager_requests_sync_staging(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    calls = []
+    world.bus.register(SyncStagingCommand, calls.append)
+
+    # Act
+    first = world.target.execute(_sync_request())
+    retried = world.target.execute(_sync_request())
+    again = world.target.execute(_sync_request("delivery-manager:sync:2"))
+
+    # Assert
+    assert len(calls) == 2
+    done = _records_of(world.records, "request.done")
+    assert [record.fields["action"] for record in done] == ["sync-staging", "sync-staging"]
+    assert first.to_data()["outcome"].startswith("main and staging agree at ")
+    assert retried.to_data()["outcome"] == first.to_data()["outcome"]
+    assert again.to_data()["outcome"].startswith("main and staging agree at ")
+
+
+def test_should_grade_bronze_when_a_setup_pr_carries_sprint_status(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    head = _story_head(
+        world,
+        tmp_path,
+        path=SPRINT,
+        text="development_status: {}\n",
+        name="setup-sprint",
+        branch="setup/ci-workflow",
+    )
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "bronze"
+    assert "protected-paths" in grade.fields["failed_checks"]

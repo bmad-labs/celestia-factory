@@ -11,7 +11,11 @@ from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
-from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS
+from celestia.shared.domain.constants.branches import (
+    IMPLEMENTATION_ARTIFACTS,
+    REMOTE_MAIN_BRANCH,
+    setup_branch,
+)
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
@@ -42,6 +46,7 @@ RUN_STATE = "run-state"
 TRASH = ".trash"
 TRASH_BRANCH = "trash"
 DONE = "done"
+SETUP = "setup"
 EPIC_CONTEXT = "epic-*-context.md"
 DEV_AGENT = "dev"
 HEAD = "HEAD"
@@ -93,7 +98,10 @@ class DispatchStoryUseCase:
         unit = self._unit(story.unit)
         worktree = story_worktree(self._home.work, command.lab_id, command.story_id)
         branch = self._git.current_branch(worktree)
-        reuse = branch_is_ours(command.story_id, branch)
+        slug = slug_of(story.title)
+        reuse = (
+            branch == setup_branch(slug) if story.kind == SETUP else branch_is_ours(command.story_id, branch)
+        )
         # A leftover's spec is about to move to the trash, so neither its `done` nor its two-spec answer
         # may keep the Story from dispatching: only a worktree this Story's branch holds is read.
         specs = (
@@ -103,7 +111,6 @@ class DispatchStoryUseCase:
         )
         if reuse and any(read_spec_status(spec) == DONE for spec in specs):
             return DispatchPresenter(command.story_id, False)
-        slug = slug_of(story.title)
         if not reuse and specs:
             slug = spec_slug(specs[0], unit.flow, story.id)
         try:
@@ -113,7 +120,7 @@ class DispatchStoryUseCase:
             self._launch(command, story, unit, worktree)
         except FactoryError, OSError:
             # Any entry from an earlier attempt may name a path this dispatch has just trashed.
-            self._forget_worktree(command, worktree)
+            self._forget_worktree(command, worktree, _worktree_kind(story.kind))
             raise
         self._record_worktree(command, story, worktree, branch)
         return DispatchPresenter(command.story_id, True, str(worktree), branch)
@@ -219,12 +226,19 @@ class DispatchStoryUseCase:
         )
 
     def _create(self, command: DispatchStoryCommand, story: Story, worktree: Path, slug: str) -> str:
-        """A new worktree on the Story's branch from the claim's `sha`; a branch that exists keeps its work."""
-        branch = story_branch(command.story_id, slug)
+        """A new worktree on the Story's branch from the claim's `sha`; a branch that exists keeps its work.
+
+        A `kind: setup` Story branches from the fetched `origin/main` on `setup/<slug>` (AD-23); every other
+        Story branches from its claim's SHA on `story/<id>-<slug>`.
+        """
+        setup = story.kind == SETUP
+        branch = setup_branch(slug) if setup else story_branch(command.story_id, slug)
         self._git.fetch(self._home.work, self._app_token.current())
         # A `story-<id>/` folder deleted by hand stays registered and blocks `worktree add`.
         self._git.worktree_prune(self._home.work)
-        start = self._start(command.story_id) if self._branch_missing(branch) else None
+        start = None
+        if self._branch_missing(branch):
+            start = self._main_start() if setup else self._start(command.story_id)
         self._git.worktree_add(self._home.work, worktree, branch, start)
         return branch
 
@@ -241,6 +255,16 @@ class DispatchStoryUseCase:
             )
         return sha
 
+    def _main_start(self) -> str:
+        """The fetched `origin/main` head a Setup Story branches from; a clone without it cannot dispatch."""
+        sha = self._git.ref_sha(self._home.work, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        if sha is None:
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING,
+                f"the work clone has no `{REMOTE_MAIN_BRANCH}`; fetch it, then let the loop retry",
+            )
+        return sha
+
     def _touch_context(self, worktree: Path) -> None:
         """AD-8: every committed epic context reads as current, so BMAD's file-time check passes (R56)."""
         folder = worktree / IMPLEMENTATION_ARTIFACTS
@@ -254,7 +278,7 @@ class DispatchStoryUseCase:
         """This Story's entry in `.factory/worktrees.json`, which the shared Agents read (AD-8)."""
         entry = {
             "path": str(worktree),
-            "kind": "story",
+            "kind": _worktree_kind(story.kind),
             "owner": f"{command.lab_id}-{DEV_AGENT}",
             "lab_id": command.lab_id,
             "story_id": story.id,
@@ -276,12 +300,12 @@ class DispatchStoryUseCase:
             },
         )
 
-    def _forget_worktree(self, command: DispatchStoryCommand, worktree: Path) -> None:
+    def _forget_worktree(self, command: DispatchStoryCommand, worktree: Path, kind: str) -> None:
         """Drop this Story's entry after a refused launch: its path may now be in the trash."""
         document = self._snapshots.read(WORKTREES)
         if document is None:
             return
-        entry = {"kind": "story", "story_id": command.story_id}
+        entry = {"kind": kind, "story_id": command.story_id}
         kept = [
             other
             for other in document.get("worktrees", [])
@@ -327,3 +351,8 @@ class DispatchStoryUseCase:
 def _same_story(other: dict, entry: dict) -> bool:
     """True for another entry of this Story: a Story has one worktree at a time (AD-8)."""
     return (other.get("kind"), other.get("story_id")) == (entry["kind"], entry["story_id"])
+
+
+def _worktree_kind(kind: str) -> str:
+    """The `worktrees.json` kind for a plan Story kind: a setup Story says `setup`, every other `story`."""
+    return SETUP if kind == SETUP else "story"

@@ -11,15 +11,25 @@ from pathlib import Path
 
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.github_writes import own_branch
 from celestia.shared.domain.rules.record_files import LAB_AGENT
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 NOT_OWN_BRANCH = "You push only your own branch from your own worktree; check the branch AD-8 gives you"
+WORKTREES = "worktrees.json"
+SETUP = "setup"
 
 
-def own_worktree(git: GitApi, work: Path, agent_id: str, role: Role, branch: str) -> Path | None:
+def own_worktree(
+    git: GitApi,
+    work: Path,
+    agent_id: str,
+    role: Role,
+    branch: str,
+    snapshots: SnapshotRepository | None = None,
+) -> Path | None:
     """The worktree of one Agent for this branch; None when it has none, or no single one matches the Story."""
     lab = LAB_AGENT.fullmatch(agent_id)
     if lab is None:
@@ -29,14 +39,45 @@ def own_worktree(git: GitApi, work: Path, agent_id: str, role: Role, branch: str
     if member == "validator":
         return _repository(git, work / lab_id / "validator")
     stories = sorted(path for path in (work / lab_id).glob("story-*") if _repository(git, path))
-    matching = [path for path in stories if own_branch(role, path, branch)]
+    matching = [
+        path for path in stories if own_branch(role, path, branch, recorded_setup_branch(snapshots, path))
+    ]
     return matching[0] if len(matching) == 1 else None
 
 
-def own_worktree_for_branch(git: GitApi, work: Path, agent_id: str, role: Role, branch: str) -> Path:
+def recorded_setup_branch(snapshots: SnapshotRepository | None, worktree: Path) -> str | None:
+    """The `setup/<slug>` branch `worktrees.json` records for this worktree, when its kind is `setup`.
+
+    A record that cannot be read, or that names another branch, answers None: the ownership check then
+    accepts only a `story/` branch, which is the narrow answer.
+    """
+    if snapshots is None:
+        return None
+    try:
+        document = snapshots.read(WORKTREES)
+    except FactoryError, OSError:
+        return None
+    if not isinstance(document, dict):
+        return None
+    for entry in document.get("worktrees", []):
+        if entry.get("path") != str(worktree) or entry.get("kind") != SETUP:
+            continue
+        branch = entry.get("branch")
+        return branch if isinstance(branch, str) else None
+    return None
+
+
+def own_worktree_for_branch(
+    git: GitApi,
+    work: Path,
+    agent_id: str,
+    role: Role,
+    branch: str,
+    snapshots: SnapshotRepository | None = None,
+) -> Path:
     """The caller's worktree, when `branch` is a branch of its Role and it exists there; `CF206` otherwise."""
-    worktree = own_worktree(git, work, agent_id, role, branch)
-    if worktree is None or not own_branch(role, worktree, branch):
+    worktree = own_worktree(git, work, agent_id, role, branch, snapshots)
+    if worktree is None or not own_branch(role, worktree, branch, recorded_setup_branch(snapshots, worktree)):
         raise FactoryError(ErrorCode.BRANCH_NOT_OWN, NOT_OWN_BRANCH)
     if git.ref_sha(worktree, f"refs/heads/{branch}") is None:
         raise FactoryError(

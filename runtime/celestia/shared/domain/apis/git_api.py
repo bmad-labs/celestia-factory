@@ -138,6 +138,14 @@ class GitApi(Protocol):
         """`git diff -U0 <base> <head>` over `paths` when given: the added and removed lines, which step 3 reads."""
         ...
 
+    def commit_subjects(self, path: Path, base: str, head: str) -> tuple[str, ...]:
+        """`git log --format=%s <base>..<head>`: the subject of each commit, newest first.
+
+        The gate clone's squash merge of a Setup PR carries `<Story id>: <title>` (`github.md:74`), so the
+        sync matches a merged Setup Story to the commit that brought it to `main`.
+        """
+        ...
+
     def file_at(self, path: Path, ref: str, file: str) -> str | None:
         """`git show <ref>:<file>`: the text the commit holds, or None when it holds no such file."""
         ...

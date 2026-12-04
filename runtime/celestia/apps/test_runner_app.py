@@ -23,6 +23,7 @@ from celestia.modules.control.usecases.fakes import (
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
+from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.help.commands import COMMAND_HANDLERS as HELP_COMMAND_HANDLERS
 from celestia.modules.metering.commands import COMMAND_HANDLERS as METERING_COMMAND_HANDLERS
@@ -1587,6 +1588,11 @@ def test_should_refuse_cf611_when_a_bound_dm_asks_for_an_action_no_story_built(t
         make_session(
             "delivery-manager", Role.DELIVERY_MANAGER, GUARD_SESSION, os.getpid(), display_name="Nahida"
         )
+    )
+    monkeypatch.setattr(
+        execute_request_usecase,
+        "BUILT_ACTIONS",
+        tuple(action for action in execute_request_usecase.BUILT_ACTIONS if action != "sync-staging"),
     )
     target = build_runner(home, REPO, tmp_path / "no-config", _outside())
     params = {
