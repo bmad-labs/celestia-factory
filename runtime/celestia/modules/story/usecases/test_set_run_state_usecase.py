@@ -2275,7 +2275,9 @@ def test_should_cap_the_dm_detail_when_the_check_summary_is_sixty_four_kilobytes
     [item] = _dm_items(world)
     assert len(summary) >= 64_000
     assert len(refused.value.message) <= 4_000
-    assert refused.value.message.endswith("… and 1 more check")
+    assert "factory-quality/tests: failure" in refused.value.message
+    assert "E   line 1 " in refused.value.message
+    assert "E   line 320" in refused.value.message
     assert len(item.fields["detail"]) <= 4_000
     assert item.fields["detail"].startswith(f"PR 51 at {VALIDATED_SHA}:")
 
@@ -2337,3 +2339,24 @@ def test_should_write_a_second_item_when_the_refusal_changes_at_one_head(tmp_pat
     # Assert
     [first, second] = _dm_items(world)
     assert first.request_id != second.request_id
+
+
+def test_should_keep_the_check_name_and_both_ends_in_the_dm_detail_when_the_summary_is_one_line(tmp_path):
+    # Arrange
+    summary = "HEAD-FRAGMENT " + "x" * 64_000 + " TAIL-FRAGMENT"
+    checks = (CheckRun("factory-quality/tests", "completed", "failure", 41, summary),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(pr=51))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    [item] = _dm_items(world)
+    for text in (refused.value.message, item.fields["detail"]):
+        assert "factory-quality/tests: failure" in text
+        assert "HEAD-FRAGMENT" in text
+        assert "TAIL-FRAGMENT" in text

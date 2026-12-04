@@ -24,6 +24,10 @@ REVIEW_PASSING = ("success", "neutral")
 SHORT_SHA = 7
 # `CF304` is one sentence a reader acts on; six red checks must not grow it past the DM item's own cap.
 REFUSAL_LIMIT = 4000
+# One check line keeps its head and its tail: a 64 KB single-line summary must still name the check and
+# carry the output at both ends, while the whole refusal stays inside REFUSAL_LIMIT.
+LINE_HEAD_CHARS = 200
+LINE_TAIL_CHARS = 800
 
 
 @dataclass(frozen=True)
@@ -135,14 +139,21 @@ def _not_passing(checks: Iterable[CheckRun], limit: int) -> str:
 
 
 def _failure_line(run: CheckRun) -> str:
-    """`<name>: <conclusion> — <summary or tail>`, when the check reported output.
+    """`<name>: <conclusion> — <summary or tail>`, cut to its head and its tail when it is too long.
 
-    The tail is not capped here: the check's own tail is capped per stream when it is built, and a
-    product CI summary is bounded by the whole-refusal cap, so a second cut would drop stdout's error.
+    The check name sits in the head, and the tail keeps the last output lines, so a single 64 KB line
+    still says which check failed and what it printed.
     """
     line = _check_line(run)
     tail = (run.summary or "").strip()
-    return f"{line} — {tail}" if tail else line
+    return _cut_line(f"{line} — {tail}" if tail else line)
+
+
+def _cut_line(text: str) -> str:
+    """The first LINE_HEAD_CHARS and the last LINE_TAIL_CHARS of one long line, with an ellipsis."""
+    if len(text) <= LINE_HEAD_CHARS + LINE_TAIL_CHARS + 1:
+        return text
+    return f"{text[:LINE_HEAD_CHARS]}…{text[-LINE_TAIL_CHARS:]}"
 
 
 def _check_line(run: CheckRun) -> str:
