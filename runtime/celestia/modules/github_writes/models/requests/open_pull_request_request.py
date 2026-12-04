@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,11 +10,18 @@ from celestia.utils.factory_error import FactoryError
 
 # The PR kinds whose PR names its Factory Story (AD-23).
 STORY_ID_KINDS = frozenset({"story", "setup"})
+# A GitHub login: letters, digits and hyphens, at most 39 characters, never starting with a hyphen.
+LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 
 
 @dataclass(frozen=True)
 class OpenPullRequestRequest:
-    """`agent.pr.open`: the PR kind picks the base (AD-23); the Agent never chooses it."""
+    """`agent.pr.open`: the PR kind picks the base (AD-23); the Agent never chooses it.
+
+    `draft` and `assignee` are RD-6's: a Plan PR that carries the split question opens as a draft assigned
+    to the User, so GitHub notifies the User. `assignee` is the `user_github_login` the PO reads from
+    `factory.toml`, never a login it picks.
+    """
 
     agent_id: str
     role: Role
@@ -24,6 +32,8 @@ class OpenPullRequestRequest:
     summary: str
     body: str
     story_id: str | None = None
+    draft: bool = False
+    assignee: str | None = None
 
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> OpenPullRequestRequest:
@@ -36,6 +46,13 @@ class OpenPullRequestRequest:
                 ErrorCode.INPUT_INVALID,
                 f"story_id: a `{kind}` PR names the Factory Story id; add it",
             )
+        assignee = params.get("assignee")
+        draft = _draft(params.get("draft"))
+        if draft and kind != "plan":
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"draft: only a Plan PR opens as a draft (RD-6); a {kind} PR sets no draft",
+            )
         return cls(
             agent_id=call.agent_id,
             role=call.role,
@@ -46,4 +63,27 @@ class OpenPullRequestRequest:
             summary=str(params["summary"]),
             body=str(params["body"]),
             story_id=story_id,
+            draft=draft,
+            assignee=_assignee(assignee),
         )
+
+
+def _draft(value: object) -> bool:
+    """`draft` is a boolean, so a string like `"false"` never reaches `gh pr create --draft` (CF101)."""
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise FactoryError(ErrorCode.INPUT_INVALID, "draft: a boolean true or false; the PR is a draft")
+    return value
+
+
+def _assignee(value: object) -> str | None:
+    """`assignee` is one GitHub login or absent; a blank or malformed value is `CF101` naming the field."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not LOGIN.match(value):
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID,
+            "assignee: one GitHub login, letters, digits and hyphens; use the User's `user_github_login`",
+        )
+    return value

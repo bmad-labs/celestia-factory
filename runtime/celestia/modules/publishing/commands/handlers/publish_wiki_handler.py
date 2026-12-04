@@ -125,6 +125,8 @@ class PublishWikiHandler:
         if pr.merged_at is not None:
             self._states.save(WikiPublishState(digest=pending.digest))
             return
+        if pr.is_draft:
+            self._github.ready_pr(pr.number)
         self._merge(found.number, pr.head_sha, pending, prefix)
         self._states.save(WikiPublishState(digest=pending.digest))
 

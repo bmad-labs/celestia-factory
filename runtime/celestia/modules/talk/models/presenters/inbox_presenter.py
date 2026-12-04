@@ -8,33 +8,43 @@ NOTHING_WAITING = "Nothing waiting"
 
 @dataclass(frozen=True)
 class InboxItem:
-    """One unacked `inbox.item`, as `agent.inbox` answers it: a pointer, never the record's content."""
+    """One unacked `inbox.item`, as `agent.inbox` answers it: a pointer, and the User's own words.
+
+    `text` is absent for every item kind but `user-reply`, `user-review` and `user-issue`: D10 makes the
+    answer a pointer, and CAP-11 adds the words an Agent can act on without a second GitHub read.
+    """
 
     id: str
     time: str
     item: str
     ref: str
     summary: str
+    text: str | None = None
 
     @classmethod
     def of(cls, record: Record) -> InboxItem:
         fields = record.fields
+        text = fields.get("text")
         return cls(
             record.id,
             record.time,
             str(fields.get("item", "")),
             str(fields.get("ref", "")),
             str(fields.get("summary", "")),
+            text if isinstance(text, str) and text else None,
         )
 
     def to_data(self) -> dict[str, str]:
-        return {
+        data = {
             "id": self.id,
             "time": self.time,
             "item": self.item,
             "ref": self.ref,
             "summary": self.summary,
         }
+        if self.text is not None:
+            data["text"] = self.text
+        return data
 
 
 @dataclass(frozen=True)

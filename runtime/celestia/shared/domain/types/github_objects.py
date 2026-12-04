@@ -6,12 +6,18 @@ from datetime import datetime
 
 @dataclass(frozen=True)
 class NewPullRequest:
-    """One `gh pr create`: the head is the Agent's own branch and the base comes from the PR kind."""
+    """One `gh pr create`: the head is the Agent's own branch and the base comes from the PR kind.
+
+    `draft` and `assignee` are RD-6's: the PO's Plan PR with the split question opens as a draft assigned
+    to the User, so GitHub notifies the User. Every other PR keeps both unset.
+    """
 
     branch: str
     base: str
     title: str
     body: str
+    draft: bool = False
+    assignee: str | None = None
 
 
 @dataclass(frozen=True)
@@ -38,6 +44,7 @@ class PullRequestState:
     state: str
     merged_at: str | None
     title: str
+    is_draft: bool = False
 
 
 @dataclass(frozen=True)
@@ -119,8 +126,9 @@ class UserIssue:
     """One issue the User filed, as the watch reads it (D21, FR-14).
 
     The excerpt is the body's head: the DM's item names the problem, and the PO writes the fix Story
-    from it without a second GitHub read. `factory` is true when the full body carries the Factory
-    marker, so the watch keeps the issue for the cursor and the rule drops it from the items.
+    from it without a second GitHub read. `body` is the full body the item's `text` carries (CAP-11).
+    `factory` is true when the full body carries the Factory marker, so the watch keeps the issue for
+    the cursor and the rule drops it from the items.
     """
 
     number: int
@@ -129,27 +137,33 @@ class UserIssue:
     created_at: datetime
     excerpt: str
     factory: bool = False
+    body: str = ""
 
 
 @dataclass(frozen=True)
 class IssueComment:
-    """One comment on an issue: who wrote it, when, and where it is (D21).
+    """One comment on an issue: who wrote it, when, where it is, and the words it holds (D21, CAP-11).
 
-    The watch keeps no body: the inbox item points at the comment, and the Agent reads it on GitHub.
+    The inbox item carries `body` in its `text`, so the Agent reads the User's answer without a second
+    GitHub read; `url` stays the link it can open.
     """
 
     id: int
     author: str
     created_at: datetime
     url: str
+    body: str = ""
 
 
 @dataclass(frozen=True)
 class PullReview:
-    """One review of a PR as the watch reads it: its node id, who wrote it, its state and when (D21).
+    """One review of a PR: its node id, who wrote it, its state, when, its words, and its inline bodies.
 
-    `gh pr view --json reviews` answers no permalink for a review, so `pull_url` is the PR's own link:
-    the reader opens the PR, and the id keeps a second loop from reporting the same review twice.
+    `gh api .../pulls/<n>/reviews --paginate` answers no permalink for a review, so `pull_url` is the PR's
+    own link: the reader opens the PR, and the node id keeps the item key stable across the read change and
+    a second loop from reporting the same review twice. `numeric_id` is the database id the inline-comment
+    read names. `body` is the review's own text, which the `user-review` item carries in `text` (CAP-11).
+    Each inline comment is its own item, keyed by its comment id.
     """
 
     id: str
@@ -157,3 +171,5 @@ class PullReview:
     state: str
     submitted_at: datetime
     pull_url: str
+    body: str = ""
+    numeric_id: int | None = None

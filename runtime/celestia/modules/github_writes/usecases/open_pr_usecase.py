@@ -104,7 +104,14 @@ class OpenPrUseCase:
             key,
         )
         pr = self._github.open_pr(
-            NewPullRequest(branch=request.branch, base=base, title=self._title(request), body=body)
+            NewPullRequest(
+                branch=request.branch,
+                base=base,
+                title=self._title(request),
+                body=body,
+                draft=request.draft,
+                assignee=request.assignee,
+            )
         )
         return PullRequestPresenter(pr.number, pr.url, base)
 

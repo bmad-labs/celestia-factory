@@ -1,0 +1,12 @@
+342:2026-12-04 17:13:51,656 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+343:2026-12-04 17:13:51,767 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: wake w-3 reached no rung
+344:2026-12-04 17:13:57,052 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+345:2026-12-04 17:13:57,169 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: wake w-3 reached no rung
+346:2026-12-04 17:14:02,480 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+347:2026-12-04 17:14:02,627 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: wake w-3 reached no rung
+348:2026-12-04 17:14:07,931 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+349:2026-12-04 17:14:08,057 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: wake w-3 reached no rung
+350:2026-12-04 17:14:13,353 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+351:2026-12-04 17:14:13,516 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: wake w-3 reached no rung
+352:2026-12-04 17:14:18,800 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+353:2026-12-04 17:14:18,919 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: wake w-3 reached no rung

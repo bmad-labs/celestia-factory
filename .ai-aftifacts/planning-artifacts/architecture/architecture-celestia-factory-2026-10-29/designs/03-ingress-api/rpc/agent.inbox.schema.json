@@ -72,6 +72,18 @@
                           },
                           "summary": {
                             "type": "string"
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4000,
+                            "description": "The User's own words for a `user-reply`, `user-review` or `user-issue` item, as written on GitHub, cut at 4000 characters; `ref` keeps the link (CAP-11)"
+                          },
+                          "detail": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4000,
+                            "description": "The failing check's summary and the last lines of its output, on the Delivery Manager's item about a red check, cut at 4000 characters; `ref` keeps the check link (Story 9.12)"
                           }
                         },
                         "required": [

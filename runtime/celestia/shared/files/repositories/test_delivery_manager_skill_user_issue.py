@@ -45,6 +45,19 @@ def test_should_ask_the_po_for_one_fix_story_with_the_issue_details():
     assert asked == []
 
 
+def test_should_read_the_issue_body_in_text_when_the_dm_takes_a_user_issue():
+    # Arrange
+    text = _prose(section(ISSUE, DM_SKILL))
+
+    # Act
+    reads_text = "its `text` holds the body" in text and "the body in `text`" in text
+    old_rule = "body excerpt" in text or "head of the body" in text
+
+    # Assert
+    assert reads_text is True
+    assert old_rule is False
+
+
 def test_should_keep_the_issue_number_suffix_exact_when_the_dm_asks():
     # Arrange
     text = _prose(section(ISSUE, DM_SKILL))

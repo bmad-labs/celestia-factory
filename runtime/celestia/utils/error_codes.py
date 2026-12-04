@@ -72,8 +72,8 @@ class ErrorCode(Enum):
         "CF208",
         Status.REFUSED,
         (
-            "Ask the User on GitHub: `celestia escalation open`, or the Plan PR for the split; "
-            "a question in your pane reaches nobody"
+            "Ask the User on GitHub: the Plan PR for a split, or an Escalation the Delivery Manager "
+            "raises; a question in your pane reaches nobody"
         ),
     )
     GUARD_UNPARSEABLE = (

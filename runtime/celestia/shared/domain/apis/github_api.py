@@ -89,6 +89,10 @@ class GitHubApi(Protocol):
         """`gh api repos/<r>/check-runs --method POST --input -`: the gate's pass mark before a merge."""
         ...
 
+    def ready_pr(self, number: int) -> None:
+        """`gh pr ready <n>`: mark a draft ready before its merge, since GitHub refuses a draft."""
+        ...
+
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         """`gh pr merge <n> --squash --match-head-commit <sha>`, plus `--subject` when one is given.
 
@@ -114,6 +118,14 @@ class GitHubApi(Protocol):
 
     def pull_comment_bodies(self, number: int) -> tuple[tuple[str, str], ...]:
         """`gh api repos/<r>/issues/<n>/comments --paginate`: each PR comment's author and body."""
+        ...
+
+    def pull_inline_comments(self, number: int) -> tuple[IssueComment, ...]:
+        """`gh api repos/<r>/pulls/<n>/comments --paginate`: every inline review comment of the PR.
+
+        Each entry carries the author, `created_at`, the `#discussion_r<id>` permalink and the body, so
+        the watch can report one item per comment and start its cursor at "now".
+        """
         ...
 
     def review_comments(

@@ -665,7 +665,7 @@ def build_runner(
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     observing = _observing_controller(home, records, config_repository, health, sessions.registry, bus)
-    watch_github = WatchGitHubUseCase(github, records, snapshots, config_repository, bus)
+    watch_github = WatchGitHubUseCase(github, records, snapshots, config_repository, health, bus)
     for timer, named in observing_module.timer_entries(watch_github).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     talk = TalkController(

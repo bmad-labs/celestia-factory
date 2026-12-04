@@ -1,0 +1,1 @@
+{"id":"01a241d1-0e07-7574-b124-bea04cf8d258","time":"2026-12-04T16:09:09.382Z","agent":"lab-1-validator","kind":"run.state-changed","request_id":"41FAB729-3797-46F2-AB0C-6ED94E180D34","story_id":"todo-cli.setup-pr-template","from":"building","to":"validating","lab_loop":0,"review_cycle":0,"lab_id":"lab-1","sha":"8d93ff7ae0e480e2add6c6350863668cf6b36bf0"}

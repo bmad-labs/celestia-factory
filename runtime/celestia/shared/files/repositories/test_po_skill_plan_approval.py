@@ -30,8 +30,11 @@ APPROVAL_STEPS = [
     "`request_id`",
     "Record the answer again at",
     "Ask first",
-    "Open no Plan PR",
-    "in your own pane",
+    "draft",
+    "assigned to the User",
+    "`**The question**`",
+    "`celestia inbox`",
+    "`AskUserQuestion` is refused `CF208`",
 ]
 
 APPROVAL = "### The User's approval of the plan"
@@ -64,7 +67,7 @@ def test_should_name_every_approval_step_when_the_po_reads_the_approval_section(
     assert missing == []
 
 
-def test_should_name_the_question_before_the_plan_pr_when_the_po_reads_the_plan_section():
+def test_should_open_the_draft_question_before_the_user_answers_when_the_po_reads_the_plan_section():
     # Arrange
     skill = SKILL.read_text(encoding="utf-8")
     plan_pr = _prose("### The Plan PR")
@@ -73,22 +76,41 @@ def test_should_name_the_question_before_the_plan_pr_when_the_po_reads_the_plan_
 
     # Act
     asked = approval.index("Ask first")
-    answered = approval.index("Read the answer against the question")
-    opened = approval.index("then open its Plan PR as `### The Plan PR` says")
+    opened = approval.index("open its Plan PR as `### The Plan PR` says")
+    answered = approval.index("Wait for the answer on the PR")
     recorded = approval.index("`celestia decision record`")
     delivery = approval.index("tell the Delivery Manager at once")
     merged = approval.index("`celestia request merge`")
 
     # Assert
-    assert asked < answered < opened < recorded < delivery < merged
-    assert "Ask the split question before any Plan PR" in skill
-    assert "only after it holds the answer it needs" in plan_pr
+    assert asked < opened < answered < recorded < delivery < merged
+    assert "Ask the split question in the draft Plan PR" in skill
+    assert "Open this PR to ask" in plan_pr
     assert "A PR that stays inside a work unit the User already approved" in plan_pr
-    assert "the record's `user_words` must match it" in plan_pr
+    assert "the record's `user_words` must match the answer" in plan_pr
     assert "every work unit and Story" in approval
     assert "Its head is the commit the record covers" in approval
-    assert "after the User answers" in next_unit
-    assert "one Plan PR, opened after the User answers, whose read-back the record covers" in next_unit
+    assert "open its draft Plan PR with the split question" in next_unit
+    assert "whose read-back and question the record covers after the answer" in next_unit
+
+
+def test_should_name_the_draft_fields_and_the_question_when_the_po_reads_the_plan_pr_section():
+    # Arrange
+    plan_pr = _prose("### The Plan PR")
+    approval = _prose(APPROVAL)
+    expected = [
+        "`draft: true`",
+        "`user_github_login`",
+        "`**The question**`",
+    ]
+
+    # Act
+    missing = [phrase for phrase in expected if phrase not in plan_pr]
+    reads_text = "`user-reply` item whose `text` holds the User's words" in approval
+
+    # Assert
+    assert missing == []
+    assert reads_text is True
 
 
 def test_should_call_the_copy_on_the_pr_a_correction_when_the_record_lands():
@@ -112,7 +134,7 @@ def test_should_hold_the_merge_request_when_the_users_answer_says_to_wait():
     expected = [
         "Unless the User's answer says to wait",
         'A "not yet", "I read the PR first" or "let me look" in `user_words` stands',
-        "keep the PR open, send no merge request, and say in your pane that you wait for the User's word",
+        "keep the PR open, send no merge request, and post one `celestia comment` on the PR saying you wait for the User's word",
         (
             "When the User then says go and the head has not moved, the record already covers that PR, "
             "head and unit — the hold lives in the words, not in a field — so send the merge request at "
@@ -153,24 +175,27 @@ def test_should_send_the_merge_request_at_the_recorded_head_when_the_hold_lifts(
     assert records_again is False
 
 
-def test_should_leave_the_question_in_the_pane_and_open_no_plan_pr_when_the_user_has_not_answered():
+def test_should_ask_in_a_draft_plan_pr_and_never_in_a_pane_when_the_user_has_not_answered():
     # Arrange
     approval = _prose(APPROVAL)
     expected = [
-        "in your own pane",
-        "Open no Plan PR",
+        "a draft whose read-back is the summary",
+        "assigned to the User",
         "record nothing",
-        "until the User answers",
-        "and stop",
+        "until the User answers in plain words",
+        "`AskUserQuestion` is refused `CF208`",
         "`celestia status` counts open Escalations",
         "you cannot open one",
+        "a question in your pane reaches nobody",
     ]
 
     # Act
     missing = [phrase for phrase in expected if phrase not in approval]
+    old_rule = "Open no Plan PR" in approval
 
     # Assert
     assert missing == []
+    assert old_rule is False
 
 
 def test_should_send_the_po_back_to_the_question_when_the_head_moved_after_the_record():
@@ -210,9 +235,8 @@ def test_should_open_one_plan_pr_per_work_unit_when_the_answer_agrees_to_one_uni
         "a unit is not planned until the answer names it",
         "each unit's PR is opened and merged on its own",
         (
-            "run steps 3 to 6 for the unit the User agreed to — open its Plan PR, record the answer at "
-            "its head, then ask the Delivery Manager to merge — and only then restate the question for "
-            "the rest"
+            "run steps 3 to 6 for the unit the User agreed to — record the answer at its head, then ask "
+            "the Delivery Manager to merge — and only then open the draft Plan PR that asks for the rest"
         ),
     ]
 
@@ -251,14 +275,14 @@ def test_should_reask_the_unit_question_after_the_boot_reads_when_no_record_name
     expected = [
         "`celestia records tail --record decisions --n 20`",
         "look for one `decision.recorded` that names that work unit and that question, at any head",
-        "write the question in your pane again",
+        "open the draft Plan PR that carries the question again",
         "do the split work the answer needs only after the User answers",
     ]
 
     # Act
     missing = [phrase for phrase in expected if phrase not in boot]
-    after_the_reads = boot.index("Re-ask a split question") > boot.index("Answer your interview questions")
-    before_the_split = skill.index("Re-ask a split question") < skill.index("## Plan")
+    after_the_reads = boot.index("Re-open a split question") > boot.index("Answer your interview questions")
+    before_the_split = skill.index("Re-open a split question") < skill.index("## Plan")
 
     # Assert
     assert missing == []
@@ -412,23 +436,23 @@ def test_should_take_the_plan_base_from_the_rule_when_the_skill_names_it():
 def test_should_name_the_unit_path_and_the_bmad_spec_source_before_the_po_asks():
     # Arrange
     skill = " ".join(SKILL.read_text(encoding="utf-8").split())
-    plan = _prose("## Plan")
     plan_pr = _prose("### The Plan PR")
     approval = _prose(APPROVAL)
     path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
 
     # Act
     spec_rule = skill.index("Commit `SPEC.md` before the Plan PR opens")
-    asked = approval.index("its `path` and where `bmad-spec` comes from")
-    stories = approval.index("and every Story you will write")
-    opened = approval.index("Open no Plan PR")
+    intro = skill[skill.index("Ask the split question") : skill.index("Pick one flow")]
+    asked = intro.index("its `path`, where `bmad-spec` comes from")
+    stories = intro.index("and every Story")
+    opened = intro.index("open one draft Plan PR")
     body = read_back("One small requirement.", "No gap is open.", (), (path,), False)
     without_spec = read_back("One small requirement.", "No gap is open.", (), (), True)
 
     # Assert
     assert spec_rule < skill.rindex(APPROVAL)
-    assert asked < stories < opened
-    assert "its `path` and where `bmad-spec` comes from" in plan
+    assert opened < asked < stories
+    assert "its `path` and where `bmad-spec` comes from" in plan_pr
     assert "Correct the plan" in plan_pr
     assert "do not ask the User again" in plan_pr
     assert "commit them before you run `celestia pr open`" not in plan_pr

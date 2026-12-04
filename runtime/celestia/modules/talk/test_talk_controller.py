@@ -86,6 +86,28 @@ def test_should_answer_the_items_and_ack_them_when_a_session_asks():
     ]
 
 
+def test_should_answer_the_users_words_when_a_reply_item_waits():
+    # Arrange
+    records = FakeRecords()
+    words = "yes, approve the merge"
+    fields = {
+        **ITEM,
+        "item": "user-reply",
+        "ref": "https://github.com/acme/shop/issues/44#issuecomment-9",
+        "text": words,
+    }
+    item = Record.create("runner", "inbox.item", "runner:user-reply:9", fields, NOW)
+    records.append(inbox_log("lab-1-dev"), item)
+    target = _controller(records)
+
+    # Act
+    response = target.agent_inbox(CALLER, {})
+
+    # Assert
+    [answered] = response.data["items"]
+    assert answered["text"] == words
+
+
 def test_should_refuse_with_cf207_when_the_caller_is_not_in_a_session():
     # Arrange
     target = _controller()

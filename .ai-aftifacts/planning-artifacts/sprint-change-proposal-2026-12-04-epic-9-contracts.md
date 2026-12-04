@@ -3,14 +3,16 @@
 Date: 2026-12-04
 Source tree: `003bdec`
 Status: **approved by the User on 2026-12-04** ("Approve all five"; clause 6 by "Correct the line"; clause 7 by
-"Micro-fix, verifier only"; clause 8 on its own answer; clauses 9 and 10 together) and applied to the design
-package, one `epics.md` line, and the shipped config schema copy.
+"Micro-fix, verifier only"; clause 8 on its own answer; clauses 9 and 10 together; clauses 11–15 by autonomous-mode
+instruction, since CAP-11, RD-6 and AC 9.11 already decide them). Applied to the design package, one `epics.md`
+line, and the shipped config schema copy.
 Edits: `designs/01-project-structure/error-codes.md`, `designs/01-project-structure/modules.md`,
 `designs/02-factory-records/` (`P_INBOX_ITEM.schema.json`, `_catalog.json`, `P_HOLD_DRAFT_CLEARED.schema.json`),
 `designs/03-ingress-api/` (`_api.json`, `user-control.md`, `agent-commands.md`),
 `designs/05-claude-code-integration/hooks.md`, `designs/06-data-modeling/factory-config.schema.json`,
-`designs/07-sequences/01-claim-and-build.puml` (SVG regenerated), `designs/README.md`, Story 2.1 of `epics.md`, and the
-shipped `runtime/celestia/shared/config/schemas/factory-config.schema.json`. Generated files rebuilt by
+`designs/07-sequences/01-claim-and-build.puml` (SVG regenerated), `designs/01-project-structure/shared-domain.md`,
+`designs/04-egress-api/github.md`, `designs/README.md`, Story 2.1 of `epics.md`, and the shipped
+`runtime/celestia/shared/config/schemas/factory-config.schema.json`. Generated files rebuilt by
 `tools/render_records.py`, `tools/render_api.py` and PlantUML.
 Owner: the build leader. Writer: correct-course subagent.
 Contract: `.ai-aftifacts/specs/spec-factory-reliability/` — `reliability-decisions.md` (RD-2), ACs in `epics.md`.
@@ -35,6 +37,13 @@ one gap.
 | C8 | `factory.toml` cannot set RD-1's three waits | RD-1 (`reliability-decisions.md:9-19`); `configuration.md:96-100` | `factory-config.schema.json` closes the object (`additionalProperties: false`) and has no `timeouts` key, so a config that sets them is refused |
 | C9 | The final-save row names no end reason | AC 9.3-6 (`epics.md:2291-2292`) | `modules.md:93` says the save marks the step done and never names `session.ended` or `story-end` |
 | C10 | The sequence draws the Stop hook writing the result | AC 9.3-2 (`epics.md:2277-2279`); `hooks.md:14` | `01-claim-and-build.puml:92-112` gives the write to the hook, which has a 2 s budget and cannot prove a remote PR |
+| C11 | The inbox answer drops the words the record holds | AC 9.11-1 (`epics.md:2469-2470`); CAP-11 | `agent.inbox` closes its item (`additionalProperties: false`) and names neither `text` nor `detail` |
+| C12 | `celestia pr open` cannot open a draft assigned to the User | AC 9.11-3 (`epics.md:2475-2476`); RD-6 (`reliability-decisions.md:68-72`) | The request has no `draft` or `assignee`, and `gh pr create` names neither flag |
+| C13 | The PR watch reads no comment or review body | AC 9.11-1; CAP-11; D21 | `github.md:47` names the author, state and time of a review but not its `body` |
+| C14 | A draft Plan PR cannot be merged | RD-6 (`reliability-decisions.md:68-72`); AD-16 | `gh pr merge` refuses a draft, `read_pr` reads no `isDraft`, and no egress row marks a PR ready |
+| C15 | `CF208` sends every Role to `escalation.open` | AC 9.11-2 (`epics.md:2472-2473`); AD-23 | The PO cannot open an Escalation, so its own split question has no route in the message |
+| C16 | `CF208` still names a route four Roles lack | AC 9.11-2; `agent-commands.md:46-50` | Only the DM, Review Lead and Operations Director hold `escalation open`, so "an Escalation your Role may open" names nothing for the other four |
+| C17 | The inline-comment watch read is not named | AC 9.11-1; the code's `pull_inline_comments(pr)` | `shared-domain.md:132` omits the method and `github.md` has no row for `gh api …/pulls/<n>/comments` |
 
 ## 2. Impact analysis
 
@@ -54,7 +63,8 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.14 | C1 | The code its second AC names as "its own code, not `CF204`" |
 | 9.2 | C6, C7 | Story 2.1's stdin rule matches the rule Story 9.2 implements, with the bounded wait it uses |
 | 9.5 | C8 | The three liveness waits become settings the schema accepts |
-| 9.6, 9.7, 9.10, 9.11, 9.13 | none | No change |
+| 9.11 | C11, C12, C13, C14, C15, C16, C17 | The Agent reads the words, the PO can open a draft Plan PR and the merge can mark it ready, the watch reads every body including an inline comment, and the deny names a route every Role has |
+| 9.6, 9.7, 9.10, 9.13 | none | No change |
 
 ### Artifacts
 
@@ -70,6 +80,10 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/05-claude-code-integration/hooks.md` | C5 | One sentence on exclude pathspecs |
 | `designs/README.md` | C4 | One catalog row for the new kind |
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
+| `designs/03-ingress-api/_api.json` | C4, C11, C12 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee` |
+| `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
+| `designs/01-project-structure/shared-domain.md` | C13, C14, C17 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)` |
+| `designs/01-project-structure/error-codes.md` | C1, C2, C15 | The `CF208` message names both routes |
 | `designs/06-data-modeling/factory-config.schema.json` | C8 | One optional `timeouts` object |
 | `designs/07-sequences/01-claim-and-build.puml` | C10 | The Stop hook read and the loop proof, split |
 | `designs/07-sequences/01-claim-and-build.svg` | C10 | Regenerated by PlantUML |
@@ -93,7 +107,7 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Ten clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
+**Direct adjustment.** Seventeen clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
 nothing is lost by changing the contract first.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
@@ -730,6 +744,329 @@ The actors are the same and the lost-result note stays. The hook path now ends a
 ends the session. The SVG was regenerated with `plantuml -tsvg -failfast2 01-claim-and-build.puml` from
 `07-sequences/`, per that folder's `README.md`.
 
+### C11 — The inbox answer carries the words
+
+- Tier: **detail inside AC 9.11**. The boundary is AC 9.11-1 (`epics.md:2469-2470`): "the inbox item carries the
+  User's words in `text` and the link in `ref`", and CAP-11 (`SPEC.md:147-151`).
+- Boundary: AC 9.11-1; CAP-11; the record already holds both fields (`P_INBOX_ITEM.schema.json`).
+- Owner Story: **9.11**. Blocks it: **yes**. The Agent reads the answer, not the record: a field the answer omits
+  never reaches the Agent, so the AC cannot pass.
+- Evidence: AC 9.11-1; `_api.json:1386` (the `agent.inbox` item closes with `additionalProperties: false` and
+  names no `text` or `detail`).
+- Why no new decision: CAP-11 and the record decide the content; the answer mirrors it.
+
+File: `designs/03-ingress-api/_api.json:1401` (the `agent.inbox` answer item, after `summary`).
+
+OLD:
+
+```
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "time",
+              "item",
+              "ref",
+              "summary"
+            ],
+```
+
+NEW:
+
+```
+              "summary": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "description": "The User's own words for a `user-reply`, `user-review` or `user-issue` item, as written on GitHub, cut at 4000 characters; `ref` keeps the link (CAP-11)"
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "description": "The failing check's summary and the last lines of its output, on the Delivery Manager's item about a red check, cut at 4000 characters; `ref` keeps the check link (Story 9.12)"
+              }
+            },
+            "required": [
+              "id",
+              "time",
+              "item",
+              "ref",
+              "summary"
+            ],
+```
+
+Both fields are optional, so an item with neither keeps its old shape, and `required` is unchanged. The
+descriptions are word for word the record's, so a reader compares one sentence, not two.
+
+**Note — a denied `AskUserQuestion` writes no `guard.alert`.** `P_ALERT.rule` has five values and none names a pane
+question (`protected-path`, `holdout-read`, `gh-write`, `not-factory-session`, `runtime-mismatch`); the hook's answer
+already carries `CF208` and its message, so a second record would duplicate the fact and need a sixth rule value.
+AC 9.11-2 asks only for the `CF208` deny (`epics.md:2472-2473`), and AD-9 keeps the alert for a deny that would
+otherwise be silent. No schema change follows.
+
+### C12 — A Plan PR can be a draft assigned to the User
+
+- Tier: **detail inside AC 9.11**. The boundary is AC 9.11-3 (`epics.md:2475-2476`): "it opens the Plan PR as a
+  draft with the read-back and the question at the top, assigned to the User", and RD-6
+  (`reliability-decisions.md:68-72`).
+- Boundary: AC 9.11-3; RD-6.
+- Owner Story: **9.11**. Blocks it: **yes**. `celestia pr open` refuses an unknown field
+  (`additionalProperties: false`), so the PO cannot ask for a draft or an assignee.
+- Evidence: AC 9.11-3; RD-6; `_api.json:3600-3631` (the request without either field).
+- Why no new decision: RD-6 decides both; the request and the egress row omit them.
+
+**C12.1 — `designs/03-ingress-api/_api.json:3631`** (the `agent.pr.open` request; two optional properties, after
+`story_id`).
+
+OLD:
+
+```
+        "story_id": {
+          "$ref": "common:storyId",
+          "description": "Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` → `staging` sync"
+        }
+      },
+```
+
+NEW:
+
+```
+        "story_id": {
+          "$ref": "common:storyId",
+          "description": "Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` → `staging` sync"
+        },
+        "draft": {
+          "type": "boolean",
+          "description": "Open the PR as a draft (RD-6): the PO's Plan PR with the split question, assigned to the User"
+        },
+        "assignee": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; absent means no assignee"
+        }
+      },
+```
+
+Both are optional, so every existing call keeps its meaning.
+
+**C12.2 — `designs/04-egress-api/github.md:30`** (the Open PR command row).
+
+OLD:
+
+```
+| Open PR | `gh pr create --repo <r> --head <branch> --base <base> --title <title> --body-file -` | ... |
+```
+
+NEW:
+
+```
+| Open PR | `gh pr create --repo <r> --head <branch> --base <base> --title <title> --body-file - --draft --assignee <login>` | ... |
+```
+
+**C12.3 — `designs/04-egress-api/github.md:61`** (the Field sources table; two rows after the Open PR body row).
+
+```
+| Open PR | `--draft` | `celestia pr open` `draft` (RD-6) | present only when the request sets `draft: true` |
+| Open PR | `--assignee` | `celestia pr open` `assignee` (RD-6) | present only when the request names a login; a Plan PR's split question goes to the User |
+```
+
+The command row shows both flags; the Field sources rows say when each one is present, so a Story PR keeps a normal,
+unassigned, non-draft PR.
+
+### C13 — The GitHub reads carry the words
+
+- Tier: **detail inside AC 9.11**. The boundary is AC 9.11-1 (`epics.md:2469-2470`) and CAP-11: a body that is not
+  read cannot become `inbox.item.text`.
+- Boundary: AC 9.11-1; CAP-11; D21 (the watch).
+- Owner Story: **9.11**. Blocks it: **yes**. The watch cannot fill `text` from a field the read does not name.
+- Evidence: `github.md:47` named `comments[]` and `reviews[]` fields but no `body`; the escalation and issue reads
+  already name it (`:46`, `:48`).
+- Why no new decision: CAP-11 decides the content; the field list omits it.
+
+**C13.1 — `designs/04-egress-api/github.md:47`** (the Watch PRs row, Read field list).
+
+OLD:
+
+```
+`comments[]` by the User; `reviews[].id`, `author.login`, `state`, `submittedAt`
+```
+
+NEW:
+
+```
+`comments[]` by the User with `body`; `reviews[].id`, `author.login`, `state`, `submittedAt`, `body`
+```
+
+**C13.2 — `designs/01-project-structure/shared-domain.md:132`** (the `GitHubApi` interface row).
+
+OLD:
+
+```
+`issue_comments(n)`, `pull_comments(n)`, `pull_reviews(n)`, `pull_comment_bodies(n)`
+```
+
+NEW:
+
+```
+`issue_comments(n)`, `pull_comments(n)`, `pull_reviews(n)` (each returns the comment or review `body`), `pull_comment_bodies(n)`
+```
+
+The other two watch reads already carry the field: `gh issue view --json comments` with `comments[].body`
+(`github.md:46`) and `gh issue list … --json …,body` (`:48`). `gh pr view --json comments` returns each comment
+with `body`; the row now names it, so the read cannot drop it.
+
+### C14 — A draft Plan PR can be made ready before the merge
+
+- Tier: **detail inside AC 9.11-3**. The boundary is RD-6 (`reliability-decisions.md:68-72`), which opens the Plan
+  PR as a draft, and AD-16, which merges a Plan PR on the Decision Record.
+- Boundary: AC 9.11-3; RD-6; AD-16 (the merge path).
+- Owner Story: **9.11**. Blocks it: **yes**. `gh pr merge` refuses a draft PR, and the egress table has no row that
+  marks one ready, so the split flow dead-ends after the User's answer.
+- Evidence: RD-6; `github.md:40` (the merge row, no ready row).
+- Why no new decision: RD-6 decides the draft; a ready step is the only way that PR can reach the merge.
+
+**C14.1 — `designs/04-egress-api/github.md:31`** (the Read PR row).
+
+OLD:
+
+```
+| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title` | gate | `ExecuteRequestUseCase` (`grade`, `merge`) | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt`, `title` | — |
+```
+
+NEW:
+
+```
+| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft` | gate | `ExecuteRequestUseCase` (`grade`, `merge`) | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt`, `title`, `isDraft` | — |
+```
+
+**C14.2 — `designs/04-egress-api/github.md:40`** (a new write row before Merge).
+
+OLD:
+
+```
+| Merge | `gh pr merge <n> --repo <r> --squash --match-head-commit <sha> --subject <title>` | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | exit code | `gh pr view` shows `mergedAt` set → done |
+```
+
+NEW:
+
+```
+| Ready a draft PR | `gh pr ready <n> --repo <r>` | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler, when `read_pr` answers `isDraft` | exit code | — (readying twice is harmless) |
+| Merge | `gh pr merge <n> --repo <r> --squash --match-head-commit <sha> --subject <title>` | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | exit code; a draft PR is marked ready first with `gh pr ready` | `gh pr view` shows `mergedAt` set → done |
+```
+
+**C14.3 — `designs/01-project-structure/shared-domain.md:132`** (the `GitHubApi` interface row).
+
+OLD:
+
+```
+`merge_pr(pr, sha, subject)`, `find_comment(n, key, review_thread)`
+```
+
+NEW:
+
+```
+`merge_pr(pr, sha, subject)`, `ready_pr(n)`, `find_comment(n, key, review_thread)`
+```
+
+The design package has no `06-data-modeling/github-objects` file and describes no `PullRequestState` value object,
+so no field lives there to extend; the two egress rows and the interface method carry the fact.
+
+### C15 — The `CF208` sentence names the Role's own path
+
+- Tier: **detail inside AC 9.11-2**. The boundary is AC 9.11-2 (`epics.md:2472-2473`): the hook denies an
+  `AskUserQuestion` call with `CF208`.
+- Boundary: AC 9.11-2; AD-23 (which Role may open an Escalation).
+- Owner Story: **9.11**. Blocks it: **no**. The code, name and status stay; only the route in the message changes.
+- Evidence: `error-codes.md:25`; AD-23's Role rows. The PO may not call `escalation.open`, so the old message sent
+  the one Role with a split question to a command it cannot use.
+- Why no new decision: the deny is decided; the message must name a route its reader can take.
+
+File: `designs/01-project-structure/error-codes.md:25` (the `CF208` row).
+
+OLD:
+
+```
+| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: `celestia escalation open`, or the Plan PR for the split; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+```
+
+NEW:
+
+```
+| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: the Plan PR for a split, or an Escalation your Role may open; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+```
+
+One sentence, two routes, neither promised to a Role that cannot use it. The status `refused`, the code and the
+name are unchanged.
+
+### C16 — The `CF208` sentence names a route every Role has
+
+- Tier: **detail inside AC 9.11-2**. The boundary is AC 9.11-2 (`epics.md:2472-2473`).
+- Boundary: AC 9.11-2; AD-23 (which Role may open an Escalation).
+- Owner Story: **9.11**. Blocks it: **no**. Code, name and status stay.
+- Evidence: `03-ingress-api/agent-commands.md:46-50` — only `delivery-manager`, `review-lead` and
+  `operations-director` hold `escalation open`; `po`, `architect`, `dev` and `validator` do not. C15's route "an
+  Escalation your Role may open" named a command four Roles cannot run.
+- Why no new decision: the deny is decided; the message names the one Role that raises every Escalation the others
+  need, so every reader has a route.
+
+File: `designs/01-project-structure/error-codes.md:25` (the `CF208` row).
+
+OLD:
+
+```
+| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: `celestia escalation open`, or the Plan PR for the split; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+```
+
+NEW:
+
+```
+| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: the Plan PR for a split, or an Escalation the Delivery Manager raises; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+```
+
+The tree held the pre-C15 wording when C16 was applied (see E15), so this OLD is the row as it stood, and C16
+supersedes C15's sentence.
+
+### C17 — The inline-comment read is named
+
+- Tier: **detail inside AC 9.11-1**. The boundary is AC 9.11-1 (`epics.md:2469-2470`): a comment on a waiting PR
+  becomes a `user-reply` item that carries the words and the link.
+- Boundary: AC 9.11-1; CAP-11; D21 (the watch).
+- Owner Story: **9.11**. No behaviour change: `watch_github_usecase` already calls `pull_inline_comments(pr)`, and
+  the verifier passed it. The two documents do not name the call or its endpoint.
+- Evidence: `shared-domain.md:132` lists `pull_comments`, `pull_reviews` and `pull_comment_bodies` but no
+  `pull_inline_comments`; `github.md:47` watches PR comments and reviews but not inline review comments.
+- Why no new decision: the code and the AC decide the item; the interface row and the egress row lag behind.
+
+**C17.1 — `designs/04-egress-api/github.md:48`** (a new Watch row, after the Watch PRs row).
+
+```
+| Watch PR inline review comments | `gh api repos/<r>/pulls/<n>/comments --paginate` | gate | `WatchGitHubUseCase` | `id`, `body`, `path`, `line`, `user.login`, `created_at` | one inline comment becomes a `user-reply` item keyed `review-comment:<id>`; its `ref` is the `#discussion_r<id>` permalink |
+```
+
+**C17.2 — `designs/01-project-structure/shared-domain.md:132`** (the `GitHubApi` interface row).
+
+OLD:
+
+```
+`pull_comments(n)`, `pull_reviews(n)` (each returns the comment or review `body`), `pull_comment_bodies(n)`
+```
+
+NEW:
+
+```
+`pull_comments(n)`, `pull_reviews(n)` (each returns the comment or review `body`), `pull_inline_comments(pr)`, `pull_comment_bodies(n)`
+```
+
+The endpoint is the same one `find_comment` already reads for a thread reply, so the egress row adds no new command
+shape. The item key and the permalink are in the row's last cell, which is where a reader looks for how the watch
+turns a GitHub object into an inbox item.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -737,13 +1074,14 @@ Scope: **minor** and already applied by this proposal's writer, under the User's
 Order:
 
 1. Edit the source files: `error-codes.md`, `P_INBOX_ITEM.schema.json`, `P_HOLD_DRAFT_CLEARED.schema.json`,
-   `_catalog.json`, `_api.json`, `user-control.md`, `agent-commands.md`, `modules.md`, `hooks.md`, `README.md`,
-   `factory-config.schema.json`, `01-claim-and-build.puml`, Story 2.1 of `epics.md`, and the shipped schema copy.
+   `_catalog.json`, `_api.json`, `user-control.md`, `agent-commands.md`, `modules.md`, `hooks.md`, `github.md`,
+   `shared-domain.md`, `README.md`, `factory-config.schema.json`, `01-claim-and-build.puml`, Story 2.1 of `epics.md`,
+   and the shipped schema copy.
 2. Run `python3 tools/render_records.py` and `python3 tools/render_api.py` from `designs/`, and `plantuml -tsvg
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the ten contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the seventeen contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -760,6 +1098,16 @@ Success criteria:
 - C9: the final-save row names `story-end` with no stop, and the stop's reason with one.
 - C10: the sequence shows the hook read and the loop proof, with the same actors and the lost-result note; the SVG
   matches the `.puml`.
+- C11: `agent.inbox` items carry optional `text` and `detail`, max 4000, with the record's descriptions.
+- C12: `agent.pr.open` accepts `draft` and `assignee`, and the egress row names both `gh pr create` flags.
+- C13: every watch read names `body`; the `GitHubApi` row states the read calls return it.
+- C14: `read_pr` names `isDraft`, `gh pr ready` has a write row, the merge row states the ready step, and
+  `GitHubApi` names `ready_pr`.
+- C15: the `CF208` message names the Plan PR and a Role-legal Escalation, with the same code, name and status.
+- C16: the `CF208` message names the Plan PR and an Escalation the Delivery Manager raises, with the same code,
+  name and status.
+- C17: the `GitHubApi` row names `pull_inline_comments(pr)`, and the Watch read names the endpoint, its fields, the
+  item key and the permalink.
 - No other line changes.
 
 ## 6. Evidence conflicts
@@ -776,6 +1124,11 @@ Success criteria:
 | E8 | Clause 7 says the Input row is in `_api.json`. `_api.json` holds methods and their input schemas; the Input row is hand-written prose in `agent-commands.md:12`, and `tools/render_api.py:244` replaces only the Role table between the index markers. | Settled: C7 edits `agent-commands.md:12` directly. No `_api.json` field feeds that row, and a re-run of `render_api.py` leaves it in place. |
 | E9 | Clause 8 says `configuration.md:96-100` names the three values "in a `[timeouts]` table". The file has the three values as rows of the timings table (`:98-100`); it has no `[timeouts]` heading. | Settled: the rows carry the values and their keys, which is what the schema needs. C8 adds no `configuration.md` heading; the `[timeouts]` name comes from RD-1. |
 | E10 | Clause 10 cites `01-claim-and-build.puml:92-112`; after C10 the block runs to `:122`, because the loop steps and the note were added. | Settled: C10 quotes the block at `:92-122`. The actors, the boxes and the note are unchanged, so nothing else in the diagram moves. |
+| E11 | Clause 12 writes both `gh pr create` flags into the command row, and they are conditional. | Settled: the Field sources rows (`github.md:61-62`) say each flag is present only when the request sets it. The row shows the flags so `check_gh.py` verifies both against `gh`'s help. |
+| E12 | A denied `AskUserQuestion` could look like a missing alert: `P_ALERT.rule` has no pane-question value. | Settled: no schema change. The hook answer carries `CF208`, AC 9.11-2 asks only for that deny, and a sixth rule value would record a fact the answer already gives. See the note under C11. |
+| E13 | Clause 14 says to add `isDraft` to `06-data-modeling/github-objects` "if the `PullRequestState` value object is described there". No such file exists, and no value object in `06-data-modeling` describes a PR. | Settled as not applicable: the field lives in the Read PR row and its `--json` list, and `ready_pr(n)` in `GitHubApi`. |
+| E14 | `check_gh.py` never ran against `gh pr ready` before C14. | Confirmed: it now counts 33 commands and 17 subcommands, 0 problems, so the installed `gh` knows `pr ready` and `--repo`. |
+| E15 | The design edits for clauses 11–14 and C15 were made in a working tree that was not committed, and were absent when C16 was applied. | **Settled by later commits**: `8683f34` (draft PR, `isDraft`, ready row, `ready_pr`, the `body` fields) and `f787e78` (`CF208`); the tree now carries clauses 11–16. C17 is applied on that state. |
 
 Out of scope, recorded for the leader:
 
@@ -800,6 +1153,7 @@ Run from `.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-fa
 | `validate_json.py 06-data-modeling .` | ok, BAD 0 |
 | `check_records_negative.py` | negative cases 459, wrongly accepted 0 |
 | `check_api.py` | methods 47, negative cases 280, problems 0 |
+| `python3 tools/check_gh.py` | commands 33, subcommands 17, problems 0 (both `gh pr create` flags, `gh pr ready`, and the inline-comment read) |
 | `python3 tools/check_gh.py` | commands 31, subcommands 16, problems 0 |
 | `check_settings.py` | files 2, problems 0 |
 | `check_hooks_negative.py` | negative cases 11, wrongly accepted 0 |

@@ -1173,7 +1173,17 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                          'description': 'Factory Story id. Required for `story` '
                                                         'and `setup`; the runner writes a Setup '
                                                         "Story's `done` on the `main` → `staging` "
-                                                        'sync'}},
+                                                        'sync'},
+                            'draft': {'type': 'boolean',
+                                      'description': "Open the PR as a draft (RD-6): the PO's Plan "
+                                                     'PR with the split question, assigned to the '
+                                                     'User'},
+                            'assignee': {'type': 'string',
+                                         'minLength': 1,
+                                         'description': 'GitHub login to assign the PR to (RD-6): '
+                                                        "the User's `user_github_login` for a Plan "
+                                                        "PR's split question; absent means no "
+                                                        'assignee'}},
              'required': ['request_id', 'kind', 'branch', 'title', 'summary', 'body'],
              'additionalProperties': False,
              'allOf': [{'if': {'properties': {'kind': {'enum': ['story', 'setup']}}},

@@ -7,10 +7,27 @@ grade at the same SHA always writes the same comment, so `comment_once` finds it
 
 from collections.abc import Mapping, Sequence
 
-from celestia.shared.domain.rules.risk_flags import RiskFlag
+from celestia.shared.domain.rules.risk_flags import (
+    ALWAYS_REVIEW,
+    BREAKING_API,
+    BREAKING_SCHEMA,
+    LOOSENED_QUALITY,
+    MAJOR_UPGRADE,
+    UNPLANNED_DEPENDENCY,
+    WEAKENED_TEST,
+    RiskFlag,
+)
 
-# A quote long enough to judge a flag and short enough to read on a phone.
+# A quote long enough to judge a flag and short enough to read on a phone. The character bounds keep one
+# minified line from filling the Escalation context (`text` caps at 20 000) and the PR comment (65 536).
 QUOTE_LINES = 12
+QUOTE_LINE_CHARS = 200
+QUOTE_CHARS = 1500
+# `_common.schema.json#/$defs/text` caps one record's context at 20 000 characters.
+CONTEXT_CHARS = 20_000
+# GitHub caps a comment body at 65 536; a wide always-review PR must still post its ask.
+COMMENT_CHARS = 65_000
+SHA_CHARS = 12
 ELLIPSIS = "…"
 FENCE = "```diff"
 HEADING = "**Silver** — PR #{pr} needs your review."
@@ -18,18 +35,46 @@ ACTION = (
     "**Approve** it and I merge it as it is. **Comment with the changes** you want and it goes back "
     "to the Lab."
 )
+# One next step per flag: FR-17's recommendation, tied to the code the User is looking at (J24).
+RECOMMENDATIONS = {
+    ALWAYS_REVIEW: "Read the area's logic before you approve: this path is one you always review.",
+    UNPLANNED_DEPENDENCY: "Confirm the package and its licence: the plan does not name it.",
+    MAJOR_UPGRADE: "Run the product's checks against the new major before you approve.",
+    BREAKING_SCHEMA: "Check the migration and every caller of the changed schema.",
+    BREAKING_API: "Check every caller of the changed API.",
+    LOOSENED_QUALITY: "Read why the quality check was loosened before you approve.",
+    WEAKENED_TEST: "Read the test that lost cases before you approve.",
+}
+ESCALATION_HEADING = "PR {pr} at `{sha}` is Silver. Every risk flag, its changed lines and the next step:"
+
+
+def recommendation(flag: RiskFlag) -> str:
+    """The next step for one flag; a flag with no entry keeps a sentence that still asks for a read."""
+    return RECOMMENDATIONS.get(flag.flag, "Read this flag's changed lines before you approve.")
 
 
 def quoted(diff_text: str) -> str:
-    """The `+`/`-` lines and their `@@` headers of one file's diff, cut at `QUOTE_LINES`.
+    """The `+`/`-` lines and their `@@` headers of one file's diff, cut by characters and by lines.
 
-    A cut quote ends with `…`, so the reader knows the file holds more. A diff with no added or removed
-    line answers empty text, which the caller leaves out rather than showing an empty fence.
+    A line past `QUOTE_LINE_CHARS` is cut with `ELLIPSIS`, and a quote past `QUOTE_CHARS` is cut the same
+    way, so one 300 KB minified line never overflows the Escalation's or the comment's text cap. A diff
+    with no added or removed line answers empty text, which the caller leaves out rather than showing an
+    empty fence.
     """
-    kept = [line for line in diff_text.splitlines() if _kept(line)]
-    if len(kept) <= QUOTE_LINES:
-        return "\n".join(kept)
-    return "\n".join([*kept[:QUOTE_LINES], ELLIPSIS])
+    kept = [_cut_line(line) for line in diff_text.splitlines() if _kept(line)]
+    if len(kept) > QUOTE_LINES:
+        kept = [*kept[:QUOTE_LINES], ELLIPSIS]
+    text = "\n".join(kept)
+    if len(text) <= QUOTE_CHARS:
+        return text
+    return text[: QUOTE_CHARS - len(ELLIPSIS)] + ELLIPSIS
+
+
+def _cut_line(line: str) -> str:
+    """One diff line at the per-line character bound, marked when it lost text."""
+    if len(line) <= QUOTE_LINE_CHARS:
+        return line
+    return line[: QUOTE_LINE_CHARS - len(ELLIPSIS)] + ELLIPSIS
 
 
 def quoted_paths(flags: Sequence[RiskFlag], changed: Sequence[str]) -> tuple[str, ...]:
@@ -47,12 +92,48 @@ def review_comment(pr: int, flags: Sequence[RiskFlag], quotes: Mapping[str, str]
     lines = [HEADING.format(pr=pr), ""]
     for number, flag in enumerate(flags, start=1):
         lines.append(_flag_line(number, flag))
-        quote = quotes.get(flag.path, "") if flag.path else ""
-        if quote:
-            lines.extend([FENCE, quote, "```"])
+        lines.extend(_quote_lines(flag, quotes))
         lines.append("")
     lines.append(ACTION)
-    return "\n".join(lines)
+    body = "\n".join(lines)
+    if len(body) <= COMMENT_CHARS:
+        return body
+    return body[: COMMENT_CHARS - len(ELLIPSIS)] + ELLIPSIS
+
+
+def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
+    """The Escalation's context: each flag's code quoted, then its own next step (FR-33, J24).
+
+    The PR comment and the Escalation quote the same lines from one `quotes` map, so the User reads one
+    fact in both places. The recommendation sits after its flag's code, because a generic sentence at
+    the end is what J24 found unusable.
+    """
+    lines = [ESCALATION_HEADING.format(pr=pr, sha=sha[:SHA_CHARS])]
+    blocks = [
+        "\n".join([_flag_line(number, flag), *_quote_lines(flag, quotes), recommendation(flag)])
+        for number, flag in enumerate(flags, start=1)
+    ]
+    kept: list[str] = []
+    for index, block in enumerate(blocks):
+        omitted_after = len(blocks) - index - 1
+        marker = _omitted(omitted_after)
+        candidate = "\n\n".join([*lines, *kept, block, marker]).rstrip()
+        if len(candidate) > CONTEXT_CHARS:
+            break
+        kept.append(block)
+    context = "\n\n".join([*lines, *kept, _omitted(len(blocks) - len(kept))]).rstrip()
+    return context
+
+
+def _quote_lines(flag: RiskFlag, quotes: Mapping[str, str]) -> list[str]:
+    """One flag's changed lines in a fenced block; no fence when the path has no code to show."""
+    quote = quotes.get(flag.path, "") if flag.path else ""
+    return [FENCE, quote, "```"] if quote else []
+
+
+def _omitted(count: int) -> str:
+    """The marker a capped context ends with: how many flags the User has to read elsewhere."""
+    return f"{ELLIPSIS} and {count} more" if count else ""
 
 
 def _kept(line: str) -> bool:
