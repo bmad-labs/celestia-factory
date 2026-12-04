@@ -1,0 +1,7 @@
+✓ Closed pull request bmad-labs/celestia-factory-test#51 (todo-cli.1: build the todo CLI with its JSON store and the add, list and done commands)
+✓ Deleted branch story/todo-cli.1-build-the-todo-cli-with-its-json-store-and-the-add-list-and-done-commands
+error: branch 'story/todo-cli.1-build-the-todo-cli-with-its-json-store-and-the-add-list-and-done-commands' not found.
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+error: unable to delete 'story/todo-cli.1-build-the-todo-cli-with-its-json-store-and-the-add-list-and-done-commands': remote ref does not exist
+error: failed to push some refs to 'https://github.com/bmad-labs/celestia-factory-test.git'

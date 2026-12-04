@@ -1,0 +1,29 @@
+2026-12-04T17:11:34.946Z user: Another Claude session sent a message:
+<cross-session-message from="uds:/tmp/cc-socks/2963.sock" from-name="Domain Keeper" from-mode="prompting">
+Please validate Story todo-cli.1 at head SHA 373203dbfdfe735a79ea6d3e8eabd703cd5e76fa (build result: in-review). Spec: .ai-aftifacts/s
+2026-12-04T17:11:37.669Z Bash: SHA=373203dbfdfe735a79ea6d3e8eabd703cd5e76fa
+echo "{\"story_id\":\"todo-cli.1\",\"to\":\"validating\",\"lab_id\":\"$FACTORY_LAB_PROJECT\",\"sha\":\"$SHA\"}" | celestia run set
+echo ---SPEC---
+git show $SHA:.ai-aftifacts/
+2026-12-04T17:11:41.217Z Bash: SHA=373203dbfdfe735a79ea6d3e8eabd703cd5e76fa
+echo "{\"story_id\":\"todo-cli.1\",\"to\":\"validating\",\"lab_id\":\"$FACTORY_LAB_PROJECT\",\"sha\":\"$SHA\",\"request_id\":\"$(uuidgen)\"}" | celestia run set
+git worktree a
+2026-12-04T17:11:44.029Z Bash: cat .ai-aftifacts/planning-artifacts/holdouts/holdouts.md
+2026-12-04T17:11:48.630Z Bash: cd .app
+set -a; . "$FACTORY_HOME/secrets/app.env" 2>/dev/null; set +a
+F=todo/tasks.json
+r(){ rm -f $F; }
+run(){ uv run -q main.py "$@"; echo "[exit $?]"; }
+echo "== AC no-args"; r; run
+echo "== AC add twice"; run add a; 
+2026-12-04T17:11:53.373Z Bash: cd .app; rm -f todo/tasks.json; uv run -q main.py add 'buy milk, eggs & "bread"  twice' >/dev/null; uv run -q main.py list | cat -e; rm -f todo/tasks.json; git status --short
+2026-12-04T17:11:55.267Z assistant: All four holdouts and every acceptance criterion pass. Next I'm recording the results and cleaning up.
+2026-12-04T17:11:56.945Z Bash: cd /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/validator
+SHA=373203dbfdfe735a79ea6d3e8eabd703cd5e76fa
+for s in H-1 H-2 H-3 H-4; do
+echo "{\"target\":\"story\",\"story_id\":\"todo-cli.1\",\"scenario_
+2026-12-04T17:12:05.881Z assistant: Story todo-cli.1 passes validation at `373203db`, and I've sent the Delivery Manager the result.
+
+- **Holdout Scenarios:** H-1, H-2, H-3 and H-4 are recorded as `pass`.
+- **Acceptance criteria:** all hold.
+  - **Behaviour:** `uv run main.py` with no arguments 
