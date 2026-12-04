@@ -522,6 +522,20 @@ def test_should_refuse_a_prefix_when_an_open_socket_holds_half_an_object():
         os.close(write_fd)
 
 
+def test_should_refuse_a_complete_stream_as_not_json_when_no_flag_is_given():
+    # Arrange
+    source = io.StringIO("not json")
+
+    # Act
+    act = lambda: object_on_stdin(source, "records tail")
+
+    # Assert
+    with pytest.raises(InputError) as raised:
+        act()
+    assert raised.value.args[0] == "The records tail input is not JSON"
+    assert "ended before the object was complete" not in raised.value.args[0]
+
+
 def test_should_answer_within_two_seconds_when_a_call_has_flags_and_an_open_silent_socket():
     # Arrange
     read_fd, write_fd = os.pipe()
