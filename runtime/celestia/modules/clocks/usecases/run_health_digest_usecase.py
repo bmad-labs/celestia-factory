@@ -55,6 +55,7 @@ from celestia.shared.domain.rules.health_digest import (
 from celestia.shared.domain.rules.help_ladder import HELP_LOG, requests_from
 from celestia.shared.domain.rules.inbox import inbox_log, unacked
 from celestia.shared.domain.rules.lab_slot import live_labs
+from celestia.shared.domain.rules.live_session import is_live
 from celestia.utils.factory_error import FactoryError
 
 logger = logging.getLogger(__name__)
@@ -114,13 +115,15 @@ class RunHealthDigestUseCase:
         previous = last_digest(digests)
         scheduled = last_scheduled_digest(digests)
         agents = self._agent_rows()
+        held = self._held(digests)
         if not digest_due(scheduled, self._clock):
             # Only the Agent rows were re-read, so only they may become a new item: a scheduled problem
             # that healed or was acked waits for the next scheduled digest to prove it still stands (W2).
-            if not new_problems(previous, agents, self._held(digests)):
+            new = new_problems(previous, agents, held)
+            if not new:
                 return ClockResponse(())
             problems = dedupe((*problems_in(previous), *agents))
-            return self._write(previous, problems, digests, now, scheduled=False)
+            return self._write(problems, now, scheduled=False, new=new)
         problems = dedupe(
             (
                 *unreadable,
@@ -130,19 +133,17 @@ class RunHealthDigestUseCase:
                 *self._recorded(),
             )
         )
-        return self._write(previous, problems, digests, now, scheduled=True)
+        return self._write(problems, now, scheduled=True, new=new_problems(previous, problems, held))
 
     def _write(
         self,
-        previous: Record | None,
         problems: tuple[Problem, ...],
-        digests: Sequence[Record],
         now: datetime,
         scheduled: bool,
+        new: tuple[Problem, ...],
     ) -> ClockResponse:
         """Write the digest and, for a new problem, its item and wake; a refused item writes nothing."""
         digest = digest_record(problems, now, scheduled)
-        new = new_problems(previous, problems, self._held(digests))
         woken: tuple[str, ...] = ()
         if new:
             item = digest_item(new, digest, now)
@@ -203,7 +204,11 @@ class RunHealthDigestUseCase:
             return (*lab_problems, *session_problems)
         logs, log_problems = self._run_logs(live_labs(labs))
         help_records, help_problems = self._read(HELP_LOG)
-        busy = [session for session in sessions if session.status is SessionStatus.BUSY]
+        busy = [
+            session
+            for session in sessions
+            if session.status is SessionStatus.BUSY and is_live(session, self._locks, self._process)
+        ]
         unacked_by_agent: dict[str, list[Record]] = {}
         last_growth: dict[str, datetime | None] = {}
         child_commands: dict[str, str | None] = {}
@@ -243,7 +248,10 @@ class RunHealthDigestUseCase:
             return None
 
     def _oldest_child(self, session: Session) -> str | None:
-        """The command of the oldest child of the Agent's process, or None when it has none."""
+        """The command of the oldest child of the Agent's process, or None when it has none.
+
+        `ProcessApi.children` answers oldest first, by start time rather than by the order `ps` printed.
+        """
         try:
             for pid in self._process.children(session.pid):
                 command = self._process.command_of(pid)

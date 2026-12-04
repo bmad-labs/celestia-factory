@@ -119,7 +119,9 @@ def blocked_sessions(
                 )
             )
     for session in entries:
-        if session.status in (SessionStatus.BLOCKED, SessionStatus.WAITING):
+        if session.status in (SessionStatus.BLOCKED, SessionStatus.WAITING) and is_live(
+            session, locks, process
+        ):
             found.append(Problem(BLOCKED_SESSION, session.agent_id, "waiting for the User"))
     found.extend(unanswered_help_requests(help_requests, entries, locks, process))
     return tuple(found)

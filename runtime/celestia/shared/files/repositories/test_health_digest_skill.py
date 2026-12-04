@@ -32,6 +32,8 @@ def _prose(text: str) -> str:
         "`staging-failing`",
         "`health-problem`",
         "`dependency-changed`",
+        "`blocked-session`",
+        "`hung-session`",
         "Fix it yourself",
         "Ask the PO Agent for Stories",
         "Open one Escalation",

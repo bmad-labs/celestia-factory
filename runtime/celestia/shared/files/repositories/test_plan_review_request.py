@@ -24,8 +24,9 @@ def _prose(heading: str, skill: str) -> str:
     "wording",
     [
         "Ask the Review Lead to review that head",
-        "`message` or `help` item",
+        "one `SendMessage` to its display name",
         "it answers you",
+        "`celestia help-request open` from you starts at the Delivery Manager",
         "`verdict` item still goes to the Delivery Manager",
         "Never recheck on a timer",
     ],
@@ -41,13 +42,25 @@ def test_should_ask_the_review_lead_with_an_item_when_the_po_reads_the_plan_sect
     assert missing is False
 
 
+def test_should_address_the_review_request_to_the_review_lead_not_the_delivery_manager():
+    # Arrange
+    plan = _prose("### The Plan PR", "factory-po")
+
+    # Act
+    addressed = "`SendMessage` to its display name" in plan
+    warns = "`celestia help-request open` from you starts at the Delivery Manager" in plan
+
+    # Assert
+    assert (addressed, warns) == (True, True)
+
+
 @pytest.mark.parametrize(
     "wording",
     [
         "Ask the Review Lead for that review",
-        "one `SendMessage` message item",
-        "`celestia help-request open`",
+        "one `SendMessage` to its display name",
         "the Review Lead answers you",
+        "`celestia help-request open` from you starts at the Delivery Manager",
         "`verdict` item still goes to the Delivery Manager",
         "never recheck on a timer",
     ],
@@ -86,7 +99,9 @@ def test_should_request_the_merge_on_the_verdict_when_the_dm_reads_the_plan_sect
     "wording",
     [
         "asks you to review a Plan PR",
-        "answer that asker with one `SendMessage`",
+        "answer that asker",
+        "`celestia help-request reply`",
+        "otherwise one `SendMessage`",
         "`celestia review verdict`",
         "no `story_id`",
         "verdict item goes to the Delivery Manager",

@@ -1073,3 +1073,134 @@ def test_should_name_the_oldest_of_two_child_commands_when_a_busy_agent_stalls(t
     [problem] = [entry for entry in saved.fields["problems"] if entry["check"] == "hung-session"]
     assert "claude -p oldest" in problem["detail"]
     assert "claude -p newer" not in problem["detail"]
+
+
+def test_should_item_only_the_new_agent_row_when_an_acked_scheduled_row_still_rides_the_digest():
+    # Arrange
+    scheduled = _digest(
+        problems=[{"check": "stale-claim", "subject": STORY, "detail": "claimed 35 minutes ago"}],
+        minutes_ago=14,
+    )
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:health-item:earlier",
+        {"to": DELIVERY_MANAGER, "item": "health", "ref": scheduled.id, "summary": "Health digest found"},
+        NOW - timedelta(minutes=14),
+    )
+    acked = Record.create(
+        DELIVERY_MANAGER,
+        "inbox.acked",
+        "delivery-manager:ack:earlier",
+        {"items": [item.id]},
+        NOW - timedelta(minutes=13),
+    )
+    blocked = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BLOCKED, story_id=None)
+    records, _, _, target = _case(
+        seeded={
+            "health.jsonl": [scheduled],
+            inbox_log(DELIVERY_MANAGER): [item, acked],
+        },
+        sessions=[blocked],
+        locks=FakeLocks(held={SESSION}),
+        awake_by_moment={NOW - timedelta(minutes=14): timedelta(minutes=14)},
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert [problem["check"] for problem in saved.fields["problems"]] == ["stale-claim", "blocked-session"]
+    [written] = [
+        record
+        for record in records.records(inbox_log(DELIVERY_MANAGER))
+        if record.kind == "inbox.item" and record.id != item.id
+    ]
+    assert "blocked-session po" in written.fields["summary"]
+    assert "stale-claim 4-11" not in written.fields["summary"]
+
+
+def test_should_write_the_blocked_session_row_on_a_non_due_pass():
+    # Arrange
+    blocked = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BLOCKED, story_id=None)
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=14)]},
+        sessions=[blocked],
+        locks=FakeLocks(held={SESSION}),
+        awake_by_moment={NOW - timedelta(minutes=14): timedelta(minutes=14)},
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert ("blocked-session", "po") in [
+        (problem["check"], problem["subject"]) for problem in saved.fields["problems"]
+    ]
+
+
+def test_should_write_the_help_request_row_on_a_non_due_pass():
+    # Arrange
+    request = Record.create(
+        "lab-1-dev",
+        "help.opened",
+        "seed:help:1",
+        {"step": "lab", "helpers": ["po"]},
+        NOW - timedelta(minutes=1),
+    )
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=14)], HELP_LOG: [request]},
+        awake_by_moment={NOW - timedelta(minutes=14): timedelta(minutes=14)},
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert ("health-problem", f"po:{request.id}") in [
+        (problem["check"], problem["subject"]) for problem in saved.fields["problems"]
+    ]
+
+
+def test_should_skip_a_blocked_entry_whose_session_is_no_longer_live():
+    # Arrange
+    drowned = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BLOCKED, story_id=None)
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        sessions=[drowned],
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert "blocked-session" not in [problem["check"] for problem in saved.fields["problems"]]
+
+
+def test_should_skip_a_busy_entry_whose_session_is_no_longer_live():
+    # Arrange
+    drowned = make_session(
+        "po",
+        Role.PO,
+        SESSION,
+        PID,
+        status=SessionStatus.BUSY,
+        story_id=None,
+        started_at=NOW - timedelta(minutes=30),
+    )
+    item = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=30))
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)], inbox_log("po"): [item]},
+        sessions=[drowned],
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert "hung-session" not in [problem["check"] for problem in saved.fields["problems"]]

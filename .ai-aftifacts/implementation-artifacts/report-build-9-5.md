@@ -66,3 +66,30 @@ Base `8bd64c25`; triage `triage-9-5-r1.md`. Every row has a test that fails when
 
 The delivery suite (`test_execute_request_usecase.py`) ran 263 passed. No UAT run was made; `TC-9.5-01`
 stays `NOT RUN`.
+
+## Fix round 2
+
+Base `90d8138d`; triage `triage-9-5-r2.md`. Every row has a test that fails when its fix is reverted.
+
+| Row | Fix | New or changed test |
+| --- | --- | --- |
+| Z1 | `new` for a non-due pass is computed from the Agent rows alone; the carried digest rows are written but not itemed again | `test_should_item_only_the_new_agent_row_when_an_acked_scheduled_row_still_rides_the_digest` |
+| Z2 | The PO asks the Review Lead with `SendMessage`; the text says a PO `help-request open` starts at the DM | `test_should_address_the_review_request_to_the_review_lead_not_the_delivery_manager` |
+| Z3 | The Review Lead answers a `help` item with `celestia help-request reply`, otherwise `SendMessage` | `test_plan_review_request.py` |
+| Z4 | A `blocked-session` or `hung-session` row needs a live registry entry | `test_should_skip_a_blocked_entry_whose_session_is_no_longer_live`; `test_should_skip_a_busy_entry_whose_session_is_no_longer_live` |
+| Z5 | AC2 and AC6 have non-due passes | `test_should_write_the_blocked_session_row_on_a_non_due_pass`; `test_should_write_the_help_request_row_on_a_non_due_pass` |
+| Z6 | `ProcessApi.children` sorts by `ps -o lstart`, oldest first; `_oldest_child` takes the first | `test_should_list_the_oldest_child_first_when_start_time_disagrees_with_pid_order`; the two-child use-case test |
+| Z7 | The DM skill names `blocked-session` and `hung-session` | `test_health_digest_skill.py` params |
+| Z8 | Accepted; no change | — |
+
+**Gates (fix round 2):**
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1138 files already formatted |
+| 2 | `ruff check` | All checks passed |
+| 3 | `pytest` | 6257 passed, 0 failed |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+The delivery suite (`test_execute_request_usecase.py`) ran 263 passed. No UAT run was made; `TC-9.5-01`
+stays `NOT RUN`.

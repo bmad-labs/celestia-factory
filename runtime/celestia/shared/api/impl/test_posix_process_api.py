@@ -8,7 +8,12 @@ from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
-PS_TABLE = "  100     1\n  200   100\n  300   100\n  400     1\n"
+PS_TABLE = (
+    "  100     1 Mon Nov  2 07:00:00 2026\n"
+    "  300   100 Mon Nov  2 08:00:00 2026\n"
+    "  200   100 Mon Nov  2 09:00:00 2026\n"
+    "  400     1 Mon Nov  2 10:00:00 2026\n"
+)
 
 
 def _sleeping_child() -> subprocess.Popen:
@@ -23,7 +28,19 @@ def test_should_list_each_direct_child_when_ps_prints_the_table():
     result = target.children(100)
 
     # Assert
-    assert result == [200, 300]
+    assert result == [300, 200]
+
+
+def test_should_list_the_oldest_child_first_when_start_time_disagrees_with_pid_order():
+    # Arrange
+    table = "  200   100 Mon Nov  2 09:00:00 2026\n  300   100 Mon Nov  2 08:00:00 2026\n"
+    target = PosixProcessApi(FakeRun(lambda argv: (0, table, "")))
+
+    # Act
+    result = target.children(100)
+
+    # Assert
+    assert result == [300, 200]
 
 
 def test_should_raise_cf999_when_ps_fails():

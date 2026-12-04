@@ -488,7 +488,8 @@ the digest it names with `celestia records show` `--record health` `--id <ref>`,
 `celestia records tail --record health --n 1`.
 
 Each problem names its `check`, its `subject` and a `detail` in plain words. The checks are `stuck-lab`,
-`stale-claim`, `staging-failing`, `dependency-changed` and `health-problem`.
+`stale-claim`, `staging-failing`, `dependency-changed`, `blocked-session`, `hung-session` and
+`health-problem`.
 
 Give each problem one of three answers:
 
