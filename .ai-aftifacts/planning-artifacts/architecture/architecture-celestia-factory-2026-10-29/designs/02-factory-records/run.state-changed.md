@@ -28,7 +28,7 @@
 | `to` | string | Yes | Story run state; moves only as the canon table says. Values: `claimed`, `building`, `validating`, `reviewing`, `grading`, `parked`, `merging`, `merged` |
 | `lab_id` | string (labId) | No | Required for claimed |
 | `pr` | integer (prNumber) | No | GitHub pull request number |
-| `sha` | string (sha) | No | The SHA the state is about: the `origin/staging` commit the Story worktree starts from on `claimed`; the validated, reviewed or graded SHA from `validating` on |
+| `sha` | string (sha) | No | The SHA the state is about: on `claimed`, the `origin/staging` commit a `feature` or `fix` Story worktree starts from, or the `origin/main` commit a `kind: setup` Story worktree starts from (AD-23); the validated, reviewed or graded SHA from `validating` on |
 | `reason` | string | No | Why, in one line |
 | `lab_loop` | integer | No | Lab loops so far, after this move |
 | `review_cycle` | integer | No | Review Cycles so far, after this move |
