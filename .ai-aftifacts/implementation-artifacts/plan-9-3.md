@@ -118,6 +118,8 @@ build starts, stop and report; do not hard-code 15.
 3. `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest`
 4. `node --test "installer/**/test_*.mjs"`
 
-UAT: no new user-visible command; the honest case is the 9.3 row of the next court run on `factory-lab`
-(build → validate with no manual nudge). If the leader wants a UAT now, mark it BLOCKED until a court
-session exists — do not pass the product's own report as the observation.
+UAT: no new user-visible command; the honest case is a live court on `factory-lab` (build → validate
+with no manual nudge). The case is written and marked `NOT RUN`, never `BLOCKED`: the harness exists,
+and the run is unscheduled because it costs 2+ hours and subscription tokens, needs the 9.3 runtime on
+the product's `origin/main`, and a clean journey also needs Stories 9.6, 9.4 and 9.1. Do not pass the
+product's own report as the observation.

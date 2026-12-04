@@ -3,15 +3,15 @@
 Date: 2026-12-04
 Source tree: `003bdec`
 Status: **approved by the User on 2026-12-04** ("Approve all five"; clause 6 by "Correct the line"; clause 7 by
-"Micro-fix, verifier only"; clause 8 on its own answer) and applied to the design package, one `epics.md` line, and
-the shipped config schema copy.
+"Micro-fix, verifier only"; clause 8 on its own answer; clauses 9 and 10 together) and applied to the design
+package, one `epics.md` line, and the shipped config schema copy.
 Edits: `designs/01-project-structure/error-codes.md`, `designs/01-project-structure/modules.md`,
 `designs/02-factory-records/` (`P_INBOX_ITEM.schema.json`, `_catalog.json`, `P_HOLD_DRAFT_CLEARED.schema.json`),
 `designs/03-ingress-api/` (`_api.json`, `user-control.md`, `agent-commands.md`),
 `designs/05-claude-code-integration/hooks.md`, `designs/06-data-modeling/factory-config.schema.json`,
-`designs/README.md`, Story 2.1 of `epics.md`, and the shipped
-`runtime/celestia/shared/config/schemas/factory-config.schema.json`. Generated files rebuilt by
-`tools/render_records.py` and `tools/render_api.py`.
+`designs/07-sequences/01-claim-and-build.puml` (SVG regenerated), `designs/README.md`, Story 2.1 of `epics.md`, and the
+shipped `runtime/celestia/shared/config/schemas/factory-config.schema.json`. Generated files rebuilt by
+`tools/render_records.py`, `tools/render_api.py` and PlantUML.
 Owner: the build leader. Writer: correct-course subagent.
 Contract: `.ai-aftifacts/specs/spec-factory-reliability/` — `reliability-decisions.md` (RD-2), ACs in `epics.md`.
 Review pack: `sprint-change-proposal-2026-12-04-epic-9-contracts.html`.
@@ -19,9 +19,9 @@ Review pack: `sprint-change-proposal-2026-12-04-epic-9-contracts.html`.
 ## 1. Issue summary
 
 Epic 9 builds fourteen reliability behaviours. Four acceptance criteria name a surface the design package does not
-carry, one build-plan line states a rule the design reverses, three design sentences contradict the documents above
-them, one design row states a stdin wait without its bound, and one config schema refuses a table its own design
-names. Each clause closes one gap.
+carry, one build-plan line states a rule the design reverses, several design sentences contradict the documents above
+them or omit a fact the code holds, and one config schema refuses a table its own design names. Each clause closes
+one gap.
 
 | # | Gap | Evidence | Contradiction or silence |
 | --- | --- | --- | --- |
@@ -33,6 +33,8 @@ names. Each clause closes one gap.
 | C6 | Story 2.1 says stdin wins over flags | AC 9.2-1…9.2-4 (`epics.md:2253-2262`) | `designs/03-ingress-api/agent-commands.md:12` and CAP-2 decide the opposite: with any flag, stdin is not read |
 | C7 | The Input row says "ready at once" and names no bound | AC 9.2-1…9.2-4 (`epics.md:2253-2262`) | The implementation waits 0.2 s for the first byte, drains to EOF or a 0.5 s quiet window, and bounds the whole read at 5 s; the row gave none of it |
 | C8 | `factory.toml` cannot set RD-1's three waits | RD-1 (`reliability-decisions.md:9-19`); `configuration.md:96-100` | `factory-config.schema.json` closes the object (`additionalProperties: false`) and has no `timeouts` key, so a config that sets them is refused |
+| C9 | The final-save row names no end reason | AC 9.3-6 (`epics.md:2291-2292`) | `modules.md:93` says the save marks the step done and never names `session.ended` or `story-end` |
+| C10 | The sequence draws the Stop hook writing the result | AC 9.3-2 (`epics.md:2277-2279`); `hooks.md:14` | `01-claim-and-build.puml:92-112` gives the write to the hook, which has a 2 s budget and cannot prove a remote PR |
 
 ## 2. Impact analysis
 
@@ -44,7 +46,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | Story | Clauses | Effect |
 | --- | --- | --- |
 | 9.1 | C5.3 | The holdout note states the exclude-pathspec rule its fifth AC tests |
-| 9.3 | C5.1 | The `ReadBuildResultUseCase` row names the Validator wake its second AC asks for |
+| 9.3 | C5.1, C9, C10 | The build-result row names the Validator wake, the final-save row names the end reason, and the sequence splits the hook read from the loop write |
 | 9.4 | C5.2 | The sync sentence that contradicted its third AC is removed |
 | 9.8 | C2 | `celestia open` and `start` get the code its fourth AC needs |
 | 9.9 | C4 | The flag and the record its fourth AC needs |
@@ -64,11 +66,13 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/02-factory-records/_catalog.json` | C4 | One kind, `hold.draft-cleared` |
 | `designs/03-ingress-api/_api.json` | C4 | `control.hold` gains `clear_draft` and `CF302` |
 | `designs/03-ingress-api/user-control.md` | C4 | The CLI row names `--clear-draft` |
-| `designs/01-project-structure/modules.md` | C4, C5 | `control` writes the new kind; `ReadBuildResultUseCase` wakes the Validator; one false sentence removed |
+| `designs/01-project-structure/modules.md` | C4, C5, C9 | `control` writes the new kind; `ReadBuildResultUseCase` wakes the Validator; the sync sentence is removed; `ConfirmFinalSaveUseCase` names the end reason |
 | `designs/05-claude-code-integration/hooks.md` | C5 | One sentence on exclude pathspecs |
 | `designs/README.md` | C4 | One catalog row for the new kind |
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
 | `designs/06-data-modeling/factory-config.schema.json` | C8 | One optional `timeouts` object |
+| `designs/07-sequences/01-claim-and-build.puml` | C10 | The Stop hook read and the loop proof, split |
+| `designs/07-sequences/01-claim-and-build.svg` | C10 | Regenerated by PlantUML |
 | `runtime/celestia/shared/config/schemas/factory-config.schema.json` | C8 | Verbatim copy of the design schema (the parity test compares them) |
 | `epics.md` | C6 | One sentence of Story 2.1's acceptance criteria |
 
@@ -89,7 +93,7 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Eight clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
+**Direct adjustment.** Ten clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
 nothing is lost by changing the contract first.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
@@ -622,6 +626,110 @@ The table is optional, so a config that omits it keeps RD-1's defaults. Each val
 an unknown key inside the table is refused. The design schema is copied verbatim to
 `runtime/celestia/shared/config/schemas/factory-config.schema.json`, which the parity test compares.
 
+### C9 — The final-save end reason
+
+- Tier: **detail inside AC 9.3**. The boundary is AC 9.3-6 (`epics.md:2291-2292`): "it ends `story-end`, its record
+  keeps that reason, and the reconcile pass may re-dispatch the Story".
+- Boundary: AC 9.3-6; the module row states the same rule the Story tests.
+- Owner Story: **9.3**. Blocks it: **no**. The Story implements the behaviour; the row omitted it.
+- Evidence: AC 9.3-6; the row's silence on the end reason.
+- Why no new decision: the Story and its UAT already decide the rule; the row is the last place that does not say it.
+
+File: `designs/01-project-structure/modules.md:93` (the `ConfirmFinalSaveUseCase` row).
+
+OLD:
+
+```
+| `ConfirmFinalSaveUseCase` | `agent.final-save` (`celestia final-save`) | Marks the shutdown step done, so the stop goes on before its timeout; on an `epic-restart` step with no `handover.written` of scope `epic` since its notice (`epic_handover_written`), logs the missed Epic Handover Note and never refuses the save | `NotifyResponse` |
+```
+
+NEW:
+
+```
+| `ConfirmFinalSaveUseCase` | `agent.final-save` (`celestia final-save`) | Marks the shutdown step done, so the stop goes on before its timeout; a Dev session's final save with no stop in progress writes `session.ended` with `story-end`, so the reconcile pass may re-dispatch that Story, and with a stop in progress the stop's reason is kept; on an `epic-restart` step with no `handover.written` of scope `epic` since its notice (`epic_handover_written`), logs the missed Epic Handover Note and never refuses the save | `NotifyResponse` |
+```
+
+Two cases, one sentence: no stop, the reason is `story-end`; a stop in progress, the stop's reason wins.
+
+### C10 — Who writes the in-review build result
+
+- Tier: **detail inside AC 9.3**. The boundary is AC 9.3-2 (`epics.md:2277-2279`): the result is written only when
+  the remote branch holds `HEAD` and an open Story PR has that head, and then both Agents are woken.
+- Boundary: AC 9.3-1…9.3-5 (`epics.md:2274-2288`); `hooks.md:14` (the `PreToolUse` and hook budget: 5 s, and a runner
+  call inside a hook has a 1 s connect / 2 s answer limit).
+- Owner Story: **9.3**. Blocks it: **no**. The Story implements the split; the diagram drew the old shape.
+- Evidence: AC 9.3-1 ("no `run.build-result` is written" without an open PR at `HEAD`); `hooks.md:14`; the row at
+  `modules.md:178`, which already names both triggers.
+- Why no new decision: the Story decides the split, and the module row already states both triggers.
+
+File: `designs/07-sequences/01-claim-and-build.puml:92-122` (the Stop-hook block and the steps after it).
+
+OLD:
+
+```
+DEV -> T : Stop hook → hook.stop
+activate T $CTL
+T -> RBR : execute(session)
+activate RBR $UC
+RBR -> GIT : status, HEAD vs baseline_revision; spec frontmatter
+activate GIT $EXT
+GIT --> RBR : in-review, head 3f9a1c2, clean
+deactivate GIT
+RBR -> REPO : append run.build-result {status in-review, head}
+activate REPO $DB
+REPO --> RBR : ok
+deactivate REPO
+RBR -> DM : WakeAgentCommand to the App Validator (validate this SHA) and the DM (inbox item build-result)
+note right of RBR : If lost: the loop reads the build result again (ReadBuildResultUseCase, timer loop)
+deactivate RBR
+deactivate T
+DEV -> T : celestia handover write --scope story; celestia final-save
+activate T $CTL
+T --> DEV : ok; session ends (story-end)
+deactivate T
+deactivate DEV
+```
+
+NEW:
+
+```
+DEV -> T : Stop hook → hook.stop
+activate T $CTL
+T -> RBR : execute(session)
+activate RBR $UC
+RBR -> GIT : local facts only, within the hook's 2 s budget: status, HEAD vs baseline_revision; spec frontmatter
+activate GIT $EXT
+GIT --> RBR : in-review, head 3f9a1c2, clean
+deactivate GIT
+RBR --> T : no result yet: the remote side is not proven in 2 s
+deactivate RBR
+deactivate T
+DEV -> T : celestia handover write --scope story; celestia final-save
+activate T $CTL
+T --> DEV : ok
+deactivate T
+== Loop proof ==
+activate RBR $UC
+RBR -> GIT : fetch; the remote branch holds HEAD and an open Story PR has that head
+activate GIT $EXT
+GIT --> RBR : proven at 3f9a1c2
+deactivate GIT
+RBR -> REPO : append run.build-result {status in-review, head}
+activate REPO $DB
+REPO --> RBR : ok
+deactivate REPO
+RBR -> DM : WakeAgentCommand to the App Validator (validate this SHA) and the DM (inbox item build-result)
+note right of RBR : If lost: the loop reads the build result again (ReadBuildResultUseCase, timer loop)
+RBR -> DEV : session ends (story-end)
+deactivate RBR
+deactivate DEV
+```
+
+The actors are the same and the lost-result note stays. The hook path now ends at local facts and writes nothing; the
+`loop` path fetches, proves the branch and the open PR at `HEAD`, writes `run.build-result`, wakes both Agents, and
+ends the session. The SVG was regenerated with `plantuml -tsvg -failfast2 01-claim-and-build.puml` from
+`07-sequences/`, per that folder's `README.md`.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -630,11 +738,12 @@ Order:
 
 1. Edit the source files: `error-codes.md`, `P_INBOX_ITEM.schema.json`, `P_HOLD_DRAFT_CLEARED.schema.json`,
    `_catalog.json`, `_api.json`, `user-control.md`, `agent-commands.md`, `modules.md`, `hooks.md`, `README.md`,
-   `factory-config.schema.json`, Story 2.1 of `epics.md`, and the shipped schema copy.
-2. Run `python3 tools/render_records.py` and `python3 tools/render_api.py` from `designs/`.
+   `factory-config.schema.json`, `01-claim-and-build.puml`, Story 2.1 of `epics.md`, and the shipped schema copy.
+2. Run `python3 tools/render_records.py` and `python3 tools/render_api.py` from `designs/`, and `plantuml -tsvg
+   -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the eight contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the ten contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -648,6 +757,9 @@ Success criteria:
 - C7: the Input row states the 0.2 s first-byte and 5 s whole-object bounds, and the rest of the row is unchanged.
 - C8: the design schema and the shipped copy are byte-equal, a config with `[timeouts]` validates, and a value of 0
   or an unknown key inside the table is refused.
+- C9: the final-save row names `story-end` with no stop, and the stop's reason with one.
+- C10: the sequence shows the hook read and the loop proof, with the same actors and the lost-result note; the SVG
+  matches the `.puml`.
 - No other line changes.
 
 ## 6. Evidence conflicts
@@ -663,6 +775,7 @@ Success criteria:
 | E7 | Clause 6 says `epics.md:883` states "stdin wins when both are given". | Confirmed at that line in tree `003bdec`; C6 quotes it. Story 2.1 has one such sentence, and the `**And**` line below it stays. |
 | E8 | Clause 7 says the Input row is in `_api.json`. `_api.json` holds methods and their input schemas; the Input row is hand-written prose in `agent-commands.md:12`, and `tools/render_api.py:244` replaces only the Role table between the index markers. | Settled: C7 edits `agent-commands.md:12` directly. No `_api.json` field feeds that row, and a re-run of `render_api.py` leaves it in place. |
 | E9 | Clause 8 says `configuration.md:96-100` names the three values "in a `[timeouts]` table". The file has the three values as rows of the timings table (`:98-100`); it has no `[timeouts]` heading. | Settled: the rows carry the values and their keys, which is what the schema needs. C8 adds no `configuration.md` heading; the `[timeouts]` name comes from RD-1. |
+| E10 | Clause 10 cites `01-claim-and-build.puml:92-112`; after C10 the block runs to `:122`, because the loop steps and the note were added. | Settled: C10 quotes the block at `:92-122`. The actors, the boxes and the note are unchanged, so nothing else in the diagram moves. |
 
 Out of scope, recorded for the leader:
 
@@ -697,4 +810,5 @@ Run from `.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-fa
 | `pytest runtime/celestia/shared/config` | 46 passed |
 | `python3 tools/check_states.py` | every table matches its diagram, exit 0 |
 | `plantuml -tsvg -failfast2 *.puml` | every `06-data-modeling` diagram renders |
+| `plantuml -tsvg -failfast2 01-claim-and-build.puml` | exit 0; `01-claim-and-build.svg` rewritten; `xmllint --noout` clean |
 | `xmllint --noout 00-c4/*.svg 09-story-pipeline/*.svg` | every SVG is well formed |
