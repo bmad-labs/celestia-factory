@@ -7,10 +7,13 @@ from celestia.modules.sessions.models.requests.confirm_final_save_request import
     ConfirmFinalSaveRequest,
 )
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
-from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops
+from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeRegistry, FakeStops
+from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
-from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.record_files import agent_dir, record_source
+from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -20,6 +23,13 @@ LATER = NOW + timedelta(seconds=5)
 REQUEST = ConfirmFinalSaveRequest("po:final-save:1", "po")
 EPIC_REQUEST = ConfirmFinalSaveRequest("delivery-manager:final-save:1", "delivery-manager")
 EPIC_NOTE = record_source("handover", agent_id="delivery-manager")
+DEV_SESSION_ID = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+DEV_REQUEST = ConfirmFinalSaveRequest("lab-1-dev:final-save:1", "lab-1-dev")
+DEV_LOG = f"{agent_dir('lab-1-dev')}/sessions.jsonl"
+
+
+def _dev_session():
+    return make_session("lab-1-dev", Role.DEV, DEV_SESSION_ID, 48211, story_id="4-5")
 
 
 def _epic_stop(**step_changes) -> Shutdown:
@@ -43,14 +53,16 @@ def _stop(**step_changes) -> Shutdown:
     return Shutdown(stopping=True, started_at=NOW, sessions=(SessionShutdown(**values),), finished_at=None)
 
 
-def _target(shutdown=None, now=NOW, records=None):
-    return ConfirmFinalSaveUseCase(FakeStops(shutdown), records or FakeRecords(), now=lambda: now)
+def _target(shutdown=None, now=NOW, records=None, sessions=()):
+    return ConfirmFinalSaveUseCase(
+        FakeStops(shutdown), records or FakeRecords(), FakeRegistry(sessions), now=lambda: now
+    )
 
 
 def test_should_mark_the_save_when_the_caller_is_in_a_stop():
     # Arrange
     stops = FakeStops(_stop())
-    target = ConfirmFinalSaveUseCase(stops, FakeRecords(), now=lambda: LATER)
+    target = ConfirmFinalSaveUseCase(stops, FakeRecords(), FakeRegistry(), now=lambda: LATER)
 
     # Act
     result = target.execute(REQUEST)
@@ -63,7 +75,7 @@ def test_should_mark_the_save_when_the_caller_is_in_a_stop():
 def test_should_keep_the_first_save_when_the_agent_calls_twice():
     # Arrange
     stops = FakeStops(_stop(final_save_at=LATER))
-    target = ConfirmFinalSaveUseCase(stops, FakeRecords(), now=lambda: NOW)
+    target = ConfirmFinalSaveUseCase(stops, FakeRecords(), FakeRegistry(), now=lambda: NOW)
 
     # Act
     target.execute(REQUEST)
@@ -76,7 +88,7 @@ def test_should_keep_the_first_save_when_the_agent_calls_twice():
 def test_should_answer_acknowledged_when_no_stop_runs():
     # Arrange
     stops = FakeStops()
-    target = ConfirmFinalSaveUseCase(stops, FakeRecords())
+    target = ConfirmFinalSaveUseCase(stops, FakeRecords(), FakeRegistry())
 
     # Act
     result = target.execute(REQUEST)
@@ -89,7 +101,7 @@ def test_should_answer_acknowledged_when_no_stop_runs():
 def test_should_leave_another_agent_step_alone_when_the_caller_has_no_step():
     # Arrange
     stops = FakeStops(_stop(agent_id="architect"))
-    target = ConfirmFinalSaveUseCase(stops, FakeRecords(), now=lambda: LATER)
+    target = ConfirmFinalSaveUseCase(stops, FakeRecords(), FakeRegistry(), now=lambda: LATER)
 
     # Act
     target.execute(REQUEST)
@@ -148,3 +160,79 @@ def test_should_keep_an_epic_restart_step_out_of_the_handover_check_when_the_rea
 
     # Assert
     assert "Handover Note" not in caplog.text
+
+
+def test_should_record_story_end_when_a_dev_session_saves_with_no_stop_in_progress():
+    # Arrange
+    entry = _dev_session()
+    records = FakeRecords()
+    target = _target(records=records, sessions=[entry], now=LATER)
+
+    # Act
+    target.execute(DEV_REQUEST)
+
+    # Assert
+    [record] = records.records(DEV_LOG)
+    assert (record.kind, record.agent) == ("session.ended", "runner")
+    assert record.request_id == session_end_request_id(entry)
+    assert record.fields == {
+        "agent_id": "lab-1-dev",
+        "session_id": DEV_SESSION_ID,
+        "end_reason": "story-end",
+        "compactions": entry.compactions,
+        "final_save": True,
+    }
+
+
+def test_should_keep_the_story_end_record_when_the_window_closed_tick_names_the_same_launch():
+    # Arrange
+    entry = _dev_session()
+    records = FakeRecords()
+    target = _target(records=records, sessions=[entry], now=LATER)
+    target.execute(DEV_REQUEST)
+
+    # Act
+    act = lambda: records.append(
+        DEV_LOG,
+        Record.create(
+            "runner",
+            "session.ended",
+            session_end_request_id(entry),
+            session_end_fields(entry, "window-closed", final_save=False),
+            LATER,
+        ),
+    )
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED
+    first = records.find_by_request_id(DEV_LOG, session_end_request_id(entry))
+    assert (first.fields["end_reason"], first.fields["final_save"]) == ("story-end", True)
+
+
+def test_should_write_no_end_when_a_non_dev_session_saves_with_no_stop():
+    # Arrange
+    po = make_session("po", Role.PO, "po-session", 411, display_name="Nahida")
+    records = FakeRecords()
+    target = _target(records=records, sessions=[po], now=LATER)
+
+    # Act
+    target.execute(REQUEST)
+
+    # Assert
+    assert records.appended == []
+
+
+def test_should_keep_the_stop_save_when_a_dev_session_saves_inside_a_stop():
+    # Arrange
+    stops = FakeStops(_stop(agent_id="lab-1-dev"))
+    records = FakeRecords()
+    target = ConfirmFinalSaveUseCase(stops, records, FakeRegistry([_dev_session()]), now=lambda: LATER)
+
+    # Act
+    target.execute(DEV_REQUEST)
+
+    # Assert
+    assert stops.shutdown.session("lab-1-dev").final_save_at == LATER
+    assert records.appended == []

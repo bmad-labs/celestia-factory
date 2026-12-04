@@ -1,19 +1,21 @@
 """Story 4.5: `ReadBuildResultUseCase` reads one Story's build from files and reports it (AD-6).
 
 The hook path (`hook.stop`) reads one Dev Agent session's Story, the loop path reads every `building` run
-whose session is gone, and run evidence leaves the worktree for `.factory/runs/<story-id>/`.
+whose session is gone, and run evidence leaves the worktree for `.factory/runs/<story-id>/`. Story 9.3
+adds the PR proof: an `in-review` result waits for the remote branch and an open Story PR at `HEAD`.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
-from celestia.modules.publishing.usecases.fakes import FakeGit
+from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
@@ -21,6 +23,7 @@ from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.github_objects import PullRequest, PullRequestState
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -28,16 +31,71 @@ STORY = "4-5"
 OTHER = "4-6"
 LAB = "lab-1"
 DEV_ID = "lab-1-dev"
+VALIDATOR_ID = "lab-1-validator"
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 BASELINE = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
 HEAD = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
 NOW = datetime(2026, 11, 3, 8, 0, tzinfo=UTC)
+BRANCH = f"story/{STORY}-build"
 ARTIFACTS = ".ai-aftifacts/implementation-artifacts"
 SPEC = f"{ARTIFACTS}/spec-4-5-build.md"
 SECOND_SPEC = f"{ARTIFACTS}/spec-4-5-second.md"
 RUN_LOG = f"runs/{STORY}/state.jsonl"
 DM_INBOX = "agents/delivery-manager/inbox.jsonl"
+VALIDATOR_INBOX = f"labs/{LAB}/agents/{VALIDATOR_ID}/inbox.jsonl"
 RESULT = "run.build-result"
+
+
+class FakeBuildGitHub:
+    """The PR the build-result read proves: `find_pr` by branch, `read_pr` by number."""
+
+    def __init__(self, pull: int | None = 42, head: str = HEAD):
+        self.pull = pull
+        self.head = head
+        self.looked_up: list[str] = []
+        self.read: list[int] = []
+
+    def find_pr(self, branch: str) -> PullRequest | None:
+        self.looked_up.append(branch)
+        if self.pull is None:
+            return None
+        return PullRequest(self.pull, f"https://github.com/acme/shop/pull/{self.pull}")
+
+    def read_pr(self, number: int) -> PullRequestState:
+        self.read.append(number)
+        return PullRequestState(
+            number,
+            "https://github.com/acme/shop/pull/42",
+            self.head,
+            BRANCH,
+            "staging",
+            "OPEN",
+            None,
+            "4-5: build",
+        )
+
+
+class FakeConfig:
+    """`build_pr_wait_min`, the one setting the wait reads."""
+
+    def __init__(self, wait_min: int = 15):
+        self.wait_min = wait_min
+
+    def load(self):
+        return SimpleNamespace(
+            factory=SimpleNamespace(timeouts=SimpleNamespace(build_pr_wait_min=self.wait_min))
+        )
+
+
+class ReadGit(FakeGit):
+    """`FakeGit` whose Story worktree sits on `branch`."""
+
+    def __init__(self, branch: str = BRANCH, **given):
+        super().__init__(**given)
+        self.branch = branch
+
+    def current_branch(self, worktree):
+        return self.branch
 
 
 class WindowRecords(FakeRecords):
@@ -112,11 +170,15 @@ def _files(names=(SPEC,), status="in-review", head=HEAD):
     return {f"{head}:{name}": _spec_text(status) for name in names}
 
 
-def _read_git(head=HEAD, changed=(SPEC,), files=None, **given):
+def _read_git(head=HEAD, changed=(SPEC,), files=None, remote=None, branch=BRANCH, **given):
     """The git a read sees: a worktree branch at `head`, whose specs the commit also holds."""
     if files is None:
         files = _files(head=head)
-    return FakeGit(refs={"HEAD": head}, changed=changed, files=files, **given)
+    pushed = head if remote is None else remote
+    refs = {"HEAD": head}
+    if branch is not None and pushed is not None:
+        refs[f"origin/{branch}"] = pushed
+    return ReadGit(branch=branch, refs=refs, changed=changed, files=files, **given)
 
 
 def _case(
@@ -126,6 +188,10 @@ def _case(
     locks=None,
     process=None,
     git=None,
+    github=None,
+    config=None,
+    app_token=None,
+    now=None,
     story_id=STORY,
     lab_id=LAB,
     status="in-review",
@@ -138,11 +204,14 @@ def _case(
         records,
         FakeRegistry(sessions),
         git or _read_git(files=_files(names, status)),
+        github or FakeBuildGitHub(),
+        app_token or FakeAppToken(),
+        config or FakeConfig(),
         locks or FakeLocks(),
         process or FakeProcess(),
         bus,
         FactoryHome(tmp_path / "home"),
-        lambda: NOW,
+        now or (lambda: NOW),
     )
     worktree = _worktree(tmp_path, story_id, lab_id, status, names, evidence)
     return Case(target, records, bus, worktree)
@@ -173,19 +242,17 @@ def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
     assert answer.to_data() == {}
 
 
-def test_should_write_a_blocked_result_when_the_spec_never_flipped(tmp_path):
+@pytest.mark.parametrize("status", ["draft", "ready-for-dev", "in-progress"])
+def test_should_write_nothing_when_the_turn_ends_with_the_spec_short_of_a_verdict(tmp_path, status):
     # Arrange
-    case = _dev(tmp_path, status="in-progress")
+    case = _dev(tmp_path, status=status)
 
     # Act
-    case.target.execute(SESSION)
+    answer = case.target.execute(SESSION)
 
     # Assert
-    [result] = case.results()
-    assert (result.fields["status"], result.fields["reason"]) == (
-        "blocked",
-        "status stayed in-progress: no flip to in-review",
-    )
+    assert (case.results(), case.bus.commands, answer.to_data()) == ([], [], {})
+    assert case.records.paths.get(DM_INBOX, []) == []
 
 
 def test_should_write_a_blocked_result_when_the_branch_adds_a_second_spec(tmp_path):
@@ -304,7 +371,7 @@ def test_should_write_an_in_review_result_when_the_flip_is_committed(tmp_path):
     assert result.fields["status"] == "in-review"
 
 
-def test_should_write_a_blocked_result_when_the_flip_is_not_committed(tmp_path):
+def test_should_write_nothing_when_the_flip_is_not_committed_and_the_spec_is_still_in_progress(tmp_path):
     # Arrange
     case = _dev(
         tmp_path,
@@ -312,15 +379,10 @@ def test_should_write_a_blocked_result_when_the_flip_is_not_committed(tmp_path):
     )
 
     # Act
-    case.target.execute(SESSION)
+    answer = case.target.execute(SESSION)
 
     # Assert
-    [result] = case.results()
-    assert (result.fields["status"], result.fields["reason"]) == (
-        "blocked",
-        "status stayed in-progress: no flip to in-review",
-    )
-    assert result.fields["dirty"] is True
+    assert (case.results(), case.bus.commands, answer.to_data()) == ([], [], {})
 
 
 def test_should_write_a_blocked_result_when_the_branch_commits_the_run_evidence(tmp_path):
@@ -338,7 +400,7 @@ def test_should_write_a_blocked_result_when_the_branch_commits_the_run_evidence(
 
 def test_should_wake_the_dm_and_end_the_dev_agent_when_the_result_is_blocked(tmp_path):
     # Arrange
-    case = _dev(tmp_path, status="in-progress")
+    case = _dev(tmp_path, status="blocked")
 
     # Act
     case.target.execute(SESSION)
@@ -354,7 +416,7 @@ def test_should_wake_the_dm_and_end_the_dev_agent_when_the_result_is_blocked(tmp
 
 def test_should_name_the_reason_in_the_dm_item_when_the_result_is_blocked(tmp_path):
     # Arrange
-    case = _dev(tmp_path, status="in-progress")
+    case = _dev(tmp_path, status="blocked")
 
     # Act
     case.target.execute(SESSION)
@@ -362,8 +424,9 @@ def test_should_name_the_reason_in_the_dm_item_when_the_result_is_blocked(tmp_pa
     # Assert
     [item] = case.records.paths[DM_INBOX]
     assert item.fields["summary"] == (
-        f"Story {STORY} build result: blocked; status stayed in-progress: no flip to in-review"
+        f"Story {STORY} build result: blocked; status stayed blocked: no flip to in-review"
     )
+    assert case.records.paths.get(VALIDATOR_INBOX, []) == []
 
 
 def test_should_ring_the_dm_with_one_build_result_item_when_the_result_is_written(tmp_path):
@@ -390,8 +453,142 @@ def test_should_wake_the_dm_and_end_the_dev_agent_when_the_result_is_written(tmp
     # Assert
     assert case.bus.commands == [
         WakeAgentCommand("delivery-manager", "build-result"),
+        WakeAgentCommand(VALIDATOR_ID, "build-result"),
         StopSessionCommand(DEV_ID, "story-end"),
     ]
+
+
+def test_should_write_the_result_end_the_session_and_wake_the_dm_and_the_validator_when_the_branch_and_pr_hold_head(
+    tmp_path,
+):
+    # Arrange
+    case = _dev(tmp_path)
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", HEAD)
+    [item] = case.records.paths[VALIDATOR_INBOX]
+    assert (item.fields["to"], item.fields["item"], item.fields["ref"]) == (
+        VALIDATOR_ID,
+        "build-result",
+        result.id,
+    )
+    assert result.fields["head"][:12] in item.fields["summary"]
+    assert case.bus.commands == [
+        WakeAgentCommand("delivery-manager", "build-result"),
+        WakeAgentCommand(VALIDATOR_ID, "build-result"),
+        StopSessionCommand(DEV_ID, "story-end"),
+    ]
+
+
+def test_should_write_no_result_and_keep_the_dev_session_when_the_spec_is_in_review_and_no_pr_holds_head(
+    tmp_path,
+):
+    # Arrange
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None))
+
+    # Act
+    answer = case.target.execute(SESSION)
+
+    # Assert
+    assert (case.results(), case.bus.commands, answer.to_data()) == ([], [], {})
+    assert case.records.paths.get(DM_INBOX, []) == []
+    assert case.records.paths.get(VALIDATOR_INBOX, []) == []
+
+
+def test_should_write_no_result_when_the_remote_branch_lags_head_even_with_an_open_pr(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, git=_read_git(remote=BASELINE))
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    assert case.results() == []
+    assert case.records.paths.get(DM_INBOX, []) == []
+
+
+def test_should_write_a_blocked_result_naming_the_head_when_build_pr_wait_min_passes_with_no_pr(tmp_path):
+    # Arrange
+    clock = [NOW]
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: clock[0])
+
+    # Act
+    case.target.execute(SESSION)
+    clock[0] = NOW + timedelta(minutes=15)
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["reason"]) == (
+        "blocked",
+        f"no PR at {HEAD[:12]}",
+    )
+    assert case.bus.commands[-1] == StopSessionCommand(DEV_ID, "story-end")
+
+
+def test_should_write_nothing_when_the_wait_has_not_passed_at_a_second_read(tmp_path):
+    # Arrange
+    clock = [NOW]
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: clock[0])
+
+    # Act
+    case.target.execute(SESSION)
+    clock[0] = NOW + timedelta(minutes=14)
+    case.target.execute(SESSION)
+
+    # Assert
+    assert case.results() == []
+
+
+def test_should_ring_the_dm_and_the_validator_once_when_the_pr_appears_for_a_recorded_in_review_head(
+    tmp_path,
+):
+    # Arrange
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{HEAD[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": HEAD},
+        NOW,
+    )
+    github = FakeBuildGitHub(pull=None)
+    case = _case(
+        tmp_path,
+        {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building"), result]},
+        github=github,
+    )
+
+    # Act
+    case.target.execute_loop()
+    github.pull = 42
+    case.target.execute_loop()
+    case.target.execute_loop()
+
+    # Assert
+    assert [item.fields["ref"] for item in case.records.paths[DM_INBOX]] == [result.id]
+    assert [item.fields["ref"] for item in case.records.paths[VALIDATOR_INBOX]] == [result.id]
+
+
+def test_should_not_ring_the_validator_when_the_recorded_head_is_blocked(tmp_path):
+    # Arrange
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{HEAD[:12]}:0",
+        {"story_id": STORY, "status": "blocked", "head": HEAD, "reason": "the build wrote none"},
+        NOW,
+    )
+    case = _case(tmp_path, {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building"), result]})
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert case.records.paths.get(VALIDATOR_INBOX, []) == []
 
 
 def test_should_move_the_run_evidence_out_of_the_worktree_when_the_result_is_read(tmp_path):
@@ -417,7 +614,7 @@ def test_should_move_the_run_evidence_out_of_the_worktree_when_the_result_is_rea
 
 def test_should_read_git_status_after_the_evidence_leaves_when_the_result_is_read(tmp_path):
     # Arrange
-    class WatchingGit(FakeGit):
+    class WatchingGit(ReadGit):
         """`status` fails while the run's own result file still sits in the worktree (D3)."""
 
         def status(self, worktree):
@@ -427,7 +624,12 @@ def test_should_read_git_status_after_the_evidence_leaves_when_the_result_is_rea
     case = _dev(
         tmp_path,
         evidence=("bmad-build-auto-result-1.md",),
-        git=WatchingGit(refs={"HEAD": HEAD}, changed=(SPEC,), changes=[(".x", False, False)], files=_files()),
+        git=WatchingGit(
+            refs={"HEAD": HEAD, f"origin/{BRANCH}": HEAD},
+            changed=(SPEC,),
+            changes=[(".x", False, False)],
+            files=_files(),
+        ),
     )
 
     # Act
@@ -453,7 +655,7 @@ def test_should_write_nothing_on_a_repeat_read_when_the_attempt_already_has_a_re
 
 def test_should_write_nothing_on_a_repeat_read_when_the_blocked_result_is_recorded(tmp_path):
     # Arrange
-    case = _dev(tmp_path, status="in-progress")
+    case = _dev(tmp_path, status="blocked")
     case.target.execute(SESSION)
     written = len(case.records.paths[RUN_LOG])
     rung = list(case.bus.commands)
@@ -498,6 +700,9 @@ def test_should_answer_the_first_record_when_a_retry_writes_the_same_result(tmp_
         records,
         FakeRegistry([session]),
         _read_git(),
+        FakeBuildGitHub(),
+        FakeAppToken(),
+        FakeConfig(),
         FakeLocks(),
         FakeProcess(),
         bus,
@@ -657,8 +862,12 @@ def test_should_write_a_blocked_result_when_the_claim_recorded_no_sha(tmp_path):
 
 def test_should_read_the_next_story_when_one_run_cannot_be_read(tmp_path):
     # Arrange
-    class HalfBrokenGit(FakeGit):
+    class HalfBrokenGit(ReadGit):
         """`status` raises for one Story's worktree, as a locked index would."""
+
+        def current_branch(self, worktree):
+            story = OTHER if f"story-{OTHER}" in str(worktree) else STORY
+            return f"story/{story}-build"
 
         def status(self, worktree):
             if f"story-{STORY}" in str(worktree):
@@ -676,7 +885,11 @@ def test_should_read_the_next_story_when_one_run_cannot_be_read(tmp_path):
     case = _case(
         tmp_path,
         runs,
-        git=HalfBrokenGit(refs={"HEAD": HEAD}, changed=(other_spec,), files=_files((other_spec,))),
+        git=HalfBrokenGit(
+            refs={"HEAD": HEAD, f"origin/{BRANCH}": HEAD, f"origin/story/{OTHER}-build": HEAD},
+            changed=(other_spec,),
+            files=_files((other_spec,)),
+        ),
     )
     _worktree(tmp_path, story_id=OTHER, names=(other_spec,))
 
