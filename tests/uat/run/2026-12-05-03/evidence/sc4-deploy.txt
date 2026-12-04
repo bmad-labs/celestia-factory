@@ -1,0 +1,9 @@
+origin/main: cf498c7cc3674ba681c4fed85621fc336a9d954e
+VERSION: 0.1.0
+tree: ad64a7f6a32feb366eb0aa1b8973668936fa5cbd
+stdout-only marker: 1
+CF304-both-ends marker: 1
+tracked .pyc: 0
+config always_review: always_review = ["**"]                      # UAT run 2026-12-05-03: every path is Silver (restored after the run)
+staging tip: 8e73e01be44db6407bc04b58bfa0454a86643f25
+runner tree: /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/ad64a7f6a32feb366eb0aa1b8973668936fa5cbd
