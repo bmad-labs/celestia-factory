@@ -34,7 +34,8 @@ def retro_pr_only(paths: Sequence[str], tree: Sequence[str]) -> str | None:
     """`None` when the change is a valid Retro output; else the path or fact to refuse.
 
     `paths` are the PR's changed paths and `tree` is every file its head commit holds. A changed document
-    the head no longer holds is a deletion and is refused; so is a deleted `sprint-status.yaml`.
+    the head no longer holds is a deletion and is refused; so is a deleted `sprint-status.yaml`. A quick
+    unit has no `sprint-status.yaml` at all, so its Retro PR passes without one.
     """
     offender = next((path for path in paths if not _matches(path, RETRO_OUTPUTS)), None)
     if offender is not None:
@@ -43,7 +44,7 @@ def retro_pr_only(paths: Sequence[str], tree: Sequence[str]) -> str | None:
     kept = next((path for path in documents if path in tree), None)
     if kept is None:
         return documents[0] if documents else next(iter(paths), NO_RETRO_DOCUMENT)
-    if DM_SPRINT_STATUS not in tree:
+    if DM_SPRINT_STATUS in paths and DM_SPRINT_STATUS not in tree:
         return DM_SPRINT_STATUS
     return None
 

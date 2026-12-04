@@ -81,19 +81,25 @@ def always_review_flags(paths: Iterable[str], globs: Iterable[str]) -> tuple[Ris
     return tuple(found)
 
 
-def dependency_flags(manifests: Mapping[str, tuple[str, str]]) -> tuple[RiskFlag, ...]:
-    """One flag per dependency the head manifest adds or upgrades across a major version.
+def dependency_flags(
+    manifests: Mapping[str, tuple[str, str]], planned: Iterable[str] = ()
+) -> tuple[RiskFlag, ...]:
+    """One flag per dependency the head manifest adds outside the plan or upgrades across a major version.
 
-    `manifests` maps each changed manifest path to its base text and its head text. A removed dependency
-    and a compatible upgrade raise nothing.
+    `manifests` maps each changed manifest path to its base text and its head text. `planned` is the
+    Story's `dependencies` from `factory-plan.yaml`: a package the plan names is silent, while a new name
+    outside it is `unplanned-dependency` (RD-8). A removed dependency and a compatible upgrade raise
+    nothing; a major upgrade of a planned package still does.
     """
+    named = frozenset(planned)
     found = []
     for path, (base_text, head_text) in manifests.items():
         base = _dependencies(path, base_text)
         head = _dependencies(path, head_text)
         for name, version in head.items():
             if name not in base:
-                found.append(RiskFlag(UNPLANNED_DEPENDENCY, path))
+                if name not in named:
+                    found.append(RiskFlag(UNPLANNED_DEPENDENCY, path))
                 continue
             if _first_number(version) > _first_number(base[name]):
                 found.append(RiskFlag(MAJOR_UPGRADE, path))

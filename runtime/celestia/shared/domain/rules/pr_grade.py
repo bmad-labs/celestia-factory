@@ -80,7 +80,7 @@ def _failed(
         failed.append(GATE_CHECK)
     results = holdout_results(holdouts, sha)
     # Fail closed on no result: a Story whose Scenarios all went unrecorded proves nothing.
-    all_passed = bool(results) and all(result == PASS for result in results.values())
+    all_passed = bool(results) and all(outcome.result == PASS for outcome in results.values())
     if not all_passed:
         failed.append(HOLDOUTS_FAILED)
     if verdict != APPROVE:

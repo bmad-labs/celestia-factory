@@ -2094,3 +2094,53 @@ def test_should_write_no_second_reading_when_the_state_move_replays(tmp_path):
 
     # Assert
     assert [record.kind for record in records.records(f"runs/{STORY}/cost.jsonl")] == ["cost.reading"]
+
+
+def _dm_items(world):
+    return world.records.records("agents/delivery-manager/inbox.jsonl")
+
+
+def test_should_write_one_detail_item_to_the_dm_when_the_review_gate_refuses(tmp_path):
+    # Arrange
+    gate = CheckRun("factory-quality", "completed", "success")
+    failed = CheckRun(
+        "factory-quality/tests",
+        "completed",
+        "failure",
+        None,
+        "3 tests failed\nE   assert 1 == 2",
+    )
+    checks = (gate, failed)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(pr=51))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    [item] = _dm_items(world)
+    assert item.fields["item"] == "health"
+    assert item.fields["ref"] == f"pr:51:sha:{VALIDATED_SHA}"
+    assert "factory-quality/tests: failure" in item.fields["detail"]
+    assert "assert 1 == 2" in item.fields["detail"]
+    assert VALIDATED_SHA in item.fields["detail"]
+    assert "assert 1 == 2" in refused.value.message
+
+
+def test_should_write_one_item_when_the_same_review_is_refused_twice(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality/tests", "completed", "failure"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    for _ in range(2):
+        with pytest.raises(FactoryError):
+            world.target.execute(_reviewing())
+
+    # Assert
+    assert len(_dm_items(world)) == 1

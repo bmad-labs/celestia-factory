@@ -5648,3 +5648,53 @@ def test_should_leave_a_grading_reading_alone_when_the_replay_finds_it(tmp_path)
 
     # Assert
     assert [command.state for command in asked] == ["grading"]
+
+
+QUICK_RETRO = ".ai-aftifacts/specs/spec-reset/RETROSPECTIVE.md"
+
+
+def _quick_retro_world(tmp_path):
+    """A quick unit's Retro PR: the head adds only `RETROSPECTIVE.md` and has no sprint-status line."""
+    return _world(
+        tmp_path,
+        seed_staging=[(PLAN_INDEX, STAGING_PLAN)],
+        head_branch="retro/spec-reset",
+        head_files=[(QUICK_RETRO, "# The reset retrospective\n")],
+    )
+
+
+def test_should_merge_a_quick_unit_retro_pr_when_it_adds_only_the_retrospective_document(tmp_path):
+    # Arrange
+    world = _quick_retro_world(tmp_path)
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    result = world.target.execute(_retro_request(world.head, work_unit="spec-reset"))
+
+    # Assert
+    assert result.to_data()["outcome"] == (
+        f"PR {PR} squash-merged to staging with the spec-reset retrospective reviewed by the Review Lead"
+    )
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_say_the_head_drops_sprint_status_when_a_retro_pr_deletes_it(tmp_path):
+    # Arrange
+    world = _retro_world(tmp_path)
+    scratch = tmp_path / "delete-sprint"
+    run_git("clone", "--quiet", str(world.origin), str(scratch))
+    run_git("checkout", "--quiet", "retro/epic-6", cwd=scratch)
+    run_git("rm", SPRINT, cwd=scratch)
+    run_git("commit", "--quiet", "-m", "drop the sprint status line", cwd=scratch)
+    run_git("push", "--quiet", "origin", "retro/epic-6", cwd=scratch)
+    head = run_git("rev-parse", "HEAD", cwd=scratch).strip()
+    world.github.state = replace(world.github.state, head_sha=head)
+    _seed_plan_verdict(world, head)
+
+    # Act
+    result = world.target.execute(_retro_request(head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF412"
+    assert f"its head drops `{SPRINT}`" in refused.fields["message"]

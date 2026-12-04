@@ -337,6 +337,7 @@ class GitHubGhApi:
                 _text(run, "status"),
                 _conclusion(run),
                 _optional_integer(run, "id"),
+                _check_summary(run),
             )
             for page in pages
             for run in (page.get("check_runs", []) if isinstance(page, dict) else [])
@@ -791,6 +792,18 @@ def _conclusion(run: Any) -> str | None:
     """`check_runs[].conclusion`: null while the run has not finished, which is not a failure."""
     value = run.get("conclusion") if isinstance(run, dict) else None
     return value if isinstance(value, str) and value else None
+
+
+def _check_summary(run: Any) -> str | None:
+    """`check_runs[].output.summary`, or its title when the summary is empty; None when it has neither."""
+    output = run.get("output") if isinstance(run, dict) else None
+    if not isinstance(output, dict):
+        return None
+    for field in ("summary", "title"):
+        value = output.get(field)
+        if isinstance(value, str) and value:
+            return value
+    return None
 
 
 def _moment(entry: Any, field: str) -> datetime:
