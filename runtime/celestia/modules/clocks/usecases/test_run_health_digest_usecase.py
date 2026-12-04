@@ -4,8 +4,10 @@ The record is the clock, so every case here seeds the newest `health.digest` and
 time. A read that fails reports nothing; the digest still lands, so the 15-minute clock moves.
 """
 
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -22,6 +24,7 @@ from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.health_digest import DELIVERY_MANAGER, DEPENDENCY_KEY
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.rules.sleep_gap import SLEEP_LOG
@@ -75,6 +78,30 @@ class WindowRecords:
 
     def find_by_request_id(self, path, request_id):
         return next((record for _, record in self.appended if record.request_id == request_id), None)
+
+
+class FakeConfig:
+    """A `ConfigRepository` whose only read here is `busy_no_progress_min`."""
+
+    def __init__(self, busy_no_progress_min=5) -> None:
+        self.busy_no_progress_min = busy_no_progress_min
+
+    def load(self):
+        timeouts = SimpleNamespace(busy_no_progress_min=self.busy_no_progress_min)
+        return SimpleNamespace(factory=SimpleNamespace(timeouts=timeouts))
+
+
+class FakeTranscripts:
+    """`TranscriptRepository.find` over files a test wrote; a missing id answers None."""
+
+    def __init__(self, paths=None) -> None:
+        self.paths = dict(paths or {})
+
+    def find(self, session_id):
+        return self.paths.get(session_id)
+
+    def slice(self, session_id, windows):
+        return ()
 
 
 class FakeHealthProblems:
@@ -132,6 +159,16 @@ def _move(state, minutes_ago, request_id):
     )
 
 
+def _result(status="in-review", minutes_ago=1):
+    return Record.create(
+        "runner",
+        "run.build-result",
+        f"seed:result:{status}",
+        {"story_id": STORY, "status": status, "head": "3" * 40},
+        NOW - timedelta(minutes=minutes_ago),
+    )
+
+
 def _lab():
     return Record.create(
         "delivery-manager",
@@ -174,6 +211,8 @@ def _case(
     registry_error=None,
     errors=None,
     append_errors=None,
+    transcripts=None,
+    config=None,
 ):
     records = WindowRecords(
         {
@@ -208,6 +247,8 @@ def _case(
         bus,
         clock,
         Path("/factory/gate"),
+        config or FakeConfig(),
+        transcripts or FakeTranscripts(),
     )
     return records, checks, bus, target
 
@@ -606,6 +647,8 @@ def test_should_write_a_digest_that_matches_the_health_schema_when_a_problem_exi
         FakeBus(),
         FakeClock(NOW, awake_by_moment={NOW - timedelta(minutes=35): timedelta(minutes=35)}),
         tmp_path / "gate",
+        FakeConfig(),
+        FakeTranscripts(),
     )
 
     # Act
@@ -661,6 +704,8 @@ def test_should_not_be_due_when_a_logged_sleep_covers_the_window(tmp_path):
         FakeBus(),
         SystemClockApi(records),
         tmp_path / "gate",
+        FakeConfig(),
+        FakeTranscripts(),
     )
 
     # Act
@@ -784,6 +829,8 @@ def test_should_write_no_second_item_or_wake_when_a_second_runner_runs_in_the_sa
         bus,
         clock,
         tmp_path / "gate",
+        FakeConfig(),
+        FakeTranscripts(),
     )
 
     # Act
@@ -795,3 +842,93 @@ def test_should_write_no_second_item_or_wake_when_a_second_runner_runs_in_the_sa
     assert len(records.records("health.jsonl")) == 2
     assert len(records.records(inbox_log(DELIVERY_MANAGER))) == 1
     assert bus.commands == [WakeAgentCommand(DELIVERY_MANAGER, "health")]
+
+
+def test_should_write_a_digest_in_one_loop_when_a_building_run_has_no_live_validator():
+    # Arrange
+    records, _, bus, target = _case(
+        seeded={
+            "labs.jsonl": [_lab()],
+            "health.jsonl": [_digest(minutes_ago=1)],
+            RUN_LOG: [
+                _move("claimed", 6, "seed:claimed"),
+                _move("building", 5, "seed:building"),
+                _result(),
+            ],
+        },
+        awake=timedelta(minutes=1),
+    )
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert [(problem["check"], problem["subject"]) for problem in saved.fields["problems"]] == [
+        ("stuck-lab", STORY)
+    ]
+    [item] = _items(records)
+    assert "stuck-lab 4-11" in item.fields["summary"]
+    assert bus.commands == [WakeAgentCommand(DELIVERY_MANAGER, "health")]
+    assert answer.to_data() == {"woken": [DELIVERY_MANAGER]}
+
+
+def test_should_name_the_oldest_item_and_child_command_without_killing_when_a_busy_agent_stalls(tmp_path):
+    # Arrange
+    transcript = tmp_path / "session.jsonl"
+    transcript.touch()
+    moment = (NOW - timedelta(minutes=10)).timestamp()
+    os.utime(transcript, (moment, moment))
+    item = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=10))
+    busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY, story_id=None)
+    process = FakeProcess(children_of={PID: [9001]}, commands={9001: "claude -p slow build"})
+    records, _, _, target = _case(
+        seeded={
+            "health.jsonl": [_digest(minutes_ago=20)],
+            inbox_log("po"): [item],
+        },
+        sessions=[busy],
+        locks=FakeLocks(held={SESSION}),
+        process=process,
+        transcripts=FakeTranscripts({SESSION: transcript}),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    [problem] = [entry for entry in saved.fields["problems"] if entry["check"] == "hung-session"]
+    assert problem["subject"] == "po"
+    assert item.id in problem["detail"]
+    assert "claude -p slow build" in problem["detail"]
+    assert process.terminated == []
+    assert process.killed == []
+
+
+def test_should_use_busy_no_progress_min_when_the_config_sets_two_minutes(tmp_path):
+    # Arrange
+    transcript = tmp_path / "session.jsonl"
+    transcript.touch()
+    moment = (NOW - timedelta(minutes=3)).timestamp()
+    os.utime(transcript, (moment, moment))
+    item = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=3))
+    busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY, story_id=None)
+    records, _, _, target = _case(
+        seeded={
+            "health.jsonl": [_digest(minutes_ago=20)],
+            inbox_log("po"): [item],
+        },
+        sessions=[busy],
+        locks=FakeLocks(held={SESSION}),
+        process=FakeProcess(children_of={PID: [9001]}, commands={9001: "claude -p slow build"}),
+        transcripts=FakeTranscripts({SESSION: transcript}),
+        config=FakeConfig(busy_no_progress_min=2),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert "hung-session" in [problem["check"] for problem in saved.fields["problems"]]

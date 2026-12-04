@@ -308,7 +308,8 @@ and no move clears it.
 ## Merge a Plan PR
 
 A Plan PR changes the plan, not product code. Two paths decide it, and the runner picks one from the
-plan the PR carries:
+plan the PR carries. Ask the Review Lead to review the head, then request the merge on its `approve`
+verdict at that SHA; never recheck on a timer.
 
 - **Inside an approved work unit.** When the PR changes only Stories of a work unit that already holds
   `approved_by:`, the Review Lead's `approve` verdict at the head SHA is the whole approval. Read the

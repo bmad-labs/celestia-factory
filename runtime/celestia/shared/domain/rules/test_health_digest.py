@@ -10,28 +10,36 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.help_request import HelpRequest
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.help_step import HelpStep
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.health_digest import (
+    BLOCKED_SESSION,
     DELIVERY_MANAGER,
     DEPENDENCY_CHANGED,
     DEPENDENCY_KEY,
     HEALTH_PROBLEM,
+    HUNG_SESSION,
     STAGING_FAILING,
     STALE_CLAIM,
     STUCK_LAB,
     Problem,
+    blocked_sessions,
     dedupe,
     dependency_changed,
     digest_due,
     digest_item,
     digest_record,
     failing_checks,
+    hung_sessions,
     last_digest,
     new_problems,
     recorded_problems,
     stale_claims,
     stuck_labs,
+    unanswered_help_requests,
 )
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.github_objects import CheckRun
@@ -96,6 +104,16 @@ def _run(state, minutes_ago, story_id=STORY, lab_id=LAB):
 
 def _live_dev(story_id=STORY):
     return make_session(f"{LAB}-dev", Role.DEV, SESSION, PID, story_id=story_id)
+
+
+def _result(status, minutes_ago=1):
+    return Record.create(
+        "runner",
+        "run.build-result",
+        f"seed:result:{status}",
+        {"story_id": STORY, "status": status, "head": "3" * 40},
+        NOW - timedelta(minutes=minutes_ago),
+    )
 
 
 def _digest(problems, minutes_ago=20):
@@ -168,6 +186,110 @@ def test_should_skip_a_parked_run_when_its_dev_still_lives():
         FakeLocks(held={SESSION}),
         FakeProcess(),
         FakeClock(NOW, awake=timedelta(minutes=40)),
+    )
+
+    # Assert
+    assert found == ()
+
+
+def test_should_report_one_problem_naming_the_story_and_the_lab_when_a_building_run_has_an_in_review_result_and_no_live_validator():
+    # Arrange
+    logs = [_run("claimed", 6) + _run("building", 5) + [_result("in-review")]]
+    expected = Problem(
+        STUCK_LAB,
+        STORY,
+        f"Story {STORY} at building in {LAB} with an in-review result; no live {LAB}-validator",
+    )
+
+    # Act
+    found = blocked_sessions(logs, [], FakeLocks(), FakeProcess(), ())
+    repeated = dedupe((*blocked_sessions(logs, [], FakeLocks(), FakeProcess(), ()), *found))
+
+    # Assert
+    assert found == (expected,)
+    assert repeated == (expected,)
+
+
+def test_should_report_nothing_when_the_story_at_building_has_a_live_validator():
+    # Arrange
+    logs = [_run("claimed", 6) + _run("building", 5) + [_result("in-review")]]
+    validator = make_session(f"{LAB}-validator", Role.VALIDATOR, SESSION, PID)
+
+    # Act
+    found = blocked_sessions(logs, [validator], FakeLocks(held={SESSION}), FakeProcess(), ())
+
+    # Assert
+    assert found == ()
+
+
+def test_should_name_the_agent_and_the_request_when_a_help_request_has_no_live_session():
+    # Arrange
+    request = HelpRequest(
+        id="help-1",
+        step=HelpStep.LAB,
+        helpers=("lab-1-validator",),
+        requester="lab-1-dev",
+        opened_at=NOW,
+    )
+
+    # Act
+    found = unanswered_help_requests((request,), [], FakeLocks(), FakeProcess())
+
+    # Assert
+    assert found == (Problem(HEALTH_PROBLEM, "lab-1-validator", "help request help-1 has no live session"),)
+
+
+def test_should_report_one_problem_and_one_user_notice_when_an_agent_is_waiting():
+    # Arrange
+    waiting = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.WAITING, story_id=None)
+
+    # Act
+    found = blocked_sessions((), [waiting], FakeLocks(held={SESSION}), FakeProcess(), ())
+
+    # Assert
+    assert found == (Problem(BLOCKED_SESSION, "po", "waiting for the User"),)
+
+
+def test_should_name_the_oldest_item_and_its_child_command_when_a_busy_agent_makes_no_progress():
+    # Arrange
+    busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY)
+    first = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=12))
+    second = Record.create("po", "inbox.item", "item-2", {"to": "po"}, NOW - timedelta(minutes=2))
+
+    # Act
+    found = hung_sessions(
+        [busy],
+        {"po": [first, second]},
+        {"po": NOW - timedelta(minutes=12)},
+        {"po": "claude -p build"},
+        NOW,
+        5,
+    )
+
+    # Assert
+    assert found == (
+        Problem(
+            HUNG_SESSION,
+            "po",
+            f"busy with no progress for 12 minutes; oldest item {first.id}; "
+            "oldest child command: claude -p build",
+        ),
+    )
+
+
+def test_should_report_nothing_when_a_busy_agent_transcript_grew_within_the_window():
+    # Arrange
+    busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY)
+    first = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=12))
+
+    # Act
+    found = hung_sessions(
+        [busy],
+        {"po": [first]},
+        {"po": NOW - timedelta(minutes=1)},
+        {"po": "claude -p build"},
+        NOW,
+        5,
     )
 
     # Assert

@@ -99,7 +99,8 @@ class WakeAgentHandler:
         state = self._states.get(entry.agent_id)
         status = self._status(entry, pin)
         if status == SessionStatus.BUSY:
-            # The Agent works: the rung that landed reached it.
+            # The Agent works: the rung that landed reached it. A busy Agent that stops growing is the
+            # health digest's `hung-session` row, so no extra rung is added here.
             return self._done(entry.agent_id, state)
         if command.message is not None:
             return self._send_carried(entry, command.message, status)
