@@ -1,3 +1,4 @@
+import hashlib
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -321,7 +322,8 @@ class SetRunStateUseCase:
         head finds the item and writes no second one. The item never hides the `CF304` refusal.
         """
         try:
-            request_id = f"runner:review-blocked:{request.story_id}:{sha}"
+            digest = hashlib.sha256(refusal.encode("utf-8")).hexdigest()[:12]
+            request_id = f"runner:review-blocked:{request.story_id}:{sha}:{digest}"
             log = inbox_log(DELIVERY_MANAGER)
             if self._records.find_by_request_id(log, request_id) is not None:
                 return

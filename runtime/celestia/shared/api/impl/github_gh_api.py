@@ -798,8 +798,8 @@ def _conclusion(run: Any) -> str | None:
 # The HTML a check summary writes, which the review prompt and the DM inbox must not carry. Only these
 # names are tags: `<nil>` and `Vec<String>` are real output and stay.
 _HTML_TAG = re.compile(
-    r"</?(?:a|abbr|b|blockquote|br|code|del|details|div|em|h[1-6]|hr|i|img|ins|kbd|li|ol|p|pre|s|"
-    r"script|span|strong|style|sub|summary|sup|table|tbody|td|th|thead|tr|u|ul)\b[^<>]*>",
+    r"</?(?:a|abbr|b|blockquote|br|code|del|details|div|em|h[1-6]|hr|i|iframe|img|ins|kbd|li|object|"
+    r"ol|p|pre|s|script|span|strong|style|sub|summary|sup|svg|table|tbody|td|th|thead|tr|u|ul)\b[^<>]*>",
     re.IGNORECASE,
 )
 

@@ -12,7 +12,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.rules.quality_contract import capped_tail
 from celestia.shared.domain.types.github_objects import CheckRun
 
 GATE_CHECK = "factory-quality"
@@ -62,7 +61,8 @@ def _refusal(
     if not checked:
         return f"no check ran at `{short}`"
     if not _all_review_checks_passed(checked):
-        return f"{GATE_CHECK} is not green at `{short}`: {_not_passing(checked)}"
+        prefix = f"{GATE_CHECK} is not green at `{short}`: "
+        return prefix + _not_passing(checked, REFUSAL_LIMIT - len(prefix))
     results = holdout_results(holdouts, sha)
     if not results:
         return (
@@ -112,23 +112,36 @@ def review_packet(sha: str, checks: Iterable[CheckRun], holdouts: Iterable[Recor
     return "\n".join(lines)
 
 
-def _not_passing(checks: Iterable[CheckRun]) -> str:
+def _not_passing(checks: Iterable[CheckRun], limit: int) -> str:
     """Each check that did not finish or did not pass, with the fact that stopped the gate.
 
-    A failed check carries its summary and the last lines of its output, capped, so the refusal names
-    the cause instead of only the check's name.
+    A failed check carries its summary and output tail, so the refusal names the cause instead of only
+    the check's name. When the lines do not fit the one-sentence limit, the cut names how many checks
+    were left out.
     """
-    return ", ".join(
+    lines = [
         _failure_line(run)
         for run in checks
         if run.status != COMPLETED or run.conclusion not in REVIEW_PASSING
-    )
+    ]
+    for kept in range(len(lines), -1, -1):
+        dropped = len(lines) - kept
+        text = ", ".join(lines[:kept])
+        marker = f"… and {dropped} more check{'s' if dropped != 1 else ''}" if dropped else ""
+        candidate = f"{text} {marker}" if text and marker else (marker or text)
+        if len(candidate) <= limit:
+            return candidate
+    return f"… and {len(lines)} more check{'s' if len(lines) != 1 else ''}"
 
 
 def _failure_line(run: CheckRun) -> str:
-    """`<name>: <conclusion> — <summary or capped tail>`, when the check reported output."""
+    """`<name>: <conclusion> — <summary or tail>`, when the check reported output.
+
+    The tail is not capped here: the check's own tail is capped per stream when it is built, and a
+    product CI summary is bounded by the whole-refusal cap, so a second cut would drop stdout's error.
+    """
     line = _check_line(run)
-    tail = capped_tail(run.summary or "")
+    tail = (run.summary or "").strip()
     return f"{line} — {tail}" if tail else line
 
 

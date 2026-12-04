@@ -2161,7 +2161,7 @@ class UnreadableDmInbox:
         return self._inner.find_by_request_id(path, request_id)
 
 
-def _seed_criterion(world, criterion, result, sha=VALIDATED_SHA):
+def _seed_criterion(world, criterion, result, sha=VALIDATED_SHA, token=None):
     """One proven acceptance criterion the App Validator recorded at `sha`."""
     content = {
         "target": "story",
@@ -2170,8 +2170,9 @@ def _seed_criterion(world, criterion, result, sha=VALIDATED_SHA):
         "result": result,
         "story_id": STORY,
     }
+    key = token or criterion
     record = Record.create(
-        "lab-1-validator", "holdout.result", f"seed:criterion:{criterion}:{sha}:{result}", content, NOW
+        "lab-1-validator", "holdout.result", f"seed:criterion:{key}:{sha}:{result}", content, NOW
     )
     return world.records.append(f"runs/{STORY}/holdouts.jsonl", record)
 
@@ -2252,8 +2253,9 @@ def test_should_write_one_item_at_each_head_when_the_review_is_refused_twice(tmp
 
     # Assert
     [first, second] = _dm_items(world)
-    assert first.request_id == f"runner:review-blocked:{STORY}:{VALIDATED_SHA}"
-    assert second.request_id == f"runner:review-blocked:{STORY}:{second_sha}"
+    assert first.request_id.startswith(f"runner:review-blocked:{STORY}:{VALIDATED_SHA}:")
+    assert second.request_id.startswith(f"runner:review-blocked:{STORY}:{second_sha}:")
+    assert first.request_id != second.request_id
 
 
 def test_should_cap_the_dm_detail_when_the_check_summary_is_sixty_four_kilobytes(tmp_path):
@@ -2272,21 +2274,18 @@ def test_should_cap_the_dm_detail_when_the_check_summary_is_sixty_four_kilobytes
         act()
     [item] = _dm_items(world)
     assert len(summary) >= 64_000
-    assert len(refused.value.message) < 1_200
+    assert len(refused.value.message) <= 4_000
+    assert refused.value.message.endswith("… and 1 more check")
     assert len(item.fields["detail"]) <= 4_000
-    assert "E   line 320" in item.fields["detail"]
+    assert item.fields["detail"].startswith(f"PR 51 at {VALIDATED_SHA}:")
 
 
-def test_should_slice_the_dm_detail_at_the_item_limit_when_six_checks_fail(tmp_path):
+def test_should_slice_the_dm_detail_at_the_item_limit_when_the_refusal_is_long(tmp_path):
     # Arrange
-    summary = "".join(f"E   line {number} " + "x" * 190 + "\n" for number in range(1, 321))
-    failing = tuple(
-        CheckRun(f"factory-quality/check-{number}", "completed", "failure", number, summary)
-        for number in range(1, 7)
-    )
-    world = _world(tmp_path, checks=(CheckRun("factory-quality", "completed", "success", 99), *failing))
+    world = _world(tmp_path, checks=(CheckRun("factory-quality", "completed", "success"),))
     _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
     _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+    _seed_criterion(world, "x" * 5_000, "fail", token="long")
 
     # Act
     act = lambda: world.target.execute(_reviewing(pr=51))
@@ -2298,3 +2297,43 @@ def test_should_slice_the_dm_detail_at_the_item_limit_when_six_checks_fail(tmp_p
     expected = (f"PR 51 at {VALIDATED_SHA}:\n" + refused.value.message)[:4_000]
     assert item.fields["detail"] == expected
     assert len(item.fields["detail"]) == 4_000
+
+
+def test_should_keep_stdout_lines_when_stderr_lines_follow_them_in_cf304(tmp_path):
+    # Arrange
+    lines = [f"stdout-{number}" for number in range(1, 11)]
+    lines += [f"stderr-{number}" for number in range(1, 11)]
+    checks = (CheckRun("factory-quality/tests", "completed", "failure", 1, "\n".join(lines)),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(pr=51))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    [item] = _dm_items(world)
+    assert "stdout-1" in refused.value.message
+    assert "stderr-10" in refused.value.message
+    assert "stdout-1" in item.fields["detail"]
+
+
+def test_should_write_a_second_item_when_the_refusal_changes_at_one_head(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality/tests", "completed", "failure"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+    with pytest.raises(FactoryError):
+        world.target.execute(_reviewing())
+    world.github.checks = (CheckRun("factory-quality", "completed", "success"),)
+
+    # Act
+    with pytest.raises(FactoryError):
+        world.target.execute(_reviewing())
+
+    # Assert
+    [first, second] = _dm_items(world)
+    assert first.request_id != second.request_id

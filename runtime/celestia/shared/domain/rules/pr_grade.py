@@ -75,7 +75,7 @@ def _failed(
     checked = newest_checks(checks)
     failed = [run.name for run in checked if run.name != GATE_CHECK and not _passed(run)]
     gates = tuple(run for run in checked if run.name == GATE_CHECK)
-    # Every Factory `factory-quality` run must be green: a second one cannot mask a red gate.
+    # Every Factory `factory-quality` run must be green; only the newest attempt of each name counts.
     if not gates or any(not _passed(gate) for gate in gates):
         failed.append(GATE_CHECK)
     results = holdout_results(holdouts, sha)

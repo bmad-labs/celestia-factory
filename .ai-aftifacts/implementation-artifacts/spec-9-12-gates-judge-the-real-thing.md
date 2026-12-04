@@ -8,7 +8,7 @@ baseline_commit: '67de6ed'
 deferred:
   - summary: '`shared-domain.md`''s `risk_flags` row now names RD-8 and `stories[].dependencies` (clause 18, `f813162`); the entity field itself is carried by the plan schema and the code, and that design row does not enumerate entity fields.'
     owner: 'Architect — design clause 18 (landed)'
-  - summary: 'The live court leg is `TC-9.12-01`, NOT RUN: the case is drivable with the court harness on `factory-lab`, and this build started no court.'
+  - summary: 'The live court leg is `TC-9.12-01`, NOT RUN: it needs a live court on `factory-lab`, and this build started no court.'
     owner: 'Story 9.12 case owner — live court run'
   - summary: 'The DM item''s `ref` is `pr:<n>:sha:<sha>` when the move names a PR, else `sha:<sha>`: the use case holds no check-run URL. The `detail` carries the SHA and the PR number.'
     owner: 'Story 9.12 builder (accepted)'
@@ -62,9 +62,9 @@ code.
 | --- | --- |
 | 1 | `modules/story/usecases/test_record_holdout_result_usecase.py` — `test_should_record_a_criterion_result_when_the_story_has_no_holdout_scenario`, `test_should_accept_a_criterion_result_when_the_target_is_story`, `test_should_refuse_cf101_when_a_staging_result_names_a_criterion`, `test_should_refuse_cf101_when_a_result_names_both_a_scenario_and_a_criterion`, `test_should_refuse_cf101_when_a_result_names_neither_a_scenario_nor_a_criterion`; `shared/domain/rules/test_review_packet.py` — `test_should_pass_the_review_gate_when_the_only_record_is_a_proven_criterion_at_sha`, `test_should_name_the_failed_criterion_when_one_fails_at_sha`, `test_should_show_the_criterion_lines_when_the_packet_is_built`, `test_should_keep_a_scenario_and_a_criterion_apart_when_their_ids_match`; `modules/story/usecases/test_set_run_state_usecase.py` — `test_should_write_one_reviewing_move_when_the_only_result_is_a_criterion` |
 | 2 | `apps/test_quality_app.py` — `test_should_read_the_value_from_stdout_when_stderr_holds_a_number`, `test_should_fail_when_stdout_holds_no_number_and_stderr_does`, `test_should_name_the_stderr_line_when_a_zero_check_fails`, `test_should_carry_stdout_then_stderr_in_the_summary_when_a_measured_check_fails`, `test_should_carry_stdout_then_stderr_in_the_summary_when_a_zero_check_fails`, `test_should_attach_the_output_tail_when_a_measured_check_fails`, `test_should_keep_the_stdout_error_when_ten_stderr_lines_follow_it` |
-| 3 | `shared/domain/rules/test_risk_flags.py` — `test_should_raise_no_unplanned_flag_when_the_package_is_in_the_plans_dependencies`, `test_should_raise_one_when_the_package_is_not_listed`, `test_should_still_flag_a_major_upgrade_when_the_package_is_planned`, `test_should_match_a_planned_package_case_insensitively`, `test_should_match_a_planned_package_across_a_dot_and_a_hyphen`; `shared/files/repositories/test_yaml_plan_repository.py` — the `dependencies` assertions in `test_should_load_both_flows_in_one_order_when_the_plan_is_valid`; `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_raise_no_dependency_flag_when_the_plans_dependencies_name_the_package`, `test_should_raise_the_dependency_flag_when_the_plan_does_not_name_the_package` |
+| 3 | `shared/domain/rules/test_risk_flags.py` — `test_should_raise_no_unplanned_flag_when_the_package_is_in_the_plans_dependencies`, `test_should_raise_one_when_the_package_is_not_listed`, `test_should_still_flag_a_major_upgrade_when_the_package_is_planned`, `test_should_match_a_planned_package_case_insensitively`, `test_should_match_a_planned_package_across_an_underscore_and_a_hyphen`, `test_should_keep_a_dot_distinct_when_the_plan_names_a_hyphen`; `shared/files/repositories/test_yaml_plan_repository.py` — the `dependencies` assertions in `test_should_load_both_flows_in_one_order_when_the_plan_is_valid`; `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_raise_no_dependency_flag_when_the_plans_dependencies_name_the_package`, `test_should_raise_the_dependency_flag_when_the_plan_does_not_name_the_package` |
 | 4 | `shared/domain/rules/test_retro_pr_only.py` — `test_should_accept_a_quick_unit_retro_pr_when_it_adds_only_the_retrospective_document`; `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_merge_a_quick_unit_retro_pr_when_it_adds_only_the_retrospective_document`, `test_should_say_the_head_drops_sprint_status_when_a_retro_pr_deletes_it` |
-| 5 | `shared/domain/rules/test_review_packet.py` — `test_should_name_the_failing_checks_summary_and_tail_when_the_review_gate_refuses`, `test_should_cap_the_refusal_when_the_check_summary_is_sixty_four_kilobytes`, `test_should_cap_the_whole_refusal_when_six_checks_fail`, `test_should_read_only_the_newest_attempt_when_an_old_failure_has_a_green_retry`; `shared/domain/rules/test_pr_grade.py` — `test_should_pass_a_retried_check_when_its_newer_attempt_is_green`; `shared/domain/rules/test_quality_contract.py` — `test_should_cap_the_summary_at_the_last_ten_lines_when_a_check_fails`; `shared/api/impl/test_github_gh_api.py` — `test_should_read_the_check_summary_when_the_run_reported_one`, `test_should_read_the_title_when_the_check_summary_is_empty`, `test_should_strip_the_html_when_the_check_summary_holds_tags`, `test_should_strip_an_escaped_tag_when_the_check_summary_holds_one`, `test_should_keep_angle_bracket_output_when_it_is_not_a_tag`; `modules/talk/usecases/test_read_inbox_usecase.py` — `test_should_return_the_detail_when_a_dm_item_carries_one`, `test_should_leave_the_detail_out_when_the_item_holds_none`; `modules/story/usecases/test_set_run_state_usecase.py` — `test_should_write_one_detail_item_to_the_dm_when_the_review_gate_refuses`, `test_should_write_one_item_when_the_same_review_is_refused_twice`, `test_should_answer_cf304_when_the_dm_inbox_cannot_be_read`, `test_should_write_one_item_at_each_head_when_the_review_is_refused_twice`, `test_should_cap_the_dm_detail_when_the_check_summary_is_sixty_four_kilobytes`, `test_should_slice_the_dm_detail_at_the_item_limit_when_six_checks_fail` |
+| 5 | `shared/domain/rules/test_review_packet.py` — `test_should_name_the_failing_checks_summary_and_tail_when_the_review_gate_refuses`, `test_should_cap_the_refusal_when_the_check_summary_is_sixty_four_kilobytes`, `test_should_cap_the_whole_refusal_when_six_checks_fail`, `test_should_read_only_the_newest_attempt_when_an_old_failure_has_a_green_retry`, `test_should_read_the_newest_attempt_when_the_green_run_is_listed_first`; `shared/domain/rules/test_pr_grade.py` — `test_should_pass_a_retried_check_when_its_newer_attempt_is_green`; `shared/domain/rules/test_quality_contract.py` — `test_should_cap_the_summary_at_the_last_ten_lines_when_a_check_fails`; `shared/api/impl/test_github_gh_api.py` — `test_should_read_the_check_summary_when_the_run_reported_one`, `test_should_read_the_title_when_the_check_summary_is_empty`, `test_should_strip_the_html_when_the_check_summary_holds_tags`, `test_should_strip_an_escaped_tag_when_the_check_summary_holds_one`, `test_should_keep_angle_bracket_output_when_it_is_not_a_tag`, `test_should_strip_each_embedded_tag_when_the_check_summary_holds_one`; `shared/domain/rules/test_health_digest.py` — `test_should_report_nothing_when_a_failed_staging_check_has_a_newer_green_attempt`; `shared/domain/rules/test_lesson_evidence.py` — `test_should_pass_when_a_failed_check_has_a_newer_green_attempt`; `modules/talk/usecases/test_read_inbox_usecase.py` — `test_should_return_the_detail_when_a_dm_item_carries_one`, `test_should_leave_the_detail_out_when_the_item_holds_none`; `modules/story/usecases/test_set_run_state_usecase.py` — `test_should_write_one_detail_item_to_the_dm_when_the_review_gate_refuses`, `test_should_write_one_item_when_the_same_review_is_refused_twice`, `test_should_answer_cf304_when_the_dm_inbox_cannot_be_read`, `test_should_write_one_item_at_each_head_when_the_review_is_refused_twice`, `test_should_cap_the_dm_detail_when_the_check_summary_is_sixty_four_kilobytes`, `test_should_slice_the_dm_detail_at_the_item_limit_when_the_refusal_is_long`, `test_should_keep_stdout_lines_when_stderr_lines_follow_them_in_cf304`, `test_should_write_a_second_item_when_the_refusal_changes_at_one_head` |
 
 ## Implementation Notes
 
@@ -86,25 +86,29 @@ code.
 - **Planned packages.** `Story.dependencies` is parsed from `stories[].dependencies` with a default `()`.
   `dependency_flags(manifests, planned)` is silent for a name in `planned`; a new name outside it is
   `unplanned-dependency`, and a major upgrade of a planned name is still `major-upgrade`. Both sides are
-  compared as the ecosystems do: case-folded, with runs of `-`, `_` and `.` as one `-`, so `PyYAML` matches
-  `pyyaml` and `zope.interface` matches `zope-interface`. The grade reads the Story's list through
+  compared as npm and Go compare them: case-folded, with runs of `-` and `_` as one `-`, so `PyYAML`
+  matches `pyyaml` and `zope_interface` matches `zope-interface`; a dot stays distinct, so `a.b` is not
+  `a-b`. The grade reads the Story's list through
   `_planned`, which answers `()` when the plan cannot be read: the grade already fails closed on that plan
   earlier, so the fallback never silently drops a real flag on a successful read.
 - **Retro.** `retro_pr_only` refuses `sprint-status.yaml` only when the PR changed it and the head no longer
   holds it; a quick unit with no such file passes. The merge path names that case `its head drops
   <path>`; any other refusal keeps the `changes <path>` sentence.
 - **CF304 and the DM.** `CheckRun.summary` reads `output.summary`, or `output.title` when the summary is
-  empty. Entities are decoded first and only real HTML tag names are then stripped, so an escaped
-  `<script>` is removed while `<nil>` and `Vec<String>` stay. The gate and the packet read only the newest
-  attempt per check name, by the highest `CheckRun.id`, so a retried green run is not blocked by an old
-  red one. `CheckVerdict.tail` carries the capped output of a failed command and `check_run_body` posts it
-  as `output.summary`, so the Factory's own red check names its cause when read back. `_not_passing`
-  appends the capped summary to the check line, and the whole refusal is cut at `REFUSAL_LIMIT` 4000. On
-  every `CF304` the `reviewing` move writes one `health` inbox item for the Delivery Manager, keyed
-  `runner:review-blocked:<story>:<sha>`, with `detail` holding `PR <n> at <sha>` then the same refusal
-  text, sliced at `DETAIL_LIMIT` 4000. The lookup, the record build and the append all sit in one guard,
-  so a broken inbox never hides the refusal. `agent.inbox` presents `detail` beside `summary`. A repeated
-  review at the same head finds the key and writes nothing; another head writes its own item.
+  empty. Entities are decoded first and only real tag names are then stripped, including `iframe`, `svg`
+  and `object`, so an escaped `<script>` is removed while `<nil>` and `Vec<String>` stay. The gate, the
+  packet, the `staging-failing` health check and the lesson evidence read only the newest attempt per
+  check name, by the highest `CheckRun.id`, so a retried green run is not blocked by an old red one.
+  `CheckVerdict.tail` carries the capped output of a failed command and `check_run_body` posts it as
+  `output.summary`, so the Factory's own red check names its cause when read back. `_not_passing` appends
+  each failed check's summary and tail without a second cut, and the whole refusal is bounded at
+  `REFUSAL_LIMIT` 4000; a cut ends with `… and N more checks`. On every `CF304` the `reviewing` move
+  writes one `health` inbox item for the Delivery Manager, keyed
+  `runner:review-blocked:<story>:<sha>:<refusal digest>`, with `detail` holding `PR <n> at <sha>` then the
+  same refusal text, sliced at `DETAIL_LIMIT` 4000. The digest makes a changed refusal at one head a new
+  item. The lookup, the record build and the append all sit in one guard, so a broken inbox never hides
+  the refusal. `agent.inbox` presents `detail` beside `summary`. A repeated review with the same refusal
+  finds the key and writes nothing.
 - **Length cap.** A CI summary can be 64 KB. The tail is capped once in `check_run_body` and again when the
   refusal is built, so `CF304` stays one readable sentence and `inbox.item.detail` stays under its 4000
   limit. `CF304` keeps its code and no new row was added.
@@ -145,8 +149,8 @@ stream, and the AC-4 quick-unit case failed under the old `sprint-status.yaml` c
 | 9.12-4 | PASS — a quick unit's Retro PR merges on the verdict, and only a real `sprint-status.yaml` deletion is refused with the drop sentence |
 | 9.12-5 | PASS — `CF304` names the check summary and tail, the check body carries the capped tail, and one `health` DM item per Story/SHA holds the same detail |
 
-**UAT:** `TC-9.12-01` is **NOT RUN**. The case is drivable with the court harness on `factory-lab`; this
-build wrote it and started no court, and it touched no `tests/uat/run/` folder.
+**UAT:** `TC-9.12-01` is **NOT RUN**. It needs a live court on `factory-lab`; this build wrote it, started
+no court, and touched no `tests/uat/run/` folder.
 
 **Not proven:** the live court path (a real Validator recording a criterion, a real red CI summary read back
 from GitHub, a real quick-unit Retro merge), and a real `go vet` run in the guest.
@@ -204,6 +208,29 @@ S3). S10 and S11 are recorded.
 | 1 `ruff format --check` | 1137 files already formatted |
 | 2 `ruff check` | All checks passed! |
 | 3 `pytest` | 6191 passed, 0 failed |
+| 4 `node --test` | 36 pass, 0 fail |
+
+## Fix round 3
+
+`triage-9-12-r3.md`: R1–R9 fixed.
+
+| Row | Fix | Revert proof |
+| --- | --- | --- |
+| R1 | The second tail cap in `_failure_line` is gone; the whole-refusal cap bounds it | `test_should_keep_stdout_lines_when_stderr_lines_follow_them_in_cf304` fails when the tail is re-capped from the end |
+| R2 | `iframe`, `svg` and `object` join the stripped tag set; `<nil>`/`Vec<String>` stay | `test_should_strip_each_embedded_tag_when_the_check_summary_holds_one` |
+| R3 | A cut refusal ends with `… and N more checks` | the six-check and 64 KB tests assert the marker |
+| R4 | The DM key carries the refusal digest | `test_should_write_a_second_item_when_the_refusal_changes_at_one_head` |
+| R5 | A reversed-list retry test | `test_should_read_the_newest_attempt_when_the_green_run_is_listed_first` |
+| R6 | Case and `-`/`_` fold; `.` stays distinct | `test_should_match_a_planned_package_across_an_underscore_and_a_hyphen`, `test_should_keep_a_dot_distinct_when_the_plan_names_a_hyphen` |
+| R7 | Newest attempt also in `staging-failing` and lesson evidence | `test_should_report_nothing_when_a_failed_staging_check_has_a_newer_green_attempt`, `test_should_pass_when_a_failed_check_has_a_newer_green_attempt` |
+| R8 | `pr_grade` comment names the newest-attempt rule | — |
+| R9 | The spec says the case needs a live court, not "drivable" | — |
+
+| Gate | Result |
+| --- | --- |
+| 1 `ruff format --check` | 1137 files already formatted |
+| 2 `ruff check` | All checks passed! |
+| 3 `pytest` | 6200 passed, 0 failed |
 | 4 `node --test` | 36 pass, 0 fail |
 
 ## Review Triage Log

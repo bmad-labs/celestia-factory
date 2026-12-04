@@ -21,6 +21,7 @@ from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.rules.inbox import ITEM, summary
 from celestia.shared.domain.rules.lesson_evidence import PASSING
 from celestia.shared.domain.rules.live_session import live_dev_session
+from celestia.shared.domain.rules.review_packet import newest_checks
 from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.shared.domain.types.health_problem import HealthProblem
 
@@ -129,7 +130,7 @@ def failing_checks(checks: Iterable[CheckRun]) -> tuple[Problem, ...]:
     """
     return tuple(
         Problem(STAGING_FAILING, check.name, f"{check.name} ended {check.conclusion}")
-        for check in checks
+        for check in newest_checks(checks)
         if check.conclusion is not None and check.conclusion not in PASSING
     )
 

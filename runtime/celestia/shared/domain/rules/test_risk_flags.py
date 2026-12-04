@@ -429,12 +429,23 @@ def test_should_match_a_planned_package_case_insensitively():
     assert target == ()
 
 
-def test_should_match_a_planned_package_across_a_dot_and_a_hyphen():
+def test_should_match_a_planned_package_across_an_underscore_and_a_hyphen():
     # Arrange
-    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"zope-interface": "^7.0.0"}}')}
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"zope_interface": "^7.0.0"}}')}
 
     # Act
-    target = dependency_flags(manifests, ("zope.interface",))
+    target = dependency_flags(manifests, ("zope-interface",))
 
     # Assert
     assert target == ()
+
+
+def test_should_keep_a_dot_distinct_when_the_plan_names_a_hyphen():
+    # Arrange
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"zope.interface": "^7.0.0"}}')}
+
+    # Act
+    target = dependency_flags(manifests, ("zope-interface",))
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json"),)
