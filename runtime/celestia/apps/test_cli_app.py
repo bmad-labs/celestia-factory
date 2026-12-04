@@ -451,6 +451,35 @@ def test_should_read_no_input_when_stdin_is_a_terminal(tmp_path, monkeypatch, ca
     assert json.loads(capsys.readouterr().out)["code"] == "CF207"
 
 
+def test_should_answer_with_cf207_when_inbox_gets_an_open_silent_stdin(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    read_fd, write_fd = os.pipe()  # the write end stays open: no data, no EOF, the shell's socket
+
+    class SilentStdin(io.StringIO):
+        """An open stdin with no data, like Claude Code gives a command that holds `<`."""
+
+        def fileno(self):
+            return read_fd
+
+        def read(self, *arguments):
+            raise AssertionError("celestia inbox must not read an open silent stdin")
+
+    target = main
+
+    try:
+        # Act
+        with running_runner():
+            exit_code = target(["inbox"], environment=ENVIRONMENT, source=SilentStdin())
+    finally:
+        os.close(read_fd)
+        os.close(write_fd)
+
+    # Assert
+    assert exit_code == 3
+    assert json.loads(capsys.readouterr().out)["code"] == "CF207"
+
+
 def test_should_exit_two_with_cf101_when_status_runs_outside_a_github_checkout(tmp_path, monkeypatch, capsys):
     # Arrange
     monkeypatch.chdir(tmp_path)
@@ -940,7 +969,7 @@ def test_should_send_the_flags_as_the_params_of_the_agent_method_when_a_command_
     assert exit_code == 0
 
 
-def test_should_send_the_stdin_object_when_the_flags_and_stdin_are_both_given(tmp_path, monkeypatch, capsys):
+def test_should_send_the_flags_and_not_the_stdin_object_when_both_are_given(tmp_path, monkeypatch, capsys):
     # Arrange
     monkeypatch.chdir(tmp_path)
     fake = RecordingRunner({"status": "ok", "code": "CF000", "message": "Done", "data": {}})
@@ -955,7 +984,7 @@ def test_should_send_the_stdin_object_when_the_flags_and_stdin_are_both_given(tm
     )
 
     # Assert
-    assert fake.calls == [("agent.records.tail", {"record": "memory", "n": 2})]
+    assert fake.calls == [("agent.records.tail", {"record": "diary"})]
     capsys.readouterr()
 
 

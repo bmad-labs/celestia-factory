@@ -4,7 +4,9 @@ The help and the field types come from `_api.json` through the generated catalog
 same contract the design package holds and never reads the design folder (D19).
 """
 
+import io
 import json
+import select
 from collections.abc import Mapping, Sequence
 from typing import Any, TextIO
 
@@ -32,7 +34,7 @@ def help_text(command: AgentCommand) -> str:
         "",
         command.description,
         "",
-        "Input: one JSON object on stdin, or these flags. Stdin wins when you give both.",
+        "Input: one JSON object on stdin, or these flags. With any flag, stdin is not read.",
         *(f"  {flag(name)}  {_kind(schema)}" for name, schema in properties.items()),
         "",
         "Input schema:",
@@ -45,16 +47,18 @@ def help_text(command: AgentCommand) -> str:
 
 
 def params_from(command: AgentCommand, argv: Sequence[str], source: TextIO) -> dict[str, Any]:
-    """The params of one call: the object on stdin when there is one, else the flags."""
-    from_stdin = object_on_stdin(source, command.command.removeprefix("celestia "))
-    if from_stdin is not None:
-        return from_stdin
-    return _flag_params(command, argv[len(command.words) :])
+    """The params of one call: the flags when the call has any, else the object on stdin."""
+    arguments = argv[len(command.words) :]
+    if arguments:
+        return _flag_params(command, arguments)
+    return object_on_stdin(source, command.command.removeprefix("celestia ")) or {}
 
 
 def object_on_stdin(source: TextIO, name: str) -> dict[str, Any] | None:
-    """The one JSON object on stdin; None when stdin is a terminal or empty."""
+    """The one JSON object on stdin; None when stdin is a terminal, empty, or holds no ready data."""
     if source.isatty():
+        return None
+    if not _input_ready(source):
         return None
     text = source.read().strip()
     if not text:
@@ -66,6 +70,20 @@ def object_on_stdin(source: TextIO, name: str) -> dict[str, Any] | None:
     if not isinstance(document, dict):
         raise InputError(f"The {name} input must be one JSON object")
     return document
+
+
+def _input_ready(source: TextIO) -> bool:
+    """Whether reading `source` returns at once; a stream with no file descriptor cannot block."""
+    try:
+        descriptor = source.fileno()
+    except AttributeError, io.UnsupportedOperation:
+        return True
+    except OSError, ValueError:
+        return False
+    try:
+        return bool(select.select([descriptor], [], [], 0)[0])
+    except OSError, ValueError:
+        return False
 
 
 def _flag_params(command: AgentCommand, arguments: Sequence[str]) -> dict[str, Any]:

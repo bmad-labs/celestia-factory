@@ -1,0 +1,133 @@
+# Build report — Story 9.2: A `celestia` call never waits on its own input
+
+Branch: `fix/9-2-stdin-no-wait`, from `main` at `003bdec`.
+Story record: `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md`.
+Plan: `.ai-aftifacts/implementation-artifacts/plan-9-2.md` (followed; two plan gaps noted below).
+
+## Files
+
+| File | Change |
+| --- | --- |
+| `runtime/celestia/shared/transports/cli/agent_command.py` | `params_from` flags first; `object_on_stdin` gates on TTY then readiness then read; new `_input_ready`; help line now states the rule |
+| `runtime/celestia/shared/transports/cli/test_agent_command.py` | `SilentStream`; first failing test; split both-given case; open-silent and empty-stdin cases |
+| `runtime/celestia/apps/cli_app.py` | Docstring only: `_object_from_stdin` now says an empty, silent or terminal stdin is `{}` |
+| `runtime/celestia/apps/test_cli_app.py` | New `celestia inbox` open-silent-stdin case; the both-given case now asserts flags win |
+| `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md` | New Story record |
+
+Diff: code and tests +138/−12; with the Story record and this report, 6 files, +399/−12.
+
+## What changed
+
+1. `params_from(command, argv, source)` reads `argv[len(command.words):]` first. Any word goes to
+   `_flag_params` and `source` is never touched. No word calls `object_on_stdin(...) or {}`.
+2. `object_on_stdin` order: `isatty()` → `None`; `_input_ready` false → `None`; `read()`; empty →
+   `None`; not JSON or not one object → the existing `InputError` messages, unchanged.
+3. `_input_ready` uses `select.select([descriptor], [], [], 0)` and never calls `read()`. A stream with
+   no descriptor (`io.StringIO` raises `io.UnsupportedOperation`) is ready; a refused descriptor
+   (`OSError`, `ValueError`) is not ready.
+4. The help line `Stdin wins when you give both.` became false and now reads
+   `With any flag, stdin is not read.`
+
+## Test names
+
+`runtime/celestia/shared/transports/cli/test_agent_command.py` (51 passed):
+
+- `test_should_answer_with_flags_and_never_read_stdin_when_the_shell_gives_an_open_silent_socket`
+- `test_should_send_the_stdin_object_when_the_call_has_no_flag`
+- `test_should_send_the_flags_and_not_the_stdin_object_when_both_are_given`
+- `test_should_return_no_object_when_stdin_is_open_and_holds_no_data`
+- `test_should_return_no_object_when_stdin_is_empty`
+- kept green: `test_should_read_nothing_when_stdin_is_a_terminal`,
+  `test_should_refuse_a_list_when_the_stdin_input_is_not_one_object`,
+  `test_should_send_the_typed_flags_as_params_when_stdin_is_empty`
+
+`runtime/celestia/apps/test_cli_app.py` (64 passed):
+
+- `test_should_answer_with_cf207_when_inbox_gets_an_open_silent_stdin`
+- `test_should_send_the_flags_and_not_the_stdin_object_when_both_are_given` (rewritten)
+
+Every body has `# Arrange`, `# Act`, `# Assert`; the subject is `target` where the test defines one.
+Pipes are closed in `finally`. `SilentStream.read` counts and raises, so a wrong read fails fast and
+never hangs.
+
+## Red before the fix
+
+First test run on the unchanged `agent_command.py`:
+
+```text
+runtime/celestia/shared/transports/cli/agent_command.py:49: in params_from
+    from_stdin = object_on_stdin(source, command.command.removeprefix("celestia "))
+runtime/celestia/shared/transports/cli/agent_command.py:59: in object_on_stdin
+    text = source.read().strip()
+E       AssertionError: a call with flags must not read stdin
+FAILED runtime/celestia/shared/transports/cli/test_agent_command.py::test_should_answer_with_flags_and_never_read_stdin_when_the_shell_gives_an_open_silent_socket
+1 failed in 0.03s
+```
+
+It fails instead of blocking because the pipe has no data and `SilentStream` counts instead of reading.
+
+## Gates
+
+| # | Command | Result |
+| --- | --- | --- |
+| 1 | `uv run --no-project --with ruff==0.17.3 ruff format --check` | 1136 files already formatted |
+| 2 | `uv run --no-project --with ruff==0.17.3 ruff check` | All checks passed! |
+| 3 | `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | **5984 passed, 9 failed** |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+Gate 3's nine failures are not this Story's:
+
+| Failing test | Cause |
+| --- | --- |
+| `test_schemas.py::...[term-set]` | pre-existing at `003bdec` (design source and shipped copy differ) |
+| `test_schemas.py::...[P_INBOX_ITEM.schema.json]` | pre-existing at `003bdec` |
+| `test_schemas.py::...[P_LAB_CREATED.schema.json]` | pre-existing at `003bdec` |
+| `test_schemas.py::...[factory-plan.schema.json]` | pre-existing at `003bdec` |
+| `test_error_codes.py::test_should_match_every_row...` | pre-existing at `003bdec` |
+| `test_record_catalog.py::test_should_match_the_design...` | another agent's uncommitted `_catalog.json` |
+| `test_schemas.py::...[P_HOLD_DRAFT_CLEARED.schema.json]` | another agent's uncommitted design file |
+| `test_schemas.py::...[hold.draft-cleared.schema.json]` | another agent's uncommitted design file |
+| `test_schemas.py::test_should_ship_every_record_schema...` | same uncommitted design files |
+
+Proof: a clean worktree at `003bdec` without this diff fails the first five. The same worktree with this
+Story's four code files copied in answers **5986 passed, 5 failed**, the same five. The diff adds no
+failure. The working tree carries another agent's uncommitted design edits under
+`.ai-aftifacts/planning-artifacts/architecture/.../designs/`; they were left alone and not staged.
+
+## AC map
+
+| AC | Test | Result |
+| --- | --- | --- |
+| 9.2-1 flags + open silent stdin answers, never reads | first test, `read_calls == 0` | PASS |
+| 9.2-2 no flags + heredoc object is the input | `test_should_send_the_stdin_object_when_the_call_has_no_flag` | PASS |
+| 9.2-3 no flags + open stdin with no data gives `{}` | `test_should_return_no_object_when_stdin_is_open_and_holds_no_data`; inbox case answers `CF207` | PASS |
+| 9.2-4 the design Input row states the rule | read-back `designs/03-ingress-api/agent-commands.md:12`; design not edited | PASS |
+
+UAT: none. No user-visible behaviour changes; the unit tests prove the rule (epic-9 context §8).
+
+## Plan gaps, resolved and reported
+
+1. **Plan behaviour 4 vs its risk row.** Behaviour 4 says a refused fd (`OSError`, `ValueError`) is
+   ready; the risk row says a closed fd must never count as ready. The code follows the risk row:
+   `io.UnsupportedOperation` (a `StringIO`, cannot block) is ready, other `OSError`/`ValueError` is not
+   ready. Reading a closed stream would otherwise raise an uncaught `ValueError`.
+2. **The old apps both-given case.** The plan names only a new inbox case for `apps/test_cli_app.py`,
+   but `test_should_send_the_stdin_object_when_the_flags_and_stdin_are_both_given` asserts the reversed
+   rule and cannot stay green. It was rewritten to assert flags win.
+3. **The help text.** `help_text` said `Stdin wins when you give both.` in `agent_command.py:35`, which
+   the reversal makes false. It now states the design rule. No test asserted the old sentence.
+
+## Deferred
+
+- A writer that sends half an object and keeps the pipe open still blocks in `read()`. `select` proves a
+  byte is ready, not that the object is whole (plan risk row). Claude Code's case is an open socket with
+  no data.
+- A fully closed `TextIOWrapper` raises `ValueError` on `isatty()` before `_input_ready`, as it did
+  before this Story. Not the open-socket case the AC names; no behaviour regression.
+- `deferred-work.md:9-10` (a detached grandchild binds as the User) stays open; 9.2 removes the hang,
+  not the identity gap.
+
+## Open questions
+
+None that block. The gate-3 baseline redness (five schema-parity tests) needs the leader's attention:
+it is present at `003bdec` and is not caused by this Story or by the uncommitted design work.
