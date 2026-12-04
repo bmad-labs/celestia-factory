@@ -2,19 +2,22 @@
 
 Date: 2026-12-04
 Source tree: `003bdec`
-Status: **approved by the User on 2026-12-04** ("Approve all five") and applied to the design package.
+Status: **approved by the User on 2026-12-04** ("Approve all five"; clause 6 by "Correct the line") and applied to the
+design package and one `epics.md` line.
 Edits: `designs/01-project-structure/error-codes.md`, `designs/01-project-structure/modules.md`,
 `designs/02-factory-records/` (`P_INBOX_ITEM.schema.json`, `_catalog.json`, `P_HOLD_DRAFT_CLEARED.schema.json`),
 `designs/03-ingress-api/` (`_api.json`, `user-control.md`), `designs/05-claude-code-integration/hooks.md`,
-`designs/README.md`. Generated files rebuilt by `tools/render_records.py` and `tools/render_api.py`.
+`designs/README.md`, and Story 2.1 of `epics.md`. Generated files rebuilt by `tools/render_records.py` and
+`tools/render_api.py`.
 Owner: the build leader. Writer: correct-course subagent.
 Contract: `.ai-aftifacts/specs/spec-factory-reliability/` — `reliability-decisions.md` (RD-2), ACs in `epics.md`.
 Review pack: `sprint-change-proposal-2026-12-04-epic-9-contracts.html`.
 
 ## 1. Issue summary
 
-Epic 9 builds fourteen reliability behaviours. Five acceptance criteria name a surface the design package does not
-carry, so a builder cannot write the Story without choosing a contract of its own. Each clause closes one gap.
+Epic 9 builds fourteen reliability behaviours. Four acceptance criteria name a surface the design package does not
+carry, one build-plan line states a rule the design reverses, and three design sentences contradict the documents
+above them. Each clause closes one gap.
 
 | # | Gap | Evidence | Contradiction or silence |
 | --- | --- | --- | --- |
@@ -23,6 +26,7 @@ carry, so a builder cannot write the Story without choosing a contract of its ow
 | C3 | The red-check inbox item has no field for the check's output | AC 9.12-5 (`epics.md:2509-2511`) | `P_INBOX_ITEM` carries `summary` (200 chars) and `text`, and neither holds a check's output (`:34-46`) |
 | C4 | `celestia hold <agent> --clear-draft` has no request field and no record | AC 9.9-4 (`epics.md:2448-2449`); RD-2 (`reliability-decisions.md:21-31`) | `control.hold` takes `agent_id` and `hold` only (`_api.json:5091-5107`); the catalog has no `hold.draft-cleared` |
 | C5 | Three design sentences disagree with the sequence diagram, AD-6/AD-7 and AC 9.1-5 | AC 9.1-5 (`epics.md:2245-2246`); `07-sequences/01-claim-and-build.puml:108` | See §4.5 |
+| C6 | Story 2.1 says stdin wins over flags | AC 9.2-1…9.2-4 (`epics.md:2253-2262`) | `designs/03-ingress-api/agent-commands.md:12` and CAP-2 decide the opposite: with any flag, stdin is not read |
 
 ## 2. Impact analysis
 
@@ -40,7 +44,8 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.9 | C4 | The flag and the record its fourth AC needs |
 | 9.12 | C3 | The field the red-check item carries |
 | 9.14 | C1 | The code its second AC names as "its own code, not `CF204`" |
-| 9.2, 9.5, 9.6, 9.7, 9.10, 9.11, 9.13 | none | No change |
+| 9.2 | C6 | Story 2.1's stdin rule now matches the rule Story 9.2 implements and tests |
+| 9.5, 9.6, 9.7, 9.10, 9.11, 9.13 | none | No change |
 
 ### Artifacts
 
@@ -55,8 +60,10 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/01-project-structure/modules.md` | C4, C5 | `control` writes the new kind; `ReadBuildResultUseCase` wakes the Validator; one false sentence removed |
 | `designs/05-claude-code-integration/hooks.md` | C5 | One sentence on exclude pathspecs |
 | `designs/README.md` | C4 | One catalog row for the new kind |
+| `epics.md` | C6 | One sentence of Story 2.1's acceptance criteria |
 
-No spine change, no PRD change, no `epics.md` change. No Story edit follows: every clause serves the AC as written.
+No spine change and no PRD change. `epics.md` changes on one line, in Story 2.1, because that line states the rule
+the design reversed.
 
 ### Technical
 
@@ -72,7 +79,7 @@ No spine change, no PRD change, no `epics.md` change. No Story edit follows: eve
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Five clauses, one clause per gap, no Story edit, no rollback. No Epic 9 code exists yet, so
+**Direct adjustment.** Six clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
 nothing is lost by changing the contract first.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
@@ -481,6 +488,36 @@ Evidence: AC 9.1-5 (`epics.md:2245-2246`) — "the tripwire does not deny it, wr
 `holdout_read` mark". AD-10 places holdout matching on the command text; an exclude pathspec names a path the
 command refuses to read, so it is not a read. Owner Story: **9.1**.
 
+### C6 — Story 2.1's stale stdin rule
+
+- Tier: **build plan** (`epics.md`). The build plan is an approval-tier document; the User approved this line on
+  2026-12-04 ("Correct the line").
+- Boundary: CAP-2 and the Input row of `designs/03-ingress-api/agent-commands.md:12`, which now read: with any flag,
+  stdin is not read; with no flag, stdin is read only when input is ready at once; an open stdin with no data is
+  `{}`. Story 9.2 implements and tests that rule. The clause makes the two documents agree; it decides nothing new.
+- Owner Story: **9.2**. Blocks it: **no**. Story 9.2 builds from its own acceptance criteria; the stale line would
+  contradict the Story and the design, and the UAT could fail either document for the other's reason.
+- Evidence: AC 9.2-1…9.2-4 (`epics.md:2253-2262`); `agent-commands.md:12` (the Input row); CAP-2.
+- Why no new decision: CAP-2 is accepted, and Story 9.2's AC states the same rule in four scenarios.
+
+File: `.ai-aftifacts/planning-artifacts/epics.md:883` (Story 2.1, the third `Given`/`Then` pair).
+
+OLD:
+
+```
+**Then** it is one JSON object on stdin or flags (`--<field>`, `_` as `-`), stdin wins when both are given, and a schema mismatch is refused with `CF101` naming the field
+```
+
+NEW:
+
+```
+**Then** it is one JSON object on stdin or flags (`--<field>`, `_` as `-`); with any flag, stdin is not read; with no flag, stdin is read only when input is ready at once, and an open stdin with no data is `{}`; a schema mismatch is refused with `CF101` naming the field
+```
+
+The `**Then**` line keeps its shape and its `CF101` clause; only the rule between them changes. The `**And**` line
+that follows is untouched. AC 9.2-2 says a heredoc with no flags is the input, which the new rule keeps: a heredoc
+supplies data at once. AC 9.2-3 says an open stdin with no data is `{}`, which the new rule states.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -488,11 +525,12 @@ Scope: **minor** and already applied by this proposal's writer, under the User's
 Order:
 
 1. Edit the source files: `error-codes.md`, `P_INBOX_ITEM.schema.json`, `P_HOLD_DRAFT_CLEARED.schema.json`,
-   `_catalog.json`, `_api.json`, `user-control.md`, `modules.md`, `hooks.md`, `README.md`.
+   `_catalog.json`, `_api.json`, `user-control.md`, `modules.md`, `hooks.md`, `README.md`, and Story 2.1 of
+   `epics.md`.
 2. Run `python3 tools/render_records.py` and `python3 tools/render_api.py` from `designs/`.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the five contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the six contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -502,6 +540,7 @@ Success criteria:
 - C4: `control.hold` accepts `clear_draft`, refuses with `CF302` on a non-`idle` Agent, and `hold.draft-cleared`
   exists in the catalog with a schema, a doc and one example.
 - C5: the three sentences match the diagram, AD-6/AD-7 and AC 9.1-5.
+- C6: Story 2.1's stdin sentence states the CAP-2 rule, and no other `epics.md` line changes.
 - No other line changes.
 
 ## 6. Evidence conflicts
@@ -514,6 +553,7 @@ Success criteria:
 | E4 | Clause 5 calls the third edit a "holdout row". `hooks.md` has no holdout table row; the sentence that matches holdout reads through `Bash` is the note under the Events table at `:48-51`. | Settled: C5.3 edits that note, which is where the PreToolUse row's holdout rule is explained. |
 | E5 | Clause 5 says `01-claim-and-build.puml:108` shows the Validator wake. | Confirmed at that line. |
 | E6 | Review round 1 (T10): clause 4's first shape kept `hold` required, so `celestia hold <agent> --clear-draft` could not clear a draft without also setting the flag, which RD-2 does not ask for (`reliability-decisions.md:27-29`). | Settled by the leader on 2026-12-04: `hold` is optional, a call names `hold`, `clear_draft`, or both, and a call with neither refuses `CF302`. With `clear_draft` alone the flag keeps its value. See C4.2, C4.3 and the amendment note in §4. |
+| E7 | Clause 6 says `epics.md:883` states "stdin wins when both are given". | Confirmed at that line in tree `003bdec`; C6 quotes it. Story 2.1 has one such sentence, and the `**And**` line below it stays. |
 
 Out of scope, recorded for the leader:
 
