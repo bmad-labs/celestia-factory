@@ -103,22 +103,23 @@ class GitHubGhApi:
         return None
 
     def open_pr(self, request: NewPullRequest) -> PullRequest:
-        url = self._call(
-            [
-                "pr",
-                "create",
-                "--head",
-                request.branch,
-                "--base",
-                request.base,
-                "--title",
-                request.title,
-                "--body-file",
-                "-",
-            ],
-            request.body,
-            write=True,
-        ).strip()
+        arguments = [
+            "pr",
+            "create",
+            "--head",
+            request.branch,
+            "--base",
+            request.base,
+            "--title",
+            request.title,
+            "--body-file",
+            "-",
+        ]
+        if request.draft:
+            arguments += ["--draft"]
+        if request.assignee is not None:
+            arguments += ["--assignee", request.assignee]
+        url = self._call(arguments, request.body, write=True).strip()
         return PullRequest(_url_number(url), url)
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
@@ -184,6 +185,7 @@ class GitHubGhApi:
                 _login(entry),
                 _moment(entry, "createdAt"),
                 _text(entry, "url"),
+                _body(entry),
             )
             for entry in answer.get("comments", [])
         )
@@ -220,6 +222,7 @@ class GitHubGhApi:
                         _moment(entry, "createdAt"),
                         _excerpt(body),
                         FACTORY_MARKER in body,
+                        body,
                     )
                 )
             except FactoryError:
@@ -263,6 +266,7 @@ class GitHubGhApi:
                 _login(entry),
                 _moment(entry, "createdAt"),
                 _text(entry, "url"),
+                _body(entry),
             )
             for entry in answer.get("comments", [])
         )
@@ -281,6 +285,7 @@ class GitHubGhApi:
                         _text(entry, "state"),
                         _moment(entry, "submittedAt"),
                         pull_url,
+                        _body(entry),
                     )
                 )
             except FactoryError:

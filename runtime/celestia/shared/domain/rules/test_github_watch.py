@@ -40,9 +40,14 @@ DOCUMENT = {
 }
 
 
-def _comment(number: int = 1003, author: str = "octocat", created_at: datetime = LATER) -> IssueComment:
+def _comment(
+    number: int = 1003,
+    author: str = "octocat",
+    created_at: datetime = LATER,
+    body: str = "",
+) -> IssueComment:
     return IssueComment(
-        number, author, created_at, f"https://github.com/acme/shop/issues/57#issuecomment-{number}"
+        number, author, created_at, f"https://github.com/acme/shop/issues/57#issuecomment-{number}", body
     )
 
 
@@ -161,7 +166,24 @@ def test_should_keep_the_cursor_when_no_comment_is_new():
     assert moment == EARLIER
 
 
-def test_should_point_at_the_comment_and_copy_none_of_it_when_the_reply_item_is_written():
+def test_should_carry_the_users_words_in_text_when_a_reply_item_is_written():
+    # Arrange
+    # The User's answer to Silver Escalation #44 (tests/uat/run/2026-12-03-journey/log.md:28).
+    words = "yes, approve the merge"
+    target = reply_item
+    comment = _comment(body=words)
+
+    # Act
+    item = target(57, comment, "delivery-manager", NOW)
+
+    # Assert
+    assert item.fields["text"] == words
+    assert item.fields["ref"] == comment.url
+    assert len(item.fields["text"]) <= 4000
+    assert item.request_id == "runner:user-reply:1003"
+
+
+def test_should_write_no_text_when_the_reply_holds_no_words():
     # Arrange
     target = reply_item
 
@@ -178,6 +200,32 @@ def test_should_point_at_the_comment_and_copy_none_of_it_when_the_reply_item_is_
     assert item.fields["summary"] == (
         "The User replied on Escalation issue 57. Read the comment, then record the decision."
     )
+    assert "text" not in item.fields
+
+
+def test_should_cut_the_text_at_four_thousand_characters_when_the_words_are_longer():
+    # Arrange
+    target = reply_item
+    words = "x" * 4001
+
+    # Act
+    item = target(57, _comment(body=words), "delivery-manager", NOW)
+
+    # Assert
+    assert len(item.fields["text"]) == 4000
+    assert item.fields["text"] == words[:4000]
+
+
+def test_should_keep_every_word_at_the_cap_when_the_body_holds_exactly_four_thousand():
+    # Arrange
+    target = reply_item
+    words = "y" * 4000
+
+    # Act
+    item = target(57, _comment(body=words), "delivery-manager", NOW)
+
+    # Assert
+    assert item.fields["text"] == words
 
 
 def test_should_send_the_reply_to_the_delivery_manager_when_the_runner_opened_the_escalation():
@@ -230,14 +278,26 @@ def test_should_point_the_plan_item_at_the_comment_and_send_it_to_the_po():
     }
 
 
+def test_should_carry_the_users_words_when_the_plan_reply_item_is_written():
+    # Arrange
+    target = plan_reply_item
+
+    # Act
+    item = target(51, _comment(body="Yes. Unit two is fine; drop unit three."), NOW)
+
+    # Assert
+    assert item.fields["text"] == "Yes. Unit two is fine; drop unit three."
+
+
 def _review(
     review_id: str = "PRR_kwDOA",
     author: str = "octocat",
     submitted_at: datetime = LATER,
     pull_url: str = "https://github.com/acme/shop/pull/52",
     state: str = "APPROVED",
+    body: str = "",
 ) -> PullReview:
-    return PullReview(review_id, author, state, submitted_at, pull_url)
+    return PullReview(review_id, author, state, submitted_at, pull_url, body)
 
 
 def test_should_read_the_last_time_of_each_silver_pr_when_the_cursor_is_read():
@@ -308,6 +368,31 @@ def test_should_point_the_review_item_at_the_pr_and_send_it_to_the_dm():
     }
 
 
+def test_should_carry_the_review_body_in_text_when_the_user_reviewed():
+    # Arrange
+    target = review_item
+    body = "Approved, but rename the flag before the next Story."
+
+    # Act
+    item = target(52, _review(body=body), NOW)
+
+    # Assert
+    assert item.fields["text"] == body
+    assert item.fields["item"] == "user-review"
+    assert item.fields["ref"] == "https://github.com/acme/shop/pull/52"
+
+
+def test_should_write_no_text_when_the_review_holds_no_body():
+    # Arrange
+    target = review_item
+
+    # Act
+    item = target(52, _review(), NOW)
+
+    # Assert
+    assert "text" not in item.fields
+
+
 def test_should_tell_two_reviews_of_one_pr_apart_when_their_states_differ():
     # Arrange
     target = review_item
@@ -358,6 +443,18 @@ def test_should_point_the_silver_comment_item_at_the_comment_and_send_it_to_the_
         "ref": "https://github.com/acme/shop/issues/57#issuecomment-1003",
         "summary": "The User commented on Silver PR #52. Read the comment, then record the decision.",
     }
+
+
+def test_should_carry_the_comment_words_when_the_silver_comment_item_is_written():
+    # Arrange
+    target = silver_comment_item
+    words = "Approve it, but not the lockfile bump."
+
+    # Act
+    item = target(52, _comment(body=words), NOW)
+
+    # Assert
+    assert item.fields["text"] == words
 
 
 def test_should_take_the_newest_of_both_reads_when_the_silver_cursor_moves():
@@ -444,6 +541,7 @@ def _issue(
     excerpt: str = "The login page is blank.",
     factory: bool = False,
     title: str = "Login is blank",
+    body: str = "",
 ):
     return UserIssue(
         number,
@@ -452,6 +550,7 @@ def _issue(
         created_at,
         excerpt,
         factory,
+        body,
     )
 
 
@@ -502,7 +601,7 @@ def test_should_point_the_issue_item_at_the_issue_and_send_it_to_the_dm():
     target = issue_item
 
     # Act
-    item = target(_issue(), NOW)
+    item = target(_issue(body="The login page is blank."), NOW)
 
     # Assert
     assert item.request_id == "runner:user-issue:63"
@@ -514,7 +613,21 @@ def test_should_point_the_issue_item_at_the_issue_and_send_it_to_the_dm():
             "The User filed issue #63: Login is blank. Read it, then ask the PO for a fix Story. — "
             "The login page is blank."
         ),
+        "text": "The login page is blank.",
     }
+
+
+def test_should_carry_the_issue_body_in_text_when_the_issue_item_is_written():
+    # Arrange
+    target = issue_item
+    body = "The login page is blank.\n\nSteps:\n1. open /login\n2. submit an empty form"
+    issue = _issue(63, body=body)
+
+    # Act
+    item = target(issue, NOW)
+
+    # Assert
+    assert item.fields["text"] == body
 
 
 def test_should_cut_the_summary_to_the_cap_when_the_title_and_body_are_long():

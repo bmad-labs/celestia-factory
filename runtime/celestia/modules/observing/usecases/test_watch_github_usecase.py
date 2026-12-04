@@ -1053,6 +1053,7 @@ def _issue(
     excerpt: str = "The login page is blank.",
     factory: bool = False,
     title: str = "Login is blank",
+    body: str = "",
 ):
     return UserIssue(
         number,
@@ -1061,6 +1062,7 @@ def _issue(
         created_at,
         excerpt,
         factory,
+        body,
     )
 
 
@@ -1068,7 +1070,7 @@ def test_should_write_one_user_issue_item_and_move_the_cursor_when_the_user_file
     # Arrange
     records = _records(tmp_path)
     snapshots = FakeSnapshots(_watch_document())
-    github = FakeGitHub(issues=(_issue(),))
+    github = FakeGitHub(issues=(_issue(body="The login page is blank."),))
     woken = []
     target = _target(records, github, snapshots=snapshots, woken=woken)
 
@@ -1086,6 +1088,7 @@ def test_should_write_one_user_issue_item_and_move_the_cursor_when_the_user_file
             "The User filed issue #63: Login is blank. Read it, then ask the PO for a fix Story. — "
             "The login page is blank."
         ),
+        "text": "The login page is blank.",
     }
     assert result.to_data() == {"recorded": 1, "kind": "user-issue", "ids": [items[0].id]}
     assert snapshots.document["issues_since"] == "2026-11-02T08:30:00Z"

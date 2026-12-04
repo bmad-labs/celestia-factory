@@ -112,6 +112,36 @@ def test_should_open_a_plan_pr_on_staging_with_the_summary_first_when_the_po_ask
     assert "key=pr:plan/epic-2:" in opened.body
 
 
+def test_should_open_a_draft_plan_pr_assigned_to_the_user_when_a_split_is_asked(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(_request(PO, draft=True, assignee="octocat"))
+
+    # Assert
+    assert result.pr == 42
+    [opened] = github.pulled
+    assert (opened.draft, opened.assignee) == (True, "octocat")
+    assert opened.body.startswith(
+        "**[Nahida · PO]**\n\n**What I understood**\n\nEpic 2 splits into four Stories."
+    )
+
+
+def test_should_open_a_plan_pr_that_is_neither_draft_nor_assigned_when_no_split_is_asked(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    [opened] = github.pulled
+    assert (opened.draft, opened.assignee) == (False, None)
+
+
 def test_should_open_a_blueprint_pr_on_main_when_the_architect_asks(tmp_path):
     # Arrange
     github = FakeGitHub()
@@ -186,6 +216,20 @@ def test_should_return_the_open_pr_and_write_nothing_when_the_lookup_finds_it(tm
     # Assert
     assert (result.pr, result.url, result.base) == (41, existing.url, "staging")
     assert github.lookups == [("pr", "plan/epic-2")]
+    assert github.pulled == []
+
+
+def test_should_open_no_second_draft_pr_when_the_first_one_exists(tmp_path):
+    # Arrange
+    existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
+    github = FakeGitHub(existing_pr=existing)
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(_request(PO, draft=True, assignee="octocat"))
+
+    # Assert
+    assert result.pr == 41
     assert github.pulled == []
 
 

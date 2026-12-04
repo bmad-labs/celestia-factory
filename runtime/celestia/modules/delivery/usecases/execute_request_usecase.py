@@ -122,7 +122,12 @@ from celestia.shared.domain.rules.risk_flags import (
     quality_flags,
     risk_flags,
 )
-from celestia.shared.domain.rules.silver_review import quoted, quoted_paths, review_comment
+from celestia.shared.domain.rules.silver_review import (
+    escalation_context,
+    quoted,
+    quoted_paths,
+    review_comment,
+)
 from celestia.shared.domain.rules.staging_move import staging_move_harmless
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
@@ -460,8 +465,12 @@ class ExecuteRequestUseCase:
             drifted=drifted,
         )
         if grade.grade == SILVER:
-            self._ask_silver(request, grade, changed, base)
-            self._escalate_silver(request, grade)
+            quotes = {
+                path: quoted(self._git.diff(self._gate, base, sha, (path,)))
+                for path in quoted_paths(grade.risk_flags, changed)
+            }
+            self._ask_silver(request, grade, quotes)
+            self._escalate_silver(request, grade, quotes)
         fields = {
             "story_id": story_id,
             "pr": pr,
@@ -544,19 +553,14 @@ class ExecuteRequestUseCase:
             )
         return checks
 
-    def _ask_silver(
-        self, request: ExecuteRequestRequest, grade: Grade, changed: tuple[str, ...], base: str
-    ) -> None:
+    def _ask_silver(self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str]) -> None:
         """AC 1's ask on the graded PR: the grade, each flag, and its code quoted at the graded SHA.
 
         Only the runner can quote it: the DM's worktree is a detached `staging` checkout, so the graded
         SHA may hold no object there. `comment_once` finds the earlier comment by its key, so a second
-        `grade` at one SHA posts nothing.
+        `grade` at one SHA posts nothing. `_grade` computes the quotes once, so the Escalation and this
+        comment quote the same lines.
         """
-        quotes = {
-            path: quoted(self._git.diff(self._gate, base, request.sha, (path,)))
-            for path in quoted_paths(grade.risk_flags, changed)
-        }
         text = review_comment(request.pr, grade.risk_flags, quotes)
         comment_once(
             self._github,
@@ -569,9 +573,10 @@ class ExecuteRequestUseCase:
             f"runner:silver-review:{request.pr}:{request.sha[:GRADE_SHORT_SHA]}",
         )
 
-    def _escalate_silver(self, request: ExecuteRequestRequest, grade: Grade) -> None:
-        """One `silver-review` Escalation that names every flag and its path, so the User decides."""
-        flags = "; ".join(f"{flag.flag} at {flag.path}" for flag in grade.risk_flags)
+    def _escalate_silver(
+        self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str]
+    ) -> None:
+        """One `silver-review` Escalation that quotes each flag's code and gives its next step (J24)."""
         self._bus.execute(
             OpenEscalationCommand(
                 agent_id=RUNNER,
@@ -579,12 +584,11 @@ class ExecuteRequestUseCase:
                 request_id=f"runner:grade-escalation:{request.pr}:{request.sha[:GRADE_SHORT_SHA]}",
                 escalation_kind=EscalationKind.SILVER_REVIEW,
                 question=f"Approve merging PR {request.pr}? It is Silver.",
-                context=(
-                    f"PR {request.pr} at `{request.sha[:GRADE_SHORT_SHA]}` is Silver. "
-                    f"Every risk flag: {flags}."
-                ),
+                context=escalation_context(request.pr, request.sha, grade.risk_flags, quotes),
                 options=("Approve the merge", "Send it back to the Lab"),
-                recommendation="Read every flag; approve only when its risk is acceptable.",
+                recommendation=(
+                    "Read each flag's code and its next step; approve only when every answer is acceptable."
+                ),
                 default="The PR waits; no merge runs.",
                 default_safe=True,
                 story_id=request.story_id,

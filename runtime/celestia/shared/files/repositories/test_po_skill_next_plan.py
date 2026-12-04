@@ -40,8 +40,8 @@ def test_should_open_the_next_units_plan_pr_when_the_last_story_is_claimed():
         for phrase in (
             "last Story of a work unit moves to `claimed`",
             "the next unit's plan is due now",
-            "ask the split question",
-            "the Plan PR opens after the User answers",
+            "open its draft Plan PR with the split question",
+            "whose read-back and question the record covers after the answer",
             "`factory-plan.yaml`",
         )
     )
