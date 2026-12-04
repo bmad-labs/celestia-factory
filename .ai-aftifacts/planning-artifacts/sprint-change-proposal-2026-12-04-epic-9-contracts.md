@@ -115,8 +115,9 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-one clauses, one clause per gap, no rollback. Each clause changed a document before any
-code depended on the old wording; where code exists (9.2, 9.3, 9.11, 9.12), the clause makes the document match it.
+**Direct adjustment.** Twenty-two clauses, one clause per gap, no rollback. Each clause changed a document before any
+code depended on the old wording; where code exists (9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the document match
+it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
 
@@ -1242,6 +1243,33 @@ NEW:
 
 One `gate/` folder, three worktrees, one owner each, so a refused publish cannot disturb the plan read.
 
+### C22 — `CF610` names the duplicate setup slug
+
+- Tier: **detail inside AC 9.4-1**. The boundary is AC 9.4-1 (`epics.md:2307-2308`), which fixes a setup Story's
+  branch to `setup/<slug>`; two Stories cannot hold one branch.
+- Boundary: AC 9.4-1; AD-23's Setup row; `CF610` (`error-codes.md:57`).
+- Owner Story: **9.4**. Blocks it: **no**. The plan read refuses a duplicate setup slug with `CF610`; the message
+  lists the other plan rules but not this one.
+- Evidence: the plan read refuses a `setup/<slug>` another Story holds with `CF610`; `error-codes.md:57` lists seven
+  rules and omits it.
+- Why no new decision: the refusal and its code are decided; the message names one rule fewer than the rule set.
+
+File: `designs/01-project-structure/error-codes.md:57` (the `CF610` row).
+
+OLD:
+
+```
+... a Story whose id or unit does not match its flow, an ambiguous spec file, or a schema violation; the message names the Story id, the cycle, or the JSON path; ...
+```
+
+NEW:
+
+```
+... a Story whose id or unit does not match its flow, a setup slug another Story holds, an ambiguous spec file, or a schema violation; the message names the Story id, the slug, the cycle, or the JSON path; ...
+```
+
+Code, name and status stay. The message names the slug, so the reader learns which value collided.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -1256,7 +1284,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty-one contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the twenty-two contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1287,6 +1315,7 @@ Success criteria:
 - C19: `worktrees.json` accepts `kind: setup`, and the jsonc comment lists it.
 - C20: both `sha` descriptions record `origin/main` for a `kind: setup` claim and `origin/staging` otherwise.
 - C21: the layout names `gate/wiki/` and states one owner per shared gate worktree.
+- C22: `CF610` names the duplicate setup slug and the message names the slug.
 - No other line changes.
 
 ## 6. Evidence conflicts
