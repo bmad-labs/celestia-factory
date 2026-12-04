@@ -39,6 +39,18 @@
     "port_base": {
       "type": "integer",
       "description": "4000 + 100 * n (AD-20)"
+    },
+    "dev_pronouns": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Pronouns of the Dev Agent name, as the Lab naming prompt returned them, for example `he/him`; absent reads `they/them` (CAP-10)"
+    },
+    "validator_pronouns": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Pronouns of the App Validator name, as the Lab naming prompt returned them, for example `he/him`; absent reads `they/them` (CAP-10)"
     }
   }
 }

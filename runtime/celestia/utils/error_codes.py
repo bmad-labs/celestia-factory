@@ -68,6 +68,22 @@ class ErrorCode(Enum):
         Status.REFUSED,
         "This process is not inside a session the Factory runner started",
     )
+    PANE_QUESTION_DENIED = (
+        "CF208",
+        Status.REFUSED,
+        (
+            "Ask the User on GitHub: `celestia escalation open`, or the Plan PR for the split; "
+            "a question in your pane reaches nobody"
+        ),
+    )
+    GUARD_UNPARSEABLE = (
+        "CF209",
+        Status.REFUSED,
+        (
+            "This command cannot be read by the guard; rewrite it in a form the guard can parse, "
+            "or run the write through `celestia`"
+        ),
+    )
     LOCK_TIMEOUT = (
         "CF301",
         Status.FAILED,
@@ -227,6 +243,14 @@ class ErrorCode(Enum):
         "CF612",
         Status.REFUSED,
         "Claude Code is not logged in; open the printed sign-in URL, then run `celestia login --code <code>`",
+    )
+    VIEW_FAILED = (
+        "CF613",
+        Status.FAILED,
+        (
+            "The iTerm2 view could not open; the message names the reason and the manual command, "
+            "and shows no AppleScript text"
+        ),
     )
     UNKNOWN = ("CF999", Status.FAILED, "Unexpected error; the runner log has the detail")
 
