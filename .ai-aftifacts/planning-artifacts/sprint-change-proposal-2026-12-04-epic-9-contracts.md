@@ -43,6 +43,7 @@ one gap.
 | C14 | A draft Plan PR cannot be merged | RD-6 (`reliability-decisions.md:68-72`); AD-16 | `gh pr merge` refuses a draft, `read_pr` reads no `isDraft`, and no egress row marks a PR ready |
 | C15 | `CF208` sends every Role to `escalation.open` | AC 9.11-2 (`epics.md:2472-2473`); AD-23 | The PO cannot open an Escalation, so its own split question has no route in the message |
 | C16 | `CF208` still names a route four Roles lack | AC 9.11-2; `agent-commands.md:46-50` | Only the DM, Review Lead and Operations Director hold `escalation open`, so "an Escalation your Role may open" names nothing for the other four |
+| C17 | The inline-comment watch read is not named | AC 9.11-1; the code's `pull_inline_comments(pr)` | `shared-domain.md:132` omits the method and `github.md` has no row for `gh api …/pulls/<n>/comments` |
 
 ## 2. Impact analysis
 
@@ -62,7 +63,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.14 | C1 | The code its second AC names as "its own code, not `CF204`" |
 | 9.2 | C6, C7 | Story 2.1's stdin rule matches the rule Story 9.2 implements, with the bounded wait it uses |
 | 9.5 | C8 | The three liveness waits become settings the schema accepts |
-| 9.11 | C11, C12, C13, C14, C15, C16 | The Agent reads the words, the PO can open a draft Plan PR for the User and the merge can mark it ready, and the deny names a route every Role has |
+| 9.11 | C11, C12, C13, C14, C15, C16, C17 | The Agent reads the words, the PO can open a draft Plan PR and the merge can mark it ready, the watch reads every body including an inline comment, and the deny names a route every Role has |
 | 9.6, 9.7, 9.10, 9.13 | none | No change |
 
 ### Artifacts
@@ -80,8 +81,8 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/README.md` | C4 | One catalog row for the new kind |
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
 | `designs/03-ingress-api/_api.json` | C4, C11, C12 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee` |
-| `designs/04-egress-api/github.md` | C12, C13, C14 | `gh pr create` flags; the PR watch reads `body`; `gh pr ready` and `isDraft` |
-| `designs/01-project-structure/shared-domain.md` | C13, C14 | The `GitHubApi` read calls return the `body`; `ready_pr(n)` |
+| `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
+| `designs/01-project-structure/shared-domain.md` | C13, C14, C17 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)` |
 | `designs/01-project-structure/error-codes.md` | C1, C2, C15 | The `CF208` message names both routes |
 | `designs/06-data-modeling/factory-config.schema.json` | C8 | One optional `timeouts` object |
 | `designs/07-sequences/01-claim-and-build.puml` | C10 | The Stop hook read and the loop proof, split |
@@ -106,7 +107,7 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Sixteen clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
+**Direct adjustment.** Seventeen clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
 nothing is lost by changing the contract first.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
@@ -1031,6 +1032,41 @@ NEW:
 The tree held the pre-C15 wording when C16 was applied (see E15), so this OLD is the row as it stood, and C16
 supersedes C15's sentence.
 
+### C17 — The inline-comment read is named
+
+- Tier: **detail inside AC 9.11-1**. The boundary is AC 9.11-1 (`epics.md:2469-2470`): a comment on a waiting PR
+  becomes a `user-reply` item that carries the words and the link.
+- Boundary: AC 9.11-1; CAP-11; D21 (the watch).
+- Owner Story: **9.11**. No behaviour change: `watch_github_usecase` already calls `pull_inline_comments(pr)`, and
+  the verifier passed it. The two documents do not name the call or its endpoint.
+- Evidence: `shared-domain.md:132` lists `pull_comments`, `pull_reviews` and `pull_comment_bodies` but no
+  `pull_inline_comments`; `github.md:47` watches PR comments and reviews but not inline review comments.
+- Why no new decision: the code and the AC decide the item; the interface row and the egress row lag behind.
+
+**C17.1 — `designs/04-egress-api/github.md:48`** (a new Watch row, after the Watch PRs row).
+
+```
+| Watch PR inline review comments | `gh api repos/<r>/pulls/<n>/comments --paginate` | gate | `WatchGitHubUseCase` | `id`, `body`, `path`, `line`, `user.login`, `created_at` | one inline comment becomes a `user-reply` item keyed `review-comment:<id>`; its `ref` is the `#discussion_r<id>` permalink |
+```
+
+**C17.2 — `designs/01-project-structure/shared-domain.md:132`** (the `GitHubApi` interface row).
+
+OLD:
+
+```
+`pull_comments(n)`, `pull_reviews(n)` (each returns the comment or review `body`), `pull_comment_bodies(n)`
+```
+
+NEW:
+
+```
+`pull_comments(n)`, `pull_reviews(n)` (each returns the comment or review `body`), `pull_inline_comments(pr)`, `pull_comment_bodies(n)`
+```
+
+The endpoint is the same one `find_comment` already reads for a thread reply, so the egress row adds no new command
+shape. The item key and the permalink are in the row's last cell, which is where a reader looks for how the watch
+turns a GitHub object into an inbox item.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -1045,7 +1081,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the sixteen contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the seventeen contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1067,8 +1103,11 @@ Success criteria:
 - C13: every watch read names `body`; the `GitHubApi` row states the read calls return it.
 - C14: `read_pr` names `isDraft`, `gh pr ready` has a write row, the merge row states the ready step, and
   `GitHubApi` names `ready_pr`.
+- C15: the `CF208` message names the Plan PR and a Role-legal Escalation, with the same code, name and status.
 - C16: the `CF208` message names the Plan PR and an Escalation the Delivery Manager raises, with the same code,
   name and status.
+- C17: the `GitHubApi` row names `pull_inline_comments(pr)`, and the Watch read names the endpoint, its fields, the
+  item key and the permalink.
 - No other line changes.
 
 ## 6. Evidence conflicts
@@ -1089,7 +1128,7 @@ Success criteria:
 | E12 | A denied `AskUserQuestion` could look like a missing alert: `P_ALERT.rule` has no pane-question value. | Settled: no schema change. The hook answer carries `CF208`, AC 9.11-2 asks only for that deny, and a sixth rule value would record a fact the answer already gives. See the note under C11. |
 | E13 | Clause 14 says to add `isDraft` to `06-data-modeling/github-objects` "if the `PullRequestState` value object is described there". No such file exists, and no value object in `06-data-modeling` describes a PR. | Settled as not applicable: the field lives in the Read PR row and its `--json` list, and `ready_pr(n)` in `GitHubApi`. |
 | E14 | `check_gh.py` never ran against `gh pr ready` before C14. | Confirmed: it now counts 33 commands and 17 subcommands, 0 problems, so the installed `gh` knows `pr ready` and `--repo`. |
-| E15 | The design edits for clauses 11–14 and C15 were made in a working tree that was not committed, and were absent when C16 was applied: `agent.inbox` has no `text`/`detail`, `agent.pr.open` has no `draft`/`assignee`, `github.md` has no `--draft` or `gh pr ready`, and `shared-domain.md` has no `ready_pr`, while `CF208` held the pre-C15 wording. | **Open.** C16 is applied on top of that state. Clauses 11–15 need re-application from §4; nothing in the design package today carries them, and the proposal's "applied" list is ahead of the tree for those clauses. |
+| E15 | The design edits for clauses 11–14 and C15 were made in a working tree that was not committed, and were absent when C16 was applied. | **Settled by later commits**: `8683f34` (draft PR, `isDraft`, ready row, `ready_pr`, the `body` fields) and `f787e78` (`CF208`); the tree now carries clauses 11–16. C17 is applied on that state. |
 
 Out of scope, recorded for the leader:
 
@@ -1114,7 +1153,7 @@ Run from `.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-fa
 | `validate_json.py 06-data-modeling .` | ok, BAD 0 |
 | `check_records_negative.py` | negative cases 459, wrongly accepted 0 |
 | `check_api.py` | methods 47, negative cases 280, problems 0 |
-| `python3 tools/check_gh.py` | commands 33, subcommands 17, problems 0 (both `gh pr create` flags and `gh pr ready` included) |
+| `python3 tools/check_gh.py` | commands 33, subcommands 17, problems 0 (both `gh pr create` flags, `gh pr ready`, and the inline-comment read) |
 | `python3 tools/check_gh.py` | commands 31, subcommands 16, problems 0 |
 | `check_settings.py` | files 2, problems 0 |
 | `check_hooks_negative.py` | negative cases 11, wrongly accepted 0 |
