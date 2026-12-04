@@ -84,7 +84,7 @@ def test_should_open_the_draft_question_before_the_user_answers_when_the_po_read
 
     # Assert
     assert asked < opened < answered < recorded < delivery < merged
-    assert "Ask the split question before any Plan PR" in skill
+    assert "Ask the split question in the draft Plan PR" in skill
     assert "Open this PR to ask" in plan_pr
     assert "A PR that stays inside a work unit the User already approved" in plan_pr
     assert "the record's `user_words` must match the answer" in plan_pr

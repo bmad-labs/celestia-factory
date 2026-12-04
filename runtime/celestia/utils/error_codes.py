@@ -72,7 +72,7 @@ class ErrorCode(Enum):
         "CF208",
         Status.REFUSED,
         (
-            "Ask the User on GitHub: `celestia escalation open`, or the Plan PR for the split; "
+            "Ask the User on GitHub: the Plan PR for a split, or an Escalation your Role may open; "
             "a question in your pane reaches nobody"
         ),
     )

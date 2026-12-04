@@ -8,6 +8,7 @@ import pytest
 
 from celestia.shared.domain.rules.risk_flags import RiskFlag
 from celestia.shared.domain.rules.silver_review import (
+    QUOTE_CHARS,
     QUOTE_LINES,
     escalation_context,
     quoted,
@@ -92,6 +93,19 @@ def test_should_cut_the_quote_at_the_line_limit_when_the_diff_is_longer():
     # Assert
     assert text.splitlines()[-2:] == [f"+ line {QUOTE_LINES}", "…"]
     assert len(text.splitlines()) == QUOTE_LINES + 1
+
+
+def test_should_cut_one_huge_line_at_the_character_bound_when_the_diff_is_minified():
+    # Arrange
+    target = quoted
+    diff = "+" + "x" * 300_000 + "\n"
+
+    # Act
+    text = target(diff)
+
+    # Assert
+    assert len(text) <= QUOTE_CHARS
+    assert text.endswith("…")
 
 
 def test_should_keep_the_hunk_header_and_the_added_line_when_the_diff_holds_them():

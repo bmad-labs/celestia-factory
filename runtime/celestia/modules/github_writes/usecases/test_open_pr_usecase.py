@@ -233,6 +233,30 @@ def test_should_open_no_second_draft_pr_when_the_first_one_exists(tmp_path):
     assert github.pulled == []
 
 
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"draft": "true"}, "draft"),
+        ({"draft": 1}, "draft"),
+        ({"assignee": ""}, "assignee"),
+        ({"assignee": "octo cat"}, "assignee"),
+    ],
+    ids=["draft-string", "draft-number", "assignee-empty", "assignee-space"],
+)
+def test_should_refuse_cf101_naming_the_field_when_draft_or_assignee_is_malformed(changes, field):
+    # Arrange
+    target = OpenPullRequestRequest
+
+    # Act
+    act = lambda: target.from_params({**PARAMS, **changes}, PO)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert raised.value.message.startswith(f"{field}:")
+
+
 def test_should_refuse_cf101_when_a_story_pr_names_no_story(tmp_path):
     # Arrange
     target = OpenPullRequestRequest

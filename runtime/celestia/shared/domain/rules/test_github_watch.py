@@ -213,7 +213,8 @@ def test_should_cut_the_text_at_four_thousand_characters_when_the_words_are_long
 
     # Assert
     assert len(item.fields["text"]) == 4000
-    assert item.fields["text"] == words[:4000]
+    assert item.fields["text"] == words[:3999] + "…"
+    assert item.fields["text"].endswith("…")
 
 
 def test_should_keep_every_word_at_the_cap_when_the_body_holds_exactly_four_thousand():

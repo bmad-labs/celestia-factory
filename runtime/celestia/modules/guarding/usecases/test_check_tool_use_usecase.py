@@ -6,6 +6,7 @@ import pytest
 from celestia.modules.guarding.models.requests.check_tool_use_request import CheckToolUseRequest
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
 from celestia.modules.guarding.usecases.fakes import RUNNER_DOWN, FakeRunner, FakeSpool
+from celestia.shared.domain.rules.render_settings import render_settings
 from celestia.shared.domain.types.guard_paths import GuardPaths
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -710,3 +711,29 @@ def test_should_read_the_ad23_row_of_the_branch_when_a_setup_path_is_written(bra
         None if decision.stdout is None else decision.stdout["hookSpecificOutput"]["permissionDecisionReason"]
     )
     assert reason == expected
+
+
+TEMPLATES = Path(__file__).resolve().parents[4] / "settings"
+ROLES = sorted(path.stem for path in TEMPLATES.glob("*.json"))
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_should_deny_cf208_in_every_rendered_settings_template_when_the_agent_asks(role):
+    # Arrange
+    template = (TEMPLATES / f"{role}.json").read_text()
+    settings = render_settings(template, Path(HOME), "n-1", f"lab-1-{role}", role)
+    [pretool] = settings["hooks"]["PreToolUse"]
+    target = _use_case()
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(
+            _input("AskUserQuestion", {"questions": [{"question": "Which unit first?"}]}),
+            settings["env"],
+        )
+    )
+
+    # Assert
+    assert "AskUserQuestion" in pretool["matcher"].split("|")
+    reason = decision.stdout["hookSpecificOutput"]["permissionDecisionReason"]
+    assert reason == f"CF208 {ErrorCode.PANE_QUESTION_DENIED.message}"

@@ -70,7 +70,7 @@ You turn the Blueprint into one plan: the Ticket Tree files plus the one plan in
 `.ai-aftifacts/implementation-artifacts/factory-plan.yaml`. The index lists every work unit and every
 Story of both flows in one build order.
 
-Ask the split question before any Plan PR that adds a work unit or changes one the User has not approved.
+Ask the split question in the draft Plan PR that adds a work unit or changes one the User has not approved.
 Finish the split, then open one draft Plan PR whose read-back and top carry the question: it names every
 work unit, its `path`, where `bmad-spec` comes from, and every Story, and it is assigned to the User. The
 User answers on the PR, and the `user-reply` item carries the words. A Plan PR that stays inside a work

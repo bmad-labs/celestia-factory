@@ -236,7 +236,7 @@ class GitHubGhApi:
                 "view",
                 str(number),
                 "--json",
-                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title",
+                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft",
             ]
         )
         merged_at = answer.get("mergedAt") if isinstance(answer, dict) else None
@@ -249,6 +249,7 @@ class GitHubGhApi:
             _text(answer, "state"),
             merged_at if isinstance(merged_at, str) and merged_at else None,
             _text(answer, "title"),
+            answer.get("isDraft") is True if isinstance(answer, dict) else False,
         )
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
@@ -272,18 +273,21 @@ class GitHubGhApi:
         )
 
     def pull_reviews(self, number: int) -> tuple[PullReview, ...]:
-        """`gh pr view --json reviews`; an entry without a readable id, author, state or time is skipped."""
-        answer = self._json(["pr", "view", str(number), "--json", "reviews"])
+        """`gh api .../pulls/<n>/reviews --paginate`; an entry without a readable id, author, state or time is dropped.
+
+        The REST read gives the numeric review id, so `review_comments` can ask for that review's inline
+        comments. `submitted_at` may be null while a pending review waits; that review is no answer yet.
+        """
         pull_url = f"https://github.com/{self._repo}/pull/{number}"
         reviews: list[PullReview] = []
-        for entry in answer.get("reviews", []) if isinstance(answer, dict) else []:
+        for entry in self._documents(["api", f"repos/{self._repo}/pulls/{number}/reviews", "--paginate"]):
             try:
                 reviews.append(
                     PullReview(
-                        _text(entry, "id"),
-                        _login(entry),
+                        str(_integer(entry, "id")),
+                        _text(entry.get("user") if isinstance(entry, dict) else None, "login"),
                         _text(entry, "state"),
-                        _moment(entry, "submittedAt"),
+                        _moment(entry, "submitted_at"),
                         pull_url,
                         _body(entry),
                     )
@@ -306,6 +310,10 @@ class GitHubGhApi:
             body=json.dumps(document),
             write=True,
         )
+
+    def ready_pr(self, number: int) -> None:
+        """`gh pr ready`: a draft PR is marked ready before its merge, since GitHub refuses a draft."""
+        self._call(["pr", "ready", str(number)], None, write=True)
 
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         """`--subject` names the Story id, so the retrospective matches the squash commit to it.

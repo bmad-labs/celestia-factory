@@ -115,3 +115,40 @@ Targeted suites at the end: `test_github_watch.py` and `test_silver_review.py` 6
   remains the J24 evidence for AC 4.
 - The design's `05-claude-code-integration/settings/dev.settings.json` example still lacks
   `AskUserQuestion` in its matcher, against `hooks.md:33`; `runtime/settings/` now follows `hooks.md`.
+
+## Fix round 1
+
+Triage `.ai-aftifacts/implementation-artifacts/triage-9-11-r1.md`. T1–T11 fixed; T12 and T13 accepted.
+
+| Id | What changed | Test, and the mutation that fails it |
+| --- | --- | --- |
+| T1 | `_append_item`, `_append_plan_item` and `_report_silver` check `find_by_request_id` before appending, mirroring `_watch_issues`. The first record wins when only the body changed: the item is the pointer plus the words at first read, `ref` opens the current text, and the cursor advances instead of raising `CF104`. | reply, Plan and Silver edit tests; removing the reply guard fails the test with `1 failed` |
+| T2 | `PullRequestState.is_draft` reads `isDraft`; `GitHubApi.ready_pr` calls `gh pr ready`; `_ensure_ready` marks a draft ready in `_merge_pr` and before the Story merge. | `test_should_mark_a_draft_pr_ready_before_the_merge_when_a_plan_pr_merges`; `if False:` for the ready call fails it |
+| T3 | `quoted` cuts each line at 200 characters and the quote at 1500, both with `…`. | huge-line test; `QUOTE_CHARS = 10**9` fails it |
+| T4 | `from_params` refuses a non-boolean `draft` and a malformed `assignee` with `CF101` naming the field. | four malformed cases; `return bool(value)` fails two |
+| T5 | The Plan section now says "in the draft Plan PR". | skill test; restoring the old sentence fails it |
+| T6 | `CF208` uses the clause 15 sentence. | error-code sync test; the old sentence fails it |
+| T7 | The DM reads `text` for `user-review` and `user-issue`. | two skill tests; restoring the old lines fails them |
+| T8 | `pull_reviews` reads the REST reviews page; `_inline_bodies` folds `review_comments` into the review text. | one-inline test; returning `()` fails it |
+| T9 | A cut body ends with `…` inside 4000. | 4001 test; the plain slice fails it |
+| T10 | A test renders every `runtime/settings/*.json`, checks the matcher, and runs the guard with that template's env. | the test; removing the tool from `po.json` fails it |
+| T11 | A usecase test adds a dependency in `pyproject.toml` and `uv.lock`. | the test; `quoted_paths(...)[:1]` fails it |
+
+Every row above was mutated in place, the named test failed, and the file was restored.
+
+New tests this round: 3 edit-guard cases, 1 inline-comment case, 1 huge-line case, 4 malformed request
+cases, 1 draft-merge case, 1 `isDraft` case, 1 `ready_pr` case, 1 cut-marker assertion, 7 rendered-template
+cases, 1 two-flag case, and 2 skill-text cases.
+
+Gates after this round:
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` | **6130 passed, 0 failed** |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+Clauses 14/15 landed at `8683f34` before this commit: `CF208`'s new sentence, the `isDraft` read, and
+`gh pr ready` in the egress table and `GitHubApi` match the code here. This commit does not edit the
+design package.

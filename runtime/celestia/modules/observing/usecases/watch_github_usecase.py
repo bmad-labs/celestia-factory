@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -47,7 +48,7 @@ from celestia.shared.domain.rules.github_watch import (
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.rules.pr_grade import SILVER
 from celestia.shared.domain.rules.record_files import record_source
-from celestia.shared.domain.types.github_objects import IssueComment, OpenPull
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -193,6 +194,7 @@ class WatchGitHubUseCase:
             for comment in fresh_comments:
                 self._report_silver(silver_comment_item(pr, comment, now), items, openers)
             for review in fresh_reviews:
+                review = replace(review, inline=self._inline_bodies(pr, review))
                 self._report_silver(review_item(pr, review, now), items, openers)
             silver_moved[pr] = silver_last_seen(fresh_comments, fresh_reviews, since or now)
         return read
@@ -331,24 +333,57 @@ class WatchGitHubUseCase:
             return kept
 
     def _append_item(self, issue: int, comment: IssueComment, opener: str, now: datetime) -> Record | None:
-        """Write the opener's item; None when this call wrote nothing new, so a retry rings nobody twice."""
+        """Write the opener's item; None when this call wrote nothing new, so a retry rings nobody twice.
+
+        The first item for a comment wins, even when the User edited the body since: the item is the
+        pointer plus the words at first read, and `ref` opens the current text. Without this guard the
+        cursor at the comment's whole second re-lists it, the changed `text` answers `CF104`, and the
+        raise stops the whole watch before the cursor moves.
+        """
         item = reply_item(issue, comment, opener, now)
+        if self._records.find_by_request_id(inbox_log(opener), item.request_id) is not None:
+            return None
         written = self._records.append(inbox_log(opener), item)
         return written if written.id == item.id else None
 
     def _append_plan_item(self, pull: OpenPull, comment: IssueComment, now: datetime) -> Record | None:
-        """Write the PO's item for one Plan PR comment; None when it was already written."""
+        """Write the PO's item for one Plan PR comment; None when it was already written.
+
+        The guard is `_append_item`'s: an edited body is no second question, and the first item stands.
+        """
         item = plan_reply_item(pull.number, comment, now)
+        if self._records.find_by_request_id(inbox_log(PO), item.request_id) is not None:
+            return None
         written = self._records.append(inbox_log(PO), item)
         return written if written.id == item.id else None
 
     def _report_silver(self, item: Record, items: list[Record], openers: dict[str, str]) -> None:
-        """Write the DM's `user-review` item; a retry that wrote nothing new rings nobody a second time."""
+        """Write the DM's `user-review` item; a retry that wrote nothing new rings nobody a second time.
+
+        The guard is `_append_item`'s: an edited review body is no second answer, and the first item
+        stands.
+        """
+        if self._records.find_by_request_id(inbox_log(DM), item.request_id) is not None:
+            return
         written = self._records.append(inbox_log(DM), item)
         if written.id != item.id:
             return
         items.append(written)
         openers[DM] = USER_REVIEW
+
+    def _inline_bodies(self, pr: int, review: PullReview) -> tuple[str, ...]:
+        """The bodies of one review's inline comments; an unreadable review keeps its own body alone.
+
+        A comment on the diff is a comment on the PR, and the User's words there reach the DM with the
+        review's (CAP-11). A refused read logs and answers empty, so one lost read never stops the poll
+        or hides the review itself.
+        """
+        try:
+            found = self._github.review_comments(pr, int(review.id))
+        except (FactoryError, ValueError) as error:
+            logger.warning("the inline comments of review %s did not read: %r", review.id, error)
+            return ()
+        return tuple(body for _, _, _, body in found if body.strip())
 
     def _save(
         self,
