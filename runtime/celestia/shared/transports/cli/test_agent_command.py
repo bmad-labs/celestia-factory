@@ -1,11 +1,14 @@
 import io
+import json
 import os
 import threading
+import time
 
 import pytest
 
 from celestia.shared.domain.rules.agent_commands import COMMANDS, METHODS
 from celestia.shared.transports.cli.agent_command import (
+    STDIN_LIMIT,
     InputError,
     help_text,
     object_on_stdin,
@@ -33,6 +36,54 @@ class SilentStream:
     def read(self, *arguments):
         self.read_calls += 1
         raise AssertionError("a call with flags must not read stdin")
+
+
+class FlagStream:
+    """A stream a flags call must never touch: any method call fails the test."""
+
+    def __init__(self, stream):
+        self._stream = stream
+
+    def isatty(self):
+        raise AssertionError("a call with flags must not touch stdin")
+
+    def fileno(self):
+        raise AssertionError("a call with flags must not touch stdin")
+
+    def read(self, *arguments):
+        raise AssertionError("a call with flags must not read stdin")
+
+
+class Descriptor:
+    """A stream over a bare descriptor, for a descriptor that `open()` refuses."""
+
+    def __init__(self, descriptor):
+        self._descriptor = descriptor
+
+    def isatty(self):
+        return False
+
+    def fileno(self):
+        return self._descriptor
+
+
+def _with_writer(payload):
+    """The read end of a pipe a daemon thread fills with `payload`, and that thread."""
+    read_fd, write_fd = os.pipe()
+
+    def run():
+        with os.fdopen(write_fd, "wb") as target:
+            target.write(payload)
+
+    writer = threading.Thread(target=run, daemon=True)
+    writer.start()
+    return read_fd, writer
+
+
+def _padded_object(size):
+    """One valid input object padded with spaces to exactly `size` bytes."""
+    body = b'{"record": "diary"}'
+    return body + b" " * (size - len(body))
 
 
 def _call_within_two_seconds(call):
@@ -155,6 +206,49 @@ def test_should_send_the_flags_and_not_the_stdin_object_when_both_are_given():
     assert params == {"record": "diary", "n": 5}
 
 
+def test_should_leave_the_pipe_unread_when_the_call_has_flags():
+    # Arrange
+    read_fd, write_fd = os.pipe()
+    payload = b'{"record": "memory", "n": 2}'
+    os.write(write_fd, payload)
+    os.close(write_fd)
+    stream = os.fdopen(read_fd, "rb", buffering=0)
+
+    try:
+        # Act
+        params = params_from(RECORDS_TAIL, ["records", "tail", "--record", "diary"], stream)
+        remaining = os.read(read_fd, len(payload) + 1)
+    finally:
+        stream.close()
+
+    # Assert
+    assert params == {"record": "diary"}
+    assert remaining == payload
+
+
+def test_should_read_the_object_when_the_pipe_writer_writes_after_the_reader_opens():
+    # Arrange
+    read_fd, write_fd = os.pipe()
+    stream = os.fdopen(read_fd, "r")
+
+    def write_late():
+        time.sleep(0.05)
+        with os.fdopen(write_fd, "wb") as target:
+            target.write(b'{"record": "diary"}')
+
+    writer = threading.Thread(target=write_late, daemon=True)
+    writer.start()
+    try:
+        # Act
+        params = params_from(RECORDS_TAIL, ["records", "tail"], stream)
+    finally:
+        stream.close()
+        writer.join(2)
+
+    # Assert
+    assert params == {"record": "diary"}
+
+
 def test_should_return_no_object_when_stdin_is_open_and_holds_no_data():
     # Arrange
     read_fd, write_fd = os.pipe()  # the write end stays open: no data, no EOF, the shell's socket
@@ -223,6 +317,99 @@ def test_should_parse_the_object_when_a_pipe_carries_it_and_closes():
     assert params == {"record": "diary"}
 
 
+def test_should_parse_the_object_when_the_pipe_carries_more_than_one_pipe_buffer():
+    # Arrange
+    payload = json.dumps({"record": "diary", "agent_id": "x" * (100 * 1024)}).encode("utf-8")
+    read_fd, writer = _with_writer(payload)
+
+    # Act
+    with os.fdopen(read_fd, "r") as source:
+        params = params_from(RECORDS_TAIL, ["records", "tail"], source)
+    writer.join(2)
+
+    # Assert
+    assert params["record"] == "diary"
+    assert len(params["agent_id"]) == 100 * 1024
+
+
+def test_should_parse_the_object_when_the_pipe_carries_the_stdin_limit():
+    # Arrange
+    payload = _padded_object(STDIN_LIMIT)
+    read_fd, writer = _with_writer(payload)
+
+    # Act
+    with os.fdopen(read_fd, "r") as source:
+        params = params_from(RECORDS_TAIL, ["records", "tail"], source)
+    writer.join(2)
+
+    # Assert
+    assert params == {"record": "diary"}
+
+
+def test_should_parse_the_object_when_the_pipe_carries_one_byte_less_than_the_stdin_limit():
+    # Arrange
+    payload = _padded_object(STDIN_LIMIT - 1)
+    read_fd, writer = _with_writer(payload)
+
+    # Act
+    with os.fdopen(read_fd, "r") as source:
+        params = params_from(RECORDS_TAIL, ["records", "tail"], source)
+    writer.join(2)
+
+    # Assert
+    assert params == {"record": "diary"}
+
+
+def test_should_refuse_a_pipe_input_larger_than_the_stdin_limit():
+    # Arrange
+    payload = _padded_object(STDIN_LIMIT + 1)
+    read_fd, writer = _with_writer(payload)
+    source = os.fdopen(read_fd, "r")
+
+    try:
+        # Act
+        act = lambda: object_on_stdin(source, "records tail")
+
+        # Assert
+        with pytest.raises(InputError) as raised:
+            act()
+        assert raised.value.args[0] == (
+            f"The records tail input is larger than the stdin limit of {STDIN_LIMIT} bytes"
+        )
+    finally:
+        source.close()
+        writer.join(2)
+
+
+def test_should_decode_a_pipe_with_the_stream_encoding():
+    # Arrange
+    payload = '{"record": "diary", "agent_id": "café"}'.encode("latin-1")
+    read_fd, writer = _with_writer(payload)
+
+    # Act
+    with os.fdopen(read_fd, "r", encoding="latin-1") as source:
+        params = params_from(RECORDS_TAIL, ["records", "tail"], source)
+    writer.join(2)
+
+    # Assert
+    assert params == {"record": "diary", "agent_id": "café"}
+
+
+def test_should_return_no_object_when_stdin_is_a_directory(tmp_path):
+    # Arrange
+    descriptor = os.open(tmp_path, os.O_RDONLY)
+    source = Descriptor(descriptor)
+
+    try:
+        # Act
+        document = object_on_stdin(source, "records tail")
+    finally:
+        os.close(descriptor)
+
+    # Assert
+    assert document is None
+
+
 def test_should_refuse_a_prefix_when_an_open_socket_holds_half_an_object():
     # Arrange
     read_fd, write_fd = os.pipe()  # the write end stays open: the object is never finished
@@ -246,7 +433,7 @@ def test_should_answer_within_two_seconds_when_a_call_has_flags_and_an_open_sile
     # Arrange
     read_fd, write_fd = os.pipe()
     stream = os.fdopen(read_fd, "r")
-    source = SilentStream(stream)
+    source = FlagStream(stream)
 
     try:
         # Act
@@ -259,7 +446,6 @@ def test_should_answer_within_two_seconds_when_a_call_has_flags_and_an_open_sile
 
     # Assert
     assert outcome["value"] == {"record": "diary"}
-    assert source.read_calls == 0
 
 
 def test_should_refuse_within_two_seconds_when_an_open_socket_holds_half_an_object():

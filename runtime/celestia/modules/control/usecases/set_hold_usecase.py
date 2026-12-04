@@ -65,7 +65,7 @@ class SetHoldUseCase:
     def _names(self) -> dict[str, str]:
         """Fixed id to display name from the active Term Set; a bad config leaves only the sessions."""
         try:
-            return dict(self._config.load().term_set.names)
+            return dict(self._config.load().term_set.display_names)
         except (FactoryError, OSError, ValueError) as error:
             logger.warning(
                 "the Term Set did not read, so a display name comes from a session only: %s", error

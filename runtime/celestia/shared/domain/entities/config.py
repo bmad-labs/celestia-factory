@@ -94,26 +94,47 @@ class Profile:
             return None
 
 
+def name_of(value: object) -> str:
+    """The display name a Term Set entry holds: a bare string, or the `{name, pronouns}` object form.
+
+    The schema accepts both forms, so every reader normalizes here. A value with no string `name`
+    answers `""`; the loader refuses it as `CF608` instead of a later `TypeError` or `KeyError`.
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, Mapping):
+        name = value.get("name")
+        if isinstance(name, str):
+            return name
+    return ""
+
+
 @dataclass(frozen=True)
 class TermSet:
     name: str
     lab_naming_prompt: str
-    names: Mapping[str, str]
+    names: Mapping[str, object]
+
+    @property
+    def display_names(self) -> Mapping[str, str]:
+        """Fixed id to display name, whichever form the Term Set holds for an entry."""
+        return {fixed_id: name_of(value) for fixed_id, value in self.names.items()}
 
     def display_name(self, fixed_id: str, lab_names: Mapping[str, str] | None = None) -> str:
         """Display name of a fixed id; stored data keeps the fixed id (FR-37).
 
         Lab member names are generated per Lab, so the caller passes them in lab_names, keyed by fixed id.
         """
-        if fixed_id in self.names:
-            return self.names[fixed_id]
+        names = self.display_names
+        if fixed_id in names:
+            return names[fixed_id]
         match = _LAB_MEMBER_ID.fullmatch(fixed_id)
         if match is None:
             raise ValueError(f"{fixed_id!r} is not a fixed id")
         if lab_names and fixed_id in lab_names:
             return lab_names[fixed_id]
         lab_number, member = match.groups()
-        return f"{self.names['lab']} {lab_number} {_LAB_MEMBER_TITLES[member]}"
+        return f"{names['lab']} {lab_number} {_LAB_MEMBER_TITLES[member]}"
 
 
 @dataclass(frozen=True)

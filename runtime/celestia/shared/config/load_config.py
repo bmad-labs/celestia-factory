@@ -7,7 +7,14 @@ from types import MappingProxyType
 from typing import Any
 
 from celestia.shared.domain.apis.schema_validator import SchemaValidator
-from celestia.shared.domain.entities.config import Config, FactorySettings, Profile, QualityCheck, TermSet
+from celestia.shared.domain.entities.config import (
+    Config,
+    FactorySettings,
+    Profile,
+    QualityCheck,
+    TermSet,
+    name_of,
+)
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.claude_provider import canonical_model
 from celestia.utils.error_codes import ErrorCode
@@ -155,10 +162,17 @@ def _load_term_set(config_directory: Path, validator: SchemaValidator, active_te
             ErrorCode.CONFIG_INVALID,
             f"{relative_path}: name: {term_set['name']!r} differs from active_term_set {active_term_set!r}",
         )
+    names = {fixed_id: name_of(value) for fixed_id, value in term_set["names"].items()}
+    for fixed_id, name in names.items():
+        if not name:
+            raise ConfigError(
+                ErrorCode.CONFIG_INVALID,
+                f"{relative_path}: names.{fixed_id}: the display name must be a string",
+            )
     return TermSet(
         name=term_set["name"],
         lab_naming_prompt=term_set["lab_naming_prompt"],
-        names=MappingProxyType(dict(term_set["names"])),
+        names=MappingProxyType(names),
     )
 
 

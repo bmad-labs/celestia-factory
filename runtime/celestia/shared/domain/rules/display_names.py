@@ -6,7 +6,7 @@ address a session by its inbox socket, `uds:…/<pid>.sock`; the pid names that 
 """
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.record import Record
@@ -32,14 +32,9 @@ def display_name_index(term_set: TermSet, lab_records: Iterable[Record]) -> dict
     D14 gives every Lab its own names and never reuses one, so a name maps to one id. A closed Lab's
     names leave the map: its Agents are gone (FR-7).
     """
-    names = {_name_of(name): fixed_id for fixed_id, name in term_set.names.items() if _is_agent(fixed_id)}
+    names = {name: fixed_id for fixed_id, name in term_set.display_names.items() if _is_agent(fixed_id)}
     names.update(_lab_names(lab_records))
     return names
-
-
-def _name_of(name: str | Mapping[str, str]) -> str:
-    """The display name: the schema also allows an object that will carry pronouns from Story 9.10."""
-    return name["name"] if isinstance(name, Mapping) else name
 
 
 def _is_agent(fixed_id: str) -> bool:
