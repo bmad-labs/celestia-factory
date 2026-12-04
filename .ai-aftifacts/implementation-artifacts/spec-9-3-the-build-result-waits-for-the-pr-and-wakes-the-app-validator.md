@@ -1,7 +1,7 @@
 ---
 id: '9.3'
 title: 'The build-result waits for the PR and wakes the App Validator'
-status: 'in-progress'
+status: 'done'
 epic: '9'
 review_loop_iteration: 4
 baseline_commit: 'f998d7c'
@@ -167,12 +167,22 @@ round-2 tests.
 | 9.3-6 | PASS — final save writes `story-end` with the tick's key; the window-closed write is refused |
 | 9.3-7 | PASS — existing `building → validating` and `CF304` tests; no code change |
 
-**UAT:** `TC-9.3-01` is **NOT RUN**, not BLOCKED. A court on `factory-lab` is drivable by the agent, only
-unscheduled for this Story: a court costs 2+ hours and real subscription tokens, the 9.3 runtime must be on
-the product's `origin/main`, a clean journey also needs Stories 9.6, 9.4 and 9.1, and the guest Claude auth
-is unverified this session. `BLOCKED` stays for a case the agent cannot drive at all: a battery row in a VM
-with no battery, a sleep row that the guest refuses, or a TCC prompt it cannot answer. No court was run and
-no VM was started for this Story.
+**UAT:** two live court runs on `factory-lab`.
+
+- `tests/uat/run/2026-12-04-01/` — **FAIL**. The result, the PR-at-head proof, the Validator ring and the
+  `validating` move passed. The Dev's `session.ended` read `window-closed` with `final_save: false`
+  instead of `story-end` (J12). Root cause: `RefreshSessionStatusUseCase` ran after `advance_stop` and
+  wrote the natural end inside the 10 s grace, winning the request id. Fix `8316d74` defers the tick to
+  any session-mode stop step. The DM-summary clause was a case defect; `TC-9.3-01` now checks `ref` and
+  status only.
+- `tests/uat/run/2026-12-05-01/` — **PASS**. `session.ended` is `story-end` with `final_save: true`; the
+  DM item carries the result `ref` and status; the Validator item carries the same `ref` and the SHA; the
+  run reaches `validating` at that SHA and no `reviewing` record exists.
+
+Two findings stay open: the Validator's own wake reached no rung and it acted on the DM's message (9.5
+owns the health row); and the Story PR pre-existed at another head, so the PR-open step was not the
+observable — the push moved the head and the result followed it. `BLOCKED` stays for a case the agent
+cannot drive at all (a battery row in a VM with no battery, a sleep row the guest refuses, a TCC prompt).
 
 **Not proven:** a real `gh` and `git fetch` round trip, a real court's timing around the PR, and the
 restart behaviour of G1. The fakes prove the decisions, not those calls.
