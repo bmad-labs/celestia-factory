@@ -32,7 +32,7 @@ Start, stop and steer the whole Factory for the User.
 | Item | Value |
 | --- | --- |
 | Controller | `ControlController`: JSON-RPC `control.start`, `control.status`, `control.pause`, `control.resume`, `control.stop`, `control.hold` |
-| Writes | `control.json` |
+| Writes | `control.json`, `hold.draft-cleared` |
 
 ### Use cases
 
@@ -42,7 +42,7 @@ Start, stop and steer the whole Factory for the User.
 | `GetStatusUseCase` | `control.status` | Reads registry, `control.json`, `budget.json` and open Escalations into a plain-words summary | `FactoryStatusPresenter` |
 | `PauseFactoryUseCase`, `ResumeFactoryUseCase` | `control.pause`, `control.resume` | Sets `paused`; after commit sends `WakeAgentCommand` with a `notice` item to every Agent. If lost: `RewakeInboxesUseCase` (clocks) wakes owners of unacked items | `FactoryStatusResponse` |
 | `StopFactoryUseCase` | `control.stop` | Sends `StopSessionCommand` to every session in shutdown order (AD-1) | `FactoryStatusResponse` |
-| `SetHoldUseCase` | `control.hold` | Sets or clears one Agent's `hold` flag (AD-12) | `FactoryStatusResponse` |
+| `SetHoldUseCase` | `control.hold` | Sets or clears one Agent's `hold` flag (AD-12); with `--clear-draft` it clears the prompt line of an `idle` Agent and writes one `hold.draft-cleared` (RD-2) | `FactoryStatusResponse` |
 
 ### Commands sent (owned elsewhere)
 
@@ -175,7 +175,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | — `sync-staging` | inside `ExecuteRequestUseCase` | Runs `SyncStagingCommand` | |
 | — `lab-create`, `lab-destroy` | inside `ExecuteRequestUseCase` | Checks `max_labs`, name reuse (`lab_name_free`), active or parked Stories; writes `lab.*`; launches or stops the App Validator | |
 | — `board-status` | inside `ExecuteRequestUseCase` | Writes one Story's status on the Progress Board (D15) | |
-| `ReadBuildResultUseCase` | `hook.stop` (Dev Agent), timer `loop` | Reads spec status, `git status` and `HEAD` vs `baseline_revision`; writes `run.build-result`; moves evidence to `runs/<story-id>/`; `WakeAgentCommand` to the DM. If lost: the next loop reads it again | `BuildResultResponse` |
+| `ReadBuildResultUseCase` | `hook.stop` (Dev Agent), timer `loop` | Reads spec status, `git status` and `HEAD` vs `baseline_revision`; writes `run.build-result`; moves evidence to `runs/<story-id>/`; `WakeAgentCommand` to the DM, and one to the Lab's App Validator with a `build-result` item naming the SHA to validate. If lost: the next loop reads it again | `BuildResultResponse` |
 | `ReconcileRunsUseCase` | timer `loop` | Re-dispatches a `claimed` Story with no live Dev Agent session; replays `request.submitted` records with no outcome | `ReconcileResponse` |
 | `DispatchStoryUseCase` | `DispatchStoryHandler` | Creates or reuses the Story worktree, touches epic context, sends `LaunchSessionCommand` for `lab-<n>-dev` with a first prompt of two lines: `Load the factory-dev skill and follow its boot read order.` (`first_prompt`), then AD-6's dispatch line — the flow form on a first run, the story spec path on a later run | `DispatchPresenter` |
 | `GradeReadinessUseCase` | `GradeReadinessHandler`; the `delivery` `loop` entry `readiness` on the fetched `origin/staging` tip | Grades `staging` (`readiness_grade`) after the check runs and the staging Holdout results settle, or after `READINESS_SETTLE_WINDOW`; writes `grade.readiness`; on a settled drop `WakeAgentCommand` to the DM | `GradePresenter` |
@@ -187,7 +187,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | --- | --- | --- | --- |
 | `DispatchStoryCommand` | `story` (a `claimed` move) | Delegates to `DispatchStoryUseCase` | `{story_id, lab_id}` |
 | `GradeReadinessCommand` | `control` at start, after `SyncStagingCommand`; this module's `loop` entry `readiness` after a merge | Delegates to `GradeReadinessUseCase`; the handler names the SHA it graded from the merge tree's `HEAD`, and the loop entry fetches `origin` and grades each merge whose record is absent | `{trigger, blueprint?, previous?, merge_pr?}` |
-| `SyncStagingCommand` | `control`, `observing`, this module | Logic in handler: merges `main` into `staging`; after a clean merge sends `WakeAgentCommand` with a `notice` item to `po`, whose `summary` names the old and the new `main` SHA; on `CF609` opens the health problem `sync:main-staging` with the conflicting paths, and the next clean sync removes it. It writes no `done` commit: a merged Setup Story's status-only `done` commit belongs to the Story merge path (Epic 5). After a clean merge it also reads the plan and every referenced Blueprint section at the merged tree and runs `blueprint_drift` (Story 6.6): the health problem `blueprint:drift` lists each affected Story with its changed `<doc>#<anchor>` sections; a `done` Story gets one `notice` to the Delivery Manager keyed `runner:blueprint-drift:<story-id>:<digest>`, the content digest of its drifted sections; with drift, the PO `notice` also names the affected Stories and its id adds that digest; a failed read opens the health problem `blueprint:drift:unreadable` instead of claiming no drift | `{}` |
+| `SyncStagingCommand` | `control`, `observing`, this module | Logic in handler: merges `main` into `staging`; after a clean merge sends `WakeAgentCommand` with a `notice` item to `po`, whose `summary` names the old and the new `main` SHA; on `CF609` opens the health problem `sync:main-staging` with the conflicting paths, and the next clean sync removes it. After a clean merge it also reads the plan and every referenced Blueprint section at the merged tree and runs `blueprint_drift` (Story 6.6): the health problem `blueprint:drift` lists each affected Story with its changed `<doc>#<anchor>` sections; a `done` Story gets one `notice` to the Delivery Manager keyed `runner:blueprint-drift:<story-id>:<digest>`, the content digest of its drifted sections; with drift, the PO `notice` also names the affected Stories and its id adds that digest; a failed read opens the health problem `blueprint:drift:unreadable` instead of claiming no drift | `{}` |
 | `AnnounceRetroCommand` | `delivery` (merge path), `story` (a `parked` move) | Delegates to `AnnounceRetroUseCase` | `{story_id, ending}` |
 
 ### Commands sent (owned elsewhere)

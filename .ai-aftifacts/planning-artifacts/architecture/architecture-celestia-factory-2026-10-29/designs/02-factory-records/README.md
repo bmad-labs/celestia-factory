@@ -20,6 +20,7 @@ call returns (AD-5). A reader ignores kinds and fields it does not know.
 | `session.ended` | Session Ended | `<agent-dir>/sessions.jsonl` | runner | `P_SESSION_ENDED` | [session.ended](session.ended.md) |
 | `inbox.item` | Inbox Item | `<agent-dir>/inbox.jsonl` | runner (for the sender's command, or its own notice) | `P_INBOX_ITEM` | [inbox.item](inbox.item.md) |
 | `inbox.acked` | Inbox Acked | `<agent-dir>/inbox.jsonl` | owner Agent (`celestia inbox`) | `P_INBOX_ACKED` | [inbox.acked](inbox.acked.md) |
+| `hold.draft-cleared` | Hold Draft Cleared | `<agent-dir>/inbox.jsonl` | runner (`celestia hold <agent> --clear-draft`) | `P_HOLD_DRAFT_CLEARED` | [hold.draft-cleared](hold.draft-cleared.md) |
 | `channel.created` | Channel Created | `channels/<name>.jsonl;` | runner, for the creator's command (`celestia channel create`) | `P_CHANNEL_CREATED` | [channel.created](channel.created.md) |
 | `channel.member-added` | Channel Member Added | `channels/<name>.jsonl;` | runner, for the owner's or joiner's command (`celestia channel add-member`) | `P_CHANNEL_MEMBER` | [channel.member-added](channel.member-added.md) |
 | `channel.message` | Channel Message | `channels/<name>.jsonl;` | runner, for `celestia channel post`; for `dm-*`, from the `PostToolUse` hook | `P_CHANNEL_MESSAGE` | [channel.message](channel.message.md) |
