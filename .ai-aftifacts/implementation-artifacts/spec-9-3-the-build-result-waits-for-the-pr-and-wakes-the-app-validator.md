@@ -1,7 +1,7 @@
 ---
 id: '9.3'
 title: 'The build-result waits for the PR and wakes the App Validator'
-status: 'done'
+status: 'in-progress'
 epic: '9'
 review_loop_iteration: 4
 baseline_commit: 'f998d7c'
