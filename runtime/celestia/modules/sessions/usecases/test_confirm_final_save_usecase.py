@@ -24,7 +24,7 @@ REQUEST = ConfirmFinalSaveRequest("po:final-save:1", "po")
 EPIC_REQUEST = ConfirmFinalSaveRequest("delivery-manager:final-save:1", "delivery-manager")
 EPIC_NOTE = record_source("handover", agent_id="delivery-manager")
 DEV_SESSION_ID = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
-DEV_REQUEST = ConfirmFinalSaveRequest("lab-1-dev:final-save:1", "lab-1-dev")
+DEV_REQUEST = ConfirmFinalSaveRequest("lab-1-dev:final-save:1", "lab-1-dev", DEV_SESSION_ID)
 DEV_LOG = f"{agent_dir('lab-1-dev')}/sessions.jsonl"
 
 
@@ -235,4 +235,59 @@ def test_should_keep_the_stop_save_when_a_dev_session_saves_inside_a_stop():
 
     # Assert
     assert stops.shutdown.session("lab-1-dev").final_save_at == LATER
+    assert records.appended == []
+
+
+def test_should_write_no_end_when_the_save_names_another_session_of_the_same_agent():
+    # Arrange
+    entry = _dev_session()
+    records = FakeRecords()
+    stale = ConfirmFinalSaveRequest(
+        "lab-1-dev:final-save:2", "lab-1-dev", "00000000-0000-4000-8000-000000000000"
+    )
+    target = _target(records=records, sessions=[entry], now=LATER)
+
+    # Act
+    target.execute(stale)
+
+    # Assert
+    assert records.appended == []
+
+
+def test_should_keep_the_first_save_when_the_same_session_saves_twice():
+    # Arrange
+    entry = _dev_session()
+    records = FakeRecords()
+    target = _target(records=records, sessions=[entry], now=LATER)
+    target.execute(DEV_REQUEST)
+
+    # Act
+    target.execute(DEV_REQUEST)
+
+    # Assert
+    assert len(records.records(DEV_LOG)) == 1
+
+
+def test_should_write_no_end_when_a_stop_starts_before_the_write():
+    # Arrange
+    class RacingStops(FakeStops):
+        """The stop appears after the caller's first read, as a stop that starts mid-call would."""
+
+        def __init__(self):
+            super().__init__()
+            self.reads = 0
+
+        def read(self):
+            self.reads += 1
+            return None if self.reads == 1 else _stop(agent_id="lab-1-dev")
+
+    records = FakeRecords()
+    target = ConfirmFinalSaveUseCase(
+        RacingStops(), records, FakeRegistry([_dev_session()]), now=lambda: LATER
+    )
+
+    # Act
+    target.execute(DEV_REQUEST)
+
+    # Assert
     assert records.appended == []

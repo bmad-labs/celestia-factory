@@ -115,3 +115,36 @@ proven by the fakes. UAT `TC-9.3-01` is NOT RUN, not BLOCKED, for the reasons re
 record: a live court on `factory-lab` costs 2+ hours and real tokens, the runtime must be on the product's
 `origin/main`, Stories 9.6/9.4/9.1 are needed for a clean journey, and the guest Claude auth is
 unverified this session.
+
+## Fix round 1
+
+Source: `triage-9-3-r1.md`, base `2d013e7`. T1–T12 fixed; T13 is the leader's plan wording; T14–T18 are
+recorded in the Story record's deferred list with their owners.
+
+| Id | Fix | Proven by |
+| --- | --- | --- |
+| T1 | `execute()` (the `Stop` hook) never fetches or calls `gh`: an `in-review` outcome returns `None`; `execute_loop()`/`_pass` proves the PR, writes, rings and stops. Blocked verdicts still land in the hook | `test_should_do_no_network_call_on_the_stop_hook_when_the_spec_is_in_review`; the AC1/AC2 tests now run hook then loop |
+| T2 | The loop stops a live Dev session again when a result at `HEAD` exists | `test_should_stop_the_live_dev_agent_again_when_the_result_already_exists` |
+| T3 | `_first_seen` keyed by `(story_id, head)`; earlier heads dropped; reset when the outcome leaves `in-review` | `test_should_wait_again_at_a_new_head_when_a_previous_head_waited` |
+| T4 | The late-ring test asserts one item each and exactly two wakes across two passes | `test_should_ring_the_dm_and_the_validator_once_when_the_pr_appears_for_a_recorded_in_review_head` |
+| T5 | The real tick runs after the final-save write and answers the first record | `test_should_keep_the_story_end_when_the_window_closed_tick_follows_a_final_save` |
+| T6 | The proof requires `state == "OPEN"` | `test_should_write_no_result_when_the_pr_is_closed_at_head` |
+| T7 | `_pr_at_head` answers None on a read fault; the wait continues and writes nothing | `test_should_keep_waiting_and_write_nothing_when_the_pr_read_fails` |
+| T8 | The hook remembers moved evidence per `(story_id, head)`; the writing loop pass carries it | `test_should_move_the_run_evidence_out_of_the_worktree_when_the_result_is_read` |
+| T9 | The request carries the caller's `session_id`; the Dev is matched by agent id and session id | `test_should_write_no_end_when_the_save_names_another_session_of_the_same_agent` |
+| T10 | The stop state is re-read before the write; a stop in progress wins | `test_should_write_no_end_when_a_stop_starts_before_the_write` |
+| T11 | A 2-minute `build_pr_wait_min` proves the wait reads the setting | `test_should_use_build_pr_wait_min_when_the_config_sets_two_minutes` |
+| T12 | A PR at another head proves nothing | `test_should_write_no_result_when_the_branch_holds_head_and_the_pr_names_another` |
+
+Other test changes: the live-session loop test became `test_should_write_nothing_on_the_loop_when_a_live_dev_session_has_no_verdict`;
+the AC3 wait tests run the loop; the repeat-read and retry tests run the loop.
+
+**Gates after fix round 1:** ruff format `1137 files already formatted`; ruff check `All checks passed!`;
+pytest **6065 passed, 0 failed**; node **36 pass, 0 fail**.
+
+**Deferred after round 1:** T14 → owner 9.13; T15 → accepted (G2); T16 → owner 9.4; T17 → owner 9.5;
+T18 → owners 9.5 and a later Story for `metric_reading_stale_min`. Also the `[timeouts]` template gap and
+the "read fault" record gap, both 9.3 follow-ups, are in the Story record.
+
+**Not proven:** the same real-call and court limits as round 0; the fakes prove the decisions, not `gh`,
+`git fetch` or a live court.

@@ -64,16 +64,30 @@ class ConfirmFinalSaveUseCase:
                 if step.end_reason == EPIC_RESTART:
                     self._check_handover(request.agent_id, step.noticed_at)
             return FinalSavePresenter()
-        self._end_dev_session(request.agent_id)
+        self._end_dev_session(request.agent_id, request.session_id)
         return FinalSavePresenter()
 
-    def _end_dev_session(self, agent_id: str) -> None:
-        """Record a Dev Agent's save as its `story-end`; any other Role and any bad read writes nothing."""
+    def _end_dev_session(self, agent_id: str, session_id: str | None) -> None:
+        """Record a Dev Agent's save as its `story-end`; any other Role and any bad read writes nothing.
+
+        The registered session id names the launch, so a stale save never ends a later one with the same
+        agent id. A stop that started after the caller's first check wins: its own writer keeps the reason
+        (T10).
+        """
         try:
             entry = next(
-                (session for session in self._registry.sessions() if session.agent_id == agent_id), None
+                (
+                    session
+                    for session in self._registry.sessions()
+                    if session.agent_id == agent_id
+                    and (session_id is None or session.session_id == session_id)
+                ),
+                None,
             )
             if entry is None or entry.role is not Role.DEV:
+                return
+            shutdown = self._stop.read()
+            if shutdown is not None and shutdown.stopping:
                 return
             path = f"{agent_dir(entry.agent_id)}/sessions.jsonl"
             request_id = session_end_request_id(entry)
