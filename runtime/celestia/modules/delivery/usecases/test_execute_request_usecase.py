@@ -2067,6 +2067,41 @@ def test_should_open_the_lab_with_its_record_folder_worktree_channel_and_session
     )
 
 
+def test_should_add_the_lab_members_and_the_dm_to_contacts_when_a_lab_is_created(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    world.target.execute(_lab_request())
+
+    # Assert
+    contacts = world.snapshots.documents["contacts.json"]
+    assert contacts["updated_by"] == "runner"
+    assert contacts["may_message"] == {
+        "delivery-manager": ["lab-1-dev", "lab-1-validator"],
+        "lab-1-dev": ["lab-1-validator", "delivery-manager"],
+        "lab-1-validator": ["lab-1-dev", "delivery-manager"],
+    }
+
+
+def test_should_keep_an_existing_contact_list_whole_when_a_lab_is_created(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.snapshots.documents["contacts.json"] = {
+        "updated_at": "2026-11-01T08:00:00Z",
+        "updated_by": "delivery-manager",
+        "may_message": {"delivery-manager": ["review-lead"], "lab-1-dev": ["lab-1-validator"]},
+    }
+
+    # Act
+    world.target.execute(_lab_request())
+
+    # Assert
+    lists = world.snapshots.documents["contacts.json"]["may_message"]
+    assert lists["delivery-manager"] == ["review-lead", "lab-1-dev", "lab-1-validator"]
+    assert lists["lab-1-dev"] == ["lab-1-validator", "delivery-manager"]
+
+
 def test_should_record_the_validator_worktree_when_the_lab_is_created(tmp_path):
     # Arrange
     world = _world(tmp_path)

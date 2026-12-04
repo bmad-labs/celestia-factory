@@ -1,6 +1,6 @@
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.enums.role import SHARED_ROLES, Role
-from celestia.shared.domain.rules.contacts_seed import seed_lists
+from celestia.shared.domain.rules.contacts_seed import lab_lists, seed_lists
 
 TERM_SET = TermSet(
     "teyvat",
@@ -53,3 +53,18 @@ def test_should_list_only_the_roles_that_started_when_the_court_names_two():
 
     # Assert
     assert lists == {"po": ["architect"], "architect": ["po"]}
+
+
+def test_should_add_the_lab_members_and_the_dm_when_a_lab_is_created():
+    # Arrange
+    target = lab_lists
+
+    # Act
+    lists = target(TERM_SET, "lab-1", "Alhaitham", "Kaveh")
+
+    # Assert
+    assert lists == {
+        "lab-1-dev": ["lab-1-validator", "delivery-manager"],
+        "lab-1-validator": ["lab-1-dev", "delivery-manager"],
+        "delivery-manager": ["lab-1-dev", "lab-1-validator"],
+    }
