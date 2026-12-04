@@ -1,15 +1,15 @@
 ---
 id: '9.3'
 title: 'The build-result waits for the PR and wakes the App Validator'
-status: 'in-progress'
+status: 'done'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 4
 baseline_commit: 'f998d7c'
 deferred:
   - summary: 'The wait for `build_pr_wait_min` starts at the first sighting in the use case memory, so a runner restart restarts the wait (Story 9.3 G1, triage T14). The planned clean fix is a `GitApi.commit_time` row carrying the spec flip time.'
     owner: '9.13'
-  - summary: '`designs/01-project-structure/modules.md:93` does not name the final-save `story-end` behaviour in the `ConfirmFinalSaveUseCase` row (Story 9.3 G3); the code follows CAP-3 and AD-1 end reasons until the tier-detail doc pass.'
-    owner: '9.5 doc-fix clause'
+  - summary: 'A chain of crashed Dev attempts, each shorter than `build_pr_wait_min`, never writes a verdict and nothing counts the chain; the reconcile path has no attempt budget (triage L4). A crash loop is a reconcile/health defect, not the PR wait.'
+    owner: '9.5 / reconcile follow-up'
   - summary: 'A recorded `blocked` head is not rung to the App Validator when its PR appears: a blocked build is not reviewable, and the DM item names the reason (Story 9.3 G2, triage T15). This is the accepted reading of SPEC J19.'
     owner: '9.3, accepted'
   - summary: 'A `setup/` branch PR is not proved, because `branch_is_ours` accepts only `story/<id>-`; setup Stories and their branch take their own PR rule (triage T16).'
@@ -129,8 +129,7 @@ use case's memory (G1). The late PR rings each Agent once for a recorded `in-rev
 ## Verification
 
 Branch `feat/9-3-build-result-waits`, from `main` at `074e9df`, base `f998d7c`; reviewed head
-`c0fd9e3`, with this round's fix commit on top. The baseline is `f998d7c` (the approved clause 8
-`[timeouts]` schema).
+`b1a51a9`. The baseline is `f998d7c` (the approved clause 8 `[timeouts]` schema).
 
 **Red before the fix.** The first test ran against the use case with the PR proof disabled, which is the
 old "write a result for any `in-review` outcome" behaviour, and failed:
