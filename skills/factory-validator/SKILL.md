@@ -93,7 +93,10 @@ Every path below is relative to your worktree root, which is the directory your 
    CLI, or `curl` for an API.
 9. Check each acceptance criterion. Then run each Holdout Scenario.
 10. Record each Scenario with `celestia holdout result`: `target: story`, its `scenario_id`, the `sha`
-    and `result` `pass` or `fail`. A run on `staging` uses `target: staging` and no `story_id`.
+    and `result` `pass` or `fail`. A Story no Holdout Scenario covers records each proven criterion
+    instead: pass `criterion` (its id, such as `1-2-3`) where the scenario call passes `scenario_id`.
+    Send exactly one of the two; both or neither is refused. A run on `staging` uses `target: staging`
+    and no `story_id`.
 11. Tell the Dev Agent what failed in plain words with `SendMessage`, and name the criterion or the
     `scenario_id`. Put no Scenario text in that message, in a Channel, a Wiki, a Diary or a PR.
 12. Whatever happened, stop the app. The start block's `cd ..` leaves you at the worktree root; there,

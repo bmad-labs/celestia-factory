@@ -39,6 +39,7 @@ stories:
     title: Lock the account
     kind: fix
     depends_on: ["1-1"]
+    dependencies: ["httpx"]
     touches: ["src/auth/**"]
     blueprint_refs:
       - doc: {PRD}
@@ -173,6 +174,8 @@ def test_should_load_both_flows_in_one_order_when_the_plan_is_valid(tmp_path):
         spec_file=first,
     )
     assert stories[1].depends_on == ("1-1",)
+    assert stories[1].dependencies == ("httpx",)
+    assert stories[0].dependencies == ()
     assert stories[2].kind == "setup"
     assert stories[2].blueprint_refs == (BlueprintRef(doc=PRD, anchor="fr-14-reset", sha256=SHA),)
 

@@ -196,3 +196,67 @@ def test_should_write_that_no_scenario_ran_when_the_story_has_no_holdout_at_the_
 
     # Assert
     assert packet.splitlines()[-1] == NO_SCENARIO
+
+
+def _criterion(criterion: str, result: str, sha: str = SHA) -> Record:
+    return Record.create(
+        "lab-1-validator",
+        "holdout.result",
+        f"lab-1-validator:holdout:{criterion}:{sha}:{result}",
+        {"target": "story", "criterion": criterion, "sha": sha, "result": result, "story_id": "4-2"},
+        NOW,
+    )
+
+
+def test_should_pass_the_review_gate_when_the_only_record_is_a_proven_criterion_at_sha():
+    # Arrange
+    target = review_refusal
+
+    # Act
+    refusal = target((GATE,), (_criterion("1-2-3", "pass"),), SHA, SHA)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_name_the_failed_criterion_when_one_fails_at_sha():
+    # Arrange
+    target = review_refusal
+
+    # Act
+    refusal = target((GATE,), (_criterion("1-2-3", "fail"),), SHA, SHA)
+
+    # Assert
+    assert refusal == "Holdout criterion 1-2-3 failed at `3f9a1c2`"
+
+
+def test_should_show_the_criterion_lines_when_the_packet_is_built():
+    # Arrange
+    target = review_packet
+
+    # Act
+    packet = target(SHA, (GATE,), (_criterion("1-2-3", "pass"), _holdout("HS-07", "pass")))
+
+    # Assert
+    assert packet.splitlines()[-2:] == ["criterion 1-2-3: pass", "HS-07: pass"]
+
+
+def test_should_name_the_failing_checks_summary_and_tail_when_the_review_gate_refuses():
+    # Arrange
+    run = CheckRun(
+        "factory-quality/tests",
+        "completed",
+        "failure",
+        None,
+        "3 tests failed\nE   assert 1 == 2",
+    )
+    target = review_refusal
+
+    # Act
+    refusal = target((GATE, run), (), SHA, SHA)
+
+    # Assert
+    assert refusal == (
+        "factory-quality is not green at `3f9a1c2`: "
+        "factory-quality/tests: failure — 3 tests failed\nE   assert 1 == 2"
+    )

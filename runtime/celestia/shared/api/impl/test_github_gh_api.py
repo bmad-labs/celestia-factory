@@ -1955,3 +1955,53 @@ def test_should_mark_an_issue_when_its_factory_marker_lies_past_the_excerpt():
     [issue] = issues
     assert issue.factory is True
     assert FACTORY_MARKER not in issue.excerpt
+
+
+def test_should_read_the_check_summary_when_the_run_reported_one():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 1,
+            "check_runs": [
+                {
+                    "name": "factory-quality/tests",
+                    "status": "completed",
+                    "conclusion": "failure",
+                    "app": {"slug": "celestia-factory"},
+                    "output": {"title": "failed: tests", "summary": "3 tests failed\nE   assert 1 == 2"},
+                }
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    [run] = target.check_runs("abc123")
+
+    # Assert
+    assert run.summary == "3 tests failed\nE   assert 1 == 2"
+
+
+def test_should_read_the_title_when_the_check_summary_is_empty():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 1,
+            "check_runs": [
+                {
+                    "name": "factory-quality/tests",
+                    "status": "completed",
+                    "conclusion": "failure",
+                    "app": {"slug": "celestia-factory"},
+                    "output": {"title": "failed: tests", "summary": ""},
+                }
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    [run] = target.check_runs("abc123")
+
+    # Assert
+    assert run.summary == "failed: tests"

@@ -49,6 +49,12 @@ HOLDOUTS = "holdouts"
 CONTROL = "control.json"
 BUDGET = "budget.json"
 PO = "po"
+DELIVERY_MANAGER = "delivery-manager"
+INBOX_ITEM = "inbox.item"
+HEALTH = "health"
+RUNNER = "runner"
+# `inbox.item.detail` carries the check's summary and tail; the schema caps it at 4000 characters.
+DETAIL_LIMIT = 4000
 CLAIM = RunState.CLAIMED
 PARKED = RunState.PARKED
 REVIEWING = RunState.REVIEWING
@@ -299,11 +305,39 @@ class SetRunStateUseCase:
         itself recorded: a claim SHA that no Validator named is not a validation, and a move of another
         commit is not a review of this PR.
         """
-        checks, holdouts = self._review_inputs(str(request.sha), request.story_id)
-        refusal = review_refusal(checks, holdouts, str(request.sha), before.validated_sha)
+        sha = str(request.sha)
+        checks, holdouts = self._review_inputs(sha, request.story_id)
+        refusal = review_refusal(checks, holdouts, sha, before.validated_sha)
         if refusal is not None:
+            self._blocked(request, sha, refusal)
             raise FactoryError(ErrorCode.REVIEW_NOT_READY, refusal)
-        return review_packet(str(request.sha), checks, holdouts)
+        return review_packet(sha, checks, holdouts)
+
+    def _blocked(self, request: SetRunStateRequest, sha: str, refusal: str) -> None:
+        """One `health` item for the Delivery Manager, keyed on the Story and the SHA.
+
+        A red check is a fact the DM acts on, and the refusal is also the item's `detail`: the check's
+        summary and the last lines of its output, plus the PR and the SHA. A repeated review at the same
+        head finds the item and writes no second one. The item never hides the `CF304` refusal.
+        """
+        request_id = f"runner:review-blocked:{request.story_id}:{sha}"
+        log = inbox_log(DELIVERY_MANAGER)
+        if self._records.find_by_request_id(log, request_id) is not None:
+            return
+        pr = f"PR {request.pr} at " if request.pr is not None else ""
+        detail = f"{pr}{sha}:\n{refusal}"[:DETAIL_LIMIT]
+        fields = {
+            "to": DELIVERY_MANAGER,
+            "item": HEALTH,
+            "ref": f"pr:{request.pr}:sha:{sha}" if request.pr is not None else f"sha:{sha}",
+            "summary": summary(f"Review blocked at {sha[:7]}: {refusal}"),
+            "detail": detail,
+        }
+        item = Record.create(RUNNER, INBOX_ITEM, request_id, fields, self._now())
+        try:
+            self._records.append(log, item)
+        except Exception as error:  # noqa: BLE001 -- the refusal is the fact; its item is not
+            logger.warning("%s: the review-blocked item was not written: %r", request.story_id, error)
 
     def _review_inputs(self, sha: str, story_id: str) -> tuple[tuple[CheckRun, ...], list[Record]]:
         """The two reads the gate and the packet share: the SHA's checks and the Story's results."""

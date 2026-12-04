@@ -1,15 +1,18 @@
 """AD-21, FR-9: the facts a review may stand on, and the one refusal that stops a weak review.
 
 The gate is `CF304` on a `validating → reviewing` move. It passes only when CI is green at the SHA under
-review, the App Validator took that same SHA and recorded at least one Holdout Scenario result on it, and
-no Scenario failed. `skipped` does not pass this gate: a Story reviews on what the Validator proved, not
-on a gate GitHub chose not to run. The packet it hands the Review Lead holds one line per check and one
-line per Scenario: ids and results, never Scenario text, a Lab Diary or a Lab note (AD-10).
+review, the App Validator took that same SHA and recorded at least one proven fact on it, and no fact
+failed. A Story no Holdout Scenario covers proves its acceptance criteria instead, and either kind of
+record counts. `skipped` does not pass this gate: a Story reviews on what the Validator proved, not on a
+gate GitHub chose not to run. The packet it hands the Review Lead holds one line per check and one line
+per Scenario or criterion: ids and results, never Scenario text, a Lab Diary or a Lab note (AD-10).
 """
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.rules.quality_contract import capped_tail
 from celestia.shared.domain.types.github_objects import CheckRun
 
 GATE_CHECK = "factory-quality"
@@ -22,13 +25,23 @@ REVIEW_PASSING = ("success", "neutral")
 SHORT_SHA = 7
 
 
+@dataclass(frozen=True)
+class HoldoutOutcome:
+    """One proven fact at a SHA: its id, whether that id is a criterion, and its result."""
+
+    key: str
+    criterion: bool
+    result: str
+
+
 def review_refusal(
     checks: Iterable[CheckRun], holdouts: Iterable[Record], sha: str, validated_sha: str | None
 ) -> str | None:
     """The detail `CF304` names, or None when this SHA is ready for review.
 
     The SHA question comes first: a review of another commit is not a review of this PR, and a run whose
-    App Validator recorded no SHA cannot prove it looked at anything.
+    App Validator recorded no SHA cannot prove it looked at anything. A failed fact is named as the
+    Scenario or the criterion it was, so the Validator knows what to run again.
     """
     short = _short(sha)
     if validated_sha is None:
@@ -43,9 +56,10 @@ def review_refusal(
     results = holdout_results(holdouts, sha)
     if not results:
         return f"no Holdout Scenario ran at `{short}`; the App Validator proved nothing about this Story"
-    failed = sorted(scenario for scenario, result in results.items() if result != PASS)
+    failed = sorted(key for key, outcome in results.items() if outcome.result != PASS)
     if failed:
-        return f"Holdout Scenario {', '.join(failed)} failed at `{short}`"
+        named = ", ".join(_holdout_name(results[key]) for key in failed)
+        return f"{named} failed at `{short}`"
     return None
 
 
@@ -62,17 +76,30 @@ def review_packet(sha: str, checks: Iterable[CheckRun], holdouts: Iterable[Recor
     lines += ["", f"## Holdout Scenarios at {short}"]
     results = holdout_results(holdouts, sha)
     if results:
-        lines += [f"{scenario}: {results[scenario]}" for scenario in sorted(results)]
+        lines += [f"{_packet_name(results[key])}: {results[key].result}" for key in sorted(results)]
     else:
         lines.append(NO_SCENARIO)
     return "\n".join(lines)
 
 
 def _not_passing(checks: Iterable[CheckRun]) -> str:
-    """Each check that did not finish or did not pass, with the fact that stopped the gate."""
+    """Each check that did not finish or did not pass, with the fact that stopped the gate.
+
+    A failed check carries its summary and the last lines of its output, capped, so the refusal names
+    the cause instead of only the check's name.
+    """
     return ", ".join(
-        _check_line(run) for run in checks if run.status != COMPLETED or run.conclusion not in REVIEW_PASSING
+        _failure_line(run)
+        for run in checks
+        if run.status != COMPLETED or run.conclusion not in REVIEW_PASSING
     )
+
+
+def _failure_line(run: CheckRun) -> str:
+    """`<name>: <conclusion> — <summary or capped tail>`, when the check reported output."""
+    line = _check_line(run)
+    tail = capped_tail(run.summary or "")
+    return f"{line} — {tail}" if tail else line
 
 
 def _check_line(run: CheckRun) -> str:
@@ -82,20 +109,37 @@ def _check_line(run: CheckRun) -> str:
     return f"{run.name}: {run.conclusion or run.status}"
 
 
-def holdout_results(holdouts: Iterable[Record], sha: str) -> dict[str, str]:
-    """The last result of each Scenario at `sha`; a result for another SHA is not this review's.
+def holdout_results(holdouts: Iterable[Record], sha: str) -> dict[str, HoldoutOutcome]:
+    """The last result of each Scenario or criterion at `sha`; another SHA is not this review's.
 
-    A rerun after `fail → claimed → building` appends a second record for the same id, and the last one
-    wins, because that is what the Validator proved in the end.
+    A record names exactly one of `scenario_id` and `criterion`; its id keys the answer and its kind
+    decides how the packet and the refusal name it. A rerun after `fail → claimed → building` appends a
+    second record for the same id, and the last one wins, because that is what the Validator proved in
+    the end.
     """
-    results: dict[str, str] = {}
+    results: dict[str, HoldoutOutcome] = {}
     for record in holdouts:
         if record.kind != HOLDOUT_RESULT or record.fields.get("sha") != sha:
             continue
-        scenario, result = record.fields.get("scenario_id"), record.fields.get("result")
-        if isinstance(scenario, str) and isinstance(result, str):
-            results[scenario] = result
+        result = record.fields.get("result")
+        if not isinstance(result, str):
+            continue
+        scenario, criterion = record.fields.get("scenario_id"), record.fields.get("criterion")
+        if isinstance(scenario, str):
+            results[scenario] = HoldoutOutcome(scenario, False, result)
+        elif isinstance(criterion, str):
+            results[criterion] = HoldoutOutcome(criterion, True, result)
     return results
+
+
+def _packet_name(outcome: HoldoutOutcome) -> str:
+    """The packet's label: a Scenario keeps its id; a criterion says that it is one."""
+    return f"criterion {outcome.key}" if outcome.criterion else outcome.key
+
+
+def _holdout_name(outcome: HoldoutOutcome) -> str:
+    """The refusal's label for a failed fact: `Holdout Scenario X` or `Holdout criterion X`."""
+    return f"Holdout criterion {outcome.key}" if outcome.criterion else f"Holdout Scenario {outcome.key}"
 
 
 def _short(sha: str) -> str:

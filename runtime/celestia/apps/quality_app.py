@@ -181,10 +181,12 @@ def _tests_verdict(worktree: Path, timeout: int) -> CheckVerdict:
     command = _test_command(worktree)
     if command is None:
         return CheckVerdict(TESTS_CHECK, FAILURE, NO_TEST_COMMAND)
-    exit_code, output = _run(command, worktree, timeout)
+    exit_code, stdout, stderr = _run(command, worktree, timeout)
     if exit_code is None:
         return CheckVerdict(TESTS_CHECK, FAILURE, TIMED_OUT)
-    return verdict(QualityCheck(name="tests", command=command, rule="zero"), output, exit_code)
+    return verdict(
+        QualityCheck(name="tests", command=command, rule="zero"), stdout, exit_code, error_output=stderr
+    )
 
 
 def _test_command(worktree: Path) -> str | None:
@@ -196,31 +198,32 @@ def _check_verdict(check: QualityCheck, worktree: Path, base_worktree: Path, tim
     """One check's run in the head worktree, plus the base run a `no-new` check compares against."""
     if check.command is None:
         return verdict(check, "", 0)
-    exit_code, output = _run(check.command, worktree, timeout)
+    exit_code, stdout, stderr = _run(check.command, worktree, timeout)
     if exit_code is None:
         return CheckVerdict(f"{CHECK_PREFIX}{check.name}", FAILURE, TIMED_OUT)
     if check.rule != "no-new":
-        return verdict(check, output, exit_code)
+        return verdict(check, stdout, exit_code, error_output=stderr)
     # The base run happens in the base worktree, or a `no-new` check would compare head with head.
-    base_exit_code, base_output = _run(check.command, base_worktree, timeout)
-    return verdict(check, output, exit_code, None if base_exit_code is None else base_output)
+    base_exit_code, base_stdout, _ = _run(check.command, base_worktree, timeout)
+    return verdict(
+        check, stdout, exit_code, None if base_exit_code is None else base_stdout, error_output=stderr
+    )
 
 
-def _run(command: str, cwd: Path, timeout: int) -> tuple[int | None, str]:
-    """Run one contract command in `cwd` and return its exit code and its output.
+def _run(command: str, cwd: Path, timeout: int) -> tuple[int | None, str, str]:
+    """Run one contract command in `cwd` and return its exit code, stdout and stderr.
 
-    The command is the product's own shell line, so a shell runs it as the CI step would. stdout and stderr
-    arrive together: `go vet` names its failure on stderr, while every number producer prints its value on
-    stdout, so the last number stays the measured value. A None exit code means the command did not finish
-    inside `timeout` seconds.
+    The command is the product's own shell line, so a shell runs it as the CI step would. The two streams
+    stay apart: every number producer prints its measured value on stdout, while `go vet` names its
+    failure on stderr. A None exit code means the command did not finish inside `timeout` seconds.
     """
     try:
         completed = subprocess.run(
             command, cwd=cwd, shell=True, capture_output=True, text=True, check=False, timeout=timeout
         )
     except subprocess.TimeoutExpired:
-        return None, ""
-    return completed.returncode, f"{completed.stdout}\n{completed.stderr}"
+        return None, "", ""
+    return completed.returncode, completed.stdout, completed.stderr
 
 
 def _test_inventory(worktree: Path) -> dict[str, str]:

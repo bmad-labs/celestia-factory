@@ -120,3 +120,14 @@ def test_should_answer_no_unit_when_neither_the_branch_nor_a_document_names_one(
 
     # Assert
     assert unit is None
+
+
+def test_should_accept_a_quick_unit_retro_pr_when_it_adds_only_the_retrospective_document():
+    # Arrange
+    paths = [QUICK_RETRO]
+
+    # Act
+    offender = retro_pr_only(paths, (QUICK_RETRO,))
+
+    # Assert
+    assert offender is None

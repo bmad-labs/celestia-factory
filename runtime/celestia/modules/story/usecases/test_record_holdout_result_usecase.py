@@ -301,3 +301,58 @@ def test_should_hold_no_scenario_text_when_a_result_is_recorded(tmp_path):
     # Assert
     [record] = _records(tmp_path, STORY_LOG)
     assert set(record.fields) == {"story_id", "target", "scenario_id", "sha", "result"}
+
+
+def test_should_record_a_criterion_result_when_the_story_has_no_holdout_scenario(tmp_path):
+    # Arrange
+    _validating_run(tmp_path)
+    target = _target(tmp_path)
+    request = _request(
+        request_id="lab-1-validator:holdout:4-7:criterion:3f9a1c2b7d4e",
+        scenario_id=None,
+        criterion="1-2-3",
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    [record] = _records(tmp_path, STORY_LOG)
+    assert record.fields == {
+        "story_id": "4-7",
+        "target": "story",
+        "criterion": "1-2-3",
+        "sha": SHA,
+        "result": "pass",
+    }
+
+
+def test_should_refuse_cf101_when_a_result_names_both_a_scenario_and_a_criterion(tmp_path):
+    # Arrange
+    _validating_run(tmp_path)
+    target = _target(tmp_path)
+
+    # Act
+    act = lambda: target.execute(_request(criterion="1-2-3"))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.INPUT_INVALID
+    assert refused.value.message == "scenario_id and criterion: a result names exactly one of the two"
+    assert _records(tmp_path, STORY_LOG) == []
+
+
+def test_should_refuse_cf101_when_a_result_names_neither_a_scenario_nor_a_criterion(tmp_path):
+    # Arrange
+    _validating_run(tmp_path)
+    target = _target(tmp_path)
+
+    # Act
+    act = lambda: target.execute(_request(scenario_id=None))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.INPUT_INVALID
+    assert refused.value.message == "scenario_id and criterion: a result names exactly one of the two"

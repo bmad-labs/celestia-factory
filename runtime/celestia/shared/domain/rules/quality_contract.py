@@ -8,7 +8,7 @@ shrunk — is a risk flag for the PR Grade, never a failure, so a risky PR stays
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from celestia.shared.domain.entities.config import QualityCheck
 
@@ -44,6 +44,11 @@ EMPTY_CONTRACT = "contract lists no check"
 # `diff-cover` exits 1 below its own `--fail-under` and still prints the true percentage, so its number is
 # read despite a non-zero exit. Every other tool must exit 0 or its number is not a measurement.
 NON_ZERO_TOOLS = ("diff-cover",)
+
+# A failed command's output can be a 64 KB CI log. The check-run summary keeps the last lines a reader
+# needs (CF304 and the DM item carry them), so both ends cap it to one readable answer.
+CHECK_TAIL_LINES = 10
+CHECK_TAIL_CHARS = 1000
 
 # The contract's check is the entity the config loader already reads; the rule module adds no second model.
 CheckSpec = QualityCheck
@@ -90,11 +95,17 @@ class Weakening:
 
 @dataclass(frozen=True)
 class CheckVerdict:
-    """One check run to post: its name, its conclusion, and the plain reason a reader sees."""
+    """One check run to post: its name, its conclusion, and the plain reason a reader sees.
+
+    `tail` is the capped output of a failed command, carried as the run summary and read back by the
+    PR Grade when it names a red check. It is not part of the verdict's identity, so a rule answer
+    compares on name, conclusion and reason.
+    """
 
     name: str
     conclusion: str
     reason: str
+    tail: str = field(default="", compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -247,43 +258,46 @@ def verdict(
     output: str,
     exit_code: int,
     base_output: str | None = None,
+    error_output: str = "",
 ) -> CheckVerdict:
     """The check run of one command run; a missing number, threshold or base value fails it.
 
     A measured check fails on a non-zero exit unless its tool prints the true number anyway (NON_ZERO_TOOLS):
-    a command that failed did not measure anything, whatever it printed.
+    a command that failed did not measure anything, whatever it printed. The measured number is read from
+    stdout only; a `zero` check's reason prefers stderr, where a linter such as `go vet` writes it.
     """
     name = f"{CHECK_PREFIX}{check.name}"
     if check.command is None:
         return CheckVerdict(name, FAILURE, NOT_SET)
     if check.rule == "zero":
         # A tool's exit code is the whole answer, so the reason is the line it printed last.
+        shown = error_output or output
         return (
             CheckVerdict(name, SUCCESS, "exit 0")
             if exit_code == 0
-            else CheckVerdict(name, FAILURE, _last_line(output))
+            else _failed(name, _last_line(shown), shown)
         )
     measured = last_number(output)
     if measured is None:
-        return CheckVerdict(name, FAILURE, f"exit {exit_code}" if exit_code != 0 else NO_RESULT)
+        return _failed(name, f"exit {exit_code}" if exit_code != 0 else NO_RESULT, output)
     if exit_code != 0 and not tolerates_non_zero(check.command):
-        return CheckVerdict(name, FAILURE, f"exit {exit_code}")
+        return _failed(name, f"exit {exit_code}", output)
     if check.rule == "no-new":
         base = last_number(base_output or "")
         if base is None:
-            return CheckVerdict(name, FAILURE, NO_BASE_RESULT)
+            return _failed(name, NO_BASE_RESULT, output)
         passed = measured <= base
         comparison = "<=" if passed else ">"
         return CheckVerdict(name, SUCCESS if passed else FAILURE, f"{measured:g} {comparison} base {base:g}")
     if check.threshold is None:
-        return CheckVerdict(name, FAILURE, NO_THRESHOLD)
+        return _failed(name, NO_THRESHOLD, output)
     if check.rule in ("min", "max"):
         passed = measured >= check.threshold if check.rule == "min" else measured <= check.threshold
         comparison = (">=" if passed else "<") if check.rule == "min" else ("<=" if passed else ">")
         return CheckVerdict(
             name, SUCCESS if passed else FAILURE, f"{measured:g} {comparison} {check.threshold:g}"
         )
-    return CheckVerdict(name, FAILURE, f"unknown rule {check.rule}")
+    return _failed(name, f"unknown rule {check.rule}", output)
 
 
 def tolerates_non_zero(command: str | None) -> bool:
@@ -295,13 +309,15 @@ def check_run_body(check_verdict: CheckVerdict, sha: str) -> dict[str, object]:
     """One `gh api repos/<r>/check-runs --method POST` body, on the PR head SHA.
 
     A `pull_request` run's own SHA is the merge commit, so only `head_sha` puts the run on the PR head.
+    `title` is the one-line reason; `summary` is the capped output of a failed command, so a red check
+    names its cause when the PR Grade reads the run back.
     """
     return {
         "name": check_verdict.name,
         "head_sha": sha,
         "status": "completed",
         "conclusion": check_verdict.conclusion,
-        "output": {"title": check_verdict.reason, "summary": check_verdict.reason},
+        "output": {"title": check_verdict.reason, "summary": check_verdict.tail or check_verdict.reason},
     }
 
 
@@ -339,3 +355,14 @@ def _last_line(output: str) -> str:
     """The last non-blank line the command printed, which names a `zero` check's failure."""
     lines = [line.strip() for line in output.splitlines() if line.strip()]
     return lines[-1] if lines else "exit non-zero"
+
+
+def capped_tail(output: str) -> str:
+    """The last CHECK_TAIL_LINES non-blank lines of an output, cut to CHECK_TAIL_CHARS characters."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    return "\n".join(lines[-CHECK_TAIL_LINES:])[-CHECK_TAIL_CHARS:]
+
+
+def _failed(name: str, reason: str, output: str) -> CheckVerdict:
+    """A failed verdict with the capped output tail the grade reads as its summary."""
+    return CheckVerdict(name, FAILURE, reason, tail=capped_tail(output))
