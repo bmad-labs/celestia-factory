@@ -379,7 +379,7 @@ def _agent_call(
 
 
 def _object_from_stdin(source: TextIO, command: str) -> dict:
-    """The request object on stdin; an empty stdin or a TTY means `{}`, as a field it does not take."""
+    """The request object on stdin; an empty, silent or terminal stdin means `{}`, as a field it does not take."""
     return object_on_stdin(source, command) or {}
 
 

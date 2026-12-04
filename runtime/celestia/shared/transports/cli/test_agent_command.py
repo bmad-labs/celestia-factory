@@ -1,4 +1,5 @@
 import io
+import os
 
 import pytest
 
@@ -13,6 +14,24 @@ from celestia.shared.transports.cli.agent_command import (
 
 RECORDS_TAIL = METHODS["agent.records.tail"]
 CHANNEL_POST = METHODS["agent.channel.post"]
+
+
+class SilentStream:
+    """An open stream with no data, like the socket Claude Code gives a command that holds `<`."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self.read_calls = 0
+
+    def isatty(self):
+        return self._stream.isatty()
+
+    def fileno(self):
+        return self._stream.fileno()
+
+    def read(self, *arguments):
+        self.read_calls += 1
+        raise AssertionError("a call with flags must not read stdin")
 
 
 def test_should_print_the_description_the_schema_and_the_errors_when_help_names_a_command():
@@ -75,7 +94,38 @@ def test_should_send_the_typed_flags_as_params_when_stdin_is_empty():
     assert params == {"record": "diary", "agent_id": "lab-1-dev", "n": 5}
 
 
-def test_should_send_the_stdin_object_and_ignore_the_flags_when_both_are_given():
+def test_should_answer_with_flags_and_never_read_stdin_when_the_shell_gives_an_open_silent_socket():
+    # Arrange
+    read_fd, write_fd = os.pipe()  # the write end stays open: no data, no EOF, the shell's socket
+    stream = os.fdopen(read_fd, "r")
+    source = SilentStream(stream)
+    argv = ["records", "tail", "--record", "diary"]
+
+    try:
+        # Act
+        params = params_from(RECORDS_TAIL, argv, source)
+    finally:
+        stream.close()
+        os.close(write_fd)
+
+    # Assert
+    assert params == {"record": "diary"}
+    assert source.read_calls == 0
+
+
+def test_should_send_the_stdin_object_when_the_call_has_no_flag():
+    # Arrange
+    argv = ["records", "tail"]
+    stdin = io.StringIO('{"record": "memory", "n": 2}')
+
+    # Act
+    params = params_from(RECORDS_TAIL, argv, stdin)
+
+    # Assert
+    assert params == {"record": "memory", "n": 2}
+
+
+def test_should_send_the_flags_and_not_the_stdin_object_when_both_are_given():
     # Arrange
     argv = ["records", "tail", "--record", "diary", "--n", "5"]
     stdin = io.StringIO('{"record": "memory", "n": 2}')
@@ -84,7 +134,36 @@ def test_should_send_the_stdin_object_and_ignore_the_flags_when_both_are_given()
     params = params_from(RECORDS_TAIL, argv, stdin)
 
     # Assert
-    assert params == {"record": "memory", "n": 2}
+    assert params == {"record": "diary", "n": 5}
+
+
+def test_should_return_no_object_when_stdin_is_open_and_holds_no_data():
+    # Arrange
+    read_fd, write_fd = os.pipe()  # the write end stays open: no data, no EOF, the shell's socket
+    stream = os.fdopen(read_fd, "r")
+    source = SilentStream(stream)
+
+    try:
+        # Act
+        document = object_on_stdin(source, "records tail")
+    finally:
+        stream.close()
+        os.close(write_fd)
+
+    # Assert
+    assert document is None
+    assert source.read_calls == 0
+
+
+def test_should_return_no_object_when_stdin_is_empty():
+    # Arrange
+    source = io.StringIO("")
+
+    # Act
+    document = object_on_stdin(source, "records tail")
+
+    # Assert
+    assert document is None
 
 
 def test_should_parse_a_json_list_flag_when_the_field_is_an_array():
