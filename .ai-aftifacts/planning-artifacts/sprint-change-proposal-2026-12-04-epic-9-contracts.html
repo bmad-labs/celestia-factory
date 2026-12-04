@@ -4,7 +4,8 @@
   Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
   Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
   (references/review-pack.md, "Diagram rules").
-  The five clauses were approved by the User on 2026-12-04 ("Approve all five"), so no
+  The six clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  by "Correct the line"), so no
   "your decision" badge appears and every review row states the recorded answer.
 -->
 <html lang="en">
@@ -92,7 +93,7 @@
 
 <header>
   <h1>Epic 9 contract corrections</h1>
-  <p class="meta">Celestia Factory · 2026-12-04 · 5 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <p class="meta">Celestia Factory · 2026-12-04 · 6 clauses in 1 batch · source tree <code>003bdec</code></p>
   <nav class="nav">
     <a href="#overview">Overview</a>
     <a href="#purpose">Purpose</a>
@@ -120,10 +121,9 @@
 <table>
   <tbody>
     <tr><td style="width:170px"><b>Scope</b></td>
-        <td><b>5 clauses</b>: <b>4</b> technical-design contract, <b>1</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>.
-            <b>5 applied</b>, <b>0 proposed</b>. Nine design-package files change; four of them are generated and were rebuilt.</td></tr>
+        <td><b>6 clauses</b>: <b>4</b> technical-design contract, <b>1</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>6 applied</b>, <b>0 proposed</b>. Ten files change; four are generated and were rebuilt.</td></tr>
     <tr><td><b>Reason</b></td>
-        <td>Epic 9 has <b>four acceptance criteria</b> that name a surface the design package does not carry, and <b>three sentences</b> that contradict the documents above them. A builder would invent a contract of its own.</td></tr>
+        <td>Epic 9 has <b>four acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, and <b>three sentences</b> that contradict the documents above them. A builder would invent a contract of its own.</td></tr>
     <tr><td><b>Effect on the user's work</b></td>
         <td><b class="v-ok">No change.</b> The same tasks remain: start the court, answer questions, stop it. No new setting of yours, and no command you type that you did not type before.</td></tr>
     <tr><td><b>Status</b></td>
@@ -385,7 +385,7 @@ runner wants the send-keys rung
 
 <h2 id="documents">4. Document-only changes</h2>
 
-<p>One clause, three sentences. <b>No decision is needed from you in this section:</b> each sentence either restates a rule an adopted document already gives, or states a case AC 9.1-5 already tests.</p>
+<p>Two clauses: three design sentences and one build-plan sentence. <b>No decision is needed from you in this section:</b> each sentence either restates a rule an adopted document already gives, or states a case an Epic 9 acceptance criterion already tests.</p>
 
 <div class="scroll">
 <table>
@@ -405,7 +405,12 @@ runner wants the send-keys rung
         <td><code>designs/05-claude-code-integration/hooks.md:48</code><br>The note that explains how a holdout read through <code>Bash</code> is matched.</td>
         <td>The note covers <span class="del">the command text and the accepted <code>git show</code> risk only</span>.</td>
         <td><span class="add">A <code>Bash</code> exclude pathspec (<code>:!</code>, <code>:(exclude)</code>) is not a holdout read: it denies nothing, writes no <code>guard.alert</code> and sets no <code>holdout_read</code>.</span></td>
-        <td>The hook denies a safe command, and <strong>AC 9.1-5 fails on a false refusal</strong>.</td></tr>
+        <td>Story 9.1's fifth AC asks for the rule, and <strong>the hook denies a safe command</strong>.</td></tr>
+    <tr><td>6</td>
+        <td><code>.ai-aftifacts/planning-artifacts/epics.md:883</code><br>Story 2.1, the acceptance criterion that says how an Agent passes command input.</td>
+        <td><span class="del">"stdin wins when both are given"</span>: a command with flags still reads stdin.</td>
+        <td><span class="add">"With any flag, stdin is not read; with no flag, stdin is read only when input is ready at once, and an open stdin with no data is <code>{}</code>."</span></td>
+        <td>Story 9.2 and the design state the opposite, so <strong>one document fails whichever way the builder reads it</strong>.</td></tr>
   </tbody>
 </table>
 </div>
@@ -422,7 +427,7 @@ runner wants the send-keys rung
     <tr><td>Agent behaviour</td><td><span class="v-watch">Three changes:</span> a new refusal code for an unparseable command; a new refusal code for a failed view; a new flag that clears a draft.</td></tr>
     <tr><td>Stored data</td><td><span class="v-watch">Two additions.</span> One optional field on <code>inbox.item</code>, and one record kind, <code>hold.draft-cleared</code>, on the existing inbox file.</td></tr>
     <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> The rebuilt schema, doc and index files revert with their sources; no data migration exists.</td></tr>
-    <tr><td>If not applied</td><td><span class="v-watch">Five Stories stop at a missing contract.</span> 9.14 mints a code, 9.8 returns a bare error, 9.12 truncates the output, 9.9 cannot add the flag, and 9.3, 9.4 and 9.1 build against a false sentence.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Five Stories stop at a missing contract.</span> 9.14 mints a code, 9.8 returns a bare error, 9.12 truncates the output, 9.9 cannot add the flag, and 9.3, 9.4 and 9.1 build against a false sentence; 9.2 reads the opposite rule in the build plan.</td></tr>
   </tbody>
 </table>
 </div>
@@ -468,7 +473,7 @@ runner wants the send-keys rung
 
 <h3>6.2 How the batch is applied</h3>
 <pre>PROPOSAL            USER APPROVAL      EDIT SOURCES         REGENERATE          VERIFY              COMMIT
-5 clauses      ───▶ "Approve all   ───▶ 9 source files   ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
+6 clauses      ───▶ "Approve all   ───▶ 10 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
 with before/        five"              error-codes.md       render_api           checks, all     then Story 9.2
 after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)    pass            (build order)</pre>
 
@@ -484,13 +489,14 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
     <tr><td><b>9.9</b> Small failures speak once</td><td>Clause 4</td><td>No request field and no record kind exist, so <strong>the fourth AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.12</b> Gates judge the real thing</td><td>Clause 3</td><td>No field holds a check's output, so <strong>the fifth AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.14</b> Guards judge the command, not its text</td><td>Clause 1</td><td>An unparseable command borrows <code>CF204</code>, so <strong>the second AC cannot pass</strong>.</td></tr>
+    <tr><td><b>9.2</b> A <code>celestia</code> call never waits on its own input</td><td>Clause 6</td><td>Story 2.1 says the opposite of Story 9.2's rule, so <strong>one document fails whichever way the builder reads it</strong>.</td></tr>
   </tbody>
 </table>
 </div>
 
 <h2 id="decisions">8. Decisions</h2>
 
-<p>All five clauses were put to the User on 2026-12-04 as one batch. The recorded answer is "Approve all five". No clause waits for an answer.</p>
+<p>All six clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line". No clause waits for an answer.</p>
 
 <ol>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
@@ -498,11 +504,12 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>Add an optional <code>detail</code> string, max 4000, to <code>inbox.item</code>.</b> It carries the red check's summary and output.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>--clear-draft</code> to <code>celestia hold</code>, and the record kind <code>hold.draft-cleared</code>.</b> The flag refuses a non-<code>idle</code> Agent with <code>CF302</code>.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Correct three design sentences with no behaviour change.</b> They contradict the sequence diagram, AD-6 and AC 9.1-5.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Correct Story 2.1's stdin rule in <code>epics.md</code> to the CAP-2 rule.</b> With any flag, stdin is not read; with no flag, stdin is read only when input is ready at once.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
 <details>
-<summary>5 clauses with path, line, before, after, change and reason</summary>
+<summary>6 clauses with path, line, before, after, change and reason</summary>
 <div class="scroll">
 <table>
   <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
@@ -527,6 +534,10 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>The build-result row names the DM only; the sync row denies its <code>done</code> write; the holdout note omits exclude pathspecs.</td>
         <td><span class="add">The row also wakes the App Validator with a <code>build-result</code> item; the denying clause is removed; the note states an exclude pathspec is not a holdout read.</span></td>
         <td>Two sentences corrected, one added</td><td><strong class="hl">Stories 9.3, 9.4 and 9.1 test the corrected behaviour.</strong> No behaviour change in itself.</td></tr>
+    <tr><td>6</td><td><code>.ai-aftifacts/planning-artifacts/epics.md:883</code> — Story 2.1, the acceptance criterion that says how an Agent passes command input</td>
+        <td>"<span class="del">stdin wins when both are given</span>": a command with flags still reads stdin.</td>
+        <td><span class="add">"With any flag, stdin is not read; with no flag, stdin is read only when input is ready at once, and an open stdin with no data is <code>{}</code>."</span></td>
+        <td>One sentence replaced; the <code>**And**</code> line below it stays</td><td><strong class="hl">CAP-2 and Story 9.2 state the opposite.</strong> The User approved the line on 2026-12-04.</td></tr>
   </tbody>
 </table>
 </div>

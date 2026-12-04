@@ -880,7 +880,7 @@ So that Agents do not waste tokens on commands they cannot use and cannot act ou
 **Then** the runner refuses it with `CF201`
 
 **Given** any Agent command input
-**Then** it is one JSON object on stdin or flags (`--<field>`, `_` as `-`), stdin wins when both are given, and a schema mismatch is refused with `CF101` naming the field
+**Then** it is one JSON object on stdin or flags (`--<field>`, `_` as `-`); with any flag, stdin is not read; with no flag, stdin is read only when input is ready at once, and an open stdin with no data is `{}`; a schema mismatch is refused with `CF101` naming the field
 **And** any path or ref under the holdout folder is refused with `CF103`
 
 **Given** a Role skill
