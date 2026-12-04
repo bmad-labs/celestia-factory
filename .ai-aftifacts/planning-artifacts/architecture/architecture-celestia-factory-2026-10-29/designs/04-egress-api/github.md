@@ -27,7 +27,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 
 | Operation | Command | Identity | Called by (use case) | Reads | Lookup before write |
 | --- | --- | --- | --- | --- | --- |
-| Open PR | `gh pr create --repo <r> --head <branch> --base <base> --title <title> --body-file -` | bot (Agent PRs), gate (Wiki publish) | `OpenPrUseCase`, `PublishWikiCommand` handler | PR URL on stdout | `gh pr list --repo <r> --head <branch> --state open --json number,url,headRefOid` |
+| Open PR | `gh pr create --repo <r> --head <branch> --base <base> --title <title> --body-file - --draft --assignee <login>` | bot (Agent PRs), gate (Wiki publish) | `OpenPrUseCase`, `PublishWikiCommand` handler | PR URL on stdout | `gh pr list --repo <r> --head <branch> --state open --json number,url,headRefOid` |
 | Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title` | gate | `ExecuteRequestUseCase` (`grade`, `merge`) | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt`, `title` | — |
 | Review with inline comments | `gh api repos/<r>/pulls/<n>/reviews --method POST --input -` | bot | `SubmitVerdictUseCase` | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/reviews --paginate` (a body holding the key) |
 | Reply in a review thread | `gh api repos/<r>/pulls/<n>/comments/<id>/replies --method POST --input -` | bot | `PostCommentUseCase` (`in_reply_to`) | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/comments --paginate` |
@@ -44,7 +44,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Board: set status | `gh project item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>` | bot, or the board PAT | `ExecuteRequestUseCase` (`board-status`) | exit code | — (setting twice is harmless) |
 | Board: set item field | `gh project item-edit --id <item> --project-id <project> --field-id <field> --text <text>` (Epic), `gh project item-edit --id <item> --project-id <project> --field-id <field> --number <n>` (Order) | bot, or the board PAT | `SyncBoardCommand` handler | exit code | `board.json` (the item id) |
 | Watch Escalations | `gh issue view <n> --repo <r> --json comments` | gate | `WatchGitHubUseCase` | `comments[].author.login`, `createdAt`, `body`, `url` | — |
-| Watch PRs that wait for the User (Silver, Plan) | `gh pr view <n> --repo <r> --json comments`; `gh api repos/<r>/pulls/<n>/reviews --paginate` | gate | `WatchGitHubUseCase` | `comments[]` by the User; `reviews[].id`, `author.login`, `state`, `submittedAt` | — |
+| Watch PRs that wait for the User (Silver, Plan) | `gh pr view <n> --repo <r> --json comments`; `gh api repos/<r>/pulls/<n>/reviews --paginate` | gate | `WatchGitHubUseCase` | `comments[]` by the User with `body`; `reviews[].id`, `author.login`, `state`, `submittedAt`, `body` | — |
 | Watch new User issues | `gh issue list --repo <r> --author <user login> --state all --limit 50 --json number,url,title,createdAt,body` | gate | `WatchGitHubUseCase` | issues newer than the cursor with no Factory marker | — |
 | Watch open Plan PRs | `gh pr list --repo <r> --state open --json number,headRefName,headRefOid` | gate | `WatchGitHubUseCase` | `number`, `headRefName` starting `plan/`, `headRefOid` | — |
 | Watch `main` | `gh api repos/<r>/commits/main` | gate | `WatchGitHubUseCase` | `.sha` | — |
@@ -58,6 +58,8 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Open PR | `--head` | the caller's own branch, or `wiki/<date>` | own branch only (`CF206`) |
 | Open PR | `--base` | the PR kind (AD-23): Story, Plan, Retro, Wiki publish → `staging`; Blueprint, Proposal, Setup → `main` | never chosen by the Agent |
 | Open PR | body | `summary` + blank line + `body` + marker | plain summary first (FR-20) |
+| Open PR | `--draft` | `celestia pr open` `draft` (RD-6) | present only when the request sets `draft: true` |
+| Open PR | `--assignee` | `celestia pr open` `assignee` (RD-6) | present only when the request names a login; a Plan PR's split question goes to the User |
 | Review | `commit_id` | `celestia review verdict` `sha` | the graded SHA |
 | Review | `event` | always `COMMENT` | approval is the verdict file, never a GitHub approval (AD-14) |
 | Review | `body` | `summary` + marker | verdict and finding count only |
