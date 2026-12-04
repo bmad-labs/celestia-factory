@@ -125,3 +125,18 @@ def test_should_slugify_the_title_when_a_story_branch_is_built(title, slug):
 
     # Assert
     assert answer == slug
+
+
+def test_should_accept_only_the_recorded_setup_branch_when_a_setup_branch_is_asked_about():
+    # Arrange
+    target = branch_is_ours
+
+    # Act
+    answers = (
+        target("4-3", "setup/ci-workflow", "setup/ci-workflow"),
+        target("4-3", "setup/other-workflow", "setup/ci-workflow"),
+        target("4-3", "setup/ci-workflow"),
+    )
+
+    # Assert
+    assert answers == (True, False, False)

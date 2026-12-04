@@ -59,12 +59,12 @@ class FakePlan:
         return found
 
 
-def _story(story_id=STORY, unit=UNIT, title=TITLE, status=None):
+def _story(story_id=STORY, unit=UNIT, title=TITLE, status=None, kind="feature"):
     return Story(
         id=story_id,
         unit=unit,
         title=title,
-        kind="feature",
+        kind=kind,
         depends_on=(),
         touches=("src/**",),
         blueprint_refs=(),
@@ -116,12 +116,13 @@ def _world(
     sessions=(),
     locks=None,
     process=None,
+    snapshots=None,
 ):
     home = FactoryHome(tmp_path / "home")
     home.work.mkdir(parents=True)
     journal = FileWriteJournal(tmp_path / "journal.txt")
     records = JsonlRecordRepository(tmp_path / "factory", journal, JsonschemaValidator(), lambda: NOW)
-    snapshots = JsonSnapshotRepository(tmp_path / "factory", journal)
+    snapshots = snapshots or JsonSnapshotRepository(tmp_path / "factory", journal)
     planned = [_story()] if stories is None else stories
     if claim is not None:
         records.append(
@@ -197,6 +198,57 @@ def test_should_add_the_story_worktree_from_the_claim_sha_when_a_story_is_claime
         "branch": BRANCH,
     }
     assert ("worktree_add", world.home.work, world.worktree, BRANCH, SHA) in world.git.calls
+
+
+def test_should_create_a_setup_worktree_from_main_and_record_kind_setup_when_the_story_kind_is_setup(
+    tmp_path,
+):
+    # Arrange
+    main = "a" * 40
+    claimed = "b" * 40
+    git = CheckingOutGit(
+        files=(CONTEXT,),
+        refs={"HEAD": claimed, "refs/remotes/origin/main": main},
+    )
+    world = _world(tmp_path, stories=[_story(kind="setup")], claim=claimed, git=git)
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data() == {
+        "story_id": STORY,
+        "dispatched": True,
+        "path": str(world.worktree),
+        "branch": branch,
+    }
+    assert ("worktree_add", world.home.work, world.worktree, branch, main) in world.git.calls
+    [entry] = _worktrees(world)["worktrees"]
+    assert (entry["kind"], entry["branch"]) == ("setup", branch)
+
+
+def test_should_reuse_the_setup_worktree_when_a_second_dispatch_finds_its_branch(tmp_path):
+    # Arrange
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = CheckingOutGit(
+        files=(CONTEXT,),
+        refs={"HEAD": SHA, "refs/remotes/origin/main": SHA},
+        branches={},
+    )
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    git.branches[world.worktree] = branch
+    world.snapshots.replace(
+        "worktrees.json",
+        {"worktrees": [{"path": str(world.worktree), "kind": "setup", "story_id": STORY, "branch": branch}]},
+    )
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["branch"] == branch
+    assert not any(call[0] == "worktree_add" for call in git.calls)
 
 
 def test_should_add_the_story_worktree_with_no_start_when_the_branch_survives(tmp_path):
@@ -913,3 +965,152 @@ def test_should_keep_the_other_worktrees_when_the_document_already_holds_them(tm
         "/elsewhere/staging",
         str(world.worktree),
     ]
+
+
+def test_should_reuse_the_setup_worktree_when_the_title_changed_after_claim(tmp_path):
+    # Arrange
+    old = "setup/old-title"
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    git.branches[world.worktree] = old
+    world.snapshots.replace(
+        "worktrees.json",
+        {"worktrees": [{"path": str(world.worktree), "kind": "setup", "story_id": STORY, "branch": old}]},
+    )
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["branch"] == old
+    assert not any(call[0] in ("worktree_add", "worktree_move") for call in git.calls)
+    [entry] = _worktrees(world)["worktrees"]
+    assert (entry["kind"], entry["branch"]) == ("setup", old)
+
+
+def test_should_refuse_a_second_setup_story_when_a_recorded_branch_already_names_the_slug(tmp_path):
+    # Arrange
+    first = _story(story_id="4-3", kind="setup", title="Set the stack commands")
+    second = _story(story_id="4-4", kind="setup")
+    world = _world(tmp_path, stories=[first, second], claim=None)
+    taken = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    world.snapshots.replace(
+        "worktrees.json",
+        {
+            "worktrees": [
+                {"path": "/home/work/lab-1/story-4-3", "kind": "setup", "story_id": "4-3", "branch": taken}
+            ]
+        },
+    )
+
+    # Act
+    act = lambda: world.target.execute(DispatchStoryCommand("4-4", LAB))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_INVALID
+    assert "4-3" in raised.value.message and "4-4" in raised.value.message
+    assert not any(call[0] == "worktree_add" for call in world.git.calls)
+
+
+def test_should_add_the_story_worktree_from_the_claim_sha_when_a_fix_story_is_claimed(tmp_path):
+    # Arrange
+    world = _world(tmp_path, stories=[_story(kind="fix")])
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["branch"] == BRANCH
+    assert ("worktree_add", world.home.work, world.worktree, BRANCH, SHA) in world.git.calls
+    [entry] = _worktrees(world)["worktrees"]
+    assert entry["kind"] == "story"
+
+
+def test_should_dispatch_a_setup_story_when_worktrees_json_is_malformed(tmp_path, caplog):
+    # Arrange
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    (tmp_path / "factory" / "worktrees.json").write_text("[]")
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["dispatched"] is True
+    assert any(call[0] == "worktree_add" for call in git.calls)
+    warnings = [record for record in caplog.records if "worktrees.json" in record.getMessage()]
+    assert len(warnings) == 1
+
+
+class FlakySnapshots:
+    """A snapshot store whose first read fails, then answers the document it already holds."""
+
+    def __init__(self, document):
+        self.document = dict(document)
+        self.reads = 0
+
+    def read(self, name):
+        self.reads += 1
+        if self.reads == 1:
+            raise OSError("busy")
+        return dict(self.document)
+
+    def replace(self, name, document):
+        self.document = dict(document)
+
+
+def test_should_dispatch_when_the_worktrees_field_is_malformed(tmp_path):
+    # Arrange
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    world.snapshots.replace("worktrees.json", {"worktrees": None})
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["dispatched"] is True
+    [entry] = _worktrees(world)["worktrees"]
+    assert entry["story_id"] == STORY
+
+
+def test_should_keep_other_entries_when_the_first_worktrees_read_is_transient(tmp_path):
+    # Arrange
+    other = {
+        "path": "/home/work/lab-2/story-9-9",
+        "kind": "setup",
+        "story_id": "9-9",
+        "branch": "setup/other",
+    }
+    snapshots = FlakySnapshots({"worktrees": [other]})
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git, snapshots=snapshots)
+
+    # Act
+    world.target.execute(_claim())
+
+    # Assert
+    paths = {entry["path"] for entry in _worktrees(world)["worktrees"]}
+    assert paths == {other["path"], str(world.worktree)}
+
+
+def test_should_refuse_a_setup_story_when_its_branch_exists_with_no_record(tmp_path):
+    # Arrange
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = CheckingOutGit(
+        files=(CONTEXT,),
+        refs={"HEAD": SHA, "refs/remotes/origin/main": SHA, f"refs/heads/{branch}": OTHER_SHA},
+    )
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_INVALID
+    assert branch in raised.value.message
+    assert not any(call[0] == "worktree_add" for call in git.calls)

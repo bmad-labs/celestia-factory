@@ -43,6 +43,7 @@ class FakeGit:
         files=None,
         reset_moves_head=False,
         remotes=None,
+        subjects=None,
     ):
         self.repositories = set(repositories)
         self.refs = dict(refs or {})
@@ -51,6 +52,7 @@ class FakeGit:
         self.changed = list(changed)
         self.branches = dict(branches or {})
         self.files = dict(files or {})
+        self.subjects = dict(subjects or {})
         self.conflicts = []
         self.failures = {}
         self.calls = []
@@ -143,6 +145,14 @@ class FakeGit:
 
     def changed_paths(self, path, base, head):
         return tuple(self.changed)
+
+    def commit_subjects(self, path, base, head):
+        self._call("commit_subjects", base, head)
+        span = head if base is None else f"{base}..{head}"
+        return tuple(self.subjects.get(span, ()))
+
+    def commit_ids(self, path, base, head):
+        return tuple(self.subjects.get(f"{base}..{head}ids", ()))
 
     def file_at(self, path, ref, file):
         self._call("file_at", ref, file)

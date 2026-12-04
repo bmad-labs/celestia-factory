@@ -10,6 +10,8 @@ import pytest
 
 from celestia.modules.control.usecases.fakes import FakeLocks
 from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
+from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
@@ -866,7 +868,7 @@ def test_should_refuse_cf611_when_the_action_is_not_built(tmp_path):
     # Arrange
     world = _world(tmp_path)
     request = ExecuteRequestRequest.from_params(
-        {"request_id": "delivery-manager:request:sync-staging:1", "action": "sync-staging"}, DM
+        {"request_id": "delivery-manager:request:watch:1", "action": "announce-release"}, DM
     )
 
     # Act
@@ -876,6 +878,7 @@ def test_should_refuse_cf611_when_the_action_is_not_built(tmp_path):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code.code == "CF611"
+    assert "`request announce-release`" in raised.value.message
     assert world.records.records("requests.jsonl") == []
 
 
@@ -3170,10 +3173,16 @@ def _grade_request(sha, request_id=None, **changes):
 
 
 def _story_head(
-    world, tmp_path, path="src/app.py", text="APP = True\n", name="story", branch="story/5-6-pr-grade"
+    world,
+    tmp_path,
+    path="src/app.py",
+    text="APP = True\n",
+    name="story",
+    branch="story/5-6-pr-grade",
+    start="staging",
 ):
     """A Story branch from `staging`, so the PR changes a product path and not a Ticket Tree file."""
-    head = push_change(world.origin, branch, path, text, tmp_path / name, start="staging")
+    head = push_change(world.origin, branch, path, text, tmp_path / name, start=start)
     world.github.state = replace(world.github.state, head_sha=head, head_branch=branch)
     world.head = head
     return head
@@ -5756,3 +5765,155 @@ def test_should_say_the_head_drops_sprint_status_when_a_retro_pr_deletes_it(tmp_
     refused = _records_of(world.records, "request.refused")[0]
     assert result.to_data()["code"] == "CF412"
     assert f"its head drops `{SPRINT}`" in refused.fields["message"]
+
+
+def _sync_request(request_id="delivery-manager:sync:1"):
+    return ExecuteRequestRequest.from_params({"request_id": request_id, "action": "sync-staging"}, DM)
+
+
+def test_should_run_the_sync_again_when_the_delivery_manager_requests_sync_staging(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    calls = []
+    world.bus.register(SyncStagingCommand, calls.append)
+
+    # Act
+    first = world.target.execute(_sync_request())
+    retried = world.target.execute(_sync_request())
+    again = world.target.execute(_sync_request("delivery-manager:sync:2"))
+
+    # Assert
+    assert len(calls) == 2
+    done = _records_of(world.records, "request.done")
+    assert [record.fields["action"] for record in done] == ["sync-staging", "sync-staging"]
+    assert first.to_data()["outcome"].startswith("main and staging agree at ")
+    assert retried.to_data()["outcome"] == first.to_data()["outcome"]
+    assert again.to_data()["outcome"].startswith("main and staging agree at ")
+
+
+def test_should_grade_bronze_when_a_setup_pr_carries_sprint_status(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path)
+    head = _story_head(
+        world,
+        tmp_path,
+        path=SPRINT,
+        text="development_status: {}\n",
+        name="setup-sprint",
+        branch="setup/ci-workflow",
+    )
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "bronze"
+    assert "protected-paths" in grade.fields["failed_checks"]
+
+
+def test_should_grade_a_setup_pr_against_main_when_main_is_ahead_of_staging(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    push_change(world.origin, "main", SPRINT, "development_status: {}\n", tmp_path / "main-sprint")
+    head = _story_head(world, tmp_path, start="main")
+    world.github.state = replace(world.github.state, base_branch="main", head_branch="setup/ci-workflow")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "gold"
+    assert grade.fields["failed_checks"] == []
+
+
+SETUP_REQUEST_PLAN = f"""\
+version: 1
+work_units:
+  - id: epic-4
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Several Stories share one design.
+stories:
+  - id: 4-2
+    unit: epic-4
+    title: Set the stack commands
+    kind: setup
+    depends_on: []
+    touches: ["config/**"]
+    blueprint_refs:
+      - doc: {BLUEPRINT}
+        anchor: fr-1
+        sha256: {"a" * 64}
+"""
+SETUP_REQUEST_SPEC = ".ai-aftifacts/implementation-artifacts/spec-4-2-set-the-stack-commands.md"
+
+
+def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_staging(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=[
+            (PLAN_INDEX, SETUP_REQUEST_PLAN),
+            (SETUP_REQUEST_SPEC, "---\ntitle: Set the stack commands\nstatus: ready-for-dev\n---\n"),
+        ],
+    )
+    push_change(world.origin, "staging", "config/stack.toml", "staging\n", tmp_path / "conflict")
+    scratch = tmp_path / "setup-pr"
+    run_git("clone", "--quiet", str(world.origin), str(scratch))
+    run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
+    (scratch / "config").mkdir()
+    (scratch / "config" / "stack.toml").write_text("python\n")
+    run_git("add", "config/stack.toml", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "4-2: Set the stack commands (#7)", cwd=scratch)
+    run_git("push", "--quiet", "origin", "setup/stack", cwd=scratch)
+    run_git("checkout", "--quiet", "main", cwd=scratch)
+    run_git("merge", "--quiet", "--squash", "setup/stack", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "4-2: Set the stack commands (#7)", cwd=scratch)
+    run_git("push", "--quiet", "origin", "main", cwd=scratch)
+    world.snapshots.documents["worktrees.json"] = {
+        "worktrees": [
+            {
+                "path": "/home/work/lab-1/story-4-2",
+                "kind": "setup",
+                "story_id": "4-2",
+                "branch": "setup/stack",
+                "head": "0" * 40,
+                "dirty": False,
+            }
+        ]
+    }
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
+
+    # Act
+    refused = world.target.execute(_sync_request("delivery-manager:sync:setup:1"))
+    hand = tmp_path / "hand"
+    run_git("clone", "--quiet", str(world.origin), str(hand))
+    run_git("checkout", "--quiet", "staging", cwd=hand)
+    run_git("merge", "--quiet", "--no-edit", "-X", "ours", "origin/main", cwd=hand)
+    run_git("push", "--quiet", "origin", "staging", cwd=hand)
+    accepted = world.target.execute(_sync_request("delivery-manager:sync:setup:2"))
+
+    # Assert
+    assert refused.to_data()["code"] == "CF609"
+    assert accepted.to_data()["state"] == "accepted"
+    assert "status: done" in run_git("show", f"staging:{SETUP_REQUEST_SPEC}", cwd=world.origin)

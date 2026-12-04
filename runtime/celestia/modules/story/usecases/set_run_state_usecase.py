@@ -18,7 +18,7 @@ from celestia.modules.story.models.requests.set_run_state_request import SetRunS
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
-from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
+from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH, REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.escalation import Escalation
@@ -57,6 +57,7 @@ RUNNER = "runner"
 # `inbox.item.detail` carries the check's summary and tail; the schema caps it at 4000 characters.
 DETAIL_LIMIT = 4000
 CLAIM = RunState.CLAIMED
+SETUP = "setup"
 PARKED = RunState.PARKED
 REVIEWING = RunState.REVIEWING
 VALIDATING = RunState.VALIDATING
@@ -116,14 +117,14 @@ class SetRunStateUseCase:
         if earlier is not None:
             return self._answer_again(earlier, request)
         before = Run.from_records(self._records.records(path))
-        after, packet = self._moved(before, request)
+        after, packet, story = self._moved(before, request)
         record = self._records.append(
             path,
             Record.create(
                 request.agent_id,
                 STATE_CHANGED,
                 request.request_id,
-                self._fields(before, after, request),
+                self._fields(before, after, request, story),
                 self._now(),
             ),
         )
@@ -239,8 +240,8 @@ class SetRunStateUseCase:
         if request.to is REVIEWING and request.sha is None:
             raise FactoryError(ErrorCode.INPUT_INVALID, "sha: a `reviewing` move names the SHA under review")
 
-    def _moved(self, before: Run, request: SetRunStateRequest) -> tuple[Run, str | None]:
-        """This Story's run after the move and the review packet, or the code a check refuses."""
+    def _moved(self, before: Run, request: SetRunStateRequest) -> tuple[Run, str | None, Story | None]:
+        """This Story's run after the move, the review packet, and the plan Story a claim read."""
         self._check_lab(before, request)
         story = self._plan_check(request)
         try:
@@ -249,10 +250,10 @@ class SetRunStateUseCase:
             raise FactoryError(CODES[refused.code]) from None
         if story is not None:
             self._check_claim(story, request)
-            return after, None
+            return after, None, story
         if request.to is REVIEWING:
-            return after, self._review(before, request)
-        return after, None
+            return after, self._review(before, request), None
+        return after, None, None
 
     def _plan_check(self, request: SetRunStateRequest) -> Story | None:
         """The plan read one move needs: the Story for a claim, and none for a clearing move.
@@ -426,7 +427,9 @@ class SetRunStateUseCase:
                 f"{CONTROL} cannot be read ({error}); fix it or let `celestia resume` write it, then claim",
             ) from None
 
-    def _fields(self, before: Run, after: Run, request: SetRunStateRequest) -> dict[str, Any]:
+    def _fields(
+        self, before: Run, after: Run, request: SetRunStateRequest, story: Story | None = None
+    ) -> dict[str, Any]:
         """The record's kind fields: the move, the Lab and SHA it is about, and both counters."""
         fields: dict[str, Any] = {
             "story_id": request.story_id,
@@ -442,7 +445,7 @@ class SetRunStateUseCase:
             # the take keeps the Lab even when the Validator names none (Story 4.7).
             fields["lab_id"] = before.lab_id
         if request.to is CLAIM:
-            fields["sha"] = self._staging_sha()
+            fields["sha"] = self._claim_sha(story)
         elif request.sha is not None:
             fields["sha"] = request.sha
         if request.pr is not None:
@@ -451,13 +454,22 @@ class SetRunStateUseCase:
             fields["reason"] = request.reason
         return fields
 
+    def _claim_sha(self, story: Story | None) -> str:
+        """The commit a claim records: `origin/main` for a setup Story, else `origin/staging` (AD-23)."""
+        if story is not None and story.kind == SETUP:
+            return self._ref_sha(REMOTE_MAIN_BRANCH)
+        return self._staging_sha()
+
     def _staging_sha(self) -> str:
         """The `origin/staging` commit a claim records: the one the Story worktree will start from."""
-        sha = self._git.ref_sha(self._gate, REMOTE_STAGING_BRANCH)
+        return self._ref_sha(REMOTE_STAGING_BRANCH)
+
+    def _ref_sha(self, ref: str) -> str:
+        sha = self._git.ref_sha(self._gate, ref)
         if sha is None:
             raise FactoryError(
                 ErrorCode.CONFIG_MISSING,
-                f"the gate clone has no `{REMOTE_STAGING_BRANCH}`; start the Factory again, then claim",
+                f"the gate clone has no `{ref}`; start the Factory again, then claim",
             )
         return sha
 
