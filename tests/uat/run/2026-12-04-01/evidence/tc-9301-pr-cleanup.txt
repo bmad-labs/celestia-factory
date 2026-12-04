@@ -1,0 +1,2 @@
+✓ Closed pull request bmad-labs/celestia-factory-test#50 (todo-cli.setup-pr-template: Add .github/pull_request_template.md)
+✓ Deleted branch story/todo-cli.setup-pr-template-add-github-pull-request-template-md

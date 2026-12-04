@@ -530,3 +530,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-3-the-build-result-waits-for-the-pr-and-wakes-the-app-validator.md`
   summary: `runtime/config/factory.toml` holds no `[timeouts]` table, so every install uses RD-1 defaults (5/15/5) until a User writes the table; the schema and `FactorySettings` accept it.
   evidence: low. The defaults are the accepted values; a User who wants other values adds the table. Owner: installer/config follow-up.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-11-the-users-words-reach-the-agent.md`
+  summary: A Plan PR opened as a draft (RD-6) cannot merge: `gh pr merge` refuses a draft, and the egress table has no `gh pr ready` row or command. The merge path must mark a draft Plan PR ready after the Decision Record lands.
+  evidence: high. `04-egress-api/github.md` names `gh pr create` and `gh pr merge` only; the Plan PR flow (AD-16, RD-6) needs the ready step before the DM's merge. Blocker: a design clause and the merge-path owner. Unblock: 9.12 adds the `gh pr ready` egress row and the merge marks a draft ready first.

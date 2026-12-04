@@ -1,0 +1,13 @@
+  - Decision: the Story needs no holdouts (H-1 to H-4).
+  - Validation: I checked it against its acceptance criteria and reported that it
+    passes.
+  - Story state: it is still validating, waiting for the Delivery Manager to move
+    it on.
+
+✻ Crunched for 3s · done 4:10 PM
+
+───────────────────────────────────────────────────────────────────────── Keqing ─
+❯ celestia inbox
+──────────────────────────────────────────────────────────────────────────────────
+  Keqing · $0.42 · ctx 6 · 5h 3
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status
