@@ -42,6 +42,7 @@ one gap.
 | C13 | The PR watch reads no comment or review body | AC 9.11-1; CAP-11; D21 | `github.md:47` names the author, state and time of a review but not its `body` |
 | C14 | A draft Plan PR cannot be merged | RD-6 (`reliability-decisions.md:68-72`); AD-16 | `gh pr merge` refuses a draft, `read_pr` reads no `isDraft`, and no egress row marks a PR ready |
 | C15 | `CF208` sends every Role to `escalation.open` | AC 9.11-2 (`epics.md:2472-2473`); AD-23 | The PO cannot open an Escalation, so its own split question has no route in the message |
+| C16 | `CF208` still names a route four Roles lack | AC 9.11-2; `agent-commands.md:46-50` | Only the DM, Review Lead and Operations Director hold `escalation open`, so "an Escalation your Role may open" names nothing for the other four |
 
 ## 2. Impact analysis
 
@@ -61,7 +62,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.14 | C1 | The code its second AC names as "its own code, not `CF204`" |
 | 9.2 | C6, C7 | Story 2.1's stdin rule matches the rule Story 9.2 implements, with the bounded wait it uses |
 | 9.5 | C8 | The three liveness waits become settings the schema accepts |
-| 9.11 | C11, C12, C13, C14, C15 | The Agent reads the words, the PO can open a draft Plan PR for the User and the merge can mark it ready, and the deny names a route each Role can take |
+| 9.11 | C11, C12, C13, C14, C15, C16 | The Agent reads the words, the PO can open a draft Plan PR for the User and the merge can mark it ready, and the deny names a route every Role has |
 | 9.6, 9.7, 9.10, 9.13 | none | No change |
 
 ### Artifacts
@@ -105,7 +106,7 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Fifteen clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
+**Direct adjustment.** Sixteen clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
 nothing is lost by changing the contract first.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
@@ -1002,6 +1003,34 @@ NEW:
 One sentence, two routes, neither promised to a Role that cannot use it. The status `refused`, the code and the
 name are unchanged.
 
+### C16 — The `CF208` sentence names a route every Role has
+
+- Tier: **detail inside AC 9.11-2**. The boundary is AC 9.11-2 (`epics.md:2472-2473`).
+- Boundary: AC 9.11-2; AD-23 (which Role may open an Escalation).
+- Owner Story: **9.11**. Blocks it: **no**. Code, name and status stay.
+- Evidence: `03-ingress-api/agent-commands.md:46-50` — only `delivery-manager`, `review-lead` and
+  `operations-director` hold `escalation open`; `po`, `architect`, `dev` and `validator` do not. C15's route "an
+  Escalation your Role may open" named a command four Roles cannot run.
+- Why no new decision: the deny is decided; the message names the one Role that raises every Escalation the others
+  need, so every reader has a route.
+
+File: `designs/01-project-structure/error-codes.md:25` (the `CF208` row).
+
+OLD:
+
+```
+| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: `celestia escalation open`, or the Plan PR for the split; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+```
+
+NEW:
+
+```
+| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: the Plan PR for a split, or an Escalation the Delivery Manager raises; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+```
+
+The tree held the pre-C15 wording when C16 was applied (see E15), so this OLD is the row as it stood, and C16
+supersedes C15's sentence.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -1016,7 +1045,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the fifteen contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the sixteen contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1038,7 +1067,8 @@ Success criteria:
 - C13: every watch read names `body`; the `GitHubApi` row states the read calls return it.
 - C14: `read_pr` names `isDraft`, `gh pr ready` has a write row, the merge row states the ready step, and
   `GitHubApi` names `ready_pr`.
-- C15: the `CF208` message names the Plan PR and a Role-legal Escalation, with the same code, name and status.
+- C16: the `CF208` message names the Plan PR and an Escalation the Delivery Manager raises, with the same code,
+  name and status.
 - No other line changes.
 
 ## 6. Evidence conflicts
@@ -1059,6 +1089,7 @@ Success criteria:
 | E12 | A denied `AskUserQuestion` could look like a missing alert: `P_ALERT.rule` has no pane-question value. | Settled: no schema change. The hook answer carries `CF208`, AC 9.11-2 asks only for that deny, and a sixth rule value would record a fact the answer already gives. See the note under C11. |
 | E13 | Clause 14 says to add `isDraft` to `06-data-modeling/github-objects` "if the `PullRequestState` value object is described there". No such file exists, and no value object in `06-data-modeling` describes a PR. | Settled as not applicable: the field lives in the Read PR row and its `--json` list, and `ready_pr(n)` in `GitHubApi`. |
 | E14 | `check_gh.py` never ran against `gh pr ready` before C14. | Confirmed: it now counts 33 commands and 17 subcommands, 0 problems, so the installed `gh` knows `pr ready` and `--repo`. |
+| E15 | The design edits for clauses 11–14 and C15 were made in a working tree that was not committed, and were absent when C16 was applied: `agent.inbox` has no `text`/`detail`, `agent.pr.open` has no `draft`/`assignee`, `github.md` has no `--draft` or `gh pr ready`, and `shared-domain.md` has no `ready_pr`, while `CF208` held the pre-C15 wording. | **Open.** C16 is applied on top of that state. Clauses 11–15 need re-application from §4; nothing in the design package today carries them, and the proposal's "applied" list is ahead of the tree for those clauses. |
 
 Out of scope, recorded for the leader:
 

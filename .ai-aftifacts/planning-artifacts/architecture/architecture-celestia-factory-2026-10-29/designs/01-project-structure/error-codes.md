@@ -22,7 +22,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF205 | `NOT_CHANNEL_MEMBER` | You are not a member of this Channel; ask its owner to add you | `celestia channel post` |
 | refused | CF206 | `BRANCH_NOT_OWN` | You can push only your own branch | `celestia push` |
 | refused | CF207 | `SESSION_NOT_FACTORY` | This process is not inside a session the Factory runner started | `SessionStart` hook, `hook.session-start`, every `agent.*` call from an unregistered process tree |
-| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: the Plan PR for a split, or an Escalation your Role may open; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: the Plan PR for a split, or an Escalation the Delivery Manager raises; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
 | refused | CF209 | `GUARD_UNPARSEABLE` | This command cannot be read by the guard; rewrite it in a form the guard can parse, or run the write through `celestia` | `PreToolUse` hook (AD-10) |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file is busy; call again with the same request id | `JsonlRecordRepository` (every write) |
 | refused | CF302 | `STATE_MOVE_INVALID` | This state change is not allowed from the current state | `celestia run set`, `celestia help-request *`, `celestia escalation open`, runner |
