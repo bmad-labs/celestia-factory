@@ -9,6 +9,7 @@ from celestia.modules.sessions.commands.stop_session_command import StopSessionC
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
+from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.apis.process_api import ProcessApi
@@ -94,6 +95,7 @@ class ReadBuildResultUseCase:
         process: ProcessApi,
         bus: CommandBus,
         home: FactoryHome,
+        clock: ClockApi,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._records = records
@@ -106,6 +108,7 @@ class ReadBuildResultUseCase:
         self._process = process
         self._bus = bus
         self._home = home
+        self._clock = clock
         self._now = now
         # The first sighting of each Dev session's attempt in `in-review` with no PR; a restart loses it
         # (G1).
@@ -168,6 +171,7 @@ class ReadBuildResultUseCase:
             # A stop the session never took is retried whatever state the run moved to since (T2).
             self._bus.execute(StopSessionCommand(agent_id, STORY_END))
         if run.state is not RunState.BUILDING:
+            self._forget_story(run.story_id)
             return
         outcome = self._read(run.story_id, records, prove=True)
         if outcome is not None:
@@ -184,14 +188,16 @@ class ReadBuildResultUseCase:
         waiting for its PR, or a turn that ended before a build verdict.
 
         `prove` is True only on the loop path: the hook answers in 2 s and never fetches or calls `gh`
-        (`hooks.md:14`). `attempt` is the hook's own `session_id`; the loop names the newest Dev launch
-        when the caller leaves it out (G1).
+        (`hooks.md:14`). `attempt` is the hook's own `session_id`; the loop names this Story's newest Dev
+        launch when the caller leaves it out (G1, H2).
         """
         run = Run.from_records(records)
         if run.state is not RunState.BUILDING or run.lab_id is None:
             return None
         if attempt is None:
-            attempt = self._attempt(run.lab_id, run.lab_loop)
+            attempt = self._attempt(story_id, run.lab_id, run.lab_loop)
+            # A newer Dev session is the attempt now: every older key of this Story is stale (L1).
+            self._forget_story(story_id, keep=attempt)
         baseline = baseline_revision(records)
         worktree = story_worktree(self._home.work, run.lab_id, story_id)
         head = self._head(run)
@@ -234,19 +240,21 @@ class ReadBuildResultUseCase:
         self._ring(story_id, run.lab_id, record, outcome)
         return outcome
 
-    def _attempt(self, lab_id: str, lab_loop: int) -> str:
-        """The Dev session that owns this attempt; the Lab loop count only when no launch record exists.
+    def _attempt(self, story_id: str, lab_id: str, lab_loop: int) -> str:
+        """The Dev session that owns this Story's attempt; the Lab loop count only when none names it.
 
         A reconcile re-dispatch starts a new Dev session but writes no `run.state-changed`, so the loop
-        count stays the same and cannot name the attempt (G1). The newest `session.started` of the Lab's
-        Dev Agent does.
+        count stays the same and cannot name the attempt (G1). The Lab serves several Stories, so the
+        newest `session.started` counts only when its `story_id` is this Story's (H2).
         """
         path = record_source(SESSIONS, agent_id=f"{lab_id}-{DEV_AGENT}")
         assert path is not None
         started = [
             str(record.fields[SESSION_ID])
             for record in self._records.records(path)
-            if record.kind == SESSION_STARTED and record.fields.get(SESSION_ID)
+            if record.kind == SESSION_STARTED
+            and record.fields.get(SESSION_ID)
+            and record.fields.get("story_id") == story_id
         ]
         return started[-1] if started else f"loop:{lab_loop}"
 
@@ -262,25 +270,25 @@ class ReadBuildResultUseCase:
 
         Only an `in-review` build needs the proof: a `blocked` build already names its reason and keeps
         its DM ring (Story 9.3 G2). The wait belongs to the Dev session that owns the attempt, so a
-        re-dispatch at the same HEAD waits its own time and never inherits the attempt before it (G1). A
-        read fault gives no verdict and leaves the clock running, so a lasting outage still ends in
-        `blocked` at the next read that succeeds and finds no PR (T7, G2).
+        re-dispatch at the same HEAD waits its own time and never inherits the attempt before it (G1). Its
+        length is awake time (`ClockApi.awake_since`), so a Mac sleep never expires it (H1). The first
+        sighting is set before the proof, so a fault at the first read starts the clock (H3); a read fault
+        gives no verdict and leaves the clock running, so a lasting outage still ends in `blocked` at the
+        next read that succeeds and finds no PR (T7, G2).
         """
         if head is None or outcome.status != IN_REVIEW:
             self._forget_wait(story_id, attempt)
             return outcome
         key = (story_id, attempt)
-        now = self._now()
+        first_seen = self._first_seen.setdefault(key, self._now())
         proof = self._pr_at_head(worktree, story_id, head)
         if proof is None:
             # A read fault is not "no PR": nothing is written and the clock keeps its first sighting.
             return None
-        first_seen = self._first_seen.setdefault(key, now)
         outcome = pr_wait_outcome(
             outcome,
             proof,
-            first_seen,
-            now,
+            self._clock.awake_since(first_seen).total_seconds,
             self._config.load().factory.timeouts.build_pr_wait_min,
             head,
         )
@@ -291,6 +299,17 @@ class ReadBuildResultUseCase:
     def _forget_wait(self, story_id: str, attempt: str) -> None:
         """Drop one attempt's wait: it wrote its result, left `in-review`, or ended."""
         self._first_seen.pop((story_id, attempt), None)
+
+    def _forget_story(self, story_id: str, keep: str | None = None) -> None:
+        """Drop this Story's wait and evidence entries, except `keep`'s attempt (L1).
+
+        A run that leaves `building` or a newer Dev session that takes over leaves no live attempt, so
+        neither map keeps a key that no later read can write or reclaim.
+        """
+        for key in [key for key in self._first_seen if key[0] == story_id and key[1] != keep]:
+            self._first_seen.pop(key, None)
+        for key in [key for key in self._evidence if key[0] == story_id and key[1] != keep]:
+            self._evidence.pop(key, None)
 
     def _pr_at_head(self, worktree: Path, story_id: str, head: str) -> bool | None:
         """True when the remote Story branch and an open PR both name `head`; False when absent; None on

@@ -129,7 +129,7 @@ use case's memory (G1). The late PR rings each Agent once for a recorded `in-rev
 ## Verification
 
 Branch `feat/9-3-build-result-waits`, from `main` at `074e9df`, base `f998d7c`; reviewed head
-`079ffba`, with the round-3 fix commit on top. The baseline is `f998d7c` (the approved clause 8
+`c0fd9e3`, with this round's fix commit on top. The baseline is `f998d7c` (the approved clause 8
 `[timeouts]` schema).
 
 **Red before the fix.** The first test ran against the use case with the PR proof disabled, which is the
@@ -149,7 +149,7 @@ FAILED ...::test_should_write_no_result_and_keep_the_dev_session_when_the_spec_i
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1137 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6071 passed, 0 failed** |
+| 3 | `pytest` | **6081 passed, 0 failed** |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
 Targeted suites: `test_read_build_result_usecase.py`, `test_build_result.py`,
@@ -211,6 +211,15 @@ drivable but unscheduled court, `BLOCKED` only for a case the agent cannot drive
 **Fix round 3 gates:** ruff format 1137 files; ruff check clean; pytest **6075 passed**; node 36 pass,
 0 fail. Targeted suites: `test_read_build_result_usecase.py` 59, `test_build_result.py` 39,
 `test_confirm_final_save_usecase.py` 15, `test_load_config.py` 40 — 153 together.
+
+**Fix round 4** (`triage-9-3-r4.md`, H1–H3 and L1): H1 measures the PR wait in awake time through the
+injected `ClockApi`, so a Mac sleep never expires it. H2 keeps only this Story's `session.started` records
+when the loop names the attempt. H3 starts the clock before the proof, so a fault at the first read still
+starts the wait. L1 drops a Story's wait and evidence keys when the run leaves `building`, or keeps only
+the newest attempt when a newer session appears. L2–L4 stay accepted.
+
+**Fix round 4 gates:** ruff format 1137 files; ruff check clean; pytest **6081 passed**; node 36 pass,
+0 fail. Targeted suites: `test_read_build_result_usecase.py` 65, `test_build_result.py` 39 — 104 together.
 
 ## Review Triage Log
 

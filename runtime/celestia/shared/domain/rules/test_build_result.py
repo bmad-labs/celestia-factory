@@ -3,7 +3,7 @@
 One row per case, so a new case cannot pass by borrowing another row's answer.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 
@@ -289,7 +289,7 @@ def test_should_pass_the_outcome_through_when_the_pr_is_not_the_question(
     given = outcome
 
     # Act
-    answer = pr_wait_outcome(given, pr_at_head, NOW, NOW, wait_min, HEAD)
+    answer = pr_wait_outcome(given, pr_at_head, 0.0, wait_min, HEAD)
 
     # Assert
     assert answer == expected
@@ -306,10 +306,10 @@ def test_should_pass_the_outcome_through_when_the_pr_is_not_the_question(
 )
 def test_should_answer_the_wait_state_when_an_in_review_head_has_no_pr(elapsed, expected):
     # Arrange
-    now = NOW + timedelta(minutes=elapsed)
+    waited = elapsed * 60
 
     # Act
-    answer = pr_wait_outcome(BuildOutcome(IN_REVIEW), False, NOW, now, 15, HEAD)
+    answer = pr_wait_outcome(BuildOutcome(IN_REVIEW), False, waited, 15, HEAD)
 
     # Assert
     assert answer == expected
@@ -320,7 +320,7 @@ def test_should_answer_no_wait_state_when_the_first_sighting_is_unknown():
     outcome = BuildOutcome(IN_REVIEW)
 
     # Act
-    answer = pr_wait_outcome(outcome, False, None, NOW, 15, HEAD)
+    answer = pr_wait_outcome(outcome, False, None, 15, HEAD)
 
     # Assert
     assert answer is None

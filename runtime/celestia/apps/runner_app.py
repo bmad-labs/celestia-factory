@@ -743,6 +743,7 @@ def build_runner(
             outside.process,
             bus,
             home,
+            outside.clock(records),
         ),
         refresh_worktrees,
         grade_readiness,

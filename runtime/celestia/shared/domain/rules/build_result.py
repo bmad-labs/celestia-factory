@@ -8,7 +8,6 @@ the pure decision over those facts; `ReadBuildResultUseCase` does the reads and 
 import fnmatch
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
 from pathlib import Path
 
 from celestia.shared.domain.entities.record import Record
@@ -93,23 +92,23 @@ def result_for_head(records: Iterable[Record], head: str) -> Record | None:
 def pr_wait_outcome(
     outcome: BuildOutcome | None,
     pr_at_head: bool,
-    first_seen_at: datetime | None,
-    now: datetime,
+    waited_seconds: float | None,
     wait_min: int,
     head: str,
 ) -> BuildOutcome | None:
     """What an `in-review` read answers while the PR is missing.
 
     `in-review` once the remote branch holds `head` and an open Story PR has that head. While the wait
-    runs, None: no record, no stop and no ring, so the Dev session keeps running. When `wait_min` has
-    passed since the first sighting, `blocked` with the reason `no PR at <head>`.
+    runs, None: no record, no stop and no ring, so the Dev session keeps running. When `wait_min` of
+    awake time has passed since the first sighting, `blocked` with the reason `no PR at <head>`.
 
-    `first_seen_at` is the runner's own memory, so a restart restarts the wait; the caller records the
-    first sighting. Any other outcome passes through unchanged, including a `blocked` build.
+    `waited_seconds` is awake time (`ClockApi.awake_since`), so a Mac sleep never expires the wait. It is
+    the runner's own memory, so a restart restarts the wait; the caller records the first sighting. Any
+    other outcome passes through unchanged, including a `blocked` build.
     """
     if outcome is None or outcome.status != IN_REVIEW or pr_at_head:
         return outcome
-    if first_seen_at is not None and now - first_seen_at >= timedelta(minutes=wait_min):
+    if waited_seconds is not None and waited_seconds >= wait_min * 60:
         return BuildOutcome(BLOCKED, f"no PR at {head[:12]}")
     return None
 

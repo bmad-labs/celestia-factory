@@ -23,6 +23,7 @@ from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequest, PullRequestState
 from celestia.utils.error_codes import ErrorCode
@@ -91,6 +92,23 @@ class FakeConfig:
         return SimpleNamespace(
             factory=SimpleNamespace(timeouts=SimpleNamespace(build_pr_wait_min=self.wait_min))
         )
+
+
+class FakeClock:
+    """Wall time from the test's own `now`, with logged sleeps removed from every wait."""
+
+    def __init__(self, now=None, sleeps=()):
+        self._now = now or (lambda: NOW)
+        self.sleeps = list(sleeps)
+
+    def now(self):
+        return self._now()
+
+    def monotonic(self):
+        return 0.0
+
+    def awake_since(self, moment):
+        return AwakeDuration.between(moment, self._now(), self.sleeps)
 
 
 class ReadGit(FakeGit):
@@ -198,6 +216,7 @@ def _case(
     config=None,
     app_token=None,
     now=None,
+    clock=None,
     story_id=STORY,
     lab_id=LAB,
     status="in-review",
@@ -206,6 +225,7 @@ def _case(
 ):
     records = WindowRecords(runs)
     bus = FakeBus()
+    current = now or (lambda: NOW)
     target = ReadBuildResultUseCase(
         records,
         FakeRegistry(sessions),
@@ -217,19 +237,20 @@ def _case(
         process or FakeProcess(),
         bus,
         FactoryHome(tmp_path / "home"),
-        now or (lambda: NOW),
+        clock or FakeClock(current),
+        current,
     )
     worktree = _worktree(tmp_path, story_id, lab_id, status, names, evidence)
     return Case(target, records, bus, worktree)
 
 
-def _session_started(session_id=SESSION):
-    """One Dev Agent launch record: `_attempt` reads the newest one to name the attempt."""
+def _session_started(session_id=SESSION, story_id=STORY):
+    """One Dev Agent launch record: `_attempt` reads this Story's newest one to name the attempt."""
     return Record.create(
         "runner",
         "session.started",
         f"runner:session:{session_id}:start",
-        {"agent_id": DEV_ID, "session_id": session_id},
+        {"agent_id": DEV_ID, "session_id": session_id, "story_id": story_id},
         NOW,
     )
 
@@ -643,6 +664,42 @@ def test_should_write_nothing_when_the_wait_has_not_passed_at_a_second_read(tmp_
     assert case.results() == []
 
 
+def test_should_keep_waiting_when_a_logged_sleep_spans_the_wait_window(tmp_path):
+    # Arrange
+    wall = [NOW]
+    clock = FakeClock(lambda: wall[0])
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: wall[0], clock=clock)
+    case.target.execute_loop()
+
+    # Act
+    clock.sleeps.append((NOW + timedelta(minutes=1), NOW + timedelta(minutes=30)))
+    wall[0] = NOW + timedelta(minutes=30)
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
+
+
+def test_should_write_the_blocked_result_when_the_awake_time_reaches_the_wait_window(tmp_path):
+    # Arrange
+    wall = [NOW]
+    clock = FakeClock(lambda: wall[0])
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: wall[0], clock=clock)
+    case.target.execute_loop()
+
+    # Act
+    clock.sleeps.append((NOW, NOW + timedelta(minutes=5)))
+    wall[0] = NOW + timedelta(minutes=20)
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["reason"]) == (
+        "blocked",
+        f"no PR at {HEAD[:12]}",
+    )
+
+
 def test_should_keep_waiting_and_write_nothing_when_the_pr_read_fails(tmp_path):
     # Arrange
     clock = [NOW]
@@ -674,6 +731,29 @@ def test_should_write_the_blocked_result_when_a_read_fault_spans_the_wait_and_a_
     # Act
     github.failure = None
     clock[0] = NOW + timedelta(minutes=20)
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["reason"]) == (
+        "blocked",
+        f"no PR at {HEAD[:12]}",
+    )
+
+
+def test_should_start_the_clock_at_a_faulting_first_read_and_block_at_a_clean_read_past_the_window(
+    tmp_path,
+):
+    # Arrange
+    clock = [NOW]
+    github = FakeBuildGitHub(pull=None)
+    github.failure = FactoryError(ErrorCode.UNKNOWN, "gh did not answer")
+    case = _dev(tmp_path, github=github, now=lambda: clock[0])
+    case.target.execute_loop()
+
+    # Act
+    github.failure = None
+    clock[0] = NOW + timedelta(minutes=16)
     case.target.execute_loop()
 
     # Assert
@@ -822,6 +902,61 @@ def test_should_wait_its_own_window_when_a_new_session_takes_over_at_the_same_he
     case.target.execute_loop()
     [result] = case.results()
     assert result.fields["reason"] == f"no PR at {HEAD[:12]}"
+
+
+def test_should_key_the_wait_to_its_own_story_when_the_lab_log_holds_two_stories(tmp_path):
+    # Arrange
+    clock = [NOW]
+    other = "8e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b"
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: clock[0])
+    case.target.execute_loop()
+    case.records.paths[SESSIONS_LOG].append(_session_started(other, story_id=OTHER))
+    clock[0] = NOW + timedelta(minutes=16)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["reason"]) == (
+        "blocked",
+        f"no PR at {HEAD[:12]}",
+    )
+
+
+def test_should_drop_the_old_attempt_when_a_newer_session_starts(tmp_path):
+    # Arrange
+    clock = [NOW]
+    other = "8e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b"
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: clock[0])
+    case.target.execute_loop()
+    case.records.paths[SESSIONS_LOG].append(_session_started(other))
+    clock[0] = NOW + timedelta(minutes=1)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert (STORY, SESSION) not in case.target._first_seen
+    assert (STORY, other) in case.target._first_seen
+
+
+def test_should_drop_the_storys_wait_and_evidence_when_its_run_leaves_building(tmp_path):
+    # Arrange
+    case = _dev(
+        tmp_path,
+        github=FakeBuildGitHub(pull=None),
+        evidence=("bmad-build-auto-result-1.md",),
+    )
+    case.target.execute_loop()
+    case.records.paths[RUN_LOG].append(_move("validating"))
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert [key for key in case.target._first_seen if key[0] == STORY] == []
+    assert [key for key in case.target._evidence if key[0] == STORY] == []
 
 
 def test_should_not_carry_evidence_from_a_dead_session_into_the_next_attempt(tmp_path):
@@ -1046,6 +1181,7 @@ def test_should_answer_the_first_record_when_a_retry_writes_the_same_result(tmp_
         FakeProcess(),
         bus,
         FactoryHome(tmp_path / "home"),
+        FakeClock(),
         lambda: NOW,
     )
     _worktree(tmp_path)
