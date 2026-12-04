@@ -5,8 +5,9 @@ User's GitHub words reach the Agent in `inbox.item.text`, `AskUserQuestion` is r
 split question is a draft Plan PR assigned to the User, and a Silver Escalation quotes each risk flag's
 code with its own next step.
 
-**Status**: NOT RUN — the live leg needs a court on `factory-lab` and a real GitHub App comment. See
-**Why this case is not run** below.
+**Status**: **PARTIAL** — scenarios 1–3 PASS in `tests/uat/run/2026-12-05-02/`; scenario 4 is
+`BLOCKED` on Story 9.12 (the coverage check that blocks a Silver grade) until it merges. See
+**Run history** below.
 
 **Host / environment**: the VM `factory-lab`, with the real runner, the real court, the real GitHub App
 key and the guest's scratch product repo, because the behaviour is a User comment arriving on GitHub and
@@ -18,15 +19,15 @@ Agent transcript and the `gh` answer are readable. What no harness runs is a liv
 the words; the words themselves and the items are observed. The product's own report is never the
 observation.
 
-## Why this case is not run
+## Run history
 
-- A court run costs 2+ hours and real subscription tokens, and the leader schedules court runs; this
-  build does not start one.
+- `tests/uat/run/2026-12-05-02/`: scenarios 1, 2 and 3 PASS; scenario 4 NOT OBSERVED (BLOCKED)
+  because no Story PR reached a Silver grade — the coverage check read the wrong number, and Story 9.12
+  owns that gate fix.
 - The live leg needs a real GitHub App comment on a real Escalation, Plan PR or Silver PR. A stand-in
   `gh` would prove the parser, which the unit tests already prove, not the round trip.
 - The Story's own unit tests prove every decision; `test_plan_approval.py` and
-  `test_po_skill_plan_approval.py` pin the PO text the model follows. This case stays `NOT RUN` so the
-  live leg is not reported as passed without a court.
+  `test_po_skill_plan_approval.py` pin the PO text the model follows.
 
 ## Environment
 
@@ -67,7 +68,7 @@ export RUN_DIR USER_LOGIN
 gh issue comment "${ISSUE:?}" --body "yes, approve the merge; keep the dependency bump" | tee "$RUN_DIR/evidence/tc-91101-comment-url.txt"
 ```  
 **Then** the watch writes one `user-reply` item whose `text` holds those words exactly and whose `ref` is the comment link  
-(verify: `celestia records tail --record inbox.item --n 5` names one item with `"text": "yes, approve the merge; keep the dependency bump"` and a `ref` ending in the comment id from the URL; a re-read writes no second item)  
+(verify: `grep '"request_id":"runner:user-reply:' "$FACTORY_HOME/factory/agents/delivery-manager/inbox.jsonl" | tail -1 > "$RUN_DIR/evidence/tc-91101-dm-inbox-after-comment.jsonl"` holds one item with `"text": "yes, approve the merge; keep the dependency bump"` and a `ref` ending in the comment id from the URL; the line count is unchanged ten minutes later, so a re-read writes no second item)  
 
 **And** the Delivery Manager's transcript shows it reads the words without the operator pasting them  
 (verify: the DM transcript line after the wake quotes the comment, and no operator pane paste appears in the run log)  
@@ -83,16 +84,19 @@ gh issue comment "${ISSUE:?}" --body "yes, approve the merge; keep the dependenc
 **When** the Agent calls `AskUserQuestion`  
 ```bash
 export RUN_DIR FACTORY_HOME
+SETTINGS="$FACTORY_HOME/settings/po.json"
+export FACTORY_ROLE="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["env"]["FACTORY_ROLE"])' "$SETTINGS")"
+export FACTORY_AGENT_ID="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["env"]["FACTORY_AGENT_ID"])' "$SETTINGS")"
 SESSION="${SESSION:?export SESSION to the live Agent session id}"
 WORKTREE="${WORKTREE:?export WORKTREE to that Agent's worktree}"
 printf '%s' '{"session_id":"'$SESSION'","cwd":"'$WORKTREE'","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which unit first?","header":"Split","multiSelect":false}]}}' \
   | "$FACTORY_HOME/bin/celestia-hook" pre-tool-use > "$RUN_DIR/evidence/tc-91102-hook-answer.json" 2> "$RUN_DIR/evidence/tc-91102-hook-stderr.txt"
 ```  
 **Then** the hook denies with `CF208` and the message that sends the Agent to GitHub  
-(verify: the answer holds `"permissionDecision": "deny"` and `"permissionDecisionReason": "CF208 Ask the User on GitHub: \`celestia escalation open\`, or the Plan PR for the split; a question in your pane reaches nobody"`)  
+(verify: the answer holds `"permissionDecision": "deny"` and `"permissionDecisionReason": "CF208 Ask the User on GitHub: the Plan PR for a split, or an Escalation the Delivery Manager raises; a question in your pane reaches nobody"`)  
 
 **And** the deny writes no `guard.alert`  
-(verify: `grep -c "CF208\|pane-question" "$FACTORY_HOME/factory/spool/hooks.jsonl"` prints `0`, and the alert log gains no row for that session)  
+(verify: `grep -c "CF208\|pane-question" "$FACTORY_HOME/spool/hooks.jsonl"` prints `0`, and the alert log gains no row for that session)  
 
 ---
 
@@ -104,7 +108,9 @@ printf '%s' '{"session_id":"'$SESSION'","cwd":"'$WORKTREE'","hook_event_name":"P
 **Given** the PO has a split to approve and no Plan PR exists for that unit  
 ```bash
 export RUN_DIR PRODUCT_ROOT
-gh pr list --head "plan/*" --state open --json number,title > "$RUN_DIR/evidence/tc-91103-plans-before.json"
+gh pr list --state open --json number,title,headRefName \
+  --jq '[.[] | select(.headRefName | startswith("plan/"))]' \
+  > "$RUN_DIR/evidence/tc-91103-plans-before.json"
 ```  
 **When** the PO finishes the split and opens its Plan PR  
 ```bash
@@ -119,19 +125,21 @@ gh pr view "${PLAN_PR:?export PLAN_PR to the PO's Plan PR number}" --json isDraf
 (verify: the body's first section is `**What I understood**`, then `**Gaps**` with `**The question**` and the unit/Story names; the pane transcript holds no split question)  
 
 **And** the PO opens no second Plan PR for that unit while the question waits  
-(verify: `gh pr list --head "plan/*" --state open` still names one PR for the unit)  
+(verify: the same `gh pr list --state open --json number,title,headRefName --jq '[.[] | select(.headRefName | startswith("plan/"))]'` after the answer still names one PR for the unit)  
 
 ---
 
 ### Scenario 4: A Silver Escalation quotes each flag's code and recommends
 
 **Priority**: Critical
+**Status**: BLOCKED — no Story PR reached a Silver grade in `2026-12-05-02`; Story 9.12 fixes the coverage check that blocked it, then this scenario runs.
 **Design Ref**: `epics.md:2478-2479`; FR-33; `designs/01-project-structure/modules.md` (`execute_request`); J24 (issue #44)
 
 **Given** a Story PR grades Silver with at least one risk flag at a path the PR changed  
 ```bash
 export RUN_DIR FACTORY_HOME
-celestia records tail --record grade.pr --n 3 > "$RUN_DIR/evidence/tc-91104-grade.txt"
+STORY_ID="${STORY_ID:?export STORY_ID to the Story id whose PR was graded}"
+grep '"kind":"grade.pr"' "$FACTORY_HOME/factory/runs/$STORY_ID/grades.jsonl" | tail -3 > "$RUN_DIR/evidence/tc-91104-grade.txt"
 ```  
 **When** the runner opens the `silver-review` Escalation  
 ```bash
