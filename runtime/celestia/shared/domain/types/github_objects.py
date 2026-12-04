@@ -157,13 +157,13 @@ class IssueComment:
 
 @dataclass(frozen=True)
 class PullReview:
-    """One review of a PR as the watch reads it: its id, who wrote it, its state, when, its words, and the
-    bodies of its inline comments.
+    """One review of a PR: its node id, who wrote it, its state, when, its words, and its inline bodies.
 
     `gh api .../pulls/<n>/reviews --paginate` answers no permalink for a review, so `pull_url` is the PR's
-    own link: the reader opens the PR, and the id keeps a second loop from reporting the same review twice.
-    `body` is the review's own text and `inline` the bodies of its inline comments, which the `user-review`
-    item carries in `text` (CAP-11).
+    own link: the reader opens the PR, and the node id keeps the item key stable across the read change and
+    a second loop from reporting the same review twice. `numeric_id` is the database id the inline-comment
+    read names. `body` is the review's own text, which the `user-review` item carries in `text` (CAP-11).
+    Each inline comment is its own item, keyed by its comment id.
     """
 
     id: str
@@ -172,4 +172,4 @@ class PullReview:
     submitted_at: datetime
     pull_url: str
     body: str = ""
-    inline: tuple[str, ...] = ()
+    numeric_id: int | None = None

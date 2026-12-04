@@ -257,6 +257,20 @@ def test_should_refuse_cf101_naming_the_field_when_draft_or_assignee_is_malforme
     assert raised.value.message.startswith(f"{field}:")
 
 
+def test_should_refuse_cf101_when_a_story_pr_asks_for_a_draft():
+    # Arrange
+    target = OpenPullRequestRequest
+
+    # Act
+    act = lambda: target.from_params({**PARAMS, "kind": "story", "story_id": "1-2", "draft": True}, PO)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert raised.value.message.startswith("draft:")
+
+
 def test_should_refuse_cf101_when_a_story_pr_names_no_story(tmp_path):
     # Arrange
     target = OpenPullRequestRequest

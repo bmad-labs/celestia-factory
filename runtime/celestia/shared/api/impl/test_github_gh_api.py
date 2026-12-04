@@ -984,6 +984,7 @@ def test_should_read_the_reviews_of_a_pull_request_when_the_watch_waits_for_the_
         [
             {
                 "id": 1000,
+                "node_id": "PRR_kwDOA",
                 "user": {"login": "octocat"},
                 "body": "Approved, but rename the flag first.",
                 "state": "APPROVED",
@@ -1000,8 +1001,9 @@ def test_should_read_the_reviews_of_a_pull_request_when_the_watch_waits_for_the_
 
     # Assert
     assert [(review.id, review.author, review.state) for review in reviews] == [
-        ("1000", "octocat", "APPROVED")
+        ("PRR_kwDOA", "octocat", "APPROVED")
     ]
+    assert reviews[0].numeric_id == 1000
     assert reviews[0].submitted_at == datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
     assert reviews[0].pull_url == PR_URL.replace("42", "51")
     assert reviews[0].body == "Approved, but rename the flag first."

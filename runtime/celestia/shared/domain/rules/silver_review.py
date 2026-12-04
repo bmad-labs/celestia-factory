@@ -23,6 +23,8 @@ from celestia.shared.domain.rules.risk_flags import (
 QUOTE_LINES = 12
 QUOTE_LINE_CHARS = 200
 QUOTE_CHARS = 1500
+# `_common.schema.json#/$defs/text` caps one record's context at 20 000 characters.
+CONTEXT_CHARS = 20_000
 SHA_CHARS = 12
 ELLIPSIS = "…"
 FENCE = "```diff"
@@ -106,7 +108,10 @@ def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Map
         lines.append(_flag_line(number, flag))
         lines.extend(_quote_lines(flag, quotes))
         lines.extend([recommendation(flag), ""])
-    return "\n".join(lines).rstrip()
+    context = "\n".join(lines).rstrip()
+    if len(context) <= CONTEXT_CHARS:
+        return context
+    return context[: CONTEXT_CHARS - len(ELLIPSIS)] + ELLIPSIS
 
 
 def _quote_lines(flag: RiskFlag, quotes: Mapping[str, str]) -> list[str]:

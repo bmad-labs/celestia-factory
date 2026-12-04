@@ -126,6 +126,7 @@ class FakeGitHub:
     review_inline: dict[int, tuple[tuple[int | None, str, int | None, str], ...]] = field(
         default_factory=dict
     )
+    review_inline_error: FactoryError | None = None
     pulls: tuple[OpenPull, ...] = ()
     issues: tuple[UserIssue, ...] = ()
     head: str = "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
@@ -162,6 +163,9 @@ class FakeGitHub:
     def review_comments(
         self, number: int, review_id: int
     ) -> tuple[tuple[int | None, str, int | None, str], ...]:
+        if self.review_inline_error is not None:
+            error, self.review_inline_error = self.review_inline_error, None
+            raise error
         return self.review_inline.get(review_id, ())
 
     def open_pulls(self) -> tuple[OpenPull, ...]:

@@ -152,3 +152,41 @@ Gates after this round:
 Clauses 14/15 landed at `8683f34` before this commit: `CF208`'s new sentence, the `isDraft` read, and
 `gh pr ready` in the egress table and `GitHubApi` match the code here. This commit does not edit the
 design package.
+
+## Fix round 2
+
+Triage `.ai-aftifacts/implementation-artifacts/triage-9-11-r2.md`. P1–P3 and M1–M6 fixed; L1 accepted and
+recorded.
+
+| Id | What changed | Test, and the mutation that fails it |
+| --- | --- | --- |
+| P1 | `_inline_comments` answers `None` on a read fault; `_report_review` returns False, writes nothing, and the cursor stops at the skipped review's `submitted_at`, so the next loop retries it. | fault-once-then-success test; returning `()` instead of `None` fails it |
+| P2 | `_ensure_ready(state, "Plan")` runs in `_merge_plan` before `_approve` pushes the `approved_by:` head, so a ready failure leaves the branch at the recorded SHA. | ready-fails-then-retry test; deleting the call fails it |
+| P3 | The Plan, Silver and reply edit tests now put the fixture at `NOW` and the cursor at `NOW`, so each guard is executed. | the three edit tests; deleting each guard fails its test |
+| M1 | `PullReview.id` is the REST `node_id` again (the old `gh pr view` key); `numeric_id` serves `review_comments`. | API node-id assertion and the old-key record test; parsing the numeric id fails the API test |
+| M2 | Each inline comment is its own `user-review` item keyed by the comment id; seen reviews are re-scanned every loop. | comment-added-after-review test; skipping the seen loop fails it |
+| M3 | `escalation_context` caps the joined context at `CONTEXT_CHARS` 20 000. | 13-flag test; `CONTEXT_CHARS = 10**9` fails it |
+| M4 | `_ensure_ready` readies only a Plan PR and refuses a draft Story or Retro PR with a named reason; `from_params` refuses `draft` on a non-plan kind. | draft Story merge and request tests; dropping the kind check fails it |
+| M5 | Added the `_inline_comments` fault test (P1), a PO skill pin on `**The question**`/`draft: true`/`user_github_login`/the `text` read, and direct `QUOTE_LINE_CHARS` and `QUOTE_CHARS` bound tests. | each test; removing the skill phrase or raising the line bound fails |
+| M6 | `CF208` now says "an Escalation the Delivery Manager raises" (clause 16). | error-code sync test; the clause-15 sentence fails it |
+
+New tests this round: 1 fault/retry, 1 ready/retry, 1 old-key dedupe, 2 inline (review+comment, later
+comment), 1 thirteen-flag context, 2 draft Story/request, 2 quote bounds, 1 PO skill pin, and 3 real edit
+tests in place of the hollow ones.
+
+L1 is accepted: `assignee` shape-only validation (the org/other-user check needs the config comparison and
+is recorded, not built), the theoretical review/comment key collision, `_body(None)` (the REST schema types
+it string), and the wiki ready call (unreachable because a wiki PR is never draft). Owners are in the
+record's deferred list.
+
+Gates after this round:
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` | **6140 passed, 0 failed** |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+Clause 16 is the leader's uncommitted design edit in this worktree; this commit does not stage the design
+package.

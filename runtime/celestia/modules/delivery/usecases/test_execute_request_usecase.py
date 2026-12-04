@@ -112,6 +112,7 @@ class FakeGitHub:
     checked_shas: list[str] = field(default_factory=list)
     posted: list[tuple] = field(default_factory=list)
     written: dict[str, Comment] = field(default_factory=dict)
+    ready_error: FactoryError | None = None
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
         return self.written.get(key)
@@ -152,6 +153,9 @@ class FakeGitHub:
 
     def ready_pr(self, number: int) -> None:
         self.events.append(("ready", number))
+        if self.ready_error is not None:
+            error, self.ready_error = self.ready_error, None
+            raise error
         self.state = replace(self.state, is_draft=False)
 
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
@@ -628,6 +632,42 @@ def test_should_mark_a_draft_pr_ready_before_the_merge_when_a_plan_pr_merges(tmp
     assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
     kinds = [event[0] for event in world.github.events]
     assert kinds.index("ready") < kinds.index("merge")
+
+
+def test_should_leave_the_head_at_the_record_when_ready_fails_so_a_retry_merges(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_decision(world.records, sha=world.head)
+    world.github.state = replace(world.github.state, is_draft=True)
+    approved = world.github.state.head_sha
+    world.github.ready_error = FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the ready call was cut")
+
+    # Act
+    first = world.target.execute(_request(sha=world.head))
+    second = world.target.execute(_request(sha=world.head, request_id="delivery-manager:request:merge:retry"))
+
+    # Assert
+    assert first.to_data()["code"] == "CF501"
+    assert approved == world.head
+    assert second.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    kinds = [event[0] for event in world.github.events]
+    assert kinds.count("ready") == 2
+    assert kinds.index("ready") < kinds.index("merge")
+
+
+def test_should_refuse_a_draft_story_pr_and_name_the_kind_when_the_merge_asks(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.github.state = replace(world.github.state, is_draft=True)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    assert _story_merge_events(world)[1] == []
+    [refused] = _records_of(world.records, "request.refused")
+    assert "draft" in refused.fields["message"] and "Story" in refused.fields["message"]
 
 
 def test_should_refuse_cf401_when_the_record_names_another_sha(tmp_path):

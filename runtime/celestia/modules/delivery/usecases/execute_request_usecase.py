@@ -732,6 +732,9 @@ class ExecuteRequestUseCase:
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_plan_pr(state)
         self._check_pr(state, sha)
+        # Ready before the approval commit moves the head: a ready failure leaves the branch at this SHA,
+        # so a retry still finds the Decision Record here (P2).
+        self._ensure_ready(state, "Plan")
         self._git.fetch(self._gate, self._app_token.current())
         remedy = EPIC_REMEDY if self._staging_approves(unit) else PLAN_REMEDY
         base = self._merge_base(sha, remedy)
@@ -757,7 +760,6 @@ class ExecuteRequestUseCase:
             head,
             f"{unit} approved",
             f"Decision Record {decision.id}; every path is a Ticket Tree file",
-            state,
         )
         self._after_plan_merge(head_plan[1], dependencies, head, now)
         return self._done(
@@ -786,6 +788,7 @@ class ExecuteRequestUseCase:
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_retro_pr(state)
         self._check_pr(state, sha)
+        self._ensure_ready(state, "Retro")
         self._git.fetch(self._gate, self._app_token.current())
         base = self._merge_base(sha, RETRO_REMEDY)
         changed = self._check_retro_paths(pr, base, sha)
@@ -798,7 +801,6 @@ class ExecuteRequestUseCase:
                 sha,
                 f"{unit} retrospective",
                 f"Review Lead approved {sha[:GRADE_SHORT_SHA]}; every path is a Retro output",
-                state,
             )
         except FactoryError as error:
             if error.error_code is not ErrorCode.GRADE_BLOCKS_MERGE:
@@ -861,7 +863,6 @@ class ExecuteRequestUseCase:
             sha,
             f"{unit} reviewed",
             f"Review Lead approved {sha[:GRADE_SHORT_SHA]}; every path is a Ticket Tree file",
-            state,
         )
         self._after_plan_merge(stories, dependencies, sha, now)
         return self._done(
@@ -1432,6 +1433,11 @@ class ExecuteRequestUseCase:
         now: datetime,
     ) -> None:
         """AD-16 steps 4 and 5: the gate's check on the new head, then the squash merge at that head."""
+        # The base is read again right here: a retarget to `main` between the first read and this call
+        # must never reach `gh pr merge`, which merges into whatever base the PR names.
+        current = self._github.read_pr(pr)
+        self._story_pr(current, story_id)
+        self._ensure_ready(current, "Story")
         self._github.post_check_run(
             CHECK_RUN,
             head,
@@ -1440,11 +1446,6 @@ class ExecuteRequestUseCase:
             f"Story {story_id} graded {grade.fields.get('grade')} at {sha[:GRADE_SHORT_SHA]}; the commit "
             "moves status lines only",
         )
-        # The base is read again right here: a retarget to `main` between the first read and this call
-        # must never reach `gh pr merge`, which merges into whatever base the PR names.
-        current = self._github.read_pr(pr)
-        self._story_pr(current, story_id)
-        self._ensure_ready(current)
         try:
             self._github.merge_pr(pr, head, f"{story_id}: {state.title} (#{pr})")
         except FactoryError as error:
@@ -1962,9 +1963,8 @@ class ExecuteRequestUseCase:
         self._git.worktree_prune(self._gate)
         self._git.worktree_add_detached(self._gate, self._approve_worktree, sha)
 
-    def _merge_pr(self, pr: int, head: str, title: str, detail: str, state: PullRequestState) -> None:
-        """Step 7: mark a draft ready, post the gate's check run on the new head, then squash-merge."""
-        self._ensure_ready(state)
+    def _merge_pr(self, pr: int, head: str, title: str, detail: str) -> None:
+        """Step 7: the gate's check run on the new head, then the squash merge at that head."""
         self._github.post_check_run(CHECK_RUN, head, f"merge:{pr}:{head}", title, detail)
         try:
             self._github.merge_pr(pr, head)
@@ -1983,10 +1983,21 @@ class ExecuteRequestUseCase:
                 f"GitHub did not merge PR {pr}: {error.message}; the Delivery Manager decides",
             ) from error
 
-    def _ensure_ready(self, state: PullRequestState) -> None:
-        """A draft PR is marked ready before its merge: GitHub refuses to merge a draft (RD-6, clause 14)."""
-        if state.is_draft:
-            self._github.ready_pr(state.number)
+    def _ensure_ready(self, state: PullRequestState, kind: str) -> None:
+        """Ready a draft Plan PR; refuse a draft of any other kind (RD-6, clause 14).
+
+        Only the PO's Plan PR opens as a draft. A Story or Retro PR a User marked draft is a hold, and
+        clearing it and merging would override the hold, so the request is refused and names the kind.
+        """
+        if not state.is_draft:
+            return
+        if kind != "Plan":
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {state.number} is a draft; only a Plan PR opens as a draft (RD-6), so a {kind} PR "
+                "waits until it is marked ready",
+            )
+        self._github.ready_pr(state.number)
 
     def _done(
         self, request: ExecuteRequestRequest, submitted: Record, now: datetime, outcome: str, outside_key: str
