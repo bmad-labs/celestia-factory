@@ -16,5 +16,23 @@
         "open_escalations": 0
       }
     }
+  },
+  {
+    "request": {
+      "agent_id": "lab-1-dev",
+      "clear_draft": true
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "state": "running",
+        "summary": "Albedo's draft was cleared; the hold flag did not change.",
+        "agents": [],
+        "budget_used": 0.4,
+        "open_escalations": 0
+      }
+    }
   }
 ]
