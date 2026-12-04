@@ -4,16 +4,19 @@ from pathlib import Path
 from celestia.modules.control.usecases.fakes import FakeBus, FakeConfig
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.modules.sessions.models.requests.advance_stop_request import AdvanceStopRequest
 from celestia.modules.sessions.models.requests.confirm_final_save_request import (
     ConfirmFinalSaveRequest,
 )
 from celestia.modules.sessions.models.requests.refresh_sessions_request import RefreshSessionsRequest
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
+from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
 from celestia.modules.sessions.usecases.fakes import (
     FakeClaudeCli,
     FakeClaudeConfig,
     FakeHealth,
+    FakeProcess,
     FakeRecords,
     FakeRegistry,
     FakeStops,
@@ -24,6 +27,7 @@ from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RUNNER,
     RefreshSessionStatusUseCase,
 )
+from celestia.modules.sessions.usecases.stop_session_usecase import StopSessionUseCase
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import (
@@ -702,3 +706,28 @@ def test_should_keep_the_story_end_when_the_window_closed_tick_follows_a_final_s
     [record] = case.records.records("labs/lab-1/agents/lab-1-dev/sessions.jsonl")
     assert record.fields["end_reason"] == "story-end"
     assert (result.ended, case.bus.commands) == ((), [])
+
+
+def test_should_keep_the_story_end_and_its_save_when_the_window_closed_tick_falls_in_the_stop_grace(config):
+    # Arrange
+    clock = Clock()
+    entry = _entry(agent_id="lab-1-dev", role=Role.DEV, story_id="4-5")
+    case = Case(config, [entry], windows=[], transcripts=[SESSION], clock=clock)
+    stop = StopSessionUseCase(case.stops, case.registry, case.records, case.bus, now=clock)
+    advance = AdvanceStopUseCase(case.stops, case.registry, case.records, FakeProcess(), case.tmux, now=clock)
+    save = ConfirmFinalSaveUseCase(case.stops, case.records, case.registry, now=clock)
+    stop.execute("lab-1-dev", "story-end")
+    save.execute(ConfirmFinalSaveRequest("lab-1-dev:final-save:1", "lab-1-dev", SESSION))
+    advance.execute(AdvanceStopRequest())
+    announced = list(case.bus.commands)
+
+    # Act
+    clock.now += timedelta(seconds=6)
+    result = case.tick()
+    clock.now += timedelta(seconds=6)
+    advance.execute(AdvanceStopRequest())
+
+    # Assert
+    [record] = case.records.records("labs/lab-1/agents/lab-1-dev/sessions.jsonl")
+    assert (record.fields["end_reason"], record.fields["final_save"]) == ("story-end", True)
+    assert (result.ended, case.bus.commands) == ((), announced)
