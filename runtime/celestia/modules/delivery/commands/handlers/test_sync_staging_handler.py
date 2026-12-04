@@ -1811,6 +1811,9 @@ def test_should_write_the_setup_done_when_the_merged_branch_was_deleted(tmp_path
     )
     scratch = tmp_path / "delete"
     run_git("clone", "--quiet", str(origin), str(scratch))
+    run_git("checkout", "--quiet", "staging", cwd=scratch)
+    run_git("merge", "--quiet", "--no-edit", "origin/main", cwd=scratch)
+    run_git("push", "--quiet", "origin", "staging", cwd=scratch)
     run_git("push", "--quiet", "origin", "--delete", "setup/stack", cwd=scratch)
 
     # Act
