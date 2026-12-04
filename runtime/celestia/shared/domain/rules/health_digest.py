@@ -39,6 +39,7 @@ DEPENDENCY_UNREADABLE = "plan:depends-on-unreadable"
 HEALTH_PROBLEM = "health-problem"
 HEALTH_ITEM = "health"
 RUNNER = "runner"
+EARLY_DIGEST_PREFIX = f"{RUNNER}:health-early:"
 DELIVERY_MANAGER = Role.DELIVERY_MANAGER.value
 DEV_AGENT = Role.DEV.value
 VALIDATOR_AGENT = Role.VALIDATOR.value
@@ -118,7 +119,7 @@ def blocked_sessions(
                 )
             )
     for session in entries:
-        if session.status is SessionStatus.WAITING:
+        if session.status in (SessionStatus.BLOCKED, SessionStatus.WAITING):
             found.append(Problem(BLOCKED_SESSION, session.agent_id, "waiting for the User"))
     found.extend(unanswered_help_requests(help_requests, entries, locks, process))
     return tuple(found)
@@ -133,7 +134,11 @@ def unanswered_help_requests(
     """Every open Help Request whose helper has no live session; the subject is the missing helper."""
     entries = list(sessions)
     return tuple(
-        Problem(HEALTH_PROBLEM, helper, f"help request {request.id} has no live session")
+        Problem(
+            HEALTH_PROBLEM,
+            f"{helper}:{request.id}",
+            f"{helper}: help request {request.id} has no live session",
+        )
         for request in help_requests
         if request.is_open
         for helper in request.helpers
@@ -146,14 +151,15 @@ def hung_sessions(
     unacked_by_agent: Mapping[str, Sequence[Record]],
     last_growth: Mapping[str, datetime | None],
     child_commands: Mapping[str, str | None],
-    now: datetime,
+    clock: ClockApi,
     minutes: int,
 ) -> tuple[Problem, ...]:
     """Every `busy` Agent whose unacked work waited `minutes` with no transcript growth.
 
     Nothing is signalled: the report names the oldest item and the oldest child command so the Delivery
     Manager can act, and the wake rule stays as it is. A transcript that does not read counts as no
-    growth, and the oldest unacked item starts the clock, so a fresh item is never blamed on the session.
+    growth. The clock starts at the later of the oldest unacked item, the last growth and the session's
+    own start, and it runs in awake time, so a sleep or a fresh relaunch is never blamed on the Agent.
     """
     found: list[Problem] = []
     for session in sessions:
@@ -165,8 +171,8 @@ def hung_sessions(
         oldest = items[0]
         moment = _moment(oldest.time) or session.started_at
         growth = last_growth.get(session.agent_id) or session.started_at
-        since = max(moment, growth)
-        stalled = int((now - since).total_seconds() // 60)
+        since = max(moment, growth, session.started_at)
+        stalled = int(clock.awake_since(since).total_seconds // 60)
         if stalled < minutes:
             continue
         command = child_commands.get(session.agent_id) or "none"
@@ -311,13 +317,27 @@ def new_problems(
 
 
 def last_digest(records: Iterable[Record]) -> Record | None:
-    """The newest `health.digest` of `health.jsonl`: the record that is the digest clock (AD-12)."""
+    """The newest `health.digest` of `health.jsonl`: the record that decides what is new."""
     digests = [record for record in records if record.kind == HEALTH_DIGEST]
     return digests[-1] if digests else None
 
 
+def last_scheduled_digest(records: Iterable[Record]) -> Record | None:
+    """The newest digest the 15-minute clock wrote; an early Agent-row write is not the clock.
+
+    An early digest carries the earlier problems forward, so it still decides what is new; it must not
+    move the 15-minute cadence that runs the four scheduled checks (W2).
+    """
+    digests = [
+        record
+        for record in records
+        if record.kind == HEALTH_DIGEST and not record.request_id.startswith(EARLY_DIGEST_PREFIX)
+    ]
+    return digests[-1] if digests else None
+
+
 def digest_due(previous: Record | None, clock: ClockApi) -> bool:
-    """True when no digest exists, or one digest period of awake time passed since the newest one.
+    """True when no scheduled digest exists, or one period of awake time passed since it.
 
     The clock is read here and never by a timer: awake time leaves out every logged sleep, so a Mac that
     slept through the window owes no digest (AD-12). A record whose `time` does not parse is treated as
@@ -332,14 +352,16 @@ def digest_due(previous: Record | None, clock: ClockApi) -> bool:
     return awake.total_seconds >= HEALTH_DIGEST_INTERVAL.total_seconds()
 
 
-def digest_record(problems: Sequence[Problem], now: datetime) -> Record:
+def digest_record(problems: Sequence[Problem], now: datetime, scheduled: bool = True) -> Record:
     """One `health.digest`: `ok` only when nothing is wrong, and its instant is the request id.
 
     The id carries microseconds, so two passes in one minute never share an idempotency key: a differing
-    problem set would otherwise be refused as `CF104` and that digest lost.
+    problem set would otherwise be refused as `CF104` and that digest lost. An early Agent-row write names
+    `health-early`, so no later pass mistakes it for the 15-minute clock (W2).
     """
     fields = {"ok": not problems, "problems": [asdict(problem) for problem in problems]}
-    return Record.create(RUNNER, HEALTH_DIGEST, f"{RUNNER}:health:{now:%Y-%m-%dT%H:%M:%S.%f}", fields, now)
+    name = "health" if scheduled else "health-early"
+    return Record.create(RUNNER, HEALTH_DIGEST, f"{RUNNER}:{name}:{now:%Y-%m-%dT%H:%M:%S.%f}", fields, now)
 
 
 def digest_item(problems: Sequence[Problem], digest: Record, now: datetime) -> Record:

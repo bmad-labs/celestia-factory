@@ -54,7 +54,6 @@ from celestia.shared.domain.constants.requests import (
     REQUESTS_LOG,
     SUBMITTED,
 )
-from celestia.shared.domain.entities.config import Config
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run, RunMoveRefused
@@ -1616,7 +1615,7 @@ class ExecuteRequestUseCase:
         }
         record = Record.create(RUNNER, LAB_CREATED, f"runner:lab-create:{lab_id}", fields, now)
         self._records.append(LABS_LOG, record)
-        self._add_lab_contacts(config, lab_id, names, now)
+        self._add_lab_contacts(lab_id, now)
         try:
             self._launch_validator(lab_id, names["validator"], worktree)
         except FactoryError, OSError:
@@ -1625,11 +1624,12 @@ class ExecuteRequestUseCase:
             raise
         return self._done(request, submitted, now, f"Lab {lab_id} opened for {unit}", f"lab-create:{lab_id}")
 
-    def _add_lab_contacts(self, config: Config, lab_id: str, names: dict[str, str], now: datetime) -> None:
+    def _add_lab_contacts(self, lab_id: str, now: datetime) -> None:
         """AD-3: top the Lab's two members and the Delivery Manager up; a list already there stays whole.
 
         A `lab-create` adds only the entries that are missing, so the DM's own list keeps every contact it
-        chose. A snapshot that cannot be written logs: the Lab exists, and the next `lab-create` retries.
+        chose. A snapshot that cannot be written logs; the Lab exists and the DM can repair the lists with
+        `celestia contacts set`.
         """
         try:
             current = self._snapshots.read(CONTACTS)
@@ -1637,9 +1637,7 @@ class ExecuteRequestUseCase:
             may_message = document.get("may_message")
             existing = dict(may_message) if isinstance(may_message, dict) else {}
             changed = False
-            for agent, contacts in lab_lists(
-                config.term_set, lab_id, names["dev"], names["validator"]
-            ).items():
+            for agent, contacts in lab_lists(lab_id).items():
                 members = existing.get(agent)
                 current_list = list(members) if isinstance(members, list) else []
                 missing = [contact for contact in contacts if contact not in current_list]

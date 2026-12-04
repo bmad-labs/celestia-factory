@@ -1,7 +1,9 @@
 """Story 9.5: an in-Epic Plan PR is reviewed because one Agent asks for the verdict.
 
 `epics.md:2346-2348` puts the review request in the PO and Delivery Manager skills, and the answer in the
-Review Lead's own skill. The text is the deliverable, so these tests read the three Role skills.
+Review Lead's own skill. The PO asks with a `message` or `help` item, the Review Lead answers the asker,
+and the verdict still goes to the Delivery Manager. The text is the deliverable, so these tests read the
+three Role skills.
 """
 
 from pathlib import Path
@@ -22,11 +24,35 @@ def _prose(heading: str, skill: str) -> str:
     "wording",
     [
         "Ask the Review Lead to review that head",
-        "`verdict` inbox item",
+        "`message` or `help` item",
+        "it answers you",
+        "`verdict` item still goes to the Delivery Manager",
+        "Never recheck on a timer",
+    ],
+)
+def test_should_ask_the_review_lead_with_an_item_when_the_po_reads_the_plan_section(wording):
+    # Arrange
+    plan = _prose("### The Plan PR", "factory-po")
+
+    # Act
+    missing = wording not in plan
+
+    # Assert
+    assert missing is False
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "Ask the Review Lead for that review",
+        "one `SendMessage` message item",
+        "`celestia help-request open`",
+        "the Review Lead answers you",
+        "`verdict` item still goes to the Delivery Manager",
         "never recheck on a timer",
     ],
 )
-def test_should_ask_the_review_lead_for_an_in_epic_plan_pr_when_the_po_reads_the_fix_section(wording):
+def test_should_ask_the_review_lead_with_an_item_when_the_po_reads_the_fix_section(wording):
     # Arrange
     fix = _prose("### Fix Stories first", "factory-po")
 
@@ -60,12 +86,14 @@ def test_should_request_the_merge_on_the_verdict_when_the_dm_reads_the_plan_sect
     "wording",
     [
         "asks you to review a Plan PR",
+        "answer that asker with one `SendMessage`",
         "`celestia review verdict`",
         "no `story_id`",
-        "never poll or recheck on a timer",
+        "verdict item goes to the Delivery Manager",
+        "Never poll or recheck on a timer",
     ],
 )
-def test_should_answer_a_plan_review_request_with_one_verdict_when_the_review_lead_reads_the_review_section(
+def test_should_answer_the_asker_and_keep_the_verdict_for_the_dm_when_the_review_lead_reads_the_review_section(
     wording,
 ):
     # Arrange

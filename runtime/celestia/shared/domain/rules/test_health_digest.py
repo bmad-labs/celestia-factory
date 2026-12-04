@@ -41,6 +41,8 @@ from celestia.shared.domain.rules.health_digest import (
     stuck_labs,
     unanswered_help_requests,
 )
+from celestia.shared.domain.rules.session_health import verdict_for
+from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -236,7 +238,41 @@ def test_should_name_the_agent_and_the_request_when_a_help_request_has_no_live_s
     found = unanswered_help_requests((request,), [], FakeLocks(), FakeProcess())
 
     # Assert
-    assert found == (Problem(HEALTH_PROBLEM, "lab-1-validator", "help request help-1 has no live session"),)
+    assert found == (
+        Problem(
+            HEALTH_PROBLEM,
+            "lab-1-validator:help-1",
+            "lab-1-validator: help request help-1 has no live session",
+        ),
+    )
+
+
+def test_should_keep_two_help_requests_to_one_gone_helper_as_two_problems():
+    # Arrange
+    first = HelpRequest(
+        id="help-1",
+        step=HelpStep.LAB,
+        helpers=("lab-1-validator",),
+        requester="lab-1-dev",
+        opened_at=NOW - timedelta(minutes=2),
+    )
+    second = HelpRequest(
+        id="help-2",
+        step=HelpStep.LAB,
+        helpers=("lab-1-validator",),
+        requester="lab-1-dev",
+        opened_at=NOW - timedelta(minutes=1),
+    )
+
+    # Act
+    found = unanswered_help_requests((first, second), [], FakeLocks(), FakeProcess())
+
+    # Assert
+    assert [problem.subject for problem in found] == [
+        "lab-1-validator:help-1",
+        "lab-1-validator:help-2",
+    ]
+    assert len(dedupe(found)) == 2
 
 
 def test_should_report_one_problem_and_one_user_notice_when_an_agent_is_waiting():
@@ -250,11 +286,26 @@ def test_should_report_one_problem_and_one_user_notice_when_an_agent_is_waiting(
     assert found == (Problem(BLOCKED_SESSION, "po", "waiting for the User"),)
 
 
+def test_should_report_a_waiting_agent_when_the_refresh_maps_it_to_blocked():
+    # Arrange
+    base = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.IDLE, story_id=None)
+    verdict = verdict_for(base, [AgentStatus(SESSION, "po", PID, "waiting")], [], 0)
+    blocked = make_session("po", Role.PO, SESSION, PID, status=verdict.status, story_id=None)
+
+    # Act
+    found = blocked_sessions((), [blocked], FakeLocks(held={SESSION}), FakeProcess(), ())
+
+    # Assert
+    assert verdict.status is SessionStatus.BLOCKED
+    assert found == (Problem(BLOCKED_SESSION, "po", "waiting for the User"),)
+
+
 def test_should_name_the_oldest_item_and_its_child_command_when_a_busy_agent_makes_no_progress():
     # Arrange
     busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY)
     first = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=12))
     second = Record.create("po", "inbox.item", "item-2", {"to": "po"}, NOW - timedelta(minutes=2))
+    clock = FakeClock(NOW, awake=timedelta(minutes=12))
 
     # Act
     found = hung_sessions(
@@ -262,7 +313,7 @@ def test_should_name_the_oldest_item_and_its_child_command_when_a_busy_agent_mak
         {"po": [first, second]},
         {"po": NOW - timedelta(minutes=12)},
         {"po": "claude -p build"},
-        NOW,
+        clock,
         5,
     )
 
@@ -281,6 +332,7 @@ def test_should_report_nothing_when_a_busy_agent_transcript_grew_within_the_wind
     # Arrange
     busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY)
     first = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=12))
+    clock = FakeClock(NOW, awake=timedelta(minutes=1))
 
     # Act
     found = hung_sessions(
@@ -288,7 +340,49 @@ def test_should_report_nothing_when_a_busy_agent_transcript_grew_within_the_wind
         {"po": [first]},
         {"po": NOW - timedelta(minutes=1)},
         {"po": "claude -p build"},
-        NOW,
+        clock,
+        5,
+    )
+
+    # Assert
+    assert found == ()
+
+
+def test_should_count_awake_time_when_the_mac_slept_through_the_progress_window():
+    # Arrange
+    busy = make_session(
+        "po", Role.PO, SESSION, PID, status=SessionStatus.BUSY, started_at=NOW - timedelta(minutes=490)
+    )
+    first = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=490))
+    clock = FakeClock(NOW, awake=timedelta(minutes=1))
+
+    # Act
+    found = hung_sessions(
+        [busy],
+        {"po": [first]},
+        {"po": NOW - timedelta(minutes=490)},
+        {"po": "claude -p build"},
+        clock,
+        5,
+    )
+
+    # Assert
+    assert found == ()
+
+
+def test_should_start_the_progress_window_at_the_session_start_when_it_was_just_relaunched():
+    # Arrange
+    busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY, started_at=NOW)
+    first = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=12))
+    clock = FakeClock(NOW, awake=timedelta(minutes=12), awake_by_moment={NOW: timedelta(0)})
+
+    # Act
+    found = hung_sessions(
+        [busy],
+        {"po": [first]},
+        {"po": NOW - timedelta(minutes=12)},
+        {"po": "claude -p build"},
+        clock,
         5,
     )
 
@@ -530,6 +624,17 @@ def test_should_answer_ok_true_when_the_problem_list_is_empty():
     assert record.kind == "health.digest"
     assert record.agent == "runner"
     assert record.request_id == "runner:health:2026-11-02T09:00:00.000000"
+
+
+def test_should_name_an_early_pass_so_it_never_becomes_the_fifteen_minute_clock():
+    # Arrange
+    target = digest_record
+
+    # Act
+    record = target((), NOW, scheduled=False)
+
+    # Assert
+    assert record.request_id == "runner:health-early:2026-11-02T09:00:00.000000"
 
 
 def test_should_give_two_passes_in_one_minute_different_request_ids():

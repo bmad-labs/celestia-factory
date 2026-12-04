@@ -363,8 +363,10 @@ names `previous`, the new `grade`, the `merge_pr` and `failed_checks`.
    `celestia records tail --record staging-holdouts --n 1` answer.
 4. Open the Plan PR as below. A fix Story inside an approved work unit merges on the Review Lead's
    `approve` verdict: the User's Decision Record is needed only when the PR adds a work unit, and a
-   missing one answers `CF401`. Ask the Review Lead to review that head, then wait on its `verdict`
-   inbox item; never recheck on a timer. Ask the Delivery Manager for the merge after that verdict lands.
+   missing one answers `CF401`. Ask the Review Lead for that review with one `SendMessage` message item,
+   or with `celestia help-request open` when the review is the blocker; the Review Lead answers you. Its
+   `verdict` item still goes to the Delivery Manager, so wait on that answer and never recheck on a timer.
+   Ask the Delivery Manager for the merge after that verdict lands.
 5. The next Readiness Grade carries `fix_story_id` when the grade comes back up.
 
 An issue the User filed against a Release reaches you the same way, from the Delivery Manager, and it is
@@ -388,8 +390,9 @@ read-back and the question at the top, assigned to the User, so GitHub notifies 
 Plan PR carries its own question the same way. A PR that stays inside a work unit the User already
 approved, such as a fix Story or the `main` → `staging` sync, opens on the Review Lead's `approve`
 verdict at its head: AD-16's Plan merge then takes that verdict in place of a Decision Record, so the
-User is not asked. Ask the Review Lead to review that head and wait on its `verdict` inbox item; never
-recheck on a timer. A Plan PR that asks its question in a pane is the defect these rules remove.
+User is not asked. Ask the Review Lead to review that head with a `message` or `help` item; it answers
+you, and its `verdict` item still goes to the Delivery Manager. Never recheck on a timer. A Plan PR that
+asks its question in a pane is the defect these rules remove.
 
 Work in your own worktree, on a `plan/<slug>` branch, and commit with your two trailers.
 

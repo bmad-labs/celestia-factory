@@ -60,7 +60,7 @@ def test_should_add_the_lab_members_and_the_dm_when_a_lab_is_created():
     target = lab_lists
 
     # Act
-    lists = target(TERM_SET, "lab-1", "Alhaitham", "Kaveh")
+    lists = target("lab-1")
 
     # Assert
     assert lists == {
