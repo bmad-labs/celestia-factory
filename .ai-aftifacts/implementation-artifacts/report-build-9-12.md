@@ -146,3 +146,26 @@ added under S3. S10 and S11 are recorded.
 | 2 | `ruff check` | All checks passed! |
 | 3 | `pytest` | 6191 passed, 0 failed |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+## Fix round 3
+
+`triage-9-12-r3.md`. Fixed R1–R9.
+
+| Row | Fix | New test / revert proof |
+| --- | --- | --- |
+| R1 | The second tail cap in `review_packet._failure_line` is gone | `test_should_keep_stdout_lines_when_stderr_lines_follow_them_in_cf304`; re-capping from the end fails it |
+| R2 | `iframe`, `svg` and `object` are stripped; `<nil>` and `Vec<String>` stay | `test_should_strip_each_embedded_tag_when_the_check_summary_holds_one` |
+| R3 | A cut refusal ends with `… and N more checks` | `test_should_cap_the_whole_refusal_when_six_checks_fail`, `test_should_cap_the_refusal_when_the_check_summary_is_sixty_four_kilobytes` |
+| R4 | The DM key carries the refusal digest | `test_should_write_a_second_item_when_the_refusal_changes_at_one_head` |
+| R5 | A reversed-list retry test shows the id decides | `test_should_read_the_newest_attempt_when_the_green_run_is_listed_first` |
+| R6 | Case and `-`/`_` fold; `.` stays distinct | `test_should_match_a_planned_package_across_an_underscore_and_a_hyphen`, `test_should_keep_a_dot_distinct_when_the_plan_names_a_hyphen` |
+| R7 | Newest attempt also in `failing_checks` and `all_checks_passed` | `test_should_report_nothing_when_a_failed_staging_check_has_a_newer_green_attempt`, `test_should_pass_when_a_failed_check_has_a_newer_green_attempt` |
+| R8 | The `pr_grade` comment names the newest-attempt rule | — |
+| R9 | The spec says the UAT needs a live court | — |
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` | 6200 passed, 0 failed |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |

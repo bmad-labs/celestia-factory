@@ -10,7 +10,6 @@ from datetime import UTC, datetime
 import pytest
 
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.rules.quality_contract import CHECK_TAIL_CHARS
 from celestia.shared.domain.rules.review_packet import (
     REFUSAL_LIMIT,
     review_packet,
@@ -285,10 +284,9 @@ def test_should_cap_the_refusal_when_the_check_summary_is_sixty_four_kilobytes()
     refusal = target((GATE, run), (), SHA, SHA)
 
     # Assert
-    tail = refusal.split(" — ", 1)[1]
     assert len(summary) >= 64_000
-    assert len(tail) <= CHECK_TAIL_CHARS
-    assert tail.splitlines()[-1].startswith("E   line 320")
+    assert len(refusal) <= REFUSAL_LIMIT
+    assert refusal.endswith("… and 1 more check")
 
 
 def test_should_read_only_the_newest_attempt_when_an_old_failure_has_a_green_retry():
@@ -322,4 +320,21 @@ def test_should_cap_the_whole_refusal_when_six_checks_fail():
 
     # Assert
     assert len(summary) >= 64_000
-    assert len(refusal) == REFUSAL_LIMIT
+    assert len(refusal) <= REFUSAL_LIMIT
+    assert refusal.endswith("… and 6 more checks")
+
+
+def test_should_read_the_newest_attempt_when_the_green_run_is_listed_first():
+    # Arrange
+    checks = (
+        CheckRun("factory-quality/tests", "completed", "success", 42),
+        CheckRun("factory-quality/tests", "completed", "failure", 41),
+        CheckRun("factory-quality", "completed", "success", 43),
+    )
+    target = review_refusal
+
+    # Act
+    refusal = target(checks, (_holdout("HS-07", "pass"),), SHA, SHA)
+
+    # Assert
+    assert refusal is None

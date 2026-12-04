@@ -2075,3 +2075,15 @@ def test_should_keep_angle_bracket_output_when_it_is_not_a_tag():
 
     # Assert
     assert run.summary == "value <nil> and Vec<String>"
+
+
+@pytest.mark.parametrize("tag", ["iframe", "svg", "object"])
+def test_should_strip_each_embedded_tag_when_the_check_summary_holds_one(tag):
+    # Arrange
+    summary = f"before <{tag}>inside</{tag}> after"
+
+    # Act
+    run = _check_summary_run(summary)
+
+    # Assert
+    assert run.summary == "before inside after"

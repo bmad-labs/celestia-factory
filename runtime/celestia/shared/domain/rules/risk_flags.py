@@ -107,8 +107,11 @@ def dependency_flags(
 
 
 def _package_name(name: str) -> str:
-    """A package name as the ecosystems compare it: case-folded, and runs of `-`, `_` and `.` as one `-`."""
-    return re.sub(r"[-_.]+", "-", name).casefold()
+    """A package name as npm and Go compare it: case-folded, with runs of `-` and `_` as one `-`.
+
+    A dot stays distinct: `a.b` is not the package `a-b`.
+    """
+    return re.sub(r"[-_]+", "-", name).casefold()
 
 
 def finding_flags(
