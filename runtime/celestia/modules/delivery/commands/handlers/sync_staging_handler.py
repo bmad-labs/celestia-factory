@@ -10,6 +10,7 @@ from celestia.modules.delivery.usecases.blueprint_drift_report import (
     reconcile_drift,
     sections_digest,
 )
+from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.with_token import with_token
@@ -21,10 +22,13 @@ from celestia.shared.domain.constants.branches import (
     REMOTE_STAGING_BRANCH,
     STAGING_BRANCH,
 )
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.blueprint_drift import Drift
 from celestia.shared.domain.rules.github_watch import main_cursor, watch_snapshot
 from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
@@ -35,6 +39,8 @@ from celestia.utils.factory_error import FactoryError
 SYNC_PROBLEM = "sync:main-staging"
 PO = "po"
 DELIVERY_MANAGER = "delivery-manager"
+SETUP = "setup"
+DONE = "done"
 HEAD = "HEAD"
 
 logger = logging.getLogger(__name__)
@@ -83,7 +89,7 @@ class SyncStagingHandler:
         try:
             self._clone()
             self._fetch()
-            head = self._merge_staging()
+            head = self._merge_staging(previous)
         except FactoryError as error:
             # The DM sees every refusal in `celestia status`; the loop retries nothing (AD-7).
             self._health.add(SYNC_PROBLEM, f"{error.error_code.code} {error.message}", self._now())
@@ -170,18 +176,18 @@ class SyncStagingHandler:
     def _fetch(self) -> None:
         with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
 
-    def _merge_staging(self) -> str:
+    def _merge_staging(self, previous: str | None) -> str:
         """The `main` head this sync merges; the retry after a rejected push merges the head it re-fetched."""
         try:
-            return self._merge_and_push()
+            return self._merge_and_push(previous)
         except FactoryError as error:
             if error.error_code is not ErrorCode.PUSH_REJECTED:
                 raise
             # Someone pushed `staging` between the fetch and the push: merge their commits too, once.
             self._fetch()
-            return self._merge_and_push()
+            return self._merge_and_push(previous)
 
-    def _merge_and_push(self) -> str:
+    def _merge_and_push(self, previous: str | None) -> str:
         merge = self._gate / MERGE_WORKTREE
         head = self._head()
         staging_sha = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_STAGING_BRANCH}")
@@ -194,14 +200,118 @@ class SyncStagingHandler:
             self._git.worktree_add_detached(self._gate, merge, base)
         conflicts = self._git.merge(merge, REMOTE_MAIN_BRANCH, self._app_token.identity())
         if conflicts:
+            self._ask_to_merge(head, staging_sha, conflicts)
             raise FactoryError(
                 ErrorCode.STAGING_CONFLICT,
                 f"main does not merge into staging: both changed {', '.join(conflicts)}; "
                 "merge main into staging by hand, push staging, and start again",
             )
-        if self._git.ref_sha(merge, "HEAD") != staging_sha:
+        # AD-6, AD-7: a Setup Story merged to `main` gets its status-only `done` in this same sync, so
+        # one push carries the merge and the `done`.
+        self._write_setup_done(merge, previous, head)
+        if self._git.ref_sha(merge, HEAD) != staging_sha:
             with_token(self._app_token, lambda token: self._git.push(merge, STAGING_BRANCH, token))
         return head
+
+    def _ask_to_merge(self, head: str, staging_sha: str | None, conflicts: list[str]) -> None:
+        """AD-7: one `decision` Escalation naming the paths a refused sync could not merge.
+
+        Its request id names both heads, so a second refusal for the same heads finds the first issue.
+        The health problem still opens in the caller, so `celestia status` shows the same fact.
+        """
+        context = (
+            f"`main` at {head} and `staging` at {staging_sha or 'no branch'} both changed: "
+            f"{', '.join(conflicts)}. `staging` did not move."
+        )
+        try:
+            self._bus.execute(
+                OpenEscalationCommand(
+                    agent_id=DELIVERY_MANAGER,
+                    role=Role.DELIVERY_MANAGER,
+                    request_id=f"runner:sync-staging:{head}:{staging_sha or 'none'}",
+                    escalation_kind=EscalationKind.DECISION,
+                    question="May I merge main into staging? It refused on conflicting paths.",
+                    context=context,
+                    options=("I merged main into staging by hand", "Leave staging behind main"),
+                    recommendation=(
+                        "merge main into staging by hand, push staging, then ask "
+                        "`celestia request sync-staging` again"
+                    ),
+                    default="staging stays behind main, and the next sync refuses again.",
+                    default_safe=True,
+                )
+            )
+        except Exception as error:  # noqa: BLE001 -- the refusal stands; the next loop reports it again
+            logger.warning("the sync-conflict Escalation was not opened: %r", error)
+
+    def _write_setup_done(self, merge: Path, previous: str | None, head: str) -> None:
+        """Write each Setup Story merged to `main` its status-only `done` before the one push.
+
+        The squash-merge subject starts with the Factory Story id (`github.md:74`), so the commits since
+        the last seen `main` head name the Setup Stories this sync brought in. A Story whose spec is
+        already `done`, or that has no readable spec, writes nothing.
+        """
+        if previous is None or previous == head:
+            return
+        try:
+            stories = self._plan.stories()
+        except (FactoryError, OSError) as error:
+            logger.warning("the plan did not read, so no Setup Story `done` is written: %r", error)
+            return
+        subjects = self._git.commit_subjects(self._gate, previous, head)
+        for story in stories:
+            if story.kind != SETUP:
+                continue
+            if not any(subject.startswith(f"{story.id}:") for subject in subjects):
+                continue
+            self._done_on(merge, story.id)
+
+    def _done_on(self, merge: Path, story_id: str) -> None:
+        """One status-only `done` commit for one Story on the merge worktree; a spec that cannot be
+        read, or that already says `done`, writes nothing for that Story alone."""
+        found = self._git.ls_tree(merge, HEAD)
+        paths = spec_paths(found, story_id)
+        if len(paths) != 1:
+            logger.warning(
+                "Story %s holds %d specs in the merged tree; no `done` is written", story_id, len(paths)
+            )
+            return
+        spec = paths[0]
+        text = self._git.file_at(merge, HEAD, spec)
+        after = None if text is None else done_commit.spec_status_done(text)
+        sprint: tuple[str, tuple[str, ...]] | None = None
+        sprint_text = self._git.file_at(merge, HEAD, done_commit.SPRINT_STATUS)
+        if sprint_text is not None:
+            if not done_commit.sprint_has_story(sprint_text, story_id):
+                logger.warning(
+                    "`%s` holds no line for Story %s; no `done` is written",
+                    done_commit.SPRINT_STATUS,
+                    story_id,
+                )
+                return
+            sprint = done_commit.sprint_status_done(sprint_text, story_id)
+        if after is None and sprint is None:
+            return
+        if text is not None and after is not None:
+            (merge / spec).write_text(after, encoding="utf-8")
+        if sprint is not None:
+            sprint_after, _ = sprint
+            (merge / done_commit.SPRINT_STATUS).write_text(sprint_after, encoding="utf-8")
+        before = self._git.ref_sha(merge, HEAD)
+        if before is None:
+            return
+        head = self._git.commit_all(
+            merge,
+            done_commit.MESSAGE.format(story_id=story_id),
+            self._app_token.identity(),
+            done_commit.TRAILER,
+        )
+        diff = self._git.diff(merge, before, head, (spec, done_commit.SPRINT_STATUS))
+        if not done_commit.status_lines_only(diff, spec):
+            raise FactoryError(
+                ErrorCode.DONE_DIFF_INVALID,
+                f"the `done` commit of Story {story_id} changes more than its status lines",
+            )
 
     def _notify(self, previous: str | None, head: str, healed: bool, drift: tuple[Drift, ...] = ()) -> None:
         """One `notice` to the PO when `main` moved or a refused sync healed; a first start names nothing."""

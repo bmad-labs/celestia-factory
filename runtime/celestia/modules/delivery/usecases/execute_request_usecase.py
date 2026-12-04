@@ -12,6 +12,7 @@ from celestia.modules.delivery.commands.announce_retro_command import (
     RETRO_EDGE_FAILURES,
     AnnounceRetroCommand,
 )
+from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.delivery.models.presenters.request_presenter import ACCEPTED, RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases.blueprint_drift_report import (
@@ -42,6 +43,7 @@ from celestia.shared.domain.constants.branches import (
     IMPLEMENTATION_ARTIFACTS,
     PLAN_BRANCH_PREFIX,
     PLANNING_ARTIFACTS,
+    REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
     RETRO_BRANCH_PREFIX,
     STAGING_BRANCH,
@@ -53,6 +55,7 @@ from celestia.shared.domain.constants.requests import (
     REFUSED,
     REQUESTS_LOG,
     SUBMITTED,
+    SYNC_STAGING,
 )
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
@@ -155,7 +158,7 @@ LAB_NAME_KEYS = ("lab", "dev", "validator")
 VALIDATOR_AGENT = "validator"
 REFUSED_LAUNCH_SUFFIX = ":launch-refused"
 BOARD_STATUS = "board-status"
-BUILT_ACTIONS = (MERGE, GRADE, LAB_CREATE, LAB_DESTROY, BOARD_STATUS)
+BUILT_ACTIONS = (MERGE, GRADE, SYNC_STAGING, LAB_CREATE, LAB_DESTROY, BOARD_STATUS)
 RUN_STATE = "run-state"
 HOLDOUTS = "holdouts"
 GRADES = "grades"
@@ -176,9 +179,6 @@ HEALTH_DIGEST = "health.digest"
 # D15: the one column a landed merge writes.
 MERGED_COLUMN = "Merged"
 DEV_AGENT = "dev"
-# AD-6, `git.md:31`: the `done` commit's message and the trailer that names who wrote it.
-DONE_MESSAGE = "{story_id}: done"
-DONE_TRAILER = (("Factory-Agent", "runner"),)
 # Both cost edges log these: a reading or a summary that fails never fails the move or the merge.
 COST_EDGE_FAILURES = (FactoryError, OSError, LookupError)
 
@@ -318,6 +318,8 @@ class ExecuteRequestUseCase:
     ) -> Record:
         """The action's record; a folder this Mac will not write is a refusal, not an answer lost."""
         try:
+            if request.action == SYNC_STAGING:
+                return self._sync_staging(request, submitted, now)
             if request.action == LAB_CREATE:
                 return self._create_lab(request, submitted, now, create)
             if request.action == LAB_DESTROY:
@@ -402,6 +404,19 @@ class ExecuteRequestUseCase:
         if outcome.kind == DONE:
             return RequestPresenter(request_id, ACCEPTED, outcome=str(outcome.fields["outcome"]))
         return RequestPresenter(request_id, ACCEPTED, code=str(outcome.fields["code"]))
+
+    def _sync_staging(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
+        """AD-7: the Delivery Manager's retry of the `main` → `staging` sync.
+
+        The command is the same one the watch and `start` send, so a refusal answers its `CF` code and
+        a retry with a new request id runs it again.
+        """
+        self._bus.execute(SyncStagingCommand())
+        head = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        short = head[:GRADE_SHORT_SHA] if head is not None else "no main head"
+        return self._done(
+            request, submitted, now, f"main and staging agree at {short}", f"sync-staging:{head}"
+        )
 
     def _grade(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
         """AD-16, FR-33: one PR Grade from results keyed by `sha`, then the move to `grading`.
@@ -1392,9 +1407,9 @@ class ExecuteRequestUseCase:
             (self._approve_worktree / done_commit.SPRINT_STATUS).write_text(text, encoding="utf-8")
         head = self._git.commit_all(
             self._approve_worktree,
-            DONE_MESSAGE.format(story_id=story_id),
+            done_commit.MESSAGE.format(story_id=story_id),
             self._app_token.identity(),
-            DONE_TRAILER,
+            done_commit.TRAILER,
         )
         changed = self._git.changed_paths(self._approve_worktree, sha, head)
         if set(changed) - ({spec} | ({done_commit.SPRINT_STATUS} if edited else set())):

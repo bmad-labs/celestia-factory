@@ -1430,3 +1430,16 @@ def test_should_read_the_next_story_when_one_run_cannot_be_read(tmp_path):
     # Assert
     assert case.results() == []
     assert [result.fields["story_id"] for result in case.results(f"runs/{OTHER}/state.jsonl")] == [OTHER]
+
+
+def test_should_write_the_result_when_a_setup_branch_and_pr_hold_head(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, git=_read_git(branch="setup/ci-workflow"))
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", HEAD)
+    assert case.target._github.looked_up == ["setup/ci-workflow"]

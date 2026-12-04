@@ -634,3 +634,14 @@ def test_should_answer_as_before_when_may_write_reads_a_dev_path():
 
     # Assert
     assert (allowed, refused) == (True, False)
+
+
+def test_should_refuse_a_ticket_tree_file_when_the_branch_is_a_setup_branch():
+    # Arrange
+    sprint = ".ai-aftifacts/implementation-artifacts/sprint-status.yaml"
+
+    # Act
+    target = story_pr_offenders((sprint,), "4-4", "setup/ci-workflow", PRIORITIES, WIKI)
+
+    # Assert
+    assert target == (sprint,)

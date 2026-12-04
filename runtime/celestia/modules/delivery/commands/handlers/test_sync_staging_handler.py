@@ -11,6 +11,7 @@ from celestia.modules.delivery.commands.handlers.sync_staging_handler import Syn
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.delivery.usecases.blueprint_drift_report import sections_digest
 from celestia.modules.delivery.usecases.fakes import FakeRecords
+from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.observing.usecases.fakes import FakeHealth, FakeSnapshots
 from celestia.modules.publishing.usecases.fakes import (
     IDENTITY,
@@ -25,12 +26,13 @@ from celestia.shared.api.impl.git_test_repos import make_origin, push_change, ru
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
-from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
+from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -64,11 +66,14 @@ def _target(
     origin_url=URL,
     gate=GATE,
     plan=None,
+    escalations=None,
 ):
     """The handler over in-memory stores; `woken` notes each wake it sends."""
     bus = CommandBus()
     woken = woken if woken is not None else []
+    escalations = escalations if escalations is not None else []
     bus.register(WakeAgentCommand, woken.append)
+    bus.register(OpenEscalationCommand, escalations.append)
     return SyncStagingHandler(
         git,
         app_token or FakeAppToken(),
@@ -1269,3 +1274,159 @@ def test_should_answer_the_same_notice_id_when_the_drifted_sections_reorder(tmp_
     # Assert
     [item] = [entry for entry in records.records(inbox_log("po")) if entry.fields["item"] == "notice"]
     assert item.request_id == f"runner:notice:main:{PREVIOUS}:{HEAD}:c77e2454533d"
+
+
+SETUP_PLAN = f"""\
+version: 1
+work_units:
+  - id: epic-4
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Several Stories share one design.
+stories:
+  - id: 4-2
+    unit: epic-4
+    title: Set the stack commands
+    kind: setup
+    depends_on: []
+    touches: ["config/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md
+        anchor: fr-1
+        sha256: {"a" * 64}
+"""
+SETUP_SPEC = ".ai-aftifacts/implementation-artifacts/spec-4-2-set-the-stack-commands.md"
+SETUP_SPRINT = ".ai-aftifacts/implementation-artifacts/sprint-status.yaml"
+
+
+def _setup_spec(status="ready-for-dev"):
+    return f"---\ntitle: Set the stack commands\nstatus: {status}\n---\n\n# Set the stack commands\n"
+
+
+def _sprint(status="ready-for-dev"):
+    return f"development_status:\n  4-2-set-the-stack-commands: {status}\n  4-1-create-and-close-named-labs: done\n"
+
+
+class RecordingGit(GitCliApi):
+    """The real git API with each push's branch recorded, so a two-push sync is visible."""
+
+    def __init__(self):
+        super().__init__()
+        self.pushes = []
+
+    def push(self, worktree, branch, token):
+        self.pushes.append(branch)
+        super().push(worktree, branch, token)
+
+
+def _setup_origin(
+    tmp_path, *, spec_status="ready-for-dev", sprint_text=None, subject="4-2: Set the stack commands (#7)"
+):
+    """An origin where `staging` holds the setup Story and `main` holds its squash-merged PR."""
+    origin = make_origin(tmp_path)
+    first = run_git("rev-parse", "main", cwd=origin).strip()
+    push_change(origin, "staging", PLAN_PATH, SETUP_PLAN, tmp_path / "plan")
+    push_change(origin, "staging", SETUP_SPEC, _setup_spec(spec_status), tmp_path / "spec")
+    if sprint_text is not None:
+        push_change(origin, "staging", SETUP_SPRINT, sprint_text, tmp_path / "sprint")
+    scratch = tmp_path / "pr"
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
+    (scratch / "config").mkdir()
+    (scratch / "config" / "stack.toml").write_text("python\n")
+    run_git("add", "config/stack.toml", cwd=scratch)
+    run_git("commit", "--quiet", "-m", subject, cwd=scratch)
+    run_git("push", "--quiet", "origin", "setup/stack", cwd=scratch)
+    run_git("checkout", "--quiet", "main", cwd=scratch)
+    run_git("merge", "--quiet", "--squash", "setup/stack", cwd=scratch)
+    run_git("commit", "--quiet", "-m", subject, cwd=scratch)
+    run_git("push", "--quiet", "origin", "main", cwd=scratch)
+    return origin, first
+
+
+def test_should_open_one_sync_conflict_escalation_naming_the_paths_when_main_does_not_merge():
+    # Arrange
+    mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s1"})
+    mock_git.conflicts = ["src/app.py", "README.md"]
+    escalations = []
+    target = _target(mock_git, escalations=escalations)
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    [ask] = escalations
+    assert ask.escalation_kind is EscalationKind.DECISION
+    assert (ask.agent_id, ask.role.value) == ("delivery-manager", "delivery-manager")
+    assert "src/app.py, README.md" in ask.context
+    assert "sync-staging" in ask.recommendation
+    first_id = ask.request_id
+    with pytest.raises(FactoryError):
+        target.execute(SyncStagingCommand())
+    assert [other.request_id for other in escalations] == [first_id, first_id]
+
+
+def test_should_write_the_setup_storys_status_only_done_when_main_holds_its_merged_pr(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    gate = tmp_path / "gate"
+    git = RecordingGit()
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"main_sha": first}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert "4-2-set-the-stack-commands: done" in run_git("show", f"staging:{SETUP_SPRINT}", cwd=origin)
+    assert run_git("log", "-1", "--format=%s", "staging", cwd=origin).strip() == "4-2: done"
+    assert git.pushes == ["staging"]
+
+
+def test_should_write_no_done_when_main_moved_without_the_setup_storys_merged_pr(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, subject="9-9: Another Story (#8)")
+    gate = tmp_path / "gate"
+    target = _target(
+        RecordingGit(),
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"main_sha": first}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert run_git("log", "-1", "--format=%s", "staging", cwd=origin).strip() != "4-2: done"
+
+
+def test_should_write_no_done_when_the_setup_storys_spec_already_says_done(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, spec_status="done", sprint_text=_sprint("done"))
+    gate = tmp_path / "gate"
+    git = RecordingGit()
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"main_sha": first}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert run_git("log", "-1", "--format=%s", "staging", cwd=origin).strip() != "4-2: done"
+    assert git.pushes == ["staging"]

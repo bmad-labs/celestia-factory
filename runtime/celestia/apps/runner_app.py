@@ -684,7 +684,7 @@ def build_runner(
         RecordDecisionUseCase(github, records, sessions.registry),
     )
     github_writes = GithubWritesController(
-        PushOwnBranchUseCase(outside.git, app_token, home.work),
+        PushOwnBranchUseCase(outside.git, app_token, home.work, snapshots),
         OpenPrUseCase(
             github, sessions.registry, outside.git, home.work, config_repository, snapshots, merge_plan
         ),

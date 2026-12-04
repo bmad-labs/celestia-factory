@@ -236,3 +236,18 @@ def test_should_look_a_review_thread_reply_up_in_the_review_comments_when_the_ca
 
     # Assert
     assert (github.lookups[0][2], github.posted[0][2]) == (True, 1001)
+
+
+def test_should_accept_only_the_recorded_setup_branch_when_a_setup_storys_worktree_pushes():
+    # Arrange
+    recorded = "setup/ci-workflow"
+
+    # Act
+    answers = {
+        "recorded": own_branch(Role.DEV, STORY_WORKTREE, recorded, recorded),
+        "another": own_branch(Role.DEV, STORY_WORKTREE, "setup/other-workflow", recorded),
+        "unrecorded": own_branch(Role.DEV, STORY_WORKTREE, recorded),
+    }
+
+    # Assert
+    assert answers == {"recorded": True, "another": False, "unrecorded": False}

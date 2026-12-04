@@ -320,7 +320,7 @@ class ReadBuildResultUseCase:
         build (T6, T12).
         """
         branch = self._git.current_branch(worktree)
-        if not branch_is_ours(story_id, branch):
+        if not branch_is_ours(story_id, branch, setup=True):
             return False
         try:
             self._git.fetch(worktree, self._app_token.current())
