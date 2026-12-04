@@ -39,7 +39,7 @@ quick-unit case fails under the old `sprint-status.yaml` check, and the DM-item 
 | --- | --- | --- |
 | 1 | `uv run --no-project --with ruff==0.17.3 ruff format --check` | 1137 files already formatted |
 | 2 | `uv run --no-project --with ruff==0.17.3 ruff check` | All checks passed! |
-| 3 | `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | 6164 passed, 0 failed |
+| 3 | `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | 6166 passed, 0 failed (reviewed head `56060a6`) |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
 Targeted pre-gate run of the nine touched test files: 590 passed, 0 failed (before the sort-order fix in
@@ -91,3 +91,32 @@ No smell introduced by the diff is left unfixed beyond the three accepted above.
 
 The live court path: a real Validator recording a criterion, a real GitHub check summary read back, a real
 quick-unit Retro merge, and a real `go vet` failure in the guest. Unit tests cover each decision.
+
+## Fix round 1
+
+`triage-9-12-r1.md`. Fixed T1–T7 and T9–T13. T8 is the case owner's command fix; T14 is accepted and
+recorded with the Story 5.6 owner.
+
+| Row | Fix | New test / revert proof |
+| --- | --- | --- |
+| T1 | The grade's plan→`dependency_flags` wiring is now tested | `test_should_raise_no_dependency_flag_when_the_plans_dependencies_name_the_package`, `test_should_raise_the_dependency_flag_when_the_plan_does_not_name_the_package`; deleting `self._planned(story_id)` makes the first grade `silver` |
+| T2 | The failed check's tail is stdout then stderr, capped | `test_should_carry_stdout_then_stderr_in_the_summary_when_a_measured_check_fails`, `..._when_a_zero_check_fails` |
+| T3 | `criterion` is refused unless `target: story` | `test_should_refuse_cf101_when_a_staging_result_names_a_criterion`, `test_should_accept_a_criterion_result_when_the_target_is_story` |
+| T4 | Lookup, item build and append sit in one guard | `test_should_answer_cf304_when_the_dm_inbox_cannot_be_read` |
+| T5 | Empty review names both remedies; the packet line does too | the exact-message rows in `test_review_packet.py` and `test_set_run_state_usecase.py` |
+| T6 | The same named cap on the refusal tail; 64 KB end-to-end | `test_should_cap_the_refusal_when_the_check_summary_is_sixty_four_kilobytes`, `test_should_cap_the_dm_detail_when_the_check_summary_is_sixty_four_kilobytes` |
+| T7 | `reviewing` on criterion records proved at the use case | `test_should_write_one_reviewing_move_when_the_only_result_is_a_criterion` |
+| T8 | Case owner; no code change | — |
+| T9 | Count recorded as 6,166 at the reviewed head | — |
+| T10 | Every deferred row names an owner | — |
+| T11 | One DM item per (Story, head) | `test_should_write_one_item_at_each_head_when_the_review_is_refused_twice` |
+| T12 | HTML stripped and entities decoded at the check read | `test_should_strip_the_html_when_the_check_summary_holds_tags` |
+| T13 | Scenario and criterion keys keep their kind | `test_should_keep_a_scenario_and_a_criterion_apart_when_their_ids_match` |
+| T14 | Recorded with the Story 5.6 owner | deferred row in the Story record |
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1137 files already formatted |
+| 2 | `ruff check` | All checks passed! |
+| 3 | `pytest` | 6179 passed, 0 failed |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |

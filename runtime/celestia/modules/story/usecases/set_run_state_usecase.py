@@ -320,21 +320,21 @@ class SetRunStateUseCase:
         summary and the last lines of its output, plus the PR and the SHA. A repeated review at the same
         head finds the item and writes no second one. The item never hides the `CF304` refusal.
         """
-        request_id = f"runner:review-blocked:{request.story_id}:{sha}"
-        log = inbox_log(DELIVERY_MANAGER)
-        if self._records.find_by_request_id(log, request_id) is not None:
-            return
-        pr = f"PR {request.pr} at " if request.pr is not None else ""
-        detail = f"{pr}{sha}:\n{refusal}"[:DETAIL_LIMIT]
-        fields = {
-            "to": DELIVERY_MANAGER,
-            "item": HEALTH,
-            "ref": f"pr:{request.pr}:sha:{sha}" if request.pr is not None else f"sha:{sha}",
-            "summary": summary(f"Review blocked at {sha[:7]}: {refusal}"),
-            "detail": detail,
-        }
-        item = Record.create(RUNNER, INBOX_ITEM, request_id, fields, self._now())
         try:
+            request_id = f"runner:review-blocked:{request.story_id}:{sha}"
+            log = inbox_log(DELIVERY_MANAGER)
+            if self._records.find_by_request_id(log, request_id) is not None:
+                return
+            pr = f"PR {request.pr} at " if request.pr is not None else ""
+            detail = f"{pr}{sha}:\n{refusal}"[:DETAIL_LIMIT]
+            fields = {
+                "to": DELIVERY_MANAGER,
+                "item": HEALTH,
+                "ref": f"pr:{request.pr}:sha:{sha}" if request.pr is not None else f"sha:{sha}",
+                "summary": summary(f"Review blocked at {sha[:7]}: {refusal}"),
+                "detail": detail,
+            }
+            item = Record.create(RUNNER, INBOX_ITEM, request_id, fields, self._now())
             self._records.append(log, item)
         except Exception as error:  # noqa: BLE001 -- the refusal is the fact; its item is not
             logger.warning("%s: the review-blocked item was not written: %r", request.story_id, error)

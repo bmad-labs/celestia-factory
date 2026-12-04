@@ -1,3 +1,4 @@
+import html
 import json
 import logging
 import os
@@ -794,15 +795,22 @@ def _conclusion(run: Any) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+_HTML_TAG = re.compile(r"<[^>]*>")
+
+
 def _check_summary(run: Any) -> str | None:
-    """`check_runs[].output.summary`, or its title when the summary is empty; None when it has neither."""
+    """`check_runs[].output.summary`, or its title when the summary is empty; None when it has neither.
+
+    GitHub lets a check write HTML, and this text reaches the review prompt and the DM inbox, so the tags
+    are stripped and their entities decoded here, at the read.
+    """
     output = run.get("output") if isinstance(run, dict) else None
     if not isinstance(output, dict):
         return None
     for field in ("summary", "title"):
         value = output.get(field)
         if isinstance(value, str) and value:
-            return value
+            return html.unescape(_HTML_TAG.sub("", value))
     return None
 
 

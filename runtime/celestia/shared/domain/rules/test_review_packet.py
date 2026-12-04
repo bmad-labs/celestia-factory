@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 import pytest
 
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.rules.quality_contract import CHECK_TAIL_CHARS
 from celestia.shared.domain.rules.review_packet import (
     NO_SCENARIO,
     review_packet,
@@ -87,13 +88,13 @@ def _holdout(scenario_id: str, result: str, sha: str = SHA) -> Record:
             (GATE,),
             (),
             SHA,
-            "no Holdout Scenario ran at `3f9a1c2`; the App Validator proved nothing about this Story",
+            "no Holdout or criterion result ran at `3f9a1c2`; record the Holdout or criterion result your Story needs",
         ),
         (
             (GATE,),
             (_holdout("HS-07", "fail", OTHER_SHA),),
             SHA,
-            "no Holdout Scenario ran at `3f9a1c2`; the App Validator proved nothing about this Story",
+            "no Holdout or criterion result ran at `3f9a1c2`; record the Holdout or criterion result your Story needs",
         ),
     ],
     ids=[
@@ -238,7 +239,7 @@ def test_should_show_the_criterion_lines_when_the_packet_is_built():
     packet = target(SHA, (GATE,), (_criterion("1-2-3", "pass"), _holdout("HS-07", "pass")))
 
     # Assert
-    assert packet.splitlines()[-2:] == ["criterion 1-2-3: pass", "HS-07: pass"]
+    assert packet.splitlines()[-2:] == ["HS-07: pass", "criterion 1-2-3: pass"]
 
 
 def test_should_name_the_failing_checks_summary_and_tail_when_the_review_gate_refuses():
@@ -260,3 +261,31 @@ def test_should_name_the_failing_checks_summary_and_tail_when_the_review_gate_re
         "factory-quality is not green at `3f9a1c2`: "
         "factory-quality/tests: failure — 3 tests failed\nE   assert 1 == 2"
     )
+
+
+def test_should_keep_a_scenario_and_a_criterion_apart_when_their_ids_match():
+    # Arrange
+    holdouts = (_holdout("1-2-3", "fail"), _criterion("1-2-3", "pass"))
+    target = review_refusal
+
+    # Act
+    refusal = target((GATE,), holdouts, SHA, SHA)
+
+    # Assert
+    assert refusal == "Holdout Scenario 1-2-3 failed at `3f9a1c2`"
+
+
+def test_should_cap_the_refusal_when_the_check_summary_is_sixty_four_kilobytes():
+    # Arrange
+    summary = "".join(f"E   line {number} " + "x" * 190 + "\n" for number in range(1, 321))
+    run = CheckRun("factory-quality/tests", "completed", "failure", None, summary)
+    target = review_refusal
+
+    # Act
+    refusal = target((GATE, run), (), SHA, SHA)
+
+    # Assert
+    tail = refusal.split(" — ", 1)[1]
+    assert len(summary) >= 64_000
+    assert len(tail) <= CHECK_TAIL_CHARS
+    assert tail.splitlines()[-1].startswith("E   line 320")

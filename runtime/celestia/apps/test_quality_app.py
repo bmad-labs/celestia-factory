@@ -406,3 +406,41 @@ def test_should_name_the_stderr_line_when_a_zero_check_fails(tmp_path):
     # Assert
     body = _bodies(out)["factory-quality-lint"]
     assert body["output"]["title"] == "vet: x.go:1: bad"
+
+
+def test_should_carry_stdout_then_stderr_in_the_summary_when_a_measured_check_fails(tmp_path):
+    # Arrange
+    head_checks = {
+        **PASSING_CHECKS,
+        "coverage-changed-lines": {
+            "command": "echo 5; echo 99 >&2; exit 1",
+            "rule": "min",
+            "threshold": 80,
+        },
+    }
+    head, base = _trees(tmp_path, head_checks=head_checks)
+    out = tmp_path / "out"
+
+    # Act
+    _exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    body = _bodies(out)["factory-quality-coverage-changed-lines"]
+    assert (body["output"]["title"], body["output"]["summary"]) == ("exit 1", "5\n99")
+
+
+def test_should_carry_stdout_then_stderr_in_the_summary_when_a_zero_check_fails(tmp_path):
+    # Arrange
+    head_checks = {
+        **PASSING_CHECKS,
+        "lint": {"command": "echo out-error; echo err-error >&2; exit 1", "rule": "zero"},
+    }
+    head, base = _trees(tmp_path, head_checks=head_checks)
+    out = tmp_path / "out"
+
+    # Act
+    _exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    body = _bodies(out)["factory-quality-lint"]
+    assert (body["output"]["title"], body["output"]["summary"]) == ("err-error", "out-error\nerr-error")

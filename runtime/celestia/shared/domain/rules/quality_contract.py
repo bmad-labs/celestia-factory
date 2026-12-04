@@ -264,40 +264,42 @@ def verdict(
 
     A measured check fails on a non-zero exit unless its tool prints the true number anyway (NON_ZERO_TOOLS):
     a command that failed did not measure anything, whatever it printed. The measured number is read from
-    stdout only; a `zero` check's reason prefers stderr, where a linter such as `go vet` writes it.
+    stdout only; a `zero` check's reason prefers stderr, where a linter such as `go vet` writes it, while
+    the carried tail holds stdout and then stderr so no error line is lost.
     """
     name = f"{CHECK_PREFIX}{check.name}"
     if check.command is None:
         return CheckVerdict(name, FAILURE, NOT_SET)
+    tail = _pair(output, error_output)
     if check.rule == "zero":
         # A tool's exit code is the whole answer, so the reason is the line it printed last.
         shown = error_output or output
         return (
             CheckVerdict(name, SUCCESS, "exit 0")
             if exit_code == 0
-            else _failed(name, _last_line(shown), shown)
+            else _failed(name, _last_line(shown), tail)
         )
     measured = last_number(output)
     if measured is None:
-        return _failed(name, f"exit {exit_code}" if exit_code != 0 else NO_RESULT, output)
+        return _failed(name, f"exit {exit_code}" if exit_code != 0 else NO_RESULT, tail)
     if exit_code != 0 and not tolerates_non_zero(check.command):
-        return _failed(name, f"exit {exit_code}", output)
+        return _failed(name, f"exit {exit_code}", tail)
     if check.rule == "no-new":
         base = last_number(base_output or "")
         if base is None:
-            return _failed(name, NO_BASE_RESULT, output)
+            return _failed(name, NO_BASE_RESULT, tail)
         passed = measured <= base
         comparison = "<=" if passed else ">"
         return CheckVerdict(name, SUCCESS if passed else FAILURE, f"{measured:g} {comparison} base {base:g}")
     if check.threshold is None:
-        return _failed(name, NO_THRESHOLD, output)
+        return _failed(name, NO_THRESHOLD, tail)
     if check.rule in ("min", "max"):
         passed = measured >= check.threshold if check.rule == "min" else measured <= check.threshold
         comparison = (">=" if passed else "<") if check.rule == "min" else ("<=" if passed else ">")
         return CheckVerdict(
             name, SUCCESS if passed else FAILURE, f"{measured:g} {comparison} {check.threshold:g}"
         )
-    return _failed(name, f"unknown rule {check.rule}", output)
+    return _failed(name, f"unknown rule {check.rule}", tail)
 
 
 def tolerates_non_zero(command: str | None) -> bool:
@@ -363,6 +365,11 @@ def capped_tail(output: str) -> str:
     return "\n".join(lines[-CHECK_TAIL_LINES:])[-CHECK_TAIL_CHARS:]
 
 
-def _failed(name: str, reason: str, output: str) -> CheckVerdict:
+def _pair(stdout: str, stderr: str) -> str:
+    """The two streams in the order a reader wants them: stdout first, then stderr."""
+    return "\n".join(part for part in (stdout, stderr) if part)
+
+
+def _failed(name: str, reason: str, tail: str) -> CheckVerdict:
     """A failed verdict with the capped output tail the grade reads as its summary."""
-    return CheckVerdict(name, FAILURE, reason, tail=capped_tail(output))
+    return CheckVerdict(name, FAILURE, reason, tail=capped_tail(tail))

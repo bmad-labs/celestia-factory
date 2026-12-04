@@ -16,7 +16,7 @@ from celestia.shared.domain.rules.quality_contract import capped_tail
 from celestia.shared.domain.types.github_objects import CheckRun
 
 GATE_CHECK = "factory-quality"
-NO_SCENARIO = "(no Holdout Scenario ran at this SHA)"
+NO_SCENARIO = "(no Holdout Scenario or criterion result ran at this SHA)"
 HOLDOUT_RESULT = "holdout.result"
 COMPLETED = "completed"
 PASS = "pass"
@@ -55,7 +55,10 @@ def review_refusal(
         return f"{GATE_CHECK} is not green at `{short}`: {_not_passing(checked)}"
     results = holdout_results(holdouts, sha)
     if not results:
-        return f"no Holdout Scenario ran at `{short}`; the App Validator proved nothing about this Story"
+        return (
+            f"no Holdout or criterion result ran at `{short}`; record the Holdout or criterion result "
+            "your Story needs"
+        )
     failed = sorted(key for key, outcome in results.items() if outcome.result != PASS)
     if failed:
         named = ", ".join(_holdout_name(results[key]) for key in failed)
@@ -109,15 +112,16 @@ def _check_line(run: CheckRun) -> str:
     return f"{run.name}: {run.conclusion or run.status}"
 
 
-def holdout_results(holdouts: Iterable[Record], sha: str) -> dict[str, HoldoutOutcome]:
+def holdout_results(holdouts: Iterable[Record], sha: str) -> dict[tuple[bool, str], HoldoutOutcome]:
     """The last result of each Scenario or criterion at `sha`; another SHA is not this review's.
 
     A record names exactly one of `scenario_id` and `criterion`; its id keys the answer and its kind
-    decides how the packet and the refusal name it. A rerun after `fail → claimed → building` appends a
-    second record for the same id, and the last one wins, because that is what the Validator proved in
-    the end.
+    decides how the packet and the refusal name it. The kind is part of the key, so a Scenario and a
+    criterion that share an id stay apart instead of masking each other. A rerun after
+    `fail → claimed → building` appends a second record for the same id, and the last one wins, because
+    that is what the Validator proved in the end.
     """
-    results: dict[str, HoldoutOutcome] = {}
+    results: dict[tuple[bool, str], HoldoutOutcome] = {}
     for record in holdouts:
         if record.kind != HOLDOUT_RESULT or record.fields.get("sha") != sha:
             continue
@@ -126,9 +130,9 @@ def holdout_results(holdouts: Iterable[Record], sha: str) -> dict[str, HoldoutOu
             continue
         scenario, criterion = record.fields.get("scenario_id"), record.fields.get("criterion")
         if isinstance(scenario, str):
-            results[scenario] = HoldoutOutcome(scenario, False, result)
+            results[(False, scenario)] = HoldoutOutcome(scenario, False, result)
         elif isinstance(criterion, str):
-            results[criterion] = HoldoutOutcome(criterion, True, result)
+            results[(True, criterion)] = HoldoutOutcome(criterion, True, result)
     return results
 
 
