@@ -356,3 +356,44 @@ def test_should_refuse_cf101_when_a_result_names_neither_a_scenario_nor_a_criter
         act()
     assert refused.value.error_code is ErrorCode.INPUT_INVALID
     assert refused.value.message == "scenario_id and criterion: a result names exactly one of the two"
+
+
+def test_should_refuse_cf101_when_a_staging_result_names_a_criterion(tmp_path):
+    # Arrange
+    target = _target(tmp_path)
+
+    # Act
+    act = lambda: target.execute(
+        _request(
+            request_id="lab-1-validator:holdout:staging:criterion:3f9a1c2b7d4e",
+            target="staging",
+            story_id=None,
+            scenario_id=None,
+            criterion="1-2-3",
+        )
+    )
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.INPUT_INVALID
+    assert refused.value.message == "criterion: a staging result names a Holdout Scenario, not a criterion"
+    assert _records(tmp_path, STAGING_LOG) == []
+
+
+def test_should_accept_a_criterion_result_when_the_target_is_story(tmp_path):
+    # Arrange
+    _validating_run(tmp_path)
+    target = _target(tmp_path)
+    request = _request(
+        request_id="lab-1-validator:holdout:4-7:story-criterion:3f9a1c2b7d4e",
+        scenario_id=None,
+        criterion="1-2-3",
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    [record] = _records(tmp_path, STORY_LOG)
+    assert (record.fields["criterion"], record.fields.get("scenario_id")) == ("1-2-3", None)

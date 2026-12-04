@@ -2005,3 +2005,31 @@ def test_should_read_the_title_when_the_check_summary_is_empty():
 
     # Assert
     assert run.summary == "failed: tests"
+
+
+def test_should_strip_the_html_when_the_check_summary_holds_tags():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 1,
+            "check_runs": [
+                {
+                    "name": "factory-quality/tests",
+                    "status": "completed",
+                    "conclusion": "failure",
+                    "app": {"slug": "celestia-factory"},
+                    "output": {
+                        "title": "failed: tests",
+                        "summary": "<b>3 tests failed</b> &amp; more<br>E   assert 1 == 2",
+                    },
+                }
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    [run] = target.check_runs("abc123")
+
+    # Assert
+    assert run.summary == "3 tests failed & moreE   assert 1 == 2"

@@ -3224,8 +3224,8 @@ def _rename(world, tmp_path, source, target, name, text=None):
     return _commit_and_push(world, scratch, f"rename {source}")
 
 
-def _gold_world(tmp_path, *, config=None, review_cycle=0):
-    world = _world(tmp_path, config=config)
+def _gold_world(tmp_path, *, config=None, review_cycle=0, plan=None):
+    world = _world(tmp_path, config=config, plan=plan)
     _story_head(world, tmp_path)
     _seed_reviewing(world.records, world.head, review_cycle=review_cycle)
     _seed_holdout(world.records, world.head)
@@ -3884,6 +3884,64 @@ def test_should_write_silver_naming_the_dependency_when_the_pr_adds_one(tmp_path
         "package.json",
         '{"dependencies": {"left-pad": "^1.3.0"}}\n',
         "dependency",
+    )
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["risk_flags"] == [{"flag": "unplanned-dependency", "path": "package.json"}]
+
+
+GRADED_STORY = Story(
+    id=GRADE_STORY,
+    unit=UNIT,
+    title="The graded Story",
+    kind="feature",
+    depends_on=(),
+    touches=("src/**",),
+    blueprint_refs=(),
+    order=1,
+    spec_file=None,
+    dependencies=("httpx",),
+)
+
+
+def test_should_raise_no_dependency_flag_when_the_plans_dependencies_name_the_package(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, plan=FakePlan((GRADED_STORY,)))
+    head = _push(
+        world,
+        tmp_path,
+        "package.json",
+        '{"dependencies": {"httpx": "^0.27.0"}}\n',
+        "planned-dependency",
+    )
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert (grade.fields["grade"], grade.fields["risk_flags"]) == ("gold", [])
+
+
+def test_should_raise_the_dependency_flag_when_the_plan_does_not_name_the_package(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, plan=FakePlan((replace(GRADED_STORY, dependencies=("requests",)),)))
+    head = _push(
+        world,
+        tmp_path,
+        "package.json",
+        '{"dependencies": {"httpx": "^0.27.0"}}\n',
+        "unplanned-dependency",
     )
     _seed_reviewing(world.records, head)
     _seed_holdout(world.records, head)

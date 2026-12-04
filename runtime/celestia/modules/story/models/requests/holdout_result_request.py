@@ -45,6 +45,11 @@ class HoldoutResultRequest:
                 ErrorCode.INPUT_INVALID,
                 "scenario_id and criterion: a result names exactly one of the two",
             )
+        if target == STAGING_TARGET and criterion is not None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                "criterion: a staging result names a Holdout Scenario, not a criterion",
+            )
         return cls(
             agent_id=call.agent_id,
             role=call.role,
