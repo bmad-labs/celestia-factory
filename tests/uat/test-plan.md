@@ -368,7 +368,7 @@ guest's App key and is runnable; `### GitHub in a case` says how.
 | TC-1.18-04 | A failing smoke test refuses the start with `CF606` and launches nothing | Critical | PASS | `TC-1.18-04-cf606-blocks-the-start.md` |
 | TC-2.1-01 | `celestia <command> --help` prints the contract from the API | Critical | PASS | `TC-2.1-01-help-comes-from-the-api.md` |
 | TC-2.1-02 | The runner refuses a command outside the caller's Role with `CF201` | Critical | PASS | `TC-2.1-02-a-role-is-refused-another-roles-command.md` |
-| TC-2.1-03 | Input is refused with `CF101` naming the field, and a holdout ref with `CF103` | Critical | PASS | `TC-2.1-03-input-and-holdout-refusals.md` |
+| TC-2.1-03 | Input is refused with `CF101` naming the field, a stdin object is ignored under flags, and a holdout ref is refused with `CF103` | Critical | NOT RUN | `TC-2.1-03-input-and-holdout-refusals.md` |
 | TC-2.1-04 | Each Role skill lists only its Role's commands and carries the boot order | High | PASS | `TC-2.1-04-role-skills-list-only-their-commands.md` |
 | TC-2.3-01 | `records tail` and `records search` answer one log, paged, across its archive | Critical | PASS | `TC-2.3-01-tail-search-page-and-archive.md` |
 | TC-2.3-02 | A page over 25,000 tokens stops early and says so | High | PASS | `TC-2.3-02-page-stops-at-the-cap.md` |
@@ -693,9 +693,11 @@ guest's App key and is runnable; `### GitHub in a case` says how.
 - The 2.1 cases use a scratch home `/tmp/cfuat-21/home` with the runner started directly (no launchd
   job, no tmux): a case registers its own session with `$RUN_DIR/write-session.py`, which writes
   `registry/sessions.json` for the shell that then runs the CLI, so the process tree binds to that
-  session. No `agent.*` read command was registered before Story 2.3, so TC-2.1-02 and TC-2.1-03 read the
-  runner's refusals, which come before the handler lookup; every other call would answer `-32601`. The
-  2.1 run's evidence lives in `tests/uat/run/2026-11-01-08/` with its `summary.md`.
+  session. No `agent.*` read command was registered before Story 2.3, so TC-2.1-02 reads the runner's
+  refusals, which come before the handler lookup; every other call would answer `-32601`. TC-2.1-03's
+  flags call now reaches the handler (CAP-2: flags win), so it needs a runner that carries
+  `agent.records.tail`. The 2.1 run's evidence lives in `tests/uat/run/2026-11-01-08/` with its
+  `summary.md`.
 - The 2.3 cases reuse the 2.1 scratch-home pattern: the runner started directly on
   `/tmp/cfuat-23/home`, a case registers its own `po` session with `$RUN_DIR/write-session.py`, and
   `$RUN_DIR/seed-records.py` writes the `.factory/` lines the write commands of Stories 2.2–2.4 will
