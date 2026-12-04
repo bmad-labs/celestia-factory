@@ -163,8 +163,8 @@ top of it.
 | F5 | fixed | Both stale docstrings name the new split; `read_build_result_usecase.py`'s `execute_loop` docstring is corrected with them. |
 | F6 | fixed | A test drives `_pr_at_head` with a worktree on another Story's branch, whose `origin` ref and open PR do hold `HEAD`. Deleting the guard writes the result and fails it. |
 | F7 | fixed | The Story record names head `e638799`, the 143 targeted tests it collects, and the round-2 counts. |
-| F8 | refused | Not cheap in this Story: an immediate branch-shaped `blocked` would end a live Dev that is mid-rebase (`current_branch` answers None) or mid-rename, and the loop reads live sessions. The silent `setup/` branch rule is already deferred to 9.4 (T16), so a branch verdict now would pre-empt it. The wait still ends `blocked: no PR at <head>` after `build_pr_wait_min`. |
-| F9 | not this round | Design edit; owner `Epic 9 docs batch`. No design file touched. |
+| F8 | refused, deferred to 9.4 | Not cheap in this Story: an immediate branch-shaped `blocked` would end a live Dev that is mid-rebase (`current_branch` answers None) or mid-rename, and the loop reads live sessions. The silent `setup/` branch rule is already deferred to 9.4 (T16), so a branch verdict now would pre-empt it. The wait still ends `blocked: no PR at <head>` after `build_pr_wait_min`. Owner `9.4`; the row is in the Story record's deferred list. |
+| F9 | applied at `079ffba` by clause C10 | `01-claim-and-build.puml:111-123` and its `.svg` now draw the loop proof and the session end; `modules.md:93` names the final-save `story-end`. The earlier "not this round" note is superseded. |
 
 New tests (`test_read_build_result_usecase.py`):
 
@@ -184,3 +184,37 @@ Gates after the fix: format **1137 files already formatted**; checks **All check
 
 **Not proven:** the same real-call and court limits as round 0. `tests/uat/run/2026-11-10-01/` was not
 touched.
+
+## Fix round 3
+
+Triage `.ai-aftifacts/implementation-artifacts/triage-9-3-r3.md`; reviewed head `079ffba`. One commit on
+top of it.
+
+| Row | Result | Change |
+| --- | --- | --- |
+| G1 | fixed | The wait and the moved evidence are keyed by the Dev session that owns the attempt. The hook passes its own `session_id`; the loop reads the newest `session.started` for `f"{lab_id}-dev"` from its `sessions` log and falls back to the Lab loop count only when no launch record exists. A re-dispatch writes no `run.state-changed`, so the old `lab_loop` key inherited the dead attempt's window; the session id does not. |
+| G2 | fixed | A proof fault writes no verdict and leaves the wait clock running. A lasting outage therefore still ends in `blocked` at the next successful read that finds no PR, instead of postponing the window forever. This replaces the round-2 F3 reset. |
+| G3 | fixed | A test drives the wait reset: an `in-review` read starts the wait, an `in-progress` read clears it, and the next `in-review` read waits a full window. |
+| G4 | fixed | The Story record names reviewed head `079ffba` and the reviewed gate counts (`6071` passed); the round-3 section names the new head's counts. |
+| G5 | fixed | F8 has a deferred row with owner `9.4` (branch rules) in the Story record and an owner note in the round-2 table. |
+| G6 | fixed | F9 is recorded as applied by clause C10 at `079ffba`; the stale "no design file touched" note is replaced. |
+| G7 | fixed | The test module docstring now says the loop reads every `building` run, live Dev included, and retries a lost stop. |
+| G8 | fixed | The Story record records the vocabulary: a court on `factory-lab` is drivable, only unscheduled, so `TC-9.3-01` is `NOT RUN`; `BLOCKED` stays for a case the agent cannot drive at all. |
+
+New tests (`test_read_build_result_usecase.py`):
+
+- `test_should_wait_its_own_window_when_a_new_session_takes_over_at_the_same_head` (fails when the loop count keys the wait)
+- `test_should_not_carry_evidence_from_a_dead_session_into_the_next_attempt` (fails when the evidence key ignores the session)
+- `test_should_write_the_blocked_result_when_a_read_fault_spans_the_wait_and_a_clean_read_finds_no_pr` (fails when a fault resets the clock)
+- `test_should_write_the_result_when_a_read_fault_clears_and_the_pr_holds_head`
+- `test_should_restart_the_wait_when_the_spec_leaves_in_review_within_one_attempt` (fails when the reset is deleted)
+
+Revert check, one at a time: loop-count keying fails the new-session test; a shared evidence key fails the
+dead-session test; `self._first_seen[key] = now` on a fault fails the fault-spanning test; deleting the
+pre-verdict `_forget_wait` fails the leaves-`in-review` test. Restored before the gates.
+
+Gates after the fix: format **1137 files already formatted**; checks **All checks passed!**; pytest
+**6075 passed, 0 failed**; installer **36 pass, 0 fail**. Targeted: `test_read_build_result_usecase.py` 59,
+`test_build_result.py` 39, `test_confirm_final_save_usecase.py` 15, `test_load_config.py` 40 — 153.
+
+**Not proven:** the same real-call and court limits as round 0. `tests/uat/run/` was not touched.

@@ -1,8 +1,9 @@
 """Story 4.5: `ReadBuildResultUseCase` reads one Story's build from files and reports it (AD-6).
 
-The hook path (`hook.stop`) reads one Dev Agent session's Story, the loop path reads every `building` run
-whose session is gone, and run evidence leaves the worktree for `.factory/runs/<story-id>/`. Story 9.3
-adds the PR proof: an `in-review` result waits for the remote branch and an open Story PR at `HEAD`.
+The hook path (`hook.stop`) reads one Dev Agent session's Story, the loop path reads every `building` run,
+live Dev included, and retries a lost stop, and run evidence leaves the worktree for
+`.factory/runs/<story-id>/`. Story 9.3 adds the PR proof: an `in-review` result waits for the remote branch
+and an open Story PR at `HEAD`, for the Dev session that owns the attempt.
 """
 
 from dataclasses import dataclass
@@ -41,6 +42,7 @@ ARTIFACTS = ".ai-aftifacts/implementation-artifacts"
 SPEC = f"{ARTIFACTS}/spec-4-5-build.md"
 SECOND_SPEC = f"{ARTIFACTS}/spec-4-5-second.md"
 RUN_LOG = f"runs/{STORY}/state.jsonl"
+SESSIONS_LOG = f"labs/{LAB}/agents/{DEV_ID}/sessions.jsonl"
 DM_INBOX = "agents/delivery-manager/inbox.jsonl"
 VALIDATOR_INBOX = f"labs/{LAB}/agents/{VALIDATOR_ID}/inbox.jsonl"
 RESULT = "run.build-result"
@@ -221,11 +223,24 @@ def _case(
     return Case(target, records, bus, worktree)
 
 
+def _session_started(session_id=SESSION):
+    """One Dev Agent launch record: `_attempt` reads the newest one to name the attempt."""
+    return Record.create(
+        "runner",
+        "session.started",
+        f"runner:session:{session_id}:start",
+        {"agent_id": DEV_ID, "session_id": session_id},
+        NOW,
+    )
+
+
 def _dev(tmp_path, runs=None, **changes):
     """The hook path's usual state: a Dev Agent session over a `building` run and a flipped spec."""
     session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
     runs = runs or {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]}
-    return _case(tmp_path, runs, sessions=[session], **changes)
+    case = _case(tmp_path, runs, sessions=[session], **changes)
+    case.records.paths[SESSIONS_LOG] = [_session_started()]
+    return case
 
 
 def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
@@ -644,7 +659,9 @@ def test_should_keep_waiting_and_write_nothing_when_the_pr_read_fails(tmp_path):
     assert case.records.paths.get(DM_INBOX, []) == []
 
 
-def test_should_restart_the_wait_when_a_read_fault_outlasts_build_pr_wait_min(tmp_path):
+def test_should_write_the_blocked_result_when_a_read_fault_spans_the_wait_and_a_clean_read_finds_no_pr(
+    tmp_path,
+):
     # Arrange
     clock = [NOW]
     github = FakeBuildGitHub(pull=None)
@@ -660,8 +677,52 @@ def test_should_restart_the_wait_when_a_read_fault_outlasts_build_pr_wait_min(tm
     case.target.execute_loop()
 
     # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["reason"]) == (
+        "blocked",
+        f"no PR at {HEAD[:12]}",
+    )
+
+
+def test_should_write_the_result_when_a_read_fault_clears_and_the_pr_holds_head(tmp_path):
+    # Arrange
+    clock = [NOW]
+    github = FakeBuildGitHub(pull=None)
+    case = _dev(tmp_path, github=github, now=lambda: clock[0])
+    github.failure = FactoryError(ErrorCode.UNKNOWN, "gh did not answer")
+    case.target.execute_loop()
+
+    # Act
+    github.failure = None
+    github.pull = 42
+    clock[0] = NOW + timedelta(minutes=16)
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", HEAD)
+
+
+def test_should_restart_the_wait_when_the_spec_leaves_in_review_within_one_attempt(tmp_path):
+    # Arrange
+    clock = [NOW]
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: clock[0])
+    case.target.execute_loop()
+    case.target._git.files[f"{HEAD}:{SPEC}"] = _spec_text("in-progress")
+    clock[0] = NOW + timedelta(minutes=2)
+    case.target.execute_loop()
+    case.target._git.files[f"{HEAD}:{SPEC}"] = _spec_text("in-review")
+    clock[0] = NOW + timedelta(minutes=16)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
     assert case.results() == []
-    assert case.records.paths.get(DM_INBOX, []) == []
+    clock[0] = NOW + timedelta(minutes=32)
+    case.target.execute_loop()
+    [result] = case.results()
+    assert result.fields["reason"] == f"no PR at {HEAD[:12]}"
 
 
 def test_should_write_the_blocked_result_when_the_wait_runs_out_after_a_read_fault(tmp_path):
@@ -741,6 +802,46 @@ def test_should_wait_again_when_a_new_attempt_starts_at_the_same_head(tmp_path):
     case.target.execute_loop()
     [result] = case.results()
     assert result.fields["reason"] == f"no PR at {HEAD[:12]}"
+
+
+def test_should_wait_its_own_window_when_a_new_session_takes_over_at_the_same_head(tmp_path):
+    # Arrange
+    clock = [NOW]
+    other = "8e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b"
+    case = _dev(tmp_path, github=FakeBuildGitHub(pull=None), now=lambda: clock[0])
+    case.target.execute_loop()
+    case.records.paths[SESSIONS_LOG].append(_session_started(other))
+    clock[0] = NOW + timedelta(minutes=16)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
+    clock[0] = NOW + timedelta(minutes=31)
+    case.target.execute_loop()
+    [result] = case.results()
+    assert result.fields["reason"] == f"no PR at {HEAD[:12]}"
+
+
+def test_should_not_carry_evidence_from_a_dead_session_into_the_next_attempt(tmp_path):
+    # Arrange
+    other = "8e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b"
+    case = _dev(
+        tmp_path,
+        evidence=("bmad-build-auto-result-1.md",),
+        git=_read_git(files=_files(status="in-progress")),
+    )
+    case.target.execute(SESSION)
+    case.records.paths[SESSIONS_LOG].append(_session_started(other))
+    case.target._git.files[f"{HEAD}:{SPEC}"] = _spec_text("in-review")
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert "evidence" not in result.fields
 
 
 def test_should_ring_the_dm_and_the_validator_once_when_the_pr_appears_for_a_recorded_in_review_head(
