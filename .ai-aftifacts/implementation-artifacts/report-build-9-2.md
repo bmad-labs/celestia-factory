@@ -150,5 +150,36 @@ failed**, installer 36 pass, 0 fail.
 
 ## Open questions
 
-None that block. The gate-3 baseline redness (five schema-parity tests) needs the leader's attention:
-it is present at `003bdec` and is not caused by this Story or by the uncommitted design work.
+None. The baseline redness named at the 9.2 commit was repaired in `e620bc5` and `e6ad16c`; gate 3 is
+green after them.
+
+## Fix round 1
+
+Triage `.ai-aftifacts/implementation-artifacts/triage-9-2-r1.md`; reviewed head `a5bd5cd`.
+
+| Row | Result | Change |
+| --- | --- | --- |
+| T1 | fixed | `_stdin_text` + `_drained_text`: a pipe or socket is drained with `os.read` while `select` says ready, up to `STDIN_LIMIT` (1 MiB, documented at the constant); a regular file or a stream with no descriptor keeps `read()`. A half object is `InputError("The <name> input is not JSON")`. |
+| T2 | fixed | Two daemon-thread tests with `join(2)`: the flags path and the half-object pipe path both assert the thread finished and the call answered. |
+| T3 | fixed | A real temp file and a closed pipe each parse one object; the `StringIO` cases stay. |
+| T4 | fixed | `display_name_index` reads a bare string or the `{name, pronouns}` mapping; a mapping yields its `name`. No pronouns behaviour. |
+| T5 | fixed | The seven `skills/factory-*/SKILL.md` files state the design rule: any flag means stdin is not read; with no flag, stdin is read only when ready. |
+| T6 | fixed | The Story spec's Verification now reports the final gates, names `e620bc5` and `e6ad16c`, states the design row is read back and not edited by this Story, and gives the precise UAT sentence. |
+| T7 | fixed | A closed or unreadable stream (`isatty` raises) is no input; test `test_should_return_no_object_when_stdin_is_closed`. |
+| T9 | accepted, recorded | `--` is not a documented input form; wrapper-buffer bytes are invisible to `select` and the CLI reads stdin once per process. Both are in the Story notes. |
+
+Not touched: T8 (refuted by the triage), T10 and T11 (other sessions), the design package,
+`epics.md`, `TC-2.1-03` and the UAT harness.
+
+New tests:
+
+- `test_should_return_no_object_when_stdin_is_closed`
+- `test_should_parse_the_object_when_stdin_is_a_regular_file`
+- `test_should_parse_the_object_when_a_pipe_carries_it_and_closes`
+- `test_should_refuse_a_prefix_when_an_open_socket_holds_half_an_object`
+- `test_should_answer_within_two_seconds_when_a_call_has_flags_and_an_open_silent_socket`
+- `test_should_refuse_within_two_seconds_when_an_open_socket_holds_half_an_object`
+- `test_should_read_the_name_when_a_term_set_value_is_an_object`
+
+Gates after the fix: format 1136 files already formatted, checks passed, **pytest 6000 passed, 0
+failed**, installer 36 pass, 0 fail. `test_agent_command.py` 57 passed.

@@ -6,7 +6,9 @@ same contract the design package holds and never reads the design folder (D19).
 
 import io
 import json
+import os
 import select
+import stat
 from collections.abc import Mapping, Sequence
 from typing import Any, TextIO
 
@@ -15,6 +17,9 @@ from celestia.shared.domain.rules.agent_commands import AgentCommand, field_of, 
 HELP_FLAGS = ("-h", "--help")
 # The texts a `boolean` field takes from the command line.
 BOOLEANS: Mapping[str, bool] = {"true": True, "false": False}
+# A pipe or socket is drained only up to this size; every Factory request is far smaller.
+STDIN_LIMIT = 1024 * 1024
+_READ_CHUNK = 65536
 
 
 class InputError(Exception):
@@ -55,12 +60,8 @@ def params_from(command: AgentCommand, argv: Sequence[str], source: TextIO) -> d
 
 
 def object_on_stdin(source: TextIO, name: str) -> dict[str, Any] | None:
-    """The one JSON object on stdin; None when stdin is a terminal, empty, or holds no ready data."""
-    if source.isatty():
-        return None
-    if not _input_ready(source):
-        return None
-    text = source.read().strip()
+    """The one JSON object on stdin; None when stdin is a terminal, empty, closed, or holds no data."""
+    text = (_stdin_text(source, name) or "").strip()
     if not text:
         return None
     try:
@@ -72,18 +73,48 @@ def object_on_stdin(source: TextIO, name: str) -> dict[str, Any] | None:
     return document
 
 
-def _input_ready(source: TextIO) -> bool:
-    """Whether reading `source` returns at once; a stream with no file descriptor cannot block."""
+def _stdin_text(source: TextIO, name: str) -> str | None:
+    """The text on stdin, with no blocking call on a pipe or a socket.
+
+    A regular file and a stream with no descriptor return at once, so `read()` is safe there. A pipe or
+    a socket is drained with `os.read` only while `select` says bytes are ready, up to `STDIN_LIMIT`;
+    an object that is not whole after the drain is refused, never waited for.
+    """
     try:
+        if source.isatty():
+            return None
         descriptor = source.fileno()
     except AttributeError, io.UnsupportedOperation:
-        return True
+        return source.read()
     except OSError, ValueError:
-        return False
+        return None
     try:
-        return bool(select.select([descriptor], [], [], 0)[0])
-    except OSError, ValueError:
-        return False
+        if stat.S_ISREG(os.fstat(descriptor).st_mode):
+            return source.read()
+    except OSError:
+        return None
+    return _drained_text(descriptor, name)
+
+
+def _drained_text(descriptor: int, name: str) -> str:
+    """The bytes ready on `descriptor` now, decoded; stops at `STDIN_LIMIT` and never waits."""
+    chunks: list[bytes] = []
+    total = 0
+    while total < STDIN_LIMIT:
+        try:
+            if not select.select([descriptor], [], [], 0)[0]:
+                break
+            chunk = os.read(descriptor, min(_READ_CHUNK, STDIN_LIMIT - total))
+        except OSError, ValueError:
+            break
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+    try:
+        return b"".join(chunks).decode("utf-8")
+    except UnicodeDecodeError:
+        raise InputError(f"The {name} input is not JSON") from None
 
 
 def _flag_params(command: AgentCommand, arguments: Sequence[str]) -> dict[str, Any]:

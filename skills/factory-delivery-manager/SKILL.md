@@ -607,4 +607,5 @@ Your Role may call these commands, and no other. The runner refuses any other wi
 <!-- commands:end -->
 
 Run `celestia <command> --help` for its description, input schema and errors. Send the input as one JSON
-object on stdin, or as flags: `--agent-id` sets `agent_id`, and stdin wins when you give both.
+object on stdin, or as flags: `--agent-id` sets `agent_id`, and any flag means stdin is not read; with
+no flag, stdin is read only when it is ready.
