@@ -1,7 +1,7 @@
 ---
 id: '9.2'
 title: 'A `celestia` call never waits on its own input'
-status: 'in-progress'
+status: 'done'
 epic: '9'
 review_loop_iteration: 3
 baseline_commit: '003bdec'
