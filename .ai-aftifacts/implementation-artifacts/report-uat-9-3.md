@@ -1,12 +1,16 @@
 # UAT report — Story 9.3, TC-9.3-01
 
-Date: 2026-12-04. Host: `factory-lab` VM, real court, real Claude Code 2.1.308.
-Run folder: `tests/uat/run/2026-12-04-01/`. Case:
-`tests/uat/testcases/TC-9.3-01-a-build-reaches-the-validator-with-no-nudge.md`.
+Dates: 2026-12-04 and 2026-12-05. Host: `factory-lab` VM, real court, real Claude Code 2.1.308.
+Case: `tests/uat/testcases/TC-9.3-01-a-build-reaches-the-validator-with-no-nudge.md`.
 
-## Verdict
+| Run | Folder | Verdict | Head |
+| --- | --- | --- | --- |
+| First, after 9.3 merged | `tests/uat/run/2026-12-04-01/` | FAIL | `8d93ff7…` |
+| Second, after `8316d74` | `tests/uat/run/2026-12-05-01/` | PASS | `373203d…` |
 
-**FAIL.** The build reached the App Validator with no manual nudge, the result named the PR head,
+## First run (2026-12-04-01) — FAIL
+
+The build reached the App Validator with no manual nudge, the result named the PR head,
 and the Validator moved the run to `validating` at that SHA. Two clauses failed:
 
 1. The Dev session ended `end_reason: window-closed`, not `story-end`
@@ -62,3 +66,39 @@ The Given needs a Dev turn that ends between the `in-review` commit and the push
 `bmad-build-auto` the push happens inside the same turn, so the case as written cannot observe that
 state. Decide whether the case should accept the loop's post-PR result as the evidence, or name a
 way to end the turn early.
+
+## Second run (2026-12-05-01) — PASS
+
+Host `main` at `57dd975`, carrying `8316d74` (a session stop keeps `story-end`; the `window-closed`
+tick defers during the stop grace). Runtime deployed as `5535051` on product `origin/main`, tree
+`12ed320b34cadc8422d36a8f2bcc9ce73a8c7c73`; `bin/celestia` points at it. Story `todo-cli.1` in
+`lab-1`, Dev Xiangling, App Validator Keqing.
+
+| Check | Observed |
+| --- | --- |
+| Given: `in-review` at HEAD, remote lacks HEAD, no result, session live | 17:08:51Z: worktree spec `in-review`, HEAD `aa0f458…`, remote `dfa436d…`, `0` results, Dev `busy` (`evidence/tc-9301-given-observation.txt`) |
+| Remote branch and open PR name HEAD | `373203d…` in `tc-9301-remote-after.txt` and `tc-9301-pr51.json` (`state: OPEN`) |
+| One result, `in-review`, that head | `tc-9301-run-state.jsonl`, 17:11:17.159Z, `dirty: false` |
+| One `session.ended`, `story-end`, final save | `tc-9301-dev-sessions.jsonl`, 17:11:56.283Z: `"end_reason":"story-end"`, `"final_save":true` |
+| DM item: same `ref`, status `in-review` | `tc-9301-dm-inbox.jsonl`, `ref 01a24209-efa7-7445-bbfe-b86a18f3e146` |
+| Validator item: same `ref`, SHA in the summary | `tc-9301-validator-inbox.jsonl`, `… validate 373203dbfdfe` |
+| `validating` move at the same SHA | `tc-9301-validating.txt`, 17:11:41.434Z, `sha 373203d…` |
+| No `reviewing` before CI and validation | `grep -c '"to":"reviewing"'` prints `0` |
+
+Findings:
+
+1. The Validator's build-result wake reached no rung. Its session has no `factory-wake` line; it acted
+   on the Delivery Manager's cross-session message at 17:11:34.946Z. The item stayed unacked and the
+   runner retried every ~6 s (`lab-1-validator: wake w-3 reached no rung`,
+   `tc-9301-wake-failures.txt`). The case passes because the corrected criteria do not test the wake;
+   the delivery path needs its own Story.
+2. PR #51 existed at `dfa436d…` from 17:01:55Z, before the session started at 17:04:45Z. The "Dev
+   opens the Story PR" step was not observable; the push moved branch and PR head to `373203d…`.
+3. The case file on disk still holds the old text (DM summary names the head; Given worded as the
+   turn ending before the push). This run judged the brief's corrected criteria; the correction is
+   not in the repo.
+
+Resets: court state reset, `registry/runtime.json` kept, `gate/merge` reset to `origin/staging`, no
+config lowered, meter not moved. PR #51 closed with its branch and worktree. `tart-box status` says
+`factory-lab is off`. Elapsed about 20 minutes.
+

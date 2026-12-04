@@ -1,0 +1,13 @@
+    - The first run set call was refused with CF101 for a missing request_id; it
+      worked once I added one.
+    - I didn't free ports before the run, because a CLI binds none.
+    - uv run main.py mostly ran from the app's .env; the unset at the end errored
+      because the secrets file was missing or empty, so nothing was left exported.
+
+✻ Cooked for 31s · done 5:12 PM
+
+───────────────────────────────────────────────────────────────────────── Keqing ─
+❯ [factory-wake id=w-1] New work is waiting. Run `celestia inbox`. Do not reply
+  to this message.
+
+──────────────────────────────────────────────────────────────────────────────────
