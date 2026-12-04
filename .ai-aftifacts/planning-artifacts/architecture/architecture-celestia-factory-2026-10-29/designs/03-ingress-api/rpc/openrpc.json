@@ -1796,7 +1796,8 @@
           "name": "sha",
           "required": false,
           "schema": {
-            "$ref": "#/components/schemas/sha"
+            "$ref": "#/components/schemas/sha",
+            "description": "The SHA the new state is about: on `claimed`, the `origin/staging` commit a `feature` or `fix` Story starts from, or the `origin/main` commit a `kind: setup` Story starts from (AD-23); from `validating` on, the validated, reviewed or graded SHA"
           }
         },
         {
