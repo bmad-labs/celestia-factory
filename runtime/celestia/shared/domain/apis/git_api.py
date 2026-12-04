@@ -147,6 +147,10 @@ class GitApi(Protocol):
         """
         ...
 
+    def commit_ids(self, path: Path, base: str, head: str) -> tuple[str, ...]:
+        """`git log --format=%H <base>..<head>`: the commits after `base` that reached `head`."""
+        ...
+
     def file_at(self, path: Path, ref: str, file: str) -> str | None:
         """`git show <ref>:<file>`: the text the commit holds, or None when it holds no such file."""
         ...

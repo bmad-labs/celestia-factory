@@ -104,3 +104,19 @@ not ours to edit; clause 22 lands separately, and the UAT file is excluded by th
 passed, 0 failed (11 new tests, from 6230); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
 
 `TC-9.4-01` stays NOT RUN. No design, `epics.md`, UAT or harness file changed.
+
+## Final fix
+
+`main` (with `6d2ae1aa` and clause 22 `c1b09141`) was merged into the branch as `de5987f1`; the one code
+conflict was the `CF610` message, updated to the design's exact sentence.
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| Y1 | A deleted setup branch no longer hides a merged PR: for the commits since the claim's `main` SHA, `GitHubApi.pull_for_commit` finds the PR whose head branch is the Story's, and the `done` is written. | `test_should_write_the_setup_done_when_the_merged_branch_was_deleted` |
+| Y2 | The no-colon test drops the `worktrees.json` record, so only the `<id> ` subject path can pass and colon-only reds it. | `test_should_write_the_setup_done_when_the_squash_subject_has_no_colon` |
+| Y3 | Clause 22's `CF610` row is in the design file, and the code message matches it (the parity test passes). | `test_should_match_every_row_of_the_design_when_codes_are_listed` |
+| Y4 | This record and the Story spec carry the final counts. | — |
+| Y5 | A malformed `worktrees` field dispatches; a transient read keeps other entries; a local branch with no record is refused; only an IO fault waits, while a readable absent record still ends `blocked`. | `test_should_dispatch_when_the_worktrees_field_is_malformed`, `test_should_keep_other_entries_when_the_first_worktrees_read_is_transient`, `test_should_refuse_a_setup_story_when_its_branch_exists_with_no_record`, `test_should_write_blocked_when_a_setup_record_never_existed` |
+
+**Gates after the final fix:** `ruff format --check` 1138 files formatted; `ruff check` passed; `pytest`
+6247 passed, 0 failed; `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.

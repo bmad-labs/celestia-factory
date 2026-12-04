@@ -27,9 +27,11 @@ from celestia.shared.api.impl.git_test_repos import make_origin, push_change, ru
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
@@ -68,6 +70,7 @@ def _target(
     gate=GATE,
     plan=None,
     escalations=None,
+    github=None,
 ):
     """The handler over in-memory stores; `woken` notes each wake it sends."""
     bus = CommandBus()
@@ -86,6 +89,7 @@ def _target(
         bus,
         plan or _plan(),
         lambda: NOW,
+        github=github,
     )
 
 
@@ -1665,9 +1669,7 @@ def test_should_write_the_setup_done_when_the_squash_subject_has_no_colon(tmp_pa
         RecordingGit(),
         origin_url=str(origin),
         gate=gate,
-        snapshots=FakeSnapshots(
-            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
-        ),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
     )
 
@@ -1757,3 +1759,62 @@ def test_should_merge_and_write_done_when_worktrees_json_is_malformed(tmp_path, 
     assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
     warnings = [record for record in caplog.records if "worktrees.json" in record.getMessage()]
     assert len(warnings) == 1
+
+
+class FakeMergedPull:
+    """GitHub's answer after a squash merge whose head branch GitHub then deleted."""
+
+    def __init__(self, branch="setup/stack"):
+        self.branch = branch
+        self.asked = []
+
+    def pull_for_commit(self, sha):
+        self.asked.append(sha)
+        return 7
+
+    def read_pr(self, number):
+        return PullRequestState(
+            number,
+            "https://github.com/acme/shop/pull/7",
+            "0" * 40,
+            self.branch,
+            "main",
+            "closed",
+            "2026-11-03T09:00:00Z",
+            "4-2: Set the stack commands (#7)",
+        )
+
+
+def test_should_write_the_setup_done_when_the_merged_branch_was_deleted(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    run = Record.create(
+        "delivery-manager",
+        "run.state-changed",
+        "seed:4-2",
+        {"story_id": "4-2", "from": None, "to": "claimed", "lab_id": "lab-1", "sha": first},
+        NOW,
+    )
+    records = FakeRecords()
+    records.append("runs/4-2/state.jsonl", run)
+    gate = tmp_path / "gate"
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(),
+    )
+    scratch = tmp_path / "delete"
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    run_git("push", "--quiet", "origin", "--delete", "setup/stack", cwd=scratch)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)

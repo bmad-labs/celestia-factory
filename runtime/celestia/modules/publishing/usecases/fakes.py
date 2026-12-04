@@ -151,6 +151,9 @@ class FakeGit:
         span = head if base is None else f"{base}..{head}"
         return tuple(self.subjects.get(span, ()))
 
+    def commit_ids(self, path, base, head):
+        return tuple(self.subjects.get(f"{base}..{head}ids", ()))
+
     def file_at(self, path, ref, file):
         self._call("file_at", ref, file)
         return self.files.get(f"{ref}:{file}")

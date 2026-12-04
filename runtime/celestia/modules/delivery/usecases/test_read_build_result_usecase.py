@@ -1499,13 +1499,13 @@ def test_should_write_no_result_when_a_setup_branch_is_not_the_recorded_one(tmp_
     assert case.target._github.looked_up == []
 
 
-def test_should_wait_when_a_setup_worktrees_record_is_missing(tmp_path):
+def test_should_wait_when_a_setup_worktrees_record_read_fails_transiently(tmp_path):
     # Arrange
     clock = [NOW]
     case = _dev(
         tmp_path,
         git=_read_git(branch="setup/ci-workflow"),
-        snapshots=NamedSnapshots({}),
+        snapshots=NamedSnapshots({}, error=OSError("busy")),
         now=lambda: clock[0],
     )
 
@@ -1535,3 +1535,24 @@ def test_should_keep_the_pass_when_the_worktrees_record_is_malformed(tmp_path, c
     assert case.results() == []
     warnings = [record for record in caplog.records if "worktrees.json" in record.getMessage()]
     assert len(warnings) == 1
+
+
+def test_should_write_blocked_when_a_setup_record_never_existed(tmp_path):
+    # Arrange
+    clock = [NOW]
+    case = _dev(
+        tmp_path,
+        git=_read_git(branch="setup/ci-workflow"),
+        snapshots=NamedSnapshots({}),
+        now=lambda: clock[0],
+    )
+
+    # Act
+    case.target.execute_loop()
+    clock[0] = NOW + timedelta(minutes=15)
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert result.fields["status"] == "blocked"
+    assert result.fields["reason"] == f"no PR at {HEAD[:12]}"

@@ -894,6 +894,7 @@ def _command_handlers(
             health,
             bus,
             merge_plan,
+            github=github,
         ),
         DispatchStoryHandler: DispatchStoryHandler(
             DispatchStoryUseCase(

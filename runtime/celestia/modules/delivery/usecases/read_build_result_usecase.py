@@ -121,6 +121,7 @@ class ReadBuildResultUseCase:
         self._snapshots = snapshots
         # One guarded `worktrees.json` read per pass, so a malformed file logs once and loses no Story.
         self._worktrees: dict | None = None
+        self._worktrees_transient = False
         self._worktrees_read = False
         # The first sighting of each Dev session's attempt in `in-review` with no PR; a restart loses it
         # (G1).
@@ -335,11 +336,13 @@ class ReadBuildResultUseCase:
         """
         branch = self._git.current_branch(worktree)
         if branch is not None and branch.startswith(SETUP_PREFIX):
-            recorded = recorded_setup_branch(self._worktrees_document(), worktree)
-            # A missing or unreadable record is unknown, not "no PR": the read waits for it.
-            if recorded is None:
+            document, transient = self._worktrees_document()
+            recorded = recorded_setup_branch(document, worktree)
+            # An IO fault is unknown: the read waits. A readable file with no record is "never", and a
+            # malformed body is replaceable, so the normal wait still ends in `blocked`.
+            if transient:
                 return None
-            if branch != recorded:
+            if recorded is None or branch != recorded:
                 return False
         elif not branch_is_ours(story_id, branch):
             return False
@@ -356,12 +359,14 @@ class ReadBuildResultUseCase:
             return None
         return state.state == OPEN and state.head_sha == head
 
-    def _worktrees_document(self) -> dict | None:
+    def _worktrees_document(self) -> tuple[dict | None, bool]:
         """The one `worktrees.json` read of this pass; the helper logs a malformed file once."""
         if not self._worktrees_read:
-            self._worktrees = load_worktrees(self._snapshots)
+            document, readable, replaceable = load_worktrees(self._snapshots)
+            self._worktrees = document
+            self._worktrees_transient = not readable and not replaceable
             self._worktrees_read = True
-        return self._worktrees
+        return self._worktrees, self._worktrees_transient
 
     def _ring_late(
         self, story_id: str, lab_id: str, records: list[Record], worktree: Path, head: str | None
