@@ -32,7 +32,7 @@ def display_name_index(term_set: TermSet, lab_records: Iterable[Record]) -> dict
     D14 gives every Lab its own names and never reuses one, so a name maps to one id. A closed Lab's
     names leave the map: its Agents are gone (FR-7).
     """
-    names = {name: fixed_id for fixed_id, name in term_set.names.items() if _is_agent(fixed_id)}
+    names = {name: fixed_id for fixed_id, name in term_set.display_names.items() if _is_agent(fixed_id)}
     names.update(_lab_names(lab_records))
     return names
 

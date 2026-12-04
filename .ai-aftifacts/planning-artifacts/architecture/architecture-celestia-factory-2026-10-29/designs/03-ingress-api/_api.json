@@ -5087,7 +5087,7 @@
       "user"
     ],
     "requirements": "AD-12",
-    "description": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window.",
+    "description": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. With `clear_draft`, clear the Agent's stuck prompt line and record the cleared text; the Agent must be `idle`. Give `hold`, `clear_draft`, or both; with `clear_draft` alone the hold flag does not change.",
     "input": {
       "type": "object",
       "properties": {
@@ -5097,12 +5097,17 @@
           "description": "A fixed Agent id (`po`, `lab-1-dev`) or the display name the active Term Set gives it"
         },
         "hold": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Set or clear the flag. Omit it, with `clear_draft`, to leave the flag as it is"
+        },
+        "clear_draft": {
+          "type": "boolean",
+          "default": false,
+          "description": "Clear the Agent's prompt line with an interrupt and a line kill, and write one `hold.draft-cleared` record (RD-2). Refused when the Agent is not `idle`"
         }
       },
       "required": [
-        "agent_id",
-        "hold"
+        "agent_id"
       ],
       "additionalProperties": false
     },
@@ -5184,6 +5189,14 @@
       [
         "CF102",
         "No such Agent"
+      ],
+      [
+        "CF302",
+        "`clear_draft` was asked for, and the Agent is not idle"
+      ],
+      [
+        "CF302",
+        "Neither `hold` nor `clear_draft` is given"
       ]
     ],
     "examples": [
@@ -5200,6 +5213,25 @@
           "data": {
             "state": "running",
             "summary": "Neuvillette is on hold.",
+            "agents": [],
+            "budget_used": 0.4,
+            "open_escalations": 0
+          }
+        }
+      },
+      {
+        "title": "Clear a draft without changing the hold flag",
+        "request": {
+          "agent_id": "lab-1-dev",
+          "clear_draft": true
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "state": "running",
+            "summary": "Albedo's draft was cleared; the hold flag did not change.",
             "agents": [],
             "budget_used": 0.4,
             "open_escalations": 0

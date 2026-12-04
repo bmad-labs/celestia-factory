@@ -494,6 +494,50 @@
     ]
   },
   {
+    "kind": "hold.draft-cleared",
+    "name": "Hold Draft Cleared",
+    "path": "<agent-dir>/inbox.jsonl",
+    "class": "log",
+    "schema": "P_HOLD_DRAFT_CLEARED",
+    "writer": "runner (`celestia hold <agent> --clear-draft`)",
+    "module": "control",
+    "when": "The User cleared a stuck draft from an Agent's prompt line (RD-2).",
+    "readers": "The User, so a destructive line cannot be lost; the Agent, whose prompt line is now empty.",
+    "requirements": "RD-2",
+    "examples": [
+      {
+        "title": "User clears a stuck draft",
+        "message": {
+          "id": "0199a6f0-000d-7000-8000-00000000000d",
+          "time": "2026-12-04T09:00:00Z",
+          "agent": "runner",
+          "kind": "hold.draft-cleared",
+          "request_id": "runner:hold:draft-cleared:lab-1-dev:2026-12-04T09:00",
+          "agent_id": "lab-1-dev",
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "text": "delete the old plan branches and push --force"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "\u2014"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "\u2014"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
     "kind": "channel.created",
     "name": "Channel Created",
     "path": "channels/<name>.jsonl; a Lab channel: labs/<lab-id>/channels/<name without lab-<n>->.jsonl (D24)",

@@ -506,3 +506,21 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-8-1-contacts-seed.md`
   summary: The runner's loop publishes the Wiki before it commits the state, so one unmergeable Wiki PR stops every `state:` commit.
   evidence: high. `publishing_controller.py:27-32` runs `_publish_wiki.execute()` before `_commit_state.execute()`. In run `tests/uat/run/2026-11-30-07/` the loop failed ten times and no `state:` commit appeared in 302 s while PR #17 could not merge; closing PR #17 let the same case pass at `21a0dfc` in `tests/uat/run/2026-11-30-08/`. Blocker: each step needs its own isolation, so a refused publish still leaves the state commit to run. Unblocks: the next Story that touches `publishing`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md`
+  summary: `control.hold --clear-draft` is design-only on the 9.2 branch; the CLI flag, the request field and the use case come with Story 9.9.
+  evidence: medium. `designs/03-ingress-api/user-control.md:14` and `rpc/control.hold.schema.json` carry the flag, while `cli_app.py` has no `--clear-draft` parser and `set_hold_usecase.py` does not clear a draft. Blocker: Story 9.9 owns RD-2. Unblock: 9.9 ships the command and its record.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md`
+  summary: The `CF608` refusal for a nameless Term Set entry in `load_config.py` is a second guard: `term-set.schema.json` already requires a string `name`, so the validator refuses such a document before the loop runs.
+  evidence: low. Blocker: none for 9.2; Story 9.10 may delete the guard when it settles the Term Set shape. Unblock: 9.10.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md`
+  summary: Two Term Set entries may share a display name; `display_names.py:35` keeps the last fixed id and `set_hold_usecase.py:92` resolves the first, so the schema should refuse a duplicate as `CF608`.
+  evidence: medium. Blocker: Story 9.10 owns the Term Set shape and its validation. Unblock: 9.10.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md`
+  summary: The UTF-8 decode fallback in `_drained_text` has no test, and a stream whose encoding is ASCII refuses a valid non-ASCII object as "not JSON".
+  evidence: low. A stdin stream's encoding is UTF-8 in every supported shell; no run has produced another. Owner: a 9.2 follow-up Story.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md`
+  summary: The 1 MiB stdin limit and the bounded read are absent from `celestia <command> --help`.
+  evidence: low. `help_text` prints the flags, the schema and the errors, not the stdin rule. Owner: a 9.2 follow-up Story.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md`
+  summary: A regular-file stdin counts characters against the 1 MiB cap while a pipe counts bytes, so a multi-byte file can pass the file cap slightly above 1 MiB of bytes.
+  evidence: low. The cap bounds memory, and 1 MiB of characters is at most 4 MiB of UTF-8 bytes; every Factory request is far smaller. Owner: a 9.2 follow-up Story.

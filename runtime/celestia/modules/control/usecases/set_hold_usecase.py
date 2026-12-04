@@ -46,9 +46,11 @@ class SetHoldUseCase:
     def execute(self, request: SetHoldRequest) -> FactoryStatusPresenter:
         now = self._now()
         sessions = self._registry.sessions()
-        names = self._names()
+        names, config_error = self._names()
         agent_id = _resolve(request.agent_id, sessions, names)
         if agent_id is None:
+            if config_error is not None:
+                raise config_error
             raise FactoryError(
                 ErrorCode.RECORD_UNKNOWN,
                 f"control.hold: no Agent {request.agent_id!r}; use a fixed id or a display name",
@@ -62,15 +64,19 @@ class SetHoldUseCase:
             "paused" if state.paused else "running", summary, self._health.problems()
         )
 
-    def _names(self) -> dict[str, str]:
-        """Fixed id to display name from the active Term Set; a bad config leaves only the sessions."""
+    def _names(self) -> tuple[dict[str, str], FactoryError | None]:
+        """Fixed id to display name from the active Term Set, and the refusal that stopped it.
+
+        A bad config still lets a fixed id, a shared id or a session's display name resolve. Only a name
+        the Term Set would have resolved raises the config refusal, never a `CF102` that hides it.
+        """
         try:
-            return dict(self._config.load().term_set.names)
+            return dict(self._config.load().term_set.display_names), None
         except (FactoryError, OSError, ValueError) as error:
             logger.warning(
                 "the Term Set did not read, so a display name comes from a session only: %s", error
             )
-            return {}
+            return {}, error if isinstance(error, FactoryError) else None
 
 
 def _resolve(given: str, sessions: list[Session], names: dict[str, str]) -> str | None:

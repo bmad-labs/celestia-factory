@@ -1,0 +1,622 @@
+# Sprint change proposal — Epic 9 contract corrections
+
+Date: 2026-12-04
+Source tree: `003bdec`
+Status: **approved by the User on 2026-12-04** ("Approve all five"; clause 6 by "Correct the line"; clause 7 by
+"Micro-fix, verifier only") and applied to the design package and one `epics.md` line.
+Edits: `designs/01-project-structure/error-codes.md`, `designs/01-project-structure/modules.md`,
+`designs/02-factory-records/` (`P_INBOX_ITEM.schema.json`, `_catalog.json`, `P_HOLD_DRAFT_CLEARED.schema.json`),
+`designs/03-ingress-api/` (`_api.json`, `user-control.md`, `agent-commands.md`),
+`designs/05-claude-code-integration/hooks.md`, `designs/README.md`, and Story 2.1 of `epics.md`. Generated files
+rebuilt by `tools/render_records.py` and `tools/render_api.py`.
+Owner: the build leader. Writer: correct-course subagent.
+Contract: `.ai-aftifacts/specs/spec-factory-reliability/` — `reliability-decisions.md` (RD-2), ACs in `epics.md`.
+Review pack: `sprint-change-proposal-2026-12-04-epic-9-contracts.html`.
+
+## 1. Issue summary
+
+Epic 9 builds fourteen reliability behaviours. Four acceptance criteria name a surface the design package does not
+carry, one build-plan line states a rule the design reverses, three design sentences contradict the documents above
+them, and one design row states a stdin wait without its bound. Each clause closes one gap.
+
+| # | Gap | Evidence | Contradiction or silence |
+| --- | --- | --- | --- |
+| C1 | No code for a command the `gh` tripwire cannot parse | AC 9.14-2 (`epics.md:2534-2535`) | `error-codes.md` sends every `gh` write deny to `CF204` (`:21`), so an unparseable command would borrow a code that means "use `celestia`" |
+| C2 | No code for a view that cannot open | AC 9.8-4 (`epics.md:2421-2422`) | The 600 block ends at `CF612` (`error-codes.md:59`); no code names a failed iTerm2 view |
+| C3 | The red-check inbox item has no field for the check's output | AC 9.12-5 (`epics.md:2509-2511`) | `P_INBOX_ITEM` carries `summary` (200 chars) and `text`, and neither holds a check's output (`:34-46`) |
+| C4 | `celestia hold <agent> --clear-draft` has no request field and no record | AC 9.9-4 (`epics.md:2448-2449`); RD-2 (`reliability-decisions.md:21-31`) | `control.hold` takes `agent_id` and `hold` only (`_api.json:5091-5107`); the catalog has no `hold.draft-cleared` |
+| C5 | Three design sentences disagree with the sequence diagram, AD-6/AD-7 and AC 9.1-5 | AC 9.1-5 (`epics.md:2245-2246`); `07-sequences/01-claim-and-build.puml:108` | See §4.5 |
+| C6 | Story 2.1 says stdin wins over flags | AC 9.2-1…9.2-4 (`epics.md:2253-2262`) | `designs/03-ingress-api/agent-commands.md:12` and CAP-2 decide the opposite: with any flag, stdin is not read |
+| C7 | The Input row says "ready at once" and names no bound | AC 9.2-1…9.2-4 (`epics.md:2253-2262`) | The implementation waits 0.2 s for the first byte, drains to EOF or a 0.5 s quiet window, and bounds the whole read at 5 s; the row gave none of it |
+
+## 2. Impact analysis
+
+### Epic and stories
+
+Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is unchanged
+(`current-situation-epic-9.md` §Build order).
+
+| Story | Clauses | Effect |
+| --- | --- | --- |
+| 9.1 | C5.3 | The holdout note states the exclude-pathspec rule its fifth AC tests |
+| 9.3 | C5.1 | The `ReadBuildResultUseCase` row names the Validator wake its second AC asks for |
+| 9.4 | C5.2 | The sync sentence that contradicted its third AC is removed |
+| 9.8 | C2 | `celestia open` and `start` get the code its fourth AC needs |
+| 9.9 | C4 | The flag and the record its fourth AC needs |
+| 9.12 | C3 | The field the red-check item carries |
+| 9.14 | C1 | The code its second AC names as "its own code, not `CF204`" |
+| 9.2 | C6, C7 | Story 2.1's stdin rule matches the rule Story 9.2 implements, with the bounded wait it uses |
+| 9.5, 9.6, 9.7, 9.10, 9.11, 9.13 | none | No change |
+
+### Artifacts
+
+| Artifact | Clauses | Effect |
+| --- | --- | --- |
+| `designs/01-project-structure/error-codes.md` | C1, C2 | Two rows: `CF209`, `CF613` |
+| `designs/02-factory-records/P_INBOX_ITEM.schema.json` | C3 | One optional field, `detail` |
+| `designs/02-factory-records/P_HOLD_DRAFT_CLEARED.schema.json` | C4 | New file |
+| `designs/02-factory-records/_catalog.json` | C4 | One kind, `hold.draft-cleared` |
+| `designs/03-ingress-api/_api.json` | C4 | `control.hold` gains `clear_draft` and `CF302` |
+| `designs/03-ingress-api/user-control.md` | C4 | The CLI row names `--clear-draft` |
+| `designs/01-project-structure/modules.md` | C4, C5 | `control` writes the new kind; `ReadBuildResultUseCase` wakes the Validator; one false sentence removed |
+| `designs/05-claude-code-integration/hooks.md` | C5 | One sentence on exclude pathspecs |
+| `designs/README.md` | C4 | One catalog row for the new kind |
+| `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
+| `epics.md` | C6 | One sentence of Story 2.1's acceptance criteria |
+
+No spine change and no PRD change. `epics.md` changes on one line, in Story 2.1, because that line states the rule
+the design reversed.
+
+### Technical
+
+- C1 adds one refused code. `gh_write_command` answers `CF209` when it cannot parse the command; a parseable
+  `gh` write still answers `CF204`. The message names both routes.
+- C2 adds one failed code. `MacosItermApi.open` returns it with a one-sentence message and the manual attach
+  command; no AppleScript text reaches the answer.
+- C3 adds one optional property to an existing payload. `inbox.item` records stay backward compatible: a reader
+  ignores a field it does not know (`_envelope.schema.json:4`).
+- C4 adds one boolean to `control.hold` (optional, default `false`), one refused code for a non-`idle` Agent
+  (`CF302`), and one record kind on the existing `<agent-dir>/inbox.jsonl` path. The runner stays the only writer.
+- C5 is text only. No command, record or code changes.
+
+## 3. Recommended approach
+
+**Direct adjustment.** Seven clauses, one clause per gap, no rollback. No Epic 9 code exists yet, so
+nothing is lost by changing the contract first.
+
+Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
+
+## 4. Detailed change proposals
+
+### C1 — `CF209 GUARD_UNPARSEABLE`
+
+- Tier: **technical-design contract**. The error catalogue is part of the design package.
+- Boundary: AD-9 and AD-10 (`ARCHITECTURE-SPINE.md`, guard rules) and D12 (`designs/README.md:223`). The clause
+  adds no rule; it gives a name to a deny the hook already makes.
+- Owner Story: **9.14**. Blocks it: **yes**. Its second AC asks for "its own code and message, not `CF204`"
+  (`epics.md:2534-2535`), and no code exists for that case.
+- Evidence: AC 9.14-2; AD-9; AD-10; `error-codes.md:21` (the `CF204` row that would otherwise absorb it).
+- Why no new decision: the behaviour is decided. The clause names it.
+
+File: `designs/01-project-structure/error-codes.md:26` (new row, after `CF208` at `:25`).
+
+OLD (no row; `CF208` is followed by `CF301`):
+
+```
+| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: `celestia escalation open`, or the Plan PR for the split; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+| failed | CF301 | `LOCK_TIMEOUT` | The record file is busy; call again with the same request id | `JsonlRecordRepository` (every write) |
+```
+
+NEW:
+
+```
+| refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: `celestia escalation open`, or the Plan PR for the split; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+| refused | CF209 | `GUARD_UNPARSEABLE` | This command cannot be read by the guard; rewrite it in a form the guard can parse, or run the write through `celestia` | `PreToolUse` hook (AD-10) |
+| failed | CF301 | `LOCK_TIMEOUT` | The record file is busy; call again with the same request id | `JsonlRecordRepository` (every write) |
+```
+
+The message keeps the clause's two routes: rewrite the command, or write through `celestia`. One sentence, and the
+raised-by cell is the `PreToolUse` hook, as AD-10 places it.
+
+### C2 — `CF613 VIEW_FAILED`
+
+- Tier: **technical-design contract**. The error catalogue is part of the design package.
+- Boundary: FR-43 (`epics.md:298` — "every command ends with a sentence") and AD-9's rule that a failure carries a
+  code and a sentence. The clause adds no behaviour; it names a failure `celestia open` already produces.
+- Owner Story: **9.8**. Blocks it: **yes**. Its fourth AC asks for "a `CF` code, one sentence, and no raw
+  AppleScript error" (`epics.md:2421-2422`), and the block ends at `CF612`.
+- Evidence: AC 9.8-4; FR-43; `error-codes.md:59` (the last 600 code).
+- Why no new decision: the answer shape is decided; the code is missing.
+
+File: `designs/01-project-structure/error-codes.md:60` (new row, after `CF612` at `:59`).
+
+OLD (no row; `CF612` is followed by `CF999`):
+
+```
+| refused | CF612 | `LOGIN_REQUIRED` | ... |
+| failed | CF999 | `UNKNOWN` | Unexpected error; the runner log has the detail | any unhandled error |
+```
+
+NEW:
+
+```
+| refused | CF612 | `LOGIN_REQUIRED` | ... |
+| failed | CF613 | `VIEW_FAILED` | The iTerm2 view could not open; the message names the reason and the manual command, and shows no AppleScript text | `celestia open`, `celestia start` |
+| failed | CF999 | `UNKNOWN` | Unexpected error; the runner log has the detail | any unhandled error |
+```
+
+Status is `failed`, not `refused`: no rule says no; the outside program did not answer. The raised-by cell names both
+callers, because D26 opens the view on `start` as well as on `open`.
+
+### C3 — `inbox.item.detail`
+
+- Tier: **technical-design contract**. A record payload schema is part of the design package.
+- Boundary: FR-33 (`epics.md:293`) and AD-5 (`_envelope.schema.json:4` — a reader ignores a field it does not know).
+  The field is optional, so no existing writer or reader changes.
+- Owner Story: **9.12**. Blocks it: **yes**. Its fifth AC asks that the Delivery Manager's item "carry the check's
+  summary and the last lines of its output" (`epics.md:2509-2511`); `summary` is capped at 200 characters and `text`
+  belongs to the User's words.
+- Evidence: AC 9.12-5; `P_INBOX_ITEM.schema.json:34-46`.
+- Why no new decision: the AC names the carrier and the content; the schema omits the field.
+
+File: `designs/02-factory-records/P_INBOX_ITEM.schema.json:60` (new property, after `text`).
+
+OLD:
+
+```
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "The User's own words for a `user-reply`, `user-review` or `user-issue` item, as written on GitHub, cut at 4000 characters; `ref` keeps the link (CAP-11)"
+    }
+  }
+}
+```
+
+NEW:
+
+```
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "The User's own words for a `user-reply`, `user-review` or `user-issue` item, as written on GitHub, cut at 4000 characters; `ref` keeps the link (CAP-11)"
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "The failing check's summary and the last lines of its output, on the Delivery Manager's item about a red check, cut at 4000 characters; `ref` keeps the check link (Story 9.12)"
+    }
+  }
+}
+```
+
+`ref` keeps the check link; `detail` carries the words. Two fields, two jobs. The 4000 cap matches `text`.
+
+Rebuilt by `tools/render_records.py`: `inbox.item.md`, `inbox.item.schema.json`, `inbox.item.examples.json`,
+`02-factory-records/README.md`.
+
+### C4 — `celestia hold <agent> --clear-draft`
+
+- Tier: **technical-design contract**. A request schema, a CLI row and a record kind are design package items.
+- Boundary: RD-2 (`reliability-decisions.md:21-31`) decides the behaviour in full, and AC 9.9-4 asks that the
+  cleared text be in a record (`epics.md:2448-2449`). The clause writes that decision into the package; it decides
+  nothing new.
+- Owner Story: **9.9**. Blocks it: **yes**. A builder cannot add a flag no schema declares, or write a kind no
+  schema or catalog holds.
+- Evidence: RD-2; AC 9.9-4; AD-12 (the hold gate); `_api.json:5091-5107` (the request without the field);
+  `_catalog.json` (no `hold.draft-cleared`).
+- Why no new decision: RD-2 is accepted by the User and no document contradicts it.
+
+**C4.1 — `designs/03-ingress-api/_api.json:5090`** (the `control.hold` description).
+
+OLD:
+
+```
+    "description": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window.",
+```
+
+NEW:
+
+```
+    "description": "Set or clear one Agent's hold flag: no send-keys wake while the User types in its window. With `clear_draft`, clear the Agent's stuck prompt line and record the cleared text; the Agent must be `idle`. Give `hold`, `clear_draft`, or both; with `clear_draft` alone the hold flag does not change.",
+```
+
+**C4.2 — `designs/03-ingress-api/_api.json:5099`** (the request schema; `hold` becomes optional and `clear_draft` is added after it).
+
+OLD:
+
+```
+        "hold": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "agent_id",
+        "hold"
+      ],
+```
+
+NEW:
+
+```
+        "hold": {
+          "type": "boolean",
+          "description": "Set or clear the flag. Omit it, with `clear_draft`, to leave the flag as it is"
+        },
+        "clear_draft": {
+          "type": "boolean",
+          "default": false,
+          "description": "Clear the Agent's prompt line with an interrupt and a line kill, and write one `hold.draft-cleared` record (RD-2). Refused when the Agent is not `idle`"
+        }
+      },
+      "required": [
+        "agent_id"
+      ],
+```
+
+`hold` is optional, so `celestia hold <agent> --clear-draft` can clear a draft without setting the flag; with
+`clear_draft` alone the flag keeps its value. A call gives `hold`, `clear_draft`, or both; with neither the use case
+refuses `CF302` (C4.3). The `default: false` states the absent case.
+
+**C4.3 — `designs/03-ingress-api/_api.json:5193`** (the error list; two rows after `CF102`).
+
+OLD:
+
+```
+      [
+        "CF102",
+        "No such Agent"
+      ]
+    ],
+```
+
+NEW:
+
+```
+      [
+        "CF102",
+        "No such Agent"
+      ],
+      [
+        "CF302",
+        "`clear_draft` was asked for, and the Agent is not idle"
+      ],
+      [
+        "CF302",
+        "Neither `hold` nor `clear_draft` is given"
+      ]
+    ],
+```
+
+`CF302` (`STATE_MOVE_INVALID`, `error-codes.md`) is the existing code for a state change from the wrong state. RD-2
+asks for a refusal, not a new code. Both cases use it: a non-`idle` Agent, and a call that names neither action. The
+second case is a use-case refusal, not a schema `anyOf`, because an `anyOf` would answer `CF101` (input does not
+match the schema) and the clause names `CF302`.
+
+**C4.4 — `designs/03-ingress-api/user-control.md:14`** (the User command row).
+
+OLD:
+
+```
+| "hold `<agent>`" / "release `<agent>`" | `celestia hold <agent id or display name> [--off]` | `control.hold` | AD-12 |
+```
+
+NEW:
+
+```
+| "hold `<agent>`" / "release `<agent>`" / "clear the draft on `<agent>`" | `celestia hold <agent id or display name> [--off] [--clear-draft]` | `control.hold` | AD-12, RD-2 |
+```
+
+`_api.json` gives a socket method no `command` field (compare `control.start`), so the CLI form lives in this row.
+This file is written by hand; the renderer does not produce it.
+
+**C4.5 — `designs/02-factory-records/P_HOLD_DRAFT_CLEARED.schema.json`** (new file).
+
+```
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_HOLD_DRAFT_CLEARED.schema.json",
+  "title": "P_HOLD_DRAFT_CLEARED",
+  "description": "The User cleared a stuck draft from an Agent's prompt line (RD-2)",
+  "type": "object",
+  "required": ["agent_id", "session_id", "text"],
+  "properties": {
+    "agent_id": { "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId" },
+    "session_id": { "$ref": "../06-data-modeling/_common.schema.json#/$defs/sessionId" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 4000,
+              "description": "The cleared prompt line, as the User sees it in the record, cut at 4000 characters" }
+  }
+}
+```
+
+The clear moment is the record's envelope `time` (`_envelope.schema.json:9`); the payload carries no second
+timestamp.
+
+**C4.6 — `designs/02-factory-records/_catalog.json:497`** (new entry, after `inbox.acked`, before `channel.created`).
+
+```
+  {
+    "kind": "hold.draft-cleared",
+    "name": "Hold Draft Cleared",
+    "path": "<agent-dir>/inbox.jsonl",
+    "class": "log",
+    "schema": "P_HOLD_DRAFT_CLEARED",
+    "writer": "runner (`celestia hold <agent> --clear-draft`)",
+    "module": "control",
+    "when": "The User cleared a stuck draft from an Agent's prompt line (RD-2).",
+    "readers": "The User, so a destructive line cannot be lost; the Agent, whose prompt line is now empty.",
+    "requirements": "RD-2",
+    "examples": [
+      {
+        "title": "User clears a stuck draft",
+        "message": {
+          "id": "0199a6f0-000d-7000-8000-00000000000d",
+          "time": "2026-12-04T09:00:00Z",
+          "agent": "runner",
+          "kind": "hold.draft-cleared",
+          "request_id": "runner:hold:draft-cleared:lab-1-dev:2026-12-04T09:00",
+          "agent_id": "lab-1-dev",
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "text": "delete the old plan branches and push --force"
+        }
+      }
+    ],
+    "errors": [
+      ["Reader gets an unknown `kind` or field", "Ignore it", "—"],
+      ["Writer repeats a `request_id` with the same fields", "Return the first record; write nothing", "—"],
+      ["Writer repeats a `request_id` with different fields", "Refuse", "`CF104`"]
+    ]
+  },
+```
+
+The kind follows `inbox.acked` in shape: one line on the inbox file, one example, the three standard reader and
+writer errors. It sits next to the other `inbox.jsonl` kinds.
+
+**C4.7 — `designs/README.md:102`** (record catalog, one row after the inbox row).
+
+```
+| `hold.draft-cleared` | `<agent-dir>/inbox.jsonl` | log | runner, for the User's `celestia hold <agent> --clear-draft` | The User cleared a stuck draft; the cleared line is kept (RD-2) |
+```
+
+**C4.8 — `designs/01-project-structure/modules.md:35`** (`control` writes cell).
+
+OLD:
+
+```
+| Writes | `control.json` |
+```
+
+NEW:
+
+```
+| Writes | `control.json`, `hold.draft-cleared` |
+```
+
+**C4.9 — `designs/01-project-structure/modules.md:45`** (`SetHoldUseCase` row).
+
+OLD:
+
+```
+| `SetHoldUseCase` | `control.hold` | Sets or clears one Agent's `hold` flag (AD-12) | `FactoryStatusResponse` |
+```
+
+NEW:
+
+```
+| `SetHoldUseCase` | `control.hold` | Sets or clears one Agent's `hold` flag (AD-12); with `--clear-draft` it clears the prompt line of an `idle` Agent and writes one `hold.draft-cleared` (RD-2) | `FactoryStatusResponse` |
+```
+
+Rebuilt by `tools/render_api.py`: `rpc/control.hold.md`, `rpc/control.hold.schema.json`, `rpc/openrpc.json`,
+`03-ingress-api/README.md`. Rebuilt by `tools/render_records.py`: `hold.draft-cleared.md`,
+`hold.draft-cleared.schema.json`, `hold.draft-cleared.examples.json`, `02-factory-records/README.md`.
+
+**Amendment — review round 1 (T10), 2026-12-04.** The first shape kept `hold` required, so
+`celestia hold <agent> --clear-draft` could not run without also setting the flag, and RD-2's command was not
+executable. C4.2 now makes `hold` optional and C4.3 adds the `CF302` refusal for a call that names neither action.
+With `clear_draft` alone the flag keeps its value. One example, "Clear a draft without changing the hold flag", shows
+the shape.
+
+### C5 — Three design sentences
+
+- Tier: **detail**. No decision. Each edit stays inside a line that already states the rule, or removes a line that
+  contradicts an adopted AD.
+- Owner Stories: **9.3** (C5.1), **9.4** (C5.2), **9.1** (C5.3).
+- Evidence: `07-sequences/01-claim-and-build.puml:108`; AD-6 (`ARCHITECTURE-SPINE.md:239`); AD-7 (`:244`); AC 9.1-5
+  (`epics.md:2245-2246`).
+
+**C5.1 — `designs/01-project-structure/modules.md:178`** (`ReadBuildResultUseCase` row; the wake list gains the
+Validator).
+
+OLD:
+
+```
+... moves evidence to `runs/<story-id>/`; `WakeAgentCommand` to the DM. If lost: the next loop reads it again ...
+```
+
+NEW:
+
+```
+... moves evidence to `runs/<story-id>/`; `WakeAgentCommand` to the DM, and one to the Lab's App Validator with a `build-result` item naming the SHA to validate. If lost: the next loop reads it again ...
+```
+
+Evidence: `07-sequences/01-claim-and-build.puml:108` — `RBR -> DM : WakeAgentCommand to the App Validator
+(validate this SHA) and the DM (inbox item build-result)`. The row named one of the two receivers. Owner Story:
+**9.3**, whose second AC names both wakes and cites that line.
+
+**C5.2 — `designs/01-project-structure/modules.md:190`** (`SyncStagingCommand` row; one clause removed).
+
+OLD:
+
+```
+... the next clean sync removes it. It writes no `done` commit: a merged Setup Story's status-only `done` commit belongs to the Story merge path (Epic 5). After a clean merge it also reads the plan ...
+```
+
+NEW:
+
+```
+... the next clean sync removes it. After a clean merge it also reads the plan ...
+```
+
+Evidence: AD-6 (`ARCHITECTURE-SPINE.md:239`) — "`done` is written by the merge action (AD-16), **or by the runner
+during the `main` → `staging` sync** for a Setup Story merged to `main` (AD-7)". AD-7 (`:244`) fixes the branch
+topology that makes that commit land on `staging`. The removed clause gave the write to Epic 5's merge path instead,
+so a builder would omit it. Owner Story: **9.4**, whose third AC ends "the runner writes the Story's `done` on
+`staging`".
+
+**C5.3 — `designs/05-claude-code-integration/hooks.md:48-51`** (the holdout note under the Events table; one sentence
+added).
+
+OLD:
+
+```
+`MultiEdit` and `NotebookEdit` are covered because they write files. Holdout reads through `Bash` are matched on the
+`command` text, never the `description` (AD-10); `git show` and `git log -p` of holdout history stay an accepted MVP
+risk.
+```
+
+NEW:
+
+```
+`MultiEdit` and `NotebookEdit` are covered because they write files. Holdout reads through `Bash` are matched on the
+`command` text, never the `description` (AD-10); `git show` and `git log -p` of holdout history stay an accepted MVP
+risk. A `Bash` exclude pathspec (`:!`, `:(exclude)`) is not a holdout read: it denies nothing, writes no
+`guard.alert` and sets no `holdout_read` (AD-10, Story 9.1).
+```
+
+Evidence: AC 9.1-5 (`epics.md:2245-2246`) — "the tripwire does not deny it, writes no `guard.alert` and sets no
+`holdout_read` mark". AD-10 places holdout matching on the command text; an exclude pathspec names a path the
+command refuses to read, so it is not a read. Owner Story: **9.1**.
+
+### C6 — Story 2.1's stale stdin rule
+
+- Tier: **build plan** (`epics.md`). The build plan is an approval-tier document; the User approved this line on
+  2026-12-04 ("Correct the line").
+- Boundary: CAP-2 and the Input row of `designs/03-ingress-api/agent-commands.md:12`, which now read: with any flag,
+  stdin is not read; with no flag, stdin is read only when input is ready at once; an open stdin with no data is
+  `{}`. Story 9.2 implements and tests that rule. The clause makes the two documents agree; it decides nothing new.
+- Owner Story: **9.2**. Blocks it: **no**. Story 9.2 builds from its own acceptance criteria; the stale line would
+  contradict the Story and the design, and the UAT could fail either document for the other's reason.
+- Evidence: AC 9.2-1…9.2-4 (`epics.md:2253-2262`); `agent-commands.md:12` (the Input row); CAP-2.
+- Why no new decision: CAP-2 is accepted, and Story 9.2's AC states the same rule in four scenarios.
+
+File: `.ai-aftifacts/planning-artifacts/epics.md:883` (Story 2.1, the third `Given`/`Then` pair).
+
+OLD:
+
+```
+**Then** it is one JSON object on stdin or flags (`--<field>`, `_` as `-`), stdin wins when both are given, and a schema mismatch is refused with `CF101` naming the field
+```
+
+NEW:
+
+```
+**Then** it is one JSON object on stdin or flags (`--<field>`, `_` as `-`); with any flag, stdin is not read; with no flag, stdin is read only when input is ready at once, and an open stdin with no data is `{}`; a schema mismatch is refused with `CF101` naming the field
+```
+
+The `**Then**` line keeps its shape and its `CF101` clause; only the rule between them changes. The `**And**` line
+that follows is untouched. AC 9.2-2 says a heredoc with no flags is the input, which the new rule keeps: a heredoc
+supplies data at once. AC 9.2-3 says an open stdin with no data is `{}`, which the new rule states.
+
+### C7 — The bounded stdin wait
+
+- Tier: **technical-design contract**. The row states an executable timing, so it is not a wording fix.
+- Boundary: CAP-2 (the stdin rule) and Story 9.2's first AC, which asks the call to answer within the runner
+  answer timeout and never read stdin when a flag is given (`epics.md:2253-2254`). The clause states the bound the
+  implementation already uses; it decides no new behaviour.
+- Owner Story: **9.2**. Blocks it: **no**. Its fourth AC checks that the Input row states the rule; the row stated
+  the rule without the bound the caller relies on.
+- Evidence: the implementation waits at most 0.2 s for the first byte, drains chunks until EOF or a 0.5 s quiet
+  window, and bounds the whole read at 5 s; `agent-commands.md:12` gave "ready at once" and no number.
+- Why no new decision: the User approved the row on 2026-12-04 ("Micro-fix, verifier only"), and the values are the
+  measured constants of the code the Story ships.
+
+File: `designs/03-ingress-api/agent-commands.md:12` (the Input row; one sentence inside it).
+
+OLD:
+
+```
+With no flag, stdin is read only when input is ready at once; an open stdin with no data is `{}`
+```
+
+NEW:
+
+```
+With no flag, stdin is read only when it is ready at once — the CLI waits at most 0.2 s for the first byte and at most 5 s for the whole object; an open stdin with no data is `{}`
+```
+
+The rest of the row is unchanged, including the reason that follows: Claude Code gives a command that holds a `<`
+character an open stdin that never closes. The 0.5 s quiet window ends the drain; the row states the two bounds a
+caller can rely on.
+
+## 5. Implementation handoff
+
+Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
+
+Order:
+
+1. Edit the source files: `error-codes.md`, `P_INBOX_ITEM.schema.json`, `P_HOLD_DRAFT_CLEARED.schema.json`,
+   `_catalog.json`, `_api.json`, `user-control.md`, `agent-commands.md`, `modules.md`, `hooks.md`, `README.md`, and
+   Story 2.1 of `epics.md`.
+2. Run `python3 tools/render_records.py` and `python3 tools/render_api.py` from `designs/`.
+3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
+4. One commit when the leader decides. Suggested message:
+   `docs(epic-9): add the seven contract surfaces the Epic 9 stories name`.
+
+Success criteria:
+
+- C1: `error-codes.md` holds `CF209` after `CF208`, and the message names both routes.
+- C2: `error-codes.md` holds `CF613` after `CF612`, and the message promises no AppleScript text.
+- C3: `P_INBOX_ITEM` holds optional `detail`, max 4000, and the generated `inbox.item.md` lists it.
+- C4: `control.hold` accepts `clear_draft`, refuses with `CF302` on a non-`idle` Agent, and `hold.draft-cleared`
+  exists in the catalog with a schema, a doc and one example.
+- C5: the three sentences match the diagram, AD-6/AD-7 and AC 9.1-5.
+- C6: Story 2.1's stdin sentence states the CAP-2 rule, and no other `epics.md` line changes.
+- C7: the Input row states the 0.2 s first-byte and 5 s whole-object bounds, and the rest of the row is unchanged.
+- No other line changes.
+
+## 6. Evidence conflicts
+
+| # | Conflict | State |
+| --- | --- | --- |
+| E1 | Clause 4 says the "`control.hold` command row" is in `_api.json`. That file gives a socket method no `command` field (`control.start`, `control.hold`), and the User CLI row is `user-control.md:14`, written by hand. | Settled: C4.1–C4.3 edit `_api.json`; C4.4 edits `user-control.md:14`. The renderer does not produce that file. |
+| E2 | Clause 4 names an `at` field, and the record envelope already carries `time` (`_envelope.schema.json:9`, "when the writer appended it"). | Settled by the leader on 2026-12-04: `at` is dropped. The envelope `time` is the clear moment, so the record holds one timestamp. Schema, catalog example, C4.5 and C4.6 above show the corrected shape. |
+| E3 | Clause 5 cites `modules.md:189` for the removed `done` sentence. In tree `003bdec` the sentence is on `modules.md:190`. | Settled: C5.2 quotes line 190. |
+| E4 | Clause 5 calls the third edit a "holdout row". `hooks.md` has no holdout table row; the sentence that matches holdout reads through `Bash` is the note under the Events table at `:48-51`. | Settled: C5.3 edits that note, which is where the PreToolUse row's holdout rule is explained. |
+| E5 | Clause 5 says `01-claim-and-build.puml:108` shows the Validator wake. | Confirmed at that line. |
+| E6 | Review round 1 (T10): clause 4's first shape kept `hold` required, so `celestia hold <agent> --clear-draft` could not clear a draft without also setting the flag, which RD-2 does not ask for (`reliability-decisions.md:27-29`). | Settled by the leader on 2026-12-04: `hold` is optional, a call names `hold`, `clear_draft`, or both, and a call with neither refuses `CF302`. With `clear_draft` alone the flag keeps its value. See C4.2, C4.3 and the amendment note in §4. |
+| E7 | Clause 6 says `epics.md:883` states "stdin wins when both are given". | Confirmed at that line in tree `003bdec`; C6 quotes it. Story 2.1 has one such sentence, and the `**And**` line below it stays. |
+| E8 | Clause 7 says the Input row is in `_api.json`. `_api.json` holds methods and their input schemas; the Input row is hand-written prose in `agent-commands.md:12`, and `tools/render_api.py:244` replaces only the Role table between the index markers. | Settled: C7 edits `agent-commands.md:12` directly. No `_api.json` field feeds that row, and a re-run of `render_api.py` leaves it in place. |
+
+Out of scope, recorded for the leader:
+
+- `P_INBOX_ITEM` also carries `session_id` (RD-4) and no `detail` example. C3 adds no example, so the rendered
+  `inbox.item.examples.json` shows no red-check item. Story 9.12's UAT may add one.
+- `designs/03-ingress-api/README.md` lists methods; `tools/render_api.py` rebuilt it and it now shows `control.hold`
+  unchanged apart from the description.
+
+## 7. Design package checks
+
+Run from `.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/designs/`, per
+`tools/README.md`.
+
+| Check | Result |
+| --- | --- |
+| `python3 tools/render_c4.py` | wrote `context.svg`, `container.svg`, 0 problems |
+| `python3 tools/render_records.py` | rendered 41 |
+| `python3 tools/render_api.py` | rendered 47 methods (33 agent commands) |
+| `validate_json.py 02-factory-records .` | ok, BAD 0 |
+| `validate_json.py 03-ingress-api .` | ok, BAD 0 |
+| `validate_json.py 05-claude-code-integration .` | ok, BAD 0 |
+| `validate_json.py 06-data-modeling .` | ok, BAD 0 |
+| `check_records_negative.py` | negative cases 460, wrongly accepted 0 |
+| `check_api.py` | methods 47, negative cases 281, problems 0 |
+| `python3 tools/check_gh.py` | commands 31, subcommands 16, problems 0 |
+| `check_settings.py` | files 2, problems 0 |
+| `check_hooks_negative.py` | negative cases 11, wrongly accepted 0 |
+| `check_data.py` | examples 12, negative cases 67, problems 0 |
+| `python3 tools/check_states.py` | every table matches its diagram, exit 0 |
+| `plantuml -tsvg -failfast2 *.puml` | every `06-data-modeling` diagram renders |
+| `xmllint --noout 00-c4/*.svg 09-story-pipeline/*.svg` | every SVG is well formed |

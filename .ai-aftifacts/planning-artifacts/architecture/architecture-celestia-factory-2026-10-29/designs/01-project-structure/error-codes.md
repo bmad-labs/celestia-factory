@@ -23,6 +23,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF206 | `BRANCH_NOT_OWN` | You can push only your own branch | `celestia push` |
 | refused | CF207 | `SESSION_NOT_FACTORY` | This process is not inside a session the Factory runner started | `SessionStart` hook, `hook.session-start`, every `agent.*` call from an unregistered process tree |
 | refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: `celestia escalation open`, or the Plan PR for the split; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
+| refused | CF209 | `GUARD_UNPARSEABLE` | This command cannot be read by the guard; rewrite it in a form the guard can parse, or run the write through `celestia` | `PreToolUse` hook (AD-10) |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file is busy; call again with the same request id | `JsonlRecordRepository` (every write) |
 | refused | CF302 | `STATE_MOVE_INVALID` | This state change is not allowed from the current state | `celestia run set`, `celestia help-request *`, `celestia escalation open`, runner |
 | refused | CF303 | `NOT_OWNER` | Another Agent owns this record or state | every write |
@@ -56,6 +57,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF610 | `PLAN_INVALID` | `factory-plan.yaml` breaks a rule: a duplicate Story or work-unit id, a `depends_on` that names no Story, a dependency cycle, a Story the plan lists before its dependency, a Story whose id or unit does not match its flow, an ambiguous spec file, or a schema violation; the message names the Story id, the cycle, or the JSON path; fix the plan in a Plan PR and read it again | runner plan read, `SyncBoardCommand` |
 | failed | CF611 | `COMMAND_NOT_BUILT` | That command is not built yet; the message names the command, and a later Story adds it | runner socket, for an `agent.*` method no module serves yet |
 | refused | CF612 | `LOGIN_REQUIRED` | Claude Code is not logged in; open the printed sign-in URL, then run `celestia login --code <code>` | `start`, launch, `celestia login`; `celestia auth` with no runner, whose message names `celestia start` because the URL exists only while the runner holds a login child |
+| failed | CF613 | `VIEW_FAILED` | The iTerm2 view could not open; the message names the reason and the manual command, and shows no AppleScript text | `celestia open`, `celestia start` |
 | failed | CF999 | `UNKNOWN` | Unexpected error; the runner log has the detail | any unhandled error |
 
 ## Status mapping

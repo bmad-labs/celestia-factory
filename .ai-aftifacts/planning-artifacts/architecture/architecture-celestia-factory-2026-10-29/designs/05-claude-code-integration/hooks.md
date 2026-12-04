@@ -47,7 +47,8 @@ Until Story 1.12 brought the doorbell, the `SessionStart` answer of a Role hook 
 
 `MultiEdit` and `NotebookEdit` are covered because they write files. Holdout reads through `Bash` are matched on the
 `command` text, never the `description` (AD-10); `git show` and `git log -p` of holdout history stay an accepted MVP
-risk.
+risk. A `Bash` exclude pathspec (`:!`, `:(exclude)`) is not a holdout read: it denies nothing, writes no
+`guard.alert` and sets no `holdout_read` (AD-10, Story 9.1).
 
 ## The project guard (`settings/project.settings.json`)
 

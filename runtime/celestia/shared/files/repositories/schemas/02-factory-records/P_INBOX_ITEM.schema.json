@@ -45,6 +45,23 @@
       "minLength": 1,
       "maxLength": 200,
       "description": "One line for the Agent"
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The session a notice was written for. Required when the notice text is a shutdown; a resumed session ignores a notice whose session_id is not its own (AD-1, RD-4)"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "The User's own words for a `user-reply`, `user-review` or `user-issue` item, as written on GitHub, cut at 4000 characters; `ref` keeps the link (CAP-11)"
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "The failing check's summary and the last lines of its output, on the Delivery Manager's item about a red check, cut at 4000 characters; `ref` keeps the check link (Story 9.12)"
     }
   }
 }

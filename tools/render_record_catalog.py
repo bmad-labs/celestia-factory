@@ -32,7 +32,7 @@ NAME_KINDS = {
     "memory": ("memory.added", "memory.retired"),
     "handover": ("handover.written",),
     "sessions": ("session.started", "session.ended"),
-    "inbox": ("inbox.item", "inbox.acked"),
+    "inbox": ("inbox.item", "inbox.acked", "hold.draft-cleared"),
     "channel": ("channel.created", "channel.member-added", "channel.message"),
     "help": ("help.opened", "help.replied", "help.moved-up"),
     "escalations": (

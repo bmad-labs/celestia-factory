@@ -37,12 +37,17 @@
             "description": "A fixed Agent id (`po`, `lab-1-dev`) or the display name the active Term Set gives it"
           },
           "hold": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Set or clear the flag. Omit it, with `clear_draft`, to leave the flag as it is"
+          },
+          "clear_draft": {
+            "type": "boolean",
+            "default": false,
+            "description": "Clear the Agent's prompt line with an interrupt and a line kill, and write one `hold.draft-cleared` record (RD-2). Refused when the Agent is not `idle`"
           }
         },
         "required": [
-          "agent_id",
-          "hold"
+          "agent_id"
         ],
         "additionalProperties": false
       }
@@ -143,7 +148,9 @@
                   "enum": [
                     "CF201",
                     "CF101",
-                    "CF102"
+                    "CF102",
+                    "CF302",
+                    "CF302"
                   ]
                 }
               }

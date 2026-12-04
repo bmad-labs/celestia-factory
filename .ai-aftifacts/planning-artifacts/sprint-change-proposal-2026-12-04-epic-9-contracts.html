@@ -1,0 +1,580 @@
+<!doctype html>
+<!--
+  Review pack — Epic 9 contract corrections, 2026-12-04.
+  Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
+  Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
+  (references/review-pack.md, "Diagram rules").
+  The seven clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  by "Correct the line"), so no
+  "your decision" badge appears and every review row states the recorded answer.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Epic 9 contract corrections — review pack</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  ol li .badge { margin-right: 6px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Epic 9 contract corrections</h1>
+  <p class="meta">Celestia Factory · 2026-12-04 · 7 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Behaviour changes</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#appendix">Full clause list</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge done">approved</span> — the User approved this clause on 2026-12-04</span>
+    <span><span class="badge open">applied</span> — the edit is in the design package</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td>
+        <td><b>7 clauses</b>: <b>5</b> technical-design contract, <b>1</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>7 applied</b>, <b>0 proposed</b>. Eleven files change; four are generated and were rebuilt.</td></tr>
+    <tr><td><b>Reason</b></td>
+        <td>Epic 9 has <b>four acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>three sentences</b> that contradict the documents above them, and <b>one row</b> that states a stdin wait without its bound. A builder would invent a contract of its own.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td>
+        <td><b class="v-ok">No change.</b> The same tasks remain: start the court, answer questions, stop it. No new setting of yours, and no command you type that you did not type before.</td></tr>
+    <tr><td><b>Status</b></td>
+        <td>Epic 9 batch <span class="badge done">approved 2026-12-04</span> <span class="badge open">applied</span> · this pack is its record</td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the product code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b>planner Agent</b>, which picks the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A wrong sentence causes one of two faults.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:300px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A sentence describes work that is not done</b></td>
+        <td>The reader checks for <b>an output that does not exist</b>. A later builder assumes the work is present, so it is omitted or duplicated.</td>
+        <td>The module map gave the <code>done</code> commit to the Story merge path <span class="del">and said the sync writes none</span>. AD-6 gives it to <strong class="hl">the <code>main</code> → <code>staging</code> sync</strong>, so a builder following the module map would omit the write.</td></tr>
+    <tr><td><b>A sentence omits a fact that is needed</b></td>
+        <td>The reader has <b>no answer</b> and must infer one. Two readers can infer differently.</td>
+        <td>AC 9.14-2 says an unparseable command is refused "with its own code, not <code>CF204</code>". The error catalogue listed <strong class="hl">no such code</strong>, so the builder had to mint one.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Behaviour changes</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 4</p>
+
+<div class="card" id="item-c1">
+  <h3>3.1 A command the guard cannot parse gets its own code <span class="badge done">approved 2026-12-04</span> <span class="badge open">clause 1</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The <span class="term" data-tip="The hook that reads a tool call before it runs and may deny it (AD-9, AD-10).">guard</span> sends every <code>gh</code> write deny to <code>CF204</code>, whose message says "write through <code>celestia</code>". A command it cannot parse <span class="chg">lands in the same deny</span>, so the Agent reads the wrong reason.</dd>
+    <dt>After</dt><dd>A command the <span class="term" data-tip="The rule that denies `gh` write subcommands in a Bash call. It reads the command text (D12).">tripwire</span> cannot parse answers <span class="add"><code>CF209 GUARD_UNPARSEABLE</code></span>. The message names two routes: rewrite the command, or write through <code>celestia</code>. A parseable <code>gh</code> write still answers <code>CF204</code>.</dd>
+    <dt>Reason</dt><dd>AC 9.14-2 asks for "its own code and message, not <code>CF204</code>". <strong class="hl">Without the code, the builder picks a name and the next reader cannot tell the two denials apart.</strong></dd>
+    <dt>Observed by</dt><dd><b>Every Agent</b> that runs a Bash call, and the <b>User</b>, who reads the health rows built from these denies.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>Agent runs a Bash call
+   │
+   ▼
+tripwire reads the command text
+   │
+   ▼
+<span class="del">cannot parse the command</span>
+   │
+   ▼
+<span class="del">deny: CF204</span>
+<span class="del">"write through celestia"</span>
+   │
+   ▼
+<span class="del">Agent retries the same shape,</span>
+<span class="del">or reports the wrong fault</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>Agent runs a Bash call
+   │
+   ▼
+tripwire reads the command text
+   │
+   ▼
+<span class="add">cannot parse the command</span>
+   │
+   ▼
+<span class="add">deny: CF209 GUARD_UNPARSEABLE</span>
+<span class="add">"rewrite it, or use celestia"</span>
+   │
+   ▼
+<span class="add">Agent rewrites the command</span>
+<span class="add">in a form the guard reads</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c1-done"> Reviewed</label>
+    <span>Decision <span class="badge done">approved 2026-12-04</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c2">
+  <h3>3.2 A view that cannot open answers with a code <span class="badge done">approved 2026-12-04</span> <span class="badge open">clause 2</span></h3>
+  <dl>
+    <dt>Current</dt><dd>When <span class="term" data-tip="The app that draws the Factory and Labs tabs on the User's screen (D26).">iTerm2</span> refuses the AppleScript call, <code>celestia open</code> passes on <span class="chg">the raw AppleScript text</span>. The 600 block ends at <code>CF612</code>, so no code names this failure.</dd>
+    <dt>After</dt><dd>The command answers <span class="add"><code>CF613 VIEW_FAILED</code></span> with one sentence that names the reason and the manual attach command. No AppleScript text reaches the answer.</dd>
+    <dt>Reason</dt><dd>AC 9.8-4 asks for "a <code>CF</code> code, one sentence, and no raw AppleScript error", and FR-43 asks every command to end with a sentence. <strong class="hl">A failed view is the one exit with no sentence today.</strong></dd>
+    <dt>Observed by</dt><dd><b>The User</b>, who runs <code>celestia open</code> or <code>celestia start</code>.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>User runs celestia open
+   │
+   ▼
+AppleScript tells iTerm2
+to open the window
+   │
+   ▼
+<span class="del">iTerm2 refuses: closed,</span>
+<span class="del">or automation denied</span>
+   │
+   ▼
+<span class="del">answer holds the raw</span>
+<span class="del">AppleScript error text</span>
+   │
+   ▼
+<span class="del">no code, no next step</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>User runs celestia open
+   │
+   ▼
+AppleScript tells iTerm2
+to open the window
+   │
+   ▼
+<span class="add">iTerm2 refuses: closed,</span>
+<span class="add">or automation denied</span>
+   │
+   ▼
+<span class="add">answer: CF613 VIEW_FAILED</span>
+<span class="add">reason + manual attach line</span>
+   │
+   ▼
+<span class="add">no AppleScript text</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c2-done"> Reviewed</label>
+    <span>Decision <span class="badge done">approved 2026-12-04</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c3">
+  <h3>3.3 The red-check item carries the check's output <span class="badge done">approved 2026-12-04</span> <span class="badge open">clause 3</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The <span class="term" data-tip="The work or notice that waits for one Agent in its inbox (D10).">inbox item</span> about a red check carries <code>summary</code>, capped at <span class="chg">200 characters</span>, and <code>ref</code>, the check link. The last lines of the check's output have no field.</dd>
+    <dt>After</dt><dd><code>inbox.item</code> gains <span class="add">an optional <code>detail</code> string, max 4000</span>: the failing check's summary and the last lines of its output. <code>ref</code> keeps the link.</dd>
+    <dt>Reason</dt><dd>AC 9.12-5 asks that the <span class="term" data-tip="The Agent that watches CI and the PR grade and tells the Dev Agent what failed.">Delivery Manager</span>'s item carry both. <strong class="hl">A 200-character summary cannot hold a failing command's output</strong>, so the DM would open GitHub for every red check.</dd>
+    <dt>Observed by</dt><dd><b>The Delivery Manager</b>, which reads the item, and the <b>Dev Agent</b>, which reads the DM's reply.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>CI check fails at a SHA
+   │
+   ▼
+runner grades the PR
+   │
+   ▼
+runner writes inbox.item
+for the Delivery Manager
+   │
+   ▼
+<span class="del">summary: 200 chars</span>
+<span class="del">ref: check link</span>
+   │
+   ▼
+<span class="del">DM opens GitHub to read</span>
+<span class="del">why the check failed</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>CI check fails at a SHA
+   │
+   ▼
+runner grades the PR
+   │
+   ▼
+runner writes inbox.item
+for the Delivery Manager
+   │
+   ▼
+<span class="add">summary: 200 chars</span>
+<span class="add">detail: failure + last lines</span>
+<span class="add">ref: check link</span>
+   │
+   ▼
+<span class="add">DM reads the reason in place</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c3-done"> Reviewed</label>
+    <span>Decision <span class="badge done">approved 2026-12-04</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c4">
+  <h3>3.4 The User can clear a stuck draft <span class="badge done">approved 2026-12-04</span> <span class="badge open">clause 4</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>control.hold</code> takes <code>agent_id</code> and <code>hold</code> only. A <span class="term" data-tip="Text already typed into an Agent's prompt line and never submitted. It blocks the gated send-keys wake (AD-12, RD-2).">draft</span> in the Agent's prompt line <span class="chg">survives every command</span>, and the <span class="term" data-tip="The third rung of the wake order: the runner types into the Agent's pane with tmux send-keys, only while the Agent is not on hold.">send-keys rung</span> stays blocked.</dd>
+    <dt>After</dt><dd><code>celestia hold &lt;agent&gt; --clear-draft</code> adds <span class="add">an optional <code>clear_draft</code> boolean</span> and makes <code>hold</code> <span class="add">optional</span>, so a call names <code>hold</code>, <code>clear_draft</code>, or both; with <code>clear_draft</code> alone the flag does not change. It clears the prompt line with an interrupt and a line kill, refuses with <code>CF302</code> when the Agent is not <code>idle</code> or when neither action is named, and writes <span class="add">one <code>hold.draft-cleared</code> <span class="term" data-tip="One line in .factory/agents/<id>/inbox.jsonl, holding agent_id, session_id, the cleared text and the time.">record</span></span>.</dd>
+    <dt>Reason</dt><dd>RD-2 decides it and AC 9.9-4 asks that the cleared text be in a record, "so a destructive line cannot fire later unseen". <strong class="hl">Without the flag, a stuck court has no recovery short of a restart.</strong></dd>
+    <dt>Observed by</dt><dd><b>The User</b>, who runs the flag, and the <b>Agent</b>, whose prompt line is empty again.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>User types a draft in a pane
+   │
+   ▼
+Agent is idle, line is full
+   │
+   ▼
+runner wants the send-keys rung
+   │
+   ▼
+<span class="del">draft blocks the rung</span>
+   │
+   ▼
+<span class="del">celestia hold only holds</span>
+<span class="del">or releases; draft stays</span>
+   │
+   ▼
+<span class="del">RUN STALLS</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>User types a draft in a pane
+   │
+   ▼
+Agent is idle, line is full
+   │
+   ▼
+runner wants the send-keys rung
+   │
+   ▼
+<span class="add">user: hold --clear-draft</span>
+   │
+   ▼
+<span class="add">interrupt + line kill,</span>
+<span class="add">write hold.draft-cleared</span>
+   │
+   ▼
+<span class="add">rung runs; cleared line kept</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c4-done"> Reviewed</label>
+    <span>Decision <span class="badge done">approved 2026-12-04</span></span>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>Three clauses: three design sentences, one build-plan sentence, and one design row. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document or the code already gives, or states a case an Epic 9 acceptance criterion already tests.</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>5.1</td>
+        <td><code>designs/01-project-structure/modules.md:178</code><br>The <code>ReadBuildResultUseCase</code> row: which Agents the runner wakes when a build result is written.</td>
+        <td>The wake list names <span class="del">the Delivery Manager only</span>.</td>
+        <td><span class="add">The Delivery Manager, and the Lab's App Validator with a <code>build-result</code> item</span>, as <code>07-sequences/01-claim-and-build.puml:108</code> shows.</td>
+        <td>Story 9.3's second AC asks for both wakes, and <strong>the builder would write one</strong>.</td></tr>
+    <tr><td>5.2</td>
+        <td><code>designs/01-project-structure/modules.md:190</code><br>The <code>SyncStagingCommand</code> row: what the <code>main</code> → <code>staging</code> sync writes.</td>
+        <td><span class="del">"It writes no <code>done</code> commit: a merged Setup Story's status-only <code>done</code> commit belongs to the Story merge path (Epic 5)."</span></td>
+        <td><span class="add">No such clause.</span> AD-6 (<code>ARCHITECTURE-SPINE.md:239</code>) gives that write to this sync, and AD-7 fixes the topology that lets it land on <code>staging</code>.</td>
+        <td>A setup Story never reaches <code>done</code>, and <strong>Story 9.4's third AC cannot pass</strong>.</td></tr>
+    <tr><td>5.3</td>
+        <td><code>designs/05-claude-code-integration/hooks.md:48</code><br>The note that explains how a holdout read through <code>Bash</code> is matched.</td>
+        <td>The note covers <span class="del">the command text and the accepted <code>git show</code> risk only</span>.</td>
+        <td><span class="add">A <code>Bash</code> exclude pathspec (<code>:!</code>, <code>:(exclude)</code>) is not a holdout read: it denies nothing, writes no <code>guard.alert</code> and sets no <code>holdout_read</code>.</span></td>
+        <td>Story 9.1's fifth AC asks for the rule, and <strong>the hook denies a safe command</strong>.</td></tr>
+    <tr><td>6</td>
+        <td><code>.ai-aftifacts/planning-artifacts/epics.md:883</code><br>Story 2.1, the acceptance criterion that says how an Agent passes command input.</td>
+        <td><span class="del">"stdin wins when both are given"</span>: a command with flags still reads stdin.</td>
+        <td><span class="add">"With any flag, stdin is not read; with no flag, stdin is read only when input is ready at once, and an open stdin with no data is <code>{}</code>."</span></td>
+        <td>Story 9.2 and the design state the opposite, so <strong>one document fails whichever way the builder reads it</strong>.</td></tr>
+    <tr><td>7</td>
+        <td><code>designs/03-ingress-api/agent-commands.md:12</code><br>The Input row: how long the CLI waits for stdin before it runs with <code>{}</code>.</td>
+        <td><span class="del">"stdin is read only when input is ready at once"</span>, with no bound.</td>
+        <td><span class="add">"the CLI waits at most 0.2 s for the first byte and at most 5 s for the whole object"</span>.</td>
+        <td>The row promises an instant read, and <strong>a caller cannot tell how long a call may hold</strong>.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> The same three tasks: start the court, answer questions, stop it. One new word enters the <code>factory</code> skill: "clear the draft on &lt;agent&gt;".</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> Every clause serves an acceptance criterion already in <code>epics.md</code>.</td></tr>
+    <tr><td>Architecture</td><td><b class="v-ok">No change.</b> AD-6, AD-7, AD-9, AD-10 and AD-12 already state these rules; the batch cites them and edits no spine line.</td></tr>
+    <tr><td>Agent behaviour</td><td><span class="v-watch">Three changes:</span> a new refusal code for an unparseable command; a new refusal code for a failed view; a new flag that clears a draft.</td></tr>
+    <tr><td>Stored data</td><td><span class="v-watch">Two additions.</span> One optional field on <code>inbox.item</code>, and one record kind, <code>hold.draft-cleared</code>, on the existing inbox file.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> The rebuilt schema, doc and index files revert with their sources; no data migration exists.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Five Stories stop at a missing contract.</span> 9.14 mints a code, 9.8 returns a bare error, 9.12 truncates the output, 9.9 cannot add the flag, and 9.3, 9.4 and 9.1 build against a false sentence; 9.2 reads the opposite rule in the build plan.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 From an acceptance criterion to code the builder can write</h3>
+<p>Two complete diagrams. The left one is the flow as it stands. The right one is the flow after the batch. Both show the same five steps; colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p><pre>1  AC names a surface
+   "its own code, not CF204"
+        │
+        ▼
+2  design package is read
+        │
+        ▼
+3  <span class="del">no code, no field, no flag</span>
+        │
+        ▼
+4  <span class="del">builder invents a name</span>
+   <span class="del">or copies CF204</span>
+        │
+        ▼
+5  <span class="del">UAT judges a surface</span>
+   <span class="del">no document promised</span></pre></div>
+  <div><p class="label">After</p><pre>1  AC names a surface
+   "its own code, not CF204"
+        │
+        ▼
+2  design package is read
+        │
+        ▼
+3  <span class="add">CF209, detail, --clear-draft</span>
+   <span class="add">sit in the package</span>
+        │
+        ▼
+4  <span class="add">builder follows the row</span>
+        │
+        ▼
+5  <span class="add">UAT judges the named</span>
+   <span class="add">surface and finds it</span></pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL            USER APPROVAL      EDIT SOURCES         REGENERATE          VERIFY              COMMIT
+7 clauses      ───▶ "Approve all   ───▶ 11 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
+with before/        five"              error-codes.md       render_api           checks, all     then Story 9.2
+after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)    pass            (build order)</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.1</b> A stop notice ends with its session</td><td>Clause 5.3</td><td>The hook denies an exclude pathspec, and <strong>the fifth AC cannot pass</strong>.</td></tr>
+    <tr><td><b>9.3</b> The build-result waits for the PR and wakes the App Validator</td><td>Clause 5.1</td><td>The row names one receiver, so <strong>the Validator is never woken</strong> by the reader.</td></tr>
+    <tr><td><b>9.4</b> A setup Story reaches <code>main</code></td><td>Clause 5.2</td><td>The module map forbids the sync's <code>done</code> write, so <strong>the Story never reaches <code>done</code></strong>.</td></tr>
+    <tr><td><b>9.8</b> Every command ends with a sentence</td><td>Clause 2</td><td>No <code>CF</code> code exists for a failed view, so <strong>the fourth AC cannot pass</strong>.</td></tr>
+    <tr><td><b>9.9</b> Small failures speak once</td><td>Clause 4</td><td>No request field and no record kind exist, so <strong>the fourth AC cannot pass</strong>.</td></tr>
+    <tr><td><b>9.12</b> Gates judge the real thing</td><td>Clause 3</td><td>No field holds a check's output, so <strong>the fifth AC cannot pass</strong>.</td></tr>
+    <tr><td><b>9.14</b> Guards judge the command, not its text</td><td>Clause 1</td><td>An unparseable command borrows <code>CF204</code>, so <strong>the second AC cannot pass</strong>.</td></tr>
+    <tr><td><b>9.2</b> A <code>celestia</code> call never waits on its own input</td><td>Clauses 6, 7</td><td>Story 2.1 says the opposite of Story 9.2's rule, and the design row names no bound, so <strong>one document fails whichever way the builder reads it</strong>.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+
+<p>All seven clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with the answer "Micro-fix, verifier only". No clause waits for an answer.</p>
+
+<ol>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF613 VIEW_FAILED</code> to the error catalogue.</b> <code>celestia open</code> and <code>start</code> answer it when the iTerm2 view cannot open.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Add an optional <code>detail</code> string, max 4000, to <code>inbox.item</code>.</b> It carries the red check's summary and output.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>--clear-draft</code> to <code>celestia hold</code>, and the record kind <code>hold.draft-cleared</code>.</b> The flag refuses a non-<code>idle</code> Agent with <code>CF302</code>.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Correct three design sentences with no behaviour change.</b> They contradict the sequence diagram, AD-6 and AC 9.1-5.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Correct Story 2.1's stdin rule in <code>epics.md</code> to the CAP-2 rule.</b> With any flag, stdin is not read; with no flag, stdin is read only when input is ready at once.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>State the bounded stdin wait in the Input row.</b> At most 0.2 s for the first byte and at most 5 s for the whole object.</li>
+</ol>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>7 clauses with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>designs/01-project-structure/error-codes.md:26</code> — the error table, after the <code>CF208</code> row</td>
+        <td>No row. An unparseable command falls to <code>CF204</code>.</td>
+        <td><span class="add">refused · <code>CF209</code> · <code>GUARD_UNPARSEABLE</code> · "This command cannot be read by the guard; rewrite it in a form the guard can parse, or run the write through <code>celestia</code>" · <code>PreToolUse</code> hook (AD-10)</span></td>
+        <td>New row</td><td><strong class="hl">AC 9.14-2 asks for its own code, not CF204.</strong> Story 9.14.</td></tr>
+    <tr><td>2</td><td><code>designs/01-project-structure/error-codes.md:60</code> — the error table, after the <code>CF612</code> row</td>
+        <td>No row. The 600 block ends at <code>CF612</code>.</td>
+        <td><span class="add">failed · <code>CF613</code> · <code>VIEW_FAILED</code> · "The iTerm2 view could not open; the message names the reason and the manual command, and shows no AppleScript text" · <code>celestia open</code>, <code>celestia start</code></span></td>
+        <td>New row</td><td><strong class="hl">AC 9.8-4 asks for a code and no raw AppleScript text.</strong> Story 9.8.</td></tr>
+    <tr><td>3</td><td><code>designs/02-factory-records/P_INBOX_ITEM.schema.json:60</code> — the payload, after <code>text</code></td>
+        <td><code>summary</code> (200) and <code>ref</code>; no field for output.</td>
+        <td><span class="add">Optional <code>detail</code>, string, max 4000: the failing check's summary and the last lines of its output; <code>ref</code> keeps the check link.</span></td>
+        <td>New optional field</td><td><strong class="hl">AC 9.12-5 asks for both in the DM's item.</strong> Story 9.12.</td></tr>
+    <tr><td>4</td><td><code>designs/03-ingress-api/_api.json:5090</code>, <code>:5102</code>, <code>:5195</code>; <code>designs/03-ingress-api/user-control.md:14</code>; <code>designs/02-factory-records/_catalog.json:497</code>; <code>designs/02-factory-records/P_HOLD_DRAFT_CLEARED.schema.json</code>; <code>designs/README.md:102</code>; <code>designs/01-project-structure/modules.md:35</code>, <code>:45</code></td>
+        <td><code>control.hold</code> takes <code>agent_id</code> and <code>hold</code>; no clear-draft record.</td>
+        <td><span class="add">Optional <code>hold</code> (flag unchanged when omitted); optional <code>clear_draft</code> (default false); <code>CF302</code> when the Agent is not <code>idle</code> or neither is given; CLI flag <code>--clear-draft</code>; kind <code>hold.draft-cleared</code> with <code>agent_id</code>, <code>session_id</code> and <code>text</code> (max 4000); the envelope <code>time</code> holds the clear moment.</span></td>
+        <td>One field, one error row, one CLI flag, one record kind</td><td><strong class="hl">RD-2 decides it; AC 9.9-4 asks for the cleared text in a record.</strong> Story 9.9.</td></tr>
+    <tr><td>5</td><td><code>designs/01-project-structure/modules.md:178</code>, <code>:190</code>; <code>designs/05-claude-code-integration/hooks.md:48</code></td>
+        <td>The build-result row names the DM only; the sync row denies its <code>done</code> write; the holdout note omits exclude pathspecs.</td>
+        <td><span class="add">The row also wakes the App Validator with a <code>build-result</code> item; the denying clause is removed; the note states an exclude pathspec is not a holdout read.</span></td>
+        <td>Two sentences corrected, one added</td><td><strong class="hl">Stories 9.3, 9.4 and 9.1 test the corrected behaviour.</strong> No behaviour change in itself.</td></tr>
+    <tr><td>6</td><td><code>.ai-aftifacts/planning-artifacts/epics.md:883</code> — Story 2.1, the acceptance criterion that says how an Agent passes command input</td>
+        <td>"<span class="del">stdin wins when both are given</span>": a command with flags still reads stdin.</td>
+        <td><span class="add">"With any flag, stdin is not read; with no flag, stdin is read only when input is ready at once, and an open stdin with no data is <code>{}</code>."</span></td>
+        <td>One sentence replaced; the <code>**And**</code> line below it stays</td><td><strong class="hl">CAP-2 and Story 9.2 state the opposite.</strong> The User approved the line on 2026-12-04.</td></tr>
+    <tr><td>7</td><td><code>designs/03-ingress-api/agent-commands.md:12</code> — the Input row, one sentence inside it</td>
+        <td>"stdin is read only when <span class="del">input is ready at once</span>"; no bound.</td>
+        <td><span class="add">"stdin is read only when it is ready at once — the CLI waits at most 0.2 s for the first byte and at most 5 s for the whole object"</span>.</td>
+        <td>One sentence; the rest of the row stays</td><td><strong class="hl">The implementation waits these bounds.</strong> The User approved the row on 2026-12-04.</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>error-codes.md</code>, <code>modules.md</code>, <code>P_INBOX_ITEM.schema.json</code>, <code>P_HOLD_DRAFT_CLEARED.schema.json</code>, <code>_catalog.json</code>, <code>_api.json</code>, <code>user-control.md</code>, <code>hooks.md</code>, <code>designs/README.md</code>, <code>epics.md</code>, <code>reliability-decisions.md</code>, <code>01-claim-and-build.puml</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-12-04-epic-9';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.review select'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  selects.forEach(function (s) {
+    if (state[s.dataset.key]) s.value = state[s.dataset.key];
+    s.addEventListener('change', function () { state[s.dataset.key] = s.value; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

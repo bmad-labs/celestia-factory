@@ -34,7 +34,7 @@ RECORDS: tuple[dict[str, object], ...] = (
     },
     {
         "name": "inbox",
-        "kinds": ("inbox.item", "inbox.acked",),
+        "kinds": ("inbox.item", "inbox.acked", "hold.draft-cleared",),
         "root": "agent",
         "path": "inbox.jsonl",
     },
