@@ -27,6 +27,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.inbox import inbox_log, notice, summary
 from celestia.shared.domain.rules.record_files import agent_dir
+from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
 from celestia.shared.domain.rules.session_health import is_early_crash, verdict_for
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.session_verdict import EndReason
@@ -185,15 +186,8 @@ class RefreshSessionStatusUseCase:
 
         Its marker in the request id makes later ticks idempotent, and only the first one tells the DM.
         """
-        fields = {
-            "agent_id": entry.agent_id,
-            "session_id": entry.session_id,
-            "end_reason": end_reason,
-            "compactions": entry.compactions,
-            # A closed tab and a crash both run no final save (AD-1).
-            "final_save": False,
-        }
-        request_id = f"runner:session:{entry.session_id}:end:{entry.marker}"
+        fields = session_end_fields(entry, end_reason, final_save=False)
+        request_id = session_end_request_id(entry)
         path = f"{agent_dir(entry.agent_id)}/sessions.jsonl"
         existing = self._records.find_by_request_id(path, request_id)
         if existing is not None:

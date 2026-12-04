@@ -456,3 +456,39 @@ def test_should_refuse_cf608_when_a_term_set_entry_has_no_string_name(node_confi
     error = caught.value
     assert error.error_code is ErrorCode.CONFIG_INVALID
     assert error.message == "term-sets/teyvat.toml: names.po: the display name must be a string"
+
+
+def test_should_read_the_timeouts_table_when_factory_toml_holds_one(node_config):
+    # Arrange
+    with (node_config / "factory.toml").open("a", encoding="utf-8") as file:
+        file.write(
+            "\n[timeouts]\nbusy_no_progress_min = 7\nbuild_pr_wait_min = 21\nmetric_reading_stale_min = 9\n"
+        )
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    timeouts = config.factory.timeouts
+    assert (
+        timeouts.busy_no_progress_min,
+        timeouts.build_pr_wait_min,
+        timeouts.metric_reading_stale_min,
+    ) == (7, 21, 9)
+
+
+def test_should_keep_rd_1_defaults_when_factory_toml_holds_no_timeouts_table(node_config):
+    # Arrange
+    text = (node_config / "factory.toml").read_text(encoding="utf-8")
+    assert "[timeouts]" not in text
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    timeouts = config.factory.timeouts
+    assert (
+        timeouts.busy_no_progress_min,
+        timeouts.build_pr_wait_min,
+        timeouts.metric_reading_stale_min,
+    ) == (5, 15, 5)

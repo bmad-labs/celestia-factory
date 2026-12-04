@@ -8,7 +8,9 @@ from celestia.modules.delivery.models.responses.build_result_response import Bui
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS
@@ -17,22 +19,26 @@ from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
+from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.build_result import (
     BUILD_RESULT,
     EVIDENCE,
+    IN_REVIEW,
     UNKNOWN_COMMIT,
     BuildOutcome,
     baseline_revision,
     build_outcome,
     has_result,
+    pr_wait_outcome,
+    result_for_head,
 )
 from celestia.shared.domain.rules.inbox import ITEM, inbox_log, summary
 from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.story_spec import spec_hint, spec_paths, spec_status
-from celestia.shared.domain.rules.story_worktree import story_worktree
+from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -46,6 +52,7 @@ HEAD = "HEAD"
 RUNS = "runs"
 DEV_AGENT = Role.DEV.value
 DM = Role.DELIVERY_MANAGER.value
+VALIDATOR = Role.VALIDATOR.value
 BUILD_RESULT_ITEM = "build-result"
 STORY_END = "story-end"
 
@@ -64,6 +71,10 @@ class ReadBuildResultUseCase:
     PR would miss" and not "the files the runner is about to take away" (AD-6 `:237`, D3). Nothing here
     moves a run state and nothing here writes `done`: `validating` is the App Validator's and `reviewing`
     is the Review Lead's (AD-11 `:341-342`).
+
+    An `in-review` result waits for its PR: the remote branch must hold `HEAD` and an open Story PR must
+    have that head before the result is written and the session ends. The wait's first sighting lives in
+    this use case's memory, so a runner restart restarts it (Story 9.3 G1).
     """
 
     def __init__(
@@ -71,6 +82,9 @@ class ReadBuildResultUseCase:
         records: RecordRepository,
         registry: RegistryRepository,
         git: GitApi,
+        github: GitHubApi,
+        app_token: AppTokenApi,
+        config: ConfigRepository,
         locks: SessionLockApi,
         process: ProcessApi,
         bus: CommandBus,
@@ -80,11 +94,16 @@ class ReadBuildResultUseCase:
         self._records = records
         self._registry = registry
         self._git = git
+        self._github = github
+        self._app_token = app_token
+        self._config = config
         self._locks = locks
         self._process = process
         self._bus = bus
         self._home = home
         self._now = now
+        # When each Story's spec first read `in-review` with no PR at HEAD; a restart loses it (G1).
+        self._first_seen: dict[str, datetime] = {}
 
     def execute(self, session_id: str) -> BuildResultResponse:
         """`hook.stop`: a turn ended, so read the build of the Dev Agent session that ended.
@@ -96,6 +115,9 @@ class ReadBuildResultUseCase:
         `DispatchStoryUseCase` answers `CF602` while a live Dev Agent holds it (AD-1 `:125`,
         `epics.md:1328-1329`). The DM's claim is written first, so `ReconcileRunsUseCase` retries the
         dispatch once the shutdown finishes and no Lab loop is lost (Story 4.8).
+
+        An `in-review` spec with no PR at `HEAD` writes nothing and this returns, so the session keeps
+        running until the wait ends or the PR appears (Story 9.3 AC1).
         """
         session = self._session(session_id)
         if session.role is not Role.DEV or session.story_id is None:
@@ -136,7 +158,7 @@ class ReadBuildResultUseCase:
 
     def _read(self, story_id: str, records: list[Record]) -> BuildOutcome | None:
         """One run's result, written and reported; None when this attempt is read already, not building,
-        or a turn that committed nothing and flipped nothing."""
+        waiting for its PR, or a turn that ended before a build verdict."""
         run = Run.from_records(records)
         if run.state is not RunState.BUILDING or run.lab_id is None:
             return None
@@ -144,6 +166,8 @@ class ReadBuildResultUseCase:
         worktree = story_worktree(self._home.work, run.lab_id, story_id)
         head = self._git.ref_sha(worktree, HEAD)
         if has_result(records, head):
+            # The head's result is written: only a PR that arrived late is news (AC5).
+            self._ring_late(story_id, run.lab_id, records, worktree, head)
             return None
         evidence = self._keep_evidence(worktree, story_id)
         specs = self._committed_specs(worktree, head, story_id)
@@ -161,13 +185,83 @@ class ReadBuildResultUseCase:
         )
         if outcome is None:
             return None
+        outcome = self._await_pr(story_id, worktree, head, outcome)
+        if outcome is None:
+            return None
         # A worktree this read cannot inspect counts as uncommitted work: no HEAD means no commit to read.
         dirty = True if head is None else bool(self._git.status(worktree))
         record = self._write(story_id, outcome, spec_path, head, baseline, dirty, evidence, run.lab_loop)
         if record is None:
             return None
-        self._ring(story_id, record, outcome)
+        self._ring(story_id, run.lab_id, record, outcome)
         return outcome
+
+    def _await_pr(
+        self, story_id: str, worktree: Path, head: str | None, outcome: BuildOutcome
+    ) -> BuildOutcome | None:
+        """The outcome once its PR proof holds, or None while the wait runs.
+
+        Only an `in-review` build needs the proof: a `blocked` build already names its reason and keeps
+        its DM ring (Story 9.3 G2). The first sighting stays in this use case's memory (G1).
+        """
+        if outcome.status != IN_REVIEW or head is None:
+            return outcome
+        now = self._now()
+        first_seen = self._first_seen.setdefault(story_id, now)
+        outcome = pr_wait_outcome(
+            outcome,
+            self._pr_at_head(worktree, story_id, head),
+            first_seen,
+            now,
+            self._config.load().factory.timeouts.build_pr_wait_min,
+            head,
+        )
+        if outcome is not None:
+            self._first_seen.pop(story_id, None)
+        return outcome
+
+    def _pr_at_head(self, worktree: Path, story_id: str, head: str) -> bool:
+        """True when the remote Story branch and an open PR both name `head`.
+
+        A fetch and two `gh` reads are the honest cost of proving it. A failed read answers False, so the
+        result is not written on no evidence; the next pass reads again and the wait still ends in
+        `blocked` when it passes.
+        """
+        branch = self._git.current_branch(worktree)
+        if not branch_is_ours(story_id, branch):
+            return False
+        try:
+            self._git.fetch(worktree, self._app_token.current())
+            if self._git.ref_sha(worktree, f"origin/{branch}") != head:
+                return False
+            pull = self._github.find_pr(branch)
+            if pull is None:
+                return False
+            return self._github.read_pr(pull.number).head_sha == head
+        except FactoryError as error:
+            logger.warning("%s: the Story PR did not read, the build result waits: %s", story_id, error)
+            return False
+
+    def _ring_late(
+        self, story_id: str, lab_id: str, records: list[Record], worktree: Path, head: str | None
+    ) -> None:
+        """Ring once when a PR appears for a recorded `in-review` head (AC5).
+
+        The Validator item is the marker: an item whose `ref` is the result's id means this head was rung
+        already, so no second fetch or `gh` read is spent. A recorded `blocked` head is not rung: its DM
+        item already names the reason (G2).
+        """
+        if head is None:
+            return
+        record = result_for_head(records, head)
+        if record is None or record.fields.get("status") != IN_REVIEW:
+            return
+        validator = f"{lab_id}-{VALIDATOR}"
+        if any(item.fields.get("ref") == record.id for item in self._records.records(inbox_log(validator))):
+            return
+        if not self._pr_at_head(worktree, story_id, head):
+            return
+        self._ring(story_id, lab_id, record, BuildOutcome(IN_REVIEW))
 
     def _committed_specs(
         self, worktree: Path, head: str | None, story_id: str
@@ -254,8 +348,12 @@ class ReadBuildResultUseCase:
             return None
         return None if written.id != record.id else written
 
-    def _ring(self, story_id: str, record: Record, outcome: BuildOutcome) -> None:
-        """One `build-result` item to the DM, then one wake; a failed wake never hides a written result."""
+    def _ring(self, story_id: str, lab_id: str, record: Record, outcome: BuildOutcome) -> None:
+        """One `build-result` item to the DM, and to the Lab's Validator for an `in-review` head.
+
+        A failed wake never hides a written result: the item is written, so the next tick rings again
+        (D16). The Validator's summary names the SHA to validate (`01-claim-and-build.puml:108`).
+        """
         text = f"Story {story_id} build result: {outcome.status}"
         if outcome.reason is not None:
             text = f"{text}; {outcome.reason}"
@@ -267,10 +365,27 @@ class ReadBuildResultUseCase:
             self._now(),
         )
         self._records.append(inbox_log(DM), item)
+        self._wake(DM)
+        if outcome.status != IN_REVIEW:
+            return
+        validator = f"{lab_id}-{VALIDATOR}"
+        sha = record.fields.get("head")
+        check = f"Story {story_id} build result: {outcome.status}; validate {str(sha)[:12]}"
+        item = Record.create(
+            RUNNER,
+            ITEM,
+            f"{RUNNER}:{BUILD_RESULT_ITEM}:{record.id}",
+            {"to": validator, "item": BUILD_RESULT_ITEM, "ref": record.id, "summary": summary(check)},
+            self._now(),
+        )
+        self._records.append(inbox_log(validator), item)
+        self._wake(validator)
+
+    def _wake(self, agent_id: str) -> None:
         try:
-            self._bus.execute(WakeAgentCommand(DM, BUILD_RESULT_ITEM))
+            self._bus.execute(WakeAgentCommand(agent_id, BUILD_RESULT_ITEM))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
-            logger.warning("%s: the build-result wake failed: %r", DM, error)
+            logger.warning("%s: the build-result wake failed: %r", agent_id, error)
 
     def _session(self, session_id: str) -> Session:
         """The registry entry of this hook's session; `CF207` when the runner started none."""
