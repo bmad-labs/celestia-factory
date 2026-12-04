@@ -46,7 +46,7 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | Rule | Input → output | Requirements |
 | --- | --- | --- |
 | `pr_grade` | CI results, App Validator results, verdict, risk flags and the Story's drifted Blueprint sections at one SHA → `gold`, `silver` or `bronze` + reasons; any drifted section is Bronze (`stale-blueprint`) | FR-33, AD-16 |
-| `risk_flags` | diff, `always_review` globs, Quality Contract diff → list of flags; an added dependency always raises `unplanned-dependency`, and the Delivery Manager states in the PR thread why a planned one is planned | FR-33, AD-18 |
+| `risk_flags` | diff, `always_review` globs, Quality Contract diff, and the Story's planned packages (`factory-plan.yaml` `stories[].dependencies`) → list of flags; an added package inside that list raises nothing, and one outside it raises `unplanned-dependency` (RD-8) | FR-33, AD-18, RD-8 |
 | `readiness_grade` | repo file checks, CI on `staging`, holdout results on the `staging` SHA → `bronze`, `silver` or `gold` | FR-32 |
 | `silver_review` | a Silver PR's reviews and comments, and the `github-watch.json` cursor → the new User reviews and comments, each with the PR number and the time | FR-33, D21 |
 | `can_claim` | Story, plan, running Stories, budget, plan limits, `paused`, the units with a pending Epic restart → `yes` or the refusing code | FR-7, AD-13, AD-20 |

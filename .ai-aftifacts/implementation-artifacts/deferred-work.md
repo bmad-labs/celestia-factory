@@ -533,3 +533,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-3-the-build-result-waits-for-the-pr-and-wakes-the-app-validator.md`
   summary: In UAT run `2026-12-05-01` the App Validator's own wake reached no rung (`w-3`), so it acted only after the Delivery Manager's message and left its `build-result` item unacked. A Validator that is busy or mid-turn needs the health row and a re-wake, not silence.
   evidence: medium. `tests/uat/run/2026-12-05-01/summary.md`; the item stayed unacked while the run moved to `validating`. Blocker: 9.5 owns the stranded-owner health row and the wake ladder. Unblock: 9.5 reports a busy/no-progress Agent and the re-wake reaches the socket or the bell.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-11-the-users-words-reach-the-agent.md`
+  summary: In UAT run `2026-12-05-02` the Delivery Manager never delivered a verdict request to the Review Lead after the Plan PR merged; only one logged pane nudge exists, so the review never started.
+  evidence: medium. `tests/uat/run/2026-12-05-02/summary.md`. A silent wait is exactly the 9.5 health row (a busy Agent with unacked items and no progress) and the wake ladder. Blocker: 9.5. Unblock: the health row names the DM and the Review Lead, and the wake reaches one rung.

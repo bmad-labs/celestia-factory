@@ -23,8 +23,9 @@ HOLDOUT_RESULT = "holdout.result"
 class RecordHoldoutResultUseCase:
     """`agent.holdout.result`: one Holdout Scenario run on one SHA (AD-10, AD-11, `modules.md:284`).
 
-    The record holds `{target, scenario_id, sha, result}` and, for a Story run, `story_id`: ids and one
-    result, never Scenario text, which the schema has no field for. A Story run appends to that Story's
+    The record holds `{target, scenario_id or criterion, sha, result}` and, for a Story run, `story_id`:
+    ids and one result, never Scenario text, which the schema has no field for. A Story no Holdout
+    Scenario covers records each proven acceptance criterion instead. A Story run appends to that Story's
     `runs/<id>/holdouts.jsonl`, and a `staging` run to `grades/staging-holdouts.jsonl`, which the Readiness
     Grade reads (AD-20 `:523`). The store answers a repeated `request_id` with the first record and refuses
     the same id with other fields as `CF104`, so a retry after a cut call writes nothing twice.
@@ -107,12 +108,14 @@ class RecordHoldoutResultUseCase:
 
 
 def _fields(request: HoldoutResultRequest) -> dict[str, Any]:
+    """The record's fields, with exactly one of `scenario_id` and `criterion` as the proven fact."""
     fields: dict[str, Any] = {
         "target": request.target,
-        "scenario_id": request.scenario_id,
         "sha": request.sha,
         "result": request.result,
     }
+    key = "scenario_id" if request.scenario_id is not None else "criterion"
+    fields[key] = request.scenario_id if request.scenario_id is not None else request.criterion
     if request.story_id is not None:
         fields["story_id"] = request.story_id
     return fields

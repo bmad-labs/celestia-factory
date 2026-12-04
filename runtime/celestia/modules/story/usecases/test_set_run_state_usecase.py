@@ -1016,7 +1016,7 @@ def test_should_refuse_cf304_and_write_nothing_when_the_story_has_no_holdout_at_
         act()
     assert (refused.value.error_code, len(_state_records(world))) == (ErrorCode.REVIEW_NOT_READY, 2)
     assert refused.value.message == (
-        "no Holdout Scenario ran at `3f9a1c2`; the App Validator proved nothing about this Story"
+        "no Holdout or criterion result ran at `3f9a1c2`; record the Holdout or criterion result your Story needs"
     )
 
 
@@ -2094,3 +2094,269 @@ def test_should_write_no_second_reading_when_the_state_move_replays(tmp_path):
 
     # Assert
     assert [record.kind for record in records.records(f"runs/{STORY}/cost.jsonl")] == ["cost.reading"]
+
+
+def _dm_items(world):
+    return world.records.records("agents/delivery-manager/inbox.jsonl")
+
+
+def test_should_write_one_detail_item_to_the_dm_when_the_review_gate_refuses(tmp_path):
+    # Arrange
+    gate = CheckRun("factory-quality", "completed", "success")
+    failed = CheckRun(
+        "factory-quality/tests",
+        "completed",
+        "failure",
+        None,
+        "3 tests failed\nE   assert 1 == 2",
+    )
+    checks = (gate, failed)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(pr=51))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    [item] = _dm_items(world)
+    assert item.fields["item"] == "health"
+    assert item.fields["ref"] == f"pr:51:sha:{VALIDATED_SHA}"
+    assert "factory-quality/tests: failure" in item.fields["detail"]
+    assert "assert 1 == 2" in item.fields["detail"]
+    assert VALIDATED_SHA in item.fields["detail"]
+    assert "assert 1 == 2" in refused.value.message
+
+
+def test_should_write_one_item_when_the_same_review_is_refused_twice(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality/tests", "completed", "failure"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    for _ in range(2):
+        with pytest.raises(FactoryError):
+            world.target.execute(_reviewing())
+
+    # Assert
+    assert len(_dm_items(world)) == 1
+
+
+class UnreadableDmInbox:
+    """A record store whose Delivery Manager inbox cannot be read, as a full disk leaves it."""
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def find_by_request_id(self, path, request_id):
+        if path == "agents/delivery-manager/inbox.jsonl":
+            raise OSError("the inbox is unreadable")
+        return self._inner.find_by_request_id(path, request_id)
+
+
+def _seed_criterion(world, criterion, result, sha=VALIDATED_SHA, token=None):
+    """One proven acceptance criterion the App Validator recorded at `sha`."""
+    content = {
+        "target": "story",
+        "criterion": criterion,
+        "sha": sha,
+        "result": result,
+        "story_id": STORY,
+    }
+    key = token or criterion
+    record = Record.create(
+        "lab-1-validator", "holdout.result", f"seed:criterion:{key}:{sha}:{result}", content, NOW
+    )
+    return world.records.append(f"runs/{STORY}/holdouts.jsonl", record)
+
+
+def _seed_validation(world, sha, token):
+    """A later `validating` move that recorded another SHA."""
+    record = Record.create(
+        "lab-1-validator",
+        "run.state-changed",
+        f"seed:validating:{token}",
+        {
+            "story_id": STORY,
+            "from": "building",
+            "to": "validating",
+            "lab_id": LAB,
+            "lab_loop": 0,
+            "review_cycle": 0,
+            "sha": sha,
+        },
+        NOW,
+    )
+    world.records.append(f"runs/{STORY}/state.jsonl", record)
+
+
+def test_should_write_one_reviewing_move_when_the_only_result_is_a_criterion(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality", "completed", "success"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+    _seed_criterion(world, "1-2-3", "pass")
+
+    # Act
+    presented = world.target.execute(_reviewing())
+
+    # Assert
+    assert presented.to_data()["to"] == "reviewing"
+    assert "criterion 1-2-3: pass" in presented.to_data()["review_packet"]
+
+
+def test_should_answer_cf304_when_the_dm_inbox_cannot_be_read(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality/tests", "completed", "failure"),)
+    inner = JsonlRecordRepository(
+        tmp_path / "factory",
+        FileWriteJournal(tmp_path / "journal.txt"),
+        JsonschemaValidator(),
+        lambda: NOW,
+    )
+    world = _world(tmp_path, checks=checks, records=UnreadableDmInbox(inner))
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.REVIEW_NOT_READY
+    assert "factory-quality/tests: failure" in refused.value.message
+
+
+def test_should_write_one_item_at_each_head_when_the_review_is_refused_twice(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality/tests", "completed", "failure"),)
+    second_sha = "7d1c2b3a4e5f60718293a4b5c6d7e8f901234567"
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+    with pytest.raises(FactoryError):
+        world.target.execute(_reviewing())
+    _seed_validation(world, second_sha, "second")
+
+    # Act
+    with pytest.raises(FactoryError):
+        world.target.execute(_reviewing(sha=second_sha))
+
+    # Assert
+    [first, second] = _dm_items(world)
+    assert first.request_id.startswith(f"runner:review-blocked:{STORY}:{VALIDATED_SHA}:")
+    assert second.request_id.startswith(f"runner:review-blocked:{STORY}:{second_sha}:")
+    assert first.request_id != second.request_id
+
+
+def test_should_cap_the_dm_detail_when_the_check_summary_is_sixty_four_kilobytes(tmp_path):
+    # Arrange
+    summary = "".join(f"E   line {number} " + "x" * 190 + "\n" for number in range(1, 321))
+    checks = (CheckRun("factory-quality/tests", "completed", "failure", None, summary),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(pr=51))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    [item] = _dm_items(world)
+    assert len(summary) >= 64_000
+    assert len(refused.value.message) <= 4_000
+    assert "factory-quality/tests: failure" in refused.value.message
+    assert "E   line 1 " in refused.value.message
+    assert "E   line 320" in refused.value.message
+    assert len(item.fields["detail"]) <= 4_000
+    assert item.fields["detail"].startswith(f"PR 51 at {VALIDATED_SHA}:")
+
+
+def test_should_slice_the_dm_detail_at_the_item_limit_when_the_refusal_is_long(tmp_path):
+    # Arrange
+    world = _world(tmp_path, checks=(CheckRun("factory-quality", "completed", "success"),))
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+    _seed_criterion(world, "x" * 5_000, "fail", token="long")
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(pr=51))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    [item] = _dm_items(world)
+    expected = (f"PR 51 at {VALIDATED_SHA}:\n" + refused.value.message)[:4_000]
+    assert item.fields["detail"] == expected
+    assert len(item.fields["detail"]) == 4_000
+
+
+def test_should_keep_stdout_lines_when_stderr_lines_follow_them_in_cf304(tmp_path):
+    # Arrange
+    lines = [f"stdout-{number}" for number in range(1, 11)]
+    lines += [f"stderr-{number}" for number in range(1, 11)]
+    checks = (CheckRun("factory-quality/tests", "completed", "failure", 1, "\n".join(lines)),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(pr=51))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    [item] = _dm_items(world)
+    assert "stdout-1" in refused.value.message
+    assert "stderr-10" in refused.value.message
+    assert "stdout-1" in item.fields["detail"]
+
+
+def test_should_write_a_second_item_when_the_refusal_changes_at_one_head(tmp_path):
+    # Arrange
+    checks = (CheckRun("factory-quality/tests", "completed", "failure"),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+    with pytest.raises(FactoryError):
+        world.target.execute(_reviewing())
+    world.github.checks = (CheckRun("factory-quality", "completed", "success"),)
+
+    # Act
+    with pytest.raises(FactoryError):
+        world.target.execute(_reviewing())
+
+    # Assert
+    [first, second] = _dm_items(world)
+    assert first.request_id != second.request_id
+
+
+def test_should_keep_the_check_name_and_both_ends_in_the_dm_detail_when_the_summary_is_one_line(tmp_path):
+    # Arrange
+    summary = "HEAD-FRAGMENT " + "x" * 64_000 + " TAIL-FRAGMENT"
+    checks = (CheckRun("factory-quality/tests", "completed", "failure", 41, summary),)
+    world = _world(tmp_path, checks=checks)
+    _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
+    _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
+
+    # Act
+    act = lambda: world.target.execute(_reviewing(pr=51))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    [item] = _dm_items(world)
+    for text in (refused.value.message, item.fields["detail"]):
+        assert "factory-quality/tests: failure" in text
+        assert "HEAD-FRAGMENT" in text
+        assert "TAIL-FRAGMENT" in text

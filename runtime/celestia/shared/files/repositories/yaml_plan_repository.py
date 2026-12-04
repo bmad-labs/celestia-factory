@@ -158,4 +158,5 @@ def _story(entry: Mapping[str, Any], order: int) -> Story:
         ),
         order=order,
         spec_file=None,
+        dependencies=tuple(entry.get("dependencies", ())),
     )

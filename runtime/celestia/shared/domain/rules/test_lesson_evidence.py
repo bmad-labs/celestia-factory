@@ -84,3 +84,17 @@ def test_should_pass_only_finished_successful_checks_when_the_runs_are_judged(ru
 
     # Assert
     assert passed is expected
+
+
+def test_should_pass_when_a_failed_check_has_a_newer_green_attempt():
+    # Arrange
+    runs = (
+        CheckRun("ci", "completed", "failure", 41),
+        CheckRun("ci", "completed", "success", 42),
+    )
+
+    # Act
+    passed = all_checks_passed(runs)
+
+    # Assert
+    assert passed is True

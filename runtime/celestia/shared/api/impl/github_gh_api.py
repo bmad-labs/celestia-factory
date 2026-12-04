@@ -1,3 +1,4 @@
+import html
 import json
 import logging
 import os
@@ -337,6 +338,7 @@ class GitHubGhApi:
                 _text(run, "status"),
                 _conclusion(run),
                 _optional_integer(run, "id"),
+                _check_summary(run),
             )
             for page in pages
             for run in (page.get("check_runs", []) if isinstance(page, dict) else [])
@@ -791,6 +793,32 @@ def _conclusion(run: Any) -> str | None:
     """`check_runs[].conclusion`: null while the run has not finished, which is not a failure."""
     value = run.get("conclusion") if isinstance(run, dict) else None
     return value if isinstance(value, str) and value else None
+
+
+# The HTML a check summary writes, which the review prompt and the DM inbox must not carry. Only these
+# names are tags: `<nil>` and `Vec<String>` are real output and stay.
+_HTML_TAG = re.compile(
+    r"</?(?:a|abbr|b|blockquote|br|code|del|details|div|em|h[1-6]|hr|i|iframe|img|ins|kbd|li|object|"
+    r"ol|p|pre|s|script|span|strong|style|sub|summary|sup|svg|table|tbody|td|th|thead|tr|u|ul)\b[^<>]*>",
+    re.IGNORECASE,
+)
+
+
+def _check_summary(run: Any) -> str | None:
+    """`check_runs[].output.summary`, or its title when the summary is empty; None when it has neither.
+
+    GitHub lets a check write HTML, and this text reaches the review prompt and the DM inbox. Entities are
+    decoded first, so an escaped `&lt;script&gt;` becomes the tag it is, and only real tag names are then
+    stripped; `<nil>` and `Vec<String>` stay as output.
+    """
+    output = run.get("output") if isinstance(run, dict) else None
+    if not isinstance(output, dict):
+        return None
+    for field in ("summary", "title"):
+        value = output.get(field)
+        if isinstance(value, str) and value:
+            return _HTML_TAG.sub("", html.unescape(value))
+    return None
 
 
 def _moment(entry: Any, field: str) -> datetime:

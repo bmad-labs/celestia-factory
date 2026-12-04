@@ -8,6 +8,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from celestia.shared.domain.rules.review_packet import newest_checks
 from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.shared.domain.types.github_repo import GitHubRepo
 
@@ -50,6 +51,9 @@ def evidence_links(text: str, repo: GitHubRepo) -> tuple[EvidenceLink, ...]:
 
 
 def all_checks_passed(runs: Iterable[CheckRun]) -> bool:
-    """True when the PR ran at least one check and every check finished and passed."""
-    checked = list(runs)
+    """True when the PR ran at least one check and every check finished and passed.
+
+    Only the newest attempt of each check name counts, so a superseded red run does not fail the evidence.
+    """
+    checked = newest_checks(runs)
     return bool(checked) and all(run.status == "completed" and run.conclusion in PASSING for run in checked)

@@ -108,7 +108,7 @@ from celestia.shared.domain.rules.plan_change import (
 )
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX, plan_pr_only
 from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, Grade, pr_grade
-from celestia.shared.domain.rules.protected_path import story_pr_offenders
+from celestia.shared.domain.rules.protected_path import DM_SPRINT_STATUS, story_pr_offenders
 from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contract_of, is_test_file
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.retro_pr_only import retro_pr_only, retro_unit
@@ -456,7 +456,7 @@ class ExecuteRequestUseCase:
             str(document["verdict"]),
             risk_flags(
                 always_review_flags(changed, settings.always_review),
-                dependency_flags(self._manifests(changed, base, sha)),
+                dependency_flags(self._manifests(changed, base, sha), self._planned(story_id)),
                 finding_flags(document.get("findings") or (), changed),
                 self._quality_flags(changed, base, sha),
             ),
@@ -660,6 +660,18 @@ class ExecuteRequestUseCase:
         if drift is None:
             return ()
         return next((entry.sections for entry in drift if entry.story_id == story_id), ())
+
+    def _planned(self, story_id: str) -> tuple[str, ...]:
+        """The packages the Story's plan entry lists; a plan that cannot be read lists none.
+
+        The grade already fails closed on a plan it cannot read (`_drifted`), so an empty answer here
+        keeps a retry from flagging packages the plan named.
+        """
+        try:
+            return self._plan.story(story_id).dependencies
+        except (FactoryError, OSError, ValueError) as error:
+            logger.warning("Story %s: the plan's dependencies did not read: %r", story_id, error)
+            return ()
 
     def _manifests(self, changed: tuple[str, ...], base: str, sha: str) -> dict[str, tuple[str, str]]:
         """Each changed manifest and its two texts, which `dependency_flags` compares by name."""
@@ -1937,15 +1949,24 @@ class ExecuteRequestUseCase:
     def _check_retro_paths(self, pr: int, base: str, sha: str) -> tuple[str, ...]:
         """AD-23's Retro row: every changed path is a Retro output, with a document the head still holds."""
         changed = self._git.changed_paths(self._gate, base, sha)
-        offender = retro_pr_only(changed, self._git.ls_tree(self._gate, sha))
-        if offender is not None:
+        tree = self._git.ls_tree(self._gate, sha)
+        offender = retro_pr_only(changed, tree)
+        if offender is None:
+            return changed
+        if offender == DM_SPRINT_STATUS and DM_SPRINT_STATUS not in tree:
             raise FactoryError(
                 ErrorCode.PLAN_PATH_REFUSED,
-                f"PR {pr} changes {offender}; a Retro PR keeps `sprint-status.yaml`, adds or updates at "
-                "least one retrospective document (`epic-*-retro-*.md` or `RETROSPECTIVE.md`), and carries "
-                "nothing else. Keep that change out of the Retro PR",
+                f"PR {pr} changes {offender}; its head drops `{DM_SPRINT_STATUS}`. A Retro PR keeps "
+                "`sprint-status.yaml` when it has one, adds or updates at least one retrospective "
+                "document (`epic-*-retro-*.md` or `RETROSPECTIVE.md`), and carries nothing else. Keep "
+                "that change out of the Retro PR",
             )
-        return changed
+        raise FactoryError(
+            ErrorCode.PLAN_PATH_REFUSED,
+            f"PR {pr} changes {offender}; a Retro PR keeps `sprint-status.yaml`, adds or updates at "
+            "least one retrospective document (`epic-*-retro-*.md` or `RETROSPECTIVE.md`), and carries "
+            "nothing else. Keep that change out of the Retro PR",
+        )
 
     def _approve(self, state: PullRequestState, work_unit: str, decision: Record) -> tuple[str, str, str]:
         """Step 5: one commit on the PR head that stamps `approved_by` on the unit, pushed by the gate."""

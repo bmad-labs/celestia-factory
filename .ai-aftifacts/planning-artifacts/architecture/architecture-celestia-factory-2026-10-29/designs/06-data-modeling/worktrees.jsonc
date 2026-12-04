@@ -6,7 +6,7 @@
     { "path": "/Users/tannt/.celestia/tannt-shop/work/staging",     // read-only staging checkout
       "kind": "staging", "branch": "staging", "head": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567", "dirty": false },
     { "path": "/Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2",
-      "kind": "story",                              // staging | story | validator | role
+      "kind": "story",                              // staging | story | setup | validator | role
       "owner": "lab-1-dev",                         // the only writer of this worktree
       "lab_id": "lab-1", "story_id": "1-2",
       "branch": "story/1-2-login-lockout",

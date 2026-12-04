@@ -381,3 +381,71 @@ def test_should_match_a_bare_always_review_file_when_the_path_is_that_file():
 
     # Assert
     assert target == (RiskFlag(ALWAYS_REVIEW, "docs/architecture.md"),)
+
+
+def test_should_raise_no_unplanned_flag_when_the_package_is_in_the_plans_dependencies():
+    # Arrange
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"httpx": "^0.27.0"}}')}
+
+    # Act
+    target = dependency_flags(manifests, ("httpx",))
+
+    # Assert
+    assert target == ()
+
+
+def test_should_raise_one_when_the_package_is_not_listed():
+    # Arrange
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"httpx": "^0.27.0"}}')}
+
+    # Act
+    target = dependency_flags(manifests, ("requests",))
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json"),)
+
+
+def test_should_still_flag_a_major_upgrade_when_the_package_is_planned():
+    # Arrange
+    manifests = {
+        "package.json": ('{"dependencies": {"httpx": "^0.26.0"}}', '{"dependencies": {"httpx": "^1.0.0"}}')
+    }
+
+    # Act
+    target = dependency_flags(manifests, ("httpx",))
+
+    # Assert
+    assert target == (RiskFlag(MAJOR_UPGRADE, "package.json"),)
+
+
+def test_should_match_a_planned_package_case_insensitively():
+    # Arrange
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"PyYAML": "^6.0.0"}}')}
+
+    # Act
+    target = dependency_flags(manifests, ("pyyaml",))
+
+    # Assert
+    assert target == ()
+
+
+def test_should_match_a_planned_package_across_an_underscore_and_a_hyphen():
+    # Arrange
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"zope_interface": "^7.0.0"}}')}
+
+    # Act
+    target = dependency_flags(manifests, ("zope-interface",))
+
+    # Assert
+    assert target == ()
+
+
+def test_should_keep_a_dot_distinct_when_the_plan_names_a_hyphen():
+    # Arrange
+    manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"zope.interface": "^7.0.0"}}')}
+
+    # Act
+    target = dependency_flags(manifests, ("zope-interface",))
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json"),)
