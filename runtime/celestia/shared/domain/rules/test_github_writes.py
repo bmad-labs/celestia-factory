@@ -251,3 +251,14 @@ def test_should_accept_only_the_recorded_setup_branch_when_a_setup_storys_worktr
 
     # Assert
     assert answers == {"recorded": True, "another": False, "unrecorded": False}
+
+
+def test_should_refuse_a_story_branch_when_a_setup_worktree_is_recorded():
+    # Arrange
+    target = own_branch
+
+    # Act
+    answer = target(Role.DEV, STORY_WORKTREE, "story/1-2-login-lockout", "setup/ci-workflow")
+
+    # Assert
+    assert answer is False

@@ -10,6 +10,7 @@ import pytest
 
 from celestia.modules.control.usecases.fakes import FakeLocks
 from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
+from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases import execute_request_usecase
@@ -5814,10 +5815,10 @@ def test_should_grade_bronze_when_a_setup_pr_carries_sprint_status(tmp_path):
     assert "protected-paths" in grade.fields["failed_checks"]
 
 
-def test_should_grade_a_setup_pr_against_main_when_staging_has_diverged(tmp_path):
+def test_should_grade_a_setup_pr_against_main_when_main_is_ahead_of_staging(tmp_path):
     # Arrange
     world = _world(tmp_path)
-    push_change(world.origin, "staging", SPRINT, "development_status: {}\n", tmp_path / "sprint")
+    push_change(world.origin, "main", SPRINT, "development_status: {}\n", tmp_path / "main-sprint")
     head = _story_head(world, tmp_path, start="main")
     world.github.state = replace(world.github.state, base_branch="main", head_branch="setup/ci-workflow")
     _seed_reviewing(world.records, head)
@@ -5832,3 +5833,87 @@ def test_should_grade_a_setup_pr_against_main_when_staging_has_diverged(tmp_path
     grade = _grades(world)[-1]
     assert grade.fields["grade"] == "gold"
     assert grade.fields["failed_checks"] == []
+
+
+SETUP_REQUEST_PLAN = f"""\
+version: 1
+work_units:
+  - id: epic-4
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: Several Stories share one design.
+stories:
+  - id: 4-2
+    unit: epic-4
+    title: Set the stack commands
+    kind: setup
+    depends_on: []
+    touches: ["config/**"]
+    blueprint_refs:
+      - doc: {BLUEPRINT}
+        anchor: fr-1
+        sha256: {"a" * 64}
+"""
+SETUP_REQUEST_SPEC = ".ai-aftifacts/implementation-artifacts/spec-4-2-set-the-stack-commands.md"
+
+
+def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_staging(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=[
+            (PLAN_INDEX, SETUP_REQUEST_PLAN),
+            (SETUP_REQUEST_SPEC, "---\ntitle: Set the stack commands\nstatus: ready-for-dev\n---\n"),
+        ],
+    )
+    push_change(world.origin, "staging", "config/stack.toml", "staging\n", tmp_path / "conflict")
+    scratch = tmp_path / "setup-pr"
+    run_git("clone", "--quiet", str(world.origin), str(scratch))
+    run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
+    (scratch / "config").mkdir()
+    (scratch / "config" / "stack.toml").write_text("python\n")
+    run_git("add", "config/stack.toml", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "4-2: Set the stack commands (#7)", cwd=scratch)
+    run_git("push", "--quiet", "origin", "setup/stack", cwd=scratch)
+    run_git("checkout", "--quiet", "main", cwd=scratch)
+    run_git("merge", "--quiet", "--squash", "setup/stack", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "4-2: Set the stack commands (#7)", cwd=scratch)
+    run_git("push", "--quiet", "origin", "main", cwd=scratch)
+    world.snapshots.documents["worktrees.json"] = {
+        "worktrees": [
+            {
+                "path": "/home/work/lab-1/story-4-2",
+                "kind": "setup",
+                "story_id": "4-2",
+                "branch": "setup/stack",
+                "head": "0" * 40,
+                "dirty": False,
+            }
+        ]
+    }
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
+
+    # Act
+    refused = world.target.execute(_sync_request("delivery-manager:sync:setup:1"))
+    hand = tmp_path / "hand"
+    run_git("clone", "--quiet", str(world.origin), str(hand))
+    run_git("checkout", "--quiet", "staging", cwd=hand)
+    run_git("merge", "--quiet", "--no-edit", "-X", "ours", "origin/main", cwd=hand)
+    run_git("push", "--quiet", "origin", "staging", cwd=hand)
+    accepted = world.target.execute(_sync_request("delivery-manager:sync:setup:2"))
+
+    # Assert
+    assert refused.to_data()["code"] == "CF609"
+    assert accepted.to_data()["state"] == "accepted"
+    assert "status: done" in run_git("show", f"staging:{SETUP_REQUEST_SPEC}", cwd=world.origin)

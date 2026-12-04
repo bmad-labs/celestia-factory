@@ -237,6 +237,10 @@ def test_should_reuse_the_setup_worktree_when_a_second_dispatch_finds_its_branch
     )
     world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
     git.branches[world.worktree] = branch
+    world.snapshots.replace(
+        "worktrees.json",
+        {"worktrees": [{"path": str(world.worktree), "kind": "setup", "story_id": STORY, "branch": branch}]},
+    )
 
     # Act
     presented = world.target.execute(_claim())
@@ -968,6 +972,10 @@ def test_should_reuse_the_setup_worktree_when_the_title_changed_after_claim(tmp_
     git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
     world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
     git.branches[world.worktree] = old
+    world.snapshots.replace(
+        "worktrees.json",
+        {"worktrees": [{"path": str(world.worktree), "kind": "setup", "story_id": STORY, "branch": old}]},
+    )
 
     # Act
     presented = world.target.execute(_claim())
@@ -979,11 +987,20 @@ def test_should_reuse_the_setup_worktree_when_the_title_changed_after_claim(tmp_
     assert (entry["kind"], entry["branch"]) == ("setup", old)
 
 
-def test_should_refuse_a_second_setup_story_when_two_titles_share_one_slug(tmp_path):
+def test_should_refuse_a_second_setup_story_when_a_recorded_branch_already_names_the_slug(tmp_path):
     # Arrange
-    first = _story(story_id="4-3", kind="setup")
+    first = _story(story_id="4-3", kind="setup", title="Set the stack commands")
     second = _story(story_id="4-4", kind="setup")
     world = _world(tmp_path, stories=[first, second], claim=None)
+    taken = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    world.snapshots.replace(
+        "worktrees.json",
+        {
+            "worktrees": [
+                {"path": "/home/work/lab-1/story-4-3", "kind": "setup", "story_id": "4-3", "branch": taken}
+            ]
+        },
+    )
 
     # Act
     act = lambda: world.target.execute(DispatchStoryCommand("4-4", LAB))
@@ -1008,3 +1025,19 @@ def test_should_add_the_story_worktree_from_the_claim_sha_when_a_fix_story_is_cl
     assert ("worktree_add", world.home.work, world.worktree, BRANCH, SHA) in world.git.calls
     [entry] = _worktrees(world)["worktrees"]
     assert entry["kind"] == "story"
+
+
+def test_should_dispatch_a_setup_story_when_worktrees_json_is_malformed(tmp_path, caplog):
+    # Arrange
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    (tmp_path / "factory" / "worktrees.json").write_text("[]")
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["dispatched"] is True
+    assert any(call[0] == "worktree_add" for call in git.calls)
+    warnings = [record for record in caplog.records if "worktrees.json" in record.getMessage()]
+    assert len(warnings) == 1

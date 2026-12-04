@@ -7,12 +7,13 @@ import pytest
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from celestia.modules.control.usecases.fakes import FakeSnapshots
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.delivery.usecases.blueprint_drift_report import sections_digest
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
-from celestia.modules.observing.usecases.fakes import FakeHealth, FakeSnapshots
+from celestia.modules.observing.usecases.fakes import FakeHealth
 from celestia.modules.publishing.usecases.fakes import (
     IDENTITY,
     FakeAppToken,
@@ -286,7 +287,7 @@ def test_should_write_one_notice_and_wake_the_po_when_main_moved():
     # Arrange
     mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"})
     records = FakeRecords()
-    snapshots = FakeSnapshots({"main_sha": PREVIOUS})
+    snapshots = FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}})
     woken = []
     target = _target(mock_git, records=records, snapshots=snapshots, woken=woken)
 
@@ -324,10 +325,10 @@ def test_should_write_a_second_notice_when_the_same_head_arrives_with_a_new_prev
     # Arrange
     mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"})
     records = FakeRecords()
-    snapshots = FakeSnapshots({"main_sha": PREVIOUS})
+    snapshots = FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}})
     target = _target(mock_git, records=records, snapshots=snapshots)
     target.execute(SyncStagingCommand())
-    snapshots.document["main_sha"] = "3" * 40
+    snapshots.documents["github-watch.json"]["main_sha"] = "3" * 40
 
     # Act
     target.execute(SyncStagingCommand())
@@ -343,7 +344,7 @@ def test_should_write_no_notice_and_wake_nobody_when_the_head_did_not_move():
     # Arrange
     mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"})
     records = FakeRecords()
-    snapshots = FakeSnapshots({"main_sha": HEAD})
+    snapshots = FakeSnapshots({"github-watch.json": {"main_sha": HEAD}})
     woken = []
     target = _target(mock_git, records=records, snapshots=snapshots, woken=woken)
 
@@ -404,7 +405,9 @@ def test_should_name_the_merged_head_when_main_moves_during_the_sync():
         repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s2"}
     )
     records = FakeRecords()
-    target = _target(mock_git, records=records, snapshots=FakeSnapshots({"main_sha": PREVIOUS}))
+    target = _target(
+        mock_git, records=records, snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}})
+    )
 
     # Act
     target.execute(SyncStagingCommand())
@@ -440,7 +443,7 @@ def test_should_notify_the_po_when_a_refused_sync_heals_on_the_same_head():
     target = _target(
         mock_git,
         records=records,
-        snapshots=FakeSnapshots({"main_sha": HEAD}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": HEAD}}),
         health=FakeHealth(),
         woken=woken,
     )
@@ -469,7 +472,7 @@ def test_should_write_no_notice_when_a_clean_sync_follows_the_healed_one():
     target = _target(
         mock_git,
         records=records,
-        snapshots=FakeSnapshots({"main_sha": HEAD}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": HEAD}}),
         health=FakeHealth(),
         woken=woken,
     )
@@ -496,7 +499,9 @@ def test_should_write_an_inbox_item_the_design_schema_accepts_when_main_moved(tm
     # Arrange
     records = _real_records(tmp_path)
     mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"})
-    target = _target(mock_git, records=records, snapshots=FakeSnapshots({"main_sha": PREVIOUS}))
+    target = _target(
+        mock_git, records=records, snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}})
+    )
     schema, registry = _inbox_schema()
 
     # Act
@@ -531,7 +536,12 @@ def test_should_write_one_notice_and_wake_once_when_the_same_head_syncs_twice(tm
     records = _real_records(tmp_path)
     woken = []
     mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: HEAD, STAGING_REF: "s1", "HEAD": "s1"})
-    target = _target(mock_git, records=records, snapshots=FakeSnapshots({"main_sha": PREVIOUS}), woken=woken)
+    target = _target(
+        mock_git,
+        records=records,
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}}),
+        woken=woken,
+    )
 
     # Act
     target.execute(SyncStagingCommand())
@@ -667,7 +677,7 @@ def test_should_name_the_affected_stories_in_the_po_notice_when_the_sync_finds_d
     target = _target(
         mock_git,
         records=records,
-        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}}),
     )
 
     # Act
@@ -686,7 +696,7 @@ def test_should_keep_the_po_notice_text_when_the_sync_finds_no_drift():
     target = _target(
         mock_git,
         records=records,
-        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}}),
     )
 
     # Act
@@ -892,7 +902,7 @@ def test_should_write_one_dm_item_when_the_drift_survives_a_later_main_move(tmp_
     target = _target(
         mock_git,
         records=records,
-        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}}),
         woken=woken,
     )
 
@@ -934,7 +944,7 @@ def test_should_write_one_po_notice_when_the_same_sync_runs_twice_with_the_same_
     target = _target(
         mock_git,
         records=records,
-        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}}),
     )
 
     # Act
@@ -957,7 +967,7 @@ def test_should_write_a_second_po_notice_when_a_retry_finds_drift_the_first_run_
     target = _target(
         mock_git,
         records=records,
-        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}}),
     )
 
     # Act
@@ -1096,7 +1106,7 @@ def test_should_keep_the_plain_po_notice_id_when_the_sync_finds_no_drift():
     target = _target(
         mock_git,
         records=records,
-        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}}),
     )
 
     # Act
@@ -1263,7 +1273,7 @@ def test_should_answer_the_same_notice_id_when_the_drifted_sections_reorder(tmp_
     target = _target(
         mock_git,
         records=records,
-        snapshots=FakeSnapshots({"main_sha": PREVIOUS}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": PREVIOUS}}),
     )
     target.execute(SyncStagingCommand())
 
@@ -1320,12 +1330,17 @@ class RecordingGit(GitCliApi):
 
 
 def _setup_origin(
-    tmp_path, *, spec_status="ready-for-dev", sprint_text=None, subject="4-2: Set the stack commands (#7)"
+    tmp_path,
+    *,
+    spec_status="ready-for-dev",
+    sprint_text=None,
+    subject="4-2: Set the stack commands (#7)",
+    plan=SETUP_PLAN,
 ):
     """An origin where `staging` holds the setup Story and `main` holds its squash-merged PR."""
     origin = make_origin(tmp_path)
     first = run_git("rev-parse", "main", cwd=origin).strip()
-    push_change(origin, "staging", PLAN_PATH, SETUP_PLAN, tmp_path / "plan")
+    push_change(origin, "staging", PLAN_PATH, plan, tmp_path / "plan")
     push_change(origin, "staging", SETUP_SPEC, _setup_spec(spec_status), tmp_path / "spec")
     if sprint_text is not None:
         push_change(origin, "staging", SETUP_SPRINT, sprint_text, tmp_path / "sprint")
@@ -1377,7 +1392,7 @@ def test_should_write_the_setup_storys_status_only_done_when_main_holds_its_merg
         git,
         origin_url=str(origin),
         gate=gate,
-        snapshots=FakeSnapshots({"main_sha": first}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
     )
 
@@ -1399,7 +1414,7 @@ def test_should_write_no_done_when_main_moved_without_the_setup_storys_merged_pr
         RecordingGit(),
         origin_url=str(origin),
         gate=gate,
-        snapshots=FakeSnapshots({"main_sha": first}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
     )
 
@@ -1420,7 +1435,7 @@ def test_should_write_no_done_when_the_setup_storys_spec_already_says_done(tmp_p
         git,
         origin_url=str(origin),
         gate=gate,
-        snapshots=FakeSnapshots({"main_sha": first}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
     )
 
@@ -1458,6 +1473,21 @@ def _quick_spec(status="ready-for-dev"):
     return f"---\ntitle: Set the stack commands\nstatus: {status}\n---\n\n# Set the stack commands\n"
 
 
+def _setup_record(branch="setup/stack", story_id="4-2"):
+    return {
+        "worktrees": [
+            {
+                "path": f"/home/work/lab-1/story-{story_id}",
+                "kind": "setup",
+                "story_id": story_id,
+                "branch": branch,
+                "head": "0" * 40,
+                "dirty": False,
+            }
+        ]
+    }
+
+
 def _merge_setup_to_main(origin, tmp_path, *, subject="4-2: Set the stack commands (#7)"):
     """Squash-merge one setup commit into `main`, as the User does."""
     scratch = tmp_path / "setup-pr"
@@ -1488,7 +1518,7 @@ def test_should_write_the_setup_done_on_the_retry_after_a_refused_sync(tmp_path)
         RecordingGit(),
         origin_url=str(origin),
         gate=gate,
-        snapshots=FakeSnapshots({"main_sha": main_now}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": main_now}}),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
     )
     with pytest.raises(FactoryError) as refused:
@@ -1505,7 +1535,9 @@ def test_should_write_the_setup_done_on_the_retry_after_a_refused_sync(tmp_path)
         git,
         origin_url=str(origin),
         gate=gate2,
-        snapshots=FakeSnapshots({"main_sha": main_now}),
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": main_now}, "worktrees.json": _setup_record()}
+        ),
         plan=YamlPlanRepository(gate2 / "merge", PyYamlParser(), JsonschemaValidator()),
     )
 
@@ -1531,7 +1563,9 @@ def test_should_write_a_quick_flow_setup_storys_spec_done_when_sprint_holds_no_l
         RecordingGit(),
         origin_url=str(origin),
         gate=gate,
-        snapshots=FakeSnapshots({"main_sha": run_git("rev-parse", "main", cwd=origin).strip()}),
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": run_git("rev-parse", "main", cwd=origin).strip()}}
+        ),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
     )
 
@@ -1610,7 +1644,7 @@ def test_should_merge_without_a_done_when_the_main_history_does_not_read(tmp_pat
         git,
         origin_url=str(origin),
         gate=gate,
-        snapshots=FakeSnapshots({"main_sha": first}),
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
     )
 
@@ -1621,3 +1655,105 @@ def test_should_merge_without_a_done_when_the_main_history_does_not_read(tmp_pat
     assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
     assert "config/stack.toml" in run_git("ls-tree", "-r", "--name-only", "staging", cwd=origin)
     assert git.pushes == ["staging"]
+
+
+def test_should_write_the_setup_done_when_the_squash_subject_has_no_colon(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, subject="4-2 Set the stack commands (#7)", sprint_text=_sprint())
+    gate = tmp_path / "gate"
+    target = _target(
+        RecordingGit(),
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+
+
+def test_should_write_the_setup_done_when_the_plan_title_changed_after_the_pr(tmp_path):
+    # Arrange
+    edited = SETUP_PLAN.replace(
+        "    title: Set the stack commands", "    title: Set the stack runner commands"
+    )
+    origin, first = _setup_origin(
+        tmp_path, subject="Set the stack commands (#7)", plan=edited, sprint_text=_sprint()
+    )
+    gate = tmp_path / "gate"
+    target = _target(
+        RecordingGit(),
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+
+
+def test_should_write_no_done_when_an_old_subject_names_the_story_but_its_pr_never_merged(tmp_path):
+    # Arrange
+    origin = make_origin(tmp_path)
+    scratch = tmp_path / "old"
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    (scratch / "old.txt").write_text("old\n")
+    run_git("add", "old.txt", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "4-2: Old title (#1)", cwd=scratch)
+    run_git("push", "--quiet", "origin", "main", cwd=scratch)
+    push_change(origin, "staging", PLAN_PATH, SETUP_PLAN, tmp_path / "plan")
+    push_change(origin, "staging", SETUP_SPEC, _setup_spec(), tmp_path / "spec")
+    push_change(origin, "setup/stack", "config/stack.toml", "python\n", tmp_path / "branch")
+    gate = tmp_path / "gate"
+    target = _target(
+        RecordingGit(),
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots(
+            {
+                "github-watch.json": {"main_sha": run_git("rev-parse", "main", cwd=origin).strip()},
+                "worktrees.json": _setup_record(),
+            }
+        ),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+
+
+def test_should_merge_and_write_done_when_worktrees_json_is_malformed(tmp_path, caplog):
+    # Arrange
+    origin, _ = _setup_origin(tmp_path, sprint_text=_sprint())
+    gate = tmp_path / "gate"
+    git = RecordingGit()
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({}, error=ValueError("torn")),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    warnings = [record for record in caplog.records if "worktrees.json" in record.getMessage()]
+    assert len(warnings) == 1

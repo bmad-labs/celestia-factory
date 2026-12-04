@@ -32,6 +32,11 @@ from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.blueprint_drift import Drift
 from celestia.shared.domain.rules.github_watch import main_cursor, watch_snapshot
 from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
+from celestia.shared.domain.rules.setup_worktree import (
+    load_worktrees,
+    mentions_story,
+    setup_branches,
+)
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -208,7 +213,7 @@ class SyncStagingHandler:
             )
         # AD-6, AD-7: a Setup Story merged to `main` gets its status-only `done` in this same sync, so
         # one push carries the merge and the `done`.
-        self._write_setup_done(merge, head)
+        self._write_setup_done(merge, head, staging_sha)
         if self._git.ref_sha(merge, HEAD) != staging_sha:
             with_token(self._app_token, lambda token: self._git.push(merge, STAGING_BRANCH, token))
         return head
@@ -244,28 +249,63 @@ class SyncStagingHandler:
         except Exception as error:  # noqa: BLE001 -- the refusal stands; the next loop reports it again
             logger.warning("the sync-conflict Escalation was not opened: %r", error)
 
-    def _write_setup_done(self, merge: Path, head: str) -> None:
+    def _write_setup_done(self, merge: Path, head: str, staging_sha: str | None) -> None:
         """Write each Setup Story merged to `main` its status-only `done` before the one push.
 
-        The squash-merge subject starts with the Factory Story id (`github.md:74`). The whole `main`
-        history is read, not the watch cursor: a refused sync stores the new head in that cursor, and the
-        retry after a hand-merge must still find the Setup PR. A Story whose spec is already `done`, or
-        that has no readable spec, writes nothing.
+        Two facts prove one merge, never a coincidence. A squash subject in this sync's own commits
+        (`staging_sha..head`) that starts with the Story id and a canonical separator names the Story,
+        whether the title used a colon or a space (`github.md:74`). And the branch `worktrees.json`
+        records for the Story must hold, in `main`, exactly the content it changed: that survives a
+        retry after a refused sync and a hand-merge, where this sync's commit range is empty. A Story
+        whose spec is already `done`, or that has no readable spec, writes nothing.
         """
         try:
             stories = self._plan.stories()
             if not any(story.kind == SETUP for story in stories):
                 return
-            subjects = self._git.commit_subjects(self._gate, None, head)
+            subjects = self._git.commit_subjects(self._gate, staging_sha, head)
         except (FactoryError, OSError) as error:
             logger.warning("no Setup Story `done` is written; the plan or history did not read: %r", error)
             return
+        branches = setup_branches(load_worktrees(self._snapshots))
         for story in stories:
             if story.kind != SETUP:
                 continue
-            if not any(subject.startswith(f"{story.id}:") for subject in subjects):
-                continue
-            self._done_on(merge, story.id)
+            merged = any(mentions_story(subject, story.id) for subject in subjects)
+            branch = branches.get(story.id)
+            if not merged and branch is not None:
+                merged = self._branch_content_merged(branch)
+            if merged:
+                self._done_on(merge, story.id)
+
+    def _branch_content_merged(self, branch: str) -> bool:
+        """True when `main` holds, at every path the branch changed, the branch tip's content.
+
+        A squash merge keeps no branch commit in `main`'s history, so the content is the proof. A branch
+        that is absent, or whose files differ, is not merged; a read fault answers False and the next
+        sync or the request retry reads again.
+        """
+        try:
+            tip = self._git.ref_sha(self._gate, f"refs/remotes/origin/{branch}")
+            if tip is None:
+                return False
+            base = self._git.merge_base(self._gate, REMOTE_MAIN_BRANCH, tip)
+            if base is None:
+                return False
+            if base == tip:
+                # The branch tip is an ancestor of `main`: a normal merge, not only a squash.
+                return True
+            changed = self._git.changed_paths(self._gate, base, tip)
+            if not changed:
+                return False
+            return all(
+                self._git.file_at(self._gate, tip, path)
+                == self._git.file_at(self._gate, REMOTE_MAIN_BRANCH, path)
+                for path in changed
+            )
+        except (FactoryError, OSError) as error:
+            logger.warning("the setup branch %s did not read: %r", branch, error)
+            return False
 
     def _done_on(self, merge: Path, story_id: str) -> None:
         """One status-only `done` commit for one Story on the merge worktree; a spec that cannot be

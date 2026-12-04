@@ -14,7 +14,6 @@ from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
     IMPLEMENTATION_ARTIFACTS,
     REMOTE_MAIN_BRANCH,
-    SETUP_BRANCH_PREFIX,
     setup_branch,
 )
 from celestia.shared.domain.entities.run import Run
@@ -28,6 +27,7 @@ from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepo
 from celestia.shared.domain.rules.dispatch_prompt import dispatch_prompt
 from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.setup_worktree import load_worktrees, setup_branches
 from celestia.shared.domain.rules.story_spec import spec_problem, spec_slug
 from celestia.shared.domain.rules.story_worktree import (
     branch_is_ours,
@@ -101,14 +101,18 @@ class DispatchStoryUseCase:
         branch = self._git.current_branch(worktree)
         slug = slug_of(story.title)
         setup = story.kind == SETUP
+        document = load_worktrees(self._snapshots)
+        recorded = None
+        intended: str | None = None
         if setup:
-            self._check_setup_slug(story, slug)
-        # A setup branch carries no second Story id, so the Story's own folder is the proof: any
-        # `setup/` branch checked out there is this Story's, whatever slug a later title edit chose.
+            branches = setup_branches(document)
+            recorded = branches.get(story.id)
+            intended = recorded or setup_branch(slug)
+            self._check_setup_branch(story, intended, branches)
+        # The record names the one branch this Story owns; a title edit after the claim never moves a
+        # live worktree, and a branch without the record is nobody's.
         reuse = (
-            branch is not None and branch.startswith(SETUP_BRANCH_PREFIX)
-            if setup
-            else branch_is_ours(command.story_id, branch)
+            branch is not None and branch == recorded if setup else branch_is_ours(command.story_id, branch)
         )
         # A leftover's spec is about to move to the trash, so neither its `done` nor its two-spec answer
         # may keep the Story from dispatching: only a worktree this Story's branch holds is read.
@@ -123,14 +127,14 @@ class DispatchStoryUseCase:
             slug = spec_slug(specs[0], unit.flow, story.id)
         try:
             if not reuse:
-                branch = self._worktree(command, story, worktree, slug)
+                branch = self._worktree(command, story, worktree, slug, intended)
             self._touch_context(worktree)
             self._launch(command, story, unit, worktree)
         except FactoryError, OSError:
             # Any entry from an earlier attempt may name a path this dispatch has just trashed.
-            self._forget_worktree(command, worktree, _worktree_kind(story.kind))
+            self._forget_worktree(command, worktree, _worktree_kind(story.kind), document)
             raise
-        self._record_worktree(command, story, worktree, branch)
+        self._record_worktree(command, story, worktree, branch, document)
         return DispatchPresenter(command.story_id, True, str(worktree), branch)
 
     def _refuse_while_live(self, command: DispatchStoryCommand) -> None:
@@ -154,21 +158,18 @@ class DispatchStoryUseCase:
                 f"a live Dev Agent session {session.session_id} holds Story {command.story_id}",
             )
 
-    def _check_setup_slug(self, story: Story, slug: str) -> None:
-        """`CF610` when two Setup Stories would share one `setup/<slug>` branch.
+    def _check_setup_branch(self, story: Story, branch: str, branches: dict[str, str]) -> None:
+        """`CF610` when another Setup Story's recorded branch is the one this dispatch would take.
 
-        A setup branch carries the Story's title slug and no Story id (AD-7), so a duplicate would give
-        two worktrees one branch. The second dispatch is refused, and the plan's title must change.
+        The record is the fact, not the current title: a Story whose title changed keeps its branch, and
+        the second Story to want that branch is refused.
         """
-        others = [
-            other
-            for other in self._plan.stories()
-            if other.id != story.id and other.kind == SETUP and slug_of(other.title) == slug
-        ]
-        if others:
+        for other_id, other_branch in branches.items():
+            if other_id == story.id or other_branch != branch:
+                continue
             raise FactoryError(
                 ErrorCode.PLAN_INVALID,
-                f"Stories {story.id} and {others[0].id} share the setup slug `{slug}`; change one title "
+                f"Stories {story.id} and {other_id} share the setup branch `{branch}`; change one title "
                 "so each Setup Story has its own `setup/<slug>` branch",
             )
 
@@ -183,11 +184,18 @@ class DispatchStoryUseCase:
             raise FactoryError(ErrorCode.PLAN_INVALID, f"{worktree}: {problem}")
         return matches
 
-    def _worktree(self, command: DispatchStoryCommand, story: Story, worktree: Path, slug: str) -> str:
+    def _worktree(
+        self,
+        command: DispatchStoryCommand,
+        story: Story,
+        worktree: Path,
+        slug: str,
+        branch: str | None = None,
+    ) -> str:
         """Move a leftover aside, then create this Story's worktree at the claim's `sha`."""
         if worktree.exists():
             self._trash(worktree, command.story_id)
-        return self._create(command, story, worktree, slug)
+        return self._create(command, story, worktree, slug, branch)
 
     def _trash(self, worktree: Path, story_id: str) -> None:
         """Move a leftover worktree aside: its work and its git history stay on disk (AD-8, D3).
@@ -251,14 +259,21 @@ class DispatchStoryUseCase:
             f"{worktree} cannot move to {target} ({error}); free the folder, then let the loop retry",
         )
 
-    def _create(self, command: DispatchStoryCommand, story: Story, worktree: Path, slug: str) -> str:
+    def _create(
+        self,
+        command: DispatchStoryCommand,
+        story: Story,
+        worktree: Path,
+        slug: str,
+        recorded: str | None = None,
+    ) -> str:
         """A new worktree on the Story's branch from the claim's `sha`; a branch that exists keeps its work.
 
         A `kind: setup` Story branches from the fetched `origin/main` on `setup/<slug>` (AD-23); every other
         Story branches from its claim's SHA on `story/<id>-<slug>`.
         """
         setup = story.kind == SETUP
-        branch = setup_branch(slug) if setup else story_branch(command.story_id, slug)
+        branch = recorded or (setup_branch(slug) if setup else story_branch(command.story_id, slug))
         self._git.fetch(self._home.work, self._app_token.current())
         # A `story-<id>/` folder deleted by hand stays registered and blocks `worktree add`.
         self._git.worktree_prune(self._home.work)
@@ -299,7 +314,12 @@ class DispatchStoryUseCase:
                 path.touch()
 
     def _record_worktree(
-        self, command: DispatchStoryCommand, story: Story, worktree: Path, branch: str
+        self,
+        command: DispatchStoryCommand,
+        story: Story,
+        worktree: Path,
+        branch: str,
+        document: dict | None,
     ) -> None:
         """This Story's entry in `.factory/worktrees.json`, which the shared Agents read (AD-8)."""
         entry = {
@@ -312,7 +332,7 @@ class DispatchStoryUseCase:
             "head": self._git.ref_sha(worktree, HEAD),
             "dirty": bool(self._git.status(worktree)),
         }
-        document = self._snapshots.read(WORKTREES) or {}
+        document = document or {}
         kept = [
             other
             for other in document.get("worktrees", [])
@@ -326,9 +346,10 @@ class DispatchStoryUseCase:
             },
         )
 
-    def _forget_worktree(self, command: DispatchStoryCommand, worktree: Path, kind: str) -> None:
+    def _forget_worktree(
+        self, command: DispatchStoryCommand, worktree: Path, kind: str, document: dict | None
+    ) -> None:
         """Drop this Story's entry after a refused launch: its path may now be in the trash."""
-        document = self._snapshots.read(WORKTREES)
         if document is None:
             return
         entry = {"kind": kind, "story_id": command.story_id}

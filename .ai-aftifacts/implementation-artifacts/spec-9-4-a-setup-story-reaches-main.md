@@ -6,12 +6,10 @@ epic: '9'
 review_loop_iteration: 1
 baseline_commit: '48d90174'
 deferred:
-  - summary: 'The sync learns which Setup Stories `main` holds from the squash-commit subject `<story id>: <title>`, the fact `04-egress-api/github.md:74` already fixes for the retrospective match. It reads the whole `main` history, not the watch cursor, so the retry after a refused sync and a hand-merge still finds the PR. It adds one read to `GitApi`, `commit_subjects(base, head)`. No other detector exists in the design: a setup PR carries no Ticket Tree file, so its spec on `staging` names no PR and no merge.'
+  - summary: 'The sync proves a merged Setup PR from two facts: a canonical subject (`<id>:` or `<id> `) in this sync's own commits, and the branch `worktrees.json` records, whose changed content `main` must hold. A squash merge keeps no branch commit, so content is the proof that survives a refused sync and a hand-merge. It adds one read to `GitApi`, `commit_subjects(base, head)`.'
     owner: 'Architect — `04-egress-api/git.md` may name the `git log` read (detail)'
-  - summary: 'Two Setup Stories with one title slug would share `setup/<slug>`; dispatch refuses the second with `CF610` and names both Stories. The branch keeps its AD-7 `setup/<slug>` shape.'
-    owner: 'Story 9.4 builder (accepted)'
-  - summary: 'A whole-history subject read may name an old Story id once more; the spec `done` check makes the write idempotent, so no second commit is made.'
-    owner: 'Story 9.4 builder (accepted)'
+  - summary: 'Two Setup Stories that would take one `setup/<slug>` branch are refused with `CF610`; the guard reads `worktrees.json`, so a title edit never reopens the collision. Clause 22 adds the `CF610` sentence to `error-codes.md`.'
+    owner: 'Story 9.4 builder; clause 22 (landing separately)'
   - summary: '`test_runner_app` proves `CF611` by removing `sync-staging` from `BUILT_ACTIONS` for that test, because the catalog now names only built actions; the refusal remains for a later action.'
     owner: 'Story 9.4 builder (accepted test seam)'
   - summary: 'The live court leg is `TC-9.4-01`, NOT RUN: it needs a court on `factory-lab`, a real Dev turn, and the User merging the setup PR on GitHub.'
@@ -71,24 +69,28 @@ kind is added. A Dev worktree whose record says `kind: setup` may push exactly i
   the record's `story`/`setup` value.
 - **Claim.** `SetRunStateUseCase._claim_sha` reads `origin/staging`, or `origin/main` for a `kind: setup`
   Story, and `_fields` receives the Story the claim already read, so the plan is read once.
-- **Ownership.** `own_branch` accepts one `setup/<slug>` branch only when `worktrees.json` records that
-  branch for a worktree of `kind: setup`; any other setup branch, and a setup branch with no record, is
-  refused. `PushOwnBranchUseCase` and `OpenPrUseCase` pass the record through `own_worktree_for_branch`.
+- **Ownership.** A worktree recorded `kind: setup` owns only the one `setup/<slug>` branch the record names;
+  a `story/<id>-` push from it is `CF206`, and so is any other setup branch. A worktree with no setup
+  record keeps its `story/<id>-` rule. `PushOwnBranchUseCase` and `OpenPrUseCase` pass the one guarded
+  record through `own_worktree_for_branch`.
 - **Build result.** The PR proof accepts a `setup/` branch only when it equals the exact branch
-  `worktrees.json` records for that worktree (T16 of Story 9.3).
+  `worktrees.json` records for that worktree (T16 of Story 9.3). A missing, unreadable or malformed record
+  is unknown, not "no PR": the read writes nothing and waits. One guarded read per pass logs once, so a
+  corrupt file loses no Story.
 - **Grade base.** A grade measures a Setup PR from `main` and every other PR from `staging`, so a diverged
   `staging` puts no unrelated file into the setup PR's diff. The Protected hook and `story_pr_offenders`
   refuse every Ticket Tree file on a `setup/` branch, the Story's own spec included.
-- **Reuse.** A setup worktree is its Story's own folder, so dispatch reuses any `setup/` branch checked out
-  there after a title edit, and never trashes a live one.
-- **Sync `done`.** After a clean merge the sync reads the whole `main` history and matches a Setup Story by
-  the squash subject `<story id>: <title>`; the watch cursor is never the base, so a retry after a refused
-  sync and a hand-merge still writes the `done`. For each match it moves the spec's `status:` line, and its
-  `sprint-status.yaml` line when the file holds that line, to `done` in the `merge/` worktree, commits with
-  `Factory-Agent: runner`, refuses a commit that changes any third path or any line outside the status
-  lines, and pushes once after every `done`. A quick-flow Story writes its spec alone, because its sprint
-  file has no line for it. A Story that already says `done` writes nothing. A spec that does not read, or a
-  history that does not read, logs and writes nothing for that Story alone; the merge still pushes.
+- **Reuse.** Dispatch reuses a setup worktree only when the branch checked out there is the one
+  `worktrees.json` records for that Story id, so a title edit never trashes a live worktree.
+- **Sync `done`.** After a clean merge the sync matches a Setup Story by a canonical squash subject
+  (`<id>:` or `<id> `) inside this sync's own commits, or by the branch `worktrees.json` records whose
+  changed content `main` now holds; a whole-history subject alone never matches. For each match it moves the
+  spec's `status:` line, and its `sprint-status.yaml` line when the file holds that line, to `done` in the
+  `merge/` worktree, commits with `Factory-Agent: runner`, refuses a commit that changes any third path or
+  any line outside the status lines, and pushes once after every `done`. A quick-flow Story writes its spec
+  alone, because its sprint file has no line for it. A Story that already says `done` writes nothing. A
+  malformed `worktrees.json` logs once and leaves the subject match; a history that does not read logs and
+  the merge still pushes.
 - **Refused sync.** A `CF609` opens one `decision` Escalation with the conflicting paths in its context,
   the recommendation to merge by hand and ask again, and a request id keyed on both heads, so a second
   refusal for the same heads finds the first issue. The health problem `sync:main-staging` still opens.
