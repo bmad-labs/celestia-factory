@@ -114,6 +114,11 @@ class RefreshSessionStatusUseCase:
         tails: dict[str, str] = {}
         for entry in entries:
             try:
+                step = shutdown.session(entry.agent_id) if shutdown is not None else None
+                if shutdown is not None and shutdown.stopping and step is not None:
+                    # The session stop's step records this end: a closed window here would write the
+                    # reason first, and the step's own reason and save would never be kept (AD-1).
+                    continue
                 verdict = verdict_for(entry, agents, windows, self._crashes.get(entry.agent_id, 0))
                 if verdict.kind == "live":
                     if self._follow(entry, verdict.status, now):
