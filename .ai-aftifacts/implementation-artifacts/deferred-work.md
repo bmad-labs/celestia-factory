@@ -530,6 +530,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-3-the-build-result-waits-for-the-pr-and-wakes-the-app-validator.md`
   summary: `runtime/config/factory.toml` holds no `[timeouts]` table, so every install uses RD-1 defaults (5/15/5) until a User writes the table; the schema and `FactorySettings` accept it.
   evidence: low. The defaults are the accepted values; a User who wants other values adds the table. Owner: installer/config follow-up.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-11-the-users-words-reach-the-agent.md`
-  summary: A Plan PR opened as a draft (RD-6) cannot merge: `gh pr merge` refuses a draft, and the egress table has no `gh pr ready` row or command. The merge path must mark a draft Plan PR ready after the Decision Record lands.
-  evidence: high. `04-egress-api/github.md` names `gh pr create` and `gh pr merge` only; the Plan PR flow (AD-16, RD-6) needs the ready step before the DM's merge. Blocker: a design clause and the merge-path owner. Unblock: 9.12 adds the `gh pr ready` egress row and the merge marks a draft ready first.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-3-the-build-result-waits-for-the-pr-and-wakes-the-app-validator.md`
+  summary: In UAT run `2026-12-05-01` the App Validator's own wake reached no rung (`w-3`), so it acted only after the Delivery Manager's message and left its `build-result` item unacked. A Validator that is busy or mid-turn needs the health row and a re-wake, not silence.
+  evidence: medium. `tests/uat/run/2026-12-05-01/summary.md`; the item stayed unacked while the run moved to `validating`. Blocker: 9.5 owns the stranded-owner health row and the wake ladder. Unblock: 9.5 reports a busy/no-progress Agent and the re-wake reaches the socket or the bell.
