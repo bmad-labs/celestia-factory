@@ -4,7 +4,7 @@
   Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
   Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
   (references/review-pack.md, "Diagram rules").
-  The fifteen clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  The sixteen clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
   by "Correct the line"), so no
   "your decision" badge appears and every review row states the recorded answer.
 -->
@@ -93,7 +93,7 @@
 
 <header>
   <h1>Epic 9 contract corrections</h1>
-  <p class="meta">Celestia Factory · 2026-12-04 · 15 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <p class="meta">Celestia Factory · 2026-12-04 · 16 clauses in 1 batch · source tree <code>003bdec</code></p>
   <nav class="nav">
     <a href="#overview">Overview</a>
     <a href="#purpose">Purpose</a>
@@ -121,7 +121,7 @@
 <table>
   <tbody>
     <tr><td style="width:170px"><b>Scope</b></td>
-        <td><b>15 clauses</b>: <b>6</b> technical-design contract, <b>8</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>15 applied</b>, <b>0 proposed</b>. Seventeen files change; five are generated and were rebuilt.</td></tr>
+        <td><b>16 clauses</b>: <b>6</b> technical-design contract, <b>9</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>16 applied</b>, <b>0 proposed</b>. Seventeen files change; five are generated and were rebuilt.</td></tr>
     <tr><td><b>Reason</b></td>
         <td>Epic 9 has <b>acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>several sentences</b> that contradict the documents above them or omit a fact the code holds, and <b>one config schema</b> that refuses the table its design names. A builder would invent a contract of its own.</td></tr>
     <tr><td><b>Effect on the user's work</b></td>
@@ -385,7 +385,7 @@ runner wants the send-keys rung
 
 <h2 id="documents">4. Document-only changes</h2>
 
-<p>Eleven clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, and one error message. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
+<p>Twelve clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, and two error messages. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
 
 <div class="scroll">
 <table>
@@ -456,6 +456,11 @@ runner wants the send-keys rung
         <td><span class="del">Every Role is sent to <code>celestia escalation open</code></span>, which the PO may not call (AD-23).</td>
         <td><span class="add">"the Plan PR for a split, or an Escalation your Role may open"</span>; code, name and status unchanged.</td>
         <td>The PO's split question is refused with <strong>no route it can take</strong>.</td></tr>
+    <tr><td>16</td>
+        <td><code>designs/01-project-structure/error-codes.md:25</code><br>The <code>CF208</code> message: who raises the Escalation it names.</td>
+        <td><span class="del">"an Escalation your Role may open"</span>: four Roles hold no <code>escalation open</code>.</td>
+        <td><span class="add">"an Escalation the Delivery Manager raises"</span>; code, name and status unchanged.</td>
+        <td>The PO, Architect, Dev and Validator are sent to <strong>a command they cannot run</strong>.</td></tr>
   </tbody>
 </table>
 </div>
@@ -538,14 +543,14 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
     <tr><td><b>9.14</b> Guards judge the command, not its text</td><td>Clause 1</td><td>An unparseable command borrows <code>CF204</code>, so <strong>the second AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.2</b> A <code>celestia</code> call never waits on its own input</td><td>Clauses 6, 7</td><td>Story 2.1 says the opposite of Story 9.2's rule, and the design row names no bound, so <strong>one document fails whichever way the builder reads it</strong>.</td></tr>
     <tr><td><b>9.5</b> No work waits on an Agent that cannot take it</td><td>Clause 8</td><td>The schema refuses <code>[timeouts]</code>, so <strong>RD-1's waits cannot be set in <code>factory.toml</code></strong>.</td></tr>
-    <tr><td><b>9.11</b> The User's words reach the Agent</td><td>Clauses 11–15</td><td>The answer drops <code>text</code>, the PO cannot open the draft Plan PR or merge it, the watch reads no body, and the deny names a route the PO lacks, so <strong>the ACs cannot pass</strong>.</td></tr>
+    <tr><td><b>9.11</b> The User's words reach the Agent</td><td>Clauses 11–16</td><td>The answer drops <code>text</code>, the PO cannot open the draft Plan PR or merge it, the watch reads no body, and the deny names a route four Roles lack, so <strong>the ACs cannot pass</strong>.</td></tr>
   </tbody>
 </table>
 </div>
 
 <h2 id="decisions">8. Decisions</h2>
 
-<p>All fifteen clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 15 by autonomous-mode instruction, since CAP-11, RD-6 and AC 9.11 already decide them. No clause waits for an answer.</p>
+<p>All sixteen clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 16 by autonomous-mode instruction, since CAP-11, RD-6 and AC 9.11 already decide them. No clause waits for an answer.</p>
 
 <ol>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
@@ -563,11 +568,12 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>Name the <code>body</code> in the PR watch reads.</b> Comment and review bodies reach <code>inbox.item.text</code>.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Let the merge path mark a draft PR ready.</b> <code>gh pr ready</code>, <code>isDraft</code> and <code>ready_pr(n)</code>.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Name both answer routes in the <code>CF208</code> message.</b> The Plan PR for a split, or a Role-legal Escalation.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Name the role that raises the Escalation.</b> "the Delivery Manager raises", so every Role has a route.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
 <details>
-<summary>15 clauses with path, line, before, after, change and reason</summary>
+<summary>16 clauses with path, line, before, after, change and reason</summary>
 <div class="scroll">
 <table>
   <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
@@ -632,6 +638,10 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>"Ask the User on GitHub: <span class="del"><code>celestia escalation open</code>, or the Plan PR for the split</span>".</td>
         <td><span class="add">"Ask the User on GitHub: the Plan PR for a split, or an Escalation your Role may open; a question in your pane reaches nobody."</span></td>
         <td>One message; code, name and status stay</td><td><strong class="hl">AD-23 forbids the PO <code>escalation.open</code>.</strong> Story 9.11.</td></tr>
+    <tr><td>16</td><td><code>designs/01-project-structure/error-codes.md:25</code> — the <code>CF208</code> row's message</td>
+        <td>"… or <span class="del">an Escalation your Role may open</span>".</td>
+        <td><span class="add">"… or an Escalation the Delivery Manager raises; a question in your pane reaches nobody."</span></td>
+        <td>One message; code, name and status stay</td><td><strong class="hl">Four Roles hold no <code>escalation open</code>.</strong> Story 9.11.</td></tr>
   </tbody>
 </table>
 </div>
