@@ -116,12 +116,13 @@ def _world(
     sessions=(),
     locks=None,
     process=None,
+    snapshots=None,
 ):
     home = FactoryHome(tmp_path / "home")
     home.work.mkdir(parents=True)
     journal = FileWriteJournal(tmp_path / "journal.txt")
     records = JsonlRecordRepository(tmp_path / "factory", journal, JsonschemaValidator(), lambda: NOW)
-    snapshots = JsonSnapshotRepository(tmp_path / "factory", journal)
+    snapshots = snapshots or JsonSnapshotRepository(tmp_path / "factory", journal)
     planned = [_story()] if stories is None else stories
     if claim is not None:
         records.append(
@@ -1041,3 +1042,75 @@ def test_should_dispatch_a_setup_story_when_worktrees_json_is_malformed(tmp_path
     assert any(call[0] == "worktree_add" for call in git.calls)
     warnings = [record for record in caplog.records if "worktrees.json" in record.getMessage()]
     assert len(warnings) == 1
+
+
+class FlakySnapshots:
+    """A snapshot store whose first read fails, then answers the document it already holds."""
+
+    def __init__(self, document):
+        self.document = dict(document)
+        self.reads = 0
+
+    def read(self, name):
+        self.reads += 1
+        if self.reads == 1:
+            raise OSError("busy")
+        return dict(self.document)
+
+    def replace(self, name, document):
+        self.document = dict(document)
+
+
+def test_should_dispatch_when_the_worktrees_field_is_malformed(tmp_path):
+    # Arrange
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    world.snapshots.replace("worktrees.json", {"worktrees": None})
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["dispatched"] is True
+    [entry] = _worktrees(world)["worktrees"]
+    assert entry["story_id"] == STORY
+
+
+def test_should_keep_other_entries_when_the_first_worktrees_read_is_transient(tmp_path):
+    # Arrange
+    other = {
+        "path": "/home/work/lab-2/story-9-9",
+        "kind": "setup",
+        "story_id": "9-9",
+        "branch": "setup/other",
+    }
+    snapshots = FlakySnapshots({"worktrees": [other]})
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git, snapshots=snapshots)
+
+    # Act
+    world.target.execute(_claim())
+
+    # Assert
+    paths = {entry["path"] for entry in _worktrees(world)["worktrees"]}
+    assert paths == {other["path"], str(world.worktree)}
+
+
+def test_should_refuse_a_setup_story_when_its_branch_exists_with_no_record(tmp_path):
+    # Arrange
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = CheckingOutGit(
+        files=(CONTEXT,),
+        refs={"HEAD": SHA, "refs/remotes/origin/main": SHA, f"refs/heads/{branch}": OTHER_SHA},
+    )
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_INVALID
+    assert branch in raised.value.message
+    assert not any(call[0] == "worktree_add" for call in git.calls)

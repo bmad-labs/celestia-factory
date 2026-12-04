@@ -16,12 +16,14 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import (
     MERGE_WORKTREE,
     REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
     STAGING_BRANCH,
 )
+from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
@@ -32,6 +34,7 @@ from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.blueprint_drift import Drift
 from celestia.shared.domain.rules.github_watch import main_cursor, watch_snapshot
 from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
+from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.setup_worktree import (
     load_worktrees,
     mentions_story,
@@ -47,6 +50,7 @@ DELIVERY_MANAGER = "delivery-manager"
 SETUP = "setup"
 DONE = "done"
 HEAD = "HEAD"
+RUN_STATE = "run-state"
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +80,7 @@ class SyncStagingHandler:
         bus: CommandBus,
         plan: PlanRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        github: GitHubApi | None = None,
     ) -> None:
         self._git = git
         self._app_token = app_token
@@ -87,6 +92,7 @@ class SyncStagingHandler:
         self._bus = bus
         self._plan = plan
         self._now = now
+        self._github = github
 
     def execute(self, command: SyncStagingCommand) -> None:
         # The watch still holds the old head: it saves its cursor only after this command returns.
@@ -267,7 +273,8 @@ class SyncStagingHandler:
         except (FactoryError, OSError) as error:
             logger.warning("no Setup Story `done` is written; the plan or history did not read: %r", error)
             return
-        branches = setup_branches(load_worktrees(self._snapshots))
+        document, _, _ = load_worktrees(self._snapshots)
+        branches = setup_branches(document)
         for story in stories:
             if story.kind != SETUP:
                 continue
@@ -275,6 +282,8 @@ class SyncStagingHandler:
             branch = branches.get(story.id)
             if not merged and branch is not None:
                 merged = self._branch_content_merged(branch)
+            if not merged and branch is not None:
+                merged = self._merged_pr(story.id, branch, head)
             if merged:
                 self._done_on(merge, story.id)
 
@@ -306,6 +315,29 @@ class SyncStagingHandler:
         except (FactoryError, OSError) as error:
             logger.warning("the setup branch %s did not read: %r", branch, error)
             return False
+
+    def _merged_pr(self, story_id: str, branch: str, head: str) -> bool:
+        """True when a merged PR whose head branch is the Story's brought its commit to `main`.
+
+        This is the proof that survives a deleted head branch: GitHub still names the PR of a squash
+        commit. The range starts at the claim's `main` SHA, so no commit before this Story can match.
+        """
+        if self._github is None:
+            return False
+        sha = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id))).sha
+        if sha is None:
+            return False
+        try:
+            for commit in self._git.commit_ids(self._gate, sha, head):
+                number = self._github.pull_for_commit(commit)
+                if number is None:
+                    continue
+                state = self._github.read_pr(number)
+                if state.merged_at is not None and state.head_branch == branch:
+                    return True
+        except (FactoryError, OSError) as error:
+            logger.warning("Story %s: the merged PR did not read: %r", story_id, error)
+        return False
 
     def _done_on(self, merge: Path, story_id: str) -> None:
         """One status-only `done` commit for one Story on the merge worktree; a spec that cannot be

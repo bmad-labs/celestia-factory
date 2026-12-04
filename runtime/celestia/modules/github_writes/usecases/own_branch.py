@@ -54,7 +54,7 @@ def own_worktree_for_branch(
     snapshots: SnapshotRepository | None = None,
 ) -> Path:
     """The caller's worktree, when `branch` is a branch of its Role and it exists there; `CF206` otherwise."""
-    document = load_worktrees(snapshots)
+    document, _, _ = load_worktrees(snapshots)
     worktree = own_worktree(git, work, agent_id, role, branch, document)
     if worktree is None or not own_branch(role, worktree, branch, recorded_setup_branch(document, worktree)):
         raise FactoryError(ErrorCode.BRANCH_NOT_OWN, NOT_OWN_BRANCH)

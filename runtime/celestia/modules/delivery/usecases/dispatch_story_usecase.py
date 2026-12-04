@@ -27,7 +27,11 @@ from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepo
 from celestia.shared.domain.rules.dispatch_prompt import dispatch_prompt
 from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.shared.domain.rules.record_files import record_source
-from celestia.shared.domain.rules.setup_worktree import load_worktrees, setup_branches
+from celestia.shared.domain.rules.setup_worktree import (
+    load_worktrees,
+    setup_branches,
+    worktree_entries,
+)
 from celestia.shared.domain.rules.story_spec import spec_problem, spec_slug
 from celestia.shared.domain.rules.story_worktree import (
     branch_is_ours,
@@ -101,14 +105,14 @@ class DispatchStoryUseCase:
         branch = self._git.current_branch(worktree)
         slug = slug_of(story.title)
         setup = story.kind == SETUP
-        document = load_worktrees(self._snapshots)
+        document, readable, replaceable = load_worktrees(self._snapshots)
         recorded = None
         intended: str | None = None
         if setup:
             branches = setup_branches(document)
             recorded = branches.get(story.id)
             intended = recorded or setup_branch(slug)
-            self._check_setup_branch(story, intended, branches)
+            self._check_setup_branch(story, intended, branches, recorded)
         # The record names the one branch this Story owns; a title edit after the claim never moves a
         # live worktree, and a branch without the record is nobody's.
         reuse = (
@@ -134,7 +138,7 @@ class DispatchStoryUseCase:
             # Any entry from an earlier attempt may name a path this dispatch has just trashed.
             self._forget_worktree(command, worktree, _worktree_kind(story.kind), document)
             raise
-        self._record_worktree(command, story, worktree, branch, document)
+        self._record_worktree(command, story, worktree, branch, document, readable, replaceable)
         return DispatchPresenter(command.story_id, True, str(worktree), branch)
 
     def _refuse_while_live(self, command: DispatchStoryCommand) -> None:
@@ -158,11 +162,14 @@ class DispatchStoryUseCase:
                 f"a live Dev Agent session {session.session_id} holds Story {command.story_id}",
             )
 
-    def _check_setup_branch(self, story: Story, branch: str, branches: dict[str, str]) -> None:
-        """`CF610` when another Setup Story's recorded branch is the one this dispatch would take.
+    def _check_setup_branch(
+        self, story: Story, branch: str, branches: dict[str, str], recorded: str | None
+    ) -> None:
+        """`CF610` when another Setup Story holds the branch this dispatch would take.
 
-        The record is the fact, not the current title: a Story whose title changed keeps its branch, and
-        the second Story to want that branch is refused.
+        The record is the fact, not the current title: a Story whose title changed keeps its branch. A
+        branch already in the work clone with no record for this Story is refused too, because a leftover
+        or another Story's branch is never taken silently.
         """
         for other_id, other_branch in branches.items():
             if other_id == story.id or other_branch != branch:
@@ -171,6 +178,17 @@ class DispatchStoryUseCase:
                 ErrorCode.PLAN_INVALID,
                 f"Stories {story.id} and {other_id} share the setup branch `{branch}`; change one title "
                 "so each Setup Story has its own `setup/<slug>` branch",
+            )
+        if recorded == branch:
+            return
+        exists = self._git.ref_sha(self._home.work, f"refs/heads/{branch}") is not None or (
+            self._git.ref_sha(self._home.work, f"refs/remotes/origin/{branch}") is not None
+        )
+        if exists:
+            raise FactoryError(
+                ErrorCode.PLAN_INVALID,
+                f"the setup branch `{branch}` already exists and no record gives it to Story "
+                f"{story.id}; change the title or delete the stale branch, then dispatch again",
             )
 
     def _unit(self, unit_id: str) -> WorkUnit:
@@ -320,6 +338,8 @@ class DispatchStoryUseCase:
         worktree: Path,
         branch: str,
         document: dict | None,
+        readable: bool = True,
+        replaceable: bool = True,
     ) -> None:
         """This Story's entry in `.factory/worktrees.json`, which the shared Agents read (AD-8)."""
         entry = {
@@ -332,10 +352,14 @@ class DispatchStoryUseCase:
             "head": self._git.ref_sha(worktree, HEAD),
             "dirty": bool(self._git.status(worktree)),
         }
-        document = document or {}
+        if not readable and not replaceable:
+            # An IO fault must not replace entries this dispatch never saw; a malformed body may.
+            document, readable, replaceable = load_worktrees(self._snapshots)
+            if not readable and not replaceable:
+                return
         kept = [
             other
-            for other in document.get("worktrees", [])
+            for other in worktree_entries(document)
             if other.get("path") != entry["path"] and not _same_story(other, entry)
         ]
         self._snapshots.replace(
@@ -353,12 +377,11 @@ class DispatchStoryUseCase:
         if document is None:
             return
         entry = {"kind": kind, "story_id": command.story_id}
+        entries = worktree_entries(document)
         kept = [
-            other
-            for other in document.get("worktrees", [])
-            if other.get("path") != str(worktree) and not _same_story(other, entry)
+            other for other in entries if other.get("path") != str(worktree) and not _same_story(other, entry)
         ]
-        if len(kept) == len(document.get("worktrees", [])):
+        if len(kept) == len(entries):
             return
         self._snapshots.replace(
             WORKTREES,

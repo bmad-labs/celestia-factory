@@ -247,6 +247,10 @@ class GitCliApi:
         text = self._local(path, ["log", "--format=%s", span])
         return tuple(line for line in text.splitlines() if line)
 
+    def commit_ids(self, path: Path, base: str, head: str) -> tuple[str, ...]:
+        text = self._local(path, ["log", "--format=%H", f"{base}..{head}"])
+        return tuple(line for line in text.splitlines() if line)
+
     def file_at(self, path: Path, ref: str, file: str) -> str | None:
         completed = self._call(path, ["show", f"{ref}:{file}"])
         return completed.stdout if completed.returncode == 0 else None
