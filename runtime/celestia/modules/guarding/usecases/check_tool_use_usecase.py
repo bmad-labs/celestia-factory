@@ -21,16 +21,19 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 ALERT_METHOD = "hook.alert"
+# Claude Code's own question tool: it asks in the Agent's pane, where no User reads it (CAP-11, J6).
+PANE_QUESTION_TOOL = "AskUserQuestion"
 
 logger = logging.getLogger(__name__)
 
 
 class CheckToolUseUseCase:
-    """`PreToolUse`: deny a Protected write (CF202), a holdout read (CF203) and a `gh` write (CF204), and
-    report every deny.
+    """`PreToolUse`: deny a Protected write (CF202), a holdout read (CF203), a `gh` write (CF204) and a
+    pane question (CF208), and report every deny but the pane question.
 
     The decision comes from local data only, so a runner that is down changes no answer; its alert goes
-    to `spool/hooks.jsonl` for the next start (AD-9, AD-10, D12, D13).
+    to `spool/hooks.jsonl` for the next start (AD-9, AD-10, D12, D13). A pane question writes no alert:
+    the deny's own answer carries `CF208`, and `P_ALERT.rule` has no value for it (Story 9.11).
     """
 
     def __init__(
@@ -48,6 +51,9 @@ class CheckToolUseUseCase:
         self._branch_of = branch_of
 
     def execute(self, request: CheckToolUseRequest) -> HookDecisionResponse:
+        if request.tool_name == PANE_QUESTION_TOOL:
+            # Before the write and holdout branches: a question is refused for every Role and path.
+            return HookDecisionResponse.denied(ErrorCode.PANE_QUESTION_DENIED)
         if request.is_write:
             return self._check_write(request)
         if request.role is not Role.VALIDATOR:

@@ -267,6 +267,19 @@ def test_should_refuse_a_single_slash_rule_when_the_holdout_deny_is_checked(deny
 
 
 @pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
+def test_should_match_the_pane_question_in_every_shipped_template_when_the_guard_is_rendered(role):
+    # Arrange
+    template = (TEMPLATES / f"{role}.json").read_text()
+
+    # Act
+    result = render_settings(template, HOME, "n-1", str(role), str(role))
+
+    # Assert
+    [pretool] = result["hooks"]["PreToolUse"]
+    assert "AskUserQuestion" in pretool["matcher"].split("|")
+
+
+@pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
 def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_shipped_template_is_rendered(
     role,
 ):
@@ -302,7 +315,7 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
         ],
         "PreToolUse": [
             {
-                "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
+                "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|AskUserQuestion",
                 "hooks": [
                     {
                         "type": "command",

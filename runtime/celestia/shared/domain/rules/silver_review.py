@@ -7,10 +7,20 @@ grade at the same SHA always writes the same comment, so `comment_once` finds it
 
 from collections.abc import Mapping, Sequence
 
-from celestia.shared.domain.rules.risk_flags import RiskFlag
+from celestia.shared.domain.rules.risk_flags import (
+    ALWAYS_REVIEW,
+    BREAKING_API,
+    BREAKING_SCHEMA,
+    LOOSENED_QUALITY,
+    MAJOR_UPGRADE,
+    UNPLANNED_DEPENDENCY,
+    WEAKENED_TEST,
+    RiskFlag,
+)
 
 # A quote long enough to judge a flag and short enough to read on a phone.
 QUOTE_LINES = 12
+SHA_CHARS = 12
 ELLIPSIS = "…"
 FENCE = "```diff"
 HEADING = "**Silver** — PR #{pr} needs your review."
@@ -18,6 +28,22 @@ ACTION = (
     "**Approve** it and I merge it as it is. **Comment with the changes** you want and it goes back "
     "to the Lab."
 )
+# One next step per flag: FR-17's recommendation, tied to the code the User is looking at (J24).
+RECOMMENDATIONS = {
+    ALWAYS_REVIEW: "Read the area's logic before you approve: this path is one you always review.",
+    UNPLANNED_DEPENDENCY: "Confirm the package and its licence: the plan does not name it.",
+    MAJOR_UPGRADE: "Run the product's checks against the new major before you approve.",
+    BREAKING_SCHEMA: "Check the migration and every caller of the changed schema.",
+    BREAKING_API: "Check every caller of the changed API.",
+    LOOSENED_QUALITY: "Read why the quality check was loosened before you approve.",
+    WEAKENED_TEST: "Read the test that lost cases before you approve.",
+}
+ESCALATION_HEADING = "PR {pr} at `{sha}` is Silver. Every risk flag, its changed lines and the next step:"
+
+
+def recommendation(flag: RiskFlag) -> str:
+    """The next step for one flag; a flag with no entry keeps a sentence that still asks for a read."""
+    return RECOMMENDATIONS.get(flag.flag, "Read this flag's changed lines before you approve.")
 
 
 def quoted(diff_text: str) -> str:
@@ -47,12 +73,31 @@ def review_comment(pr: int, flags: Sequence[RiskFlag], quotes: Mapping[str, str]
     lines = [HEADING.format(pr=pr), ""]
     for number, flag in enumerate(flags, start=1):
         lines.append(_flag_line(number, flag))
-        quote = quotes.get(flag.path, "") if flag.path else ""
-        if quote:
-            lines.extend([FENCE, quote, "```"])
+        lines.extend(_quote_lines(flag, quotes))
         lines.append("")
     lines.append(ACTION)
     return "\n".join(lines)
+
+
+def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
+    """The Escalation's context: each flag's code quoted, then its own next step (FR-33, J24).
+
+    The PR comment and the Escalation quote the same lines from one `quotes` map, so the User reads one
+    fact in both places. The recommendation sits after its flag's code, because a generic sentence at
+    the end is what J24 found unusable.
+    """
+    lines = [ESCALATION_HEADING.format(pr=pr, sha=sha[:SHA_CHARS]), ""]
+    for number, flag in enumerate(flags, start=1):
+        lines.append(_flag_line(number, flag))
+        lines.extend(_quote_lines(flag, quotes))
+        lines.extend([recommendation(flag), ""])
+    return "\n".join(lines).rstrip()
+
+
+def _quote_lines(flag: RiskFlag, quotes: Mapping[str, str]) -> list[str]:
+    """One flag's changed lines in a fenced block; no fence when the path has no code to show."""
+    quote = quotes.get(flag.path, "") if flag.path else ""
+    return [FENCE, quote, "```"] if quote else []
 
 
 def _kept(line: str) -> bool:

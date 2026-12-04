@@ -3801,7 +3801,12 @@ def test_should_open_one_silver_review_escalation_when_the_grade_is_silver(tmp_p
     ]
     assert escalation.fields["escalation_kind"] == "silver-review"
     assert (escalation.fields["pr"], escalation.fields["sha"]) == (PR, head)
-    assert "always-review at src/payments/refund.py" in escalation.fields["context"]
+    assert "1. `always-review` at `src/payments/refund.py`" in escalation.fields["context"]
+    assert "+REFUND = True" in escalation.fields["context"]
+    assert "Read the area's logic before you approve" in escalation.fields["context"]
+    assert (
+        "Read every flag; approve only when its risk is acceptable" not in escalation.fields["recommendation"]
+    )
     assert _events(world.github, "issue")[0][1].startswith(f"Approve merging PR {PR}?")
 
 

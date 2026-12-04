@@ -179,6 +179,43 @@ def test_should_read_the_number_from_the_url_when_a_pull_request_is_created():
     assert (opened.number, opened.url) == (42, PR_URL)
 
 
+def test_should_open_a_draft_pr_for_the_user_when_the_request_asks_for_one():
+    # Arrange
+    mock_run = FakeRun((0, PR_URL, ""))
+    target = _target(mock_run)
+
+    # Act
+    target.open_pr(
+        NewPullRequest(
+            "plan/epic-2",
+            "staging",
+            "Plan",
+            "body",
+            draft=True,
+            assignee="octocat",
+        )
+    )
+
+    # Assert
+    [argv] = mock_run.argvs
+    assert argv[argv.index("--draft")] == "--draft"
+    assert argv[argv.index("--assignee") + 1] == "octocat"
+
+
+def test_should_open_no_draft_and_name_no_assignee_when_the_request_sets_neither():
+    # Arrange
+    mock_run = FakeRun((0, PR_URL, ""))
+    target = _target(mock_run)
+
+    # Act
+    target.open_pr(NewPullRequest("story/1-1", "staging", "Story", "body"))
+
+    # Assert
+    [argv] = mock_run.argvs
+    assert "--draft" not in argv
+    assert "--assignee" not in argv
+
+
 def test_should_read_the_comment_id_from_the_url_when_an_issue_comment_is_posted():
     # Arrange
     mock_run = FakeRun((0, f"{COMMENT_URL}\n", ""))
@@ -332,6 +369,7 @@ def test_should_read_each_comment_with_its_author_time_and_url_when_the_issue_is
     # Assert
     [comment] = comments
     assert (comment.id, comment.author, comment.url) == (1003, "octocat", COMMENT_URL)
+    assert comment.body == "unlock after 15 min is fine"
     assert comment.created_at == datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
     assert mock_run.argvs[0] == [
         "gh",
@@ -911,6 +949,7 @@ def test_should_read_the_comments_of_a_pull_request_when_the_watch_polls_it():
             "comments": [
                 {
                     "author": {"login": "octocat"},
+                    "body": "Approve it, but not the lockfile bump.",
                     "createdAt": "2026-11-02T08:45:00Z",
                     "url": f"{PR_URL}#issuecomment-2002",
                 }
@@ -925,6 +964,7 @@ def test_should_read_the_comments_of_a_pull_request_when_the_watch_polls_it():
 
     # Assert
     assert [(comment.id, comment.author) for comment in comments] == [(2002, "octocat")]
+    assert comments[0].body == "Approve it, but not the lockfile bump."
     assert comments[0].created_at == datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
     assert mock_run.argvs[0] == [
         "gh",
@@ -946,6 +986,7 @@ def test_should_read_the_reviews_of_a_pull_request_when_the_watch_waits_for_the_
                 {
                     "id": "PRR_kwDOA",
                     "author": {"login": "octocat"},
+                    "body": "Approved, but rename the flag first.",
                     "state": "APPROVED",
                     "submittedAt": "2026-11-02T08:45:00Z",
                 },
@@ -965,6 +1006,7 @@ def test_should_read_the_reviews_of_a_pull_request_when_the_watch_waits_for_the_
     ]
     assert reviews[0].submitted_at == datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
     assert reviews[0].pull_url == PR_URL.replace("42", "51")
+    assert reviews[0].body == "Approved, but rename the flag first."
     assert mock_run.argvs[0] == [
         "gh",
         "pr",
@@ -1751,6 +1793,7 @@ def test_should_read_each_user_issue_with_its_title_time_and_excerpt_when_the_wa
     )
     assert issue.created_at == datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
     assert issue.excerpt == "The login page is blank. Steps: open /login."
+    assert issue.body == "The login page is blank.\n\nSteps: open /login."
     assert issue.factory is False
     assert mock_run.argvs[0] == [
         "gh",

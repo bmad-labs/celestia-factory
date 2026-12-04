@@ -9,6 +9,7 @@ import pytest
 from celestia.shared.domain.rules.risk_flags import RiskFlag
 from celestia.shared.domain.rules.silver_review import (
     QUOTE_LINES,
+    escalation_context,
     quoted,
     quoted_paths,
     review_comment,
@@ -136,6 +137,56 @@ def test_should_quote_each_flags_path_when_the_grade_names_many_flags(flag):
     # Assert
     assert f"`{flag.path}`" in body
     assert quotes[flag.path] in body
+
+
+def test_should_quote_each_flags_code_and_recommend_a_next_step_when_a_silver_escalation_opens():
+    # Arrange
+    target = escalation_context
+    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+    quotes = {
+        ALWAYS.path: "+ LOCKED = True",
+        DEPENDENCY.path: '+ {"left-pad": "1.3.0"}',
+        FINDING.path: "+ route('/refund')",
+    }
+
+    # Act
+    context = target(52, sha, (ALWAYS, DEPENDENCY, FINDING), quotes)
+
+    # Assert
+    assert "3f9a1c2b" in context
+    assert "1. `always-review` at `src/auth/login.py`" in context
+    assert "+ LOCKED = True" in context
+    assert "Read the area's logic" in context
+    assert "2. `unplanned-dependency` at `package.json`" in context
+    assert "Confirm the package and its licence" in context
+    assert "3. `breaking-api` at `src/api/routes.py`" in context
+    assert "Check every caller" in context
+    assert "Read every flag; approve only when its risk is acceptable" not in context
+
+
+def test_should_name_the_migration_check_when_the_flag_is_a_breaking_schema():
+    # Arrange
+    target = escalation_context
+    flag = RiskFlag("breaking-schema", "db/migrations/0001_add.sql")
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", (flag,), {})
+
+    # Assert
+    assert "1. `breaking-schema` at `db/migrations/0001_add.sql`" in context
+    assert "migration and every caller" in context
+
+
+def test_should_leave_the_fence_out_when_the_escalation_has_no_code_for_a_flag():
+    # Arrange
+    target = escalation_context
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", (ALWAYS,), {})
+
+    # Assert
+    assert "1. `always-review` at `src/auth/login.py`" in context
+    assert "```" not in context
 
 
 def test_should_tell_the_user_what_they_can_do_when_the_ask_is_written():

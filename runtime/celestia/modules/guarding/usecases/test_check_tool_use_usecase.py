@@ -42,6 +42,31 @@ def _use_case(runner=None, spool=None, paths=PATHS, branch=""):
     )
 
 
+def test_should_deny_cf208_and_report_nothing_when_the_agent_asks_the_user_a_question():
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+    question = _input(
+        "AskUserQuestion",
+        {"questions": [{"question": "Which unit first?", "header": "Split", "multiSelect": False}]},
+    )
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(question, ENVIRONMENT))
+
+    # Assert
+    assert decision.exit_code == 0
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF208 {ErrorCode.PANE_QUESTION_DENIED.message}",
+        }
+    }
+    assert (runner.calls, spool.reports) == ([], [])
+
+
 @pytest.mark.parametrize(
     ("tool_name", "tool_input"),
     [
