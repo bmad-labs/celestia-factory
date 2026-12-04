@@ -347,3 +347,136 @@ def test_should_post_a_failing_contract_run_when_the_sha_is_not_the_worktree_hea
         == f"--sha {'a' * 40} is not the worktree HEAD {_head(head)}"
     )
     assert bodies["factory-quality"]["conclusion"] == "failure"
+
+
+def test_should_read_the_value_from_stdout_when_stderr_holds_a_number(tmp_path):
+    # Arrange
+    head_checks = {
+        **PASSING_CHECKS,
+        "coverage-changed-lines": {
+            "command": "echo 85 >&2; echo 40",
+            "rule": "min",
+            "threshold": 30,
+        },
+    }
+    head, base = _trees(tmp_path, head_checks=head_checks)
+    out = tmp_path / "out"
+
+    # Act
+    exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    body = _bodies(out)["factory-quality-coverage-changed-lines"]
+    assert (exit_code, body["conclusion"], body["output"]["title"]) == (
+        0,
+        "success",
+        "40 >= 30",
+    )
+
+
+def test_should_fail_when_stdout_holds_no_number_and_stderr_does(tmp_path):
+    # Arrange
+    head_checks = {
+        **PASSING_CHECKS,
+        "coverage-changed-lines": {"command": "echo 85 >&2", "rule": "min", "threshold": 30},
+    }
+    head, base = _trees(tmp_path, head_checks=head_checks)
+    out = tmp_path / "out"
+
+    # Act
+    exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    body = _bodies(out)["factory-quality-coverage-changed-lines"]
+    assert (exit_code, body["conclusion"], body["output"]["title"]) == (1, "failure", "no result")
+
+
+def test_should_name_the_stderr_line_when_a_zero_check_fails(tmp_path):
+    # Arrange
+    head_checks = {
+        **PASSING_CHECKS,
+        "lint": {"command": "echo ignored; echo 'vet: x.go:1: bad' >&2; exit 1", "rule": "zero"},
+    }
+    head, base = _trees(tmp_path, head_checks=head_checks)
+    out = tmp_path / "out"
+
+    # Act
+    _exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    body = _bodies(out)["factory-quality-lint"]
+    assert body["output"]["title"] == "vet: x.go:1: bad"
+
+
+def test_should_carry_stdout_then_stderr_in_the_summary_when_a_measured_check_fails(tmp_path):
+    # Arrange
+    head_checks = {
+        **PASSING_CHECKS,
+        "coverage-changed-lines": {
+            "command": "echo 5; echo 99 >&2; exit 1",
+            "rule": "min",
+            "threshold": 80,
+        },
+    }
+    head, base = _trees(tmp_path, head_checks=head_checks)
+    out = tmp_path / "out"
+
+    # Act
+    _exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    body = _bodies(out)["factory-quality-coverage-changed-lines"]
+    assert (body["output"]["title"], body["output"]["summary"]) == ("exit 1", "5\n99")
+
+
+def test_should_carry_stdout_then_stderr_in_the_summary_when_a_zero_check_fails(tmp_path):
+    # Arrange
+    head_checks = {
+        **PASSING_CHECKS,
+        "lint": {"command": "echo out-error; echo err-error >&2; exit 1", "rule": "zero"},
+    }
+    head, base = _trees(tmp_path, head_checks=head_checks)
+    out = tmp_path / "out"
+
+    # Act
+    _exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    body = _bodies(out)["factory-quality-lint"]
+    assert (body["output"]["title"], body["output"]["summary"]) == ("err-error", "out-error\nerr-error")
+
+
+def test_should_attach_the_output_tail_when_a_measured_check_fails(tmp_path):
+    # Arrange
+    head_checks = {
+        **PASSING_CHECKS,
+        "coverage-changed-lines": {"command": "echo 40", "rule": "min", "threshold": 80},
+    }
+    head, base = _trees(tmp_path, head_checks=head_checks)
+    out = tmp_path / "out"
+
+    # Act
+    _exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    body = _bodies(out)["factory-quality-coverage-changed-lines"]
+    assert (body["output"]["title"], body["output"]["summary"]) == ("40 < 80", "40")
+
+
+def test_should_keep_the_stdout_error_when_ten_stderr_lines_follow_it(tmp_path):
+    # Arrange
+    command = "echo stdout-error; for n in 1 2 3 4 5 6 7 8 9 10; do echo stderr-$n >&2; done; exit 1"
+    head_checks = {
+        **PASSING_CHECKS,
+        "coverage-changed-lines": {"command": command, "rule": "min", "threshold": 80},
+    }
+    head, base = _trees(tmp_path, head_checks=head_checks)
+    out = tmp_path / "out"
+
+    # Act
+    _exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    summary = _bodies(out)["factory-quality-coverage-changed-lines"]["output"]["summary"]
+    assert summary.splitlines()[0] == "stdout-error"
+    assert summary.splitlines()[-1] == "stderr-10"

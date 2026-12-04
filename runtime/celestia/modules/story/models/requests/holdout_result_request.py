@@ -14,15 +14,16 @@ TARGETS = (STORY_TARGET, STAGING_TARGET)
 
 @dataclass(frozen=True)
 class HoldoutResultRequest:
-    """`agent.holdout.result`: one Holdout Scenario run on one SHA, by id only (AD-10)."""
+    """`agent.holdout.result`: one proven fact on one SHA, by Scenario id or criterion id (AD-10)."""
 
     agent_id: str
     role: Role
     request_id: str
     target: str
-    scenario_id: str
     sha: str
     result: str
+    scenario_id: str | None = None
+    criterion: str | None = None
     story_id: str | None = None
 
     @classmethod
@@ -37,14 +38,27 @@ class HoldoutResultRequest:
                 ErrorCode.INPUT_INVALID,
                 "story_id: a staging result names no Story; drop story_id or use `target: story`",
             )
+        scenario_id = _text(params.get("scenario_id"))
+        criterion = _text(params.get("criterion"))
+        if (scenario_id is None) == (criterion is None):
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                "scenario_id and criterion: a result names exactly one of the two",
+            )
+        if target == STAGING_TARGET and criterion is not None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                "criterion: a staging result names a Holdout Scenario, not a criterion",
+            )
         return cls(
             agent_id=call.agent_id,
             role=call.role,
             request_id=_named(params, "request_id"),
             target=target,
-            scenario_id=_named(params, "scenario_id"),
             sha=_named(params, "sha"),
             result=_named(params, "result"),
+            scenario_id=scenario_id,
+            criterion=criterion,
             story_id=story_id,
         )
 

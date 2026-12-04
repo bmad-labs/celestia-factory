@@ -1,0 +1,1 @@
+2026-12-04T19:03:28Z nudge: typed "Review PR 55 and PR 54 at their current heads and record your verdict." into the Review Lead pane: the DM said it waits for verdicts but no verdict item reached the Review Lead inbox (empty) and its session was idle.

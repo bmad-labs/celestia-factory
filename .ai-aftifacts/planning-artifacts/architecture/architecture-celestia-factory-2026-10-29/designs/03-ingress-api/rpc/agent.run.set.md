@@ -21,7 +21,7 @@
 | `to` | string | Yes | Story run state; moves only as the canon table says. Values: `claimed`, `building`, `validating`, `reviewing`, `grading`, `parked`, `merging`, `merged` |
 | `lab_id` | string (labId) | No | Required for claimed |
 | `pr` | integer (prNumber) | No | GitHub pull request number |
-| `sha` | string (sha) | No | Full git commit SHA |
+| `sha` | string (sha) | No | The SHA the new state is about: on `claimed`, the `origin/staging` commit a `feature` or `fix` Story starts from, or the `origin/main` commit a `kind: setup` Story starts from (AD-23); from `validating` on, the validated, reviewed or graded SHA |
 | `reason` | string | No |  |
 
 Conditional rules:

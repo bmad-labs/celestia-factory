@@ -1955,3 +1955,135 @@ def test_should_mark_an_issue_when_its_factory_marker_lies_past_the_excerpt():
     [issue] = issues
     assert issue.factory is True
     assert FACTORY_MARKER not in issue.excerpt
+
+
+def test_should_read_the_check_summary_when_the_run_reported_one():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 1,
+            "check_runs": [
+                {
+                    "name": "factory-quality/tests",
+                    "status": "completed",
+                    "conclusion": "failure",
+                    "app": {"slug": "celestia-factory"},
+                    "output": {"title": "failed: tests", "summary": "3 tests failed\nE   assert 1 == 2"},
+                }
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    [run] = target.check_runs("abc123")
+
+    # Assert
+    assert run.summary == "3 tests failed\nE   assert 1 == 2"
+
+
+def test_should_read_the_title_when_the_check_summary_is_empty():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 1,
+            "check_runs": [
+                {
+                    "name": "factory-quality/tests",
+                    "status": "completed",
+                    "conclusion": "failure",
+                    "app": {"slug": "celestia-factory"},
+                    "output": {"title": "failed: tests", "summary": ""},
+                }
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    [run] = target.check_runs("abc123")
+
+    # Assert
+    assert run.summary == "failed: tests"
+
+
+def test_should_strip_the_html_when_the_check_summary_holds_tags():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 1,
+            "check_runs": [
+                {
+                    "name": "factory-quality/tests",
+                    "status": "completed",
+                    "conclusion": "failure",
+                    "app": {"slug": "celestia-factory"},
+                    "output": {
+                        "title": "failed: tests",
+                        "summary": "<b>3 tests failed</b> &amp; more<br>E   assert 1 == 2",
+                    },
+                }
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    [run] = target.check_runs("abc123")
+
+    # Assert
+    assert run.summary == "3 tests failed & moreE   assert 1 == 2"
+
+
+def _check_summary_run(summary: str):
+    """One Factory check run whose summary is `summary`, read back through the real adapter."""
+    pages = json.dumps(
+        {
+            "total_count": 1,
+            "check_runs": [
+                {
+                    "name": "factory-quality/tests",
+                    "status": "completed",
+                    "conclusion": "failure",
+                    "app": {"slug": "celestia-factory"},
+                    "output": {"title": "failed: tests", "summary": summary},
+                }
+            ],
+        }
+    )
+    [run] = _target(FakeRun((0, pages, ""))).check_runs("abc123")
+    return run
+
+
+def test_should_strip_an_escaped_tag_when_the_check_summary_holds_one():
+    # Arrange
+    summary = "&lt;script&gt;alert(1)&lt;/script&gt;"
+
+    # Act
+    run = _check_summary_run(summary)
+
+    # Assert
+    assert run.summary == "alert(1)"
+
+
+def test_should_keep_angle_bracket_output_when_it_is_not_a_tag():
+    # Arrange
+    summary = "value <nil> and Vec<String>"
+
+    # Act
+    run = _check_summary_run(summary)
+
+    # Assert
+    assert run.summary == "value <nil> and Vec<String>"
+
+
+@pytest.mark.parametrize("tag", ["iframe", "svg", "object"])
+def test_should_strip_each_embedded_tag_when_the_check_summary_holds_one(tag):
+    # Arrange
+    summary = f"before <{tag}>inside</{tag}> after"
+
+    # Act
+    run = _check_summary_run(summary)
+
+    # Assert
+    assert run.summary == "before inside after"

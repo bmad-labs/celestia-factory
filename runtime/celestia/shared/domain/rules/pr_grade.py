@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.quality_contract import GATE_CHECK, NEUTRAL, SUCCESS, WEAKENED_CHECK
-from celestia.shared.domain.rules.review_packet import COMPLETED, holdout_results
+from celestia.shared.domain.rules.review_packet import COMPLETED, holdout_results, newest_checks
 from celestia.shared.domain.rules.review_verdict import APPROVE
 from celestia.shared.domain.rules.risk_flags import RiskFlag
 from celestia.shared.domain.types.github_objects import CheckRun
@@ -72,15 +72,15 @@ def _failed(
     drifted: tuple[str, ...],
 ) -> list[str]:
     """Every Bronze cause, so one answer names all of them instead of hiding the second behind the first."""
-    checked = tuple(checks)
+    checked = newest_checks(checks)
     failed = [run.name for run in checked if run.name != GATE_CHECK and not _passed(run)]
     gates = tuple(run for run in checked if run.name == GATE_CHECK)
-    # Every Factory `factory-quality` run must be green: a second one cannot mask a red gate.
+    # Every Factory `factory-quality` run must be green; only the newest attempt of each name counts.
     if not gates or any(not _passed(gate) for gate in gates):
         failed.append(GATE_CHECK)
     results = holdout_results(holdouts, sha)
     # Fail closed on no result: a Story whose Scenarios all went unrecorded proves nothing.
-    all_passed = bool(results) and all(result == PASS for result in results.values())
+    all_passed = bool(results) and all(outcome.result == PASS for outcome in results.values())
     if not all_passed:
         failed.append(HOLDOUTS_FAILED)
     if verdict != APPROVE:

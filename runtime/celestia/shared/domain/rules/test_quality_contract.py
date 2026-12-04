@@ -591,3 +591,17 @@ def test_should_answer_false_when_the_name_is_not_a_test_file(name):
 
     # Assert
     assert target is False
+
+
+def test_should_cap_the_summary_at_the_last_ten_lines_when_a_check_fails():
+    # Arrange
+    output = "".join(f"line {number}\n" for number in range(1, 15))
+    target = verdict
+
+    # Act
+    result = target(_check(), output, 1)
+    body = check_run_body(result, "a" * 40)
+
+    # Assert
+    assert body["output"]["title"] == "line 14"
+    assert body["output"]["summary"].splitlines() == [f"line {number}" for number in range(5, 15)]

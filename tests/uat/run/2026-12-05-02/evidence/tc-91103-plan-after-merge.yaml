@@ -1,0 +1,59 @@
+   c8dfaf3..7fe12c4  factory/state -> origin/factory/state
+ * [new branch]      plan/todo-cli-from-blueprint -> origin/plan/todo-cli-from-blueprint
+877e6cf plan: Todo CLI from the Blueprint (spec-todo-cli, 2 Stories) (#52)
+5c3d77b Merge remote-tracking branch 'origin/main' into HEAD
+version: 1
+work_units:
+  - id: spec-todo-cli
+    approved_by: 01a24255-c12f-76fb-a3d4-4b8fac40a1a3
+    flow: quick
+    path: .ai-aftifacts/specs/spec-todo-cli/SPEC.md
+    reason: Three small commands over one local file; one spec folder and two Stories cover it.
+stories:
+  - id: todo-cli.setup-gitignore
+    unit: spec-todo-cli
+    title: Add a root .gitignore for the files the Python checks write
+    kind: setup
+    depends_on: []
+    touches: [".gitignore"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: toolchain
+        sha256: 9402c48e475a90f1add14f5bd46e67d7acf423db8ad056c5c8d508c1858e5c38
+  - id: todo-cli.1
+    unit: spec-todo-cli
+    title: Build the todo CLI with its JSON store and the add, list and done commands
+    kind: feature
+    depends_on: []
+    touches: ["pyproject.toml", "uv.lock", "main.py", "todo/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-1-add-a-task
+        sha256: b1c3f830af44bda2dce8da550fdc967eb6cf85fbb0399c6cf0819aa016cfda30
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-2-list-tasks
+        sha256: efe14e5384d5849b58d7b20a6ebba799c0aafae99d000a3847787d44f5626a92
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-3-complete-a-task
+        sha256: d607191fe44bf60c727d6480cedf375b248bb274469cfa60b8fef71719363d71
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: nfr-1
+        sha256: f998a328caa07e93db195fd74317fe6ee06e0135ea113004e4fcd0884e3a326f
+      - doc: .ai-aftifacts/planning-artifacts/architecture/architecture.md
+        anchor: architecture--todo-cli
+        sha256: 0a163399a61f96f6270044ff2a33eb27d68c0bd15953819659a89312077a918a
+      - doc: .ai-aftifacts/planning-artifacts/architecture/architecture.md
+        anchor: toolchain
+        sha256: c5ba7275d0764f543f428dab0af171f30ae2bb742bfbbb48d8177d51e50bbacb
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: modules
+        sha256: 0b411cf3dc158ef00fc295d0e46d4dbad6bf710b36409e60ea7b9d10a4b1405b
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: commands
+        sha256: 6bebf5c808c57020f4e808801791727c9ede013a9e7071040847d3810a3244d8
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: tests
+        sha256: 128aa52bb4ef5d01e2b14b1d1a2023460d374caf5c8ea9222e55df41708892d5
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: toolchain
+        sha256: 9402c48e475a90f1add14f5bd46e67d7acf423db8ad056c5c8d508c1858e5c38

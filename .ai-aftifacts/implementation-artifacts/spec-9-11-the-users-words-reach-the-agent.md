@@ -186,9 +186,16 @@ is in `report-build-9-11.md` `## Fix round 3`.
 | 3 | `pytest` | **6145 passed, 0 failed** |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
-**UAT:** `TC-9.11-01` is **NOT RUN**, not BLOCKED. The live leg needs a court on `factory-lab` and a real
-GitHub App comment; the unit tests prove every decision, and this build started no court and touched no
-`tests/uat/run/` folder.
+**UAT:** live court `tests/uat/run/2026-12-05-02/` — **PARTIAL**. Scenario 1 PASS: the DM item
+`runner:user-reply:7421421756` holds `text` exactly `yes, approve the merge; keep the dependency bump`,
+with the issue comment URL in `ref`, one item after re-reads, and the DM transcript quotes it. Scenario 2
+PASS: `CF208` denies with no `guard.alert`. Scenario 3 PASS: Plan PR #52 `isDraft: true`, assigned to the
+User, body read-back → gaps → question, and it merged with `approved_by`. Scenario 4 **BLOCKED**: no
+`grade.pr` and no Silver issue, because `coverage-changed-lines` was red from the `quality_app.py:223`
+stdout/stderr defect that Story 9.12 fixes; PR #54 was validated green but graded Bronze. The case's
+scenario-2 environment line, spool path and `records tail` refusal are case defects (recorded in the
+run's `summary.md`). A fifth finding: the DM never delivered a verdict request to the Review Lead (one
+logged pane nudge), which is 9.5's. Re-run scenario 4 after 9.12 merges.
 
 **Not proven:** the live GitHub round trip (a real `gh` body parse, a real App comment, a real `gh pr
 ready`), a real court acting on the words, and the inline-comment read against real review data.

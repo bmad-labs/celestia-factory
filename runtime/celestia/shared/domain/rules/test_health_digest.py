@@ -503,3 +503,17 @@ def test_should_be_due_when_no_digest_was_written_yet():
     # Assert
     assert due is True
     assert clock.asked == []
+
+
+def test_should_report_nothing_when_a_failed_staging_check_has_a_newer_green_attempt():
+    # Arrange
+    checks = (
+        CheckRun("quality", "completed", "failure", 41),
+        CheckRun("quality", "completed", "success", 42),
+    )
+
+    # Act
+    found = failing_checks(checks)
+
+    # Assert
+    assert found == ()
