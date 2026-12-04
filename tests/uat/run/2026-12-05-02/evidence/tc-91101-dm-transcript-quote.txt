@@ -1,0 +1,21 @@
+PR #54 is red because of a quality-gate defect, not a fault in `todo-cli.1`.
+
+- **Cause:** the quality app joins a check's stdout and stderr with stderr last, and it reads the last number in the text. In CI a uv warning on stderr prints a hash, and its digits replace the real coverage value. Keqing's clean run of the same command gives 100%.
+- **Existing fix:** Asmoday's commit `8e0ad4c` on `origin/proposal/quality-value-from-stdout` puts stderr first. It isn't on `main` or `staging`.
+- **Why it's not mine or the Dev's to fix:** `.factory-runtime/` is Protected, and the fix needs the User's merge.
+- **What I did:** I asked Asmoday to get that proposal merged and re-run CI on `655a5e9`, with no Lab loop spent. I logged the cause and a lesson in my Diary. The lesson: have the Validator run each Quality Contract command before I relay an `in-review` result, and get the CI check text before I re-dispatch.
+- **Loop count:** `todo-cli.1` has used one of its four Lab loops, on my earlier re-dispatch, which fixed nothing.
+- **PR #55:** it is still the separate case behind the Escalation (issue #56).
+
+I'm waiting for Asmoday to confirm the fix has landed, and for your answer on issue #56.
+
+The User answered on issue #56. I'm recording their words exactly, as the rule says. "Keep the dependency bump" doesn't match anything in PR #55, so I'll deal with that after recording.
+
+You approved the merge on issue #56 ("yes, approve the merge; keep the dependency bump"). I recorded your words exactly as Decision Record `01a24274`, and a copy is posted on the issue.
+
+- **What I took it to mean:** option A, that you merge PR #55 on `main` yourself. The Factory can't merge it, because its checks can't pass on `main`.
+- **Open question:** "keep the dependency bump" doesn't match anything in PR #55, which adds only `.gitignore`. I asked on the issue whether you meant the dependency files in PR #54 (`pyproject.toml` and `uv.lock`). I changed nothing because of that phrase.
+- **Escalation:** still open. I'll close it once PR #55 is merged.
+- **After your merge:** `todo-cli.setup-gitignore` stays parked and won't show as done, because the sync from `main` doesn't mark it yet. That is a known runner gap.
+
+I'm still waiting for Asmoday's fix to the quality gate so CI can re-run on PR #54.
