@@ -148,7 +148,9 @@ def own_branch(role: Role, worktree: Path, branch: str, setup_branch: str | None
         story = worktree.name.removeprefix(_STORY_WORKTREE)
         if not worktree.name.startswith(_STORY_WORKTREE) or not story:
             return False
-        if branch.startswith(f"story/{story}-"):
-            return True
-        return setup_branch is not None and branch == setup_branch and branch.startswith(SETUP_BRANCH_PREFIX)
+        # A setup worktree owns the one recorded `setup/<slug>` branch and no `story/` branch: a setup
+        # Story starts on `main`, so its spec is no Ticket Tree file its PR may carry (AD-23, J13).
+        if setup_branch is not None:
+            return branch == setup_branch and branch.startswith(SETUP_BRANCH_PREFIX)
+        return branch.startswith(f"story/{story}-")
     return any(branch.startswith(prefix) for prefix in BRANCH_PREFIXES.get(role, ()))

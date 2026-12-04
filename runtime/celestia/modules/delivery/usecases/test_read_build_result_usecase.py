@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks
+from celestia.modules.control.usecases.fakes import FakeSnapshots as NamedSnapshots
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.observing.usecases.fakes import FakeSnapshots
@@ -1496,3 +1497,41 @@ def test_should_write_no_result_when_a_setup_branch_is_not_the_recorded_one(tmp_
     # Assert
     assert case.results() == []
     assert case.target._github.looked_up == []
+
+
+def test_should_wait_when_a_setup_worktrees_record_is_missing(tmp_path):
+    # Arrange
+    clock = [NOW]
+    case = _dev(
+        tmp_path,
+        git=_read_git(branch="setup/ci-workflow"),
+        snapshots=NamedSnapshots({}),
+        now=lambda: clock[0],
+    )
+
+    # Act
+    case.target.execute_loop()
+    clock[0] = NOW + timedelta(minutes=15)
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
+    assert case.bus.commands == []
+    assert case.target._github.looked_up == []
+
+
+def test_should_keep_the_pass_when_the_worktrees_record_is_malformed(tmp_path, caplog):
+    # Arrange
+    case = _dev(
+        tmp_path,
+        git=_read_git(branch="setup/ci-workflow"),
+        snapshots=NamedSnapshots({}, error=ValueError("torn")),
+    )
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == []
+    warnings = [record for record in caplog.records if "worktrees.json" in record.getMessage()]
+    assert len(warnings) == 1

@@ -247,3 +247,23 @@ def test_should_refuse_cf206_when_a_setup_worktree_pushes_another_setup_branch(t
         act()
     assert raised.value.error_code is ErrorCode.BRANCH_NOT_OWN
     assert git.calls == []
+
+
+def test_should_refuse_cf206_when_a_setup_worktree_pushes_a_story_branch(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = FakePushGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/story/0-1-login": "c9"},
+    )
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, _setup_snapshots(worktree))
+
+    # Act
+    act = lambda: target.execute(_request(DEV, "story/0-1-login"))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.BRANCH_NOT_OWN
+    assert git.calls == []

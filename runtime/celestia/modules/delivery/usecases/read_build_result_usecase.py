@@ -39,6 +39,11 @@ from celestia.shared.domain.rules.build_result import (
 from celestia.shared.domain.rules.inbox import ITEM, inbox_log, summary
 from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.setup_worktree import (
+    SETUP,
+    load_worktrees,
+    recorded_setup_branch,
+)
 from celestia.shared.domain.rules.story_spec import spec_hint, spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -61,8 +66,7 @@ VALIDATOR = Role.VALIDATOR.value
 BUILD_RESULT_ITEM = "build-result"
 STORY_END = "story-end"
 OPEN = "OPEN"
-WORKTREES = "worktrees.json"
-SETUP = "setup"
+SETUP_PREFIX = f"{SETUP}/"
 
 
 class ReadBuildResultUseCase:
@@ -115,6 +119,9 @@ class ReadBuildResultUseCase:
         self._clock = clock
         self._now = now
         self._snapshots = snapshots
+        # One guarded `worktrees.json` read per pass, so a malformed file logs once and loses no Story.
+        self._worktrees: dict | None = None
+        self._worktrees_read = False
         # The first sighting of each Dev session's attempt in `in-review` with no PR; a restart loses it
         # (G1).
         self._first_seen: dict[tuple[str, str], datetime] = {}
@@ -137,6 +144,7 @@ class ReadBuildResultUseCase:
         running until the wait ends or the PR appears (Story 9.3 AC1). The hook does no network call: the
         proof and the stop are the loop's, because `hooks.md:14` budgets `Stop` at 2 s.
         """
+        self._worktrees_read = False
         session = self._session(session_id)
         if session.role is not Role.DEV or session.story_id is None:
             return BuildResultResponse()
@@ -154,6 +162,7 @@ class ReadBuildResultUseCase:
         so the `Stop` hook alone could never prove the PR (T1). A live Dev Agent whose run already holds a
         result at its HEAD is stopped again, whatever state the run moved to since (T2).
         """
+        self._worktrees_read = False
         sessions = self._sessions()
         if sessions is None:
             return BuildResultResponse()
@@ -325,7 +334,14 @@ class ReadBuildResultUseCase:
         build (T6, T12).
         """
         branch = self._git.current_branch(worktree)
-        if not branch_is_ours(story_id, branch, self._recorded_setup_branch(worktree)):
+        if branch is not None and branch.startswith(SETUP_PREFIX):
+            recorded = recorded_setup_branch(self._worktrees_document(), worktree)
+            # A missing or unreadable record is unknown, not "no PR": the read waits for it.
+            if recorded is None:
+                return None
+            if branch != recorded:
+                return False
+        elif not branch_is_ours(story_id, branch):
             return False
         try:
             self._git.fetch(worktree, self._app_token.current())
@@ -340,24 +356,12 @@ class ReadBuildResultUseCase:
             return None
         return state.state == OPEN and state.head_sha == head
 
-    def _recorded_setup_branch(self, worktree: Path) -> str | None:
-        """The `setup/<slug>` branch `worktrees.json` records for this worktree, when it says `setup`.
-
-        A record that does not read answers None, so only a `story/<id>-` branch proves the build.
-        """
-        if self._snapshots is None:
-            return None
-        try:
-            document = self._snapshots.read(WORKTREES)
-        except FactoryError, OSError:
-            return None
-        if not isinstance(document, dict):
-            return None
-        for entry in document.get("worktrees", []):
-            if entry.get("path") == str(worktree) and entry.get("kind") == SETUP:
-                branch = entry.get("branch")
-                return branch if isinstance(branch, str) else None
-        return None
+    def _worktrees_document(self) -> dict | None:
+        """The one `worktrees.json` read of this pass; the helper logs a malformed file once."""
+        if not self._worktrees_read:
+            self._worktrees = load_worktrees(self._snapshots)
+            self._worktrees_read = True
+        return self._worktrees
 
     def _ring_late(
         self, story_id: str, lab_id: str, records: list[Record], worktree: Path, head: str | None

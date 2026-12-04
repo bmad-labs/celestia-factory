@@ -83,3 +83,24 @@ All nine triage rows are fixed on top of `52d9c01f`; one Conventional Commit fol
 passed, 0 failed; `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
 
 No design, `epics.md`, UAT or harness file changed. `TC-9.4-01` stays NOT RUN.
+
+## Fix round 2
+
+X1–X7 and the test/count parts of X8 are fixed. The `CF610` sentence (clause 22) and the UAT gate text are
+not ours to edit; clause 22 lands separately, and the UAT file is excluded by this round's rules.
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| X1 | A worktree recorded `kind: setup` owns only its recorded `setup/<slug>`; a `story/<id>-` push from it is `CF206`. | `test_should_refuse_a_story_branch_when_a_setup_worktree_is_recorded`, `test_should_refuse_cf206_when_a_setup_worktree_pushes_a_story_branch` |
+| X2 | A merged Setup PR is proved by a canonical subject (`<id>:` or `<id> `) in this sync's own commits, or by the recorded branch whose changed content `main` holds; a whole-history old subject never matches. | `test_should_write_the_setup_done_when_the_squash_subject_has_no_colon`, `test_should_write_the_setup_done_when_the_plan_title_changed_after_the_pr`, `test_should_write_no_done_when_an_old_subject_names_the_story_but_its_pr_never_merged` |
+| X3 | The duplicate-branch guard reads recorded setup branches by Story id, not current titles. | `test_should_refuse_a_second_setup_story_when_a_recorded_branch_already_names_the_slug` |
+| X4 | One guarded `worktrees.json` read per pass; a malformed file logs once and loses no Story or merge. | `test_should_dispatch_a_setup_story_when_worktrees_json_is_malformed`, `test_should_keep_the_pass_when_the_worktrees_record_is_malformed`, `test_should_merge_and_write_done_when_worktrees_json_is_malformed` |
+| X5 | A missing or unreadable record on a `setup/` branch is unknown: nothing is written and the read waits. | `test_should_wait_when_a_setup_worktrees_record_is_missing` |
+| X6 | The runner's build-result read receives the snapshot store. | `test_should_inject_the_snapshot_store_into_the_build_result_read` |
+| X7 | The setup-base test advances `main` with a Ticket Tree file; forcing the `staging` base makes it bronze (checked). | `test_should_grade_a_setup_pr_against_main_when_main_is_ahead_of_staging` |
+| X8 | The retry runs through the canonical `request sync-staging` action; one `setup_worktree` helper replaces the duplicate; the counts and test list are corrected. | `test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_staging` |
+
+**Gates after the fix:** `ruff format --check` 1138 files formatted; `ruff check` passed; `pytest` 6241
+passed, 0 failed (11 new tests, from 6230); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
+
+`TC-9.4-01` stays NOT RUN. No design, `epics.md`, UAT or harness file changed.

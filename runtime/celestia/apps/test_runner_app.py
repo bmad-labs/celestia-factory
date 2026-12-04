@@ -1608,6 +1608,18 @@ def test_should_refuse_cf611_when_a_bound_dm_asks_for_an_action_no_story_built(t
     assert "`request sync-staging`" in result["message"]
 
 
+def test_should_inject_the_snapshot_store_into_the_build_result_read(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+
+    # Act
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+
+    # Assert
+    controller = target.server._methods["hook.stop"].__self__
+    assert isinstance(controller._read_build_result._snapshots, JsonSnapshotRepository)
+
+
 def test_should_serve_agent_holdout_result_and_write_one_record_when_a_validator_records_it(
     tmp_path, monkeypatch
 ):
