@@ -81,6 +81,33 @@ ALERT = {
 }
 
 
+class FakeRunnerLaunchd:
+    """Never touches launchd: it records the plist and the reload a loop asks for."""
+
+    def __init__(self):
+        self.jobs = []
+        self.reloads = []
+
+    def write_plist(self, job):
+        self.jobs.append(job)
+        return Path(f"/plist/{job.label}.plist")
+
+    def reload_after_exit(self, label, plist):
+        self.reloads.append((label, plist))
+
+    def restart(self, label, plist):
+        raise AssertionError("a loop must not call the inline restart")
+
+    def bootout(self, label):
+        raise AssertionError("a loop must not boot the job out")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_launchd(monkeypatch):
+    """A runner built by a test must never spawn the real reload child, which signals this process."""
+    monkeypatch.setattr(runner_app, "MacosLaunchdApi", lambda *arguments, **options: FakeRunnerLaunchd())
+
+
 class FakeProcessTree:
     def ancestors(self, pid):
         return [pid, 1]
@@ -387,6 +414,9 @@ def test_should_register_publishing_entries_when_config_is_valid(tmp_path, timer
 
     # Assert
     assert [entry.name for entry in target.timers[timer].entries] == expected
+    assert target.timers[timer].entries[-1].name == (
+        "control.restart-runner" if timer == "loop" else "publishing.token"
+    )
 
 
 def test_should_close_config_problem_and_problems_of_unregistered_entries_when_config_is_valid(tmp_path):
@@ -483,10 +513,11 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "delivery.release",
         "knowledge.wiki-lint",
         "knowledge.daily-review",
-        "control.restart-runner",
         "publishing.loop",
+        "control.restart-runner",
         "publishing.token",
     ]
+    assert target.timers["loop"].entries[-1].name == "control.restart-runner"
 
 
 def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_when_control_start_passes(
@@ -1532,18 +1563,23 @@ class LiveSessionAnswer(ToolsAnswer):
         return super().__call__(argv)
 
 
-def test_should_adopt_a_live_session_on_the_first_tick_when_the_registry_holds_it(tmp_path, monkeypatch):
+def test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_ends(tmp_path, monkeypatch):
     # Arrange
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
-    new_sha = "c" * 40
-    _deploy(home)
-    live = tmp_path / "h" / "runtime" / new_sha
-    live.symlink_to(RUNTIME)
+    old_sha, new_sha = "a" * 40, "b" * 40
+    old_tree = tmp_path / "h" / "runtime" / old_sha
+    old_tree.parent.mkdir(parents=True)
+    old_tree.symlink_to(RUNTIME)
+    new_tree = tmp_path / "h" / "runtime" / new_sha
+    new_tree.mkdir()
+    marker = new_tree / "RELOAD_MARKER"
+    marker.write_text("9.13\n")
+    home.registry.mkdir(parents=True)
     home.runtime_record.write_text(
-        json.dumps({"sha": new_sha, "digest": tree_digest(live), "deployed_at": "2026-12-05T00:00:00Z"})
+        json.dumps({"sha": new_sha, "digest": tree_digest(new_tree), "deployed_at": "2026-12-05T00:00:00Z"})
     )
-    monkeypatch.setattr(runner_app, "RUNTIME", live)
+    monkeypatch.setattr(runner_app, "RUNTIME", old_tree)
     JsonRegistryRepository(home.sessions_file).save(
         make_session(
             "po",
@@ -1555,25 +1591,45 @@ def test_should_adopt_a_live_session_on_the_first_tick_when_the_registry_holds_i
             status=SessionStatus.IDLE,
         )
     )
+    config = install_config(tmp_path / "config", "node")
+    mock_launchd = FakeRunnerLaunchd()
     target = build_runner(
         home,
         REPO,
-        install_config(tmp_path / "config", "node"),
+        config,
         _outside(run=FakeRun(LiveSessionAnswer(4242, "s-live"))),
+        launchd=mock_launchd,
     )
 
     # Act
-    target.timers["tick"].fire()
-    result, _ = asyncio.run(_call_while_serving(target, home))
+    target.timers["loop"].fire()
 
     # Assert
+    [job] = mock_launchd.jobs
+    assert job.program_arguments[3] == str(new_tree / "celestia" / "apps" / "runner_app.py")
+    assert mock_launchd.reloads == [(job.label, Path(f"/plist/{job.label}.plist"))]
+    assert target.timers["loop"].entries[-1].name == "control.restart-runner"
+
+    # The child's reboot starts the next process from the deployed tree; it reads the same registry.
+    monkeypatch.setattr(runner_app, "RUNTIME", new_tree)
+    second = build_runner(
+        home,
+        REPO,
+        config,
+        _outside(run=FakeRun(LiveSessionAnswer(4242, "s-live"))),
+        launchd=FakeRunnerLaunchd(),
+    )
+    result, _ = asyncio.run(_call_while_serving(second, home))
+
+    # Assert
+    assert result["data"]["runtime_sha"] == new_sha
+    assert marker.read_text() == "9.13\n"
     [session] = JsonRegistryRepository(home.sessions_file).sessions()
-    assert (session.session_id, session.pid, session.status) == (
+    assert (session.agent_id, session.session_id, session.status) == (
+        "po",
         "s-live",
-        4242,
         SessionStatus.IDLE,
     )
-    assert result["data"]["runtime_sha"] == new_sha
 
 
 class PlanPullGitHub(FakeGitHub):

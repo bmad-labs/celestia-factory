@@ -131,6 +131,9 @@ def start(
     """
     try:
         recorded = deployed()
+        if recorded is not None and not recorded.root.is_dir():
+            # A record whose tree is gone names nothing launchd can run: deploy it again.
+            recorded = None
         if not runner.is_running() or not _runs_deployed(runner, recorded.sha if recorded else None):
             target = recorded if recorded is not None else deploy()
             launchd_job = job(target.root)

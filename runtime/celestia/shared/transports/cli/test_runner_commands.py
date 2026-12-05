@@ -91,9 +91,9 @@ def _job(tmp_path):
 
 
 def _deploy(tmp_path, sha=DEPLOYED):
-    return RuntimeDeploy(
-        sha, "d" * 64, datetime(2026, 12, 5, tzinfo=UTC), tmp_path / "home" / "runtime" / sha
-    )
+    root = tmp_path / "home" / "runtime" / sha
+    root.mkdir(parents=True, exist_ok=True)
+    return RuntimeDeploy(sha, "d" * 64, datetime(2026, 12, 5, tzinfo=UTC), root)
 
 
 def _never_deploy():
@@ -142,6 +142,8 @@ def test_should_write_plist_restart_job_and_wait_for_socket_when_runner_is_down(
         ("restart", "dev.celestia.acme-shop.runner", tmp_path / "dev.celestia.acme-shop.runner.plist"),
     ]
     assert (tmp_path / "home" / "logs").is_dir()
+    [written] = mock_launchd.jobs
+    assert written.program_arguments[3] == str(_deploy(tmp_path).root / "celestia" / "apps" / "runner_app.py")
     assert mock_runner.calls == [("control.start", {"blueprint_path": "bp"})]
 
 
@@ -349,6 +351,35 @@ def test_should_refuse_cf604_and_write_no_plist_when_no_runtime_can_be_deployed(
     assert result.error_code is ErrorCode.CONFIG_MISSING
     assert mock_launchd.steps == []
     assert mock_runner.calls == []
+
+
+def test_should_deploy_again_when_the_record_names_a_tree_that_is_gone(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner(up_after=1)
+    mock_launchd = FakeLaunchd(tmp_path)
+    gone = RuntimeDeploy(
+        DEPLOYED, "d" * 64, datetime(2026, 12, 5, tzinfo=UTC), tmp_path / "missing" / DEPLOYED
+    )
+    fresh = _deploy(tmp_path, "e" * 40)
+    calls = []
+    target = start
+
+    # Act
+    target(
+        "bp",
+        None,
+        mock_runner,
+        mock_launchd,
+        _job(tmp_path),
+        deployed=lambda: gone,
+        deploy=lambda: (calls.append(fresh), fresh)[1],
+    )
+
+    # Assert
+    assert calls == [fresh]
+    assert mock_launchd.jobs[0].program_arguments[3] == str(
+        fresh.root / "celestia" / "apps" / "runner_app.py"
+    )
 
 
 def test_should_restart_the_job_when_a_checkout_runner_answers_no_runtime(tmp_path):

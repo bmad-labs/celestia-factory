@@ -382,6 +382,38 @@ def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(prod
     assert plist["EnvironmentVariables"]["SSL_CERT_FILE"] == "/etc/ssl/cert.pem"
 
 
+def test_should_deploy_the_checkout_runtime_when_the_home_has_no_gate(
+    product_checkout, tmp_path, monkeypatch, capsys, view
+):
+    # Arrange
+    checkout = tmp_path / "checkout-runtime"
+    apps = checkout / "celestia" / "apps"
+    apps.mkdir(parents=True)
+    (apps / "runner_app.py").write_text("")
+    install_config(checkout / "config", "node")
+    (checkout / "VERSION").write_text("0.1.0\n")
+    monkeypatch.setattr(cli_app, "RUNTIME", checkout)
+    with ExitStack() as stack:
+        launchd = LaunchdStartingRunner(product_checkout / "LaunchAgents", stack)
+        target = main
+
+        # Act
+        exit_code = target(
+            ["start", "bp"], environment=ENVIRONMENT, launchd=launchd, tmux=view["tmux"], iterm=view["iterm"]
+        )
+
+    # Assert
+    assert exit_code == 2
+    record = json.loads((product_checkout / "h" / "registry" / "runtime.json").read_text())
+    assert len(record["sha"]) == 40
+    plist = plistlib.loads(
+        (product_checkout / "LaunchAgents" / "dev.celestia.acme-shop.runner.plist").read_bytes()
+    )
+    assert plist["ProgramArguments"][3] == str(
+        product_checkout / "h" / "runtime" / record["sha"] / "celestia" / "apps" / "runner_app.py"
+    )
+
+
 def test_should_list_and_ack_the_waiting_items_when_a_session_runs_inbox(tmp_path, monkeypatch, capsys):
     # Arrange
     monkeypatch.chdir(tmp_path)

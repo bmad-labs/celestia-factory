@@ -33,10 +33,30 @@ One commit on this branch: `feat(9-13): run the deployed runtime and reload the 
 | --- | --- |
 | 1 `ruff format --check` | 1141 files already formatted |
 | 2 `ruff check` | All checks passed! |
-| 3 `pytest` | FILLED_AFTER_PYTEST |
+| 3 `pytest` | 6322 passed, 0 failed (6 min 36 s) in round 0; see Fix round 1 |
 | 4 `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
 ## Blockers
 
 None. UAT `TC-9.13-01` is `NOT RUN` (drivable, unscheduled); no VM and no `tests/uat/run/` folder was
 used. The real launchd child under the GUI domain and a live court's restart timing remain unproven.
+
+
+## Fix round 1
+
+Round-1 findings A-H, all fixed on top of `9beeca9c`.
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| A | `cli_app` deploys its own `RUNTIME` tree when `home.gate` is not a clone, so a fresh home starts | `test_cli_app.py::test_should_deploy_the_checkout_runtime_when_the_home_has_no_gate` |
+| B | the reload request is the durable `registry/runtime.json` SHA against the running SHA; no memory state | `test_restart_runner_usecase.py::test_should_reload_a_tree_the_record_names_after_a_runner_restart` |
+| C | the child retries bootstrap five times, falls back to the previous plist and writes `registry/reload.json`; the loop opens one `runtime-reload` health problem | `test_macos_launchd_api.py` (script executed) and `test_restart_runner_usecase.py::test_should_report_one_health_problem_when_the_reload_child_failed` |
+| D | one end-to-end loop test builds the old process, fires the loop, asserts the plist and reload, then builds the next process from the new tree | `test_runner_app.py::test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_ends` |
+| E | `_move_restart_last` keeps the reload last after a repaired config registers `publishing.loop` | both entry-order tests assert the last entry |
+| F | the deploy branch asserts the plist's program path | `test_runner_commands.py::test_should_write_plist_restart_job_and_wait_for_socket_when_runner_is_down` |
+| G | a gone `runtime/<sha>` redeploys or keeps the tree; a stop blocks the reload; staging and archives are per-copy; `_prune` keeps every session tree | `test_runner_commands.py`, `test_restart_runner_usecase.py`, `test_file_runtime_repository.py` |
+| H | the report row is measured; the UAT case writes its session evidence, greps the product `main` tree and states a FULL harness | the case and this report |
+
+Gates in Fix round 1: `ruff format --check` 1141 files; `ruff check` passed; `pytest` **6336 passed,
+0 failed** (6 min 31 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail. Reverted red: A, E, G.2,
+G.3, G.4. UAT `TC-9.13-01` stays `NOT RUN` (drivable, unscheduled).

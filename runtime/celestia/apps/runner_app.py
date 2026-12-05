@@ -466,11 +466,14 @@ def build_runner(
     deployed = runtime.deployed()
     _install_shims(shims, deployed.root if deployed is not None else RUNTIME)
     restart_runner = RestartRunnerUseCase(
-        launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents"),
+        launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents", reload_file=home.reload_file),
         lambda root: runner_job(repo, home, root, uv),
         runtime,
         registry,
+        stop,
+        health,
         runtime_sha,
+        home.reload_file,
     )
     deploy = DeployRuntimeUseCase(
         outside.git,
@@ -481,7 +484,7 @@ def build_runner(
         home.gate,
         lambda folder: TomlConfigRepository(folder / "config", JsonschemaValidator()).load(),
         lambda: runtime_sha,
-        restart_runner.request,
+        lambda: (entry.runtime_sha for entry in registry.sessions()),
     )
     # The timers hold these lists, so entries added after the runner started run from their next tick.
     entries: dict[str, list[TimerEntry]] = {"tick": [], "loop": [], "token": []}
@@ -510,6 +513,8 @@ def build_runner(
         )
         for timer, named in publishing_module.timer_entries(publishing).items():
             entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
+        # A config repaired after the build registers the state commit now: the reload stays after it.
+        _move_restart_last(entries, restart_runner)
 
     try:
         config_is_good(config_repository.load())
@@ -802,7 +807,7 @@ def build_runner(
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     # The reload is the loop's last entry: it comes after `publishing.loop` committed the state, and the
     # runner writes nothing after it asks launchd to boot the job out (AD-1).
-    entries["loop"].append(TimerEntry("control.restart-runner", restart_runner.execute))
+    _move_restart_last(entries, restart_runner)
     reading = ReadingController(
         TailRecordsUseCase(records),
         SearchRecordsUseCase(records),
@@ -846,6 +851,16 @@ def build_runner(
     }
     timers = {name: Timer(interval, entries[name], executor, health) for name, interval in intervals.items()}
     return Runner(server, timers, executor)
+
+
+RESTART_ENTRY = "control.restart-runner"
+
+
+def _move_restart_last(entries: dict[str, list[TimerEntry]], restart: RestartRunnerUseCase) -> None:
+    """Keep the reload the loop's last entry; a list appended later must not follow it."""
+    entries["loop"][:] = [entry for entry in entries["loop"] if entry.name != RESTART_ENTRY] + [
+        TimerEntry(RESTART_ENTRY, restart.execute)
+    ]
 
 
 def _close_problems_of_unregistered_entries(

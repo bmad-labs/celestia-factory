@@ -1,11 +1,18 @@
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
+from celestia.shared.domain.entities.shutdown import ShutdownMode
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.runtime_repository import RuntimeRepository
+from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.utils.factory_error import FactoryError
+
+RELOAD_PROBLEM = "runtime-reload"
 
 logger = logging.getLogger(__name__)
 
@@ -13,10 +20,13 @@ logger = logging.getLogger(__name__)
 class RestartRunnerUseCase:
     """`loop`, last: reload the launchd job into the deploy this runner did not start from (AD-1).
 
-    A deploy asks for one reload of its SHA. The reload waits until no live session still records the
-    tree this process started from, because a session that is still restarting would otherwise lose the
-    settings the deploy brought. The launchd call returns at once and one detached child boots the job
-    out after this process exits and back in from the deploy, so the runner writes nothing after it.
+    `registry/runtime.json` is the durable request: whenever it names another tree than the one this
+    process started from, the loop reloads once, so a runner restart or a crash between the deploy and
+    the reload resumes on the next loop. The reload waits until no live session still records the old
+    tree, because a session that is still restarting would otherwise lose the settings the deploy
+    brought, and it never runs while the User's stop owns the Factory. The launchd call returns at once:
+    one detached child stops this process, boots the job out after it exits, and boots it back in from
+    the deploy, so the runner writes nothing after it.
     """
 
     def __init__(
@@ -25,25 +35,35 @@ class RestartRunnerUseCase:
         job: Callable[[Path], LaunchdJob],
         runtime: RuntimeRepository,
         registry: RegistryRepository,
+        stop: StopRepository,
+        health: HealthProblemRepository,
         running_sha: str | None,
+        reload_file: Path,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._launchd = launchd
         self._job = job
         self._runtime = runtime
         self._registry = registry
+        self._stop = stop
+        self._health = health
         self._running_sha = running_sha
-        self._requested: str | None = None
+        self._reload_file = reload_file
+        self._now = now
         self._reloaded: str | None = None
-
-    def request(self, sha: str) -> None:
-        """A deploy of `sha` installed its tree; the loop reloads once every session left the old one."""
-        self._requested = sha
 
     def execute(self) -> None:
         deployed = self._runtime.deployed()
-        if deployed is None or deployed.sha == self._running_sha or self._requested != deployed.sha:
+        failed = self._failed_sha()
+        if deployed is None or deployed.sha == self._running_sha or deployed.sha == self._reloaded:
+            # A failure of a tree that no longer is the deploy is stale: the next deploy may retry.
+            if failed is not None and (deployed is None or failed != deployed.sha):
+                self._clear_failure()
             return
-        if deployed.sha == self._reloaded or self._live_on_old_tree():
+        if failed == deployed.sha:
+            self._report_failure(deployed.sha)
+            return
+        if self._stopping() or self._live_on_old_tree() or not deployed.root.is_dir():
             return
         launchd_job = self._job(deployed.root)
         # launchd does not create the folder of its log files.
@@ -52,10 +72,55 @@ class RestartRunnerUseCase:
         self._reloaded = deployed.sha
         logger.info("the runner reloads into runtime %s when its sessions have restarted", deployed.sha)
 
-    def _live_on_old_tree(self) -> bool:
-        """True while a registered session still runs the tree this process started from."""
+    def _stopping(self) -> bool:
+        """True while the User's stop owns the Factory: a reload would start it again after the stop."""
         try:
-            return any(entry.runtime_sha == self._running_sha for entry in self._registry.sessions())
-        except (FactoryError, OSError) as error:
+            record = self._stop.read()
+        except (FactoryError, KeyError, OSError, TypeError, ValueError) as error:
+            logger.warning("the stop record did not read, the runner keeps its tree: %r", error)
+            return True
+        return record is not None and record.mode is ShutdownMode.STOP
+
+    def _live_on_old_tree(self) -> bool:
+        """True while a live registered session still runs the tree this process started from."""
+        try:
+            sessions = self._registry.sessions()
+        except (FactoryError, KeyError, OSError, TypeError, ValueError) as error:
             logger.warning("the registry did not read, the runner keeps its tree: %r", error)
             return True
+        return any(
+            entry.runtime_sha == self._running_sha and entry.status is not SessionStatus.DOWN
+            for entry in sessions
+        )
+
+    def _failed_sha(self) -> str | None:
+        try:
+            sha = self._reload_file.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            return None
+        except OSError as error:
+            logger.warning("the reload record did not read: %r", error)
+            return None
+        return sha or None
+
+    def _report_failure(self, sha: str) -> None:
+        """One health problem per failed reload; the launchd child writes the marker, the loop says it."""
+        message = (
+            f"the runner could not reload into runtime {sha[:8]}; it kept the tree it runs. "
+            "Run `celestia start` to load the deploy again."
+        )
+        try:
+            self._health.add(RELOAD_PROBLEM, message, self._now())
+        except OSError as error:
+            logger.warning("could not update the health problem list: %r", error)
+
+    def _clear_failure(self) -> None:
+        try:
+            self._reload_file.unlink(missing_ok=True)
+        except OSError as error:
+            logger.warning("the reload record did not go: %r", error)
+            return
+        try:
+            self._health.remove(RELOAD_PROBLEM)
+        except OSError as error:
+            logger.warning("could not update the health problem list: %r", error)

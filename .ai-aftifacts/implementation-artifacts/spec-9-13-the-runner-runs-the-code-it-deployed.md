@@ -41,7 +41,7 @@ tells the runner to stop, waits for it to exit, and boots the job out and back i
 | AC | Test |
 | --- | --- |
 | 1 | `shared/transports/cli/test_runner_commands.py` — `test_should_name_the_deployed_runtime_when_start_writes_the_launchd_job`; `test_should_refuse_cf604_and_write_no_plist_when_no_runtime_can_be_deployed`; `test_should_restart_the_job_when_a_checkout_runner_answers_no_runtime`; `apps/test_cli_app.py` — `test_should_write_plist_start_runner_and_send_start_when_runner_is_down` reads the real plist |
-| 2 | `modules/control/usecases/test_restart_runner_usecase.py` — `test_should_reload_the_job_for_the_new_runtime_when_every_session_restarted`; `test_should_wait_for_the_last_live_session_to_restart`; `test_should_reload_once_when_a_second_request_names_the_same_deployed_sha`; `modules/control/usecases/test_deploy_runtime_usecase.py` — `test_should_ask_for_one_reload_when_a_new_runtime_is_installed`; `apps/test_runner_app.py` — `test_should_adopt_a_live_session_on_the_first_tick_when_the_registry_holds_it` asserts `control.status.runtime_sha` is the new tree |
+| 2 | `apps/test_runner_app.py` — `test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_ends` builds the old process with `launchd=FakeRunnerLaunchd`, fires the loop, asserts the plist names the new tree and one reload, then builds the next process from that tree and asserts its `control.status.runtime_sha` plus the live session; `modules/control/usecases/test_restart_runner_usecase.py` — the gate, the restart recovery, once-per-tree and dead/down cases; `shared/api/impl/test_macos_launchd_api.py` — the child script executed with a fake `launchctl`, its fallback and marker |
 | both | `shared/api/impl/test_macos_launchd_api.py` — `test_should_leave_one_detached_child_to_reload_after_the_runner_exits` proves no inline `launchctl` call |
 
 ## Implementation Notes
@@ -52,13 +52,22 @@ tells the runner to stop, waits for it to exit, and boots the job out and back i
   from `deployed.root`, and call `launchd.restart`. A refused deploy returns `CF604` and writes no plist.
 - **Deploy.** `DeployRuntimeUseCase` calls `request_restart(installed.sha)` after a new install and the
   shim install. It stops no Agent; `RestartOnSignalUseCase` keeps its `runtime-update` path.
-- **Restart.** `RestartRunnerUseCase.request(sha)` records the SHA. `execute` reloads only for the
-  requested deployed SHA, only when it differs from `_running_runtime_sha`, only once per SHA, and only
-  when no registered session still records the old SHA. A registry that does not read keeps the old tree.
-- **Reload (G2).** `LaunchdApi.reload_after_exit` spawns one detached `sh -c` with
-  `start_new_session=True`; the child sends `SIGTERM`, waits for the pid, then `launchctl bootout` and
-  `bootstrap` from the plist. The call returns at once and the runner writes nothing after it.
-- **Loop order.** `control.restart-runner` is appended last, after `publishing.loop` committed the state.
+- **Restart.** `registry/runtime.json` is the durable request: `RestartRunnerUseCase.execute` reloads
+  whenever the record names another tree than `_running_runtime_sha`, once per SHA, and only when no
+  live registered session still records the old tree. A runner restarted between the deploy and the
+  reload therefore resumes the reload. A `stop` record, a registry that does not read and a recorded
+  tree whose folder is gone all keep the running tree.
+- **Reload (G2).** `LaunchdApi.reload_after_exit` spawns one detached `/bin/sh -c` with
+  `start_new_session=True`; the child sends `SIGTERM`, waits for the pid (then `SIGKILL` after 60 s),
+  then `launchctl bootout` and `bootstrap` from the plist. A failed bootstrap retries five times, then
+  bootstraps the previous plist and writes `registry/reload.json`; the next loop turns that marker into
+  one `runtime-reload` health problem. The call returns at once and the runner writes nothing after it.
+- **Loop order.** `_move_restart_last` keeps `control.restart-runner` last, also when a repaired config
+  registers `publishing.loop` after the build, so the reload always follows the state commit.
+- **First start (A).** A fresh home has no gate clone; `cli_app` installs its own `RUNTIME` tree (the
+  installer's source) under a content SHA and writes the job from it. A recorded tree whose folder is
+  gone is redeployed, and a CLI or runner deploy uses a unique staging folder and archive. The prune
+  keeps every tree a registered session still runs.
 - **Dependency.** `cli_app`'s PEP 723 block now declares `jsonschema==4.26.0`, which its deploy's config
   check imports; `test_app_dependencies.py` requires the declaration.
 
@@ -87,9 +96,32 @@ FAILED test_should_name_the_deployed_runtime_when_start_writes_the_launchd_job
 | AC | Result |
 | --- | --- |
 | 9.13-1 | PASS — the job's program is `<home>/runtime/<sha>/celestia/apps/runner_app.py`; a refused deploy writes no plist |
-| 9.13-2 | PASS — a deploy asks for one reload; the gate waits for the last live session; the new process answers the new `runtime_sha` and keeps the registered session |
+| 9.13-2 | PASS — the durable record names one reload; the gate waits for the last live session; the next process started from the new tree answers the new `runtime_sha` and keeps the registered session |
 
 **UAT:** `TC-9.13-01` is `NOT RUN` (drivable, unscheduled). No court was started for this Story, and no
 `tests/uat/run/` folder was written.
 
 **Not proven:** a real launchd child under the GUI domain, and a live court's session restart timing.
+
+
+## Fix round 1
+
+| Row | Fix | Test that fails when reverted |
+| --- | --- | --- |
+| A | a fresh home deploys the CLI's own tree when no gate clone exists | `test_should_deploy_the_checkout_runtime_when_the_home_has_no_gate` |
+| B | the durable `registry/runtime.json` SHA is the reload request; no in-memory ask | `test_should_reload_a_tree_the_record_names_after_a_runner_restart` |
+| C | five bootstrap retries, previous-plist fallback, `registry/reload.json`, one `runtime-reload` row | the executed child script test and `test_should_report_one_health_problem_when_the_reload_child_failed` |
+| D | the old process fires the loop, the plist and reload are asserted, the next process answers from the new tree | `test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_ends` |
+| E | the reload is last after a repaired config | the repaired-config test's last-entry assertion |
+| F | the deploy branch asserts the plist program | `test_should_write_plist_restart_job_and_wait_for_socket_when_runner_is_down` |
+| G | gone tree, stop, per-copy staging, session-tree prune | `test_should_deploy_again_when_the_record_names_a_tree_that_is_gone`, `test_should_not_reload_after_a_factory_stop`, `test_should_use_a_separate_staging_folder_and_archive_when_two_installs_run`, `test_should_keep_the_tree_a_session_still_runs_when_another_deploys` |
+| H | the report's gate row, the UAT evidence file, marker tree and harness label | the case and report |
+
+Reverted and re-run red: A, E, G.2, G.3, G.4 (the named tests above). B, C and D are guarded by the
+new tests rather than a one-line reversion.
+
+**Gates (round 1):** `ruff format --check` 1141 files already formatted; `ruff check` All checks passed!;
+`pytest` **6336 passed, 0 failed** (6 min 31 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
+
+**New tests:** 19 added, 5 replaced; the suite grew by 14 (6322 to 6336). The added tests cover A, B, C,
+D, every G sub-case and the UAT-shaped loop flow.

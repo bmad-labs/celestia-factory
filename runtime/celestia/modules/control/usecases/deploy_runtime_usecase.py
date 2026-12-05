@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -42,7 +42,7 @@ class DeployRuntimeUseCase:
         gate: Path,
         check_config: Callable[[Path], None],
         running_sha: Callable[[], str | None] = lambda: None,
-        request_restart: Callable[[str], None] = lambda sha: None,
+        keep_shas: Callable[[], Iterable[str]] = lambda: (),
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._git = git
@@ -53,7 +53,7 @@ class DeployRuntimeUseCase:
         self._gate = gate
         self._check_config = check_config
         self._running_sha = running_sha
-        self._request_restart = request_restart
+        self._keep_shas = keep_shas
         self._now = now
         self._failures = 0
 
@@ -78,6 +78,7 @@ class DeployRuntimeUseCase:
                 lambda archive: self._git.archive(self._gate, sha, archive),
                 self._check_config,
                 self._running_sha(),
+                self._keep(),
             )
         except (FactoryError, OSError) as error:
             self._deploy_failed(sha, error)
@@ -85,8 +86,6 @@ class DeployRuntimeUseCase:
         self._shims.install(installed.root)
         self._clear()
         logger.info("deployed runtime %s at %s", installed.sha, installed.root)
-        # The runner still runs the old tree; the loop reloads it once its sessions restarted (AD-1).
-        self._request_restart(installed.sha)
         return installed
 
     def execute_for_start(self) -> RuntimeDeploy:
@@ -99,6 +98,14 @@ class DeployRuntimeUseCase:
     def _is_current(self, deployed: RuntimeDeploy | None, sha: str) -> bool:
         """The recorded SHA and the tree on disk must both match `main`; a touched deploy is redeployed."""
         return deployed is not None and deployed.sha == sha and self._runtime.digest(sha) == deployed.digest
+
+    def _keep(self) -> tuple[str, ...]:
+        """The trees a registered session still runs; an unreadable registry protects none of them."""
+        try:
+            return tuple(self._keep_shas())
+        except (FactoryError, KeyError, OSError, TypeError, ValueError) as error:
+            logger.warning("the registry did not read; a session's old tree may be pruned: %r", error)
+            return ()
 
     def _deploy_failed(self, sha: str, error: Exception) -> None:
         self._failures += 1

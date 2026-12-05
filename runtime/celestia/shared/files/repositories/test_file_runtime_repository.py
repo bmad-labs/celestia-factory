@@ -135,6 +135,39 @@ def test_should_answer_no_digest_when_the_tree_of_the_record_is_gone(tmp_path):
     assert target.digest(SHA) is None
 
 
+def test_should_keep_the_tree_a_session_still_runs_when_another_deploys(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    session_tree = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+    target.install(SECOND, _write_archive(tmp_path), lambda folder: None, keep=(SHA,))
+    target.install(THIRD, _write_archive(tmp_path), lambda folder: None, keep=(SHA,))
+
+    # Act
+    fourth = target.install("3" * 40, _write_archive(tmp_path), lambda folder: None, keep=(SHA,))
+
+    # Assert
+    assert session_tree.root.is_dir()
+    assert fourth.root.is_dir()
+
+
+def test_should_use_a_separate_staging_folder_and_archive_when_two_installs_run(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    archives = []
+
+    def export(path):
+        archives.append(path)
+        _archive(path)
+
+    # Act
+    first = target.install(SHA, export, lambda folder: None)
+    second = target.install(SECOND, export, lambda folder: None)
+
+    # Assert
+    assert len(set(archives)) == 2
+    assert (first.root.is_dir(), second.root.is_dir()) == (True, True)
+
+
 def test_should_keep_the_live_tree_and_the_one_before_it_when_another_deploys(tmp_path):
     # Arrange
     target = _repository(tmp_path)
