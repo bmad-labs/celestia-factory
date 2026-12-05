@@ -16,7 +16,6 @@ from celestia.shared.domain.entities.shutdown import (
     ShutdownMode,
     ShutdownPhase,
 )
-from celestia.shared.domain.enums.role import SHARED_ROLES
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
@@ -194,8 +193,9 @@ class RestartOnSignalUseCase:
         return record.without_session(agent_id)
 
     def _sessions(self) -> list[Session]:
+        """Every live Agent, shared and Lab: the deploy restarts whatever still runs the old tree."""
         try:
-            return [entry for entry in self._registry.sessions() if entry.role in SHARED_ROLES]
+            return list(self._registry.sessions())
         except (FactoryError, OSError) as error:
             logger.warning("the registry did not read, no session restarts: %s", error)
             return []
