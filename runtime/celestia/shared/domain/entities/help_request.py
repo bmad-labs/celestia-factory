@@ -71,6 +71,10 @@ class HelpRequest:
     def is_open(self) -> bool:
         return self.status is HelpStatus.OPEN
 
+    def answered_by(self, agent_id: str) -> bool:
+        """True when this helper already wrote its step's answer, so a second call is no new handoff."""
+        return any(reply.agent == agent_id and reply.fields.get("reply") == ANSWER for reply in self.replies)
+
     @property
     def wait_reply(self) -> Record | None:
         """The latest `wait` reply of this step, which sets its clock; None when no wait came."""
