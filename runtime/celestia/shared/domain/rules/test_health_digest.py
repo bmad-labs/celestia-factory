@@ -25,6 +25,7 @@ from celestia.shared.domain.rules.health_digest import (
     STAGING_FAILING,
     STALE_CLAIM,
     STUCK_LAB,
+    ChildProcess,
     Problem,
     blocked_sessions,
     dedupe,
@@ -312,7 +313,7 @@ def test_should_name_the_oldest_item_and_its_child_command_when_a_busy_agent_mak
         [busy],
         {"po": [first, second]},
         {"po": NOW - timedelta(minutes=12)},
-        {"po": "claude -p build"},
+        {"po": ChildProcess("claude -p build", None)},
         clock,
         5,
     )
@@ -339,7 +340,7 @@ def test_should_report_nothing_when_a_busy_agent_transcript_grew_within_the_wind
         [busy],
         {"po": [first]},
         {"po": NOW - timedelta(minutes=1)},
-        {"po": "claude -p build"},
+        {"po": ChildProcess("claude -p build", None)},
         clock,
         5,
     )
@@ -361,7 +362,7 @@ def test_should_count_awake_time_when_the_mac_slept_through_the_progress_window(
         [busy],
         {"po": [first]},
         {"po": NOW - timedelta(minutes=490)},
-        {"po": "claude -p build"},
+        {"po": ChildProcess("claude -p build", None)},
         clock,
         5,
     )
@@ -381,7 +382,51 @@ def test_should_start_the_progress_window_at_the_session_start_when_it_was_just_
         [busy],
         {"po": [first]},
         {"po": NOW - timedelta(minutes=12)},
-        {"po": "claude -p build"},
+        {"po": ChildProcess("claude -p build", None)},
+        clock,
+        5,
+    )
+
+    # Assert
+    assert found == ()
+
+
+def test_should_report_a_busy_agent_with_no_unacked_item_when_its_oldest_child_outlasts_the_window():
+    # Arrange: the DM shape — busy on a child shell after a direct SendMessage wrote only the dm Channel.
+    busy = make_session("delivery-manager", Role.DELIVERY_MANAGER, SESSION, PID, status=SessionStatus.BUSY)
+    clock = FakeClock(NOW, awake=timedelta(minutes=8))
+
+    # Act
+    found = hung_sessions(
+        [busy],
+        {},
+        {"delivery-manager": NOW - timedelta(minutes=8)},
+        {"delivery-manager": ChildProcess("claude -p grade", 6 * 60)},
+        clock,
+        5,
+    )
+
+    # Assert
+    assert found == (
+        Problem(
+            HUNG_SESSION,
+            "delivery-manager",
+            "busy with no progress; oldest child command: claude -p grade, running 6 minutes",
+        ),
+    )
+
+
+def test_should_report_nothing_when_the_busy_agents_oldest_child_is_younger_than_the_window():
+    # Arrange
+    busy = make_session("delivery-manager", Role.DELIVERY_MANAGER, SESSION, PID, status=SessionStatus.BUSY)
+    clock = FakeClock(NOW, awake=timedelta(minutes=8))
+
+    # Act
+    found = hung_sessions(
+        [busy],
+        {},
+        {"delivery-manager": NOW - timedelta(minutes=8)},
+        {"delivery-manager": ChildProcess("claude -p grade", 3 * 60)},
         clock,
         5,
     )

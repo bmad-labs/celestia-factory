@@ -34,6 +34,7 @@ from celestia.shared.domain.rules.health_digest import (
     DEPENDENCY_KEY,
     HEALTH_ITEM,
     HEALTH_PROBLEM,
+    ChildProcess,
     Problem,
     blocked_sessions,
     dedupe,
@@ -217,7 +218,7 @@ class RunHealthDigestUseCase:
                 inbox_sessions.setdefault(session.agent_id, session)
         unacked_by_agent: dict[str, list[Record]] = {}
         last_growth: dict[str, datetime | None] = {}
-        child_commands: dict[str, str | None] = {}
+        child_processes: dict[str, ChildProcess | None] = {}
         inbox_problems: list[Problem] = []
         for session in inbox_sessions.values():
             path = inbox_log(session.agent_id)
@@ -228,7 +229,7 @@ class RunHealthDigestUseCase:
                 inbox_problems.append(_unreadable(path, error))
             if session.status is SessionStatus.BUSY:
                 last_growth[session.agent_id] = self._growth(session)
-                child_commands[session.agent_id] = self._oldest_child(session)
+                child_processes[session.agent_id] = self._oldest_child(session)
         rows = (
             *log_problems,
             *help_problems,
@@ -243,7 +244,7 @@ class RunHealthDigestUseCase:
             return (*rows, _unreadable("factory.toml", error))
         return (
             *rows,
-            *hung_sessions(busy, unacked_by_agent, last_growth, child_commands, self._clock, minutes),
+            *hung_sessions(busy, unacked_by_agent, last_growth, child_processes, self._clock, minutes),
         )
 
     def _growth(self, session: Session) -> datetime | None:
@@ -255,8 +256,8 @@ class RunHealthDigestUseCase:
             logger.warning("the transcript of %s did not read: %s", session.agent_id, error)
             return None
 
-    def _oldest_child(self, session: Session) -> str | None:
-        """The command of the oldest child of the Agent's process, or None when it has none.
+    def _oldest_child(self, session: Session) -> ChildProcess | None:
+        """The oldest child of the Agent's process and its age; `ps` order is oldest first by elapsed time.
 
         `ProcessApi.children` answers oldest first, by start time rather than by the order `ps` printed.
         """
@@ -264,7 +265,7 @@ class RunHealthDigestUseCase:
             for pid in self._process.children(session.pid):
                 command = self._process.command_of(pid)
                 if command:
-                    return command
+                    return ChildProcess(command, self._process.age_seconds(pid))
         except (FactoryError, OSError) as error:
             logger.warning("the children of %s did not read: %s", session.agent_id, error)
         return None

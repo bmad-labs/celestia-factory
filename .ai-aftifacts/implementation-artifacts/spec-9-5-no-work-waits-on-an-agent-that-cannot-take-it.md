@@ -80,7 +80,8 @@ Agent, an unopen help request and a `busy` Agent with no transcript growth. A ne
   `verdict` inbox item; the DM requests the merge on that verdict; the Review Lead answers a review request
   with one `celestia review verdict` and no `story_id`. No timed recheck is promised.
 - **Deferred (G4).** The failed wake rung from `2026-12-05-01` stays a wake-ladder follow-up. The busy row
-  deliberately keeps the AC's `busy` status and does not widen it.
+  widened on 2026-12-06: it also names a `busy` Agent whose oldest child command has run longer than
+  `busy_no_progress_min`, with or without unacked inbox items (the wedged DM shape).
 
 ## Verification
 

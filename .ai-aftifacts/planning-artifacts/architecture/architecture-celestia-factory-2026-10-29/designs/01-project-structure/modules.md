@@ -122,7 +122,7 @@ Every timer of the Factory (AD-12). Agents keep no timers.
 | `AdvanceHelpClocksUseCase` | timer `loop` | Moves every Help Request whose 5-min step (or its wait reply) ran out, skipping sleep; after commit `WakeAgentCommand` to the next helper. If lost: the next loop re-checks open requests | `ClockResponse` |
 | `ApplyEscalationDeadlinesUseCase` | timer `loop` | Uses the safe default of each Escalation past its deadline; after commit `WakeAgentCommand` to the opener. If lost: next loop | `ClockResponse` |
 | `RewakeInboxesUseCase` | timer `tick` | Sends `WakeAgentCommand` for each idle Agent with an unacked `inbox.item` older than one tick (D16) | `ClockResponse` |
-| `RunHealthDigestUseCase` | timer `loop`, every 15 min | Runs the digest script; writes `health.digest`; on a problem `WakeAgentCommand` to the DM (FR-27). The checks are `stuck-lab`, `stale-claim`, `dependency-changed`, `staging-failing`, `health-problem` and `stuck-review`: a Story in `reviewing` whose `review_cycle` is at the cap and whose run has not moved for `HEALTH_STALL_WINDOW`. If lost: the next digest | `ClockResponse` |
+| `RunHealthDigestUseCase` | timer `loop`, every 15 min | Runs the digest script; writes `health.digest`; on a problem `WakeAgentCommand` to the DM (FR-27). The checks are `stuck-lab`, `stale-claim`, `dependency-changed`, `staging-failing`, `health-problem` and `stuck-review`: a Story in `reviewing` whose `review_cycle` is at the cap and whose run has not moved for `HEALTH_STALL_WINDOW`. The Agent rows run every loop and also write `hung-session` for a `busy` Agent whose oldest child command has run longer than `busy_no_progress_min`, with or without unacked inbox items. If lost: the next digest | `ClockResponse` |
 
 ### Commands sent (owned elsewhere)
 
