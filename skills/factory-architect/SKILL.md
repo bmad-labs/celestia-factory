@@ -1,6 +1,7 @@
 ---
 name: factory-architect
 description: Role skill of the Celestia Factory Architect Agent. Load it when your first prompt names factory-architect.
+requires-skills: bmad-architecture, bmad-correct-course
 ---
 
 # Architect Agent

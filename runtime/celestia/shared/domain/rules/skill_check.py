@@ -1,0 +1,121 @@
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+# The command the User runs in the product; the Factory installs nothing (CAP-6, G4).
+BMAD_INSTALL_COMMAND = "npx bmad-method@6.12.4 install"
+
+_NEED = re.compile(r"^(?P<name>[a-z0-9][a-z0-9-]*)(?: \(fallback (?P<fallback>[a-z0-9][a-z0-9-]*)\))?$")
+_REQUIRES = "requires-skills:"
+
+
+@dataclass(frozen=True)
+class SkillNeed:
+    """One skill a Role skill names, and the skill that stands in for it when it is absent."""
+
+    role: str
+    name: str
+    fallback: str | None = None
+
+
+@dataclass(frozen=True)
+class ProductSkills:
+    """The Role skills a product holds and the skills they name."""
+
+    roles: tuple[str, ...]
+    needs: tuple[SkillNeed, ...]
+
+
+def named_skills(role: str, text: str) -> tuple[SkillNeed, ...]:
+    """Read the `requires-skills` frontmatter line of one Role skill.
+
+    A Role skill that names no BMAD skill carries no line and answers no need. An item that does not
+    name a skill, or a fallback without a name, is refused rather than guessed.
+    """
+    line = next((line for line in _frontmatter(text) if line.startswith(_REQUIRES)), None)
+    if line is None:
+        return ()
+    value = line[len(_REQUIRES) :].strip()
+    if not value:
+        return ()
+    return tuple(_need(role, item.strip()) for item in value.split(",") if item.strip())
+
+
+def missing_skills(needs: Iterable[SkillNeed], exists: Callable[[str], bool]) -> tuple[SkillNeed, ...]:
+    """The needs neither their named skill nor their fallback satisfies."""
+    return tuple(need for need in needs if not _satisfied(need, exists))
+
+
+def resolved_skill(need: SkillNeed, exists: Callable[[str], bool]) -> str | None:
+    """The installed skill that satisfies a need: the named one first, then its fallback."""
+    if exists(need.name):
+        return need.name
+    if need.fallback is not None and exists(need.fallback):
+        return need.fallback
+    return None
+
+
+def skill_lines(needs: Iterable[SkillNeed], exists: Callable[[str], bool]) -> tuple[str, ...]:
+    """One line per satisfied need, naming the fallback when it is the one that satisfies it."""
+    lines = []
+    for need in needs:
+        resolved = resolved_skill(need, exists)
+        if resolved == need.name:
+            lines.append(f"{need.role}: {need.name} ok")
+        elif resolved is not None:
+            lines.append(f"{need.role}: {need.name} (fallback {need.fallback}) ok")
+    return tuple(lines)
+
+
+def missing_skill_message(needs: Iterable[SkillNeed], product: Path) -> str:
+    """One sentence naming every missing skill, the product path and the BMAD install command."""
+    named = _join([_need_text(need) for need in needs])
+    return (
+        f"The product at {product} is missing {named}; run `{BMAD_INSTALL_COMMAND}` in {product}, "
+        "then run the check again"
+    )
+
+
+def missing_factory_message(product: Path) -> str:
+    """One sentence for a product with no Role skill: the Factory install itself is missing."""
+    folder = product / ".claude" / "skills"
+    return (
+        f"The product at {product} has no factory-* skill under {folder}; install the Celestia Factory "
+        "skills, then run the check again"
+    )
+
+
+def _need(role: str, item: str) -> SkillNeed:
+    match = _NEED.match(item)
+    if match is None:
+        raise ValueError(
+            f"{role}: `{_REQUIRES} {item}` does not name a skill and an optional (fallback <skill>)"
+        )
+    return SkillNeed(role, match.group("name"), match.group("fallback"))
+
+
+def _need_text(need: SkillNeed) -> str:
+    if need.fallback is None:
+        return need.name
+    return f"{need.name} (fallback {need.fallback})"
+
+
+def _join(items: list[str]) -> str:
+    if len(items) == 1:
+        return items[0]
+    return f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def _frontmatter(text: str) -> tuple[str, ...]:
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return ()
+    for index, line in enumerate(lines[1:], start=1):
+        if line.strip() == "---":
+            return tuple(lines[1:index])
+    return ()
+
+
+def _satisfied(need: SkillNeed, exists: Callable[[str], bool]) -> bool:
+    return exists(need.name) or (need.fallback is not None and exists(need.fallback))

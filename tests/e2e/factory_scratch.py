@@ -39,6 +39,17 @@ PROJECT = Path(__file__).resolve().parents[2]
 SOURCE_RUNTIME = PROJECT / "runtime"
 ROLES = ("po", "architect", "delivery-manager", "review-lead", "operations-director")
 DISPLAY_NAMES = ("Nahida", "Zhongli", "Domain Keeper", "Neuvillette", "Asmoday")
+# What the installer puts in the product with BMAD 6.12.4: every Role skill and each BMAD skill it names.
+BMAD_SKILLS = (
+    "bmad-architecture",
+    "bmad-correct-course",
+    "bmad-retrospective",
+    "bmad-build",
+    "bmad-deep-recon",
+    "bmad-spec",
+    "bmad-create-epics-and-stories",
+    "bmad-sprint-planning",
+)
 TMUX = ("tmux", "-L", "celestia")
 SOCKET_WAIT_SECONDS = 10
 CLI_TIMEOUT_SECONDS = 45
@@ -202,6 +213,7 @@ class ScratchFactory:
             folder.mkdir(parents=True, exist_ok=True)
         self._install_factory()
         self._write_blueprint()
+        self._write_skills()
         self._build_origin()
         self._write_launchctl()
         self._write_claude()
@@ -270,6 +282,15 @@ class ScratchFactory:
             path = self.blueprint / part
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("text\n", encoding="utf-8")
+
+    def _write_skills(self) -> None:
+        """A product after `npx celestia-factory install` and BMAD 6.12.4: Role skills and their needs."""
+        installed = self.product / ".claude" / "skills"
+        shutil.copytree(PROJECT / "skills", installed)
+        for name in BMAD_SKILLS:
+            folder = installed / name
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "SKILL.md").write_text(f"---\nname: {name}\n---\n", encoding="utf-8")
 
     def start_runner(self) -> None:
         outside = real_outside_calls(self.home, REPO)

@@ -322,7 +322,10 @@ test("should run the Story 1.1 check through uv and pass its exit code and outpu
 
   // Assert
   const cliApp = path.join(PACKAGE_ROOT, "runtime", "celestia", "apps", "cli_app.py");
-  assert.deepEqual(calls[0], ["uv", ["run", "--no-project", cliApp, "install-check"]]);
+  assert.deepEqual(calls[0], [
+    "uv",
+    ["run", "--no-project", cliApp, "install-check", "--tools-only"],
+  ]);
   assert.ok(fs.existsSync(cliApp));
   assert.deepEqual(refused, { exitCode: 3, output: "x" });
   assert.equal(passed.exitCode, 0);

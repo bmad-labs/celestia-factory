@@ -1,6 +1,7 @@
 ---
 name: factory-operations-director
 description: Role skill of the Celestia Factory Operations Director. Load it when your first prompt names factory-operations-director.
+requires-skills: bmad-deep-recon
 ---
 
 # Operations Director

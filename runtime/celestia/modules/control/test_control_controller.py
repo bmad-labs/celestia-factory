@@ -18,6 +18,7 @@ from celestia.modules.control.usecases.fakes import (
     FakePower,
     FakePrepareClaudeCode,
     FakeRegistry,
+    FakeSkills,
     FakeSnapshots,
 )
 from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCase
@@ -74,6 +75,7 @@ def controller(config):
             power,
             stops,
             records,
+            FakeSkills(),
         )
         watch_power = WatchPowerUseCase(power, snapshots, health)
         return ControlController(

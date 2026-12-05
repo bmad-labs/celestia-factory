@@ -1,9 +1,11 @@
 """Test fakes for the control use cases."""
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
+from celestia.shared.domain.rules.skill_check import ProductSkills
 from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.shared.domain.types.smoke_check import CHECKS, SmokeResult
 from celestia.shared.domain.types.smoke_report import SmokeReport
@@ -294,6 +296,30 @@ class FakeRecords:
 
     def records(self, path):
         return list(self.files.get(path, []))
+
+
+class FakeSkills:
+    """The Role skills a product holds and the skills it has; `patterns` records each product read."""
+
+    def __init__(
+        self,
+        found: ProductSkills | None = None,
+        present: Iterable[str] = (),
+        error: ValueError | None = None,
+    ):
+        self.found = found or ProductSkills(("factory-po",), ())
+        self.present = set(present)
+        self.error = error
+        self.products: list[Path] = []
+
+    def read(self, product):
+        self.products.append(product)
+        if self.error is not None:
+            raise self.error
+        return self.found
+
+    def exists(self, product, name):
+        return name in self.present
 
 
 class FakeLoadAppEnv:

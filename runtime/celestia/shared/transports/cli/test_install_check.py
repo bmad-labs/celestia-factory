@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.domain.rules.tool_check import check_tool
+from celestia.shared.files.repositories.skill_file_repository import FileSkillRepository
 from celestia.shared.transports.cli.install_check import (
     check_claude_install,
     claude_requirement,
@@ -166,3 +167,104 @@ def test_should_judge_a_missing_tool_as_found_when_the_probe_is_none():
     # Assert
     assert result.found is False
     assert result.passed is False
+
+
+def _role_skill(product: Path, role: str, requires: str | None) -> None:
+    folder = product / ".claude" / "skills" / role
+    folder.mkdir(parents=True)
+    line = "" if requires is None else f"requires-skills: {requires}\n"
+    (folder / "SKILL.md").write_text(f"---\nname: {role}\n{line}---\n", encoding="utf-8")
+
+
+def _skill(product: Path, name: str) -> None:
+    folder = product / ".claude" / "skills" / name
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(f"---\nname: {name}\n---\n", encoding="utf-8")
+
+
+def test_should_refuse_naming_the_missing_skill_the_product_path_and_the_bmad_command_when_a_role_skill_names_an_absent_skill(
+    tmp_path,
+):
+    # Arrange
+    _role_skill(tmp_path, "factory-dev", "bmad-build-auto (fallback bmad-build)")
+    target = run_install_check
+
+    # Act
+    response, summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    result = response.to_dict()
+    assert response.exit_code == 3
+    assert result["status"] == "refused"
+    assert result["code"] == "CF614"
+    assert str(tmp_path) in result["message"]
+    assert "bmad-build-auto" in result["message"]
+    assert "bmad-build" in result["message"]
+    assert "npx bmad-method@6.12.4 install" in result["message"]
+    assert str(tmp_path) in summary
+
+
+def test_should_spawn_only_the_tool_probes_when_a_skill_is_missing(tmp_path):
+    # Arrange
+    _role_skill(tmp_path, "factory-dev", "bmad-build-auto (fallback bmad-build)")
+    probed = []
+
+    def probe(name):
+        probed.append(name)
+        return ALL_PRESENT.get(name)
+
+    target = run_install_check
+
+    # Act
+    target(probe, _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    assert probed == ["uv", "tmux", "git", "gh"]
+
+
+def test_should_print_one_line_per_skill_group_when_every_named_skill_exists(tmp_path):
+    # Arrange
+    _role_skill(tmp_path, "factory-dev", "bmad-build-auto (fallback bmad-build)")
+    _role_skill(tmp_path, "factory-po", "bmad-spec")
+    _skill(tmp_path, "bmad-build")
+    _skill(tmp_path, "bmad-spec")
+    target = run_install_check
+
+    # Act
+    response, summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    assert response.exit_code == 0
+    assert [line for line in summary.splitlines() if line.startswith("factory-")] == [
+        "factory-dev: bmad-build-auto (fallback bmad-build) ok",
+        "factory-po: bmad-spec ok",
+    ]
+    assert "All 5 tools and 2 skills pass." in summary
+
+
+def test_should_refuse_naming_the_product_when_the_product_has_no_role_skill(tmp_path):
+    # Arrange
+    target = run_install_check
+
+    # Act
+    response, summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    assert response.exit_code == 3
+    assert response.to_dict()["code"] == "CF614"
+    assert str(tmp_path) in response.to_dict()["message"]
+    assert "factory-*" in summary
+
+
+def test_should_check_tools_only_when_the_installer_asks_and_the_product_has_no_skill(tmp_path):
+    # Arrange
+    target = run_install_check
+
+    # Act
+    response, summary = target(
+        _fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path, tools_only=True
+    )
+
+    # Assert
+    assert response.exit_code == 0
+    assert summary.splitlines()[-1] == "All 5 tools pass."

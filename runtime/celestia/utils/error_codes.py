@@ -257,6 +257,14 @@ class ErrorCode(Enum):
             "and shows no AppleScript text"
         ),
     )
+    SKILL_MISSING = (
+        "CF614",
+        Status.REFUSED,
+        (
+            "A skill this Role needs is not installed in the product; install BMAD-METHOD 6.12.4 in "
+            "`<path>` with `npx bmad-method@6.12.4 install`, then run the check again"
+        ),
+    )
     UNKNOWN = ("CF999", Status.FAILED, "Unexpected error; the runner log has the detail")
 
     def __init__(self, code: str, status: Status, message: str) -> None:

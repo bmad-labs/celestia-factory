@@ -101,7 +101,7 @@ def test_should_print_response_object_only_when_json_is_asked(capsys):
     target = main
 
     # Act
-    exit_code = target(["install-check", "--json"], probe, install=FakeClaudeInstall())
+    exit_code = target(["install-check", "--json", "--tools-only"], probe, install=FakeClaudeInstall())
 
     # Assert
     printed = json.loads(capsys.readouterr().out)
@@ -128,6 +128,30 @@ def test_should_exit_three_with_cf607_when_json_is_asked_and_a_tool_is_missing(c
     printed = json.loads(capsys.readouterr().out)
     assert exit_code == 3
     assert printed["code"] == "CF607"
+
+
+def test_should_exit_three_with_cf614_naming_the_skill_and_the_product_when_install_check_runs_in_a_product(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / ".claude" / "skills" / "factory-dev"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        "---\nname: factory-dev\nrequires-skills: bmad-build-auto (fallback bmad-build)\n---\n",
+        encoding="utf-8",
+    )
+    target = main
+
+    # Act
+    exit_code = target(["install-check", "--json"], ALL_PRESENT.get, install=FakeClaudeInstall())
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 3
+    assert printed["code"] == "CF614"
+    assert "bmad-build-auto" in printed["message"]
+    assert str(tmp_path) in printed["message"]
 
 
 def test_should_print_plain_summary_when_json_is_not_asked(capsys):
