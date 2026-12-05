@@ -318,7 +318,7 @@ def test_should_kill_the_placeholder_pane_when_the_first_lab_agent_opens(tmp_pat
     # Arrange
     launcher = Launcher(tmp_path, config)
     home = launcher.home
-    launcher.placeholders_answer = "%5 1\n"
+    launcher.placeholders_answer = "%5 1 0 sleep\n"
 
     # Act
     launcher.target.execute(

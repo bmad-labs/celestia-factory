@@ -16,13 +16,19 @@ SESSION = "factory"
 # D26: one tab per pane group; iTerm2 renders a tmux window as a tab and its panes as splits.
 PANE_FORMAT = "#{pane_id} #{pane_pid}"
 WINDOW_FORMAT = "#{pane_id} #{pane_pid} #{pane_dead}"
-# `open_view` marks the empty tab's pane, so the runner finds it from its own process (tmux.md).
+# `open_view` marks the empty tab's pane, so the runner finds it from its own process (tmux.md). A pane an
+# older runtime opened before the option existed is found by the Labs tab's `sleep` and its missing session.
 PLACEHOLDER_OPTION = "@celestia-placeholder"
-PLACEHOLDER_FORMAT = f"#{{pane_id}} #{{{PLACEHOLDER_OPTION}}}"
 # Every Agent pane names its session, so a relaunch or a destroy finds it from any process.
 SESSION_OPTION = "@celestia-session"
 # The `-` sentinel keeps one option field for a pane an older runtime launched.
 SESSION_FORMAT = f"#{{pane_id}} #{{?{SESSION_OPTION},#{{{SESSION_OPTION}}},-}} #{{pane_pid}}"
+# `-` for a pane an older CLI left before the option, and `1` for one that carries a session: only the
+# untagged placeholder of the Labs tab runs `sleep` and is replaced.
+PLACEHOLDER_FORMAT = (
+    f"#{{pane_id}} #{{?{PLACEHOLDER_OPTION},#{{{PLACEHOLDER_OPTION}}},-}} "
+    f"#{{?{SESSION_OPTION},1,0}} #{{pane_current_command}}"
+)
 # RD-5: a pane keeps its last line, so the process's exit must leave the pane in place.
 KEEP_PANE = "remain-on-exit"
 # The User's key presses, and the mode of the client that made them: the iTerm2 view is a control client.
@@ -152,7 +158,11 @@ class TmuxCliApi:
         self._tmux("set-option", "-p", "-t", fields[0], PLACEHOLDER_OPTION, "1")
 
     def placeholders(self) -> tuple[str, ...]:
-        """Every pane that carries the option, listed from the server so any process finds it."""
+        """Every pane that says it is the empty tab's placeholder, listed from the server.
+
+        A pane the option names is one. A pane the deploy before the option opened is the Labs tab's
+        untagged `sleep`; an ended Agent's kept pane also runs `sleep` but carries its session option.
+        """
         listed = self._tmux("list-panes", "-s", "-t", SESSION, "-F", PLACEHOLDER_FORMAT)
         if listed.returncode != 0:
             reason = listed.stderr.strip()
@@ -162,8 +172,11 @@ class TmuxCliApi:
         found = []
         for line in listed.stdout.splitlines():
             fields = line.split()
-            if len(fields) == 2 and fields[1] == "1":
-                found.append(fields[0])
+            if len(fields) != 4:
+                continue
+            pane_id, placeholder, tagged, command = fields
+            if placeholder == "1" or (tagged == "0" and command == "sleep"):
+                found.append(pane_id)
         return tuple(found)
 
     def panes_with_sessions(self) -> tuple[tuple[str, str, int], ...]:
@@ -312,12 +325,6 @@ class TmuxCliApi:
 
     def press_enter(self, window_id: str) -> None:
         self._checked("send-keys", "-t", window_id, "Enter")
-
-    def send_keys(self, window_id: str, text: str) -> None:
-        # One tmux invocation, so a failure cannot leave the line typed but unsent. `-l` types the line
-        # literally, so `[factory-wake …]` is not read as key names.
-        options = ["-t", window_id, "-l", text, ";", "send-keys", "-t", window_id, "Enter"]
-        self._checked("send-keys", *options)
 
     def _checked(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         completed = self._tmux(*arguments)
