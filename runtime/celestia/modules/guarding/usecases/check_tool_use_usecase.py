@@ -14,8 +14,8 @@ from celestia.shared.domain.constants.alerts import (
     RULE_PROTECTED_PATH,
 )
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.gh_write_command import is_gh_write
-from celestia.shared.domain.rules.protected_path import may_write
+from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command
+from celestia.shared.domain.rules.protected_path import inside_worktree, may_write
 from celestia.shared.domain.types.guard_paths import GuardPaths
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -28,12 +28,14 @@ logger = logging.getLogger(__name__)
 
 
 class CheckToolUseUseCase:
-    """`PreToolUse`: deny a Protected write (CF202), a holdout read (CF203), a `gh` write (CF204) and a
-    pane question (CF208), and report every deny but the pane question.
+    """`PreToolUse`: deny a Protected write (CF202), a holdout read (CF203), a `gh` write (CF204), an
+    unreadable command (CF209), a write outside the worktree (CF210) and a pane question (CF208), and
+    report every deny but the unreadable command and the pane question.
 
     The decision comes from local data only, so a runner that is down changes no answer; its alert goes
-    to `spool/hooks.jsonl` for the next start (AD-9, AD-10, D12, D13). A pane question writes no alert:
-    the deny's own answer carries `CF208`, and `P_ALERT.rule` has no value for it (Story 9.11).
+    to `spool/hooks.jsonl` for the next start (AD-9, AD-10, D12, D13). An unreadable command writes no
+    alert (`P_ALERT.rule` has no value for it), and its own answer carries `CF209` (Story 9.14). A pane
+    question writes none for the same reason (Story 9.11).
     """
 
     def __init__(
@@ -61,14 +63,21 @@ class CheckToolUseUseCase:
             if target is not None:
                 self._report(request, RULE_HOLDOUT_READ, target)
                 return HookDecisionResponse.denied(ErrorCode.HOLDOUT_READ_DENIED)
-        if request.tool_name == "Bash" and is_gh_write(request.command):
-            self._report(request, RULE_GH_WRITE, "gh")
-            return HookDecisionResponse.denied(ErrorCode.GH_WRITE_DENIED)
+        if request.tool_name == "Bash":
+            verdict = gh_command(request.command)
+            if verdict is GhCommand.WRITE:
+                self._report(request, RULE_GH_WRITE, "gh")
+                return HookDecisionResponse.denied(ErrorCode.GH_WRITE_DENIED)
+            if verdict is GhCommand.UNPARSEABLE:
+                return HookDecisionResponse.denied(ErrorCode.GUARD_UNPARSEABLE)
         return HookDecisionResponse.allow()
 
     def _check_write(self, request: CheckToolUseRequest) -> HookDecisionResponse:
         branch = self._branch_of(request.worktree)
         for path in request.paths():
+            if not inside_worktree(request.worktree, Path(path)):
+                self._report(request, RULE_PROTECTED_PATH, path)
+                return HookDecisionResponse.denied(ErrorCode.OUTSIDE_WORKTREE)
             if may_write(
                 request.role,
                 request.worktree,

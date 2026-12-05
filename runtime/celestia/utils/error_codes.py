@@ -84,6 +84,11 @@ class ErrorCode(Enum):
             "or run the write through `celestia`"
         ),
     )
+    OUTSIDE_WORKTREE = (
+        "CF210",
+        Status.REFUSED,
+        "This path is outside your worktree; write only inside the worktree the runner gave you",
+    )
     LOCK_TIMEOUT = (
         "CF301",
         Status.FAILED,
