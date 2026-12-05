@@ -75,7 +75,24 @@ The live court's Plan merge, a real stop with a live Agent and a typed pane on `
 | AC4 stop-in-flight proof | No key and no record on the refusal | `test_should_refuse_cf302_when_a_stop_is_in_flight` |
 | Board 404 and acked notice | Project-scoped 404 only; notice keyed by the problem's start so a new absence writes one new item | `test_board.py` table, project-7 test, return-and-vanish test |
 | Fake stores | Both raise `CF104` on a repeated id with different content | the hold and board same-field tests |
-| UAT label | BLOCKED, Control NONE for the court legs; Story `9-98` named; line order compared | `TC-9.9-01`, test-plan row |
+| UAT label | NOT RUN (drivable, unscheduled), Control PARTIAL; Story `9-98` named; line order compared | `TC-9.9-01`, test-plan row |
 
 **Gates on round 1:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
 passed; `pytest` **6663 passed, 0 failed** (6 min 32 s); `node --test` 37 pass, 0 fail.
+
+## Fix round 2
+
+| Finding | Fix | New tests |
+| --- | --- | --- |
+| Prompt capture recorded the box rule, meter and footer | Stop at the closing rule; drop the footer; an empty prompt takes the sentinel | real-box draft and empty-box cases |
+| A 300-line draft lost its head silently | The visible tail starts with one `earlier lines omitted`; the keys clear the whole draft | long-tail case |
+| A retried stop erased the finished `ended` list | No live session keeps a finished record untouched | `test_should_keep_the_finished_stop_record_when_a_retry_finds_no_live_session` |
+| Board 404 branch could not match the adapter's message | Match `gh project: HTTP 404` only | board table and handler 404 case |
+| A held ended Agent was listed twice | One row per id; the hold row carries the Term Set name | `test_should_list_a_held_ended_agent_once_with_its_display_name` |
+| AC2 passed only on a frozen clock | Second sync one minute later still writes one notice | the updated second-sync case |
+| C30 approval record contradicted itself | Both proposal files say leader decision of 2026-12-05 in autonomous mode | proposal text |
+| `term_at` guard and Term Set fault had no test | Both cases now answer without an error | two `test_get_status_usecase.py` cases |
+| UAT label and spec count | NOT RUN (drivable, unscheduled), Control PARTIAL; 6670 | the spec, case and plan row |
+
+**Gates on round 2:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
+passed; `pytest` **6670 passed, 0 failed** (6 min 28 s); `node --test` 37 pass, 0 fail.

@@ -131,8 +131,9 @@ the design reversed.
 ## 3. Recommended approach
 
 **Direct adjustment.** Thirty clauses: twenty-six approved by the User on 2026-12-04, and C27–C30 settled by
-the leader on 2026-12-05 to 2026-12-07; one clause per gap, no rollback. Each clause changed a document before any
-code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.8, 9.11, 9.12), the clause makes the
+the leader on 2026-12-05; C29 was amended on 2026-12-07 after round 3, and C30 is the leader's autonomous
+decision of 2026-12-05. One clause per gap, no rollback. Each clause changed a document before any code
+depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.8, 9.11, 9.12), the clause makes the
 document match it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
@@ -1607,6 +1608,7 @@ one-time setup step, and a dismissed prompt costs one 60 s wait followed by the 
 
 ### C30 — `control.status` carries the ended Agents
 
+- Decision: the leader settled this clause in autonomous mode on 2026-12-05.
 - Tier: **detail inside AC 9.9-3**. The boundary is AC 9.9-3 (`epics.md:2438-2439`): "the summary names every Agent it
   terminated and why".
 - Boundary: AC 9.9-3; AD-1 (the stop path).

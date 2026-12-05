@@ -29,6 +29,8 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.types.health_problem import HealthProblem
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 REPO = Path(__file__).resolve().parents[5]
 DESIGNS = (
@@ -54,7 +56,14 @@ BUDGET_92 = {
 
 
 def _target(
-    sessions=(), documents=None, problems=(), shutdown=None, records=None, config=None, runtime_sha=None
+    sessions=(),
+    documents=None,
+    problems=(),
+    shutdown=None,
+    records=None,
+    config=None,
+    config_error=None,
+    runtime_sha=None,
 ):
     health = FakeHealth()
     health.open = {problem.key: problem for problem in problems}
@@ -64,7 +73,10 @@ def _target(
         FakeRegistry(sessions),
         FakeSnapshots(documents),
         FakeRecords(records),
-        FakeConfig(config or SimpleNamespace(term_set=TermSet("teyvat", "Name this Domain.", {}))),
+        FakeConfig(
+            config or SimpleNamespace(term_set=TermSet("teyvat", "Name this Domain.", {})),
+            error=config_error,
+        ),
         runtime_sha,
     )
 
@@ -301,6 +313,60 @@ def test_should_list_five_ended_agents_with_their_own_reason_when_the_stop_is_fi
         "Name 3",
         "Name 4",
     ]
+
+
+def test_should_list_no_ended_agent_when_a_done_step_was_never_terminated():
+    # Arrange
+    step = SessionShutdown("po", ShutdownPhase.DONE, NOW)
+    target = _target(
+        shutdown=Shutdown(stopping=False, started_at=NOW, finished_at=NOW, sessions=(step,)),
+        config=_names({"po": "Nahida"}),
+    )
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert result.to_data()["ended"] == []
+    assert [agent.agent_id for agent in result.agents] == []
+
+
+def test_should_name_the_fixed_id_when_the_term_set_cannot_read_for_ended_agents():
+    # Arrange
+    step = SessionShutdown("po", ShutdownPhase.DONE, NOW, term_at=NOW, end_reason="stop")
+    target = _target(
+        shutdown=Shutdown(stopping=False, started_at=NOW, finished_at=NOW, sessions=(step,)),
+        config_error=FactoryError(ErrorCode.CONFIG_INVALID, "term-sets/teyvat.toml: names.po: bad"),
+    )
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert result.to_data()["ended"] == [{"agent_id": "po", "reason": "stop", "at": "2026-11-02T09:00:00Z"}]
+    assert [agent.display_name for agent in result.agents] == ["po"]
+
+
+def test_should_list_a_held_ended_agent_once_with_its_display_name():
+    # Arrange
+    step = SessionShutdown("po", ShutdownPhase.DONE, NOW, term_at=NOW, end_reason="stop")
+    target = _target(
+        documents={"control.json": {"paused": False, "holds": ["po"]}},
+        shutdown=Shutdown(stopping=False, started_at=NOW, finished_at=NOW, sessions=(step,)),
+        config=_names({"po": "Nahida"}),
+    )
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    [agent] = [view for view in result.agents if view.agent_id == "po"]
+    assert (agent.agent_id, agent.display_name, agent.hold, str(agent.state)) == (
+        "po",
+        "Nahida",
+        True,
+        "held",
+    )
 
 
 @pytest.mark.parametrize("mode", [ShutdownMode.RESTART, ShutdownMode.SESSION])

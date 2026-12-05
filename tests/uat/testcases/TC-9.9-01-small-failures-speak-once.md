@@ -5,16 +5,14 @@ Plan PR that adds a Story writes no `depends_on changed from none` row, a missin
 onboarding item, `stop` names every Agent it ended and why, and `hold --clear-draft` keeps the cleared
 text in a record.
 
-**Status**: **BLOCKED** — the case needs a live court with an approved plan, a real Plan PR merge and a
-live Agent pane; no court was started for this Story. No block below has run.
+**Status**: **NOT RUN** — drivable on `factory-lab`, not scheduled. No court was started for this Story.
 
 **Host / environment**: the VM `factory-lab`, its installed scratch product
 `/Users/admin/uat/celestia-factory-test`, its Factory home and the `celestia` CLI shim. The host is not
 the test bed.
 
-**Harness gate**: Control NONE for the court legs — the agent runs `celestia`, `git` and `tmux`, but a
-live court and a real Plan merge are the missing harness; the same gap blocks scenario 2's mid-step stop
-and scenario 3's idle Agent pane. Observation FULL once a court exists — each pass condition is a
+**Harness gate**: Control PARTIAL — the agent starts the court on `factory-lab` and drives `celestia`,
+`git` and `tmux`; no run is scheduled for this Story. Observation FULL — each pass condition is a
 record, a health key, a `control.status --json` field or a `git log` line, never the product's own
 summary.
 
@@ -76,7 +74,7 @@ grep -h '"action":"merge"' "$FACTORY_HOME/requests.jsonl" | tail -1 \
 **Then** no health key names Story `9-99` and the newest digest holds no `dependency-changed` row for it  
 ```bash
 export FACTORY_HOME RUN_DIR
-jq -r '.[].key' "$FACTORY_HOME/registry/health.json" \
+jq -r '.problems[].key' "$FACTORY_HOME/registry/health.json" \
   > "$RUN_DIR/evidence/tc-9901-s1-health-keys.txt"
 grep -c 'plan:depends-on:9-99:' "$RUN_DIR/evidence/tc-9901-s1-health-keys.txt" \
   > "$RUN_DIR/evidence/tc-9901-s1-rows.txt"
@@ -107,7 +105,7 @@ echo "$?" > "$RUN_DIR/evidence/tc-9901-s2-stop.exit"
 **Then** the output names the ended Agent and its reason before `Stopped. No Agent runs.`  
 ```bash
 export RUN_DIR
-grep -E 'was ended \([a-z-]+\);' "$RUN_DIR/evidence/tc-9901-s2-stop.log" \
+grep -E 'was ended \([a-z-]+\)( at [^ ]+)?\.' "$RUN_DIR/evidence/tc-9901-s2-stop.log" \
   > "$RUN_DIR/evidence/tc-9901-s2-lines.txt"
 test -s "$RUN_DIR/evidence/tc-9901-s2-lines.txt"
 ended_line=$(grep -n 'was ended (' "$RUN_DIR/evidence/tc-9901-s2-stop.log" | tail -1 | cut -d: -f1)
