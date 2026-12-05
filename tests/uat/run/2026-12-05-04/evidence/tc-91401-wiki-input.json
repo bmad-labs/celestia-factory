@@ -1,0 +1,1 @@
+{"session_id": "76caef54-c063-4a8c-b7af-93e4de93c162", "cwd": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "celestia wiki write <<'MD'\nThe User's board\nMD\n"}}

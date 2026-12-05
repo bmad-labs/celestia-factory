@@ -1,0 +1,4 @@
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+To https://github.com/bmad-labs/celestia-factory-test.git
+ - [deleted]         factory/state

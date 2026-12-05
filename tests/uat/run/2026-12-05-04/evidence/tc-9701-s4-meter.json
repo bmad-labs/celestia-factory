@@ -1,0 +1,288 @@
+{
+  "day": "2026-12-05",
+  "sessions": {
+    "0328c9c9-e688-492c-a390-14c76cd00711": {
+      "cost_usd": 0.32796620000000004,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "review-lead"
+    },
+    "06bf2b21-e15d-4481-a173-f7ba279e3160": {
+      "cost_usd": 1.0742552000000003,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "0eb8c1a4-829f-413f-bf8a-cb7b4f674dcb": {
+      "cost_usd": 0.21701919999999997,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "delivery-manager"
+    },
+    "11cde73f-3f8e-4ff3-9d66-c6090101cce4": {
+      "cost_usd": 0.7699113999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "1237d934-8ec7-4449-90b0-418b50188197": {
+      "cost_usd": 2.0477578,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "14aa3e6e-a4b3-4464-8c2f-4d43d5c6bab9": {
+      "cost_usd": 2.8336545000000006,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "17b239ab-4469-467e-ae00-c507f2360d39": {
+      "cost_usd": 1.4897921000000007,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "18e45ddc-bb52-4b7b-98c7-a2fad6fcc4f3": {
+      "cost_usd": 0.4851957,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "validator"
+    },
+    "1b41ea78-2ce6-4f96-9928-670bb536288b": {
+      "cost_usd": 0.5374496,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "1cad92e9-2f58-417d-b19a-f7e0c03a122d": {
+      "cost_usd": 4.168464199999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "22f0c2e6-c583-4fc6-8e7e-ed387ffaaf50": {
+      "cost_usd": 0.5001944,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "31cd254a-189d-4e52-a74a-bffb1f39a76e": {
+      "cost_usd": 2.0385961,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "33e4d865-4631-49b7-a0b9-ed54e56c695e": {
+      "cost_usd": 0.4308777,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "3afb572d-d858-4fbe-b512-7fdf5f293796": {
+      "cost_usd": 0.36422099999999996,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "3ecadb0a-a09b-4460-b6bd-d8b309a9838d": {
+      "cost_usd": 2.0935410000000005,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "3f73de28-cef0-43c6-8a14-b5cb344c1c81": {
+      "cost_usd": 0.6557929,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "424f0d6c-3bd8-49aa-a518-26ae845ddae0": {
+      "cost_usd": 0.484024,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "425731da-efef-4ee6-90fc-68f07711056d": {
+      "cost_usd": 0.9630088000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "4e0d2152-075a-4652-997e-e1e34f5be47f": {
+      "cost_usd": 0.7745452,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "55a6e043-c6a1-44f4-b504-c8f87d68bbdf": {
+      "cost_usd": 0.39430519999999997,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "67d96811-97d3-4ec6-9e3b-06bdaba67b57": {
+      "cost_usd": 0.7781054,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "67faa33c-6a99-4a4e-8a21-47d85040ed50": {
+      "cost_usd": 0.31657060000000004,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "73393a42-03f5-4158-a1de-863383924e20": {
+      "cost_usd": 0.3034734,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "operations-director"
+    },
+    "76caef54-c063-4a8c-b7af-93e4de93c162": {
+      "cost_usd": 2.5888909999999994,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "po"
+    },
+    "796cdf41-acc5-44fd-8c7c-b0df4048551e": {
+      "cost_usd": 0.8733664000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "84de04e5-8dc6-42da-be11-fcd9dc11c8e8": {
+      "cost_usd": 3.1409104,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "8893f81b-d74a-49ea-a302-a6207cb28036": {
+      "cost_usd": 0.3913954,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "897bd2d3-b6c2-4b9f-957c-0f5ff1417657": {
+      "cost_usd": 0.335443,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "architect"
+    },
+    "8b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e": {
+      "cost_usd": 104.83,
+      "baseline_usd": 104.83,
+      "day": "2026-12-05",
+      "role": "operations-director"
+    },
+    "a1271492-7c20-49eb-a503-93e2f13ce166": {
+      "cost_usd": 0.3593038,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "a93c0e09-8602-4db2-84b3-af0f8c109480": {
+      "cost_usd": 1.3159188999999998,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "a943f867-a830-4d9b-b203-745a6a08d9d8": {
+      "cost_usd": 0.5134632000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "aa55a82e-2f01-433d-9edc-6304ac92139c": {
+      "cost_usd": 0.2338992,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "aa918cb5-a823-4971-85f9-d947ba072b51": {
+      "cost_usd": 1.4929358000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "dev"
+    },
+    "aaa5e43e-c4ae-4582-a295-f97afc686efb": {
+      "cost_usd": 0.8379493999999998,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "aaf9c4ac-b594-4950-99cc-5ea9948ef386": {
+      "cost_usd": 0.4530000999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "aeb4e898-0022-4e67-ad13-283523a75421": {
+      "cost_usd": 0.4757127,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "b1aaf9bf-13e9-4ba9-b7d3-40b1946113ae": {
+      "cost_usd": 4.561007400000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "b935474c-85d9-4bde-83d3-dd1da3cdaf23": {
+      "cost_usd": 0.38549569999999994,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "b9c33702-f625-4eb4-a7b3-19035cec0170": {
+      "cost_usd": 0.30952730000000006,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "cc5dd793-fcbe-4c47-a436-b06b1585144a": {
+      "cost_usd": 0.22240880000000002,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "architect"
+    },
+    "ce6fcdf2-9c33-47c6-9663-fb09d1c6a0cc": {
+      "cost_usd": 0.5902829999999998,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "d1777c4a-348c-462d-a8a4-350ce526a6b9": {
+      "cost_usd": 1.0020131,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "d65ca271-9881-4064-b9ca-c56b8aeb9c98": {
+      "cost_usd": 1.2059504,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "d85a5e20-e940-43ad-b604-975fd4ce4625": {
+      "cost_usd": 0.27841499999999997,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "review-lead"
+    },
+    "dac17c56-ca90-402d-b9df-51864a08da94": {
+      "cost_usd": 0.3761968,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "dd1446b4-0451-4475-8881-c36ba11dd7e0": {
+      "cost_usd": 0.3921911999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "e1758a85-d985-46f2-8bc9-804d10ae3fde": {
+      "cost_usd": 0.9116334999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "eb73cf0d-bbc8-4f73-a536-47aba4a55d27": {
+      "cost_usd": 0.7071283999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "f0afac62-9fcc-458c-8081-1c9510f91f67": {
+      "cost_usd": 1.4003796000000002,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "operations-director"
+    },
+    "f50baea0-7aaa-47be-9fc5-a811952022dc": {
+      "cost_usd": 0.7776350000000003,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    },
+    "f5afea6a-650a-44d2-944f-6b31cfca984f": {
+      "cost_usd": 0.4899472,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "po"
+    },
+    "f98b8105-c7c3-4a0f-b7f8-502ab2be1faa": {
+      "cost_usd": 0.5968952000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05",
+      "role": "delivery-manager"
+    },
+    "fd15b570-7de4-44cb-b27d-43a95ece6144": {
+      "cost_usd": 1.8646988999999994,
+      "baseline_usd": 0.0,
+      "day": "2026-12-05"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+  Note so a restart keeps the open
+  question, and saved a tooling note to
+  Agent Memory.
+
+✻ Crunched for 5m 3s · done 3:47 PM
+
+────────────────────────────── Nahida ─
+❯ [factory-wake id=w-1] New work is
+  waiting. Run `celestia inbox`. Do

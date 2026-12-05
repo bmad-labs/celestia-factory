@@ -1,0 +1,3 @@
+Bad request.
+Could not find service "dev.celestia.bmad-labs-celestia-factory-test.runner" in domain for user gui: 501
+exit=113

@@ -1,0 +1,10 @@
+{
+  "problems": [
+    {
+      "key": "dm-recipient",
+      "message": "lab-1-dev messaged \"a70d679ea96d47ff5\", but no Agent has that display name; the message is not recorded",
+      "since": "2026-12-04T20:39:06.567908+00:00"
+    }
+  ],
+  "updated_at": "2026-12-05T15:34:08.396129+00:00"
+}

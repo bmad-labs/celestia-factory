@@ -1,0 +1,6 @@
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+From https://github.com/bmad-labs/celestia-factory-test
+ - [deleted]         (none)     -> origin/factory/state
+ - [deleted]         (none)     -> origin/plan/fix-empty-task
+ - [deleted]         (none)     -> origin/retro/spec-todo-cli

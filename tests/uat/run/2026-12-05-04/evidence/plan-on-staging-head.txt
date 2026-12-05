@@ -1,0 +1,12 @@
+version: 1
+work_units:
+  - id: spec-todo-cli
+    approved_by: 01a246ea-b639-77b3-a272-5bb69ebe515c
+    flow: quick
+    path: .ai-aftifacts/specs/spec-todo-cli/SPEC.md
+    reason: Three small commands over one local file; one spec folder and one Story cover it.
+stories:
+  - id: todo-cli.1
+    unit: spec-todo-cli
+    title: Build the todo CLI with its JSON store and the add, list and done commands
+    kind: feature

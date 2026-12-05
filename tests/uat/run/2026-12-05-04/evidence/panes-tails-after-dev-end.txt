@@ -1,0 +1,40 @@
+== %0
+
+────────────────────────────── Nahida ─
+❯ waiting. Run `celestia inbox`. Do
+  not reply to this message.
+== %4
+
+────────────────────────────── Asmoday ─
+❯ delete the stale wiki/2026-12-05 bran…
+────────────────────────────────────────
+== %3
+✻ Worked for 18s · done 3:41 PM
+
+───────────────────────── Neuvillette ─
+❯ check your inbox
+== %2
+✻ Cooked for 16s · done 4:02 PM
+
+──────────────────────── Domain Keeper ─
+❯ check inbox
+== %1
+
+────────────────────────────────────────────────────────────────────── Zhongli ─
+❯ check the inbox for messages
+────────────────────────────────────────────────────────────────────────────────
+== %5
+
+
+
+
+== %7
+
+
+
+
+== %6
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Keqing · App Validator · claude-sonnet-5-5 medium · 0 sub · $0.25 · ctx 6 ·…
+  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status

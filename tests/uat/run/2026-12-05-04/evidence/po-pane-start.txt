@@ -1,0 +1,9 @@
+     "=== CONTACTS"; cat
+     "$FACTORY_HOME/gate/state/.factory
+     /contacts.json"
+
+✽ Ionizing… (10s · ↓ 509 tokens)
+  tmux detected · scroll with PgUp/P…
+────────────────────────────── Nahida ─
+❯ 
+───────────────────────────────────────
