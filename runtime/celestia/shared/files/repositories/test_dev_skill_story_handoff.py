@@ -40,7 +40,10 @@ def test_should_end_the_before_code_section_at_the_build_auto_run_when_the_dev_r
     before = section("## Before you code", DEV_SKILL).strip()
 
     # Act
-    ends = before.endswith("Then run `bmad-build-auto` for the build.")
+    ends = before.endswith(
+        "Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that\n"
+        "fallback, for the build."
+    )
 
     # Assert
     assert ends is True

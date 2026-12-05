@@ -322,10 +322,66 @@ test("should run the Story 1.1 check through uv and pass its exit code and outpu
 
   // Assert
   const cliApp = path.join(PACKAGE_ROOT, "runtime", "celestia", "apps", "cli_app.py");
-  assert.deepEqual(calls[0], ["uv", ["run", "--no-project", cliApp, "install-check"]]);
+  assert.deepEqual(calls[0], [
+    "uv",
+    ["run", "--no-project", cliApp, "install-check", "--tools-only"],
+  ]);
   assert.ok(fs.existsSync(cliApp));
   assert.deepEqual(refused, { exitCode: 3, output: "x" });
   assert.equal(passed.exitCode, 0);
+});
+
+test("should run the demo setup with --tools-only and skip the BMAD step on a repeat", () => {
+  // Arrange
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "celestia-demo-"));
+  const home = path.join(scratch, "home");
+  const repo = path.join(scratch, "linklet-demo");
+  const bin = path.join(scratch, "bin");
+  const npxLog = path.join(scratch, "npx.log");
+  const celestiaLog = path.join(scratch, "celestia.log");
+  fs.mkdirSync(home);
+  fs.mkdirSync(repo);
+  fs.mkdirSync(bin);
+  spawnSync("git", ["init", "-q", "-b", "main"], { cwd: repo });
+  spawnSync("git", ["remote", "add", "origin", "git@github.com:acme/linklet.git"], { cwd: repo });
+  const npx = path.join(bin, "npx");
+  fs.writeFileSync(
+    npx,
+    [
+      "#!/bin/sh",
+      'echo "$@" >> "$NPX_LOG"',
+      'if [ "$1" = "celestia-factory" ]; then',
+      '  mkdir -p "$HOME/.celestia/acme-linklet/bin"',
+      '  printf \'#!/bin/sh\\necho "$@" >> "$CELESTIA_LOG"\\nexit 0\\n\' > "$HOME/.celestia/acme-linklet/bin/celestia"',
+      '  chmod +x "$HOME/.celestia/acme-linklet/bin/celestia"',
+      "fi",
+      "exit 0",
+      "",
+    ].join("\n"),
+  );
+  fs.chmodSync(npx, 0o755);
+  const env = {
+    ...process.env,
+    HOME: home,
+    DEMO_REPO: repo,
+    PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+    NPX_LOG: npxLog,
+    CELESTIA_LOG: celestiaLog,
+  };
+  const setup = path.join(PACKAGE_ROOT, "docs", "demo", "setup.sh");
+
+  // Act
+  const first = spawnSync("sh", [setup], { cwd: scratch, env, encoding: "utf8" });
+  fs.mkdirSync(path.join(repo, "_bmad"));
+  const second = spawnSync("sh", [setup], { cwd: scratch, env, encoding: "utf8" });
+
+  // Assert
+  assert.equal(first.status, 0);
+  assert.equal(second.status, 0);
+  assert.ok(fs.readFileSync(celestiaLog, "utf8").includes("install-check --tools-only"));
+  assert.ok(first.stdout.includes("npx bmad-method@6.12.4 install"));
+  assert.ok(!second.stdout.includes("npx bmad-method@6.12.4 install"));
+  fs.rmSync(scratch, { recursive: true, force: true });
 });
 
 for (const [condition, spawnResult] of [

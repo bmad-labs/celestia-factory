@@ -283,6 +283,7 @@ from celestia.shared.files.repositories.json_wiki_publish_repository import (
 )
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.rejected_change_file_repository import RejectedChangeFileRepository
+from celestia.shared.files.repositories.skill_file_repository import FileSkillRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
 )
@@ -1108,6 +1109,7 @@ def _control_controller(
         outside.power,
         stop,
         records,
+        FileSkillRepository(),
     )
     watch_power = WatchPowerUseCase(outside.power, snapshots, health)
     return ControlController(

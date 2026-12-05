@@ -1,6 +1,7 @@
 ---
 name: factory-dev
 description: Role skill of the Celestia Factory Dev Agent. Load it when your first prompt names factory-dev.
+requires-skills: bmad-build-auto (fallback bmad-build)
 ---
 
 # Dev Agent
@@ -63,7 +64,8 @@ Every Story session ends with a Story Handover Note, because it is the first thi
 
 Before you change any code, write your understanding and your build plan in the Story spec under
 `## Implementation Notes`. Commit that text on its own first, so the Review Lead reads the plan next to the
-result (NFR-6). Then run `bmad-build-auto` for the build.
+result (NFR-6). Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
+fallback, for the build.
 
 ## Open the Story PR
 

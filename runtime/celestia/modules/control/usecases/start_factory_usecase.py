@@ -48,11 +48,21 @@ from celestia.shared.domain.repositories.config_repository import ConfigReposito
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
+from celestia.shared.domain.repositories.skill_repository import SkillRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.blueprint_parts import check_blueprint
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.lab_slot import live_labs
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.skill_check import (
+    ProductSkills,
+    missing_factory_message,
+    missing_skill_message,
+    missing_skills,
+    not_pushed_message,
+    role_skill_message,
+    skill_lines,
+)
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -101,6 +111,7 @@ class StartFactoryUseCase:
         power: PowerApi,
         stop: StopRepository,
         records: RecordRepository,
+        skills: SkillRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._blueprints = blueprints
@@ -123,6 +134,7 @@ class StartFactoryUseCase:
         self._power = power
         self._stop = stop
         self._records = records
+        self._skills = skills
         self._now = now
 
     def execute(self, request: StartFactoryRequest) -> FactoryStatusPresenter:
@@ -152,6 +164,8 @@ class StartFactoryUseCase:
         self._prepare_work_clone()
         # The Agents read `staging`, so the Blueprint must be there, not only in the User's checkout.
         self._check_pushed_blueprint(request)
+        # A skill a Role names must exist before a Role discovers it is absent (CAP-6, FR-1, FR-42).
+        skill_text = self._check_skills(request)
         # The app's secrets are written before any session exists: a missing key refuses the start once,
         # instead of failing every validation of every Story (AD-22, D5).
         self._load_app_env.execute()
@@ -171,7 +185,9 @@ class StartFactoryUseCase:
         # Every open Lab keeps its App Validator: a stop ends it, and the next start brings it back (D17).
         self._launch_open_labs(pin, running)
         self._hold_awake()
-        headline = f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{warning}"
+        headline = (
+            f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{skill_text}{warning}"
+        )
         return FactoryStatusPresenter.running(headline, self._health.problems())
 
     def _hold_awake(self) -> None:
@@ -237,6 +253,81 @@ class StartFactoryUseCase:
                 f"The Blueprint at {relative.as_posix()} is not pushed: {REMOTE_STAGING_BRANCH} has no "
                 f"{', no '.join(missing)}; commit and push them, then start again",
             )
+
+    def _check_skills(self, request: StartFactoryRequest) -> str:
+        """Refuse `CF614` when a skill a Role skill names is absent, before any Agent launches.
+
+        The Agents load `--setting-sources project` from the worktrees of `origin/staging`: `staging/`
+        and each Role worktree. The check reads that tree, never `_bmad/` and never a User-level skill.
+        A refusal names the product root, the writable place to install and push; a skill the checkout
+        holds but `origin/staging` lacks answers "commit and push". A product whose Role skills declare
+        nothing is a pre-9.6 Factory install, not a pass. The pass text is one clause per checked need.
+        """
+        staging = self._home.work / STAGING_WORKTREE
+        product = self._product_root(request)
+        try:
+            found = self._skills.read(staging)
+        except (ValueError, OSError) as error:
+            raise FactoryError(
+                ErrorCode.SKILL_MISSING, f"The Role skills in {product} do not read: {error}"
+            ) from None
+        if not found.roles or not found.needs:
+            checkout = self._checkout_skills(product)
+            if checkout.roles and checkout.needs:
+                raise FactoryError(ErrorCode.SKILL_MISSING, not_pushed_message(checkout.needs, product))
+            raise FactoryError(ErrorCode.SKILL_MISSING, missing_factory_message(product))
+        exists = lambda name: self._skills.exists(staging, name)
+        missing = missing_skills(found.needs, exists)
+        if missing:
+            checkout_exists = lambda name: self._skills.exists(product, name)
+            if not missing_skills(missing, checkout_exists):
+                raise FactoryError(ErrorCode.SKILL_MISSING, not_pushed_message(missing, product))
+            raise FactoryError(
+                ErrorCode.SKILL_MISSING,
+                missing_skill_message(
+                    missing,
+                    product,
+                    action="commit and push the skills to origin/staging, then start again",
+                ),
+            )
+        for role in SHARED_ROLES:
+            worktree = self._home.work / role
+            role_missing = missing_skills(
+                found.needs, lambda name, folder=worktree: self._skills.exists(folder, name)
+            )
+            if role_missing:
+                raise FactoryError(ErrorCode.SKILL_MISSING, role_skill_message(role_missing, worktree))
+        lines = skill_lines(found.needs, exists)
+        if not lines:
+            return ""
+        return " Skills: " + "; ".join(lines) + "."
+
+    def _checkout_skills(self, product: Path) -> ProductSkills:
+        """The checkout's declarations; a checkout with no readable Role skill answers none."""
+        try:
+            return self._skills.read(product)
+        except ValueError, OSError:
+            return ProductSkills((), ())
+
+    def _product_root(self, request: StartFactoryRequest) -> Path:
+        """The User's product repo: the Blueprint path without the relative path the client sent.
+
+        A repo-root Blueprint (`relative` is `.`) is the product itself. A path that does not end with
+        the relative path names no product root, so its own folder is the best answer; the
+        pushed-Blueprint check handles that mismatch.
+        """
+        relative = request.blueprint_relative_path
+        if relative is None or not relative.parts:
+            return request.blueprint_path
+        if len(relative.parts) > len(request.blueprint_path.parts):
+            return request.blueprint_path.parent
+        tail = Path(*request.blueprint_path.parts[-len(relative.parts) :])
+        if tail != relative:
+            return request.blueprint_path.parent
+        depth = len(relative.parts) - 1
+        if depth >= len(request.blueprint_path.parents):
+            return request.blueprint_path.parent
+        return request.blueprint_path.parents[depth]
 
     def _prepare_work_clone(self) -> None:
         """`staging/` follows `origin/staging` with read-only files; a Role worktree is made once and then

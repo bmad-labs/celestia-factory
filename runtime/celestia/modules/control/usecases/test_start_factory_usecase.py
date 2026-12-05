@@ -23,6 +23,7 @@ from celestia.modules.control.usecases.fakes import (
     FakePower,
     FakePrepareClaudeCode,
     FakeRegistry,
+    FakeSkills,
 )
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
 from celestia.modules.delivery.commands.grade_readiness_command import GradeReadinessCommand
@@ -54,6 +55,7 @@ from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.skill_check import ProductSkills, SkillNeed
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -125,6 +127,7 @@ def _target(
     github=None,
     load_app_env=None,
     home=None,
+    skills=None,
 ):
     home = home or HOME
     staged = list(blueprint) if staging_blueprint is None else list(staging_blueprint)
@@ -149,6 +152,7 @@ def _target(
         power or FakePower(),
         stops or FakeStops(),
         records or FakeRecords(),
+        skills or FakeSkills(),
     )
 
 
@@ -181,7 +185,7 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
     # Assert
     assert result.summary == (
         f"Started on {BLUEPRINT}. Agents running: po, architect, delivery-manager, review-lead, "
-        "operations-director. No health problem."
+        "operations-director. Skills: factory-po: bmad-spec ok. No health problem."
     )
     assert mock_bus.commands == [
         RequireLoginCommand(),
@@ -200,6 +204,136 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
         *[("worktree_add_detached", WORK, WORK / role, "origin/staging") for role in ROLES],
     ]
     assert mock_permissions.changes == [(WORK / "staging", True)]
+
+
+def test_should_refuse_before_any_agent_launches_when_a_skill_is_missing(config):
+    # Arrange
+    need = SkillNeed("factory-dev", "bmad-build-auto", "bmad-build")
+    skills = FakeSkills(ProductSkills(("factory-dev",), (need,)))
+    mock_bus = FakeBus()
+    target = _target(config, bus=mock_bus, skills=skills)
+
+    # Act
+    act = lambda: target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SKILL_MISSING
+    assert "bmad-build-auto" in refused.value.message
+    assert "bmad-build" in refused.value.message
+    assert "npx bmad-method@6.12.4 install" in refused.value.message
+    assert "commit and push the skills to origin/staging" in refused.value.message
+    assert str(Path("/product")) in refused.value.message
+    assert str(HOME.work / "staging") not in refused.value.message
+    assert [command for command in mock_bus.commands if isinstance(command, LaunchSessionCommand)] == []
+    assert skills.products == [HOME.work / "staging"]
+
+
+def test_should_read_the_staging_tree_when_the_checkout_holds_the_skill_only(config):
+    # Arrange
+    need = SkillNeed("factory-dev", "bmad-build-auto", "bmad-build")
+    checkout = Path("/product")
+    staging = HOME.work / "staging"
+    skills = FakeSkills(
+        found=ProductSkills((), ()),
+        found_by_product={checkout: ProductSkills(("factory-dev",), (need,))},
+    )
+    target = _target(config, skills=skills)
+
+    # Act
+    act = lambda: target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SKILL_MISSING
+    assert "commit and push" in refused.value.message
+    assert "origin/staging" in refused.value.message
+    assert str(checkout) in refused.value.message
+    assert str(staging) not in refused.value.message
+    assert "npx celestia-factory install" not in refused.value.message
+    assert skills.products == [staging, checkout]
+
+
+def test_should_refuse_when_the_role_skills_declare_nothing(config):
+    # Arrange
+    skills = FakeSkills(ProductSkills(("factory-dev", "factory-po"), ()))
+    mock_bus = FakeBus()
+    target = _target(config, bus=mock_bus, skills=skills)
+
+    # Act
+    act = lambda: target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SKILL_MISSING
+    assert "requires-skills" in refused.value.message
+    assert "npx celestia-factory install" in refused.value.message
+    assert str(HOME.work / "staging") not in refused.value.message
+    assert [command for command in mock_bus.commands if isinstance(command, LaunchSessionCommand)] == []
+
+
+def test_should_refuse_when_a_role_skill_cannot_be_read(config):
+    # Arrange
+    skills = FakeSkills(error=OSError("factory-dev/SKILL.md is a directory"))
+    target = _target(config, skills=skills)
+
+    # Act
+    act = lambda: target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SKILL_MISSING
+    assert "do not read" in refused.value.message
+
+
+def test_should_use_the_repo_root_as_the_product_root_when_the_blueprint_is_it(config):
+    # Arrange
+    target = _target(config)
+    request = StartFactoryRequest(Path("/product"), Path("."))
+
+    # Act
+    root = target._product_root(request)
+
+    # Assert
+    assert root == Path("/product")
+
+
+def test_should_refuse_when_a_role_worktree_lacks_a_staged_skill(config):
+    # Arrange
+    need = SkillNeed("factory-po", "bmad-spec", None)
+    skills = FakeSkills(
+        ProductSkills(("factory-po",), (need,)),
+        present=("bmad-spec",),
+        present_by_product={HOME.work / "po": set()},
+    )
+    target = _target(config, skills=skills)
+
+    # Act
+    act = lambda: target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SKILL_MISSING
+    assert str(HOME.work / "po") in refused.value.message
+    assert "push or discard" in refused.value.message
+
+
+def test_should_name_the_skill_lines_in_the_summary_when_a_fallback_satisfies_the_need(config):
+    # Arrange
+    need = SkillNeed("factory-dev", "bmad-build-auto", "bmad-build")
+    skills = FakeSkills(ProductSkills(("factory-dev",), (need,)), present=("bmad-build",))
+    target = _target(config, skills=skills)
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert "factory-dev: bmad-build-auto (fallback bmad-build) ok" in result.summary
 
 
 def test_should_seed_the_contacts_before_the_first_launch_when_the_factory_starts(config):
@@ -374,7 +508,8 @@ def test_should_start_with_one_warning_when_spec_and_holdouts_are_missing(config
     assert result.state == "running"
     assert result.summary == (
         f"Started on {BLUEPRINT}. Agents running: po, architect, delivery-manager, review-lead, "
-        "operations-director. Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them. No health problem."
+        "operations-director. Skills: factory-po: bmad-spec ok. Warning: the Blueprint has no spec and "
+        "no Holdout Scenarios; the Factory goes on without them. No health problem."
     )
 
 
@@ -512,6 +647,7 @@ def _real_target(config, home: Path, origin: Path, health=None) -> StartFactoryU
         FakePower(),
         FakeStops(),
         JsonlRecordRepository(FactoryHome(home).factory_root, journal, JsonschemaValidator()),
+        FakeSkills(),
     )
 
 

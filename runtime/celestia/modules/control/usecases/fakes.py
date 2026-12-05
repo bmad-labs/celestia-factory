@@ -1,9 +1,11 @@
 """Test fakes for the control use cases."""
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
+from celestia.shared.domain.rules.skill_check import ProductSkills, SkillNeed
 from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.shared.domain.types.smoke_check import CHECKS, SmokeResult
 from celestia.shared.domain.types.smoke_report import SmokeReport
@@ -294,6 +296,38 @@ class FakeRecords:
 
     def records(self, path):
         return list(self.files.get(path, []))
+
+
+class FakeSkills:
+    """The Role skills a product holds and the skills it has; `products` records each product read."""
+
+    def __init__(
+        self,
+        found: ProductSkills | None = None,
+        present: Iterable[str] | None = None,
+        error: Exception | None = None,
+        found_by_product: dict[Path, ProductSkills] | None = None,
+        present_by_product: dict[Path, set[str]] | None = None,
+    ):
+        self.found = (
+            found
+            if found is not None
+            else ProductSkills(("factory-po",), (SkillNeed("factory-po", "bmad-spec"),))
+        )
+        self.present = set(present) if present is not None else {"bmad-spec"}
+        self.error = error
+        self.found_by_product = dict(found_by_product or {})
+        self.present_by_product = dict(present_by_product or {})
+        self.products: list[Path] = []
+
+    def read(self, product):
+        self.products.append(product)
+        if self.error is not None:
+            raise self.error
+        return self.found_by_product.get(product, self.found)
+
+    def exists(self, product, name):
+        return name in self.present_by_product.get(product, self.present)
 
 
 class FakeLoadAppEnv:
