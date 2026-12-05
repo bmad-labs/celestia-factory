@@ -50,6 +50,10 @@ NUMBER = "NUMBER"
 logger = logging.getLogger(__name__)
 
 
+class _BoardMissing(FactoryError):
+    """The read found no board; a write 404 keeps its own health problem and asks for nothing."""
+
+
 @dataclass(frozen=True)
 class _Board:
     """The ids one sync writes with, read once from the board: the owner, the project and its fields."""
@@ -104,7 +108,7 @@ class SyncBoardHandler:
         except FactoryError as error:
             logger.warning("the board sync failed: %s", error.message)
             self._health.add(BOARD_PROBLEM, error.message, self._now())
-            if board_is_missing(error.message):
+            if isinstance(error, _BoardMissing):
                 self._ask_for_the_board()
         else:
             self._health.remove(BOARD_PROBLEM)
@@ -139,7 +143,7 @@ class SyncBoardHandler:
         self._refresh_staging_tree()
         units = {unit.id: unit for unit in self._plan.work_units()}
         stories = self._plan.stories()
-        project = self._github.board_read(owner, number)
+        project = self._board_read(owner, number)
         status = self._status(project, number)
         board = _Board(
             owner,
@@ -168,6 +172,19 @@ class SyncBoardHandler:
                 "synced_at": _moment_text(self._now()),
             },
         )
+
+    def _board_read(self, owner: str, number: int) -> BoardProject:
+        """The board, or `_BoardMissing` when the read says it does not exist.
+
+        Only the read decides the onboarding ask; an item or field write that answers 404 keeps its own
+        health problem, because the board exists and the stale item is the fault.
+        """
+        try:
+            return self._github.board_read(owner, number)
+        except FactoryError as error:
+            if board_is_missing(error.message):
+                raise _BoardMissing(ErrorCode.GITHUB_REJECTED, error.message) from None
+            raise
 
     def _refresh_staging_tree(self) -> None:
         """The tree the merge left behind is reset to `origin/staging`: the plan read is the merged one."""

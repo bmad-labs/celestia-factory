@@ -367,6 +367,7 @@ def test_should_list_a_held_ended_agent_once_with_its_display_name():
         True,
         "held",
     )
+    assert result.to_data()["ended"] == [{"agent_id": "po", "reason": "stop", "at": "2026-11-02T09:00:00Z"}]
 
 
 @pytest.mark.parametrize("mode", [ShutdownMode.RESTART, ShutdownMode.SESSION])

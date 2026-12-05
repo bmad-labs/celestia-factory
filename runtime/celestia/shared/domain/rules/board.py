@@ -24,7 +24,7 @@ STORIES = "stories.yaml"
 UNIT_SEPARATOR = " · "
 _PROJECT_FLOW = "project"
 _MISSING_BOARD = re.compile(
-    r"could not resolve to a projectv2|^gh project: http 404\b",
+    r"could not resolve to a projectv2\b|^gh project: http 404\b",
     re.IGNORECASE,
 )
 # BMAD writes the Epic as `### Epic 3:` under `## Epic List`, and may write `## Epic 3:` elsewhere.

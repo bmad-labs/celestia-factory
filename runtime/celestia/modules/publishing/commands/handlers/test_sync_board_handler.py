@@ -175,6 +175,7 @@ class FakeGitHub:
 
     project: BoardProject = field(default_factory=_project)
     refusal: FactoryError | None = None
+    write_refusal: FactoryError | None = None
     complaints: list[str] = field(default_factory=list)
     issues: list[NewIssue] = field(default_factory=list)
     bodies: dict[int, str] = field(default_factory=dict)
@@ -217,6 +218,8 @@ class FakeGitHub:
     def board_set(self, item, project_id, field_id, value):
         if self.refusal is not None:
             raise self.refusal
+        if self.write_refusal is not None:
+            raise self.write_refusal
         self.sets.append((item, project_id, field_id, value))
 
 
@@ -536,6 +539,20 @@ def test_should_write_one_new_notice_when_the_board_returns_and_then_disappears_
     # Assert
     assert len(world.records.records) == 2
     assert world.records.records[0].request_id != world.records.records[1].request_id
+
+
+def test_should_write_no_board_notice_when_a_board_write_answers_a_project_404(tmp_path):
+    # Arrange
+    refusal = FactoryError(ErrorCode.GITHUB_REJECTED, "gh project: HTTP 404: Not Found")
+    world = _world(tmp_path, github=FakeGitHub(write_refusal=refusal))
+
+    # Act
+    world.target.execute(SyncBoardCommand())
+
+    # Assert
+    [problem] = world.health.problems()
+    assert problem.key == PROBLEM
+    assert world.records.records == []
 
 
 def test_should_write_no_board_notice_when_the_sync_fails_for_another_reason(tmp_path):

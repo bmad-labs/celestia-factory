@@ -1078,9 +1078,84 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                          "(the Factory's Epic)"},
                             'names': {'type': 'object',
                                       'properties': {'lab': {'type': 'string', 'minLength': 1},
-                                                     'dev': {'type': 'string', 'minLength': 1},
-                                                     'validator': {'type': 'string',
-                                                                   'minLength': 1}},
+                                                     'dev': {'description': "The Dev Agent's "
+                                                                            'display name, or '
+                                                                            '`{name, pronouns}` '
+                                                                            'from the Lab naming '
+                                                                            'prompt; a bare name '
+                                                                            'reads `they/them` '
+                                                                            '(FR-37)',
+                                                             'oneOf': [{'type': 'string',
+                                                                        'minLength': 1,
+                                                                        'description': 'The Dev '
+                                                                                       "Agent's "
+                                                                                       'display '
+                                                                                       'name; its '
+                                                                                       'pronouns '
+                                                                                       'read '
+                                                                                       '`they/them`'},
+                                                                       {'type': 'object',
+                                                                        'description': 'The Dev '
+                                                                                       "Agent's "
+                                                                                       'name and '
+                                                                                       'the '
+                                                                                       'pronouns '
+                                                                                       'the Lab '
+                                                                                       'naming '
+                                                                                       'prompt '
+                                                                                       'returned '
+                                                                                       '(FR-37)',
+                                                                        'properties': {'name': {'type': 'string',
+                                                                                                'minLength': 1},
+                                                                                       'pronouns': {'type': 'string',
+                                                                                                    'minLength': 1,
+                                                                                                    'maxLength': 40}},
+                                                                        'required': ['name',
+                                                                                     'pronouns'],
+                                                                        'additionalProperties': False}]},
+                                                     'validator': {'description': 'The App '
+                                                                                  "Validator's "
+                                                                                  'display name, '
+                                                                                  'or `{name, '
+                                                                                  'pronouns}` from '
+                                                                                  'the Lab naming '
+                                                                                  'prompt; a bare '
+                                                                                  'name reads '
+                                                                                  '`they/them` '
+                                                                                  '(FR-37)',
+                                                                   'oneOf': [{'type': 'string',
+                                                                              'minLength': 1,
+                                                                              'description': 'The '
+                                                                                             'App '
+                                                                                             "Validator's "
+                                                                                             'display '
+                                                                                             'name; '
+                                                                                             'its '
+                                                                                             'pronouns '
+                                                                                             'read '
+                                                                                             '`they/them`'},
+                                                                             {'type': 'object',
+                                                                              'description': 'The '
+                                                                                             'App '
+                                                                                             "Validator's "
+                                                                                             'name '
+                                                                                             'and '
+                                                                                             'the '
+                                                                                             'pronouns '
+                                                                                             'the '
+                                                                                             'Lab '
+                                                                                             'naming '
+                                                                                             'prompt '
+                                                                                             'returned '
+                                                                                             '(FR-37)',
+                                                                              'properties': {'name': {'type': 'string',
+                                                                                                      'minLength': 1},
+                                                                                             'pronouns': {'type': 'string',
+                                                                                                          'minLength': 1,
+                                                                                                          'maxLength': 40}},
+                                                                              'required': ['name',
+                                                                                           'pronouns'],
+                                                                              'additionalProperties': False}]}},
                                       'required': ['lab', 'dev', 'validator'],
                                       'additionalProperties': False}},
              'required': ['request_id', 'action'],
