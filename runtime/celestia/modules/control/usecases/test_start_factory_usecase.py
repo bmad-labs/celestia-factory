@@ -1184,6 +1184,37 @@ def test_should_keep_a_live_app_validator_when_the_lab_is_open(config, tmp_path)
 
     # Assert
     assert _validator_launch(bus) is None
+    assert "lab-worktree:lab-1" in health.open
+
+
+def test_should_clear_the_lab_worktree_row_when_a_live_validator_has_its_worktree(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
+    )
+    claude = FakeClaude(agents=[AgentStatus(session_id="s-val", name="Ganyu", pid=55, status="idle")])
+    health = FakeHealth()
+    health.add("lab-worktree:lab-1", "gone", NOW)
+    health.add("lab-launch:lab-1", "refused", NOW)
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        registry=registry,
+        claude=claude,
+        health=health,
+        git=_lab_git(home, "lab-1"),
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
     assert health.open == {}
 
 
@@ -1360,6 +1391,7 @@ def test_should_clear_the_lab_rows_when_the_lab_is_closed(config):
     _lab(records, "lab.destroyed", fields={"work_unit": "epic-9"})
     health.add("lab-worktree:lab-1", "gone", NOW)
     health.add("lab-launch:lab-1", "refused", NOW)
+    health.add("sessions:lab-1-validator", "damaged", NOW)
     target = _target(config, records=records, health=health)
 
     # Act
@@ -1427,7 +1459,7 @@ def test_should_launch_only_the_labs_read_whole_when_a_created_line_is_torn(conf
     # Assert
     assert _validator_launch(bus).agent_id == "lab-1-validator"
     assert "labs" in health.open
-    assert "read whole" in health.open["labs"].message
+    assert "readable Lab(s) were started" in health.open["labs"].message
 
 
 def test_should_not_revive_a_destroyed_lab_when_its_line_is_torn(config, tmp_path):
@@ -1464,6 +1496,25 @@ def test_should_open_the_labs_problem_when_a_real_line_lacks_its_envelope(config
     assert "labs" in health.open
 
 
+def test_should_launch_a_whole_lab_beside_a_kind_less_torn_tail(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records = _real_records(home)
+    _lab(records)
+    _torn_after(home, b'{"id":"x","time":"2026-11-02T08:00:00.000Z","agent":"run')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, home=home, records=records, bus=bus, health=health, git=_lab_git(home, "lab-1"))
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus).agent_id == "lab-1-validator"
+    assert "labs" in health.open
+    assert "readable Lab(s) were started" in health.open["labs"].message
+    assert "operations-director" in result.summary
+
+
 def test_should_treat_a_torn_multi_byte_line_as_torn_instead_of_crashing(config, tmp_path):
     # Arrange
     home = _lab_home(tmp_path, "lab-1")
@@ -1477,9 +1528,26 @@ def test_should_treat_a_torn_multi_byte_line_as_torn_instead_of_crashing(config,
     result = target.execute(_request())
 
     # Assert
-    assert _validator_launch(bus) is None
+    assert _validator_launch(bus).agent_id == "lab-1-validator"
     assert "labs" in health.open
     assert "operations-director" in result.summary
+
+
+def test_should_say_no_validator_started_when_a_torn_line_is_beside_a_missing_worktree(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path)
+    records = _real_records(home)
+    _lab(records)
+    _torn_after(home, b'{"kind":"lab.created","lab_id":"lab-2"\n')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, home=home, records=records, bus=bus, health=health)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+    assert "no App Validator was started" in health.open["labs"].message
 
 
 def test_should_start_fresh_and_open_one_problem_when_the_sessions_log_is_damaged(config, tmp_path):
@@ -1510,3 +1578,36 @@ def test_should_start_fresh_and_open_one_problem_when_the_sessions_log_is_damage
     assert _validator_launch(bus).resume_session_id is None
     assert "sessions:lab-1-validator" in health.open
     assert "labs" not in health.open
+
+
+def test_should_clear_the_sessions_problem_when_a_later_start_reads_the_log(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records = _real_records(home)
+    _lab(records)
+    _real_session_started(
+        records, home, "11111111-1111-4111-8111-111111111111", datetime(2026, 11, 2, 8, 0, tzinfo=UTC)
+    )
+    path = home.factory_root / record_source("sessions", agent_id="lab-1-validator")
+    clean = path.read_bytes()
+    path.write_bytes(clean + b'{"kind":"session.started"\n')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        health=health,
+        claude_config=FakeClaudeConfig(transcripts={"11111111-1111-4111-8111-111111111111"}),
+        git=_lab_git(home, "lab-1"),
+    )
+    target.execute(_request())
+    damaged = "sessions:lab-1-validator" in health.open
+    path.write_bytes(clean)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert damaged is True
+    assert "sessions:lab-1-validator" not in health.open
