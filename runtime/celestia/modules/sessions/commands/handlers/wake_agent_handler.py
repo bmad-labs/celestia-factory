@@ -193,7 +193,11 @@ class WakeAgentHandler:
         return True
 
     def _type_keys(self, entry: Session, line: str, control: ControlState) -> bool:
-        """The last rung: only when nothing shows the User at the keyboard, scrolled back or drafting."""
+        """The last rung: only when nothing shows the User at the keyboard, scrolled back or drafting.
+
+        The line and the Enter are two tmux events: one `send-keys` call that carries both lets Claude
+        Code keep the line as a draft, so the wake lands typed and never submits.
+        """
         try:
             allowed = may_type_keys(
                 control,
@@ -205,7 +209,8 @@ class WakeAgentHandler:
             )
             if not allowed:
                 return False
-            self._tmux.send_keys(entry.window_id, line)
+            self._tmux.type_text(entry.window_id, line)
+            self._tmux.press_enter(entry.window_id)
         except (FactoryError, OSError) as error:
             # A tmux that cannot answer keeps the rung shut; the next tick tries it again.
             logger.warning("%s: the keys were not sent: %r", entry.agent_id, error)

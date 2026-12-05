@@ -935,6 +935,36 @@ def test_should_use_busy_no_progress_min_when_the_config_sets_two_minutes(tmp_pa
     assert "hung-session" in [problem["check"] for problem in saved.fields["problems"]]
 
 
+def test_should_name_a_busy_agent_with_no_unacked_item_when_its_child_outlasts_the_window():
+    # Arrange: the wedged DM shape — busy on a child shell, no inbox item, the direct message only in
+    # the dm Channel.
+    busy = make_session(
+        "delivery-manager", Role.DELIVERY_MANAGER, SESSION, PID, status=SessionStatus.BUSY, story_id=None
+    )
+    process = FakeProcess(children_of={PID: [9001]}, commands={9001: "claude -p grade"}, ages={9001: 6 * 60})
+    records, _, bus, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)]},
+        sessions=[busy],
+        locks=FakeLocks(held={SESSION}),
+        process=process,
+        config=FakeConfig(busy_no_progress_min=5),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    [problem] = [entry for entry in saved.fields["problems"] if entry["check"] == "hung-session"]
+    assert problem["subject"] == "delivery-manager"
+    assert "claude -p grade" in problem["detail"]
+    assert "6 minutes" in problem["detail"]
+    [item] = [record for path, record in records.appended if path == inbox_log("delivery-manager")]
+    assert item.fields["item"] == "health"
+    assert [type(command).__name__ for command in bus.commands] == ["WakeAgentCommand"]
+    assert (process.terminated, process.killed) == ([], [])
+
+
 def test_should_keep_the_fifteen_minute_clock_on_the_last_scheduled_digest_after_an_early_write():
     # Arrange
     scheduled = _digest(minutes_ago=20)

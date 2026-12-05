@@ -206,7 +206,7 @@ def test_should_send_one_socket_line_and_no_bell_or_key_when_the_socket_works():
         "type": "user",
         "message": {"role": "user", "content": line("w-1")},
     }
-    assert (doorbell.rung, tmux.keys) == ([], [])
+    assert (doorbell.rung, tmux.typed, tmux.enters) == ([], [], 0)
 
 
 def test_should_send_nothing_inside_the_window_and_ring_the_next_rung_after_it():
@@ -241,7 +241,7 @@ def test_should_ring_the_bell_and_send_no_key_when_the_socket_refuses():
     # Assert
     assert (result.wake_id, result.step) == ("w-1", BELL)
     assert doorbell.rung == [("po", line("w-1"))]
-    assert tmux.keys == []
+    assert (tmux.typed, tmux.enters) == ([], 0)
 
 
 def test_should_type_the_doorbell_when_the_socket_and_the_bell_cannot_be_sent():
@@ -254,7 +254,21 @@ def test_should_type_the_doorbell_when_the_socket_and_the_bell_cannot_be_sent():
 
     # Assert
     assert (result.wake_id, result.step) == ("w-1", KEYS)
-    assert tmux.keys == [("@7", line("w-1"))]
+    assert (tmux.typed, tmux.enters) == ([("@7", line("w-1"))], 1)
+
+
+def test_should_type_the_line_then_press_enter_as_two_events_when_the_session_had_no_socket_report():
+    # Arrange: the first PO session reports no messaging socket, so the wake falls to the keys rung.
+    tmux = FakeTmux()
+    target = _handler(socket=False, doorbell=FakeDoorbell(NO_BELL), tmux=tmux)
+
+    # Act
+    result = target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert (result.wake_id, result.step) == ("w-1", KEYS)
+    assert tmux.typed == [("@7", line("w-1"))]
+    assert tmux.enters == 1
 
 
 def test_should_type_the_keys_only_after_the_bell_stayed_unproven():
@@ -271,7 +285,7 @@ def test_should_type_the_keys_only_after_the_bell_stayed_unproven():
     # Assert
     assert (bell.step, keys.step) == (BELL, KEYS)
     assert (bell.wake_id, keys.wake_id) == ("w-1", "w-1")
-    assert tmux.keys == [("@7", line("w-1"))]
+    assert (tmux.typed, tmux.enters) == ([("@7", line("w-1"))], 1)
 
 
 @pytest.mark.parametrize("case", ["recent-key", "scroll-mode", "draft", "unreadable-pane"])
@@ -294,7 +308,7 @@ def test_should_type_nothing_when_the_quiet_guard_blocks_the_keys(case):
     # Assert
     assert (first.step, second.step) == (BELL, None)
     assert doorbell.rung == [("po", line("w-1"))]
-    assert tmux.keys == []
+    assert (tmux.typed, tmux.enters) == ([], 0)
 
 
 def test_should_type_nothing_when_the_agent_is_held():
@@ -308,7 +322,7 @@ def test_should_type_nothing_when_the_agent_is_held():
 
     # Assert
     assert result.step is None
-    assert tmux.keys == []
+    assert (tmux.typed, tmux.enters) == ([], 0)
 
 
 def test_should_let_the_keys_go_when_the_last_human_key_was_five_minutes_ago():
@@ -321,7 +335,7 @@ def test_should_let_the_keys_go_when_the_last_human_key_was_five_minutes_ago():
 
     # Assert
     assert result.step == KEYS
-    assert tmux.keys == [("@7", line("w-1"))]
+    assert (tmux.typed, tmux.enters) == ([("@7", line("w-1"))], 1)
 
 
 @pytest.mark.parametrize("status", ["busy", "waiting", "blocked", None])
@@ -335,7 +349,7 @@ def test_should_send_nothing_when_the_agent_is_not_idle(status):
 
     # Assert
     assert (result.wake_id, result.step) == (None, None)
-    assert (messaging.lines, doorbell.rung, tmux.keys) == ([], [], [])
+    assert (messaging.lines, doorbell.rung, tmux.typed, tmux.enters) == ([], [], [], 0)
 
 
 def test_should_send_nothing_when_the_agent_list_fails():
@@ -452,7 +466,7 @@ def test_should_send_nothing_when_nothing_waits():
 
     # Assert
     assert (result.wake_id, result.step) == (None, None)
-    assert (messaging.lines, doorbell.rung, tmux.keys) == ([], [], [])
+    assert (messaging.lines, doorbell.rung, tmux.typed, tmux.enters) == ([], [], [], 0)
 
 
 def test_should_wake_when_control_json_cannot_be_read():
@@ -513,7 +527,7 @@ def test_should_stop_the_ladder_when_an_item_is_acked_between_calls():
 
     # Assert
     assert (after.wake_id, after.step) == ("w-1", None)
-    assert (doorbell.rung, tmux.keys) == ([], [])
+    assert (doorbell.rung, tmux.typed, tmux.enters) == ([], [], 0)
 
 
 def test_should_stop_the_ladder_and_start_again_when_the_agent_was_busy():
@@ -630,7 +644,10 @@ def test_should_type_the_carried_line_when_only_the_keys_are_open():
 
     # Assert
     assert result.step == KEYS
-    assert tmux.keys == [("@7", f"[factory-wake id=w-1] {checkpoint_message()}")]
+    assert (tmux.typed, tmux.enters) == (
+        [("@7", f"[factory-wake id=w-1] {checkpoint_message()}")],
+        1,
+    )
 
 
 def test_should_send_no_carried_line_when_the_session_is_busy():
