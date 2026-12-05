@@ -2,19 +2,19 @@
 
 Proves Story 9.5 (`epics.md:2324-2350`; CAP-5 `SPEC.md:81-91`; FR-27, FR-34): a Story at `building` whose
 `in-review` result has no live App Validator becomes one `health.digest` problem within one loop, the
-Delivery Manager's `health` item is the User notice, and `celestia status` shows the row. A `waiting`
-Agent becomes one `blocked-session` problem; a busy Agent with unacked work and no transcript growth
-becomes one `hung-session` problem with no process killed.
+Delivery Manager's `health` item is the User notice, and `celestia status` shows the row. A `blocked`
+Agent session (Claude's `waiting`) becomes one `blocked-session` problem; a busy Agent with unacked work
+and no transcript growth becomes one `hung-session` problem with no process killed.
 
-**Status**: **NOT RUN** — no court was started for this Story. The case is drivable on `factory-lab`: the
-runner writes the digest and the DM item, and the case reads both from the guest files.
+**Status**: **NOT RUN** — drivable on `factory-lab`, not scheduled. No court was started for this Story.
 
 **Host / environment**: the VM `factory-lab`, with the real runner, the real court and the guest's scratch
 product repo. The host is not the test bed.
 
-**Harness gate**: Control PASS — the agent starts the VM, starts a court, and stops the Validator's
-session. Observation PASS — `factory/health.jsonl`, the DM's `inbox.jsonl`, `celestia status` and the
-`session.ended` records are readable. The product's own report is never the observation.
+**Harness gate**: Control PARTIAL — the agent can start the VM and a court on the scratch repo, but no
+run was scheduled for this Story. Observation PARTIAL — `factory/health.jsonl`, the DM's `inbox.jsonl`,
+`celestia status` and the `session.ended` records are readable, but a live court's timing and the DM ack
+cycle are unobserved. The product's own report is never the observation.
 
 ## Environment
 
@@ -51,11 +51,14 @@ grep '"kind":"run.build-result"' "$FACTORY_HOME/factory/runs/$STORY_ID/state.jso
 **When** the Lab's App Validator session is gone and one `loop` tick runs  
 ```bash
 export FACTORY_HOME LAB_ID RUN_DIR
-WINDOW="$(jq -r --arg agent "$LAB_ID-validator" '.[] | select(.agent_id == $agent) | .window_id' \
+WINDOW="$(jq -r --arg agent "$LAB_ID-validator" '.sessions[] | select(.agent_id == $agent) | .window_id' \
   "$FACTORY_HOME/registry/sessions.json" | head -1)"
+BEFORE="$(grep -c '"check":"stuck-lab"' "$FACTORY_HOME/factory/health.jsonl" 2>/dev/null || true)"; BEFORE="${BEFORE:-0}"
 tmux -L celestia kill-pane -t "$WINDOW"
 CELESTIA_STOP=0; while [ "$CELESTIA_STOP" -lt 90 ]; do
-  if grep '"check":"stuck-lab"' "$FACTORY_HOME/factory/health.jsonl" > "$RUN_DIR/evidence/tc-9501-health.jsonl"; then
+  AFTER="$(grep -c '"check":"stuck-lab"' "$FACTORY_HOME/factory/health.jsonl" 2>/dev/null || true)"; AFTER="${AFTER:-0}"
+  if [ "$AFTER" -gt "$BEFORE" ]; then
+    grep '"check":"stuck-lab"' "$FACTORY_HOME/factory/health.jsonl" | tail -1 > "$RUN_DIR/evidence/tc-9501-health.jsonl"
     break
   fi
   CELESTIA_STOP=$((CELESTIA_STOP + 1)); sleep 1
@@ -71,30 +74,29 @@ holds the digest id in `ref`; the DM's transcript shows the wake and no process 
 
 ---
 
-### Scenario 2: A waiting Agent is one `blocked-session` problem and one User notice
+### Scenario 2: A blocked Agent session is one `blocked-session` problem and one User notice
 
 **Priority:** Critical
 **Design Ref**: `epics.md:2349-2350`; G1, G2
 
-**Given** an Agent session whose registry `status` is `waiting`  
+**Given** an Agent session whose registry `status` is `blocked` (the status the runner writes for Claude's `waiting`)  
 ```bash
 export FACTORY_HOME RUN_DIR
-jq -c '.[] | select(.status == "waiting")' "$FACTORY_HOME/registry/sessions.json" \
-  > "$RUN_DIR/evidence/tc-9502-waiting-before.json"
+jq -c '.sessions[] | select(.status == "blocked")' "$FACTORY_HOME/registry/sessions.json" \
+  > "$RUN_DIR/evidence/tc-9502-blocked-before.json"
 ```  
 **When** one `loop` tick runs  
 **Then** one `health.digest` names `blocked-session` with that Agent as subject  
 (verify: the newest digest in `$FACTORY_HOME/factory/health.jsonl` holds one problem whose `check` is
-`blocked-session` and whose `subject` is the waiting Agent's id)  
+`blocked-session` and whose `subject` is the blocked Agent's id)  
 
 **And** `celestia status` shows the row and the Delivery Manager's `health` item is the one User notice  
-(verify: `celestia status` prints the waiting Agent as blocked, and the DM inbox holds one unacked
+(verify: `celestia status` prints the Agent as blocked, and the DM inbox holds one unacked
 `health` item for that digest)  
 
 ## Cleanup
 
-- [ ] Restore the App Validator session with `celestia session start` or leave the court stopped; say
-  which in the summary.  
+- [ ] Leave the court stopped; the next `celestia start <blueprint path>` recreates the Lab and its App Validator. Say that in the summary.  
 - [ ] Keep the run's evidence folder.  
 - [ ] Stop the court with `celestia stop`; stop the VM with `tart-box stop`.  
 - [ ] Restore any config value lowered for the run, and say so in the summary.  

@@ -38,6 +38,7 @@ DEPENDENCY_KEY = "plan:depends-on:"
 DEPENDENCY_UNREADABLE = "plan:depends-on-unreadable"
 HEALTH_PROBLEM = "health-problem"
 HEALTH_ITEM = "health"
+MESSAGE_ITEM = "message"
 RUNNER = "runner"
 EARLY_DIGEST_PREFIX = f"{RUNNER}:health-early:"
 DELIVERY_MANAGER = Role.DELIVERY_MANAGER.value
@@ -145,6 +146,31 @@ def unanswered_help_requests(
         if request.is_open
         for helper in request.helpers
         if _live_agent(entries, helper, locks, process) is None
+    )
+
+
+def unanswered_messages(
+    sessions: Iterable[Session],
+    unacked_by_agent: Mapping[str, Sequence[Record]],
+    locks: SessionLockApi,
+    process: ProcessApi,
+) -> tuple[Problem, ...]:
+    """Every unacked `message` item whose Agent has no live session; one row per item.
+
+    A Channel post writes a `message` item, and a stopped Agent leaves it unread with no wake. The row is
+    keyed by the Agent and the item so two messages to one gone Agent stay two rows.
+    """
+    entries = list(sessions)
+    return tuple(
+        Problem(
+            HEALTH_PROBLEM,
+            f"{session.agent_id}:{item.id}",
+            f"{session.agent_id}: message item {item.id} waits; no live session",
+        )
+        for session in entries
+        if not is_live(session, locks, process)
+        for item in unacked_by_agent.get(session.agent_id, ())
+        if item.fields.get("item") == MESSAGE_ITEM
     )
 
 
@@ -311,11 +337,7 @@ def new_problems(
     """
     named = _keys(_problems_of(previous))
     still_held = named if held is None else {key for digest in held for key in _keys(_problems_of(digest))}
-    return tuple(
-        problem
-        for problem in current
-        if (problem.check, problem.subject) not in named or (problem.check, problem.subject) not in still_held
-    )
+    return tuple(problem for problem in current if (problem.check, problem.subject) not in still_held)
 
 
 def last_digest(records: Iterable[Record]) -> Record | None:

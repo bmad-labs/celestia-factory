@@ -2,7 +2,6 @@ import os
 import signal
 import subprocess
 from collections.abc import Callable
-from datetime import UTC, datetime
 
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -27,10 +26,10 @@ class PosixProcessApi:
         self._signal(pid, signal.SIGKILL)
 
     def children(self, pid: int) -> list[int]:
-        """The direct children of `pid`, oldest first by start time; a start time that does not parse keeps pid order."""
+        """The direct children of `pid`, oldest first by elapsed time; an unparseable time keeps pid order."""
         try:
             completed = self._run(
-                ["ps", "-A", "-o", "pid=,ppid=,lstart="],
+                ["ps", "-A", "-o", "pid=,ppid=,etime="],
                 capture_output=True,
                 encoding="utf-8",
                 timeout=PS_TIMEOUT_SECONDS,
@@ -38,14 +37,14 @@ class PosixProcessApi:
             )
         except (subprocess.SubprocessError, OSError) as error:
             raise FactoryError(ErrorCode.UNKNOWN, f"ps could not list processes: {error}") from None
-        children: list[tuple[datetime, int, int]] = []
+        children: list[tuple[int, int, int]] = []
         for line in completed.stdout.splitlines():
-            fields = line.split(None, 2)
+            fields = line.split()
             if len(fields) != 3 or not fields[0].isdigit() or int(fields[1]) != pid:
                 continue
-            started = _started_at(fields[2])
-            children.append((started or datetime.max.replace(tzinfo=UTC), int(fields[0]), len(children)))
-        return [child for _, child, _ in sorted(children, key=lambda row: (row[0], row[2]))]
+            elapsed = _elapsed_seconds(fields[2])
+            children.append((elapsed if elapsed is not None else -1, int(fields[0]), len(children)))
+        return [child for _, child, _ in sorted(children, key=lambda row: (-row[0], row[2]))]
 
     def rss_mb(self, pid: int) -> int | None:
         """`ps -o rss=` answers kilobytes; a gone pid or a failed `ps` answers nothing, and the check is skipped."""
@@ -91,9 +90,18 @@ class PosixProcessApi:
             ) from None
 
 
-def _started_at(text: str) -> datetime | None:
-    """The start time `ps -o lstart=` prints, in the Mac's own zone; None when the text does not parse."""
-    try:
-        return datetime.strptime(" ".join(text.split()), "%a %b %d %H:%M:%S %Y").astimezone()
-    except ValueError:
+def _elapsed_seconds(text: str) -> int | None:
+    """The seconds `ps -o etime=` prints (`[[dd-]hh:]mm:ss`), locale-free; None when it does not parse."""
+    days, _, clock = text.partition("-")
+    if not days.isdigit():
+        days, clock = "0", text
+    parts = clock.split(":")
+    if not parts or any(not part.isdigit() for part in parts):
         return None
+    numbers = [int(part) for part in parts]
+    if len(numbers) > 3:
+        return None
+    seconds = 0
+    for number in numbers:
+        seconds = seconds * 60 + number
+    return int(days) * 86400 + seconds
