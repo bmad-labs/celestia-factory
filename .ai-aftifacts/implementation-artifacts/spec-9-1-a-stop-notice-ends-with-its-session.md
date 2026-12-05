@@ -69,13 +69,15 @@ before the caller's latest `session.started`, and acks it in the same write as t
   returned name to the headline. A missing or empty worktree is one `lab-worktree:<lab>` problem and that
   Lab is skipped; a refused launch or unreadable lock is one `lab-launch:<lab>` problem and the next Lab
   still runs, so `_hold_awake` and the "Agents running" answer always follow. A `labs.jsonl` that does not
-  read opens `labs` and launches nothing; a torn line opens it too, launches only Labs whose records read
-  whole, and a torn `lab.destroyed` removes its Lab. A damaged sessions log opens `sessions:<agent>` and
-  starts fresh, never an older id. A later clean read closes each row.
-- **Guards.** `strip_exclude_pathspecs` drops `:!<path>` and a `:(…)` magic list whose items include
-  the whole word `exclude` from a `Bash` command, including inside a nested shell, before `is_holdout`;
-  `:(attr:exclude)` names an attribute and stays. `first_holdout` and every non-`Bash` input keep the
-  exact text.
+  read opens `labs` and launches nothing; a torn line opens it too, trusts the complete records, skips the
+  torn tail, launches the Labs read whole, and a torn `lab.destroyed` removes its Lab. The message names
+  how many readable Labs actually started. A damaged sessions log opens `sessions:<agent>` and starts
+  fresh, never an older id; a later successful start clears it, as a closed Lab does. A live Validator
+  clears `lab-worktree:<lab>` only when its folder is a worktree again.
+- **Guards.** `strip_exclude_pathspecs` drops `:!<path>`, `:^<path>` and a `:(…)` magic list whose items
+  include the whole word `exclude` from a `Bash` command, including inside a nested shell, before
+  `is_holdout`; `:(attr:exclude)` names an attribute and stays. `first_holdout` and every non-`Bash`
+  input keep the exact text.
 
 ## Verification
 
@@ -92,7 +94,7 @@ E       TypeError: ReadInboxRequest.__init__() got an unexpected keyword argumen
 - `uv run --no-project --with ruff==0.17.3 ruff format --check` — 1141 files already formatted.
 - `uv run --no-project --with ruff==0.17.3 ruff check` — All checks passed.
 - `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` —
-  6407 passed.
+  6413 passed.
 - `node --test "installer/**/test_*.mjs"` — 36 passed.
 
 **UAT:** `TC-9.1-01` is written and **NOT RUN**: it is drivable on `factory-lab` but no court was started
@@ -106,6 +108,10 @@ and the binding, non-notice, two-Lab and held-lock tests.
 **Fix round 2** isolated each Lab's refusal and lock probe, made a torn line byte-safe and trusted only
 whole records, opened a sessions-log problem with a fresh start, chose the newest readable start, and
 closed the `attr:exclude`, nested-shell, empty-worktree and stale-row lows.
+
+**Fix round 3** let a kind-less torn tail leave the whole records trusted, cleared `sessions:<agent>` on a
+successful or closed start, re-checked the worktree before clearing its row on the live path, worded the
+`labs` message from the launches that happened, and stripped git's `:^` exclude magic.
 
 ## Open Questions
 

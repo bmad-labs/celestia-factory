@@ -352,21 +352,9 @@ class StartFactoryUseCase:
             self._health.add(LAB_PROBLEM, message, self._now())
             return
         open_labs = live_labs(records)
-        if torn:
-            launchable = [] if all_unsafe else [lab for lab in open_labs if lab not in unsafe]
-            detail = (
-                "no App Validator was launched, because no Lab's state could be trusted"
-                if not launchable
-                else f"only the {len(launchable)} Lab(s) read whole were started"
-            )
-            message = (
-                f"{LABS_LOG} holds a line that does not read, so {detail}. "
-                "Fix the file, then run `celestia start` again."
-            )
-            logger.warning(message)
-            self._health.add(LAB_PROBLEM, message, self._now())
-        else:
+        if not torn:
             self._health.remove(LAB_PROBLEM)
+        started_before = len(running)
         names = {
             str(record.fields["lab_id"]): str(record.fields["validator_name"])
             for record in records
@@ -382,9 +370,12 @@ class StartFactoryUseCase:
             agent_id = f"{lab}-validator"
             session = registered.get(agent_id)
             try:
-                session_id = session.session_id if session is not None else self._last_session_id(agent_id)
+                logged_id = self._last_session_id(agent_id)
+                session_id = session.session_id if session is not None else logged_id
                 if session_id and (session_id in live or self._lock_held(agent_id, session_id)):
-                    self._clear_lab_problems(lab)
+                    if self._git.is_repository(self._home.work / lab / "validator"):
+                        self._health.remove(LAB_WORKTREE_PROBLEM.format(lab=lab))
+                    self._health.remove(LAB_LAUNCH_PROBLEM.format(lab=lab))
                     continue
                 command = relaunch_command(
                     agent_id,
@@ -413,8 +404,25 @@ class StartFactoryUseCase:
                 self._health.add(LAB_LAUNCH_PROBLEM.format(lab=lab), message, self._now())
                 continue
             self._clear_lab_problems(lab)
+        if torn:
+            message = self._labs_message(open_labs, len(running) - started_before)
+            logger.warning(message)
+            self._health.add(LAB_PROBLEM, message, self._now())
         for lab in self._closed_labs(records, open_labs):
             self._clear_lab_problems(lab)
+            self._health.remove(SESSIONS_PROBLEM.format(agent=f"{lab}-validator"))
+
+    def _labs_message(self, open_labs: tuple[str, ...], started: int) -> str:
+        if not open_labs:
+            detail = "no Lab is open"
+        elif started:
+            detail = f"the {started} readable Lab(s) were started"
+        else:
+            detail = "no App Validator was started"
+        return (
+            f"{LABS_LOG} holds a line that does not read, so {detail}. "
+            "Fix the file, then run `celestia start` again."
+        )
 
     def _clear_lab_problems(self, lab: str) -> None:
         self._health.remove(LAB_WORKTREE_PROBLEM.format(lab=lab))
@@ -494,10 +502,15 @@ class StartFactoryUseCase:
         return torn, unsafe, all_unsafe
 
     def _note_torn_line(self, text: str, unsafe: set[str]) -> bool:
-        """Record what a torn line says; True when its kind cannot be read, so every Lab is unsafe."""
+        """Record what a torn line says; True only when a destroy hides every Lab.
+
+        A tear that cuts the line before `kind` is an unknown tail, not a reason to distrust the whole
+        log: the complete records are trusted and the torn tail is skipped. A torn destroy that names
+        its Lab removes that Lab; one that cannot name it removes every Lab.
+        """
         kind = TORN_KIND.search(text)
         if kind is None:
-            return True
+            return False
         if kind.group(1) != "destroyed":
             return False
         named = TORN_LAB_ID.search(text)

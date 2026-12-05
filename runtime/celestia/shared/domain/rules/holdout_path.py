@@ -54,7 +54,7 @@ def _is_exclude_pathspec(word: str) -> bool:
 
     `:(attr:exclude)` names an attribute, not the exclude magic, so it is not an exclude pathspec.
     """
-    if word.startswith(":!"):
+    if word.startswith((":!", ":^")):
         return True
     if not word.startswith(":("):
         return False

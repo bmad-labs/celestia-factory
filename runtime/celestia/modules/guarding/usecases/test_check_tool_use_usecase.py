@@ -267,6 +267,21 @@ def test_should_allow_a_bash_command_that_excludes_the_holdouts_folder_when_the_
     assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
 
 
+def test_should_allow_a_bash_command_that_excludes_the_holdouts_folder_with_the_caret_magic():
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+    command = "git diff -- ':^.ai-aftifacts/planning-artifacts/holdouts/**'"
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
 def test_should_allow_a_bash_command_that_excludes_the_holdouts_folder_inside_a_nested_shell():
     # Arrange
     runner = FakeRunner()

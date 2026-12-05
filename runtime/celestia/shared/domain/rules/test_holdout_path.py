@@ -59,11 +59,12 @@ def test_should_name_no_holdout_folder_when_the_text_is_not_a_path_under_it(text
     "command",
     [
         "git diff -- ':!.ai-aftifacts/planning-artifacts/holdouts/**'",
+        "git diff -- ':^.ai-aftifacts/planning-artifacts/holdouts/**'",
         "git status -- ':(exclude).ai-aftifacts/planning-artifacts/holdouts/**'",
         "git diff -- ':(exclude,glob).ai-aftifacts/planning-artifacts/holdouts/**'",
         "git status -- ':(top,exclude).ai-aftifacts/planning-artifacts/holdouts/**'",
     ],
-    ids=["negation", "exclude-magic", "exclude-and-glob", "top-and-exclude"],
+    ids=["negation", "caret-negation", "exclude-magic", "exclude-and-glob", "top-and-exclude"],
 )
 def test_should_name_no_holdout_when_the_pathspec_excludes_the_folder(command):
     # Arrange
