@@ -25,8 +25,8 @@
 | `work_unit` |  | string (workUnit) | No | Work unit id: epic-<N> or spec-<slug> (the Factory's Epic) |
 | `names` |  | object | No |  |
 |  | `lab` | string | Yes |  |
-|  | `dev` | string | Yes |  |
-|  | `validator` | string | Yes |  |
+|  | `dev` | string or object | Yes | The Dev Agent's display name, or `{name, pronouns}` from the Lab naming prompt; a bare name reads `they/them` (FR-37) |
+|  | `validator` | string or object | Yes | The App Validator's display name, or `{name, pronouns}` from the Lab naming prompt; a bare name reads `they/them` (FR-37) |
 
 Conditional rules:
 

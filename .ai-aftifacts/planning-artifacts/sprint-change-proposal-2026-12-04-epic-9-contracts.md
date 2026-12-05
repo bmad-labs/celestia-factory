@@ -58,6 +58,7 @@ one gap.
 | C28 | The view rows launch iTerm2 with `-e` and name no status probe | AC 9.8-3, 9.8-4; D26; D11 | `shared-domain.md:141` has `open_window` only; `macos-host.md:25` and `user-control.md:26` build the script with `-e` |
 | C29 | The rows state the view's exits and probe after a direct build edit | AC 9.8-4; D26; D11 | Round 1 H5 edited four rows; the proposal did not carry them |
 | C30 | `control.status` has no field for the stop's ended Agents | AC 9.9-3 (`epics.md:2438-2439`) | G2 requires them in the answer; the schema names no `ended` |
+| C31 | `lab-create` carries names only | AC 9.10-2 (`epics.md:2455-2456`); FR-37 | `_api.json` `names` is three strings; the record needs pronouns the request cannot carry |
 
 ## 2. Impact analysis
 
@@ -81,7 +82,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.13 | C23 | The runner can hand its restart to a process that outlives it |
 | 9.6 | C26 | The start refusal names the missing skill, the product path and the install command |
 | 9.7 | C27 | The pane option lets a relaunch replace the kept pane and a destroyed Lab close its panes |
-| 9.10 | none | No change |
+| 9.10 | C31 | The Lab request carries each member's name and pronouns, and `lab.created` records them |
 
 ### Artifacts
 
@@ -97,7 +98,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/05-claude-code-integration/hooks.md` | C5, C25 | One sentence on exclude pathspecs; the `PreToolUse` row names every deny code |
 | `designs/README.md` | C4 | One catalog row for the new kind |
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
-| `designs/03-ingress-api/_api.json` | C4, C11, C12, C30 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee`; `control.status` `ended` |
+| `designs/03-ingress-api/_api.json` | C4, C11, C12, C30, C31 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee`; `control.status` `ended`; `lab-create` names with pronouns |
 | `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
 | `designs/04-egress-api/tmux.md` | C27 | `@celestia-session`, the find row, the destroy close |
 | `designs/01-project-structure/configuration.md` | C29 | The probe's first 60 s and later 2 s |
@@ -130,10 +131,10 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Thirty clauses: twenty-six approved by the User on 2026-12-04, and C27–C30 settled by
-the leader on 2026-12-05; C29 was amended on 2026-12-07 after round 3, and C30 is the leader's autonomous
-decision of 2026-12-05. One clause per gap, no rollback. Each clause changed a document before any code
-depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.8, 9.11, 9.12), the clause makes the
+**Direct adjustment.** Thirty-one clauses: twenty-six approved by the User on 2026-12-04, and C27–C31 settled by
+the leader from 2026-12-05; C29 was amended on 2026-12-07 after round 3, and C30 and C31 are the leader's autonomous
+decisions of 2026-12-05 and 2026-12-07. One clause per gap, no rollback. Each clause changed a document before any
+code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.8, 9.11, 9.12), the clause makes the
 document match it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
@@ -1660,6 +1661,72 @@ record and prints them.
 
 Rebuilt by `tools/render_api.py`: `rpc/control.status.md`, `rpc/control.status.schema.json`, `rpc/openrpc.json`.
 
+### C31 — `lab-create` carries each member's pronouns
+
+- Tier: **detail inside AC 9.10-2**. The boundary is AC 9.10-2 (`epics.md:2455-2456`): "the naming prompt returns
+  pronouns for both members, and `lab.created` records them", and FR-37.
+- Boundary: AC 9.10-2; FR-37; `P_LAB_CREATED` (which already holds `dev_pronouns` and `validator_pronouns`).
+- Owner Story: **9.10**. Blocks it: **yes**. The DM's `lab-create` request carries names only, so the prompt's
+  pronouns have no field to travel in and `lab.created` cannot record them.
+- Evidence: `_api.json:3249` (`names` is three strings); `P_LAB_CREATED.schema.json:43-56` (the two pronoun fields).
+- Why no new decision: FR-37 and the record require the pronouns; the request omits the carrier.
+
+File: `designs/03-ingress-api/_api.json:3249` (the `agent.request` `names` property, `dev` and `validator`).
+
+OLD:
+
+```
+            "dev": {
+              "type": "string",
+              "minLength": 1
+            },
+            "validator": {
+              "type": "string",
+              "minLength": 1
+            }
+```
+
+NEW:
+
+```
+            "dev": {
+              "description": "The Dev Agent's display name, or `{name, pronouns}` from the Lab naming prompt; a bare name reads `they/them` (FR-37)",
+              "oneOf": [
+                { "type": "string", "minLength": 1 },
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1 },
+                    "pronouns": { "type": "string", "minLength": 1, "maxLength": 40 }
+                  },
+                  "required": ["name", "pronouns"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "validator": {
+              "description": "The App Validator's display name, or `{name, pronouns}` from the Lab naming prompt; a bare name reads `they/them` (FR-37)",
+              "oneOf": [
+                { "type": "string", "minLength": 1 },
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1 },
+                    "pronouns": { "type": "string", "minLength": 1, "maxLength": 40 }
+                  },
+                  "required": ["name", "pronouns"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+```
+
+A string stays valid and reads `they/them`, so an existing caller keeps its meaning. The naming prompt returns both
+values (name and pronouns), and `lab.created` records them in `dev_pronouns` and `validator_pronouns`. `lab` stays a
+string: the tab name has no pronouns.
+
+Rebuilt by `tools/render_api.py`: `rpc/agent.request.md`, `rpc/agent.request.schema.json`, `rpc/openrpc.json`.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer for C1–C26 under the User's recorded answer of
@@ -1675,7 +1742,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the thirty contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the thirty-one contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1722,6 +1789,8 @@ Success criteria:
   cleanup added.
 - C30: `control.status` carries optional `ended`, one entry per terminated Agent, and the runner prints its lines
   before the terminal sentence.
+- C31: `lab-create` accepts `{name, pronouns}` per member, a bare string still reads `they/them`, and the prompt and
+  `lab.created` carry both values.
 - No other line changes.
 
 ## 6. Evidence conflicts
