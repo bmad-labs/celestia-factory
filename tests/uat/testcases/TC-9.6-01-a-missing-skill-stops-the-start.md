@@ -45,8 +45,8 @@ mkdir -p "$RUN_DIR/evidence"
 - [ ] This branch's check is the one the shim runs:
   `grep -c "SKILL_MISSING" "$FACTORY_HOME/runtime/$(jq -r .sha "$FACTORY_HOME/registry/runtime.json")/celestia/shared/domain/rules/skill_check.py"`
   prints `1`  
-- [ ] Record the skill folders before any move:
-  `find "$PRODUCT/.claude/skills" -maxdepth 1 -mindepth 1 -type d | sort > "$RUN_DIR/evidence/tc-9601-skills-before.txt"`  
+- [ ] The product's Role skills carry this branch's declaration:
+  `grep -l '^requires-skills:' "$PRODUCT"/.claude/skills/factory-*/SKILL.md | wc -l` prints `5`  
 
 ---
 
@@ -60,6 +60,7 @@ mkdir -p "$RUN_DIR/evidence"
 export PRODUCT CELESTIA RUN_DIR
 mv "$PRODUCT/.claude/skills/bmad-build-auto" "$PRODUCT/.claude/skills/.bmad-build-auto.off" 2>/dev/null || true
 mv "$PRODUCT/.claude/skills/bmad-build" "$PRODUCT/.claude/skills/.bmad-build.off" 2>/dev/null || true
+find "$PRODUCT/.claude/skills" -maxdepth 1 -mindepth 1 -type d | sort > "$RUN_DIR/evidence/tc-9601-skills-before.txt"
 cd "$PRODUCT"
 "$CELESTIA" install-check --json > "$RUN_DIR/evidence/tc-9601-s1.json" 2> "$RUN_DIR/evidence/tc-9601-s1-err.txt"
 echo "exit=$?" > "$RUN_DIR/evidence/tc-9601-s1-exit.txt"
@@ -85,9 +86,12 @@ prints nothing)
 **Priority**: Critical
 **Design Ref**: `epics.md:2364-2365`; CAP-6; AD-22
 
-**Given** the two skills are still absent and no Agent runs  
+**Given** the two skills are absent from `main`, so the `origin/staging` worktree lacks them, and no Agent runs  
 ```bash
 export PRODUCT CELESTIA BLUEPRINT FACTORY_HOME RUN_DIR
+git -C "$PRODUCT" add -A .claude/skills
+git -C "$PRODUCT" -c user.name=UAT -c user.email=uat@example.com commit -m "uat: remove the two skills"
+git -C "$PRODUCT" push origin HEAD:main
 "$CELESTIA" stop > "$RUN_DIR/evidence/tc-9601-s2-stop.txt" 2>&1 || true
 tmux -L celestia list-panes -a -F '#{pane_id}' > "$RUN_DIR/evidence/tc-9601-s2-panes-before.txt" 2>&1 || true
 "$CELESTIA" start "$BLUEPRINT" --json > "$RUN_DIR/evidence/tc-9601-s2.json" 2> "$RUN_DIR/evidence/tc-9601-s2-err.txt"
@@ -102,8 +106,8 @@ find "$FACTORY_HOME/gate/state/.factory/agents" -name sessions.jsonl -newer "$RU
 `jq -r '.code' "$RUN_DIR/evidence/tc-9601-s2.json"` prints `CF614`)  
 
 **And** no pane opened  
-(verify: `wc -l < "$RUN_DIR/evidence/tc-9601-s2-panes-after.txt"` prints `0`, and the file differs from
-`tc-9601-s2-panes-before.txt` only by the `no server running` line)  
+(verify: `grep -c '^%' "$RUN_DIR/evidence/tc-9601-s2-panes-after.txt"` prints `0`, since a pane id
+starts with `%` and the `no server running` line does not)  
 
 **And** no `session.started` record was written by this start  
 (verify: `test ! -s "$RUN_DIR/evidence/tc-9601-s2-new-sessions.txt"`)  
@@ -138,8 +142,11 @@ needs: Architect 2, Delivery Manager 1, Dev 1, Operations Director 1, PO 5)
 
 ## Cleanup
 
-- [ ] Put `bmad-build-auto` back if it was moved:
-  `mv "$PRODUCT/.claude/skills/.bmad-build-auto.off" "$PRODUCT/.claude/skills/bmad-build-auto" 2>/dev/null || true`  
+- [ ] Put the two skills back and push the restore:
+  `mv "$PRODUCT/.claude/skills/.bmad-build-auto.off" "$PRODUCT/.claude/skills/bmad-build-auto" 2>/dev/null || true`,
+  `git -C "$PRODUCT" add -A .claude/skills`,
+  `git -C "$PRODUCT" -c user.name=UAT -c user.email=uat@example.com commit -m "uat: restore the two skills"`,
+  `git -C "$PRODUCT" push origin HEAD:main`  
 - [ ] Confirm the product passes again: `cd "$PRODUCT" && "$CELESTIA" install-check` exits 0  
 - [ ] Leave the product `/Users/admin/uat/celestia-factory-test` unchanged, apart from the restored folders.  
 - [ ] Keep the run's evidence folder.  

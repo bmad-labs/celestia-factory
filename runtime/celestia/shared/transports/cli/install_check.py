@@ -76,9 +76,11 @@ def run_install_check(
 ) -> tuple[Response, str]:
     """Check every required tool and, unless `tools_only`, every skill a Role skill names.
 
-    `skills` is None only for a caller that checks tools alone; the installer passes `tools_only`, so
-    a first install does not refuse before BMAD exists in the product.
+    `tools_only` is the only bypass; a full check without the repository and the product is a caller
+    fault, not a pass.
     """
+    if not tools_only and (skills is None or product is None):
+        raise ValueError("run_install_check needs the skills repository and the product unless tools_only")
     results = [check_tool(requirement, probe(requirement.name)) for requirement in REQUIRED_TOOLS]
     results.append(claude())
     lines = [_describe(result) for result in results]
@@ -87,7 +89,7 @@ def run_install_check(
         response = Response.failure(ErrorCode.TOOL_CHECK_FAILED, _failure_message(failed))
         lines.append("Nothing was installed. Run the install lines above, then run the check again.")
         return response, "\n".join(lines)
-    if tools_only or skills is None or product is None:
+    if tools_only:
         response = Response.ok(
             f"All {len(results)} tools pass",
             {"tools": [_to_data(result) for result in results]},
@@ -96,12 +98,12 @@ def run_install_check(
         return response, "\n".join(lines)
     try:
         found = skills.read(product)
-    except ValueError as error:
+    except (ValueError, OSError) as error:
         message = f"The Role skills in {product} do not read: {error}"
         lines.append(message)
         lines.append("Nothing was installed. Fix the Role skill, then run the check again.")
         return Response.failure(ErrorCode.SKILL_MISSING, message), "\n".join(lines)
-    if not found.roles:
+    if not found.roles or not found.needs:
         message = missing_factory_message(product)
         lines.append(message)
         lines.append("Nothing was installed. Install the skills above, then run the check again.")

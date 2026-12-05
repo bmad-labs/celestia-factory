@@ -118,7 +118,14 @@ def _build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     install_check = commands.add_parser(
         "install-check",
-        help="check that uv, tmux, git, gh and claude are installed at their minimum versions",
+        help=(
+            "check the tools, the Claude Code pin and the skills this product's Role skills name; "
+            "run it at the product root"
+        ),
+        description=(
+            "Check the path tools, the Factory's Claude Code pin and every skill this product's Role "
+            "skills name. Run it at the product root."
+        ),
     )
     install_check.add_argument(
         "--tools-only",

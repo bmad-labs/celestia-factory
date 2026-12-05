@@ -162,7 +162,7 @@ class StartFactoryUseCase:
         # The Agents read `staging`, so the Blueprint must be there, not only in the User's checkout.
         self._check_pushed_blueprint(request)
         # A skill a Role names must exist before a Role discovers it is absent (CAP-6, FR-1, FR-42).
-        skill_text = self._check_skills(request)
+        skill_text = self._check_skills()
         # The app's secrets are written before any session exists: a missing key refuses the start once,
         # instead of failing every validation of every Story (AD-22, D5).
         self._load_app_env.execute()
@@ -251,21 +251,22 @@ class StartFactoryUseCase:
                 f"{', no '.join(missing)}; commit and push them, then start again",
             )
 
-    def _check_skills(self, request: StartFactoryRequest) -> str:
+    def _check_skills(self) -> str:
         """Refuse `CF614` when a skill a Role skill names is absent, before any Agent launches.
 
-        The check reads `<product>/.claude/skills/<name>/SKILL.md`, the path the Skill tool resolves,
-        never `_bmad/`. A product with no Role skill is a missing Factory install, not a pass. The pass
-        text is one clause per checked skill, for the start headline.
+        The Agents load `--setting-sources project` from the worktrees of `origin/staging`, so the check
+        reads `work/staging/.claude/skills`, never the User's checkout and never `_bmad/`. A product with
+        no Role skill, or one whose Role skills declare nothing, is a pre-9.6 Factory install, not a
+        pass. The pass text is one clause per checked need, for the start headline.
         """
-        product = self._product_root(request)
+        product = self._home.work / STAGING_WORKTREE
         try:
             found = self._skills.read(product)
-        except ValueError as error:
+        except (ValueError, OSError) as error:
             raise FactoryError(
                 ErrorCode.SKILL_MISSING, f"The Role skills in {product} do not read: {error}"
             ) from None
-        if not found.roles:
+        if not found.roles or not found.needs:
             raise FactoryError(ErrorCode.SKILL_MISSING, missing_factory_message(product))
         exists = lambda name: self._skills.exists(product, name)
         missing = missing_skills(found.needs, exists)
@@ -275,23 +276,6 @@ class StartFactoryUseCase:
         if not lines:
             return ""
         return " Skills: " + "; ".join(lines) + "."
-
-    def _product_root(self, request: StartFactoryRequest) -> Path:
-        """The product repo: the Blueprint path without the relative path the client sent.
-
-        A path that does not end with the relative path names no product root, so its own folder is
-        the best answer; the pushed-Blueprint check handles the mismatch.
-        """
-        relative = request.blueprint_relative_path
-        if relative is None or len(relative.parts) > len(request.blueprint_path.parts):
-            return request.blueprint_path.parent
-        tail = Path(*request.blueprint_path.parts[-len(relative.parts) :])
-        if tail != relative:
-            return request.blueprint_path.parent
-        depth = len(relative.parts) - 1
-        if depth >= len(request.blueprint_path.parents):
-            return request.blueprint_path.parent
-        return request.blueprint_path.parents[depth]
 
     def _prepare_work_clone(self) -> None:
         """`staging/` follows `origin/staging` with read-only files; a Role worktree is made once and then

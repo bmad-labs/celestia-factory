@@ -107,3 +107,22 @@ TypeError: run_install_check() takes 2 positional arguments but 4 were given
 product and reads the real `celestia` answer; no VM and no `tests/uat/run/` folder was used.
 
 **Not proven:** a live court's refusal after its sync and deploy, and a BMAD install run by the User.
+
+## Fix round 1
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| Fallback honored | `skills/factory-dev/SKILL.md` names `bmad-build` when `celestia install-check` reports the fallback | `test_should_name_the_fallback_in_the_dev_skill_when_the_check_reports_it`; the fallback-only pass tests |
+| Agents' source | `_check_skills` reads `work/staging/.claude/skills`, the `origin/staging` tree the Agents load; the checkout is not read | `test_should_read_the_staging_tree_when_the_checkout_holds_the_skill_only`, `test_should_refuse_before_any_agent_launches_when_a_skill_is_missing` |
+| Missing declaration | A product whose Role skills declare no need is refused as a pre-9.6 Factory install; the sentence names `npx celestia-factory install` | `test_should_refuse_when_the_role_skills_declare_nothing`, `test_should_refuse_a_product_whose_role_skills_declare_nothing_when_the_product_is_read` |
+| Demo path | `docs/demo/setup.sh` runs `install-check --tools-only` and prints the BMAD install step; `live-demo.md` matches | `should run the demo tool gate with --tools-only and print the BMAD install step`; `test_should_refuse_the_product_the_installer_leaves_when_bmad_is_absent` |
+| Guards | No frontmatter, empty `requires-skills:`, a self fallback, a user-level skill, an unreadable file, the required full-check arguments, the shipped declarations, the multi-need group, the help text and the UAT `mv` order are covered | `test_should_refuse_a_role_file_when_it_has_no_frontmatter`, `test_should_refuse_a_requires_skills_line_that_names_nothing_when_the_line_is_read`, `test_should_refuse_a_fallback_that_names_the_skill_itself_when_the_line_is_read`, `test_should_accept_a_user_level_skill_when_the_product_does_not_hold_it`, `test_should_refuse_when_a_role_skill_file_cannot_be_read`, `test_should_refuse_a_full_check_with_no_product_when_the_repository_is_given`, `test_should_pin_the_shipped_role_declarations_when_the_skills_are_read`, `test_should_print_one_line_per_need_when_a_role_names_two_skills`, `test_should_name_the_skill_check_in_the_install_check_help` |
+| Docs | `install-check` help and description say it checks the product's Role skills and runs at the product root; a run outside a product is refused `CF614` and pinned | `test_should_refuse_cf614_when_install_check_runs_outside_a_product` |
+
+The `.`-relative `_product_root` defect is gone with `_product_root`: `start` now reads the staging tree
+by construction, so no relative path can name `/`. The two `except` branches catch `(ValueError, OSError)`.
+
+**Gates (round 1):** `ruff format --check` 1145 files already formatted; `ruff check` All checks passed!;
+`pytest` **6518 passed, 0 failed** (6 min 24 s); `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
+
+**New tests:** 18 Python tests plus one installer test; the suite grew by 18 (6500 to 6518).

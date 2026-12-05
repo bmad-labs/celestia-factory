@@ -52,8 +52,8 @@ printf 'Installing the Factory...\n\n'
 CELESTIA="$HOME/.celestia/$slug/bin/celestia"
 [ -x "$CELESTIA" ] || die "No celestia command at $CELESTIA. The install line above names the path it wrote."
 
-printf '\nTool gate:\n\n'
-"$CELESTIA" install-check || die "The tool gate failed. Fix the named tool, then rerun."
+printf '\nTool gate (tools only; the skill gate runs after BMAD is installed):\n\n'
+"$CELESTIA" install-check --tools-only || die "The tool gate failed. Fix the named tool, then rerun."
 
 printf '\nClaude Code:\n\n'
 "$CELESTIA" auth || true
@@ -62,6 +62,8 @@ printf '\nFactory state:\n\n'
 "$CELESTIA" status || printf 'No runner yet. That is normal before the first start.\n'
 
 printf '\nStill yours to do, once:\n\n'
+printf '  0. Install BMAD-METHOD 6.12.4 in the product, then check the skills:\n'
+printf '     (cd "%s" && npx bmad-method@6.12.4 install && %s install-check)\n' "$DEMO_REPO" "$CELESTIA"
 printf '  1. GitHub App on %s, per docs/setup-github-app.md\n' "$slug"
 printf '     security add-generic-password -U -a "<APP_ID>" -s "celestia.%s.app-key" -w "$(cat <key>.pem)"\n' "$slug"
 printf '  2. The App installed on the repo, so the Factory may write.\n'

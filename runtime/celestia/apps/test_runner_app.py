@@ -232,12 +232,13 @@ def _blueprint(root: Path) -> Path:
     return root
 
 
-def _skills(product: Path) -> None:
-    """One Role skill and the skill it names, so a start passes its `CF614` preflight."""
-    role = product / ".claude" / "skills" / "factory-po"
+def _skills(home: FactoryHome) -> None:
+    """One Role skill and the skill it names in the staging tree the start reads."""
+    staging = home.work / "staging"
+    role = staging / ".claude" / "skills" / "factory-po"
     role.mkdir(parents=True, exist_ok=True)
     (role / "SKILL.md").write_text("---\nname: factory-po\nrequires-skills: bmad-spec\n---\n")
-    skill = product / ".claude" / "skills" / "bmad-spec"
+    skill = staging / ".claude" / "skills" / "bmad-spec"
     skill.mkdir(parents=True, exist_ok=True)
     (skill / "SKILL.md").write_text("---\nname: bmad-spec\n---\n")
 
@@ -478,7 +479,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
     blueprint = _blueprint(tmp_path / "blueprint")
-    _skills(tmp_path)
+    _skills(FactoryHome(Path("h")))
     git = FakeGit(
         refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
         remotes={tmp_path / "h" / "gate": REPO.url},
@@ -549,7 +550,7 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
     blueprint = _blueprint(tmp_path / "blueprint")
-    _skills(tmp_path)
+    _skills(FactoryHome(Path("h")))
     mock_run = tools_run
     tools = tmp_path / "tools"
     outside = _outside(
@@ -671,7 +672,7 @@ def test_should_write_the_app_env_mode_0600_when_control_start_passes_with_one_a
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
     blueprint = _blueprint(tmp_path / "blueprint")
-    _skills(tmp_path)
+    _skills(FactoryHome(Path("h")))
     config_directory = install_config(tmp_path / "config", "node")
     set_key(config_directory, "app_env_keys", '["DATABASE_URL"]')
     outside = replace(
