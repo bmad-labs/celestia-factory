@@ -58,7 +58,7 @@ from celestia.shared.domain.constants.requests import (
     SUBMITTED,
     SYNC_STAGING,
 )
-from celestia.shared.domain.entities.config import name_of, pronouns_of
+from celestia.shared.domain.entities.config import THEY_THEM, name_of, pronouns_are_valid, pronouns_of
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run, RunMoveRefused
@@ -1692,8 +1692,17 @@ class ExecuteRequestUseCase:
             opened.fields.get("lab_name"),
             opened.fields.get("dev_name"),
             opened.fields.get("validator_name"),
+            opened.fields.get("dev_pronouns") or THEY_THEM,
+            opened.fields.get("validator_pronouns") or THEY_THEM,
         )
-        asked = (create.work_unit, create.names["lab"], create.names["dev"], create.names["validator"])
+        asked = (
+            create.work_unit,
+            create.names["lab"],
+            create.names["dev"],
+            create.names["validator"],
+            create.pronouns["dev"],
+            create.pronouns["validator"],
+        )
         if recorded != asked:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
@@ -1865,6 +1874,15 @@ class ExecuteRequestUseCase:
             if not name or not lab_name_key(name):
                 blank.append(key)
                 continue
+            if (
+                isinstance(value, Mapping)
+                and "pronouns" in value
+                and not pronouns_are_valid(value["pronouns"])
+            ):
+                raise FactoryError(
+                    ErrorCode.INPUT_INVALID,
+                    f"names.{key}.pronouns: {value['pronouns']!r} is not a form like `she/her`",
+                )
             chosen[key] = name.strip()
             pronouns[key] = pronouns_of(value)
         if blank:

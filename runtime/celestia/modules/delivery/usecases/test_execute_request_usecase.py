@@ -2128,7 +2128,7 @@ def test_should_record_both_pronouns_when_a_lab_is_created(tmp_path):
     names = {
         "lab": "Liyue",
         "dev": {"name": "Keqing", "pronouns": "she/her"},
-        "validator": {"name": "Ganyu", "pronouns": "she/her"},
+        "validator": {"name": "Ganyu", "pronouns": "he/him"},
     }
 
     # Act
@@ -2141,16 +2141,16 @@ def test_should_record_both_pronouns_when_a_lab_is_created(tmp_path):
         created.fields["dev_pronouns"],
         created.fields["validator_name"],
         created.fields["validator_pronouns"],
-    ) == ("Keqing", "she/her", "Ganyu", "she/her")
+    ) == ("Keqing", "she/her", "Ganyu", "he/him")
 
 
-def test_should_record_the_names_as_strings_when_a_lab_is_created_with_pronouns(tmp_path):
+def test_should_record_each_member_as_name_and_pronouns_when_a_lab_is_created(tmp_path):
     # Arrange
     world = _world(tmp_path)
     names = {
         "lab": "Liyue",
         "dev": {"name": "Keqing", "pronouns": "she/her"},
-        "validator": {"name": "Ganyu", "pronouns": "she/her"},
+        "validator": {"name": "Ganyu", "pronouns": "he/him"},
     }
 
     # Act
@@ -2158,7 +2158,40 @@ def test_should_record_the_names_as_strings_when_a_lab_is_created_with_pronouns(
 
     # Assert
     [submitted] = _records_of(world.records, "request.submitted")
-    assert submitted.fields["names"] == {"lab": "Liyue", "dev": "Keqing", "validator": "Ganyu"}
+    assert submitted.fields["names"] == {
+        "lab": "Liyue",
+        "dev": "Keqing (she/her)",
+        "validator": "Ganyu (he/him)",
+    }
+
+
+def test_should_refuse_cf104_when_a_retry_changes_a_pronoun(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(_lab_request())
+    changed = {"lab": "Liyue", "dev": {"name": "Keqing", "pronouns": "she/her"}, "validator": "Ganyu"}
+
+    # Act
+    with pytest.raises(FactoryError) as caught:
+        world.target.execute(_lab_request(names=changed))
+
+    # Assert
+    assert caught.value.error_code is ErrorCode.REQUEST_ID_REUSED
+
+
+def test_should_refuse_cf101_when_a_replay_changes_a_pronoun(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    world.target.execute(_lab_request())
+    changed = {"lab": "Liyue", "dev": {"name": "Keqing", "pronouns": "she/her"}, "validator": "Ganyu"}
+
+    # Act
+    result = world.target.execute(
+        _lab_request(request_id="delivery-manager:request:lab-create:again", names=changed)
+    )
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
 
 
 def test_should_record_they_them_when_a_lab_member_has_no_pronouns(tmp_path):
@@ -2174,6 +2207,40 @@ def test_should_record_they_them_when_a_lab_member_has_no_pronouns(tmp_path):
         "they/them",
         "they/them",
     )
+
+
+def test_should_refuse_cf101_when_a_lab_pronoun_is_longer_than_forty_characters(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    names = {
+        "lab": "Liyue",
+        "dev": {"name": "Keqing", "pronouns": "a" * 20 + "/" + "b" * 21},
+        "validator": "Ganyu",
+    }
+
+    # Act
+    with pytest.raises(FactoryError) as caught:
+        world.target.execute(_lab_request(names=names))
+
+    # Assert
+    assert caught.value.error_code is ErrorCode.INPUT_INVALID
+
+
+def test_should_refuse_cf101_when_a_lab_pronoun_is_not_a_pair(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    names = {
+        "lab": "Liyue",
+        "dev": {"name": "Keqing", "pronouns": "she/her or Keqing"},
+        "validator": "Ganyu",
+    }
+
+    # Act
+    with pytest.raises(FactoryError) as caught:
+        world.target.execute(_lab_request(names=names))
+
+    # Assert
+    assert caught.value.error_code is ErrorCode.INPUT_INVALID
 
 
 def test_should_add_the_lab_members_and_the_dm_to_contacts_when_a_lab_is_created(tmp_path):

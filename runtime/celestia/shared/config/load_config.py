@@ -15,9 +15,11 @@ from celestia.shared.domain.entities.config import (
     TermSet,
     TimeoutSettings,
     name_of,
+    pronouns_are_valid,
 )
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.claude_provider import canonical_model
+from celestia.shared.domain.rules.lab_slot import lab_name_key
 from celestia.utils.error_codes import ErrorCode
 
 SCHEMAS = Path(__file__).resolve().parent / "schemas"
@@ -164,18 +166,37 @@ def _load_term_set(config_directory: Path, validator: SchemaValidator, active_te
             f"{relative_path}: name: {term_set['name']!r} differs from active_term_set {active_term_set!r}",
         )
     names = dict(term_set["names"])
+    seen: dict[str, str] = {}
     for fixed_id, value in names.items():
-        if not name_of(value):
+        name = name_of(value)
+        if not name:
             raise ConfigError(
                 ErrorCode.CONFIG_INVALID,
                 f"{relative_path}: names.{fixed_id}: the display name must be a string",
             )
+        key = lab_name_key(name)
+        if key in seen:
+            raise ConfigError(
+                ErrorCode.CONFIG_INVALID,
+                f"{relative_path}: names.{fixed_id}: the display name repeats names.{seen[key]}",
+            )
+        seen[key] = fixed_id
         if isinstance(value, Mapping) and "pronouns" in value:
             pronouns = value["pronouns"]
-            if not isinstance(pronouns, str) or not pronouns.strip():
+            if not isinstance(pronouns, str):
                 raise ConfigError(
                     ErrorCode.CONFIG_INVALID,
                     f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must be a string",
+                )
+            if not pronouns.strip():
+                raise ConfigError(
+                    ErrorCode.CONFIG_INVALID,
+                    f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must not be blank",
+                )
+            if not pronouns_are_valid(pronouns):
+                raise ConfigError(
+                    ErrorCode.CONFIG_INVALID,
+                    f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must be a form like `she/her`",
                 )
     return TermSet(
         name=term_set["name"],

@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
-from celestia.shared.config.fakes import STACKS, install_config, set_key
+from celestia.shared.config.fakes import INSTALLED_DEFAULTS, STACKS, install_config, set_key
 from celestia.shared.config.load_config import ConfigError, load_config
-from celestia.shared.domain.entities.config import TermSet
+from celestia.shared.domain.entities.config import pronouns_of
 from celestia.shared.domain.enums.role import Role
 from celestia.utils.error_codes import ErrorCode
 
@@ -416,7 +416,7 @@ def test_should_use_the_active_term_set_when_enterprise_is_chosen(node_config):
     assert config.term_set.display_name("lab-1-dev") == "Squad 1 Dev Agent"
 
 
-def _names_without_pronouns(term_set: TermSet) -> list[str]:
+def _names_without_pronouns(term_set) -> list[str]:
     """The entries whose stored value carries no pronoun, not those that fall back to `they/them`."""
     return [
         fixed_id
@@ -425,10 +425,14 @@ def _names_without_pronouns(term_set: TermSet) -> list[str]:
     ]
 
 
+def _shipped_term_sets() -> list[str]:
+    return sorted(path.stem for path in (INSTALLED_DEFAULTS / "term-sets").glob("*.toml"))
+
+
 def test_should_carry_pronouns_for_every_shipped_name_when_the_term_sets_load(tmp_path):
     # Arrange
     loaded = {}
-    for term_set_name in ("teyvat", "enterprise"):
+    for term_set_name in _shipped_term_sets():
         directory = install_config(tmp_path / term_set_name, "node")
         set_key(directory, "active_term_set", f'"{term_set_name}"')
         loaded[term_set_name] = load_config(directory, JsonschemaValidator())
@@ -437,19 +441,22 @@ def test_should_carry_pronouns_for_every_shipped_name_when_the_term_sets_load(tm
     missing = {name: _names_without_pronouns(config.term_set) for name, config in loaded.items()}
 
     # Assert
-    assert missing == {"teyvat": [], "enterprise": []}
+    assert missing == {key: [] for key in _shipped_term_sets()}
 
 
-def test_should_name_the_entry_without_pronouns_when_a_term_set_holds_a_bare_name():
+def test_should_name_the_entry_without_pronouns_when_a_term_set_holds_a_bare_name(node_config):
     # Arrange
-    term_set = TermSet(
-        "teyvat",
-        "Name this Domain.",
-        {"po": "Nahida", "user": {"name": "Phanes", "pronouns": "they/them"}},
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = { name = "Nahida", pronouns = "she/her" }', 'po = "Nahida"'
+        ),
+        encoding="utf-8",
     )
 
     # Act
-    missing = _names_without_pronouns(term_set)
+    config = load_config(node_config, JsonschemaValidator())
+    missing = _names_without_pronouns(config.term_set)
 
     # Assert
     assert missing == ["po"]
@@ -472,7 +479,25 @@ def test_should_read_the_name_when_a_term_set_entry_is_an_object(node_config):
     # Assert
     assert config.term_set.display_name("po") == "Nahida"
     assert config.term_set.display_names["po"] == "Nahida"
-    assert config.term_set.pronouns["po"] == "she/her"
+    assert pronouns_of(config.term_set.names["po"]) == "she/her"
+
+
+def test_should_strip_a_padded_pronoun_when_a_term_set_entry_holds_one(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = { name = "Nahida", pronouns = "she/her" }',
+            'po = { name = "Nahida", pronouns = "  she/her  " }',
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert pronouns_of(config.term_set.names["po"]) == "she/her"
 
 
 def test_should_read_the_name_when_a_term_set_entry_is_a_bare_string(node_config):
@@ -490,7 +515,7 @@ def test_should_read_the_name_when_a_term_set_entry_is_a_bare_string(node_config
 
     # Assert
     assert config.term_set.display_name("po") == "Nahida"
-    assert config.term_set.pronouns["po"] == "they/them"
+    assert pronouns_of(config.term_set.names["po"]) == "they/them"
 
 
 def test_should_refuse_cf608_when_a_term_set_entry_has_no_string_name(node_config):
@@ -532,6 +557,71 @@ def test_should_refuse_cf608_when_a_term_set_entry_has_pronouns_that_are_not_a_s
     error = caught.value
     assert error.error_code is ErrorCode.CONFIG_INVALID
     assert error.message == "term-sets/teyvat.toml: names.po.pronouns: the pronouns must be a string"
+
+
+def test_should_refuse_cf608_when_a_term_set_entry_has_blank_pronouns(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = { name = "Nahida", pronouns = "she/her" }',
+            'po = { name = "Nahida", pronouns = "" }',
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    with pytest.raises(ConfigError) as caught:
+        load_config(node_config, AcceptingValidator())
+
+    # Assert
+    error = caught.value
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert error.message == "term-sets/teyvat.toml: names.po.pronouns: the pronouns must not be blank"
+
+
+def test_should_refuse_cf608_when_a_term_set_entry_has_a_pronoun_that_is_not_a_pair(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = { name = "Nahida", pronouns = "she/her" }',
+            'po = { name = "Nahida", pronouns = "she/her or Keqing" }',
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    with pytest.raises(ConfigError) as caught:
+        load_config(node_config, AcceptingValidator())
+
+    # Assert
+    error = caught.value
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert error.message == (
+        "term-sets/teyvat.toml: names.po.pronouns: the pronouns must be a form like `she/her`"
+    )
+
+
+def test_should_refuse_cf608_when_two_term_set_entries_share_a_display_name(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'architect = { name = "Zhongli", pronouns = "he/him" }',
+            'architect = { name = "Nahida", pronouns = "he/him" }',
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    with pytest.raises(ConfigError) as caught:
+        load_config(node_config, AcceptingValidator())
+
+    # Assert
+    error = caught.value
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert error.message == ("term-sets/teyvat.toml: names.architect: the display name repeats names.po")
 
 
 def test_should_read_the_timeouts_table_when_factory_toml_holds_one(node_config):

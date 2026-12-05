@@ -14,31 +14,19 @@ from celestia.shared.files.repositories.po_skill_section import section
 SKILLS = Path(__file__).resolve().parents[5] / "skills"
 ROLES = ("po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator")
 RULE = "SendMessage` takes a display name only"
-LAB_ROLES = ("dev", "validator")
 OLD_CLAIM = "the name `.factory/contacts.json` lists"
-# The two classes read the same clause today; each may be reworded alone, so each owns its constant here.
-FIXED_CLAUSE = (
-    "`SendMessage` takes a display name only, never a fixed id: "
+# The seven Role skills read one clause today; a second class gets its own constant when it differs.
+CLAUSE = (
+    "`SendMessage` takes a display name only, never a fixed id or the `Name (pronouns)` form: "
     "`$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, "
-    "and the display name for one comes from the active Term Set that Boot step 4 tells you to read, "
+    "and the bare display name for one comes from the active Term Set that Boot step 4 tells you to read, "
     "with its pronouns beside it. "
-    "A Lab Agent's display name is generated per Lab instead: read it from that Lab's `lab.created` "
+    "A Lab Agent's display name is generated per Lab instead: read the bare name from that Lab's `lab.created` "
     "record, where the Dev's is `dev_name` with `dev_pronouns` and the Validator's is `validator_name` "
-    "with `validator_pronouns`. "
-    "Address an Agent as `Name (pronouns)`, and use the User's Term Set entry for the User's pronouns, "
-    "or `they/them` when it holds none. "
-    "`celestia channel post --to` takes fixed ids; `SendMessage` does not."
-)
-LAB_CLAUSE = (
-    "`SendMessage` takes a display name only, never a fixed id: "
-    "`$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, "
-    "and the display name for one comes from the active Term Set that Boot step 4 tells you to read, "
-    "with its pronouns beside it. "
-    "A Lab Agent's display name is generated per Lab instead: read it from that Lab's `lab.created` "
-    "record, where the Dev's is `dev_name` with `dev_pronouns` and the Validator's is `validator_name` "
-    "with `validator_pronouns`. "
-    "Address an Agent as `Name (pronouns)`, and use the User's Term Set entry for the User's pronouns, "
-    "or `they/them` when it holds none. "
+    "with `validator_pronouns`; a record without a pronoun field reads `they/them`, never a guess. "
+    "In the text you send, address an Agent as `Name (pronouns)`; the `to` argument of `SendMessage` "
+    "takes the bare name. "
+    "Use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none. "
     "`celestia channel post --to` takes fixed ids; `SendMessage` does not."
 )
 
@@ -67,12 +55,26 @@ def test_should_read_pronouns_with_the_names_when_a_role_skill_is_read(role):
     # Arrange
     text = _prose(role)
     expected = (
-        "Address an Agent as `Name (pronouns)`",
-        "use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none",
+        "the `to` argument of `SendMessage` takes the bare name",
+        "a record without a pronoun field reads `they/them`, never a guess",
+        "Use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none",
     )
 
     # Act
     missing = [wording for wording in expected if wording not in text]
+
+    # Assert
+    assert missing == []
+
+
+def test_should_read_the_pronouns_at_boot_when_every_role_skill_is_read():
+    # Arrange
+    boots = {
+        role: " ".join(section("## Boot", SKILLS / f"factory-{role}" / "SKILL.md").split()) for role in ROLES
+    }
+
+    # Act
+    missing = [role for role, boot in boots.items() if "display names and their pronouns in" not in boot]
 
     # Assert
     assert missing == []
@@ -99,11 +101,7 @@ def test_should_contain_the_clause_for_its_class_when_every_role_skill_is_read()
     prose = {role: _prose(role) for role in ROLES}
 
     # Act
-    without_clause = [
-        role
-        for role, text in prose.items()
-        if (LAB_CLAUSE if role in LAB_ROLES else FIXED_CLAUSE) not in text
-    ]
+    without_clause = [role for role, text in prose.items() if CLAUSE not in text]
     with_old_claim = [role for role, text in prose.items() if OLD_CLAIM in text]
 
     # Assert

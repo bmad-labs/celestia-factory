@@ -43,29 +43,35 @@ has none.
 
 | AC | Test |
 | --- | --- |
-| 9.10-1 | `shared/config/test_load_config.py` — `test_should_carry_pronouns_for_every_shipped_name_when_the_term_sets_load`, `test_should_name_the_entry_without_pronouns_when_a_term_set_holds_a_bare_name`; `runtime/config/test_default_config.py` — `test_should_match_prd_names_and_extend_the_prompt_when_a_term_set_ships`; `shared/domain/entities/test_config.py` — `test_should_read_the_pronouns_when_a_term_set_entry_holds_them` |
-| 9.10-2 | `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_record_both_pronouns_when_a_lab_is_created`, `test_should_record_they_them_when_a_lab_member_has_no_pronouns`, `test_should_record_the_names_as_strings_when_a_lab_is_created_with_pronouns`; `shared/domain/rules/test_display_names.py` — `test_should_read_both_pronouns_when_a_lab_is_open`, `test_should_read_they_them_when_a_lab_member_has_no_pronouns`, `test_should_forget_lab_pronouns_when_its_lab_is_destroyed`; `shared/files/repositories/test_skill_sendmessage_names.py` — `test_should_ask_for_pronouns_when_the_dm_reads_the_labs_section` |
-| 9.10-3 | `shared/domain/entities/test_config.py` — `test_should_read_they_them_when_a_term_set_entry_has_no_pronouns`, `test_should_read_the_pronouns_whichever_form_the_value_holds`; `shared/config/test_load_config.py` — `test_should_read_the_name_when_a_term_set_entry_is_a_bare_string`, `test_should_refuse_cf608_when_a_term_set_entry_has_pronouns_that_are_not_a_string`; `shared/domain/rules/test_display_names.py` — `test_should_read_the_users_pronouns_when_the_term_set_names_them`, `test_should_read_they_them_when_the_user_entry_has_no_pronouns`; `shared/files/repositories/test_skill_sendmessage_names.py` — `test_should_read_pronouns_with_the_names_when_a_role_skill_is_read` |
+| 9.10-1 | `shared/config/test_load_config.py` — `test_should_carry_pronouns_for_every_shipped_name_when_the_term_sets_load`, `test_should_name_the_entry_without_pronouns_when_a_term_set_holds_a_bare_name`; `runtime/config/test_default_config.py` — `test_should_match_prd_names_and_ask_for_pronouns_when_a_term_set_ships` |
+| 9.10-2 | `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_record_both_pronouns_when_a_lab_is_created` (distinct values), `test_should_record_they_them_when_a_lab_member_has_no_pronouns`, `test_should_record_each_member_as_name_and_pronouns_when_a_lab_is_created`, `test_should_refuse_cf104_when_a_retry_changes_a_pronoun`, `test_should_refuse_cf101_when_a_replay_changes_a_pronoun`; `shared/files/repositories/test_skill_sendmessage_names.py` — `test_should_ask_for_pronouns_when_the_dm_reads_the_labs_section` |
+| 9.10-3 | `shared/domain/entities/test_config.py` — `test_should_read_they_them_when_a_term_set_entry_has_no_pronouns`, `test_should_read_the_pronouns_whichever_form_the_value_holds`, `test_should_answer_whether_the_value_is_a_pronoun_form_when_it_is_read`; `shared/config/test_load_config.py` — `test_should_read_the_name_when_a_term_set_entry_is_a_bare_string`, `test_should_strip_a_padded_pronoun_when_a_term_set_entry_holds_one`, `test_should_refuse_cf608_when_a_term_set_entry_has_pronouns_that_are_not_a_string`, `test_should_refuse_cf608_when_a_term_set_entry_has_blank_pronouns`, `test_should_refuse_cf608_when_a_term_set_entry_has_a_pronoun_that_is_not_a_pair`, `test_should_refuse_cf608_when_two_term_set_entries_share_a_display_name`; `shared/files/repositories/test_skill_sendmessage_names.py` — `test_should_read_pronouns_with_the_names_when_a_role_skill_is_read`, `test_should_read_the_pronouns_at_boot_when_every_role_skill_is_read` |
 
 ## Implementation Notes
 
-- **Loader.** `_load_term_set` keeps the stored value per fixed id instead of flattening it to a string,
-  so `TermSet.pronouns` can read it. `display_names` still normalises through `name_of`. A non-string or
-  blank `pronouns` is `CF608` naming `names.<id>.pronouns`, before a reader sees the entry.
+- **Loader.** `_load_term_set` keeps the stored value per fixed id instead of flattening it to a string.
+  `display_names` still normalises through `name_of`; `pronouns_of` strips a value and falls back to
+  `they/them`. A non-string, blank, too-long, non-pair or duplicate-name entry is `CF608` naming the file
+  and key, before a reader sees the entry.
 - **Shipped sets.** All nine entries in each set are objects. Teyvat uses the character's pronouns where
   the set knows them (`Neuvillette` he/him, `Nahida` she/her, `Zhongli` he/him) and `they/them` for the
   Factory, the terms and `Asmoday`; the Enterprise set uses `they/them` throughout. The User entry is
   `they/them` in both sets, and the loader never derives a pronoun from a name.
 - **Naming prompt.** The PRD text stays the prefix of each prompt; the same sentence then asks for each
-  member's name with its pronouns and says an unclear character reads `they/them`.
+  member's name with its pronouns. The Teyvat example uses the placeholder `<character>`, never a banned
+  Role name.
 - **Lab request.** `_lab_names` reads `lab` as a string and `dev`/`validator` as a string or
-  `{name, pronouns}`, normalising through `name_of`/`pronouns_of`. `request.submitted` keeps the three
-  display names as strings, which is the shape `P_REQUEST_SUBMITTED` holds; the pronouns go to
-  `lab.created`, which already allowed the two optional fields.
-- **Addressing.** The common `SendMessage` clause in the seven Role skills now reads the pronouns beside
-  the Term Set name, reads `dev_pronouns`/`validator_pronouns` from `lab.created`, addresses a peer as
-  `Name (pronouns)`, and names the User's entry with `they/them` fallback. G2 is honored: `contacts.json`
-  keeps fixed ids and no new render surface exists.
+  `{name, pronouns}`, normalising through `name_of`/`pronouns_of`. A pronoun is refused `CF101` in the
+  domain when it is too long or not a pair. `request.submitted` keeps each member as `Name (pronouns)`,
+  the string shape `P_REQUEST_SUBMITTED` holds, so a corrected retry is other input (`CF104`); a replay
+  with a new request id and a changed pronoun is `CF101`. `lab.created` keeps the two fields apart.
+- **Addressing.** The common clause in the seven Role skills reads the pronouns beside the Term Set name,
+  reads `dev_pronouns`/`validator_pronouns` from `lab.created` with a `they/them` fallback for an older
+  row, and uses `they/them` for an absent User entry. It says `SendMessage` takes the bare display name;
+  `Name (pronouns)` is the prose form in the message text, never the `to` value. G2 is honored:
+  `contacts.json` keeps fixed ids and no new render surface exists.
+- **No readers.** The round-1 fix deleted `user_pronouns`, `lab_pronouns` and `TermSet.pronouns`: they had
+  no production caller. AC3 is proven by the loader rule, `pronouns_of` and the skill text.
 - **Clause 31.** The design change for the `lab-create` object form was already on `main`; this Story
   adds no design edit.
 
@@ -88,7 +94,7 @@ assert {'teyvat': ['factory', 'operations-director', ...], ...} == {'teyvat': []
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1151 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6701 passed, 0 failed** (6 min 37 s) |
+| 3 | `pytest` | **6715 passed, 0 failed** (6 min 32 s) |
 | 4 | `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
 
 **AC result:**
@@ -104,3 +110,29 @@ and drive `lab-create` through the `story-3-7` harness; scenario 3, the Agent's 
 court, is BLOCKED until a court runs. No VM and no `tests/uat/run/` folder was used.
 
 **Not proven:** a live Agent turn that writes `Name (pronouns)` in a message and a PR body.
+
+## Fix round 1
+
+All gates green on the fix commit: `ruff format --check` 1151 files, `ruff check` clean,
+`pytest` 6715 passed, `node --test` 37 pass. UAT case updated (names-section count, distinct pronouns,
+directory-derived set list); no design or harness edit.
+
+| Row | Fix | Test that fails when reverted |
+| --- | --- | --- |
+| SendMessage takes the bare name | the clause separates prose from the `to` argument | `test_should_read_pronouns_with_the_names_when_a_role_skill_is_read` |
+| Old Lab without pronouns | the clause and the DM validation step read `they/them`, never a guess | the same test; `test_should_name_the_relay_when_the_dm_reads_the_validation_section` |
+| Submitted identity | `request.submitted` keeps `Name (pronouns)`, so a corrected retry is `CF104` | `test_should_record_each_member_as_name_and_pronouns_when_a_lab_is_created`, `test_should_refuse_cf104_when_a_retry_changes_a_pronoun`, `test_should_refuse_cf101_when_a_replay_changes_a_pronoun` |
+| Prompt sentence | exact sentence assertion, not only the PRD prefix | `test_should_match_prd_names_and_ask_for_pronouns_when_a_term_set_ships` |
+| Distinct lab pronouns | dev `she/her`, validator `he/him` in the fixtures | `test_should_record_both_pronouns_when_a_lab_is_created` |
+| Nahida example | Teyvat prompt uses `<character>` | `test_should_match_prd_names_and_ask_for_pronouns_when_a_term_set_ships` |
+| Dead readers | deleted `user_pronouns`, `lab_pronouns`, `TermSet.pronouns`; AC3 stays the loader rule, `pronouns_of` and skill text | not applicable; the deletion removes the symbols and their tests |
+| Strip pronouns | `pronouns_of` and the loader store the stripped form | `test_should_read_the_pronouns_whichever_form_the_value_holds`, `test_should_strip_a_padded_pronoun_when_a_term_set_entry_holds_one` |
+| Blank pronoun message | split "must be a string" from "must not be blank" | `test_should_refuse_cf608_when_a_term_set_entry_has_blank_pronouns` |
+| 40-char guard | `pronouns_are_valid` in the domain, refused `CF101` in `_lab_names` | `test_should_refuse_cf101_when_a_lab_pronoun_is_longer_than_forty_characters` |
+| Duplicate Term Set names | loader refuses a repeated display name as `CF608` | `test_should_refuse_cf608_when_two_term_set_entries_share_a_display_name` |
+| Name-keyed `lab_pronouns` | removed with the dead readers | not applicable |
+| Unguarded pronoun shape | `pronouns_are_valid` requires the `x/y` form | `test_should_refuse_cf608_when_a_term_set_entry_has_a_pronoun_that_is_not_a_pair`, `test_should_refuse_cf101_when_a_lab_pronoun_is_not_a_pair`, `test_should_answer_whether_the_value_is_a_pronoun_form_when_it_is_read` |
+| UAT precondition count | counts the `[names]` section only | the case's own precondition |
+| Boot line | boot step 4 is asserted | `test_should_read_the_pronouns_at_boot_when_every_role_skill_is_read` |
+| Two-set list | both tests derive the set names from the directory | `test_should_carry_pronouns_for_every_shipped_name_when_the_term_sets_load`, `test_should_match_prd_names_and_ask_for_pronouns_when_a_term_set_ships` |
+| Self-referential test | the bare-name path now runs through `load_config` | `test_should_name_the_entry_without_pronouns_when_a_term_set_holds_a_bare_name` |
