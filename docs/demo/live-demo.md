@@ -144,12 +144,16 @@ A dry run costs a few cents of subscription use and removes every surprise.
 ## Ten minutes before
 
 ```sh
-cd "$DEMO_REPO" && "$CELESTIA" install-check && "$CELESTIA" auth && "$CELESTIA" status
+cd "$DEMO_REPO" && "$CELESTIA" install-check --tools-only && "$CELESTIA" auth && "$CELESTIA" status
 ```
+
+The tool gate checks the tools only. Install BMAD-METHOD 6.12.4 in the product, commit and push
+`.claude/skills`, then run the full `celestia install-check` before `start`. The full check reads the
+checkout; `start` reads `origin/staging`, so an unpushed skill still refuses the start.
 
 | Check | Expected | If not |
 | --- | --- | --- |
-| `install-check` | five `ok` lines, then `All 5 tools pass.` | fix the named tool; the install line is printed |
+| `install-check --tools-only` | five `ok` lines, then `All 5 tools pass.` | fix the named tool; the install line is printed |
 | `auth` | `Claude Code is logged in (claude.ai).` | Act 3 covers the login |
 | `status` | `Stopped. No Agent runs.` | `"$CELESTIA" stop`, then check again |
 
@@ -177,7 +181,7 @@ Point at the terminal. Do not explain the architecture yet.
 
 ```sh
 cd "$DEMO_REPO"
-"$CELESTIA" install-check
+"$CELESTIA" install-check --tools-only
 ```
 
 Expected, five lines then a summary, in this shape:

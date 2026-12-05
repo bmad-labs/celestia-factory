@@ -101,7 +101,7 @@ def test_should_print_response_object_only_when_json_is_asked(capsys):
     target = main
 
     # Act
-    exit_code = target(["install-check", "--json"], probe, install=FakeClaudeInstall())
+    exit_code = target(["install-check", "--json", "--tools-only"], probe, install=FakeClaudeInstall())
 
     # Assert
     printed = json.loads(capsys.readouterr().out)
@@ -128,6 +128,62 @@ def test_should_exit_three_with_cf607_when_json_is_asked_and_a_tool_is_missing(c
     printed = json.loads(capsys.readouterr().out)
     assert exit_code == 3
     assert printed["code"] == "CF607"
+
+
+def test_should_exit_three_with_cf614_naming_the_skill_and_the_product_when_install_check_runs_in_a_product(
+    tmp_path, monkeypatch, capsys
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".factory-runtime").mkdir()
+    folder = tmp_path / ".claude" / "skills" / "factory-dev"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        "---\nname: factory-dev\nrequires-skills: bmad-build-auto (fallback bmad-build)\n---\n",
+        encoding="utf-8",
+    )
+    target = main
+
+    # Act
+    exit_code = target(["install-check", "--json"], ALL_PRESENT.get, install=FakeClaudeInstall())
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 3
+    assert printed["code"] == "CF614"
+    assert "bmad-build-auto" in printed["message"]
+    assert str(tmp_path) in printed["message"]
+
+
+def test_should_check_the_tools_only_when_install_check_runs_outside_a_product(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    exit_code = target(["install-check"], ALL_PRESENT.get, install=FakeClaudeInstall())
+    printed = capsys.readouterr().out
+
+    # Assert
+    assert exit_code == 0
+    assert "This folder is not a product; the tool check passed." in printed
+    assert "Run install-check at the product root." in printed
+    assert "npx celestia-factory install" not in printed
+
+
+def test_should_name_the_skill_check_in_the_install_check_help(capsys):
+    # Arrange
+    target = main
+
+    # Act
+    with pytest.raises(SystemExit) as exited:
+        target(["install-check", "--help"])
+    help_text = capsys.readouterr().out
+
+    # Assert
+    assert exited.value.code == 0
+    assert "Role skills" in help_text
+    assert "--tools-only" in help_text
 
 
 def test_should_print_plain_summary_when_json_is_not_asked(capsys):

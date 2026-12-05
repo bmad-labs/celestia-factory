@@ -55,6 +55,7 @@ from celestia.shared.files.repositories.file_runtime_shims_repository import Fil
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
+from celestia.shared.files.repositories.skill_file_repository import FileSkillRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
 )
@@ -98,7 +99,7 @@ from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
 from celestia.utils.response import Response
 
-# The Factory-owned tools live beside every repo home, so `install-check` needs no repo (AD-22).
+# The tool check needs no repo; the skill check reads the product the command runs in, so run it there.
 CELESTIA_ROOT = Path.home() / ".celestia"
 # `inbox` prints the response object alone and `final-save` fills a hand-run request id, so each keeps its own
 # CLI handling; every other Agent command is one call to the runner with its flags as params.
@@ -117,7 +118,19 @@ def _build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     install_check = commands.add_parser(
         "install-check",
-        help="check that uv, tmux, git, gh and claude are installed at their minimum versions",
+        help=(
+            "check the tools, the Claude Code pin and the skills this product's Role skills name; "
+            "run it at the product root"
+        ),
+        description=(
+            "Check the path tools, the Factory's Claude Code pin and every skill this product's Role "
+            "skills name. Run it at the product root."
+        ),
+    )
+    install_check.add_argument(
+        "--tools-only",
+        action="store_true",
+        help="check the PATH tools and Claude Code only; the installer runs this before any skill exists",
     )
     start_command = commands.add_parser("start", help="start the runner if needed, then start the Factory")
     start_command.add_argument(
@@ -337,13 +350,31 @@ def _install_check(
     probe: VersionProbe,
     install: NpmClaudeInstallApi | None,
     config_directory: Path,
+    tools_only: bool = False,
 ) -> tuple[Response, str]:
-    """`celestia install-check`: the PATH tools, then the Factory's own Claude Code for the pin."""
+    """`celestia install-check`: the tools, Claude Code, and every skill a Role skill names.
+
+    Outside a product the command runs the tool check only and says so; it never tells the User to
+    install the Factory into the folder they ran it from.
+    """
     tools = claude_tools(CELESTIA_ROOT)
     claude = install or NpmClaudeInstallApi(tools)
     pin = pin_of(Path.cwd(), config_directory)
     requirement = claude_requirement(tools, pin)
-    return run_install_check(probe, lambda: check_claude_install(requirement, claude, pin))
+    product = Path.cwd()
+    is_product = (product / ".factory-runtime").is_dir()
+    response, summary = run_install_check(
+        probe,
+        lambda: check_claude_install(requirement, claude, pin),
+        FileSkillRepository(),
+        product,
+        tools_only or not is_product,
+    )
+    if not is_product:
+        summary += (
+            "\nThis folder is not a product; the tool check passed. Run install-check at the product root."
+        )
+    return response, summary
 
 
 def _smoke() -> SmokeTestApi:
@@ -505,7 +536,7 @@ def main(
             response = _agent_call(command, argv, environment, source or sys.stdin)
             summary = json.dumps(response.to_dict())
         elif arguments.command == "install-check":
-            response, summary = _install_check(probe, install, config_directory)
+            response, summary = _install_check(probe, install, config_directory, arguments.tools_only)
         elif arguments.command == "smoke-test":
             response, summary = run_smoke_test(smoke or _smoke(), pin_of(Path.cwd(), config_directory))
         elif arguments.command == "open":

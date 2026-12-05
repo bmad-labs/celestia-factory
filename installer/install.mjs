@@ -265,7 +265,7 @@ function isExecutableFile(file) {
 /** Run the Python tool check of Story 1.1, so the tool list and minimums live in one place. */
 export function runToolCheckWithUv(packageRoot, run = spawnSync) {
   const cliApp = path.join(packageRoot, "runtime", "celestia", "apps", "cli_app.py");
-  const result = run("uv", ["run", "--no-project", cliApp, "install-check"], {
+  const result = run("uv", ["run", "--no-project", cliApp, "install-check", "--tools-only"], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
   });
