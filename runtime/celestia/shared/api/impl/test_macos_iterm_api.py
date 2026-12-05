@@ -153,9 +153,43 @@ def test_should_answer_true_when_the_iterm2_process_runs_a_window(iterm_app, tmp
 
     # Assert
     assert result is True
+    # The probe has its own short bound; a TCC prompt must not stall the command for the 60 s open bound.
+    assert mock_run.calls[0][1]["timeout"] == 2
     # System Events reads the running process: `tell application "iTerm2"` would launch the app.
     assert 'exists process "iTerm2"' in scripts[0]
     assert 'tell application "iTerm2"' not in scripts[0]
+
+
+def test_should_write_the_script_under_the_factory_data_when_no_folder_is_passed(
+    iterm_app, tmp_path, monkeypatch
+):
+    # Arrange
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    mock_run = FakeRun(lambda argv: (0, "", ""))
+    target = MacosItermApi(iterm_app, mock_run)
+
+    # Act
+    target.open_window(ATTACH)
+
+    # Assert
+    # D11 puts the file beside the Factory's own data, not in the shared `/tmp`.
+    assert Path(mock_run.argvs[0][1]).parent == tmp_path / ".celestia"
+
+
+def test_should_raise_cf613_when_the_script_cannot_be_written(iterm_app, tmp_path):
+    # Arrange
+    blocked = tmp_path / "blocked"
+    blocked.write_text("not a folder")
+    target = MacosItermApi(iterm_app, FakeRun(lambda argv: (0, "", "")), script_folder=blocked)
+
+    # Act
+    act = lambda: target.open_window(ATTACH)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.VIEW_FAILED
+    assert raised.value.message == "osascript did not run"
 
 
 def test_should_answer_false_when_the_iterm2_process_runs_no_window(iterm_app, tmp_path):
@@ -182,7 +216,7 @@ def test_should_answer_false_without_osascript_when_the_app_is_missing(tmp_path)
     assert mock_run.calls == []
 
 
-def test_should_answer_false_when_the_window_probe_fails(iterm_app, tmp_path):
+def test_should_answer_unknown_when_the_window_probe_fails(iterm_app, tmp_path):
     # Arrange
     target = MacosItermApi(iterm_app, FakeRun(lambda argv: (1, "", "refused")), script_folder=tmp_path)
 
@@ -190,7 +224,20 @@ def test_should_answer_false_when_the_window_probe_fails(iterm_app, tmp_path):
     result = target.window_open()
 
     # Assert
-    assert result is False
+    # A refused probe is not "no window"; the caller must open rather than answer "already open".
+    assert result is None
+
+
+def test_should_answer_unknown_when_the_window_probe_times_out(iterm_app, tmp_path):
+    # Arrange
+    timeout = subprocess.TimeoutExpired("osascript", 2)
+    target = MacosItermApi(iterm_app, FakeRun(lambda argv: timeout), script_folder=tmp_path)
+
+    # Act
+    result = target.window_open()
+
+    # Assert
+    assert result is None
 
 
 def _plutil_argv(app):

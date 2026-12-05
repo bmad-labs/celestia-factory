@@ -51,12 +51,13 @@ class FakeRunner:
 
 
 class FakeLaunchd:
-    def __init__(self, folder, loaded=True):
+    def __init__(self, folder, loaded=True, load_error=None):
         self.folder = folder
         self.steps = []
         self.booted = []
         self.jobs = []
         self.loaded = loaded
+        self.load_error = load_error
         self.loaded_checks = []
 
     def write_plist(self, job):
@@ -73,6 +74,8 @@ class FakeLaunchd:
 
     def is_loaded(self, label):
         self.loaded_checks.append(label)
+        if self.load_error is not None:
+            raise self.load_error
         return self.loaded
 
 
@@ -541,9 +544,27 @@ def test_should_answer_stopped_with_exit_zero_when_the_runner_is_not_loaded(tmp_
 
 def test_should_keep_cf601_when_the_runner_answers_nothing_and_the_job_is_loaded(tmp_path):
     # Arrange
+    # A loaded job with a dead process is not "Stopped.": the job is still scheduled and starting.
     gone = Response.failure(ErrorCode.RUNNER_UNAVAILABLE, "The Factory runner is not running").to_dict()
     mock_runner = FakeRunner(status=gone)
     mock_launchd = FakeLaunchd(tmp_path, loaded=True)
+    target = status
+
+    # Act
+    result = target(mock_runner, mock_launchd, lambda: "dev.celestia.acme-shop.runner")
+
+    # Assert
+    assert (result.to_dict()["code"], result.exit_code) == ("CF601", 1)
+
+
+def test_should_keep_cf601_when_launchd_cannot_answer(tmp_path):
+    # Arrange
+    # A wedged or unreadable launchd is unknown, never proof that no Factory runs.
+    gone = Response.failure(ErrorCode.RUNNER_UNAVAILABLE, "The Factory runner is not running").to_dict()
+    mock_runner = FakeRunner(status=gone)
+    mock_launchd = FakeLaunchd(
+        tmp_path, load_error=FactoryError(ErrorCode.RUNNER_UNAVAILABLE, "launchctl did not run")
+    )
     target = status
 
     # Act

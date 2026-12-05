@@ -9,15 +9,16 @@ class ItermApi(Protocol):
     def open_window(self, command: str) -> str | None:
         """Open a window with the default profile that runs `command`.
 
-        Returns None when the window opened; else the reason in plain words.
+        Returns None when the window opened; else the reason in plain words. Raises `CF613` when iTerm2
+        refuses the script, does not answer in time, or `osascript` is missing.
         """
         ...
 
-    def window_open(self) -> bool:
-        """True when an iTerm2 window exists.
+    def window_open(self) -> bool | None:
+        """True when an iTerm2 window exists, False when none does, None when the probe cannot answer.
 
-        The probe asks the running process through `System Events`, so a check never launches iTerm2 as a
-        side effect; a probe that cannot answer is False, never an error.
+        The probe asks the running process through `System Events` with a short bound, so a check never
+        launches iTerm2 and never stalls the command; the caller opens on None rather than guess.
         """
         ...
 

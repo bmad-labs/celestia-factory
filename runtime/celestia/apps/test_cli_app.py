@@ -915,7 +915,7 @@ def test_should_keep_the_start_at_exit_zero_when_the_view_cannot_open(
     )
 
 
-def test_should_answer_cf613_and_exit_one_when_the_started_view_is_refused(
+def test_should_keep_the_started_sentence_and_exit_zero_when_the_started_view_is_refused(
     product_checkout, monkeypatch, capsys, view
 ):
     # Arrange
@@ -934,9 +934,9 @@ def test_should_answer_cf613_and_exit_one_when_the_started_view_is_refused(
     )
 
     # Assert
-    assert exit_code == 1
+    assert exit_code == 0
     assert capsys.readouterr().out == (
-        f"Open the Factory view with: {ATTACH} (iTerm2 refused the command).\n"
+        f"Started. Open the Factory view with: {ATTACH} (iTerm2 refused the command).\n"
     )
 
 

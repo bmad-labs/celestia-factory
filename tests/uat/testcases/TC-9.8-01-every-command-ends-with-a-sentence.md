@@ -44,6 +44,10 @@ mkdir -p "$RUN_DIR/evidence"
   `grep -c "def window_open" "$FACTORY_HOME/runtime/$(jq -r .sha "$FACTORY_HOME/registry/runtime.json")/celestia/shared/api/impl/macos_iterm_api.py"`
   prints `1`  
 - [ ] iTerm2 is installed at `/Applications/iTerm.app` and `System Events` allows `osascript` to read it  
+- [ ] iTerm2 is 3.6 or later and its tmux pair is set, so a successful open says the exact sentence:
+  `defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 2` and
+  `defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool true`; `defaults export
+  com.googlecode.iterm2 -` shows `2` and `true`  
 - [ ] The Factory runs one court with at least one live Agent: `"$CELESTIA" status` starts with `Running.`  
 - [ ] `factory.toml` sets a budget line high enough for the day  
 
@@ -72,7 +76,7 @@ while kill -0 "$STOP_PID" 2>/dev/null; do
 done > "$RUN_DIR/evidence/tc-9801-s1-lines.txt"
 wait "$STOP_PID"
 ```  
-**Then** at least one progress line appears in every five-second window after the first
+**Then** at least one progress line appears in every five-second window after the first  
 (verify: each line in `tc-9801-s1-lines.txt` names an Agent count or says the record is being read; gaps
 between changed lines are at most 5 s, and the count of lines is at least the wait in seconds divided by 5)  
 
@@ -113,7 +117,11 @@ echo "$?" > "$RUN_DIR/evidence/tc-9801-s2-status.exit"
 
 **Given** a running Factory with a tmux control client left behind and iTerm2 quit  
 ```bash
-export CELESTIA RUN_DIR
+export FACTORY_HOME PRODUCT CELESTIA RUN_DIR
+export HARNESS="${HARNESS:?export HARNESS to tests/uat/harness}"
+# Scenario 1 stopped the Factory; start it again before the view path.
+"$CELESTIA" start "$PRODUCT" > "$RUN_DIR/evidence/tc-9801-s3-start.txt" 2>&1
+"$HARNESS/wait_until.sh" 60 5 -- tmux -L celestia has-session -t factory
 "$CELESTIA" open > "$RUN_DIR/evidence/tc-9801-s3-open-before.txt" 2>&1
 tmux -L celestia list-clients -F '#{client_name}' > "$RUN_DIR/evidence/tc-9801-s3-clients-before.txt" 2>&1
 osascript -e 'tell application "System Events" to if exists process "iTerm2" then return count of windows of process "iTerm2"
@@ -149,10 +157,14 @@ open")
 **Priority**: Critical
 **Design Ref**: `epics.md:2420-2422`; D11; `error-codes.md:61`
 
-**Given** macOS refuses the automation grant to iTerm2 (System Settings → Privacy & Security →
+**Given** macOS refuses the automation grant to iTerm2 (System Settings → Privacy & Security →  
 Automation: turn `osascript` off for iTerm2, or reset it and answer Don't Allow)  
 ```bash
-export FACTORY_HOME RUN_DIR
+export FACTORY_HOME PRODUCT CELESTIA RUN_DIR
+export HARNESS="${HARNESS:?export HARNESS to tests/uat/harness}"
+# Scenario 3 can only fail its open leg; the Factory must still run for this one.
+"$CELESTIA" start "$PRODUCT" > "$RUN_DIR/evidence/tc-9801-s4-start.txt" 2>&1
+"$HARNESS/wait_until.sh" 60 5 -- tmux -L celestia has-session -t factory
 # The grant is a GUI step: record it, do not fake it.
 printf '%s\n' "automation denied for osascript -> iTerm2" \
   > "$RUN_DIR/evidence/tc-9801-s4-grant.txt"

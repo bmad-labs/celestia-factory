@@ -6,7 +6,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from celestia.shared.domain.constants.timings import OSASCRIPT_TIMEOUT
+from celestia.shared.domain.constants.timings import ITERM_PROBE_TIMEOUT, OSASCRIPT_TIMEOUT
 from celestia.shared.domain.types.iterm_tmux_settings import ItermTmuxSettings
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -56,20 +56,23 @@ class MacosItermApi:
         quoted = f"sh -lc {shlex.quote(command)}"
         quoted = quoted.replace("\\", "\\\\").replace('"', '\\"')
         script = f'tell application "iTerm2" to create window with default profile command "{quoted}"'
-        self._run_script(script)
+        self._run_script(script, OSASCRIPT_TIMEOUT.total_seconds())
         return None
 
-    def window_open(self) -> bool:
-        """An iTerm2 window exists; the probe never launches the app and a fault answers False."""
+    def window_open(self) -> bool | None:
+        """An iTerm2 window exists; None means the probe could not answer, not "no window"."""
         if not self._app.exists():
             return False
         try:
-            completed = self._run_script(WINDOW_PROBE_SCRIPT)
+            completed = self._run_script(WINDOW_PROBE_SCRIPT, ITERM_PROBE_TIMEOUT.total_seconds())
         except FactoryError:
-            return False
-        return completed.stdout.strip().lower() == "true"
+            return None
+        answer = completed.stdout.strip().lower()
+        if answer == "true":
+            return True
+        return False if answer == "false" else None
 
-    def _run_script(self, script: str) -> subprocess.CompletedProcess[str]:
+    def _run_script(self, script: str, timeout: float) -> subprocess.CompletedProcess[str]:
         """Run `osascript` on a file (D11) and delete the file even when the call fails.
 
         A refusal, a timeout and a missing tool become short causes on a `CF613`; the script's text never
@@ -82,13 +85,13 @@ class MacosItermApi:
                 capture_output=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=OSASCRIPT_TIMEOUT.total_seconds(),
+                timeout=timeout,
                 check=False,
             )
         except subprocess.TimeoutExpired:
             raise FactoryError(
                 ErrorCode.VIEW_FAILED,
-                f"osascript did not answer within {int(OSASCRIPT_TIMEOUT.total_seconds())} s",
+                f"osascript did not answer within {int(timeout)} s",
             ) from None
         except OSError:
             raise FactoryError(ErrorCode.VIEW_FAILED, DID_NOT_RUN) from None

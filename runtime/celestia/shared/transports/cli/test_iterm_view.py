@@ -106,9 +106,9 @@ def test_should_open_one_window_when_the_two_tab_settings_are_set():
     ]
 
 
-def test_should_say_the_view_is_already_there_when_an_iterm2_window_is_open():
+def test_should_say_the_view_is_already_there_when_an_iterm2_window_and_a_factory_client_exist():
     # Arrange
-    mock_tmux = FakeTmux()
+    mock_tmux = FakeTmux(attached=True)
     mock_iterm = FakeIterm(settings=PAIR_OFF, window=True)
     target = open_view
 
@@ -130,7 +130,7 @@ def test_should_say_the_view_is_already_there_when_an_iterm2_window_is_open():
 
 def test_should_say_only_the_view_is_already_there_when_the_pair_is_set():
     # Arrange
-    mock_tmux = FakeTmux()
+    mock_tmux = FakeTmux(attached=True)
     mock_iterm = FakeIterm(window=True)
     target = open_view
 
@@ -158,6 +158,54 @@ def test_should_open_a_window_when_iterm2_is_closed_and_a_stale_tmux_client_exis
     assert result.failed is False
     assert mock_iterm.window_checks == 1
     assert mock_iterm.commands == [ATTACH]
+
+
+def test_should_open_a_window_when_iterm2_shows_a_user_window_and_no_factory_client():
+    # Arrange
+    # The common case: iTerm2 is open for the User's own shell, and no tmux client is attached.
+    mock_tmux = FakeTmux(attached=False)
+    mock_iterm = FakeIterm(window=True)
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result.sentence == OPENED
+    assert mock_iterm.commands == [ATTACH]
+
+
+def test_should_open_a_window_when_the_window_probe_cannot_answer():
+    # Arrange
+    # A denied System Events probe is unknown, not "no window": the view opens, never "already open".
+    mock_tmux = FakeTmux(attached=True)
+    mock_iterm = FakeIterm(window=None)
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result.sentence == OPENED
+    assert result.sentence != ALREADY_ATTACHED
+    assert mock_iterm.commands == [ATTACH]
+
+
+def test_should_treat_a_stale_client_with_a_user_window_as_open_when_both_signals_are_true():
+    # Arrange
+    # Accepted limit: the two signals cannot tell a stale client in a User window from a real Factory
+    # view. The case records the rarer pair as open rather than open a second window on every run.
+    mock_tmux = FakeTmux(attached=True)
+    mock_iterm = FakeIterm(window=True)
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result.sentence == ALREADY_ATTACHED
+    assert mock_iterm.commands == []
+    assert mock_tmux.placeholders == []
 
 
 def test_should_print_both_setting_paths_when_the_pair_is_not_set():
