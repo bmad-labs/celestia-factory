@@ -130,7 +130,7 @@ the design reversed.
 ## 3. Recommended approach
 
 **Direct adjustment.** Twenty-nine clauses: twenty-six approved by the User on 2026-12-04, and C27–C29 settled by
-the leader on 2026-12-05 and 2026-12-07; one clause per gap, no rollback. Each clause changed a document before any
+the leader on 2026-12-05; one clause per gap, no rollback. Each clause changed a document before any
 code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.8, 9.11, 9.12), the clause makes the
 document match it.
 
@@ -1552,10 +1552,10 @@ automation refused or osascript timeout: the answer is CF613 with one sentence a
 A refused view is a failure with a code; a missing app or an absent tmux session is the documented fallback, which
 still exits 0 with the attach line.
 
-### C29 — The view's exits and probe (leader decision, 2026-12-07)
+### C29 — The view's exits and probe (leader decision, 2026-12-05)
 
 - Tier: **detail inside AC 9.8-4**. The boundary is AC 9.8-4 (`epics.md:2421-2422`), plus D26 and D11.
-- Decision: the leader settled it under autonomous mode on 2026-12-07, after round 1's H5: the build edited four
+- Decision: the leader settled it under autonomous mode on 2026-12-05, after round 1's H5: the build edited four
   rows directly, and the proposal must carry them.
 - Owner Story: **9.8**. No behaviour change: the rows record what the code does.
 - Evidence: `user-control.md:9`, `:23`, `:26`; `macos-host.md:25`, `:32`; `shared-domain.md:141`;

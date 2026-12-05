@@ -524,7 +524,7 @@ runner wants the send-keys rung
     <tr><td>29</td>
         <td><code>designs/03-ingress-api/user-control.md:9</code>, <code>:23</code>, <code>:26</code>; <code>designs/04-egress-api/macos-host.md:25</code>, <code>:32</code>; <code>designs/01-project-structure/shared-domain.md:141</code>; <code>designs/01-project-structure/configuration.md:114</code><br>The rows the build edited in round 1 (H5).</td>
         <td><span class="del">No record of the exits, the probe's first 60 s, the script's mode and cleanup, or the launchctl 113 rule</span>.</td>
-        <td><span class="add">Leader decision, 2026-12-07: <code>open</code> exits 1 with <code>CF613</code>, <code>start</code> exits 0; first probe 60 s and later 2 s, unknown is not "no window"; script under <code>~/.celestia/&lt;repo&gt;/</code>, mode <code>0600</code>, removed in <code>finally</code>; a job is loaded unless <code>launchctl print</code> answers 113.</span></td>
+        <td><span class="add">Leader decision, 2026-12-05: <code>open</code> exits 1 with <code>CF613</code>, <code>start</code> exits 0; first probe 60 s and later 2 s, unknown is not "no window"; script under <code>~/.celestia/&lt;repo&gt;/</code>, mode <code>0600</code>, removed in <code>finally</code>; a job is loaded unless <code>launchctl print</code> answers 113.</span></td>
         <td>The proposal would <strong>miss four facts the rows already hold</strong>.</td></tr>
   </tbody>
 </table>
@@ -649,7 +649,7 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF614 SKILL_MISSING</code>.</b> A missing skill is not a missing tool (<code>CF607</code>).</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Tag every Agent pane with <code>@celestia-session</code>.</b> A relaunch replaces the kept pane; a destroyed Lab closes its panes.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Judge the iTerm2 window without launching it, and run the view script from a file.</b> <code>window_open()</code>, <code>CF613</code>, <code>osascript &lt;file&gt;</code>.</li>
-  <li><span class="badge done">approved 2026-12-04</span> <b>Record the view's exits and probe.</b> Leader decision, 2026-12-07; the build edited four rows.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Record the view's exits and probe.</b> Leader decision, 2026-12-05; the build edited four rows.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
@@ -774,7 +774,7 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
     <tr><td>29</td><td><code>designs/03-ingress-api/user-control.md:9</code>, <code>:23</code>, <code>:26</code>; <code>designs/04-egress-api/macos-host.md:25</code>, <code>:32</code>; <code>designs/01-project-structure/shared-domain.md:141</code>; <code>designs/01-project-structure/configuration.md:114</code> — the view rows the build edited</td>
         <td>The rows held the behaviour; the proposal did not carry it.</td>
         <td><span class="add">Exits, probe bounds, script file mode and cleanup, and the launchctl 113 rule recorded.</span></td>
-        <td>One record; two facts added</td><td><strong class="hl">Round 1 H5; AC 9.8-4.</strong> Leader decision 2026-12-07.</td></tr>
+        <td>One record; two facts added</td><td><strong class="hl">Round 1 H5; AC 9.8-4.</strong> Leader decision 2026-12-05.</td></tr>
   </tbody>
 </table>
 </div>
