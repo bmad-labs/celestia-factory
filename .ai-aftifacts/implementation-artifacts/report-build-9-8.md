@@ -1,7 +1,7 @@
 # Build report — Story 9.8, every command ends with a sentence
 
 **Branch**: `feat/9-8-commands-end-sentence`, base `main` at `a2ddf5ea`  
-**Build commit**: `c0f3e940` (round-1 fixes on top; see the spec's `## Fix round 1`)  
+**Build commits**: `c0f3e940` (build), `4cf437ea` (round 1), round-2 fixes on top (this file's commit); see the spec's `## Fix round 1` and `## Fix round 2`  
 **Spec**: `.ai-aftifacts/implementation-artifacts/spec-9-8-every-command-ends-with-a-sentence.md`  
 **Phase**: implement only. No VM, no `tests/uat/run/` folder.
 
@@ -9,15 +9,15 @@
 
 | File | Change |
 | --- | --- |
-| `runtime/celestia/shared/domain/apis/iterm_api.py` | `window_open() -> bool`: a `System Events` probe on the running process, so a check never launches iTerm2. |
-| `runtime/celestia/shared/api/impl/macos_iterm_api.py` | `window_open()`; `_run_script` writes the tell block to a 0600 `mkstemp` file under `~/.celestia` (or `script_folder`), runs `osascript <file>`, unlinks it in `finally`; refusal, timeout and missing tool raise `FactoryError(CF613, short cause)` with no stderr or script text; a missing app still returns the reason string. |
-| `runtime/celestia/shared/transports/cli/iterm_view.py` | `ViewAnswer(sentence, failed)`; `open_view` judges `iterm.window_open()` instead of `tmux.view_attached()`; a `CF613` from `open_window` becomes a failed answer, every other reason keeps exit 0. |
-| `runtime/celestia/apps/cli_app.py` | `open` renders `CF613` on a failed view; `start` uses `_with_view` and does the same while a missing app keeps `Started. Open …` and exit 0; `status` passes launchd and a lazy label. |
+| `runtime/celestia/shared/domain/apis/iterm_api.py` | `window_open() -> bool \| None`: a `System Events` probe on the running process, so a check never launches iTerm2; `None` is an unanswered probe, not "no window"; the first probe waits 60 s for the grant, later probes 2 s. |
+| `runtime/celestia/shared/api/impl/macos_iterm_api.py` | `window_open()` with a first-60/later-2 bound; `_run_script` writes the tell block to a 0600 `mkstemp` file under `~/.celestia` (or `script_folder`), runs `osascript <file>`, unlinks it in `finally`; refusal, timeout, missing tool and an unwritable folder raise `FactoryError(CF613, short cause)` with no stderr or script text; a missing app still returns the reason string. |
+| `runtime/celestia/shared/transports/cli/iterm_view.py` | `ViewAnswer(sentence, failed)`; "already open" needs `window_open() is True` and `view_attached()`; an unanswered probe opens; view-check and placeholder faults become the `CF613` sentence; after an open it waits up to the session wait for the client, so a second open adds no window. |
+| `runtime/celestia/apps/cli_app.py` | `open` renders `CF613` and exits 1 on a failed view; `start` keeps `Started.`, its data and exit 0, and adds `CF613: ` and the sentence; `status` passes launchd and a lazy label. |
 | `runtime/celestia/shared/domain/apis/launchd_api.py` | `is_loaded(label) -> bool`. |
 | `runtime/celestia/shared/api/impl/macos_launchd_api.py` | `is_loaded` reuses the private `launchctl print` read; an unreadable launchctl answers `True`, so an unknown job keeps `CF601`. |
 | `runtime/celestia/shared/transports/cli/runner_commands.py` | `status(runner, launchd, label)`: the runner's live answer wins; `CF601` plus an unloaded job answers `{"state": "stopped", "summary": "Stopped. No Agent runs."}` with exit 0; a loaded job keeps `CF601`; the label is read only after a refusal. |
-| `runtime/celestia/shared/api/impl/test_macos_iterm_api.py` | File-based script test, file deletion on failure, short-cause `CF613` cases, four `window_open` cases. |
-| `runtime/celestia/shared/transports/cli/test_iterm_view.py` | First failing test (stale client, closed iTerm2), window-open and `CF613` cases; attached cases now use the iTerm2 window. |
+| `runtime/celestia/shared/api/impl/test_macos_iterm_api.py` | File-based script test, file deletion on failure, short-cause `CF613` cases, default folder and unwritable folder, first-60/later-2 probe. |
+| `runtime/celestia/shared/transports/cli/test_iterm_view.py` | First failing test (stale client, closed iTerm2), both-signal cases, unanswered probe, client-attach wait, second-open race, view-check and placeholder faults. |
 | `runtime/celestia/shared/transports/cli/test_runner_commands.py` | Three `status` cases; `FakeLaunchd.is_loaded`. |
 | `runtime/celestia/apps/test_cli_app.py` | Status offline case; open and start `CF613` cases; script capture replaces the `-e` assertions. |
 | `tests/uat/testcases/TC-9.8-01-every-command-ends-with-a-sentence.md` | New case, `NOT RUN` (drivable, unscheduled). |
@@ -40,7 +40,7 @@
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1151 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6606 passed, 0 failed** in 6 min 17 s |
+| 3 | `pytest` | **6624 passed, 0 failed** in 6 min 37 s |
 | 4 | `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
 
 **Red before the fix**: `test_should_open_a_window_when_iterm2_is_closed_and_a_stale_tmux_client_exists`

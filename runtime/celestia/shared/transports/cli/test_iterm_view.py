@@ -20,13 +20,31 @@ PAIR_OFF = ItermTmuxSettings(version="3.7.3", open_tmux_windows_in=1, auto_hide_
 
 
 class FakeTmux:
-    """The session runs once `up_after` has_session checks have failed."""
+    """The session runs once `up_after` has_session checks have failed.
 
-    def __init__(self, up_after=0, attached=False, name_error=None):
+    `client_on_open` models the control client that attaches a moment after a window opens; `attached_after`
+    delays it by that many `view_attached` polls instead.
+    """
+
+    def __init__(
+        self,
+        up_after=0,
+        attached=False,
+        name_error=None,
+        attached_after=None,
+        attached_error=None,
+        placeholder_error=None,
+        client_on_open=True,
+    ):
         self.up_after = up_after
         self.checks = 0
         self.attached = attached
         self.name_error = name_error
+        self.attached_after = attached_after
+        self.attached_error = attached_error
+        self.placeholder_error = placeholder_error
+        self.client_on_open = client_on_open
+        self.client_checks = 0
         self.placeholders = []
         self.named = 0
 
@@ -35,6 +53,11 @@ class FakeTmux:
         return self.checks > self.up_after
 
     def view_attached(self):
+        self.client_checks += 1
+        if self.attached_error is not None:
+            raise self.attached_error
+        if self.attached_after is not None:
+            return self.client_checks > self.attached_after
         return self.attached
 
     def name_tabs_after_windows(self):
@@ -43,16 +66,29 @@ class FakeTmux:
             raise self.name_error
 
     def open_placeholder(self, tab, text):
+        if self.placeholder_error is not None:
+            raise self.placeholder_error
         self.placeholders.append((tab, text))
+        if self.client_on_open and self.attached_after is None:
+            self.attached = True
 
 
 class FakeIterm:
-    def __init__(self, reason=None, settings=TABS_SET, error=None, window=False, open_error=None):
+    def __init__(
+        self,
+        reason=None,
+        settings=TABS_SET,
+        error=None,
+        window=False,
+        open_error=None,
+        window_error=None,
+    ):
         self.reason = reason
         self.settings = settings
         self.error = error
         self.window = window
         self.open_error = open_error
+        self.window_error = window_error
         self.commands = []
         self.settings_reads = 0
         self.window_checks = 0
@@ -65,6 +101,8 @@ class FakeIterm:
 
     def window_open(self):
         self.window_checks += 1
+        if self.window_error is not None:
+            raise self.window_error
         return self.window
 
     def open_window(self, command):
@@ -206,6 +244,102 @@ def test_should_treat_a_stale_client_with_a_user_window_as_open_when_both_signal
     assert result.sentence == ALREADY_ATTACHED
     assert mock_iterm.commands == []
     assert mock_tmux.placeholders == []
+
+
+def test_should_wait_for_the_client_to_attach_before_it_answers_opened():
+    # Arrange
+    # The window exists before `sh -lc tmux -CC attach` has run; the open waits for the client.
+    mock_tmux = FakeTmux(attached_after=2)
+    mock_iterm = FakeIterm(window=False)
+    clock = FakeClock()
+    target = open_view
+
+    # Act
+    result = target(
+        mock_tmux,
+        mock_iterm,
+        wait=timedelta(seconds=5),
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+    )
+
+    # Assert
+    assert result.sentence == OPENED
+    assert mock_tmux.client_checks == 3
+    assert clock.now == pytest.approx(0.5)
+    assert mock_iterm.commands == [ATTACH]
+
+
+def test_should_not_open_a_second_window_when_a_second_open_runs_after_the_client_attaches():
+    # Arrange
+    mock_tmux = FakeTmux(attached_after=2)
+    mock_iterm = FakeIterm(window=False)
+    clock = FakeClock()
+
+    # Act
+    first = open_view(
+        mock_tmux,
+        mock_iterm,
+        wait=timedelta(seconds=5),
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+    )
+    mock_iterm.window = True
+    second = open_view(
+        mock_tmux,
+        mock_iterm,
+        wait=timedelta(seconds=5),
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+    )
+
+    # Assert
+    assert first.sentence == OPENED
+    assert second.sentence == ALREADY_ATTACHED
+    assert mock_iterm.commands == [ATTACH]
+
+
+def test_should_answer_cf613_when_the_window_check_raises():
+    # Arrange
+    mock_iterm = FakeIterm(window_error=FactoryError(ErrorCode.UNKNOWN, "the view check did not answer"))
+    target = open_view
+
+    # Act
+    result = target(FakeTmux(), mock_iterm)
+
+    # Assert
+    assert result.failed is True
+    assert result.sentence == (f"Open the Factory view with: {ATTACH} (the view check did not answer).")
+
+
+def test_should_answer_cf613_when_the_tmux_client_check_raises():
+    # Arrange
+    mock_tmux = FakeTmux(attached_error=FactoryError(ErrorCode.UNKNOWN, "tmux list-clients did not run"))
+    mock_iterm = FakeIterm(window=True)
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result.failed is True
+    assert result.sentence == (f"Open the Factory view with: {ATTACH} (tmux list-clients did not run).")
+    assert mock_iterm.commands == []
+
+
+def test_should_answer_cf613_when_the_placeholder_cannot_open():
+    # Arrange
+    mock_tmux = FakeTmux(placeholder_error=FactoryError(ErrorCode.UNKNOWN, "tmux new-window did not run"))
+    mock_iterm = FakeIterm(window=False)
+    target = open_view
+
+    # Act
+    result = target(mock_tmux, mock_iterm)
+
+    # Assert
+    assert result.failed is True
+    assert result.sentence == (f"Open the Factory view with: {ATTACH} (tmux new-window did not run).")
+    assert mock_iterm.commands == []
 
 
 def test_should_print_both_setting_paths_when_the_pair_is_not_set():

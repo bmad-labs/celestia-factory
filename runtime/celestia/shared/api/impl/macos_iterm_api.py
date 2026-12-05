@@ -46,6 +46,8 @@ class MacosItermApi:
         self._run = run
         # D11: `osascript <file>`, never `-e`; the file lives under the User's Factory data, not `/tmp`.
         self._script_folder = script_folder or Path.home() / ".celestia"
+        # The first probe may wait for the User to answer macOS's System Events grant; later ones are short.
+        self._probe_wait = OSASCRIPT_TIMEOUT.total_seconds()
 
     def open_window(self, command: str) -> str | None:
         # Without the app, AppleScript can show a "Where is iTerm2?" dialog instead of failing.
@@ -60,13 +62,19 @@ class MacosItermApi:
         return None
 
     def window_open(self) -> bool | None:
-        """An iTerm2 window exists; None means the probe could not answer, not "no window"."""
+        """An iTerm2 window exists; None means the probe could not answer, not "no window".
+
+        The first probe waits as long as any `osascript` call, because macOS shows its System Events grant
+        then; a later probe uses the short bound, since a User dialog is not a 2 s event.
+        """
         if not self._app.exists():
             return False
         try:
-            completed = self._run_script(WINDOW_PROBE_SCRIPT, ITERM_PROBE_TIMEOUT.total_seconds())
+            completed = self._run_script(WINDOW_PROBE_SCRIPT, self._probe_wait)
         except FactoryError:
             return None
+        finally:
+            self._probe_wait = ITERM_PROBE_TIMEOUT.total_seconds()
         answer = completed.stdout.strip().lower()
         if answer == "true":
             return True
@@ -107,14 +115,18 @@ class MacosItermApi:
             self._script_folder.mkdir(parents=True, exist_ok=True)
             handle, name = tempfile.mkstemp(prefix="view-", suffix=".applescript", dir=self._script_folder)
         except OSError:
-            raise FactoryError(ErrorCode.VIEW_FAILED, DID_NOT_RUN) from None
+            raise FactoryError(
+                ErrorCode.VIEW_FAILED, f"the view script could not be written in {self._script_folder}"
+            ) from None
         path = Path(name)
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as file:
                 file.write(script)
         except OSError:
             path.unlink(missing_ok=True)
-            raise FactoryError(ErrorCode.VIEW_FAILED, DID_NOT_RUN) from None
+            raise FactoryError(
+                ErrorCode.VIEW_FAILED, f"the view script could not be written in {self._script_folder}"
+            ) from None
         return path
 
     def tmux_settings(self) -> ItermTmuxSettings:

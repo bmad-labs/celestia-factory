@@ -346,11 +346,15 @@ def _with_view(response: Response, view: ViewAnswer) -> Response:
     """The start's answer and the view's sentence, whichever view came back.
 
     A refused view never hides that the Factory started: its answer keeps `Started.` and its data, adds
-    the one sentence, and exits 0. `celestia open` alone is the command that fails on the view (`CF613`).
+    the one sentence with `CF613` named, and exits 0. `celestia open` alone is the command that fails on
+    the view (`CF613`, exit 1).
     """
+    summary = f"{plain_summary(response)} {view.sentence}"
+    if view.failed:
+        summary = f"{plain_summary(response)} CF613: {view.sentence}"
     return Response.ok(
         response.message,
-        (response.data or {}) | {"summary": f"{plain_summary(response)} {view.sentence}"},
+        (response.data or {}) | {"summary": summary},
     )
 
 
