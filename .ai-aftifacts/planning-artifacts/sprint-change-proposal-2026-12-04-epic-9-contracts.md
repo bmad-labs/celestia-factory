@@ -50,6 +50,7 @@ one gap.
 | C21 | The layout names no `gate/wiki/` | D17; AD-1 | `README.md:129` names `state/` and `merge/`; a publish that resets `merge/` breaks the plan read |
 | C22 | `CF610` omits the duplicate setup slug | AC 9.4-1 | The plan read refuses it, and the message lists seven plan rules without it |
 | C23 | `LaunchdApi` has no reload that outlives the runner | AC 9.13-2 (`epics.md:2540-2542`); AD-1 | `restart` boots the job out inside the call, so the calling runner dies before the call returns |
+| C24 | The inbox row omits the old-notice rule | AC 9.1-2 (`epics.md:2227-2229`); RD-4 | `modules.md:285` says "returns the unacked items and acks them", with no session rule |
 
 ## 2. Impact analysis
 
@@ -60,7 +61,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 
 | Story | Clauses | Effect |
 | --- | --- | --- |
-| 9.1 | C5.3 | The holdout note states the exclude-pathspec rule its fifth AC tests |
+| 9.1 | C5.3, C24 | The holdout note states the exclude-pathspec rule its fifth AC tests, and the inbox row states the old-notice rule its second AC tests |
 | 9.3 | C5.1, C9, C10 | The build-result row names the Validator wake, the final-save row names the end reason, and the sequence splits the hook read from the loop write |
 | 9.4 | C5.2, C19, C20 | The sync sentence is removed, and a setup Story's worktree and baseline are recordable and named |
 | 9.8 | C2 | `celestia open` and `start` get the code its fourth AC needs |
@@ -83,7 +84,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/02-factory-records/_catalog.json` | C4 | One kind, `hold.draft-cleared` |
 | `designs/03-ingress-api/_api.json` | C4 | `control.hold` gains `clear_draft` and `CF302` |
 | `designs/03-ingress-api/user-control.md` | C4 | The CLI row names `--clear-draft` |
-| `designs/01-project-structure/modules.md` | C4, C5, C9 | `control` writes the new kind; `ReadBuildResultUseCase` wakes the Validator; the sync sentence is removed; `ConfirmFinalSaveUseCase` names the end reason |
+| `designs/01-project-structure/modules.md` | C4, C5, C9, C24 | `control` writes the new kind; the build-result row wakes the Validator; the sync sentence is removed; the final-save row names the end reason; the inbox row names the session rule |
 | `designs/05-claude-code-integration/hooks.md` | C5 | One sentence on exclude pathspecs |
 | `designs/README.md` | C4 | One catalog row for the new kind |
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
@@ -118,9 +119,9 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-three clauses, one clause per gap, no rollback. Each clause changed a document before
-any code depended on the old wording; where code exists (9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the document
-match it.
+**Direct adjustment.** Twenty-four clauses, one clause per gap, no rollback. Each clause changed a document before
+any code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the
+document match it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
 
@@ -1302,6 +1303,36 @@ One child, one job: the child outlives the runner, so the bootout and bootstrap 
 write, and the new job starts on `runtime/<sha>/`. The runner does not write after the call, and the `loop` issues it
 at its end, after the state commit.
 
+### C24 — The inbox hides an old notice; the tripwire ignores an exclude pathspec
+
+- Tier: **detail inside AC 9.1-2 and 9.1-5**. The boundaries are AC 9.1-2 (`epics.md:2227-2229`) and AC 9.1-5
+  (`epics.md:2245-2246`); RD-4 (`reliability-decisions.md:35-45`) and AD-10 decide both behaviours.
+- Boundary: AC 9.1-2, AC 9.1-5; RD-4; AD-10.
+- Owner Story: **9.1**. Blocks it: **no**. The code implements both rules; the two rows state them incompletely.
+- Evidence: `modules.md:285` says only "returns the unacked items and acks them"; `hooks.md:50` already carries the
+  exclude-pathspec sentence from C5.3.
+- Why no new decision: RD-4 and AD-10 decide both; the rows lag behind.
+
+**C24.1 — `designs/01-project-structure/modules.md:285`** (the `ReadInboxUseCase` row).
+
+OLD:
+
+```
+| `ReadInboxUseCase` | `agent.inbox` | Returns the caller's unacked items and acks them | `InboxPresenter` |
+```
+
+NEW:
+
+```
+| `ReadInboxUseCase` | `agent.inbox` | Returns the caller's unacked items and acks them; a shutdown `notice` carries the `session_id` it was written for, and one written before the caller's latest `session.started` is hidden and acked in the same call, whose answer then holds the next item (RD-4) | `InboxPresenter` |
+```
+
+**C24.2 — `designs/05-claude-code-integration/hooks.md:50`** (the holdout note).
+
+The sentence the clause asks for is already there, added by C5.3: "A `Bash` exclude pathspec (`:!`, `:(exclude)`) is
+not a holdout read: it denies nothing, writes no `guard.alert` and sets no `holdout_read` (AD-10, Story 9.1)." No
+line changes; C24 records that the two clauses ask for the same sentence.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -1316,7 +1347,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty-three contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the twenty-four contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1350,6 +1381,8 @@ Success criteria:
 - C22: `CF610` names the duplicate setup slug and the message names the slug.
 - C23: `LaunchdApi` names `reload_after_exit(label, plist)`, and the row states the no-write rule and the loop's
   place after the state commit.
+- C24: the inbox row states the session rule for a shutdown notice; the holdout note already states the
+  exclude-pathspec rule (C5.3), and no line changes there.
 - No other line changes.
 
 ## 6. Evidence conflicts
@@ -1371,6 +1404,7 @@ Success criteria:
 | E13 | Clause 14 says to add `isDraft` to `06-data-modeling/github-objects` "if the `PullRequestState` value object is described there". No such file exists, and no value object in `06-data-modeling` describes a PR. | Settled as not applicable: the field lives in the Read PR row and its `--json` list, and `ready_pr(n)` in `GitHubApi`. |
 | E14 | `check_gh.py` never ran against `gh pr ready` before C14. | Confirmed: it now counts 33 commands and 17 subcommands, 0 problems, so the installed `gh` knows `pr ready` and `--repo`. |
 | E15 | The design edits for clauses 11–14 and C15 were made in a working tree that was not committed, and were absent when C16 was applied. | **Settled by later commits**: `8683f34` (draft PR, `isDraft`, ready row, `ready_pr`, the `body` fields) and `f787e78` (`CF208`); the tree now carries clauses 11–16. C17 is applied on that state. |
+| E16 | Clause 24 repeats C5.3's holdout sentence. | Settled: `hooks.md:50` already carries it; C24.2 changes no line and the clause records the overlap. |
 
 Out of scope, recorded for the leader:
 
