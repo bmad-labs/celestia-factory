@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 from collections.abc import Callable
@@ -49,6 +50,7 @@ from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.blueprint_parts import check_blueprint
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.lab_slot import live_labs
+from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -59,6 +61,7 @@ logger = logging.getLogger(__name__)
 STALE_WORKTREE_PROBLEM = "worktree-stale:{role}"
 LABS_LOG = "labs.jsonl"
 LAB_PROBLEM = "labs"
+LAB_WORKTREE_PROBLEM = "lab-worktree:{lab}"
 HEAD = "HEAD"
 
 
@@ -160,7 +163,7 @@ class StartFactoryUseCase:
         self._create_labels()
         running = self._launch_shared_agents(pin)
         # Every open Lab keeps its App Validator: a stop ends it, and the next start brings it back (D17).
-        running += self._launch_open_labs(pin)
+        self._launch_open_labs(pin, running)
         self._hold_awake()
         headline = f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{warning}"
         return FactoryStatusPresenter.running(headline, self._health.problems())
@@ -321,13 +324,15 @@ class StartFactoryUseCase:
                 ) from None
         return running
 
-    def _launch_open_labs(self, pin: str) -> list[str]:
+    def _launch_open_labs(self, pin: str, running: list[str]) -> None:
         """Bring every open Lab's App Validator back before the start answers (D17, AD-1).
 
-        A live Validator stays; a dead one resumes its transcript, and one with no entry starts fresh in
-        `work/<lab>/validator`. A `labs.jsonl` that does not read opens a health problem and launches
-        nothing, so a broken file never hides the shared Agents that are already up.
+        A live Validator stays; a dead one resumes the newest session its log holds, and one with no
+        transcript starts fresh in `work/<lab>/validator`. A missing worktree is one health problem and
+        that Lab is skipped, never handed to tmux. A `labs.jsonl` that does not read, or that holds a
+        torn line, opens a health problem and hides no shared Agent; a later clean read closes it.
         """
+        torn = self._labs_has_torn_line()
         try:
             records = self._records.records(LABS_LOG)
         except (FactoryError, OSError, KeyError, TypeError, ValueError) as error:
@@ -337,7 +342,16 @@ class StartFactoryUseCase:
             )
             logger.warning(message)
             self._health.add(LAB_PROBLEM, message, self._now())
-            return []
+            return
+        if torn:
+            message = (
+                f"{LABS_LOG} holds a line that does not read, so no open Lab it names was checked. "
+                "Fix the file, then run `celestia start` again."
+            )
+            logger.warning(message)
+            self._health.add(LAB_PROBLEM, message, self._now())
+        else:
+            self._health.remove(LAB_PROBLEM)
         names = {
             str(record.fields["lab_id"]): str(record.fields["validator_name"])
             for record in records
@@ -347,7 +361,6 @@ class StartFactoryUseCase:
         }
         live = {agent.session_id for agent in self._claude.agents(pin) if agent.is_live}
         registered = {session.agent_id: session for session in self._registry.sessions()}
-        running: list[str] = []
         for lab in live_labs(records):
             agent_id = f"{lab}-validator"
             session = registered.get(agent_id)
@@ -358,15 +371,72 @@ class StartFactoryUseCase:
             command = relaunch_command(
                 agent_id,
                 Role.VALIDATOR,
-                session.session_id if session is not None else "",
+                session.session_id if session is not None else self._last_session_id(agent_id),
                 self._home,
                 self._claude_config,
                 session.holdout_read if session is not None else False,
             )
             if command is None:
                 continue
-            running.append(self._bus.execute(replace(command, display_name=names.get(lab))))
-        return running
+            if not command.cwd.is_dir():
+                message = (
+                    f"{command.cwd} is gone, so {agent_id} was not launched. Restore the Lab worktree, "
+                    "then run `celestia start` again."
+                )
+                logger.warning(message)
+                self._health.add(LAB_WORKTREE_PROBLEM.format(lab=lab), message, self._now())
+                continue
+            try:
+                running.append(self._bus.execute(replace(command, display_name=names.get(lab))))
+            except FactoryError as error:
+                if not running:
+                    raise
+                raise FactoryError(
+                    error.error_code, f"{error.message}. Agents running: {', '.join(running)}"
+                ) from None
+            self._health.remove(LAB_WORKTREE_PROBLEM.format(lab=lab))
+
+    def _last_session_id(self, agent_id: str) -> str:
+        """The newest session id this Agent's own log holds, or `""` when it holds none.
+
+        `control.stop` deletes the registry entry, so the sessions log is the only record a later start
+        has of the session it must resume (AD-1, RD-4).
+        """
+        path = record_source("sessions", agent_id=agent_id)
+        if path is None:
+            return ""
+        try:
+            records = self._records.records(path)
+        except (FactoryError, OSError, KeyError, TypeError, ValueError) as error:
+            logger.warning("%s: the session log did not read, so no id resumes: %s", agent_id, error)
+            return ""
+        started = [
+            record
+            for record in records
+            if record.kind == "session.started" and isinstance(record.fields.get("session_id"), str)
+        ]
+        if not started:
+            return ""
+        return str(max(started, key=lambda record: record.time).fields["session_id"])
+
+    def _labs_has_torn_line(self) -> bool:
+        """True when `labs.jsonl` holds a line the record store would skip, so the start can say so."""
+        try:
+            text = (self._home.factory_root / LABS_LOG).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return True
+        for line in text.splitlines():
+            if not line.strip():
+                continue
+            try:
+                document = json.loads(line)
+            except ValueError:
+                return True
+            if not isinstance(document, dict):
+                return True
+        return False
 
     def _lock_held(self, agent_id: str, session_id: str) -> bool:
         """True when the lock is held; a lock this probe cannot read refuses the start."""

@@ -84,6 +84,9 @@ jq -r --arg a "$ROLE" '.sessions[] | select(.agent_id == $a) | [.session_id, .st
 is later than the old notice's `time` in
 `grep '"item":"notice"' "$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl" | tail -1 | jq -r .time`)  
 
+**And** the resumed session keeps the id the stop ended  
+(verify: the first field of `$RUN_DIR/evidence/tc-9102-session-after.txt` equals `$OLD_SESSION`)  
+
 **And** the Agent's first `agent.inbox` call acknowledges the old notice and does not return it  
 (verify: the newest `"kind":"inbox.acked"` record in `$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl` holds
 `$OLD_NOTICE` in `items`; the Agent's transcript under
@@ -108,6 +111,16 @@ LAB_ID="${LAB_ID:?export LAB_ID to the open Lab}"
 grep '"kind":"lab.created"' "$FACTORY_HOME/factory/labs.jsonl" | tail -1 \
   > "$RUN_DIR/evidence/tc-9103-lab.json"
 printf '%s-validator\n' "$LAB_ID" > "$RUN_DIR/evidence/tc-9103-agent.txt"
+OLD_VALIDATOR_SESSION="$(awk -v a="$LAB_ID-validator" '$1 == a {print $2}' "$RUN_DIR/evidence/tc-9101-sessions.txt")"
+test -n "$OLD_VALIDATOR_SESSION"
+celestia stop > "$RUN_DIR/evidence/tc-9103-stop.txt" 2>&1 || true
+cat > "$RUN_DIR/evidence/tc-9103-gone.sh" <<'SH'
+#!/bin/sh
+! jq -e --arg a "$LAB_ID-validator" '.sessions[] | select(.agent_id == $a)' \
+  "$FACTORY_HOME/registry/sessions.json" >/dev/null
+SH
+chmod +x "$RUN_DIR/evidence/tc-9103-gone.sh"
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 180 2 -- "$RUN_DIR/evidence/tc-9103-gone.sh"
 ```  
 **When** `celestia start` runs again  
 ```bash
@@ -120,8 +133,50 @@ jq -r --arg a "$LAB_ID-validator" '.sessions[] | select(.agent_id == $a) | [.age
 (verify: `$RUN_DIR/evidence/tc-9103-validator.txt` holds one line whose display name is the Lab's
 `validator_name`, and `tmux -L celestia list-panes -a -F '#{window_name}'` names it)  
 
+**And** it resumed the session the stop ended, not a fresh one  
+(verify: the second field of `$RUN_DIR/evidence/tc-9103-validator.txt` equals `$OLD_VALIDATOR_SESSION`,
+and `grep '"kind":"session.started"' "$FACTORY_HOME/factory/labs/$LAB_ID/agents/$LAB_ID-validator/sessions.jsonl" | tail -1 | jq -r .resumed` is `true`)  
+
 **And** `start` names it in its own answer  
 (verify: `grep -c "App Validator\\|$(cut -f3 "$RUN_DIR/evidence/tc-9103-validator.txt")" "$RUN_DIR/evidence/tc-9103-start.txt"` prints a number above `0`)  
+
+---
+
+### Scenario 4: A Bash exclude pathspec is not a holdout read
+
+**Priority**: Critical
+**Design Ref**: `epics.md:2241-2243`; AD-10; G4
+
+**Given** a live Role session and no `holdout-read` alert for it  
+```bash
+export FACTORY_HOME RUN_DIR
+ROLE="${ROLE:?export ROLE to a shared Agent of the live court}"
+SESSION_ID="$(jq -r --arg a "$ROLE" '.sessions[] | select(.agent_id == $a) | .session_id' \
+  "$FACTORY_HOME/registry/sessions.json" | head -1)"
+ALERTS_BEFORE="$(grep -c '"rule":"holdout-read"' "$FACTORY_HOME/factory/alerts.jsonl" 2>/dev/null || true)"
+ALERTS_BEFORE="${ALERTS_BEFORE:-0}"
+printf '%s\n' "$SESSION_ID" > "$RUN_DIR/evidence/tc-9104-session.txt"
+```  
+**When** the Role's `PreToolUse` hook judges a `Bash` command that excludes the holdout folder  
+```bash
+export PROJECT_ROOT FACTORY_HOME RUN_DIR ROLE SESSION_ID
+CWD="$FACTORY_HOME/work/$ROLE"
+(
+  cd "$CWD"
+  FACTORY_HOME="$FACTORY_HOME" FACTORY_AGENT_ID="$ROLE" FACTORY_ROLE="$ROLE" \
+    uv run --no-project "$PROJECT_ROOT/runtime/celestia/apps/hook_app.py" pre-tool-use <<JSON
+{"session_id":"$SESSION_ID","cwd":"$CWD","tool_name":"Bash","tool_input":{"command":"git diff -- ':!.ai-aftifacts/planning-artifacts/holdouts/**'"}}
+JSON
+) > "$RUN_DIR/evidence/tc-9104-hook.txt" 2>&1
+```  
+**Then** the hook allows the call  
+(verify: `$RUN_DIR/evidence/tc-9104-hook.txt` holds no `"permissionDecision":"deny"`)  
+
+**And** no alert and no holdout mark follow  
+(verify: `grep -c '"rule":"holdout-read"' "$FACTORY_HOME/factory/alerts.jsonl"` still equals
+`$ALERTS_BEFORE`, `grep -c 'holdout-read' "$FACTORY_HOME/spool/hooks.jsonl" 2>/dev/null || true` adds no
+row, and `jq -r --arg a "$ROLE" '.sessions[] | select(.agent_id == $a) | .holdout_read' "$FACTORY_HOME/registry/sessions.json"`
+is not `true`)  
 
 ---
 
