@@ -154,6 +154,36 @@ def test_should_exit_three_with_cf614_naming_the_skill_and_the_product_when_inst
     assert str(tmp_path) in printed["message"]
 
 
+def test_should_refuse_cf614_when_install_check_runs_outside_a_product(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    target = main
+
+    # Act
+    exit_code = target(["install-check", "--json"], ALL_PRESENT.get, install=FakeClaudeInstall())
+
+    # Assert
+    printed = json.loads(capsys.readouterr().out)
+    assert exit_code == 3
+    assert printed["code"] == "CF614"
+    assert str(tmp_path) in printed["message"]
+
+
+def test_should_name_the_skill_check_in_the_install_check_help(capsys):
+    # Arrange
+    target = main
+
+    # Act
+    with pytest.raises(SystemExit) as exited:
+        target(["install-check", "--help"])
+    help_text = capsys.readouterr().out
+
+    # Assert
+    assert exited.value.code == 0
+    assert "Role skills" in help_text
+    assert "--tools-only" in help_text
+
+
 def test_should_print_plain_summary_when_json_is_not_asked(capsys):
     # Arrange
     probe = (ALL_PRESENT | {"uv": "uv 0.10.9"}).get

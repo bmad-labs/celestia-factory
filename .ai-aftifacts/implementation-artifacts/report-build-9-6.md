@@ -46,3 +46,20 @@ One Story commit on this branch. `git log --oneline main..HEAD` is the evidence.
 
 None. UAT `TC-9.6-01` is `NOT RUN` (drivable, unscheduled); no VM and no `tests/uat/run/` folder was
 used. The live court refusal and a User-run BMAD install are not proven.
+
+## Fix round 1
+
+The fallback is now named in the Dev skill; `start` reads the `origin/staging` tree the Agents load; a
+pre-9.6 product (Role skills with no declaration) is refused; the demo script uses `--tools-only` and
+prints the BMAD install step; the parser refuses a missing frontmatter, an empty `requires-skills:` and a
+self fallback; user-level skills count; the full check needs its product; the shipped declarations, the
+multi-need grouping, the help text and the UAT `mv` order are pinned.
+
+| Gate | Result |
+| --- | --- |
+| 1 `ruff format --check` | 1145 files already formatted |
+| 2 `ruff check` | All checks passed! |
+| 3 `pytest` | **6518 passed, 0 failed** (6 min 24 s) |
+| 4 `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+18 Python tests and one installer test were added; `TC-9.6-01` remains `NOT RUN` (drivable, unscheduled).

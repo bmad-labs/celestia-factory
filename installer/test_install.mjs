@@ -331,6 +331,19 @@ test("should run the Story 1.1 check through uv and pass its exit code and outpu
   assert.equal(passed.exitCode, 0);
 });
 
+test("should run the demo tool gate with --tools-only and print the BMAD install step", () => {
+  // Arrange
+  const setup = fs.readFileSync(path.join(PACKAGE_ROOT, "docs", "demo", "setup.sh"), "utf8");
+
+  // Act
+  const toolsOnly = /install-check --tools-only/.test(setup);
+  const bmad = /npx bmad-method@6\.12\.4 install/.test(setup);
+
+  // Assert
+  assert.equal(toolsOnly, true);
+  assert.equal(bmad, true);
+});
+
 for (const [condition, spawnResult] of [
   ["the tool check is killed", { status: null, signal: "SIGKILL" }],
   ["uv cannot be started", { error: Object.assign(new Error("spawn uv EACCES"), { code: "EACCES" }) }],

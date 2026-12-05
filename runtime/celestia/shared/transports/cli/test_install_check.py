@@ -1,9 +1,11 @@
+import shutil
 from pathlib import Path
 
 import pytest
 
 from celestia.shared.domain.rules.tool_check import check_tool
 from celestia.shared.files.repositories.skill_file_repository import FileSkillRepository
+from celestia.shared.transports.cli import install_check
 from celestia.shared.transports.cli.install_check import (
     check_claude_install,
     claude_requirement,
@@ -43,7 +45,7 @@ def test_should_print_one_line_per_tool_and_exit_zero_when_all_tools_pass():
     target = run_install_check
 
     # Act
-    response, summary = target(probe, _passed_claude())
+    response, summary = target(probe, _passed_claude(), tools_only=True)
 
     # Assert
     assert response.exit_code == 0
@@ -100,7 +102,7 @@ def test_should_name_tool_and_fail_with_cf607_when_tool_is_missing_or_too_old(
     target = run_install_check
 
     # Act
-    response, summary = target(probe, _passed_claude())
+    response, summary = target(probe, _passed_claude(), tools_only=True)
 
     # Assert
     result = response.to_dict()
@@ -122,7 +124,7 @@ def test_should_refuse_with_cf607_naming_the_factory_path_when_the_pinned_instal
     )
 
     # Act
-    response, summary = target(probe, _passed_claude(installed=False))
+    response, summary = target(probe, _passed_claude(installed=False), tools_only=True)
 
     # Assert
     assert response.exit_code == 3
@@ -201,6 +203,8 @@ def test_should_refuse_naming_the_missing_skill_the_product_path_and_the_bmad_co
     assert "bmad-build-auto" in result["message"]
     assert "bmad-build" in result["message"]
     assert "npx bmad-method@6.12.4 install" in result["message"]
+    assert f"run `npx bmad-method@6.12.4 install` in {tmp_path}" in result["message"]
+    assert "\n" not in result["message"]
     assert str(tmp_path) in summary
 
 
@@ -268,3 +272,116 @@ def test_should_check_tools_only_when_the_installer_asks_and_the_product_has_no_
     # Assert
     assert response.exit_code == 0
     assert summary.splitlines()[-1] == "All 5 tools pass."
+
+
+def test_should_refuse_a_full_check_with_no_product_when_the_repository_is_given():
+    # Arrange
+    target = run_install_check
+
+    # Act
+    act = lambda: target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository())
+
+    # Assert
+    with pytest.raises(ValueError) as raised:
+        act()
+    assert "tools_only" in str(raised.value)
+
+
+def test_should_refuse_a_role_skill_with_no_frontmatter_when_the_product_is_read(tmp_path):
+    # Arrange
+    folder = tmp_path / ".claude" / "skills" / "factory-dev"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text("# Dev Agent\n", encoding="utf-8")
+    target = run_install_check
+
+    # Act
+    response, summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    assert response.exit_code == 3
+    assert response.to_dict()["code"] == "CF614"
+    assert "no readable frontmatter" in summary
+
+
+def test_should_refuse_a_product_whose_role_skills_declare_nothing_when_the_product_is_read(tmp_path):
+    # Arrange
+    _role_skill(tmp_path, "factory-dev", None)
+    target = run_install_check
+
+    # Act
+    response, summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    assert response.exit_code == 3
+    assert response.to_dict()["code"] == "CF614"
+    assert "npx celestia-factory install" in response.to_dict()["message"]
+    assert "requires-skills" in summary
+
+
+def test_should_accept_a_user_level_skill_when_the_product_does_not_hold_it(tmp_path):
+    # Arrange
+    _role_skill(tmp_path, "factory-po", "bmad-spec")
+    user_home = tmp_path / "home"
+    _skill(user_home, "bmad-spec")
+    target = run_install_check
+
+    # Act
+    response, summary = target(
+        _fake_probe(ALL_PRESENT),
+        _passed_claude(),
+        FileSkillRepository(user_home=user_home),
+        tmp_path,
+    )
+
+    # Assert
+    assert response.exit_code == 0
+    assert "factory-po: bmad-spec ok" in summary
+
+
+def test_should_refuse_the_product_the_installer_leaves_when_bmad_is_absent(tmp_path):
+    # Arrange
+    package = Path(__file__).resolve().parents[5] / "skills"
+    shutil.copytree(package, tmp_path / ".claude" / "skills")
+    target = run_install_check
+
+    # Act
+    response, _summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+    tools_only, _ = target(
+        _fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path, tools_only=True
+    )
+
+    # Assert
+    assert response.exit_code == 3
+    assert response.to_dict()["code"] == "CF614"
+    assert "npx bmad-method@6.12.4 install" in response.to_dict()["message"]
+    assert tools_only.exit_code == 0
+
+
+def test_should_refuse_when_a_role_skill_file_cannot_be_read(tmp_path):
+    # Arrange
+    folder = tmp_path / ".claude" / "skills" / "factory-dev"
+    (folder / "SKILL.md").mkdir(parents=True)
+    target = run_install_check
+
+    # Act
+    response, summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    assert response.exit_code == 3
+    assert response.to_dict()["code"] == "CF614"
+    assert "do not read" in summary
+
+
+def test_should_run_no_installer_when_a_skill_is_missing(tmp_path, monkeypatch):
+    # Arrange
+    _role_skill(tmp_path, "factory-dev", "bmad-build-auto (fallback bmad-build)")
+    spawned = []
+    monkeypatch.setattr(install_check.subprocess, "run", lambda *args, **kwargs: spawned.append(args))
+    monkeypatch.setattr(install_check.shutil, "which", lambda name: None)
+    target = run_install_check
+
+    # Act
+    target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    assert spawned == []

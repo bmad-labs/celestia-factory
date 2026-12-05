@@ -3,8 +3,9 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-# The command the User runs in the product; the Factory installs nothing (CAP-6, G4).
+# The commands the User runs in the product; the Factory installs nothing (CAP-6, G4).
 BMAD_INSTALL_COMMAND = "npx bmad-method@6.12.4 install"
+FACTORY_INSTALL_COMMAND = "npx celestia-factory install"
 
 _NEED = re.compile(r"^(?P<name>[a-z0-9][a-z0-9-]*)(?: \(fallback (?P<fallback>[a-z0-9][a-z0-9-]*)\))?$")
 _REQUIRES = "requires-skills:"
@@ -30,15 +31,19 @@ class ProductSkills:
 def named_skills(role: str, text: str) -> tuple[SkillNeed, ...]:
     """Read the `requires-skills` frontmatter line of one Role skill.
 
-    A Role skill that names no BMAD skill carries no line and answers no need. An item that does not
-    name a skill, or a fallback without a name, is refused rather than guessed.
+    A Role skill that names no BMAD skill carries no line and answers no need. A file with no readable
+    frontmatter, an empty `requires-skills:` line, an item that does not name a skill, or a fallback
+    that names the skill itself is refused rather than guessed.
     """
-    line = next((line for line in _frontmatter(text) if line.startswith(_REQUIRES)), None)
+    lines = _frontmatter(text)
+    if not lines:
+        raise ValueError(f"{role}: the file has no readable frontmatter")
+    line = next((line for line in lines if line.strip().startswith(_REQUIRES)), None)
     if line is None:
         return ()
-    value = line[len(_REQUIRES) :].strip()
+    value = line.strip()[len(_REQUIRES) :].strip()
     if not value:
-        return ()
+        raise ValueError(f"{role}: `{_REQUIRES}` names no skill")
     return tuple(_need(role, item.strip()) for item in value.split(",") if item.strip())
 
 
@@ -78,11 +83,11 @@ def missing_skill_message(needs: Iterable[SkillNeed], product: Path) -> str:
 
 
 def missing_factory_message(product: Path) -> str:
-    """One sentence for a product with no Role skill: the Factory install itself is missing."""
+    """One sentence for a product with no Role skill or no readable declaration: reinstall the Factory."""
     folder = product / ".claude" / "skills"
     return (
-        f"The product at {product} has no factory-* skill under {folder}; install the Celestia Factory "
-        "skills, then run the check again"
+        f"The product at {product} has no factory-* skill with a `requires-skills` line under {folder}; "
+        f"run `{FACTORY_INSTALL_COMMAND}` in {product}, then run the check again"
     )
 
 
@@ -92,6 +97,8 @@ def _need(role: str, item: str) -> SkillNeed:
         raise ValueError(
             f"{role}: `{_REQUIRES} {item}` does not name a skill and an optional (fallback <skill>)"
         )
+    if match.group("fallback") == match.group("name"):
+        raise ValueError(f"{role}: `{_REQUIRES} {item}` names the skill as its own fallback")
     return SkillNeed(role, match.group("name"), match.group("fallback"))
 
 

@@ -185,7 +185,7 @@ def test_should_sync_staging_then_add_staging_and_role_worktrees_when_every_chec
     # Assert
     assert result.summary == (
         f"Started on {BLUEPRINT}. Agents running: po, architect, delivery-manager, review-lead, "
-        "operations-director. No health problem."
+        "operations-director. Skills: factory-po: bmad-spec ok. No health problem."
     )
     assert mock_bus.commands == [
         RequireLoginCommand(),
@@ -224,7 +224,61 @@ def test_should_refuse_before_any_agent_launches_when_a_skill_is_missing(config)
     assert "bmad-build" in refused.value.message
     assert "npx bmad-method@6.12.4 install" in refused.value.message
     assert [command for command in mock_bus.commands if isinstance(command, LaunchSessionCommand)] == []
-    assert skills.products == [Path("/product")]
+    assert skills.products == [HOME.work / "staging"]
+
+
+def test_should_read_the_staging_tree_when_the_checkout_holds_the_skill_only(config):
+    # Arrange
+    need = SkillNeed("factory-dev", "bmad-build-auto", "bmad-build")
+    checkout = Path("/product")
+    staging = HOME.work / "staging"
+    skills = FakeSkills(
+        found=ProductSkills((), ()),
+        found_by_product={checkout: ProductSkills(("factory-dev",), (need,))},
+    )
+    target = _target(config, skills=skills)
+
+    # Act
+    act = lambda: target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SKILL_MISSING
+    assert "npx celestia-factory install" in refused.value.message
+    assert skills.products == [staging]
+
+
+def test_should_refuse_when_the_role_skills_declare_nothing(config):
+    # Arrange
+    skills = FakeSkills(ProductSkills(("factory-dev", "factory-po"), ()))
+    mock_bus = FakeBus()
+    target = _target(config, bus=mock_bus, skills=skills)
+
+    # Act
+    act = lambda: target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SKILL_MISSING
+    assert "requires-skills" in refused.value.message
+    assert [command for command in mock_bus.commands if isinstance(command, LaunchSessionCommand)] == []
+
+
+def test_should_refuse_when_a_role_skill_cannot_be_read(config):
+    # Arrange
+    skills = FakeSkills(error=ValueError("factory-dev: the file has no readable frontmatter"))
+    target = _target(config, skills=skills)
+
+    # Act
+    act = lambda: target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SKILL_MISSING
+    assert "no readable frontmatter" in refused.value.message
 
 
 def test_should_name_the_skill_lines_in_the_summary_when_a_fallback_satisfies_the_need(config):
@@ -412,7 +466,8 @@ def test_should_start_with_one_warning_when_spec_and_holdouts_are_missing(config
     assert result.state == "running"
     assert result.summary == (
         f"Started on {BLUEPRINT}. Agents running: po, architect, delivery-manager, review-lead, "
-        "operations-director. Warning: the Blueprint has no spec and no Holdout Scenarios; the Factory goes on without them. No health problem."
+        "operations-director. Skills: factory-po: bmad-spec ok. Warning: the Blueprint has no spec and "
+        "no Holdout Scenarios; the Factory goes on without them. No health problem."
     )
 
 
