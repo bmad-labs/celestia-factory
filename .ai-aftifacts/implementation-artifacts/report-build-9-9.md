@@ -61,3 +61,21 @@ correction outside this Story.
 ## Remaining unverified
 
 The live court's Plan merge, a real stop with a live Agent and a typed pane on `factory-lab`.
+
+## Fix round 1
+
+| Finding | Fix | New tests |
+| --- | --- | --- |
+| Destructive keys before the record; copy mode and unreadable pane fail open | Record first, then keys; refuse `CF302` on copy mode or no prompt line; a failed write sends no key; a same-second repeat keeps one record | `test_should_refuse_cf302_and_send_no_key_when_the_pane_is_in_copy_mode`, `test_should_refuse_cf302_and_send_no_key_when_no_prompt_line_is_read`, `test_should_send_no_key_when_the_record_cannot_be_written`, `test_should_write_one_record_when_the_same_clear_is_asked_twice` |
+| Grey hint recorded; multi-line draft truncated | Hint spans dropped; every wrapped line kept; SGR/OSC controls stripped | five `test_prompt_draft.py` cases |
+| `hold: null` read as `CF302`; no-session clear read as not idle | `"hold" in params` gives `CF101`; no session gives `CF102` | `test_should_refuse_cf101_when_hold_is_null`, `test_should_refuse_cf102_when_clear_draft_names_an_agent_with_no_session` |
+| `control.status.ended` outside its contract | Clause 30 landed `{agent_id, reason, at}`; a schema test validates it; display names ride `agents` and the printed line keeps its place | `test_should_validate_the_status_data_against_the_published_schema`, five-Agent, restart-mode and printer cases |
+| AC1 shortcut/coverage | Populated previous plan, real `3-2 → 3-3` message, equal-count new Story | three dependency tests |
+| AC3 coverage | Five Agents, restart-mode reason, display-name lines | `test_get_status_usecase.py` and `test_runner_commands.py` |
+| AC4 stop-in-flight proof | No key and no record on the refusal | `test_should_refuse_cf302_when_a_stop_is_in_flight` |
+| Board 404 and acked notice | Project-scoped 404 only; notice keyed by the problem's start so a new absence writes one new item | `test_board.py` table, project-7 test, return-and-vanish test |
+| Fake stores | Both raise `CF104` on a repeated id with different content | the hold and board same-field tests |
+| UAT label | BLOCKED, Control NONE for the court legs; Story `9-98` named; line order compared | `TC-9.9-01`, test-plan row |
+
+**Gates on round 1:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
+passed; `pytest` **6663 passed, 0 failed** (6 min 32 s); `node --test` 37 pass, 0 fail.

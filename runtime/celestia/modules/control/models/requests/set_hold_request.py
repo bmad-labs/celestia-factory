@@ -29,7 +29,7 @@ class SetHoldRequest:
                 ErrorCode.INPUT_INVALID, "control.hold: agent_id must be a fixed id or a display name"
             )
         hold = params.get("hold")
-        if hold is not None and not isinstance(hold, bool):
+        if "hold" in params and not isinstance(hold, bool):
             raise FactoryError(ErrorCode.INPUT_INVALID, "control.hold: hold must be true or false")
         clear_draft = params.get("clear_draft", False)
         if not isinstance(clear_draft, bool):

@@ -27,14 +27,14 @@ class AgentStatusView:
 
 @dataclass(frozen=True)
 class EndedStep:
-    """One Agent a stop ended: its name, the reason the session ended, and whether its save arrived."""
+    """One Agent a stop ended: its fixed id, the reason the session ended, and when it ended (C30)."""
 
-    name: str
+    agent_id: str
     reason: str
-    final_save: bool
+    at: str
 
     def to_data(self) -> dict[str, Any]:
-        return {"name": self.name, "reason": self.reason, "final_save": self.final_save}
+        return {"agent_id": self.agent_id, "reason": self.reason, "at": self.at}
 
 
 @dataclass(frozen=True)

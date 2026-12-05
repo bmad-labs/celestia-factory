@@ -206,9 +206,13 @@ def test_should_refuse_cf302_when_the_agent_is_not_idle(config):
 
 def test_should_refuse_cf302_when_a_stop_is_in_flight(config):
     # Arrange
+    records = FakeRecords()
+    tmux = FakeTmux(prompt="❯ delete everything")
     target = _target(
         config,
         registry=FakeRegistry([IDLE]),
+        tmux=tmux,
+        records=records,
         stop=FakeStops(Shutdown(stopping=True, started_at=NOW)),
     )
 
@@ -219,6 +223,58 @@ def test_should_refuse_cf302_when_a_stop_is_in_flight(config):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID
+    assert tmux.keys_pressed == []
+    assert records.appended == []
+
+
+def test_should_refuse_cf302_and_send_no_key_when_the_pane_is_in_copy_mode(config):
+    # Arrange
+    records = FakeRecords()
+    tmux = FakeTmux(prompt="❯ delete everything", mode=True)
+    target = _target(config, registry=FakeRegistry([IDLE]), tmux=tmux, records=records)
+
+    # Act
+    act = lambda: target.execute(SetHoldRequest("lab-1-dev", None, clear_draft=True))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID
+    assert tmux.keys_pressed == []
+    assert records.appended == []
+
+
+def test_should_refuse_cf302_and_send_no_key_when_no_prompt_line_is_read(config):
+    # Arrange
+    records = FakeRecords()
+    tmux = FakeTmux(prompt="the prompt scrolled away")
+    target = _target(config, registry=FakeRegistry([IDLE]), tmux=tmux, records=records)
+
+    # Act
+    act = lambda: target.execute(SetHoldRequest("lab-1-dev", None, clear_draft=True))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID
+    assert tmux.keys_pressed == []
+    assert records.appended == []
+
+
+def test_should_send_no_key_when_the_record_cannot_be_written(config):
+    # Arrange
+    tmux = FakeTmux(prompt="❯ delete everything")
+    records = FakeRecords(error=FactoryError(ErrorCode.STATE_MOVE_INVALID, "the log is locked"))
+    target = _target(config, registry=FakeRegistry([IDLE]), tmux=tmux, records=records)
+
+    # Act
+    act = lambda: target.execute(SetHoldRequest("lab-1-dev", None, clear_draft=True))
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert tmux.keys_pressed == []
+    assert tmux.clears == 0
 
 
 def test_should_write_one_record_when_the_same_clear_is_asked_twice(config):
@@ -234,6 +290,8 @@ def test_should_write_one_record_when_the_same_clear_is_asked_twice(config):
     # Assert
     assert len(records.appended) == 1
     assert len(records.records(inbox_log("lab-1-dev"))) == 1
+    assert tmux.keys_pressed == [("@1", "Escape")]
+    assert tmux.clears == 1
 
 
 def test_should_keep_the_hold_flag_when_clear_draft_is_asked_alone(config):
@@ -264,3 +322,31 @@ def test_should_refuse_cf302_when_neither_hold_nor_clear_draft_is_given():
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID
+
+
+def test_should_refuse_cf101_when_hold_is_null():
+    # Arrange
+    params = {"agent_id": "lab-1-dev", "hold": None}
+
+    # Act
+    act = lambda: SetHoldRequest.from_params(params)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+
+
+def test_should_refuse_cf102_when_clear_draft_names_an_agent_with_no_session(config):
+    # Arrange
+    tmux = FakeTmux(prompt="❯ delete everything")
+    target = _target(config, registry=FakeRegistry(), tmux=tmux)
+
+    # Act
+    act = lambda: target.execute(SetHoldRequest("lab-7-dev", None, clear_draft=True))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.RECORD_UNKNOWN
+    assert tmux.keys_pressed == []

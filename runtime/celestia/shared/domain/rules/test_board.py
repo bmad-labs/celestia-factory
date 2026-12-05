@@ -8,6 +8,7 @@ from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.rules.board import (
     belongs_to_board,
     board_is_behind,
+    board_is_missing,
     cache_synced_at,
     issue_body,
     last_plan_merge,
@@ -404,3 +405,24 @@ def test_should_answer_no_issue_when_the_cache_names_none_for_the_story(document
 
     # Assert
     assert answer is None
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("GraphQL: Could not resolve to a ProjectV2 with the number 3.", True),
+        ("gh project: HTTP 404: Not Found for project 3", True),
+        ("gh project: HTTP 404: Not Found", False),
+        ("gh project: HTTP 403: Resource not accessible by integration", False),
+        ("gh project: rate limit exceeded", False),
+    ],
+)
+def test_should_recognise_only_the_projectv2_absence_when_a_board_read_fails(message, expected):
+    # Arrange
+    given = message
+
+    # Act
+    answer = board_is_missing(given)
+
+    # Assert
+    assert answer is expected

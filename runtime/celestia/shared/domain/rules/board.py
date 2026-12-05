@@ -23,7 +23,10 @@ STATUS_FIELD = "Status"
 STORIES = "stories.yaml"
 UNIT_SEPARATOR = " · "
 _PROJECT_FLOW = "project"
-_MISSING_BOARD = re.compile(r"could not resolve to a projectv2|http 404", re.IGNORECASE)
+_MISSING_BOARD = re.compile(
+    r"could not resolve to a projectv2|http 404[^\n]*\bproject\b",
+    re.IGNORECASE,
+)
 # BMAD writes the Epic as `### Epic 3:` under `## Epic List`, and may write `## Epic 3:` elsewhere.
 _EPIC_HEADING = re.compile(r"^#{1,6} Epic ([1-9]\d*): (.+?)\s*$")
 _STORY_HEADING = re.compile(r"^#{1,6} Story ([1-9]\d*)\.([1-9]\d*): (.+?)\s*$")

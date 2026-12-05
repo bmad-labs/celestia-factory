@@ -348,18 +348,25 @@ def _ended_lines(response: Response) -> tuple[str, ...]:
     The field comes from the shutdown record's own steps (G2), so this reader never guesses an Agent
     the record did not finish. An answer without the field prints no extra line.
     """
-    entries = (response.data or {}).get("ended")
+    data = response.data or {}
+    entries = data.get("ended")
     if not isinstance(entries, list):
         return ()
+    names = {
+        agent.get("agent_id"): agent.get("display_name")
+        for agent in data.get("agents", ())
+        if isinstance(agent, dict) and isinstance(agent.get("display_name"), str)
+    }
     lines = []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
-        name, reason = entry.get("name"), entry.get("reason")
-        if not isinstance(name, str) or not name or not isinstance(reason, str) or not reason:
+        agent_id, reason, at = entry.get("agent_id"), entry.get("reason"), entry.get("at")
+        if not isinstance(agent_id, str) or not agent_id or not isinstance(reason, str) or not reason:
             continue
-        save = "its final save was kept." if entry.get("final_save") is True else "no final save."
-        lines.append(f"{name} was ended ({reason}); {save}")
+        name = names.get(agent_id) or agent_id
+        moment = f" at {at}" if isinstance(at, str) and at else ""
+        lines.append(f"{name} was ended ({reason}){moment}.")
     return tuple(lines)
 
 

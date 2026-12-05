@@ -5,17 +5,18 @@ Plan PR that adds a Story writes no `depends_on changed from none` row, a missin
 onboarding item, `stop` names every Agent it ended and why, and `hold --clear-draft` keeps the cleared
 text in a record.
 
-**Status**: **NOT RUN** — drivable on `factory-lab` once this branch is deployed to the runtime, not
-scheduled. No block below has run.
+**Status**: **BLOCKED** — the case needs a live court with an approved plan, a real Plan PR merge and a
+live Agent pane; no court was started for this Story. No block below has run.
 
 **Host / environment**: the VM `factory-lab`, its installed scratch product
 `/Users/admin/uat/celestia-factory-test`, its Factory home and the `celestia` CLI shim. The host is not
 the test bed.
 
-**Harness gate**: Control PARTIAL — the agent runs `celestia`, `git` and `tmux`; scenario 1 needs a
-merged Plan PR from a live court, scenario 2 needs a running court with one live Agent, and scenario 3
-types into that Agent's pane. Observation FULL — each pass condition is a record, a health key, a
-`control.status --json` field or a `git log` line, never the product's own summary.
+**Harness gate**: Control NONE for the court legs — the agent runs `celestia`, `git` and `tmux`, but a
+live court and a real Plan merge are the missing harness; the same gap blocks scenario 2's mid-step stop
+and scenario 3's idle Agent pane. Observation FULL once a court exists — each pass condition is a
+record, a health key, a `control.status --json` field or a `git log` line, never the product's own
+summary.
 
 **Not in this case**: AC2 (one onboarding item for a missing board) points the guest's
 `board_project_number` at a ProjectV2 that does not exist; it would change the court's board for the
@@ -56,7 +57,8 @@ mkdir -p "$RUN_DIR/evidence"
 **Priority**: Critical
 **Design Ref**: `epics.md:2432-2433`; D13
 
-**Given** a court whose plan on `staging` holds the approved unit and no Story `9-99`  
+**Given** a court whose plan on `staging` holds the approved unit, Story `9-98` ordered before it, and
+no Story `9-99`  
 ```bash
 export CELESTIA RUN_DIR
 "$CELESTIA" status --json > "$RUN_DIR/evidence/tc-9901-s1-status-before.json"
@@ -108,8 +110,10 @@ export RUN_DIR
 grep -E 'was ended \([a-z-]+\);' "$RUN_DIR/evidence/tc-9901-s2-stop.log" \
   > "$RUN_DIR/evidence/tc-9901-s2-lines.txt"
 test -s "$RUN_DIR/evidence/tc-9901-s2-lines.txt"
+ended_line=$(grep -n 'was ended (' "$RUN_DIR/evidence/tc-9901-s2-stop.log" | tail -1 | cut -d: -f1)
+terminal_line=$(grep -n 'Stopped. No Agent runs.' "$RUN_DIR/evidence/tc-9901-s2-stop.log" | tail -1 | cut -d: -f1)
+test "$ended_line" -lt "$terminal_line"
 tail -1 "$RUN_DIR/evidence/tc-9901-s2-stop.log"
-grep -n 'Stopped. No Agent runs.' "$RUN_DIR/evidence/tc-9901-s2-stop.log"
 test "$(cat "$RUN_DIR/evidence/tc-9901-s2-stop.exit")" = 0
 ```  
 **And** the shutdown record names the same Agent and reason  

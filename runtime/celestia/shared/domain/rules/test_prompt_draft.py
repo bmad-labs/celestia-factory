@@ -1,6 +1,6 @@
 import pytest
 
-from celestia.shared.domain.rules.prompt_draft import prompt_has_draft
+from celestia.shared.domain.rules.prompt_draft import prompt_has_draft, prompt_line_text
 
 # `capture-pane -p -e` keeps the SGR codes: the empty prompt's hint is drawn dim or grey.
 DIM_HINT = "❯ \x1b[2mAsk Claude to build a feature…\x1b[0m"
@@ -47,3 +47,58 @@ def test_should_tell_a_draft_from_a_hint_when_the_prompt_line_is_read(captured, 
 
     # Assert
     assert result is expected
+
+
+def test_should_read_no_text_when_the_hint_is_the_only_visible_line():
+    # Arrange
+    captured = DIM_HINT
+
+    # Act
+    result = prompt_line_text(captured)
+
+    # Assert
+    assert result == ""
+
+
+def test_should_keep_only_the_typed_text_when_a_hint_sits_beside_it():
+    # Arrange
+    captured = "❯ \x1b[2mhint\x1b[0m fix it"
+
+    # Act
+    result = prompt_line_text(captured)
+
+    # Assert
+    assert result == "fix it"
+
+
+def test_should_keep_every_line_when_the_draft_wraps():
+    # Arrange
+    captured = "❯ rm -rf build\n  && git push --force\n"
+
+    # Act
+    result = prompt_line_text(captured)
+
+    # Assert
+    assert result == "rm -rf build\n&& git push --force"
+
+
+def test_should_answer_none_when_the_capture_holds_no_prompt_line():
+    # Arrange
+    captured = "the prompt scrolled away"
+
+    # Act
+    result = prompt_line_text(captured)
+
+    # Assert
+    assert result is None
+
+
+def test_should_strip_sgr_and_other_terminal_controls_from_the_text():
+    # Arrange
+    captured = "❯ echo \x1b[31mred\x1b[0m \x1b]52;c;ZXZpbA==\x07done"
+
+    # Act
+    result = prompt_line_text(captured)
+
+    # Assert
+    assert result == "echo red done"

@@ -1222,8 +1222,8 @@ def test_should_write_no_dependency_problem_when_a_new_story_lists_its_depends_o
     # Arrange
     world = _world(
         tmp_path,
-        seed_staging=(PLAN_INDEX, EMPTY_STORIES_PLAN),
-        plan_text=_dependency_plan(("3-2",)),
+        seed_staging=(PLAN_INDEX, _dependency_plan(())),
+        plan_text=_dependency_plan(()) + _story_yaml("3-4", ("3-1",)),
     )
     _seed_plan_verdict(world, world.head)
 
@@ -1231,7 +1231,24 @@ def test_should_write_no_dependency_problem_when_a_new_story_lists_its_depends_o
     world.target.execute(_request(sha=world.head, work_unit="epic-3"))
 
     # Assert
-    assert not any(key.startswith("plan:depends-on:3-1:") for key in world.health.open)
+    assert not any(key.startswith("plan:depends-on:3-4:") for key in world.health.open)
+
+
+def test_should_write_the_previous_list_when_an_existing_story_moves_a_dependency(tmp_path):
+    # Arrange
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, _dependency_plan(("3-2",))),
+        plan_text=_dependency_plan(("3-3",)),
+    )
+    _seed_plan_verdict(world, world.head)
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    [problem] = [entry for key, entry in world.health.open.items() if key.startswith("plan:depends-on:3-1:")]
+    assert problem.message == "Story 3-1 depends_on changed from 3-2 to 3-3"
 
 
 def test_should_write_one_dependency_row_when_an_existing_story_gains_a_depends_on(tmp_path):

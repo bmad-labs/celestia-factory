@@ -46,10 +46,10 @@ stays for `celestia status`. A finished stop carries `ended` from its own shutdo
 
 | AC | Test |
 | --- | --- |
-| 9.9-1 | `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_write_no_dependency_problem_when_a_new_story_lists_its_depends_on`, `test_should_write_one_dependency_row_when_an_existing_story_gains_a_depends_on`; `shared/domain/rules/test_plan_change.py` — `test_should_mark_a_story_the_base_plan_lacks_as_new_when_it_lists_a_depends_on` |
+| 9.9-1 | `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_write_no_dependency_problem_when_a_new_story_lists_its_depends_on`, `test_should_write_one_dependency_row_when_an_existing_story_gains_a_depends_on`, `test_should_write_the_previous_list_when_an_existing_story_moves_a_dependency`; `shared/domain/rules/test_plan_change.py` — `test_should_mark_a_story_the_base_plan_lacks_as_new_when_it_lists_a_depends_on`, `test_should_mark_a_new_story_when_the_plan_count_does_not_change` |
 | 9.9-2 | `modules/publishing/commands/handlers/test_sync_board_handler.py` — `test_should_write_one_board_notice_when_the_board_does_not_exist`, `test_should_write_no_second_notice_on_the_next_sync`, `test_should_write_no_board_notice_when_the_sync_fails_for_another_reason` |
-| 9.9-3 | `modules/control/usecases/test_get_status_usecase.py` — `test_should_list_each_ended_agent_with_its_reason_when_the_stop_is_finished`; `shared/transports/cli/test_runner_commands.py` — `test_should_name_each_terminated_agent_and_its_reason_when_stop_finishes` |
-| 9.9-4 | `modules/control/usecases/test_set_hold_usecase.py` — `test_should_clear_the_draft_and_record_the_text_when_the_agent_is_idle`, `test_should_refuse_cf302_when_the_agent_is_not_idle`, `test_should_refuse_cf302_when_a_stop_is_in_flight`, `test_should_write_one_record_when_the_same_clear_is_asked_twice`, `test_should_keep_the_hold_flag_when_clear_draft_is_asked_alone`, `test_should_refuse_cf302_when_neither_hold_nor_clear_draft_is_given`; `modules/control/test_control_controller.py` — `test_should_refuse_cf302_when_hold_names_neither_action`; `apps/test_cli_app.py` — `test_should_send_clear_draft_alone_when_hold_runs_with_clear_draft` |
+| 9.9-3 | `modules/control/usecases/test_get_status_usecase.py` — `test_should_list_each_ended_agent_with_its_reason_when_the_stop_is_finished`, `test_should_list_five_ended_agents_with_their_own_reason_when_the_stop_is_finished`, `test_should_list_no_ended_agent_when_the_record_is_not_a_factory_stop`, `test_should_validate_the_status_data_against_the_published_schema`; `shared/transports/cli/test_runner_commands.py` — `test_should_name_each_terminated_agent_and_its_reason_when_stop_finishes` |
+| 9.9-4 | `modules/control/usecases/test_set_hold_usecase.py` — `test_should_clear_the_draft_and_record_the_text_when_the_agent_is_idle`, `test_should_refuse_cf302_when_the_agent_is_not_idle`, `test_should_refuse_cf302_when_a_stop_is_in_flight`, `test_should_refuse_cf302_and_send_no_key_when_the_pane_is_in_copy_mode`, `test_should_refuse_cf302_and_send_no_key_when_no_prompt_line_is_read`, `test_should_send_no_key_when_the_record_cannot_be_written`, `test_should_write_one_record_when_the_same_clear_is_asked_twice`, `test_should_keep_the_hold_flag_when_clear_draft_is_asked_alone`, `test_should_refuse_cf302_when_neither_hold_nor_clear_draft_is_given`, `test_should_refuse_cf101_when_hold_is_null`, `test_should_refuse_cf102_when_clear_draft_names_an_agent_with_no_session`; `shared/domain/rules/test_prompt_draft.py` — `test_should_read_no_text_when_the_hint_is_the_only_visible_line`, `test_should_keep_only_the_typed_text_when_a_hint_sits_beside_it`, `test_should_keep_every_line_when_the_draft_wraps`, `test_should_answer_none_when_the_capture_holds_no_prompt_line`, `test_should_strip_sgr_and_other_terminal_controls_from_the_text`; `modules/control/test_control_controller.py` — `test_should_refuse_cf302_when_hold_names_neither_action`; `apps/test_cli_app.py` — `test_should_send_clear_draft_alone_when_hold_runs_with_clear_draft` |
 
 ## Implementation Notes
 
@@ -65,13 +65,14 @@ stays for `celestia status`. A finished stop carries `ended` from its own shutdo
 - **D13 new Story.** `DependencyChange.is_new` is set when the base plan lacks the Story. The report
   skips it; an existing Story whose `before` is empty writes `depends_on gained <after>`.
 - **RD-2 clear draft.** `SetHoldRequest` accepts `hold`, `clear_draft`, or both, and refuses neither with
-  `CF302`. The use case refuses a non-`idle` Agent and a stop in flight before any key; it reads
-  `prompt_text` first, then presses `Escape` and `C-u`. The record is
+  `CF302`; a `hold: null` is `CF101`. The use case refuses a non-`idle` Agent, a stop in flight, a pane
+  in copy mode and an unreadable prompt line before any key. It reads `prompt_text`, appends the record,
+  and only then presses `Escape` and `C-u`; a failed write sends nothing. The record is
   `runner:hold:draft-cleared:<agent>:<second>` and carries the session id and the text, cut at 4000.
   `--clear-draft` alone sends no `hold` field, so the flag does not move.
-- **Design finding.** `control.status` in `designs/03-ingress-api/_api.json` is `additionalProperties:
-  false` and has no `ended` field; the code and the plan carry it (G2). That row needs a design
-  correction outside this Story.
+- **C30 landed.** Clause 30 adds `control.status.ended` as `{agent_id, reason, at}`; the schema test in
+  `test_get_status_usecase.py` validates the presenter against it. The CLI prints a display name from
+  the `agents` rows the answer carries, and the terminal sentence stays last.
 - **Dependency flag default.** `is_new` defaults to `False`, so every existing caller and equality test
   keeps its meaning.
 - **UAT.** `TC-9.9-01` covers the dependency row, the stop's ended lines and the clear-draft record. AC2
@@ -100,7 +101,8 @@ The one test that reported the current defect quoted the row:
 3. `pytest` — **6639 passed, 0 failed** (6 min 24 s).
 4. `node --test "installer/**/test_*.mjs"` — 37 pass, 0 fail.
 
-**UAT:** `TC-9.9-01` is `NOT RUN` (drivable, unscheduled). No VM and no `tests/uat/run/` folder was used.
+**UAT:** `TC-9.9-01` is `BLOCKED` on a live court, a real Plan merge and an idle Agent pane. No VM and
+no `tests/uat/run/` folder was used.
 
 **Not proven:** the live court's Plan merge, a real stop with a live Agent, and a real typed pane on
 `factory-lab`.
@@ -122,3 +124,21 @@ The one test that reported the current defect quoted the row:
 | `apps/cli_app.py` | `hold --clear-draft` sends the field alone |
 | `apps/runner_app.py` | the handler and use case get records, tmux and the stop record |
 | Tests | the seven files in AC to test, plus `modules/control/usecases/fakes.py` and the controller exact-shape tests |
+
+## Fix round 1
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| Clear-draft safety (high) | A copy-mode pane, an unreadable prompt line and a failed record write send no key; the record lands before `Escape`/`C-u`; a same-second repeat returns one record and no key | `test_should_refuse_cf302_and_send_no_key_when_the_pane_is_in_copy_mode`, `test_should_refuse_cf302_and_send_no_key_when_no_prompt_line_is_read`, `test_should_send_no_key_when_the_record_cannot_be_written`, `test_should_write_one_record_when_the_same_clear_is_asked_twice` |
+| Prompt capture | The grey hint is dropped; every wrapped line is kept; SGR and OSC controls are stripped | `test_prompt_draft.py` — hint-only, hint beside text, wrapped draft, no prompt line, controls |
+| `hold: null` and no session | `hold: null` is `CF101`; `--clear-draft` with no session is `CF102` | `test_should_refuse_cf101_when_hold_is_null`, `test_should_refuse_cf102_when_clear_draft_names_an_agent_with_no_session` |
+| C30 landing | `ended` is `{agent_id, reason, at}`; the schema test validates the answer; the CLI prints display names from `agents` and keeps the terminal sentence last | `test_should_validate_the_status_data_against_the_published_schema`, `test_should_list_five_ended_agents_with_their_own_reason_when_the_stop_is_finished`, `test_should_list_no_ended_agent_when_the_record_is_not_a_factory_stop` |
+| AC1 | A populated previous plan adds a Story with no row; a real `3-2 → 3-3` move names both lists; an equal-count plan change still marks the new Story | `test_should_write_no_dependency_problem_when_a_new_story_lists_its_depends_on`, `test_should_write_the_previous_list_when_an_existing_story_moves_a_dependency`, `test_should_mark_a_new_story_when_the_plan_count_does_not_change` |
+| AC3 | Five Agents and a restart-mode reason; ended lines print display names; a restart record lists none | five-Agent and mode tests in `test_get_status_usecase.py`; the printer test in `test_runner_commands.py` |
+| AC4 stop in flight | The refusal asserts no key and no record | `test_should_refuse_cf302_when_a_stop_is_in_flight` |
+| Board | `board_is_missing` needs the ProjectV2 phrase or a project-scoped 404; an acked notice re-issues after the board returns and stays absent only until the next real sync | `test_board.py` table, `test_should_write_one_new_notice_when_the_board_returns_and_then_disappears_again`, `test_should_key_the_notice_by_the_configured_project_when_it_is_not_three` |
+| Fakes | Both fake stores raise `CF104` on a repeated id with different content | the same-field and different-field tests through `FakeRecords` |
+| UAT | The label is BLOCKED with Control NONE for the court legs; scenario 1 names Story `9-98`; scenario 2 compares line numbers | `TC-9.9-01` and `tests/uat/test-plan.md` |
+
+**Gates on round 1:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
+passed; `pytest` **6663 passed, 0 failed** (6 min 32 s); `node --test` 37 pass, 0 fail.
