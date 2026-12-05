@@ -1,6 +1,7 @@
 import time
 import tomllib
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from celestia.shared.domain.constants.timings import ITERM_VIEW_POLL_INTERVAL, I
 from celestia.shared.domain.enums.tmux_tabs_state import TmuxTabsState
 from celestia.shared.domain.rules.tmux_tabs import LABS_TAB, tmux_tabs_state
 from celestia.shared.domain.types.iterm_tmux_settings import ItermTmuxSettings
+from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 # `-d` detaches an older view, so the Factory never has two attached views.
@@ -38,39 +40,61 @@ TABS_UNSUPPORTED = (
 LABS_PLACEHOLDER = "No Lab runs yet. The Delivery Manager opens one for each Story."
 
 
+@dataclass(frozen=True)
+class ViewAnswer:
+    """The sentence for the User's summary, and whether the view itself failed (`CF613`).
+
+    A missing app, a missing session and a settings pair that is off are advice beside a view the User can
+    still attach by hand, so `failed` is false for them. Only a script iTerm2 refused or did not answer in
+    time fails the open.
+    """
+
+    sentence: str
+    failed: bool = False
+
+
 def open_view(
     tmux: TmuxApi,
     iterm: ItermApi,
     wait: timedelta = ITERM_VIEW_SESSION_WAIT,
     monotonic: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
-) -> str:
-    """Open the iTerm2 view of tmux session `factory` (D26); the sentence for the User's summary.
+) -> ViewAnswer:
+    """Open the iTerm2 view of tmux session `factory` (D26); the answer for the User's summary.
 
-    A view that cannot open never fails the command: the sentence gives the attach command and the reason.
-    A view already attached is left alone, so `celestia open` never leaves a second, dead window behind.
+    The iTerm2 window decides, not a tmux control client: a client can survive the closed app and would
+    otherwise answer "already open". A view that cannot open never fails the command by itself: the
+    sentence gives the attach command and the reason, and only a refused script sets `failed` (`CF613`).
     The iTerm2 tmux settings are read on every path, never written, and the sentence adds what to change
     when they are off or when the app is too old to hold the rows.
     """
     missing = _session_missing(tmux, wait, monotonic, sleep)
     if missing is not None:
-        return f"Open the Factory view with: {ATTACH_COMMAND} ({missing})."
+        return ViewAnswer(f"Open the Factory view with: {ATTACH_COMMAND} ({missing}).")
     settings = _tmux_tabs_settings(iterm)
     state = tmux_tabs_state(settings)
     # Both remaining paths reach iTerm2, so both relabel: a session from before an upgrade is fixed too.
     _name_tabs(tmux)
-    if tmux.view_attached():
-        return _after(ALREADY_ATTACHED, state, settings)
+    if iterm.window_open():
+        return ViewAnswer(_after(ALREADY_ATTACHED, state, settings))
     # Only the path that opens a window writes the placeholder: an attached view is left untouched.
     tmux.open_placeholder(LABS_TAB, LABS_PLACEHOLDER)
-    reason = iterm.open_window(ATTACH_COMMAND)
+    try:
+        reason = iterm.open_window(ATTACH_COMMAND)
+    except FactoryError as error:
+        if error.error_code is not ErrorCode.VIEW_FAILED:
+            raise
+        return ViewAnswer(
+            f"Open the Factory view with: {ATTACH_COMMAND} ({error.message}).",
+            failed=True,
+        )
     if reason is not None:
-        return f"Open the Factory view with: {ATTACH_COMMAND} ({reason})."
+        return ViewAnswer(f"Open the Factory view with: {ATTACH_COMMAND} ({reason}).")
     if state is TmuxTabsState.READY:
-        return OPENED
+        return ViewAnswer(OPENED)
     if state is TmuxTabsState.NOT_SET:
-        return _after("Opened the Factory view in iTerm2, but", state, settings)
-    return _after("Opened the Factory view in iTerm2.", state, settings)
+        return ViewAnswer(_after("Opened the Factory view in iTerm2, but", state, settings))
+    return ViewAnswer(_after("Opened the Factory view in iTerm2.", state, settings))
 
 
 def _after(sentence: str, state: TmuxTabsState, settings: ItermTmuxSettings) -> str:

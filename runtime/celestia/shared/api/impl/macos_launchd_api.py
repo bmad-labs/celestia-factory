@@ -75,6 +75,9 @@ class MacosLaunchdApi:
         except FactoryError:
             return True
 
+    def is_loaded(self, label: str) -> bool:
+        return self._loaded(label)
+
     def restart(self, label: str, plist: Path) -> None:
         domain = f"gui/{self._uid}"
         # Fails when the job is not loaded, which is the normal first start.

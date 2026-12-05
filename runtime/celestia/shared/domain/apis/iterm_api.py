@@ -13,6 +13,14 @@ class ItermApi(Protocol):
         """
         ...
 
+    def window_open(self) -> bool:
+        """True when an iTerm2 window exists.
+
+        The probe asks the running process through `System Events`, so a check never launches iTerm2 as a
+        side effect; a probe that cannot answer is False, never an error.
+        """
+        ...
+
     def tmux_settings(self) -> ItermTmuxSettings:
         """Read the two tmux settings D26 needs and the app's version.
 

@@ -8,8 +8,11 @@ import pytest
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.domain.types.iterm_tmux_settings import ItermTmuxSettings
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 ATTACH = "tmux -L celestia -CC attach -d -t factory"
+OPEN_SCRIPT = f'tell application "iTerm2" to create window with default profile command "sh -lc \'{ATTACH}\'"'
 DEFAULTS_ARGV = ["defaults", "export", "com.googlecode.iterm2", "-"]
 
 
@@ -31,46 +34,64 @@ def iterm_app(tmp_path):
     return app
 
 
-def test_should_run_osascript_with_the_create_window_script_when_iterm2_is_installed(iterm_app):
+def test_should_run_osascript_on_a_file_and_return_no_script_text(iterm_app, tmp_path):
     # Arrange
-    mock_run = FakeRun(lambda argv: (0, "", ""))
-    target = MacosItermApi(iterm_app, mock_run)
+    scripts = []
+
+    def answer(argv):
+        scripts.append(Path(argv[1]).read_text())
+        return (0, "", "")
+
+    mock_run = FakeRun(answer)
+    target = MacosItermApi(iterm_app, mock_run, script_folder=tmp_path)
 
     # Act
     result = target.open_window(ATTACH)
 
     # Assert
     assert result is None
-    assert mock_run.argvs == [
-        [
-            "osascript",
-            "-e",
-            (
-                'tell application "iTerm2" to create window with default profile command '
-                "\"sh -lc 'tmux -L celestia -CC attach -d -t factory'\""
-            ),
-        ]
-    ]
+    assert len(mock_run.argvs) == 1
+    assert mock_run.argvs[0][0] == "osascript"
+    assert mock_run.argvs[0][1] != "-e"
+    # D11: the tell block is a file, so a quote in the attach line cannot change the script.
+    assert scripts == [OPEN_SCRIPT]
+    assert not Path(mock_run.argvs[0][1]).exists()
     assert mock_run.calls[0][1]["timeout"] == 60
 
 
-def test_should_run_the_command_through_a_login_shell_when_the_window_opens(iterm_app):
+def test_should_remove_the_script_file_when_osascript_refuses(iterm_app, tmp_path):
     # Arrange
-    mock_run = FakeRun(lambda argv: (0, "", ""))
-    target = MacosItermApi(iterm_app, mock_run)
+    written = []
+    mock_run = FakeRun(lambda argv: written.append(Path(argv[1])) or (1, "", "syntax error"))
+    target = MacosItermApi(iterm_app, mock_run, script_folder=tmp_path)
+
+    # Act
+    act = lambda: target.open_window(ATTACH)
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert written and not written[0].exists()
+
+
+def test_should_run_the_command_through_a_login_shell_when_the_window_opens(iterm_app, tmp_path):
+    # Arrange
+    scripts = []
+    mock_run = FakeRun(lambda argv: scripts.append(Path(argv[1]).read_text()) or (0, "", ""))
+    target = MacosItermApi(iterm_app, mock_run, script_folder=tmp_path)
 
     # Act
     target.open_window(ATTACH)
 
     # Assert
-    assert 'command "sh -lc ' in mock_run.argvs[0][2]
-    assert "sh -lc tmux" not in mock_run.argvs[0][2]
+    assert 'command "sh -lc ' in scripts[0]
+    assert "sh -lc tmux" not in scripts[0]
 
 
 def test_should_answer_not_installed_without_osascript_when_the_app_is_missing(tmp_path):
     # Arrange
     mock_run = FakeRun(lambda argv: (0, "", ""))
-    target = MacosItermApi(tmp_path / "iTerm.app", mock_run)
+    target = MacosItermApi(tmp_path / "iTerm.app", mock_run, script_folder=tmp_path)
 
     # Act
     result = target.open_window(ATTACH)
@@ -81,39 +102,95 @@ def test_should_answer_not_installed_without_osascript_when_the_app_is_missing(t
 
 
 @pytest.mark.parametrize(
-    ("answer", "reason"),
+    ("answer", "cause"),
     [
         (
             (1, "", "36:120: execution error: Not authorized to send Apple events to iTerm2. (-1743)\n"),
-            "36:120: execution error: Not authorized to send Apple events to iTerm2. (-1743)",
+            "iTerm2 refused the command",
         ),
-        ((1, "", ""), "osascript exited with 1"),
+        ((1, "", ""), "iTerm2 refused the command"),
         (subprocess.TimeoutExpired("osascript", 60), "osascript did not answer within 60 s"),
-        (FileNotFoundError("osascript"), "osascript did not run: osascript"),
+        (FileNotFoundError("osascript"), "osascript did not run"),
     ],
     ids=["refused", "silent-failure", "timeout", "missing"],
 )
-def test_should_answer_the_reason_when_osascript_fails(iterm_app, answer, reason):
+def test_should_raise_cf613_with_a_short_cause_when_osascript_fails(iterm_app, tmp_path, answer, cause):
     # Arrange
-    target = MacosItermApi(iterm_app, FakeRun(lambda argv: answer))
+    target = MacosItermApi(iterm_app, FakeRun(lambda argv: answer), script_folder=tmp_path)
 
     # Act
-    result = target.open_window(ATTACH)
+    act = lambda: target.open_window(ATTACH)
 
     # Assert
-    assert result == reason
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.VIEW_FAILED
+    assert raised.value.message == cause
+    assert "tell application" not in cause
 
 
-def test_should_escape_quotes_and_backslashes_when_the_command_holds_them(iterm_app):
+def test_should_escape_quotes_and_backslashes_when_the_command_holds_them(iterm_app, tmp_path):
     # Arrange
-    mock_run = FakeRun(lambda argv: (0, "", ""))
-    target = MacosItermApi(iterm_app, mock_run)
+    scripts = []
+    mock_run = FakeRun(lambda argv: scripts.append(Path(argv[1]).read_text()) or (0, "", ""))
+    target = MacosItermApi(iterm_app, mock_run, script_folder=tmp_path)
 
     # Act
     target.open_window('echo "a\\b"')
 
     # Assert
-    assert mock_run.argvs[0][2].endswith('command "sh -lc \'echo \\"a\\\\b\\"\'"')
+    assert scripts[0].endswith('command "sh -lc \'echo \\"a\\\\b\\"\'"')
+
+
+def test_should_answer_true_when_the_iterm2_process_runs_a_window(iterm_app, tmp_path):
+    # Arrange
+    scripts = []
+    mock_run = FakeRun(lambda argv: scripts.append(Path(argv[1]).read_text()) or (0, "true\n", ""))
+    target = MacosItermApi(iterm_app, mock_run, script_folder=tmp_path)
+
+    # Act
+    result = target.window_open()
+
+    # Assert
+    assert result is True
+    # System Events reads the running process: `tell application "iTerm2"` would launch the app.
+    assert 'exists process "iTerm2"' in scripts[0]
+    assert 'tell application "iTerm2"' not in scripts[0]
+
+
+def test_should_answer_false_when_the_iterm2_process_runs_no_window(iterm_app, tmp_path):
+    # Arrange
+    target = MacosItermApi(iterm_app, FakeRun(lambda argv: (0, "false\n", "")), script_folder=tmp_path)
+
+    # Act
+    result = target.window_open()
+
+    # Assert
+    assert result is False
+
+
+def test_should_answer_false_without_osascript_when_the_app_is_missing(tmp_path):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "true\n", ""))
+    target = MacosItermApi(tmp_path / "iTerm.app", mock_run, script_folder=tmp_path)
+
+    # Act
+    result = target.window_open()
+
+    # Assert
+    assert result is False
+    assert mock_run.calls == []
+
+
+def test_should_answer_false_when_the_window_probe_fails(iterm_app, tmp_path):
+    # Arrange
+    target = MacosItermApi(iterm_app, FakeRun(lambda argv: (1, "", "refused")), script_folder=tmp_path)
+
+    # Act
+    result = target.window_open()
+
+    # Assert
+    assert result is False
 
 
 def _plutil_argv(app):
