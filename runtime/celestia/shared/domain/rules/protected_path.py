@@ -140,6 +140,7 @@ def may_write(
         priorities,
         wiki,
         branch,
+        setup_spec=True,
     )
 
 
@@ -158,7 +159,9 @@ def story_pr_offenders(
     offenders = []
     for path in paths:
         relative = _relative_text(path)
-        if relative is None or not _allowed(relative, story_id, Role.DEV, priorities, wiki, branch):
+        if relative is None or not _allowed(
+            relative, story_id, Role.DEV, priorities, wiki, branch, setup_spec=False
+        ):
             offenders.append(path)
     return tuple(offenders)
 
@@ -170,8 +173,13 @@ def _allowed(
     priorities: str,
     wiki: str,
     branch: str,
+    setup_spec: bool,
 ) -> bool:
-    """One relative path against the guard, the configured paths and the Role's AD-23 row."""
+    """One relative path against the guard, the configured paths and the Role's AD-23 row.
+
+    `setup_spec` separates the write from the PR: a Dev Agent may write its own Story spec in a setup
+    worktree (the flip stays uncommitted), while a setup PR still carries product files only (AD-23, J13).
+    """
     if _matches(relative, GUARD_FILES):
         return False
     if _matches(relative, _path_globs(priorities)) or _matches(relative, _path_globs(wiki)):
@@ -181,10 +189,12 @@ def _allowed(
     if branch.casefold().startswith(BLUEPRINT_BRANCH):
         return _matches(relative, BLUEPRINT_WRITABLE.get(role, ()))
     if not _matches(relative, PROTECTED):
-        # A Lab run writes no Ticket Tree file but its own Story spec (AD-9, R56); a Setup PR carries
-        # product files only, so no Ticket Tree file, not even its own spec (AD-23, J13).
+        # A Lab run writes no Ticket Tree file but its own Story spec (AD-9, R56). A Setup PR carries
+        # product files only, so the grade still refuses a committed spec (AD-23, J13); the write itself
+        # is allowed, because the build flips the spec in the worktree and never commits it.
         if role in LAB_ROLES and _matches(relative, TICKET_TREE):
-            return _own_spec(relative, story_id) and not branch.casefold().startswith(SETUP)
+            own = _own_spec(relative, story_id)
+            return own and (setup_spec or not branch.casefold().startswith(SETUP))
         return True
     return _matches(relative, _row(role, branch))
 

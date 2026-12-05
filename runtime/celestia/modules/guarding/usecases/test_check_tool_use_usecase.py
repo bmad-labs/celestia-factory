@@ -1018,6 +1018,22 @@ def test_should_read_the_ad23_row_of_the_branch_when_a_setup_path_is_written(bra
     assert reason == expected
 
 
+def test_should_allow_the_storys_own_spec_when_a_setup_branch_write_names_it():
+    # Arrange: `bmad-build-auto` flips the spec in the setup worktree and never commits it.
+    worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-3-4"
+    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+    target = _use_case(branch="setup/ci-workflow")
+    spec = f"{worktree}/.ai-aftifacts/implementation-artifacts/spec-3-4-a-build.md"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": spec}, worktree), environment)
+    )
+
+    # Assert
+    assert decision.stdout is None
+
+
 TEMPLATES = Path(__file__).resolve().parents[4] / "settings"
 ROLES = sorted(path.stem for path in TEMPLATES.glob("*.json"))
 
