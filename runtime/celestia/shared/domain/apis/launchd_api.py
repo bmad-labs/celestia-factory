@@ -37,3 +37,7 @@ class LaunchdApi(Protocol):
     def bootout(self, label: str) -> None:
         """Unload the job so `KeepAlive` cannot start the runner again; `celestia stop` only."""
         ...
+
+    def is_loaded(self, label: str) -> bool:
+        """True while launchd knows the label; `celestia status` asks before it calls a quiet Factory stopped."""
+        ...

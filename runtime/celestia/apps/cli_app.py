@@ -74,7 +74,7 @@ from celestia.shared.transports.cli.install_check import (
     probe_tool_version,
     run_install_check,
 )
-from celestia.shared.transports.cli.iterm_view import open_iterm_on_start, open_view
+from celestia.shared.transports.cli.iterm_view import ViewAnswer, open_iterm_on_start, open_view
 from celestia.shared.transports.cli.login_command import (
     auth_before_runner,
     auth_summary,
@@ -91,6 +91,7 @@ from celestia.shared.transports.cli.runner_commands import (
     runner_job,
     runner_label,
     start,
+    status,
     stop,
     write_line,
 )
@@ -210,7 +211,8 @@ def _runner_command(
     home = factory_home(environment, repo)
     runner = RunnerRpcApi(home.socket)
     if arguments.command == "status":
-        return call_runner(runner, "control.status", {})
+        launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
+        return status(runner, launchd, lambda: runner_label(repo()))
     if arguments.command in ("pause", "resume"):
         return call_runner(runner, f"control.{arguments.command}", {})
     if arguments.command == "hold":
@@ -340,9 +342,12 @@ def _saving(home: FactoryHome) -> tuple[str, ...] | None:
     return shutdown.saving if shutdown is not None else None
 
 
-def _with_view(response: Response, view: str) -> Response:
+def _with_view(response: Response, view: ViewAnswer) -> Response:
+    """The start's answer with the view's sentence; a refused view is `CF613` and nothing else is lost."""
+    if view.failed:
+        return Response.failure(ErrorCode.VIEW_FAILED, view.sentence)
     return Response.ok(
-        response.message, (response.data or {}) | {"summary": f"{plain_summary(response)} {view}"}
+        response.message, (response.data or {}) | {"summary": f"{plain_summary(response)} {view.sentence}"}
     )
 
 
@@ -540,7 +545,11 @@ def main(
         elif arguments.command == "smoke-test":
             response, summary = run_smoke_test(smoke or _smoke(), pin_of(Path.cwd(), config_directory))
         elif arguments.command == "open":
-            response = Response.ok(ErrorCode.OK.message, {"summary": open_view(tmux, iterm)})
+            view = open_view(tmux, iterm)
+            if view.failed:
+                response = Response.failure(ErrorCode.VIEW_FAILED, view.sentence)
+            else:
+                response = Response.ok(ErrorCode.OK.message, {"summary": view.sentence})
             summary = plain_summary(response)
         elif arguments.command == "inbox":
             response = _inbox(environment, source or sys.stdin)

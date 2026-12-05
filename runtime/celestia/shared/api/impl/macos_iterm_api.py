@@ -1,11 +1,15 @@
+import os
 import plistlib
 import shlex
 import subprocess
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
 from celestia.shared.domain.constants.timings import OSASCRIPT_TIMEOUT
 from celestia.shared.domain.types.iterm_tmux_settings import ItermTmuxSettings
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 ITERM_APP = Path("/Applications/iTerm.app")
 PREFERENCES_DOMAIN = "com.googlecode.iterm2"
@@ -14,15 +18,34 @@ OPEN_TMUX_WINDOWS_KEY = "OpenTmuxWindowsIn"
 AUTO_HIDE_CLIENT_SESSION_KEY = "AutoHideTmuxClientSession"
 SHORT_VERSION_KEY = "CFBundleShortVersionString"
 
+# Never `tell application "iTerm2" to count windows`: that launches the app as a side effect of `status`.
+WINDOW_PROBE_SCRIPT = (
+    'tell application "System Events"\n'
+    '    if exists process "iTerm2" then\n'
+    '        return (count of windows of process "iTerm2") > 0\n'
+    "    end if\n"
+    "    return false\n"
+    "end tell\n"
+)
+REFUSED = "iTerm2 refused the command"
+DID_NOT_RUN = "osascript did not run"
+
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
 
 class MacosItermApi:
     """iTerm2 through `osascript` (04-egress-api/macos-host.md, "iTerm2 view")."""
 
-    def __init__(self, app: Path = ITERM_APP, run: Run = subprocess.run) -> None:
+    def __init__(
+        self,
+        app: Path = ITERM_APP,
+        run: Run = subprocess.run,
+        script_folder: Path | None = None,
+    ) -> None:
         self._app = app
         self._run = run
+        # D11: `osascript <file>`, never `-e`; the file lives under the User's Factory data, not `/tmp`.
+        self._script_folder = script_folder or Path.home() / ".celestia"
 
     def open_window(self, command: str) -> str | None:
         # Without the app, AppleScript can show a "Where is iTerm2?" dialog instead of failing.
@@ -33,9 +56,29 @@ class MacosItermApi:
         quoted = f"sh -lc {shlex.quote(command)}"
         quoted = quoted.replace("\\", "\\\\").replace('"', '\\"')
         script = f'tell application "iTerm2" to create window with default profile command "{quoted}"'
+        self._run_script(script)
+        return None
+
+    def window_open(self) -> bool:
+        """An iTerm2 window exists; the probe never launches the app and a fault answers False."""
+        if not self._app.exists():
+            return False
+        try:
+            completed = self._run_script(WINDOW_PROBE_SCRIPT)
+        except FactoryError:
+            return False
+        return completed.stdout.strip().lower() == "true"
+
+    def _run_script(self, script: str) -> subprocess.CompletedProcess[str]:
+        """Run `osascript` on a file (D11) and delete the file even when the call fails.
+
+        A refusal, a timeout and a missing tool become short causes on a `CF613`; the script's text never
+        reaches the message, so a `-2740` from the old `-e` path cannot surface as AppleScript.
+        """
+        path = self._write_script(script)
         try:
             completed = self._run(
-                ["osascript", "-e", script],
+                ["osascript", str(path)],
                 capture_output=True,
                 encoding="utf-8",
                 errors="replace",
@@ -43,13 +86,33 @@ class MacosItermApi:
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            return f"osascript did not answer within {int(OSASCRIPT_TIMEOUT.total_seconds())} s"
-        except OSError as error:
-            return f"osascript did not run: {error}"
+            raise FactoryError(
+                ErrorCode.VIEW_FAILED,
+                f"osascript did not answer within {int(OSASCRIPT_TIMEOUT.total_seconds())} s",
+            ) from None
+        except OSError:
+            raise FactoryError(ErrorCode.VIEW_FAILED, DID_NOT_RUN) from None
+        finally:
+            path.unlink(missing_ok=True)
         if completed.returncode != 0:
-            lines = completed.stderr.strip().splitlines()
-            return lines[-1] if lines else f"osascript exited with {completed.returncode}"
-        return None
+            raise FactoryError(ErrorCode.VIEW_FAILED, REFUSED)
+        return completed
+
+    def _write_script(self, script: str) -> Path:
+        """The tell block as a private file; `mkstemp` names it and keeps its mode at 0600."""
+        try:
+            self._script_folder.mkdir(parents=True, exist_ok=True)
+            handle, name = tempfile.mkstemp(prefix="view-", suffix=".applescript", dir=self._script_folder)
+        except OSError:
+            raise FactoryError(ErrorCode.VIEW_FAILED, DID_NOT_RUN) from None
+        path = Path(name)
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as file:
+                file.write(script)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise FactoryError(ErrorCode.VIEW_FAILED, DID_NOT_RUN) from None
+        return path
 
     def tmux_settings(self) -> ItermTmuxSettings:
         """Read the tmux pair and the app's version; never writes a setting."""

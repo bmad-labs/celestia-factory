@@ -377,6 +377,22 @@ def test_should_print_cf601_object_when_status_finds_no_runner_and_json_is_asked
     assert json.loads(capsys.readouterr().out)["code"] == "CF601"
 
 
+def test_should_answer_stopped_with_exit_zero_when_no_runner_and_no_loaded_job(product_checkout, capsys):
+    # Arrange
+    class NoJob:
+        def is_loaded(self, label):
+            return False
+
+    target = main
+
+    # Act
+    exit_code = target(["status"], environment=ENVIRONMENT, launchd=NoJob())
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out.splitlines()[0] == "Stopped. No Agent runs."
+
+
 def test_should_print_summary_and_exit_zero_when_runner_answers_status(tmp_path, monkeypatch, capsys):
     # Arrange
     monkeypatch.chdir(tmp_path)
@@ -670,8 +686,12 @@ def view(tmp_path):
     (tmp_path / "iTerm.app").mkdir()
     # D26's pair: the two tmux windows land as two tabs of the one attaching window.
     tabs_set = plistlib.dumps({"OpenTmuxWindowsIn": 2, "AutoHideTmuxClientSession": True}).decode()
+    scripts = []
 
     def answer(argv):
+        if argv[0] == "osascript":
+            scripts.append(Path(argv[1]).read_text())
+            return (0, "", "")
         if "new-window" in argv:
             return (0, "%9 999\n", "")
         if argv[0] == "defaults":
@@ -683,8 +703,9 @@ def view(tmp_path):
     mock_run = FakeRun(answer)
     return {
         "tmux": TmuxCliApi(lambda: str(tmp_path / "bin"), mock_run),
-        "iterm": MacosItermApi(tmp_path / "iTerm.app", mock_run),
+        "iterm": MacosItermApi(tmp_path / "iTerm.app", mock_run, script_folder=tmp_path),
         "run": mock_run,
+        "scripts": scripts,
         "tmux_binary": str(tmux),
     }
 
@@ -715,7 +736,7 @@ def test_should_open_the_iterm2_view_after_an_ok_start_when_the_switch_is_on(
     # Assert
     assert exit_code == 0
     assert view["run"].argvs[0] == [view["tmux_binary"], "-L", "celestia", "has-session", "-t", "factory"]
-    assert ["osascript", "-e", OPEN_SCRIPT] in view["run"].argvs
+    assert OPEN_SCRIPT in view["scripts"]
     assert capsys.readouterr().out == "Started. Opened the Factory view in iTerm2 (Factory and Labs tabs).\n"
 
 
@@ -773,7 +794,7 @@ def test_should_open_the_view_without_the_runner_when_open_is_run(tmp_path, monk
 
     # Assert
     assert exit_code == 0
-    assert view["run"].argvs[-1] == ["osascript", "-e", OPEN_SCRIPT]
+    assert OPEN_SCRIPT in view["scripts"]
     assert json.loads(capsys.readouterr().out) == {
         "status": "ok",
         "code": "CF000",
@@ -811,10 +832,10 @@ def test_should_print_the_setting_paths_and_exit_zero_when_the_tab_pair_is_off(
     assert "'Automatically bury the tmux client session after connecting'" in printed
     assert printed.endswith("Quit iTerm2 and open it again, then run: celestia open.\n")
     assert f"Then run: {ATTACH}" not in printed
-    assert ["osascript", "-e", OPEN_SCRIPT] in view["run"].argvs
+    assert any(argv[0] == "osascript" and argv[1] != "-e" for argv in view["run"].argvs)
 
 
-def test_should_print_attach_command_and_exit_zero_when_macos_refuses_the_automation(
+def test_should_answer_cf613_with_one_sentence_and_exit_one_when_macos_refuses_the_automation(
     tmp_path, monkeypatch, capsys, view
 ):
     # Arrange
@@ -824,11 +845,31 @@ def test_should_print_attach_command_and_exit_zero_when_macos_refuses_the_automa
     target = main
 
     # Act
+    exit_code = target(["open", "--json"], environment={}, tmux=view["tmux"], iterm=view["iterm"])
+
+    # Assert
+    assert exit_code == 1
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["code"] == "CF613"
+    assert printed["message"] == f"Open the Factory view with: {ATTACH} (iTerm2 refused the command)."
+    assert "tell application" not in printed["message"]
+    assert "syntax error" not in printed["message"]
+
+
+def test_should_print_one_sentence_and_exit_one_when_the_open_is_refused(tmp_path, monkeypatch, capsys, view):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    view["run"].respond = lambda argv: (1, "", "refused") if argv[0] == "osascript" else (0, "", "")
+    target = main
+
+    # Act
     exit_code = target(["open"], environment={}, tmux=view["tmux"], iterm=view["iterm"])
 
     # Assert
-    assert exit_code == 0
-    assert capsys.readouterr().out == f"Open the Factory view with: {ATTACH} ({refused}).\n"
+    assert exit_code == 1
+    assert capsys.readouterr().out == (
+        f"Open the Factory view with: {ATTACH} (iTerm2 refused the command).\n"
+    )
 
 
 def test_should_print_attach_command_and_exit_zero_when_iterm2_is_missing(
@@ -845,6 +886,7 @@ def test_should_print_attach_command_and_exit_zero_when_iterm2_is_missing(
     # Assert
     assert exit_code == 0
     assert ["osascript", "-e", OPEN_SCRIPT] not in view["run"].argvs
+    assert OPEN_SCRIPT not in view["scripts"]
     assert capsys.readouterr().out == f"Open the Factory view with: {ATTACH} (iTerm2 is not installed).\n"
 
 
@@ -870,6 +912,31 @@ def test_should_keep_the_start_at_exit_zero_when_the_view_cannot_open(
     assert exit_code == 0
     assert capsys.readouterr().out == (
         f"Started. Open the Factory view with: {ATTACH} (iTerm2 is not installed).\n"
+    )
+
+
+def test_should_answer_cf613_and_exit_one_when_the_started_view_is_refused(
+    product_checkout, monkeypatch, capsys, view
+):
+    # Arrange
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", _runner_answering(STARTED))
+    config = _config(product_checkout / "config", open_on_start=True)
+    view["run"].respond = lambda argv: (1, "", "refused") if argv[0] == "osascript" else (0, "", "")
+    target = main
+
+    # Act
+    exit_code = target(
+        ["start", "bp"],
+        environment=ENVIRONMENT,
+        tmux=view["tmux"],
+        iterm=view["iterm"],
+        config_directory=config,
+    )
+
+    # Assert
+    assert exit_code == 1
+    assert capsys.readouterr().out == (
+        f"Open the Factory view with: {ATTACH} (iTerm2 refused the command).\n"
     )
 
 
