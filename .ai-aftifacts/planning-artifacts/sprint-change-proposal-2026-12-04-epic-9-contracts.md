@@ -5,8 +5,8 @@ Source tree: `003bdec`
 Status: **C1–C26 approved by the User on 2026-12-04** ("Approve all five"; clause 6 by "Correct the line"; clause 7 by
 "Micro-fix, verifier only"; clause 8 on its own answer; clauses 9 and 10 together; clauses 11–15 by autonomous-mode
 instruction, since CAP-11, RD-6 and AC 9.11 already decide them). C27 was settled by the leader in autonomous
-mode on 2026-12-05 and is not one of those answers. Applied to the design package, one `epics.md` line, and the
-shipped config schema copy.
+mode on 2026-12-05 and is not one of those answers; C28 and C29 were settled the same day and land with Story
+9.8. Applied to the design package, one `epics.md` line, and the shipped config schema copy.
 Edits: `designs/01-project-structure/error-codes.md`, `designs/01-project-structure/modules.md`,
 `designs/02-factory-records/` (`P_INBOX_ITEM.schema.json`, `_catalog.json`, `P_HOLD_DRAFT_CLEARED.schema.json`),
 `designs/03-ingress-api/` (`_api.json`, `user-control.md`, `agent-commands.md`),
@@ -56,6 +56,7 @@ one gap.
 | C26 | No code names a missing skill | CAP-6; AC 9.6 | The 600 block ends at `CF613`; `CF607` covers a missing tool only |
 | C27 | No pane option names an Agent's session | AC 9.7-1…9.7-3; RD-5 | `tmux.md:8` sets no session option, so a relaunch cannot find the kept pane |
 | C28 | The view rows launch iTerm2 with `-e` and name no status probe | AC 9.8-3, 9.8-4; D26; D11 | `shared-domain.md:141` has `open_window` only; `macos-host.md:25` and `user-control.md:26` build the script with `-e` |
+| C29 | The rows state the view's exits and probe after a direct build edit | AC 9.8-4; D26; D11 | Round 1 H5 edited four rows; the proposal did not carry them |
 
 ## 2. Impact analysis
 
@@ -69,7 +70,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.1 | C5.3, C24 | The holdout note states the exclude-pathspec rule its fifth AC tests, and the inbox row states the old-notice rule its second AC tests |
 | 9.3 | C5.1, C9, C10 | The build-result row names the Validator wake, the final-save row names the end reason, and the sequence splits the hook read from the loop write |
 | 9.4 | C5.2, C19, C20 | The sync sentence is removed, and a setup Story's worktree and baseline are recordable and named |
-| 9.8 | C2, C28 | `celestia open` and `start` get the code its fourth AC needs, the view judges the window without launching it, and the script is a file |
+| 9.8 | C2, C28, C29 | `celestia open` and `start` get the code its fourth AC needs, the view judges the window without launching it, and the exits, probe and script rules are recorded |
 | 9.9 | C4 | The flag and the record its fourth AC needs |
 | 9.12 | C3, C18 | The field the red-check item carries, and the planned-package rule for `risk_flags` |
 | 9.14 | C1, C25 | The code its second AC names as "its own code, not `CF204`", and the outside-worktree refusal its fourth AC asks for |
@@ -90,7 +91,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/02-factory-records/P_HOLD_DRAFT_CLEARED.schema.json` | C4 | New file |
 | `designs/02-factory-records/_catalog.json` | C4 | One kind, `hold.draft-cleared` |
 | `designs/03-ingress-api/_api.json` | C4 | `control.hold` gains `clear_draft` and `CF302` |
-| `designs/03-ingress-api/user-control.md` | C4, C28 | The CLI row names `--clear-draft`; `celestia open` names `CF613`; the view row uses a script file |
+| `designs/03-ingress-api/user-control.md` | C4, C28, C29 | The CLI row names `--clear-draft`; `celestia open` names `CF613`; the view row uses a script file; the exits and `launchctl print` 113 |
 | `designs/01-project-structure/modules.md` | C4, C5, C9, C24 | `control` writes the new kind; the build-result row wakes the Validator; the sync sentence is removed; the final-save row names the end reason; the inbox row names the session rule |
 | `designs/05-claude-code-integration/hooks.md` | C5, C25 | One sentence on exclude pathspecs; the `PreToolUse` row names every deny code |
 | `designs/README.md` | C4 | One catalog row for the new kind |
@@ -98,8 +99,9 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/03-ingress-api/_api.json` | C4, C11, C12 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee` |
 | `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
 | `designs/04-egress-api/tmux.md` | C27 | `@celestia-session`, the find row, the destroy close |
-| `designs/04-egress-api/macos-host.md` | C28 | `osascript <file>`; the refused view answers `CF613` |
-| `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18, C21, C23, C28 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule; `wiki_worktree`; `reload_after_exit`; `window_open` |
+| `designs/01-project-structure/configuration.md` | C29 | The probe's first 60 s and later 2 s |
+| `designs/04-egress-api/macos-host.md` | C28, C29 | `osascript <file>`; the refused view answers `CF613`; the script's path, mode and cleanup |
+| `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18, C21, C23, C28, C29 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule; `wiki_worktree`; `reload_after_exit`; `window_open` and its `None` |
 | `designs/01-project-structure/README.md` | C21 | `gate/wiki/` and the one-owner sentence |
 | `designs/06-data-modeling/factory-config.schema.json` | C8 | One optional `timeouts` object |
 | `designs/06-data-modeling/worktrees.schema.json` | C19 | `setup` in the `kind` enum |
@@ -127,10 +129,10 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-eight clauses: twenty-six approved by the User on 2026-12-04, and C27 and C28 settled
-by the leader on 2026-12-05; one clause per gap, no rollback. Each clause changed a document before any code
-depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the document match
-it.
+**Direct adjustment.** Twenty-nine clauses: twenty-six approved by the User on 2026-12-04, and C27–C29 settled by
+the leader on 2026-12-05; one clause per gap, no rollback. Each clause changed a document before any
+code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.8, 9.11, 9.12), the clause makes the
+document match it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
 
@@ -1550,6 +1552,58 @@ automation refused or osascript timeout: the answer is CF613 with one sentence a
 A refused view is a failure with a code; a missing app or an absent tmux session is the documented fallback, which
 still exits 0 with the attach line.
 
+### C29 — The view's exits and probe (leader decision, 2026-12-05, amended 2026-12-07)
+
+- Tier: **detail inside AC 9.8-4**. The boundary is AC 9.8-4 (`epics.md:2421-2422`), plus D26 and D11.
+- Decision: the leader settled it under autonomous mode on 2026-12-05, after round 1's H5, and amended it on
+  2026-12-07 to match the code as `review-blind-hunter-r3-s9-8.md` reports it.
+- Owner Story: **9.8**. No behaviour change: the rows record what the code does.
+- Evidence: `user-control.md:9`, `:23`, `:26`; `macos-host.md:25`, `:32`; `shared-domain.md:141`;
+  `configuration.md:114`.
+
+The four rules, as the rows now state them:
+
+1. **Exits.** `celestia open` alone answers `CF613` and exits 1. `celestia start` answers `CF000` (it started), keeps
+   its `Started.` result, and its sentence names `CF613`; it exits 0.
+2. **Probe.** `window_open()` asks `System Events`. The bound is per process: the first probe in each `celestia`
+   process waits up to 60 s for the macOS Automation grant, and later calls in that process end at 2 s. The grant is a
+   one-time setup step for each calling app; a dismissed prompt is a 60 s wait followed by the manual grant. A failed
+   probe answers unknown (`None`), never "no window", so an unanswered probe opens the view.
+3. **Script file.** The tell block is written under `~/.celestia`, the parent of every Factory home, mode `0600`,
+   removed in `finally`, and run with `osascript <file>` only.
+4. **launchd.** A job counts as loaded unless `launchctl print` answers exit 113; any other launchctl failure keeps
+   `CF601`.
+
+**C29.1 — `designs/01-project-structure/configuration.md:114`** (the probe timeout row).
+
+OLD:
+
+```
+| iTerm2 window probe timeout | 2 s (`ITERM_PROBE_TIMEOUT`) | ... |
+```
+
+NEW:
+
+```
+| iTerm2 window probe timeout | per process: the first probe up to 60 s, later calls 2 s (`ITERM_PROBE_TIMEOUT`) | `[ASSUMPTION]`: `System Events` answers in milliseconds once the macOS Automation grant exists; the grant is a one-time setup step for each calling app, so the first probe in each `celestia` process may wait up to 60 s for the prompt, later calls in that process end at 2 s, a dismissed prompt is a 60 s wait followed by the manual grant, and an unanswered probe opens the view |
+```
+
+**C29.2 — `designs/04-egress-api/macos-host.md:25`** (the Command row; the file's path, mode and cleanup).
+
+```
+... the file is written under `~/.celestia`, the parent of every Factory home, mode `0600`, and removed in `finally`, so a failed run leaves no script behind; ...
+```
+
+The other three rules already sit in the rows the build edited: exits in `user-control.md:9` and `:26` and
+`macos-host.md:32`; the `None` probe in `shared-domain.md:141`; `launchctl print` 113 in `user-control.md:23`. C29
+records them and adds the two missing facts.
+
+**Amendment — review round 3, 2026-12-07.** `review-blind-hunter-r3-s9-8.md` found three mismatches, and the code was
+right in each case: the 60 s bound applies to the first probe in each `celestia` process, not to the first probe ever;
+the script's parent is `~/.celestia`, not `~/.celestia/<repo>/`; and `start` answers `CF000`, with the sentence naming
+`CF613`. C29.1, C29.2 and `user-control.md:26`, `macos-host.md:32` now say exactly that. The Automation grant is a
+one-time setup step, and a dismissed prompt costs one 60 s wait followed by the manual grant.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer for C1–C26 under the User's recorded answer of
@@ -1565,7 +1619,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty-eight contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the twenty-nine contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1608,6 +1662,8 @@ Success criteria:
 - C27: the Open row sets `@celestia-session` with `set-option -p`, the find row reads it, and the destroy close
   names the Lab Agent panes.
 - C28: `ItermApi` names `window_open()`, `celestia open` names `CF613`, and both view rows run a script file.
+- C29: the four view rules are in the rows it names, with the first-probe 60 s and the script's path, mode and
+  cleanup added.
 - No other line changes.
 
 ## 6. Evidence conflicts

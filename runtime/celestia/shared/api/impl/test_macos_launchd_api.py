@@ -296,7 +296,8 @@ def test_should_bootstrap_when_the_stop_record_is_finished(tmp_path, monkeypatch
 
 def test_should_drop_a_stale_previous_plist_when_the_label_is_not_loaded(tmp_path):
     # Arrange
-    target = _target(tmp_path, FakeRun(1))
+    # 113 is launchctl's "Could not find service", the only answer that means "not loaded".
+    target = _target(tmp_path, FakeRun(113))
     stale = tmp_path / f"{LABEL}.plist.previous"
     stale.write_text("an old job")
 
@@ -305,6 +306,19 @@ def test_should_drop_a_stale_previous_plist_when_the_label_is_not_loaded(tmp_pat
 
     # Assert
     assert not stale.exists()
+
+
+def test_should_keep_the_previous_plist_when_launchctl_answers_an_unknown_failure(tmp_path):
+    # Arrange
+    target = _target(tmp_path, FakeRun(1))
+    stale = tmp_path / f"{LABEL}.plist.previous"
+    stale.write_text("an old job")
+
+    # Act
+    target.write_plist(_runner_job(tmp_path, "b" * 40))
+
+    # Assert
+    assert stale.exists()
 
 
 def test_should_keep_the_previous_plist_when_the_label_is_still_loaded(tmp_path):
@@ -318,6 +332,40 @@ def test_should_keep_the_previous_plist_when_the_label_is_still_loaded(tmp_path)
 
     # Assert
     assert stale.exists()
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (0, True),
+        (113, False),
+        (1, True),
+    ],
+    ids=["loaded", "not-found", "unknown-failure"],
+)
+def test_should_read_loaded_from_launchctl_print_when_status_asks(tmp_path, answer, expected):
+    # Arrange
+    mock_run = FakeRun(answer)
+    target = _target(tmp_path, mock_run)
+
+    # Act
+    result = target.is_loaded(LABEL)
+
+    # Assert
+    assert result is expected
+    assert mock_run.calls[0] == ["launchctl", "print", f"gui/501/{LABEL}"]
+
+
+def test_should_read_a_loaded_job_as_loaded_when_launchctl_cannot_run(tmp_path):
+    # Arrange
+    # A wedged or missing launchctl is unknown, so a running Factory is never called stopped.
+    target = _target(tmp_path, FakeRun(OSError("launchctl did not run")))
+
+    # Act
+    result = target.is_loaded(LABEL)
+
+    # Assert
+    assert result is True
 
 
 def test_should_clear_the_marker_when_the_new_plist_bootstraps(tmp_path, monkeypatch):

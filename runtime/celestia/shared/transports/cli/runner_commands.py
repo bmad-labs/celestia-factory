@@ -19,6 +19,7 @@ from celestia.shared.domain.constants.timings import (
     STOP_WAIT,
 )
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
+from celestia.shared.domain.rules.status_summary import HEADLINES
 from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.utils.error_codes import ErrorCode, Status
@@ -268,6 +269,25 @@ def _status(runner: RunnerApi) -> Response | None:
         return Response.from_dict(runner.call("control.status", {}))
     except FactoryError:
         return None
+
+
+def status(runner: RunnerApi, launchd: LaunchdApi, label: Callable[[], str]) -> Response:
+    """`celestia status`: the runner's answer, or the stopped presenter when no job is loaded.
+
+    A quiet Factory is stopped, not broken: when the socket refuses and launchd does not know the job, the
+    answer is `stopped` with exit 0 (CAP-8). A job launchd still knows keeps `CF601`, because a runner that
+    is starting or wedged is not the same as none. The label is built only after the runner refuses, so an
+    answer from a live runner never needs the repo's origin.
+    """
+    response = call_runner(runner, "control.status", {})
+    if response.error_code is not ErrorCode.RUNNER_UNAVAILABLE:
+        return response
+    try:
+        if launchd.is_loaded(label()):
+            return response
+    except FactoryError:
+        return response
+    return Response.ok(ErrorCode.OK.message, {"state": "stopped", "summary": HEADLINES["stopped"]})
 
 
 def _wait_until_stopped(
