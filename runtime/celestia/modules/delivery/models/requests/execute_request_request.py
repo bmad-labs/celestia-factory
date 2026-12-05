@@ -28,6 +28,8 @@ class ExecuteRequestRequest:
     work_unit: str | None = None
     names: dict[str, object] | None = None
     board_status: str | None = None
+    # A record written before the pronoun fields replays without them, so its identity stays unchanged.
+    carry_pronouns: bool = True
 
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> ExecuteRequestRequest:
@@ -57,21 +59,12 @@ class ExecuteRequestRequest:
             if value is not None:
                 fields[name] = value
         if self.names is not None:
-            fields["names"] = _submitted_names(self.names)
+            fields["names"] = {key: name_of(value) for key, value in self.names.items()}
+            if self.carry_pronouns:
+                for member in ("dev", "validator"):
+                    fields[f"{member}_pronouns"] = pronouns_of(self.names.get(member))
         return fields
 
 
 def _text(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
-
-
-def _submitted_names(names: dict[str, object]) -> dict[str, str]:
-    """The request record keeps each member as `Name (pronouns)`, so a changed pronoun is other input.
-
-    `P_REQUEST_SUBMITTED` holds `{lab, dev, validator}` strings. The member string carries the pronouns
-    beside the bare name, the prose form an Agent reads; `lab.created` keeps the two fields apart.
-    """
-    submitted = {key: name_of(value) for key, value in names.items()}
-    for member in ("dev", "validator"):
-        submitted[member] = f"{name_of(names.get(member))} ({pronouns_of(names.get(member))})"
-    return submitted

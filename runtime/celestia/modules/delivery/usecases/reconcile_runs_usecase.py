@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
@@ -9,6 +10,7 @@ from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.requests import DONE, REFUSED, REQUESTS_LOG, SUBMITTED
+from celestia.shared.domain.entities.config import name_of
 from celestia.shared.domain.entities.control import CONTROL, ControlState
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.session import Session
@@ -131,7 +133,12 @@ class ReconcileRunsUseCase:
             try:
                 self._execute_request.execute(_request_from(record))
             except (FactoryError, OSError) as error:
-                logger.warning("request %s was replayed and refused: %s", record.id, error)
+                logger.warning(
+                    "request %s (%s) was replayed and refused: %s",
+                    record.id,
+                    record.fields.get("action"),
+                    error,
+                )
 
     def _head(self, run: Run) -> str | None:
         """The worktree HEAD a result must name, or None when this run has no build to read yet.
@@ -166,8 +173,23 @@ class ReconcileRunsUseCase:
 
 
 def _request_from(record) -> ExecuteRequestRequest:
-    """The request one `request.submitted` record holds, as the Delivery Manager asked it."""
+    """The request one `request.submitted` record holds, as the Delivery Manager asked it.
+
+    The record keeps the bare names and the two pronouns apart, so the rebuild puts the object form back
+    and the replayed ask writes the same record. A record written before the pronoun fields keeps its bare
+    names and replays without them, so its identity does not change.
+    """
     fields = record.fields
     params = {"request_id": record.request_id}
     params.update({name: fields[name] for name in REQUEST_FIELDS if name in fields})
-    return ExecuteRequestRequest.from_params(params, Caller(str(record.agent), Role.DELIVERY_MANAGER))
+    request = ExecuteRequestRequest.from_params(params, Caller(str(record.agent), Role.DELIVERY_MANAGER))
+    names = request.names
+    if not isinstance(names, dict):
+        return request
+    carried = all(isinstance(fields.get(f"{member}_pronouns"), str) for member in ("dev", "validator"))
+    if not carried:
+        return replace(request, carry_pronouns=False)
+    bare = {key: name_of(value) for key, value in names.items()}
+    for member in ("dev", "validator"):
+        bare[member] = {"name": bare[member], "pronouns": fields[f"{member}_pronouns"]}
+    return replace(request, names=bare)

@@ -47,6 +47,18 @@
       "additionalProperties": false,
       "description": "lab-create: names generated with the Term Set prompt (D14)"
     },
+    "dev_pronouns": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "lab-create: the Dev Agent's pronouns, beside the bare name in `names` (FR-37)"
+    },
+    "validator_pronouns": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "lab-create: the App Validator's pronouns, beside the bare name in `names` (FR-37)"
+    },
     "work_unit": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/workUnit",
       "description": "lab-create: the unit the Lab serves; plan merge: the unit the Plan PR adds"

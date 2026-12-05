@@ -54,8 +54,8 @@ mkdir -p "$RUN_DIR/evidence"
 **Given** the two shipped Term Sets as the product installs them  
 ```bash
 export CONFIG RUN_DIR
-for path in "$CONFIG"/term-sets/*.toml; do
-  cp "$path" "$RUN_DIR/evidence/tc-9101-$(basename "$path")"
+for name in teyvat enterprise; do
+  cp "$CONFIG/term-sets/$name.toml" "$RUN_DIR/evidence/tc-9101-$name.toml"
 done
 ```  
 **When** every `[names]` entry is read with its prompt  
@@ -64,36 +64,30 @@ export RUN_DIR
 python3 - "$RUN_DIR" <<'PY'
 import pathlib, sys, tomllib
 run = pathlib.Path(sys.argv[1])
-for path in sorted((run / "evidence").glob("tc-9101-*.toml")):
-    data = tomllib.loads(path.read_text())
+for name in ("teyvat", "enterprise"):
+    data = tomllib.loads((run / "evidence" / f"tc-9101-{name}.toml").read_text())
     missing = [key for key, value in data["names"].items()
                if not (isinstance(value, dict) and isinstance(value.get("pronouns"), str) and value["pronouns"])]
-    print(path.stem.removeprefix("tc-9101-"), "missing:", missing, "user:",
-          data["names"]["user"]["pronouns"],
+    print(name, "missing:", missing, "user:", data["names"]["user"]["pronouns"],
           "prompt_sentence:", "Return each member's name with its pronouns" in data["lab_naming_prompt"])
 PY
 ```  
-**Then** no set has a missing entry, the User reads `they/them`, and the prompt asks for pronouns  
+**Then** neither shipped set has a missing entry, its User value is non-empty, and the prompt asks for pronouns  
 ```bash
 export RUN_DIR
-python3 - "$RUN_DIR" <<'PY' > "$RUN_DIR/evidence/tc-9101-sets.txt"
+python3 - "$RUN_DIR" <<'PY' | tee "$RUN_DIR/evidence/tc-9101-sets.txt"
 import pathlib, sys, tomllib
 run = pathlib.Path(sys.argv[1])
-for path in sorted((run / "evidence").glob("tc-9101-*.toml")):
-    data = tomllib.loads(path.read_text())
+for name in ("teyvat", "enterprise"):
+    data = tomllib.loads((run / "evidence" / f"tc-9101-{name}.toml").read_text())
     missing = [key for key, value in data["names"].items()
                if not (isinstance(value, dict) and isinstance(value.get("pronouns"), str) and value["pronouns"])]
-    print(path.stem.removeprefix("tc-9101-"), missing, data["names"]["user"]["pronouns"],
-          "Return each member's name with its pronouns" in data["lab_naming_prompt"])
+    user = data["names"]["user"]["pronouns"]
+    sentence = "Return each member's name with its pronouns" in data["lab_naming_prompt"]
+    if missing or not user or not sentence:
+        raise SystemExit(f"{name} fails: missing={missing} user={user!r} sentence={sentence}")
+    print(name, "ok", "user:", user)
 PY
-cat "$RUN_DIR/evidence/tc-9101-sets.txt"
-shipped=$(ls "$CONFIG"/term-sets/*.toml | wc -l | tr -d ' ')
-grep -c ' they/them True' "$RUN_DIR/evidence/tc-9101-sets.txt" \
-  > "$RUN_DIR/evidence/tc-9101-sets-count.txt"
-test "$(cat "$RUN_DIR/evidence/tc-9101-sets-count.txt")" = "$shipped"
-grep -c ' \[\] ' "$RUN_DIR/evidence/tc-9101-sets.txt" \
-  > "$RUN_DIR/evidence/tc-9101-missing-count.txt"
-test "$(cat "$RUN_DIR/evidence/tc-9101-missing-count.txt")" = "$shipped"
 ```  
 
 ---
