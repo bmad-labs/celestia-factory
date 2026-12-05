@@ -6,7 +6,8 @@ allows `gh run list` and `gh run view`, refuses a command it cannot parse with `
 names the worktree when a `Write` falls outside it with `CF210` while an inside Protected path keeps
 `CF202`.
 
-**Status**: **NOT RUN** — drivable on `factory-lab`, not scheduled. No block below has run.
+**Status**: **NOT RUN** — drivable on `factory-lab` once this branch is deployed to the runtime, not
+scheduled. No block below has run.
 
 **Host / environment**: the VM `factory-lab`, the installed Factory home on the guest, and the real
 `celestia-hook` script the rendered settings run. The host is not the test bed.
@@ -43,7 +44,7 @@ mkdir -p "$RUN_DIR/evidence"
 - [ ] The worktree exists: `test -d "$WORKTREE"`  
 - [ ] The spool is empty or absent before the run: `test ! -s "$FACTORY_HOME/spool/hooks.jsonl"`  
 - [ ] This branch's parser is the one the hook runs:
-  `grep -c "GUARD_UNPARSEABLE" "$FACTORY_HOME/runtime/$(cat "$FACTORY_HOME/registry/runtime.json" | jq -r .sha)/celestia/utils/error_codes.py"`
+  `grep -c "GhCommand.UNPARSEABLE" "$FACTORY_HOME/runtime/$(jq -r .sha "$FACTORY_HOME/registry/runtime.json")/celestia/shared/domain/rules/gh_write_command.py"`
   prints `1`  
 
 ---
@@ -107,8 +108,8 @@ env FACTORY_AGENT_ID="$AGENT" FACTORY_ROLE="$ROLE" FACTORY_HOME="$FACTORY_HOME" 
 starts `CF209 GUARD_UNPARSEABLE`, and `grep -c CF204` on it prints `0`)  
 
 **And** no alert record is written for it  
-(verify: the spool and the runner's `guard.alert` records hold no line with this input's `request_id`,
-e.g. `grep -c "gh-write" "$FACTORY_HOME/spool/hooks.jsonl"` prints `0`)  
+(verify: `test ! -e "$FACTORY_HOME/spool/hooks.jsonl" || grep -c "$SESSION" "$FACTORY_HOME/spool/hooks.jsonl"`
+prints nothing or `0`, so a record under any rule would fail it)  
 
 ---
 
@@ -142,9 +143,9 @@ done
 `jq -r '.hookSpecificOutput.permissionDecision // "allow"' "$RUN_DIR/evidence/tc-91401-s3-<name>-out.json"`
 prints `allow`)  
 
-**And** no `gh-write` alert is written for either  
-(verify: `grep -c "gh-write" "$FACTORY_HOME/spool/hooks.jsonl"` prints `0`, with the spool treated as
-empty when the file does not exist)  
+**And** no alert is written for either  
+(verify: `test ! -e "$FACTORY_HOME/spool/hooks.jsonl" || grep -c "$SESSION" "$FACTORY_HOME/spool/hooks.jsonl"`
+prints nothing or `0`)  
 
 ---
 
@@ -157,6 +158,8 @@ empty when the file does not exist)
 Protected path inside it  
 ```bash
 export FACTORY_HOME WORKTREE ROLE AGENT SESSION RUN_DIR
+# The Operations Director may write `.github/workflows/**` (AD-23), so the inside path is Protected for the PO only.
+export ROLE=po AGENT=po
 export OUTSIDE="$(dirname "$WORKTREE")/another-role/notes.md"
 export INSIDE="$WORKTREE/.github/workflows/ci.yml"
 python3 - <<'PY'

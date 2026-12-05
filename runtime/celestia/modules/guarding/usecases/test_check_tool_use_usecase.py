@@ -684,6 +684,70 @@ def test_should_keep_the_protected_message_when_the_path_is_inside():
     )
 
 
+def test_should_allow_a_bash_command_when_its_c_quoted_word_holds_the_heredoc_opener():
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+    command = 'grep -n "<<EOF" design.md'
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls, spool.reports) == (0, None, [], [])
+
+
+def test_should_deny_a_gh_write_when_it_runs_on_a_later_line():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+    command = "git status\ngh pr merge 42"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"] == (
+        f"CF204 {ErrorCode.GH_WRITE_DENIED.message}"
+    )
+    assert [params["rule"] for _, params in runner.calls] == ["gh-write"]
+
+
+def test_should_refuse_cf210_when_a_relative_path_walks_out_of_the_worktree():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": "../po/epics.md"}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"] == (
+        f"CF210 {ErrorCode.OUTSIDE_WORKTREE.message}"
+    )
+
+
+def test_should_allow_a_relative_path_when_it_stays_inside_the_worktree():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": "src/a.py"}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
 def test_should_keep_the_deny_and_spool_the_alert_when_a_holdout_read_meets_a_down_runner():
     # Arrange
     spool = FakeSpool()

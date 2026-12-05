@@ -43,24 +43,26 @@ refused with `CF210` and its own sentence, and the alert keeps the `protected-pa
 
 | AC | Test |
 | --- | --- |
-| 1 | `shared/domain/rules/test_gh_write_command.py` — `test_should_allow_a_wiki_write_with_a_heredoc_body_when_the_body_holds_an_apostrophe`, the body holding `gh pr merge`, the `<<-` tab body and the write before a heredoc; `modules/guarding/usecases/test_check_tool_use_usecase.py` — `test_should_allow_the_write_when_its_heredoc_body_holds_an_apostrophe` |
+| 1 | `shared/domain/rules/test_gh_write_command.py` — `test_should_allow_a_wiki_write_with_a_heredoc_body_when_the_body_holds_an_apostrophe`, the body holding `gh pr merge`, the `<<-` tab body and the write before a heredoc; the `<< EOF`, quoted-delimiter and quoted-`<<` table rows; `modules/guarding/usecases/test_check_tool_use_usecase.py` — `test_should_allow_the_write_when_its_heredoc_body_holds_an_apostrophe` and `test_should_allow_a_bash_command_when_its_c_quoted_word_holds_the_heredoc_opener` |
 | 2 | `shared/domain/rules/test_gh_write_command.py` — the unclosed-quote table and `test_should_answer_unparseable_when_a_heredoc_has_no_closing_word`; `test_check_tool_use_usecase.py` — `test_should_refuse_cf209_and_write_no_alert_when_the_guard_cannot_parse_the_command` |
 | 3 | `test_gh_write_command.py` — the read table's `gh run list` and `gh run view 12` rows, and `gh run cancel 12` as a write; `test_check_tool_use_usecase.py` — `test_should_allow_gh_run_reads_when_the_command_names_them` and `test_should_deny_a_gh_run_cancel_when_the_command_writes` |
-| 4 | `test_check_tool_use_usecase.py` — `test_should_name_the_worktree_when_a_write_falls_outside_it` and `test_should_keep_the_protected_message_when_the_path_is_inside`; `shared/domain/rules/test_protected_path.py` — `test_should_answer_whether_the_path_is_inside_the_worktree_when_it_is_checked` |
+| 4 | `test_check_tool_use_usecase.py` — `test_should_name_the_worktree_when_a_write_falls_outside_it`, `test_should_keep_the_protected_message_when_the_path_is_inside`, `test_should_refuse_cf210_when_a_relative_path_walks_out_of_the_worktree` and `test_should_allow_a_relative_path_when_it_stays_inside_the_worktree`; `shared/domain/rules/test_protected_path.py` — `test_should_answer_whether_the_path_is_inside_the_worktree_when_it_is_checked` |
 
 ## Implementation Notes
 
 - **Parser (G1).** `gh_write_command.gh_command` answers `GhCommand.WRITE`, `READ` or `UNPARSEABLE`;
-  `is_gh_write` is deleted, since its one caller now needs the third answer. `_without_heredocs` drops a
-  heredoc body before `shlex` sees it: an opener `<<[-]?('X'|"X"|X)` and the first line that is exactly
-  the closing word end the body (`<<-` ignores leading tabs). A `<<` with no closing word, or a quote the
-  lexer cannot close, is `UNPARSEABLE`. `<file` and `<<<` are not openers.
+  `is_gh_write` is deleted, since its one caller now needs the third answer. A physical newline is a
+  command boundary, and a trailing `\` joins the next line, so a write on any line is judged. Heredoc
+  openers come from the line's own `shlex` tokens: a `<<` inside a quoted word, a here-string (`<<<`)
+  or an arithmetic shift (`$((1<<3))`) is ordinary text, and the delimiter may carry a blank, quotes,
+  or `<<-`. The body ends at the first line that is exactly the closing word (`<<-` ignores leading
+  tabs). A `<<` with no closing word, or a quote the lexer cannot close, is `UNPARSEABLE`.
 - **Command position.** A `gh` token counts only where a command starts: first word, after an assignment,
-  a wrapper, or a separator, as before. A word inside a heredoc body, a quoted string or a file argument
+  a wrapper, a separator or a newline. A word inside a heredoc body, a quoted string or a file argument
   never counts.
-- **Nested shell.** `sh -c '<line>'`, `bash -c`, and their combined flags (`-lc`, `-ec`) are lexed once
-  more with the same rule. A second level is not followed: `bash -lc "bash -c '… gh …'"` is a known hole,
-  recorded here and not silently ignored.
+- **Nested shell.** `sh`, `bash`, `zsh`, `dash` and `ksh` with `-c` are lexed once more with the same
+  rule, also with flags in front (`-lc`, `-ec`, `-c'…'`, `-o pipefail -c`). A second level is not
+  followed: `bash -lc "bash -c '… gh …'"` is a known hole, recorded here and not silently ignored.
 - **Hook (AC1-AC3).** `CheckToolUseUseCase` branches on the verdict: `write` → `CF204` and a `gh-write`
   alert; `unparseable` → `CF209` with no alert (`P_ALERT.rule` has no value for it); `read` → allow.
 - **Outside the worktree (G2, AC4).** `protected_path.inside_worktree` exposes the containment that
@@ -89,9 +91,9 @@ green after it.
 
 | Gate | Command | Result |
 | --- | --- | --- |
-| 1 | `ruff format --check` | 1128 files already formatted |
+| 1 | `ruff format --check` | 1141 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6438 passed, 0 failed** (7 min 23 s) |
+| 3 | `pytest` | **6463 passed, 0 failed** (7 min 53 s) |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
 **AC result:**
@@ -103,7 +105,22 @@ green after it.
 | 9.14-3 | PASS — `gh run list` and `gh run view` are reads; `gh run cancel` is a write |
 | 9.14-4 | PASS — an outside path answers `CF210` with the worktree sentence; an inside path keeps `CF202` |
 
-**UAT:** `TC-9.14-01` is `NOT RUN` (drivable, unscheduled). The honest case needs a court on `factory-lab`;
-no court was started and no `tests/uat/run/` folder was written.
+**UAT:** `TC-9.14-01` is `NOT RUN` (drivable, unscheduled). It drives the installed `celestia-hook`
+with a `PreToolUse` JSON and needs this branch deployed to the runtime; no VM and no `tests/uat/run/`
+folder was used.
 
 **Not proven:** the nested-shell limit beyond one level, and a live court's prose write and CI read.
+
+
+## Fix round 1
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| Newline boundary | each physical line is a command line; `\` and an open quote join the next line | the newline, after-terminator, continuation and multi-line-message rows |
+| Quote-aware `<<` | openers come from the line's tokens; arithmetic shifts, `<<<`, quoted words are text; `<< EOF` and quoted delimiters read; unclosed is `UNPARSEABLE` | the quoted, here-string, arithmetic and spaced/`<<-` delimiter rows |
+| Nested shells | `zsh`, `dash`, `ksh`; value-taking flags skipped; `-lc`, `-ec`, glued `-c'…'` followed, one level | the `zsh`, `dash`, `-o pipefail -c`, `-lc`, `-c'…'` rows |
+| AC4 relative path | two use-case rows for a relative inside path and `../po/epics.md` through `_check_write` | `test_should_allow_a_relative_path_when_it_stays_inside_the_worktree`, `test_should_refuse_cf210_when_a_relative_path_walks_out_of_the_worktree` |
+| Text | gate 1 count `1141`; the Story commit `c7ebf6e4`; the UAT precondition greps the deployed parser and scenario 4 pins `ROLE=po` | the records and the case |
+
+**Gates (round 1):** `ruff format --check` 1141 files already formatted; `ruff check` All checks passed!;
+`pytest` **6463 passed, 0 failed** (7 min 53 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
