@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.protected_path import may_write, story_pr_offenders
+from celestia.shared.domain.rules.protected_path import inside_worktree, may_write, story_pr_offenders
 from celestia.shared.domain.rules.story_spec import spec_folder, spec_pattern
 from celestia.shared.domain.rules.story_worktree import story_branch, story_worktree
 
@@ -107,6 +107,29 @@ def test_should_refuse_a_relative_path_outside_the_worktree_when_it_walks_up():
 
     # Assert
     assert result is False
+
+
+@pytest.mark.parametrize(
+    ("worktree", "path", "expected"),
+    [
+        (WORKTREE, WORKTREE / "src/a.py", True),
+        (WORKTREE, Path("src/a.py"), True),
+        (WORKTREE, WORKTREE / "../po/epics.md", False),
+        (WORKTREE, Path("../po/epics.md"), False),
+        (WORKTREE, Path("/Users/u/.celestia/acme-shop/work/po/epics.md"), False),
+        (WORKTREE, Path("/Users/u/.celestia/acme-shop/work/review-lead-2/a.py"), False),
+        (Path("work/review-lead"), Path("src/a.py"), True),
+    ],
+)
+def test_should_answer_whether_the_path_is_inside_the_worktree_when_it_is_checked(worktree, path, expected):
+    # Arrange
+    tree = worktree
+
+    # Act
+    result = inside_worktree(tree, path)
+
+    # Assert
+    assert result is expected
 
 
 @pytest.mark.parametrize(

@@ -108,6 +108,11 @@ BLUEPRINT_WRITABLE: dict[Role, tuple[str, ...]] = {
 LAB_ROLES = (Role.DEV, Role.VALIDATOR)
 
 
+def inside_worktree(worktree: Path, path: Path) -> bool:
+    """True when `path` is below `worktree`, as written or once resolved (AD-9)."""
+    return _relative(worktree, path) is not None
+
+
 def may_write(
     role: Role,
     worktree: Path,

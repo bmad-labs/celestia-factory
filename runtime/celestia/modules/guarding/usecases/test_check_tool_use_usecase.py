@@ -568,6 +568,202 @@ def test_should_deny_the_bash_call_and_report_it_when_it_writes_to_github(comman
     )
 
 
+def test_should_allow_the_write_when_its_heredoc_body_holds_an_apostrophe():
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+    command = "celestia wiki write <<'MD'\nThe User's board is missing.\nMD"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls, spool.reports) == (0, None, [], [])
+
+
+def test_should_refuse_cf209_and_write_no_alert_when_the_guard_cannot_parse_the_command():
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+    command = 'echo "unclosed'
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.exit_code == 0
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF209 {ErrorCode.GUARD_UNPARSEABLE.message}",
+        }
+    }
+    assert (runner.calls, spool.reports) == ([], [])
+
+
+@pytest.mark.parametrize("command", ["gh run list", "gh run view 12"])
+def test_should_allow_gh_run_reads_when_the_command_names_them(command):
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls, spool.reports) == (0, None, [], [])
+
+
+def test_should_deny_a_gh_run_cancel_when_the_command_writes():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": "gh run cancel 12"}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"] == (
+        f"CF204 {ErrorCode.GH_WRITE_DENIED.message}"
+    )
+    assert [params["rule"] for _, params in runner.calls] == ["gh-write"]
+
+
+def test_should_name_the_worktree_when_a_write_falls_outside_it():
+    # Arrange
+    worktree = "/Users/u/.celestia/acme-shop/work/po"
+    environment = {**ENVIRONMENT, "FACTORY_AGENT_ID": "po", "FACTORY_ROLE": "po"}
+    runner = FakeRunner()
+    target = _use_case(runner)
+    written = "/Users/u/.celestia/acme-shop/work/review-lead/epics.md"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": written}, worktree), environment)
+    )
+
+    # Assert
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF210 {ErrorCode.OUTSIDE_WORKTREE.message}",
+        }
+    }
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["target"]) == ("hook.alert", "protected-path", written)
+
+
+def test_should_keep_the_protected_message_when_the_path_is_inside():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(
+            _input("Write", {"file_path": WORKTREE + "/.github/workflows/ci.yml"}), ENVIRONMENT
+        )
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"] == (
+        f"CF202 {ErrorCode.PROTECTED_PATH.message}"
+    )
+
+
+def test_should_allow_a_bash_command_when_its_c_quoted_word_holds_the_heredoc_opener():
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+    command = 'grep -n "<<EOF" design.md'
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls, spool.reports) == (0, None, [], [])
+
+
+def test_should_allow_a_bash_command_when_only_a_quoted_heredoc_marker_is_named():
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+    command = "grep -n '<<' design.md"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls, spool.reports) == (0, None, [], [])
+
+
+def test_should_deny_a_gh_write_when_it_runs_on_a_later_line():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+    command = "git status\ngh pr merge 42"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"] == (
+        f"CF204 {ErrorCode.GH_WRITE_DENIED.message}"
+    )
+    assert [params["rule"] for _, params in runner.calls] == ["gh-write"]
+
+
+def test_should_refuse_cf210_when_a_relative_path_walks_out_of_the_worktree():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": "../po/epics.md"}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"] == (
+        f"CF210 {ErrorCode.OUTSIDE_WORKTREE.message}"
+    )
+
+
+def test_should_allow_a_relative_path_when_it_stays_inside_the_worktree():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": "src/a.py"}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
 def test_should_keep_the_deny_and_spool_the_alert_when_a_holdout_read_meets_a_down_runner():
     # Arrange
     spool = FakeSpool()
