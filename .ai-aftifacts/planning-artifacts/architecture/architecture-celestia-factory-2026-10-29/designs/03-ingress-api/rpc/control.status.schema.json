@@ -117,6 +117,31 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "ended": {
+                      "type": "array",
+                      "description": "The Agents the current or last stop terminated, read from the stop record; the runner prints one line per entry before the summary's terminal sentence",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "agent_id": {
+                            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/agentId"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "at": {
+                            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/date"
+                          }
+                        },
+                        "required": [
+                          "agent_id",
+                          "reason",
+                          "at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "guard": {
                       "enum": [
                         "normal",

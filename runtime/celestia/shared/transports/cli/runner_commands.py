@@ -256,6 +256,8 @@ def stop(
     stopped, names = _wait_until_stopped(poll_runner or runner, watch, saving, report, plain_summary(started))
     if stopped is None:
         return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, _limit_message(watch.limit, names))
+    for line in _ended_lines(stopped):
+        report(line)
     try:
         launchd.bootout(label)
     except FactoryError as error:
@@ -338,6 +340,34 @@ def _wait_until_stopped(
             return None, names
         # Never sleep past the moment the next line is due, and never past the limit.
         watch.sleep(min(watch.poll, max(0.0, due - now), max(0.0, deadline - now)))
+
+
+def _ended_lines(response: Response) -> tuple[str, ...]:
+    """One line per Agent the stop ended, before the terminal sentence; a bad entry is skipped.
+
+    The field comes from the shutdown record's own steps (G2), so this reader never guesses an Agent
+    the record did not finish. An answer without the field prints no extra line.
+    """
+    data = response.data or {}
+    entries = data.get("ended")
+    if not isinstance(entries, list):
+        return ()
+    names = {
+        agent.get("agent_id"): agent.get("display_name")
+        for agent in data.get("agents", ())
+        if isinstance(agent, dict) and isinstance(agent.get("display_name"), str)
+    }
+    lines = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        agent_id, reason, at = entry.get("agent_id"), entry.get("reason"), entry.get("at")
+        if not isinstance(agent_id, str) or not agent_id or not isinstance(reason, str) or not reason:
+            continue
+        name = names.get(agent_id) or agent_id
+        moment = f" at {at}" if isinstance(at, str) and at else ""
+        lines.append(f"{name} was ended ({reason}){moment}.")
+    return tuple(lines)
 
 
 def _saving_phrase(names: tuple[str, ...] | None) -> str:

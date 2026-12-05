@@ -163,6 +163,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     hold.add_argument("agent", help="fixed Agent id, such as review-lead, or a display name")
     hold.add_argument("--off", action="store_true", help="clear the hold and let wakes type again")
+    hold.add_argument(
+        "--clear-draft",
+        action="store_true",
+        help="clear the Agent's stuck prompt line and record the cleared text",
+    )
     final_save = commands.add_parser(
         "final-save",
         help=(
@@ -216,7 +221,12 @@ def _runner_command(
     if arguments.command in ("pause", "resume"):
         return call_runner(runner, f"control.{arguments.command}", {})
     if arguments.command == "hold":
-        return call_runner(runner, "control.hold", {"agent_id": arguments.agent, "hold": not arguments.off})
+        params = {"agent_id": arguments.agent}
+        if arguments.clear_draft:
+            params["clear_draft"] = True
+        if arguments.off or not arguments.clear_draft:
+            params["hold"] = not arguments.off
+        return call_runner(runner, "control.hold", params)
     if arguments.command == "stop":
         launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
         return stop(

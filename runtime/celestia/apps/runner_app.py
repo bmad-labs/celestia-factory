@@ -968,6 +968,7 @@ def _command_handlers(
             config,
             snapshots,
             health,
+            records,
             PyYamlParser(),
         ),
         PublishWikiHandler: PublishWikiHandler(
@@ -1114,12 +1115,12 @@ def _control_controller(
     watch_power = WatchPowerUseCase(outside.power, snapshots, health)
     return ControlController(
         start,
-        GetStatusUseCase(health, stop, sessions.registry, snapshots, records, runtime_sha),
+        GetStatusUseCase(health, stop, sessions.registry, snapshots, records, config, runtime_sha),
         watch_power,
         pause,
         resume,
         StopFactoryUseCase(stop, sessions.registry, records, bus, health),
-        SetHoldUseCase(snapshots, sessions.registry, config, health),
+        SetHoldUseCase(snapshots, sessions.registry, config, health, outside.tmux, records, stop),
         deploy,
     )
 

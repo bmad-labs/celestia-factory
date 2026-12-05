@@ -31,6 +31,10 @@ Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 |  | `state` | string | Yes | The plain state the summary counts; `status` is Claude Code's own word. Values: `working`, `idle`, `blocked`, `held`, `down` |
 | `budget_used` |  | number | Yes | Share of today's budget, 0 to 1 |
 | `open_escalations` |  | integer | Yes |  |
+| `ended` |  | array of object | No | The Agents the current or last stop terminated, read from the stop record; the runner prints one line per entry before the summary's terminal sentence |
+|  | `agent_id` | string (agentId) | Yes | Fixed Agent id (AD-2). Never a display name |
+|  | `reason` | string | Yes |  |
+|  | `at` | string (date) | Yes | ISO-8601 UTC |
 | `guard` |  | string | Yes | The budget guard on; the same value budget.json holds. Values: `normal`, `claims-stopped`, `steps-stopped`, `rate-limited` |
 | `health_problems` |  | array of string | Yes | The open health problems, one message each |
 | `runtime_sha` |  | ['string', 'null'] | Yes | The SHA of the deployed runtime this runner started from; null when it runs from a checkout |

@@ -20,11 +20,16 @@ Entries = tuple[list[WorkUnit], list[Story]]
 
 @dataclass(frozen=True)
 class DependencyChange:
-    """One Story whose `depends_on` the head plan changes: its id and both lists."""
+    """One Story whose `depends_on` the head plan changes: its id and both lists.
+
+    `is_new` marks a Story the base plan does not hold: its first `depends_on` is a plan fact, not a
+    change, so the dependency report leaves it out (D13).
+    """
 
     story_id: str
     before: tuple[str, ...]
     after: tuple[str, ...]
+    is_new: bool = False
 
 
 def stay_refusal(base: Entries, head: Entries, unit: str) -> str | None:
@@ -97,13 +102,13 @@ def changed_dependencies(base: list[Story], head: list[Story]) -> tuple[Dependen
     """Each Story of `head` whose `depends_on` differs from `base`, in Story-id order.
 
     A Story `head` drops is not reported: its absence is the plan's own change, not a dependency it now
-    has. A Story the head adds is reported from an empty list, so the first dependency is visible.
-    `depends_on` is a set of requirements, so a reordering alone is not a change.
+    has. A Story the head adds is marked `is_new`, because its first dependency is no change against the
+    previous plan revision. `depends_on` is a set of requirements, so a reordering alone is not a change.
     """
     before = {story.id: story.depends_on for story in base}
     changes = []
     for story in head:
         earlier = before.get(story.id, ())
         if set(earlier) != set(story.depends_on):
-            changes.append(DependencyChange(story.id, earlier, story.depends_on))
+            changes.append(DependencyChange(story.id, earlier, story.depends_on, story.id not in before))
     return tuple(sorted(changes, key=lambda change: change.story_id))
