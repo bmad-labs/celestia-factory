@@ -46,6 +46,7 @@ from celestia.modules.control.usecases.pause_factory_usecase import PauseFactory
 from celestia.modules.control.usecases.prepare_claude_code_usecase import (
     PrepareClaudeCodeUseCase,
 )
+from celestia.modules.control.usecases.restart_runner_usecase import RestartRunnerUseCase
 from celestia.modules.control.usecases.resume_factory_usecase import ResumeFactoryUseCase
 from celestia.modules.control.usecases.set_hold_usecase import SetHoldUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
@@ -203,6 +204,7 @@ from celestia.shared.api.impl.github_gh_api import GitHubGhApi
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
+from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.macos_power_api import MacosPowerApi
 from celestia.shared.api.impl.macos_process_tree_api import MacosProcessTreeApi
 from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
@@ -223,6 +225,7 @@ from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.apis.keychain_api import KeychainApi
+from celestia.shared.domain.apis.launchd_api import LaunchdApi
 from celestia.shared.domain.apis.login_env_api import LoginEnvApi
 from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.process_api import ProcessApi
@@ -285,6 +288,7 @@ from celestia.shared.files.repositories.user_claude_settings_repository import (
 )
 from celestia.shared.files.repositories.wiki_file_repository import WikiFileRepository
 from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
+from celestia.shared.transports.cli.runner_commands import runner_job
 from celestia.shared.transports.rpc.rpc_server import RpcServer, RunnerAlreadyRunningError
 from celestia.shared.transports.timers.timers import TIMER_PROBLEM_PREFIX, Timer, TimerEntry
 from celestia.utils.error_codes import ErrorCode
@@ -409,7 +413,11 @@ def _running_runtime_sha(home: FactoryHome) -> str | None:
 
 
 def build_runner(
-    home: FactoryHome, repo: GitHubRepo, config_directory: Path, outside: OutsideCalls
+    home: FactoryHome,
+    repo: GitHubRepo,
+    config_directory: Path,
+    outside: OutsideCalls,
+    launchd: LaunchdApi | None = None,
 ) -> Runner:
     # The socket keeps the given path, which must fit the Unix socket limit; everything else is absolute,
     # since sessions and tmux do not share the runner's working folder.
@@ -457,6 +465,23 @@ def build_runner(
     shims = FileRuntimeShimsRepository(home.bin, home.root.parent / "bin", uv)
     deployed = runtime.deployed()
     _install_shims(shims, deployed.root if deployed is not None else RUNTIME)
+    restart_runner = RestartRunnerUseCase(
+        launchd
+        or MacosLaunchdApi(
+            Path.home() / "Library" / "LaunchAgents",
+            reload_file=home.reload_file,
+            stop_file=home.stop_file,
+        ),
+        lambda root: runner_job(repo, home, root, uv),
+        runtime,
+        registry,
+        stop,
+        health,
+        records,
+        outside.process,
+        runtime_sha,
+        home.reload_file,
+    )
     deploy = DeployRuntimeUseCase(
         outside.git,
         app_token,
@@ -466,6 +491,7 @@ def build_runner(
         home.gate,
         lambda folder: TomlConfigRepository(folder / "config", JsonschemaValidator()).load(),
         lambda: runtime_sha,
+        lambda: (entry.runtime_sha for entry in registry.sessions()),
     )
     # The timers hold these lists, so entries added after the runner started run from their next tick.
     entries: dict[str, list[TimerEntry]] = {"tick": [], "loop": [], "token": []}
@@ -494,6 +520,8 @@ def build_runner(
         )
         for timer, named in publishing_module.timer_entries(publishing).items():
             entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
+        # A config repaired after the build registers the state commit now: the reload stays after it.
+        _move_restart_last(entries, restart_runner)
 
     try:
         config_is_good(config_repository.load())
@@ -784,6 +812,9 @@ def build_runner(
     daily_review = AnnounceDailyReviewUseCase(records, bus)
     for timer, named in knowledge_module.timer_entries(lint_wikis, daily_review).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
+    # The reload is the loop's last entry: it comes after `publishing.loop` committed the state, and the
+    # runner writes nothing after it asks launchd to boot the job out (AD-1).
+    _move_restart_last(entries, restart_runner)
     reading = ReadingController(
         TailRecordsUseCase(records),
         SearchRecordsUseCase(records),
@@ -827,6 +858,16 @@ def build_runner(
     }
     timers = {name: Timer(interval, entries[name], executor, health) for name, interval in intervals.items()}
     return Runner(server, timers, executor)
+
+
+RESTART_ENTRY = "control.restart-runner"
+
+
+def _move_restart_last(entries: dict[str, list[TimerEntry]], restart: RestartRunnerUseCase) -> None:
+    """Keep the reload the loop's last entry; a list appended later must not follow it."""
+    entries["loop"][:] = [entry for entry in entries["loop"] if entry.name != RESTART_ENTRY] + [
+        TimerEntry(RESTART_ENTRY, restart.execute)
+    ]
 
 
 def _close_problems_of_unregistered_entries(

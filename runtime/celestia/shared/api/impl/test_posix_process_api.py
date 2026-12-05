@@ -114,6 +114,43 @@ def test_should_answer_whole_megabytes_when_ps_prints_the_rss_in_kilobytes():
     assert result == 6144
 
 
+def test_should_answer_alive_when_ps_lists_the_pid():
+    # Arrange
+    target = PosixProcessApi(FakeRun(lambda argv: (0, "48211\n", "")))
+
+    # Act
+    result = target.pid_alive(48211)
+
+    # Assert
+    assert result is True
+
+
+def test_should_answer_gone_when_ps_says_there_is_no_such_process():
+    # Arrange
+    target = PosixProcessApi(FakeRun(lambda argv: (1, "", "ps: 48211: No such process")))
+
+    # Act
+    result = target.pid_alive(48211)
+
+    # Assert
+    assert result is False
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [subprocess.TimeoutExpired(["ps"], 5), OSError("ps is missing")],
+)
+def test_should_answer_unreadable_when_ps_itself_fails(answer):
+    # Arrange
+    target = PosixProcessApi(FakeRun(lambda argv: answer))
+
+    # Act
+    result = target.pid_alive(48211)
+
+    # Assert
+    assert result is None
+
+
 def test_should_answer_nothing_when_the_pid_is_gone():
     # Arrange
     target = PosixProcessApi(FakeRun(lambda argv: (1, "", "ps: 48211: No such process")))

@@ -33,8 +33,8 @@ class FakeRuntime:
     def deployed(self):
         return self.deployed_
 
-    def install(self, sha, export, check, running_sha=None):
-        self.installs.append((sha, running_sha))
+    def install(self, sha, export, check, running_sha=None, keep=()):
+        self.installs.append((sha, running_sha, tuple(keep) if keep is not None else None))
         if self.error is not None:
             raise self.error
         export(Path("/tmp/runtime.tar"))
@@ -55,7 +55,7 @@ class FakeShims:
         self.roots.append(runtime_root)
 
 
-def _deploy(git=None, runtime=None, shims=None, health=None, check=None):
+def _deploy(git=None, runtime=None, shims=None, health=None, check=None, keep_shas=None):
     return DeployRuntimeUseCase(
         git or FakeGit(repositories={GATE}, trees={SPEC: SHA}),
         FakeAppToken(),
@@ -64,6 +64,7 @@ def _deploy(git=None, runtime=None, shims=None, health=None, check=None):
         health or FakeHealth(),
         GATE,
         check or (lambda folder: None),
+        keep_shas=keep_shas or (lambda: ()),
         now=lambda: NOW,
     )
 
@@ -78,7 +79,7 @@ def test_should_copy_the_tree_record_it_and_point_the_shims_when_main_holds_a_ne
     result = target.execute()
 
     # Assert
-    assert (result.sha, runtime.installs) == (SHA, [(SHA, None)])
+    assert (result.sha, runtime.installs) == (SHA, [(SHA, None, ())])
     assert shims.roots == [Path(f"/runtime/{SHA}")]
     assert ("fetch", GATE, "token1") in git.calls
 
@@ -110,7 +111,7 @@ def test_should_redeploy_the_same_sha_when_the_tree_on_disk_no_longer_matches_it
     result = target.execute()
 
     # Assert
-    assert (runtime.installs, result.sha) == ([(SHA, None)], SHA)
+    assert (runtime.installs, result.sha) == ([(SHA, None, ())], SHA)
 
 
 def test_should_open_no_problem_and_deploy_nothing_when_no_gate_clone_exists_yet():
@@ -192,6 +193,34 @@ def test_should_open_the_runtime_problem_when_main_holds_no_runtime():
     [problem] = health.problems()
     assert problem.key == RUNTIME_PROBLEM
     assert ".factory-runtime" in problem.message
+
+
+def test_should_keep_every_tree_a_session_still_runs_when_a_new_runtime_installs():
+    # Arrange
+    runtime = FakeRuntime()
+    target = _deploy(runtime=runtime, keep_shas=lambda: ("1" * 40, "2" * 40))
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert runtime.installs == [(SHA, None, ("1" * 40, "2" * 40))]
+
+
+def test_should_fail_closed_and_prune_nothing_when_the_registry_does_not_read():
+    # Arrange
+    runtime = FakeRuntime()
+
+    def refuse():
+        raise FactoryError(ErrorCode.UNKNOWN, "sessions.json did not read")
+
+    target = _deploy(runtime=runtime, keep_shas=refuse)
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert runtime.installs == [(SHA, None, None)]
 
 
 def test_should_refuse_with_cf604_when_a_start_finds_no_runtime_to_launch():

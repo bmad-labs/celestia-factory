@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Protocol
 
@@ -21,11 +21,13 @@ class RuntimeRepository(Protocol):
         export: Callable[[Path], None],
         check: Callable[[Path], None],
         running_sha: str | None = None,
+        keep: Iterable[str] | None = (),
     ) -> RuntimeDeploy:
         """Copy the tree `export` writes to `sha`, read-only, and record it once `check` accepts it.
 
         `export` writes the archive of the tree to the path it is given; `check` reads the staged copy and
         raises to refuse it. A refused or failed copy leaves the previous deploy and its record untouched.
+        `keep` names every other tree a live session still runs, so the prune never deletes one.
         """
         ...
 

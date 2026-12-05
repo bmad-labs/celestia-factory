@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.14"
-# dependencies = []
+# dependencies = ["jsonschema==4.26.0"]
 # ///
 import argparse
 import functools
@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import sys
+import tarfile
 import traceback
 import uuid
 from collections.abc import Mapping
@@ -19,16 +20,22 @@ RUNTIME = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RUNTIME))
 
 from celestia.modules.auth.usecases.read_auth_status_usecase import ReadAuthStatusUseCase
+from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
+from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_auth_api import ClaudeAuthProcessApi
 from celestia.shared.api.impl.claude_smoke_process_api import ClaudeSmokeProcessApi
 from celestia.shared.api.impl.claude_smoke_test_api import ClaudeSmokeTestApi
 from celestia.shared.api.impl.git_cli_api import GitCliApi
+from celestia.shared.api.impl.github_app_token_api import GitHubAppTokenApi
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
+from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
+from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
 from celestia.shared.domain.apis.iterm_api import ItermApi
 from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
@@ -38,10 +45,15 @@ from celestia.shared.domain.constants.timings import (
     RUNNER_START_ANSWER_TIMEOUT,
     STOP_POLL_ANSWER_TIMEOUT,
 )
+from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.enums.login_state import LoginState
 from celestia.shared.domain.rules.agent_commands import AgentCommand, command_at
 from celestia.shared.domain.types.factory_home import FactoryHome, claude_tools
-from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository
+from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository, tree_digest
+from celestia.shared.files.repositories.file_runtime_shims_repository import FileRuntimeShimsRepository
+from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
+from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
@@ -201,13 +213,17 @@ def _runner_command(
             poll_runner=RunnerRpcApi(home.socket, answer_timeout=STOP_POLL_ANSWER_TIMEOUT),
         )
 
-    def job() -> LaunchdJob:
-        uv = shutil.which("uv")
-        if uv is None:
-            raise FactoryError(
-                ErrorCode.TOOL_CHECK_FAILED, "uv is missing; run `brew install uv` and start again"
-            )
-        return runner_job(repo(), home, RUNTIME, uv)
+    runtime = FileRuntimeRepository(home.runtime, home.runtime_record, PosixFilePermissionsApi())
+
+    def job(root: Path) -> LaunchdJob:
+        return runner_job(repo(), home, root, _uv())
+
+    def deploy():
+        # A fresh home has no gate clone; the CLI's own tree is the installer's source, so it deploys
+        # itself until the runner's first clone exists (AD-9).
+        if not GitCliApi().is_repository(home.gate):
+            return _install_checkout_runtime(home, runtime)
+        return _deploy_runtime(home, repo(), runtime).execute_for_start()
 
     launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
     # The runner does not run in the CLI's folder, so a relative path would point elsewhere.
@@ -216,13 +232,89 @@ def _runner_command(
     # The Agents read `staging` of the work clone, so the runner needs the path below the repo root.
     relative_path = blueprint_relative_path(git, Path.cwd(), blueprint)
     starting = RunnerRpcApi(home.socket, answer_timeout=RUNNER_START_ANSWER_TIMEOUT)
-    return start(blueprint_path, relative_path, starting, launchd, job, lambda: _deployed_sha(home))
+    return start(
+        blueprint_path,
+        relative_path,
+        starting,
+        launchd,
+        job,
+        runtime.deployed,
+        deploy,
+    )
 
 
-def _deployed_sha(home: FactoryHome) -> str | None:
-    """The SHA `registry/runtime.json` names, or None before the first deploy; `start` reloads on a gap."""
-    deployed = FileRuntimeRepository(home.runtime, home.runtime_record, PosixFilePermissionsApi()).deployed()
-    return deployed.sha if deployed is not None else None
+def _uv() -> str:
+    """The `uv` the job and the shims run; a launchd job has no shell that could find it itself."""
+    uv = shutil.which("uv")
+    if uv is None:
+        raise FactoryError(
+            ErrorCode.TOOL_CHECK_FAILED, "uv is missing; run `brew install uv` and start again"
+        )
+    return uv
+
+
+def _deploy_runtime(
+    home: FactoryHome, repo: GitHubRepo, runtime: FileRuntimeRepository
+) -> DeployRuntimeUseCase:
+    """The deploy `start` runs when `registry/runtime.json` names none and the gate clone exists."""
+    config = TomlConfigRepository(RUNTIME / "config", JsonschemaValidator())
+    keychain = MacosKeychainApi()
+    app_token = AppTokenOnFirstUse(
+        config,
+        lambda loaded: GitHubAppTokenApi(
+            keychain,
+            repo,
+            loaded.factory.github_app_id,
+            loaded.factory.github_installation_id,
+            home.app_token_file,
+            home.app_identity_file,
+        ),
+    )
+    return DeployRuntimeUseCase(
+        GitCliApi(),
+        app_token,
+        runtime,
+        _shims(home),
+        JsonHealthProblemRepository(home.health_file),
+        home.gate,
+        _check_config,
+        keep_shas=lambda: _session_shas(home),
+    )
+
+
+def _install_checkout_runtime(home: FactoryHome, runtime: FileRuntimeRepository) -> RuntimeDeploy:
+    """Install the CLI's own tree, the installer's source, when no gate clone can fetch `main` yet."""
+    deployed = runtime.install(
+        tree_digest(RUNTIME)[:40],
+        _export_checkout,
+        _check_config,
+        keep=_session_shas(home),
+    )
+    _shims(home).install(deployed.root)
+    return deployed
+
+
+def _export_checkout(archive: Path) -> None:
+    """The CLI's runtime tree as the tar `FileRuntimeRepository.install` expects, at its root."""
+    with tarfile.open(archive, mode="w") as tar:
+        for child in sorted(RUNTIME.iterdir(), key=lambda path: path.name):
+            tar.add(child, arcname=child.name)
+
+
+def _check_config(folder: Path) -> None:
+    TomlConfigRepository(folder / "config", JsonschemaValidator()).load()
+
+
+def _shims(home: FactoryHome) -> FileRuntimeShimsRepository:
+    return FileRuntimeShimsRepository(home.bin, home.root.parent / "bin", _uv())
+
+
+def _session_shas(home: FactoryHome) -> tuple[str, ...] | None:
+    """The trees live sessions run; None when the registry did not read, so nothing is pruned."""
+    try:
+        return tuple({entry.runtime_sha for entry in JsonRegistryRepository(home.sessions_file).sessions()})
+    except KeyError, OSError, TypeError, ValueError:
+        return None
 
 
 def _saving(home: FactoryHome) -> tuple[str, ...] | None:
