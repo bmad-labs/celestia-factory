@@ -8,8 +8,6 @@ from celestia.shared.domain.enums.role import Role
 _LAB_MEMBER_ID = re.compile(r"lab-([1-9]\d*)-(dev|validator)")
 _LAB_MEMBER_TITLES = {"dev": "Dev Agent", "validator": "App Validator"}
 THEY_THEM = "they/them"
-# A pronoun set is written as slash-separated words, never as a sentence or a name.
-_PRONOUNS_FORM = re.compile(r"[A-Za-z][A-Za-z-]*(?:/[A-Za-z][A-Za-z-]*)+")
 # What a registry entry's Profile may hold; a value of another type is not read (06-data-modeling).
 _FIELD_KINDS: Mapping[str, tuple[type, ...]] = {
     "model": (str,),
@@ -114,11 +112,11 @@ def name_of(value: object) -> str:
     answers `""`; the loader refuses it as `CF608` instead of a later `TypeError` or `KeyError`.
     """
     if isinstance(value, str):
-        return value
+        return value.strip()
     if isinstance(value, Mapping):
         name = value.get("name")
         if isinstance(name, str):
-            return name
+            return name.strip()
     return ""
 
 
@@ -136,11 +134,10 @@ def pronouns_of(value: object) -> str:
 
 
 def pronouns_are_valid(value: object) -> bool:
-    """True for a `she/her`-shaped string of at most 40 characters; a sentence or a name is not pronouns."""
+    """True for the 1-to-40-character string both request schemas accept, once surrounding space is gone."""
     if not isinstance(value, str):
         return False
-    text = value.strip()
-    return 0 < len(text) <= 40 and _PRONOUNS_FORM.fullmatch(text) is not None
+    return 0 < len(value.strip()) <= 40
 
 
 @dataclass(frozen=True)

@@ -1707,8 +1707,8 @@ class ExecuteRequestUseCase:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 f"lab_id: Lab {create.lab_id} is recorded for {recorded[0]} as "
-                f"{recorded[1]}/{recorded[2]}/{recorded[3]}, and this retry names {asked[0]} as "
-                f"{asked[1]}/{asked[2]}/{asked[3]}",
+                f"{recorded[1]}/{recorded[2]} ({recorded[4]})/{recorded[3]} ({recorded[5]}), and this "
+                f"retry names {asked[0]} as {asked[1]}/{asked[2]} ({asked[4]})/{asked[3]} ({asked[5]})",
             )
 
     def _reserved_names(self, config, records: list[Record], lab_id: str) -> list[str]:
@@ -1874,6 +1874,12 @@ class ExecuteRequestUseCase:
             if not name or not lab_name_key(name):
                 blank.append(key)
                 continue
+            if key in ("dev", "validator") and ("(" in name or ")" in name):
+                raise FactoryError(
+                    ErrorCode.INPUT_INVALID,
+                    f"names.{key}: a member name may not hold parentheses; the prose form reads "
+                    "`Name (pronouns)`",
+                )
             if (
                 isinstance(value, Mapping)
                 and "pronouns" in value
@@ -1881,7 +1887,7 @@ class ExecuteRequestUseCase:
             ):
                 raise FactoryError(
                     ErrorCode.INPUT_INVALID,
-                    f"names.{key}.pronouns: {value['pronouns']!r} is not a form like `she/her`",
+                    f"names.{key}.pronouns: {value['pronouns']!r} must be a string of 1 to 40 characters",
                 )
             chosen[key] = name.strip()
             pronouns[key] = pronouns_of(value)

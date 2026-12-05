@@ -580,13 +580,31 @@ def test_should_refuse_cf608_when_a_term_set_entry_has_blank_pronouns(node_confi
     assert error.message == "term-sets/teyvat.toml: names.po.pronouns: the pronouns must not be blank"
 
 
-def test_should_refuse_cf608_when_a_term_set_entry_has_a_pronoun_that_is_not_a_pair(node_config):
+def test_should_accept_a_pronoun_the_schema_allows_when_it_is_not_a_pair(node_config):
     # Arrange
     path = node_config / "term-sets" / "teyvat.toml"
     path.write_text(
         path.read_text(encoding="utf-8").replace(
             'po = { name = "Nahida", pronouns = "she/her" }',
-            'po = { name = "Nahida", pronouns = "she/her or Keqing" }',
+            'po = { name = "Nahida", pronouns = "she/her (preferred)" }',
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert pronouns_of(config.term_set.names["po"]) == "she/her (preferred)"
+
+
+def test_should_refuse_cf608_when_a_term_set_entry_has_pronouns_longer_than_forty_characters(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = { name = "Nahida", pronouns = "she/her" }',
+            f'po = {{ name = "Nahida", pronouns = "{"a" * 41}" }}',
         ),
         encoding="utf-8",
     )
@@ -599,17 +617,39 @@ def test_should_refuse_cf608_when_a_term_set_entry_has_a_pronoun_that_is_not_a_p
     error = caught.value
     assert error.error_code is ErrorCode.CONFIG_INVALID
     assert error.message == (
-        "term-sets/teyvat.toml: names.po.pronouns: the pronouns must be a form like `she/her`"
+        "term-sets/teyvat.toml: names.po.pronouns: the pronouns must be 1 to 40 characters"
     )
 
 
-def test_should_refuse_cf608_when_two_term_set_entries_share_a_display_name(node_config):
+def test_should_refuse_cf608_when_a_term_set_entry_has_a_blank_display_name(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = { name = "Nahida", pronouns = "she/her" }',
+            'po = { name = "   ", pronouns = "she/her" }',
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    with pytest.raises(ConfigError) as caught:
+        load_config(node_config, AcceptingValidator())
+
+    # Assert
+    error = caught.value
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert error.message == "term-sets/teyvat.toml: names.po: the display name must not be blank"
+
+
+@pytest.mark.parametrize("duplicate", ["Nahida", "NAHIDA", "  Nahida  "])
+def test_should_refuse_cf608_when_two_term_set_entries_share_a_display_name(node_config, duplicate):
     # Arrange
     path = node_config / "term-sets" / "teyvat.toml"
     path.write_text(
         path.read_text(encoding="utf-8").replace(
             'architect = { name = "Zhongli", pronouns = "he/him" }',
-            'architect = { name = "Nahida", pronouns = "he/him" }',
+            f'architect = {{ name = "{duplicate}", pronouns = "he/him" }}',
         ),
         encoding="utf-8",
     )

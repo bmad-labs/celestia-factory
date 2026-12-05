@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -494,6 +495,74 @@ def test_should_replay_a_submitted_request_no_outcome_names():
         "5-7",
         PR_NUMBER,
     )
+
+
+def test_should_replay_a_lab_create_with_its_pronouns_when_no_outcome_names_it():
+    # Arrange
+    request = _submitted(
+        request_id="delivery-manager:request:lab-create:epic-1",
+        action="lab-create",
+        story_id=None,
+        pr=None,
+        sha=None,
+        lab_id="lab-1",
+        work_unit="epic-1",
+        names={"lab": "Liyue", "dev": "Keqing", "validator": "Ganyu"},
+        dev_pronouns="she/her",
+        validator_pronouns="he/him",
+    )
+
+    # Act
+    case = _case({}, requests=[request])
+    case.run()
+
+    # Assert
+    [replayed] = case.execute_request.requests
+    assert replayed.names == {
+        "lab": "Liyue",
+        "dev": {"name": "Keqing", "pronouns": "she/her"},
+        "validator": {"name": "Ganyu", "pronouns": "he/him"},
+    }
+    assert replayed.carry_pronouns is True
+
+
+def test_should_replay_an_old_lab_create_without_pronouns_when_no_outcome_names_it():
+    # Arrange
+    request = _submitted(
+        request_id="delivery-manager:request:lab-create:epic-1",
+        action="lab-create",
+        story_id=None,
+        pr=None,
+        sha=None,
+        lab_id="lab-1",
+        work_unit="epic-1",
+        names={"lab": "Liyue", "dev": "Keqing", "validator": "Ganyu"},
+    )
+
+    # Act
+    case = _case({}, requests=[request])
+    case.run()
+
+    # Assert
+    [replayed] = case.execute_request.requests
+    assert replayed.names == {"lab": "Liyue", "dev": "Keqing", "validator": "Ganyu"}
+    assert replayed.carry_pronouns is False
+
+
+def test_should_name_the_action_when_a_replay_is_refused(caplog):
+    # Arrange
+    request = _submitted()
+    execute_request = FakeExecuteRequest(error=FactoryError(ErrorCode.UNKNOWN, "nothing answered"))
+    case = _case({}, requests=[request], execute_request=execute_request)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        case.run()
+
+    # Assert
+    assert request.id in caplog.text
+    assert "merge" in caplog.text
+    assert "nothing answered" in caplog.text
 
 
 def test_should_replay_nothing_when_an_outcome_names_the_request():

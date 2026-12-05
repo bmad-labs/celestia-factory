@@ -180,7 +180,7 @@ def test_should_match_prd_names_and_ask_for_pronouns_when_a_term_set_ships(name)
 
     # Assert
     assert target["name"] == name
-    assert expected["lab_naming_prompt"] in target["lab_naming_prompt"]
+    assert target["lab_naming_prompt"].startswith(expected["lab_naming_prompt"])
     assert "Return each member's name with its pronouns (for example" in target["lab_naming_prompt"]
     assert {fixed_id: entry["name"] for fixed_id, entry in target["names"].items()} == expected["names"]
     assert all(entry.get("pronouns") for entry in target["names"].values())

@@ -189,27 +189,31 @@ def test_should_read_the_pronouns_whichever_form_the_value_holds(value, expected
     [
         ("she/her", True),
         ("they/them", True),
-        ("she/her/hers", True),
-        ("she/her or Keqing", False),
-        ("Nahida", False),
+        ("any", True),
+        ("she / her", True),
+        ("she/her (preferred)", True),
+        ("она/её", True),
         ("", False),
+        ("   ", False),
         (None, False),
-        ("a" * 20 + "/" + "b" * 20, False),
-        ("a" * 19 + "/" + "b" * 20, True),
+        ("a" * 41, False),
+        ("a" * 40, True),
     ],
     ids=[
         "a-pair",
         "they-them",
-        "three-parts",
-        "a-sentence",
-        "a-name",
+        "one-word",
+        "spaced",
+        "a-qualifier",
+        "non-ascii",
         "blank",
+        "spaces-only",
         "none",
         "too-long",
         "forty-characters",
     ],
 )
-def test_should_answer_whether_the_value_is_a_pronoun_form_when_it_is_read(value, expected):
+def test_should_answer_whether_the_value_fits_the_pronoun_field_when_it_is_read(value, expected):
     # Arrange
     entry = value
 
@@ -224,12 +228,14 @@ def test_should_answer_whether_the_value_is_a_pronoun_form_when_it_is_read(value
     ("value", "expected"),
     [
         ("Nahida", "Nahida"),
+        ("  Nahida  ", "Nahida"),
         ({"name": "Nahida", "pronouns": "she/her"}, "Nahida"),
         ({}, ""),
         ({"name": 5}, ""),
+        ("   ", ""),
         (None, ""),
     ],
-    ids=["a-string", "an-object", "an-empty-object", "a-number-name", "none"],
+    ids=["a-string", "padded", "an-object", "an-empty-object", "a-number-name", "spaces", "none"],
 )
 def test_should_read_the_display_name_whichever_form_the_value_holds(value, expected):
     # Arrange

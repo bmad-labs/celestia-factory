@@ -170,9 +170,12 @@ def _load_term_set(config_directory: Path, validator: SchemaValidator, active_te
     for fixed_id, value in names.items():
         name = name_of(value)
         if not name:
+            detail = "must be a string"
+            if isinstance(value, str) or (isinstance(value, Mapping) and isinstance(value.get("name"), str)):
+                detail = "must not be blank"
             raise ConfigError(
                 ErrorCode.CONFIG_INVALID,
-                f"{relative_path}: names.{fixed_id}: the display name must be a string",
+                f"{relative_path}: names.{fixed_id}: the display name {detail}",
             )
         key = lab_name_key(name)
         if key in seen:
@@ -196,7 +199,7 @@ def _load_term_set(config_directory: Path, validator: SchemaValidator, active_te
             if not pronouns_are_valid(pronouns):
                 raise ConfigError(
                     ErrorCode.CONFIG_INVALID,
-                    f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must be a form like `she/her`",
+                    f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must be 1 to 40 characters",
                 )
     return TermSet(
         name=term_set["name"],
