@@ -58,6 +58,7 @@ from celestia.shared.domain.constants.requests import (
     SUBMITTED,
     SYNC_STAGING,
 )
+from celestia.shared.domain.entities.config import name_of, pronouns_of
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run, RunMoveRefused
@@ -228,6 +229,7 @@ class LabCreate:
     lab_id: str
     work_unit: str
     names: dict[str, str]
+    pronouns: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -1634,7 +1636,9 @@ class ExecuteRequestUseCase:
             "term_set": config.term_set.name,
             "lab_name": names["lab"],
             "dev_name": names["dev"],
+            "dev_pronouns": create.pronouns["dev"],
             "validator_name": names["validator"],
+            "validator_pronouns": create.pronouns["validator"],
             "port_base": port_base(lab_id),
         }
         record = Record.create(RUNNER, LAB_CREATED, f"runner:lab-create:{lab_id}", fields, now)
@@ -1837,36 +1841,42 @@ class ExecuteRequestUseCase:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID, "work_unit: a lab-create names the work unit the Lab builds"
             )
-        return LabCreate(request.lab_id, request.work_unit, self._lab_names(request))
+        names, pronouns = self._lab_names(request)
+        return LabCreate(request.lab_id, request.work_unit, names, pronouns)
 
     def _lab_id(self, request: ExecuteRequestRequest) -> str:
         if request.lab_id is None:
             raise FactoryError(ErrorCode.INPUT_INVALID, "lab_id: a lab-destroy names the Lab it closes")
         return request.lab_id
 
-    def _lab_names(self, request: ExecuteRequestRequest) -> dict[str, str]:
+    def _lab_names(self, request: ExecuteRequestRequest) -> tuple[dict[str, str], dict[str, str]]:
         names = request.names
         if not isinstance(names, dict):
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 "names: a lab-create carries an object with lab, dev and validator",
             )
-        blank = [
-            key
-            for key in LAB_NAME_KEYS
-            if not isinstance(names.get(key), str) or not lab_name_key(names[key])
-        ]
+        chosen: dict[str, str] = {}
+        pronouns: dict[str, str] = {}
+        blank = []
+        for key in LAB_NAME_KEYS:
+            value = names.get(key)
+            name = name_of(value)
+            if not name or not lab_name_key(name):
+                blank.append(key)
+                continue
+            chosen[key] = name.strip()
+            pronouns[key] = pronouns_of(value)
         if blank:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 f"names: a lab-create names {', '.join(blank)}; the DM generates them",
             )
-        chosen = {key: str(names[key]).strip() for key in LAB_NAME_KEYS}
         if len({lab_name_key(name) for name in chosen.values()}) < len(LAB_NAME_KEYS):
             raise FactoryError(
                 ErrorCode.LAB_NAME_USED, "names: the three generated names must differ; generate new names"
             )
-        return chosen
+        return chosen, pronouns
 
     def _validator_worktree(self, lab_id: str) -> Path:
         """`work/<lab>/validator/`, detached at `origin/staging`: AD-7 names no validator branch.

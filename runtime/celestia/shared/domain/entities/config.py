@@ -7,6 +7,7 @@ from celestia.shared.domain.enums.role import Role
 
 _LAB_MEMBER_ID = re.compile(r"lab-([1-9]\d*)-(dev|validator)")
 _LAB_MEMBER_TITLES = {"dev": "Dev Agent", "validator": "App Validator"}
+THEY_THEM = "they/them"
 # What a registry entry's Profile may hold; a value of another type is not read (06-data-modeling).
 _FIELD_KINDS: Mapping[str, tuple[type, ...]] = {
     "model": (str,),
@@ -119,6 +120,19 @@ def name_of(value: object) -> str:
     return ""
 
 
+def pronouns_of(value: object) -> str:
+    """The pronouns a Term Set entry carries, or `they/them` when it carries none.
+
+    A bare name has no pronoun, and neither has an object without one, so both read `they/them` (FR-37).
+    The loader refuses a `pronouns` value that is not a string as `CF608` before a reader sees it.
+    """
+    if isinstance(value, Mapping):
+        pronouns = value.get("pronouns")
+        if isinstance(pronouns, str) and pronouns.strip():
+            return pronouns
+    return THEY_THEM
+
+
 @dataclass(frozen=True)
 class TermSet:
     name: str
@@ -129,6 +143,11 @@ class TermSet:
     def display_names(self) -> Mapping[str, str]:
         """Fixed id to display name, whichever form the Term Set holds for an entry."""
         return {fixed_id: name_of(value) for fixed_id, value in self.names.items()}
+
+    @property
+    def pronouns(self) -> Mapping[str, str]:
+        """Fixed id to pronouns, `they/them` for an entry that carries none."""
+        return {fixed_id: pronouns_of(value) for fixed_id, value in self.names.items()}
 
     def display_name(self, fixed_id: str, lab_names: Mapping[str, str] | None = None) -> str:
         """Display name of a fixed id; stored data keeps the fixed id (FR-37).

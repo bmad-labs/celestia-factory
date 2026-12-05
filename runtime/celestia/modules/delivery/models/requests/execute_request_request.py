@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from celestia.modules.github_writes.models.requests.agent_call import bound_caller
+from celestia.shared.domain.entities.config import name_of
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
@@ -55,8 +56,19 @@ class ExecuteRequestRequest:
             value = getattr(self, name)
             if value is not None:
                 fields[name] = value
+        if self.names is not None:
+            fields["names"] = _submitted_names(self.names)
         return fields
 
 
 def _text(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
+
+
+def _submitted_names(names: dict[str, object]) -> dict[str, str]:
+    """The record keeps the generated names as strings; the pronouns go to `lab.created` (FR-37).
+
+    `P_REQUEST_SUBMITTED` holds `{lab, dev, validator}` names, the shape every reader of the request log
+    already knows. The pronoun an Agent needs is on the Lab record, not on the ask.
+    """
+    return {key: name_of(value) for key, value in names.items()}

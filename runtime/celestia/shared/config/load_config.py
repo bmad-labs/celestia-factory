@@ -163,13 +163,20 @@ def _load_term_set(config_directory: Path, validator: SchemaValidator, active_te
             ErrorCode.CONFIG_INVALID,
             f"{relative_path}: name: {term_set['name']!r} differs from active_term_set {active_term_set!r}",
         )
-    names = {fixed_id: name_of(value) for fixed_id, value in term_set["names"].items()}
-    for fixed_id, name in names.items():
-        if not name:
+    names = dict(term_set["names"])
+    for fixed_id, value in names.items():
+        if not name_of(value):
             raise ConfigError(
                 ErrorCode.CONFIG_INVALID,
                 f"{relative_path}: names.{fixed_id}: the display name must be a string",
             )
+        if isinstance(value, Mapping) and "pronouns" in value:
+            pronouns = value["pronouns"]
+            if not isinstance(pronouns, str) or not pronouns.strip():
+                raise ConfigError(
+                    ErrorCode.CONFIG_INVALID,
+                    f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must be a string",
+                )
     return TermSet(
         name=term_set["name"],
         lab_naming_prompt=term_set["lab_naming_prompt"],

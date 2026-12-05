@@ -31,6 +31,7 @@ def _prose(validation: str) -> str:
         "`--id <ref>`",
         "take the `head` and the `status`",
         "`validator_name`",
+        "`validator_pronouns`",
         "`lab.created`",
         "--record run-state",
         "`lab_id`",

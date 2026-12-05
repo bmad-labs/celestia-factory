@@ -2099,7 +2099,9 @@ def test_should_open_the_lab_with_its_record_folder_worktree_channel_and_session
         "term_set": "teyvat",
         "lab_name": "Liyue",
         "dev_name": "Keqing",
+        "dev_pronouns": "they/them",
         "validator_name": "Ganyu",
+        "validator_pronouns": "they/them",
         "port_base": 4100,
     }
     assert done.fields["outside_key"] == "lab-create:lab-1"
@@ -2117,6 +2119,60 @@ def test_should_open_the_lab_with_its_record_folder_worktree_channel_and_session
         Role.VALIDATOR,
         worktree,
         "Ganyu",
+    )
+
+
+def test_should_record_both_pronouns_when_a_lab_is_created(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    names = {
+        "lab": "Liyue",
+        "dev": {"name": "Keqing", "pronouns": "she/her"},
+        "validator": {"name": "Ganyu", "pronouns": "she/her"},
+    }
+
+    # Act
+    world.target.execute(_lab_request(names=names))
+
+    # Assert
+    [created] = _lab_records(world, "lab.created")
+    assert (
+        created.fields["dev_name"],
+        created.fields["dev_pronouns"],
+        created.fields["validator_name"],
+        created.fields["validator_pronouns"],
+    ) == ("Keqing", "she/her", "Ganyu", "she/her")
+
+
+def test_should_record_the_names_as_strings_when_a_lab_is_created_with_pronouns(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    names = {
+        "lab": "Liyue",
+        "dev": {"name": "Keqing", "pronouns": "she/her"},
+        "validator": {"name": "Ganyu", "pronouns": "she/her"},
+    }
+
+    # Act
+    world.target.execute(_lab_request(names=names))
+
+    # Assert
+    [submitted] = _records_of(world.records, "request.submitted")
+    assert submitted.fields["names"] == {"lab": "Liyue", "dev": "Keqing", "validator": "Ganyu"}
+
+
+def test_should_record_they_them_when_a_lab_member_has_no_pronouns(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+
+    # Act
+    world.target.execute(_lab_request())
+
+    # Assert
+    [created] = _lab_records(world, "lab.created")
+    assert (created.fields["dev_pronouns"], created.fields["validator_pronouns"]) == (
+        "they/them",
+        "they/them",
     )
 
 
