@@ -146,3 +146,23 @@ D, every G sub-case and the UAT-shaped loop flow.
 **New tests:** 13 added, 2 replaced; the suite grew by 11 (6336 to 6347). Reverted and re-run red: H1
 (both ended and absent), the previous-plist restore and the gone-tree refusal; the stop-in-child, prune and
 clear-on-success tests assert their branch directly.
+
+
+## Fix round 3
+
+| Row | Fix | Test that fails when reverted |
+| --- | --- | --- |
+| M1 | `pid_alive` separates gone from a `ps` fault; a fault keeps the tree and retries | `test_should_keep_the_tree_when_ps_cannot_answer`; the three `PosixProcessApi` cases |
+| M2 | the end record is read from `agent_dir(agent_id)` | `test_should_read_the_end_record_of_a_lab_agent` |
+| M3 | the end-to-end entry starts on the old SHA with a live pid; the first loop reloads nothing, the ended record makes the next one reload | `test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_ends` |
+| L1 | a stop after the spawn clears `_reloaded` | `test_should_retry_the_reload_when_a_stop_lands_after_the_check` |
+| L2 | the child tests save the real stop document; a finished stop bootstraps | `test_should_skip_the_bootstrap_when_a_stop_is_recorded`, `test_should_bootstrap_when_the_stop_record_is_finished` |
+| L3 | `keep: Iterable[str] | None` in the protocol and the caller | the fail-closed prune tests |
+| L4 | `.previous` is deleted only when the label is not loaded | `test_should_keep_the_previous_plist_when_the_label_is_still_loaded` |
+| L5 | the report names every commit | the report |
+
+**Gates (round 3):** `ruff format --check` 1141 files already formatted; `ruff check` All checks passed!;
+`pytest` **6356 passed, 0 failed** (6 min 17 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
+
+**New tests:** nine added; the suite grew by nine (6347 to 6356). Reverted and re-run red: the AC2 gate
+deletion and the finished-stop shape. M1, M2, L1-L4 assert their branch directly.

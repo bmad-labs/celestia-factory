@@ -49,6 +49,8 @@ from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, 
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.doorbell import line as doorbell_line
+from celestia.shared.domain.rules.record_files import agent_dir
+from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.awake_duration import AwakeDuration
@@ -1605,43 +1607,72 @@ def test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_e
         json.dumps({"sha": new_sha, "digest": tree_digest(new_tree), "deployed_at": "2026-12-05T00:00:00Z"})
     )
     monkeypatch.setattr(runner_app, "RUNTIME", old_tree)
-    JsonRegistryRepository(home.sessions_file).save(
-        make_session(
-            "po",
-            Role.PO,
-            "s-live",
-            4242,
-            display_name="Nahida",
-            runtime_sha=new_sha,
-            status=SessionStatus.BUSY,
-        )
+    entry = make_session(
+        "po",
+        Role.PO,
+        "8d7c2f10-3a4b-4c5d-8e9f-01a2b3c4d5e6",
+        4242,
+        display_name="Nahida",
+        runtime_sha=old_sha,
+        status=SessionStatus.IDLE,
     )
+    JsonRegistryRepository(home.sessions_file).save(entry)
     config = install_config(tmp_path / "config", "node")
     mock_launchd = FakeRunnerLaunchd()
     target = build_runner(
         home,
         REPO,
         config,
-        _outside(run=FakeRun(LiveSessionAnswer(4242, "s-live"))),
+        _outside(
+            run=FakeRun(LiveSessionAnswer(4242, "8d7c2f10-3a4b-4c5d-8e9f-01a2b3c4d5e6")),
+            process=FakeProcess(commands={4242: "claude"}),
+        ),
         launchd=mock_launchd,
     )
 
-    # Act
+    # Act: the live session still runs the old tree, so the first loop reloads nothing.
+    target.timers["loop"].fire()
+
+    # Assert
+    assert mock_launchd.jobs == []
+
+    # Act: the session ends, so the next loop reloads into the deploy.
+    JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    ).append(
+        f"{agent_dir('po')}/sessions.jsonl",
+        Record.create(
+            "runner",
+            "session.ended",
+            session_end_request_id(entry),
+            session_end_fields(entry, "window-closed", False),
+            datetime.now(UTC),
+        ),
+    )
     target.timers["loop"].fire()
 
     # Assert
     [job] = mock_launchd.jobs
     assert job.program_arguments[3] == str(new_tree / "celestia" / "apps" / "runner_app.py")
+    assert Path(job.program_arguments[3]).is_file()
     assert mock_launchd.reloads == [(job.label, Path(f"/plist/{job.label}.plist"))]
     assert target.timers["loop"].entries[-1].name == "control.restart-runner"
+    [reloaded] = JsonRegistryRepository(home.sessions_file).sessions()
+    assert reloaded.pid == 4242
 
     # The child's reboot starts the next process from the deployed tree; it reads the same registry.
+    JsonRegistryRepository(home.sessions_file).save(
+        replace(entry, runtime_sha=new_sha, status=SessionStatus.BUSY)
+    )
     monkeypatch.setattr(runner_app, "RUNTIME", new_tree)
     second = build_runner(
         home,
         REPO,
         config,
-        _outside(run=FakeRun(LiveSessionAnswer(4242, "s-live"))),
+        _outside(
+            run=FakeRun(LiveSessionAnswer(4242, "8d7c2f10-3a4b-4c5d-8e9f-01a2b3c4d5e6")),
+            process=FakeProcess(commands={4242: "claude"}),
+        ),
         launchd=FakeRunnerLaunchd(),
     )
     second.timers["tick"].fire()
@@ -1651,9 +1682,10 @@ def test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_e
     assert result["data"]["runtime_sha"] == new_sha
     assert marker.read_text() == "9.13\n"
     [session] = JsonRegistryRepository(home.sessions_file).sessions()
-    assert (session.agent_id, session.session_id, session.status) == (
+    assert (session.agent_id, session.session_id, session.pid, session.status) == (
         "po",
-        "s-live",
+        "8d7c2f10-3a4b-4c5d-8e9f-01a2b3c4d5e6",
+        4242,
         SessionStatus.IDLE,
     )
 

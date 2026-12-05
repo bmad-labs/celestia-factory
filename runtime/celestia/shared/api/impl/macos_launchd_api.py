@@ -61,12 +61,19 @@ class MacosLaunchdApi:
         # The reload child falls back to the loaded job when the new one cannot bootstrap.
         if plist.exists():
             shutil.copy2(plist, _previous(plist))
-        else:
+        elif not self._loaded(job.label):
             _previous(plist).unlink(missing_ok=True)
         temporary = plist.with_name(plist.name + ".tmp")
         temporary.write_bytes(plistlib.dumps(document))
         os.replace(temporary, plist)
         return plist
+
+    def _loaded(self, label: str) -> bool:
+        """True while launchd knows the label; a `launchctl` that does not answer keeps the fallback."""
+        try:
+            return self._launchctl("print", f"gui/{self._uid}/{label}").returncode == 0
+        except FactoryError:
+            return True
 
     def restart(self, label: str, plist: Path) -> None:
         domain = f"gui/{self._uid}"
