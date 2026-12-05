@@ -7,7 +7,22 @@ from celestia.shared.domain.rules.running_subagents import running_subagents
 
 def _tool_use(identifier: str, name: str = "Agent") -> str:
     return json.dumps(
-        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": identifier, "name": name}]}}
+        {
+            "type": "assistant",
+            "message": {
+                "content": [{"type": "tool_use", "id": identifier, "name": name}],
+                "stop_reason": "tool_use",
+            },
+        }
+    )
+
+
+def _end_turn() -> str:
+    return json.dumps(
+        {
+            "type": "assistant",
+            "message": {"content": [{"type": "text", "text": "done"}], "stop_reason": "end_turn"},
+        }
     )
 
 
@@ -53,7 +68,50 @@ def test_should_count_only_the_subagents_still_running_when_two_started_and_one_
 
 def test_should_not_count_a_start_from_an_earlier_turn_when_a_new_prompt_follows():
     # Arrange: a session killed mid-subagent resumes on the same transcript and writes a new prompt.
+    lines = [
+        _tool_use("t-1"),
+        _end_turn(),
+        json.dumps({"type": "user", "message": {"content": "carry on"}}),
+    ]
+
+    # Act
+    count = running_subagents(lines)
+
+    # Assert
+    assert count == 0
+
+
+def test_should_keep_a_running_subagent_when_the_user_types_mid_turn():
+    # Arrange: queued steering input is written while the subagent still runs.
     lines = [_tool_use("t-1"), json.dumps({"type": "user", "message": {"content": "carry on"}})]
+
+    # Act
+    count = running_subagents(lines)
+
+    # Assert
+    assert count == 1
+
+
+def test_should_keep_a_running_subagent_when_a_system_reminder_arrives():
+    # Arrange
+    reminder = json.dumps(
+        {
+            "type": "user",
+            "message": {"content": "<system-reminder>current time</system-reminder>"},
+        }
+    )
+    lines = [_tool_use("t-1"), reminder]
+
+    # Act
+    count = running_subagents(lines)
+
+    # Assert
+    assert count == 1
+
+
+def test_should_not_count_a_start_when_the_turn_ended_without_a_tool_call():
+    # Arrange
+    lines = [_tool_use("t-1"), _end_turn()]
 
     # Act
     count = running_subagents(lines)

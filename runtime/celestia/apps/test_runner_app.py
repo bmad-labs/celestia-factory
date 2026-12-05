@@ -169,6 +169,7 @@ class ToolsAnswer:
         self.panes = 0
         # The session each pane's `@celestia-session` option names, and the panes whose process ended.
         self.session_of: dict[str, str] = {}
+        self.pane_pids: dict[str, int] = {}
         self.dead: set[int] = set()
 
     def __call__(self, argv):
@@ -193,7 +194,14 @@ class ToolsAnswer:
             if "celestia-placeholder" in fmt:
                 return (0, "", "")
             if "celestia-session" in fmt:
-                return (0, "".join(f"{pane} {session}\n" for pane, session in self.session_of.items()), "")
+                return (
+                    0,
+                    "".join(
+                        f"{pane} {session} {1000 + int(pane.lstrip('%'))}\n"
+                        for pane, session in self.session_of.items()
+                    ),
+                    "",
+                )
             # A launched pane lives: the launch proves it once, right after the pane call.
             return (
                 0,
@@ -206,7 +214,9 @@ class ToolsAnswer:
         if "set-option" in argv and "@celestia-session" in argv:
             self.session_of[argv[argv.index("-t") + 1]] = argv[-1]
         if "display" in argv and "celestia-session" in argv[-1]:
-            return (0, f"{self.session_of.get(argv[argv.index('-t') + 1], '')}\n", "")
+            pane = argv[argv.index("-t") + 1]
+            pid = self.pane_pids.get(pane, 1000 + int(pane.lstrip("%")))
+            return (0, f"{self.session_of.get(pane, '-')} {pid}\n", "")
         if "kill-pane" in argv:
             self.session_of.pop(argv[argv.index("-t") + 1], None)
         return (0, "", "")
@@ -619,8 +629,8 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
         "#{pane_id} #{pane_pid}",
     ]
     assert first[: len(head)] == head
-    ready = next(index for index, argv in enumerate(mock_run.argvs) if "has-session" in argv)
-    assert mock_run.argvs[ready : ready + 2] == [[*tmux, "has-session", "-t", "factory"], first]
+    ready = next(index for index, argv in enumerate(mock_run.argvs) if argv == first)
+    assert mock_run.argvs[ready - 1] == [*tmux, "has-session", "-t", "factory"]
     claude = str(tools / "2.1.308" / "claude")
     for pane, role, display_name in zip(
         opened,
@@ -864,6 +874,9 @@ def test_should_keep_one_pane_when_a_crash_resumes_the_session(tmp_path, monkeyp
     )
     transcript.parent.mkdir(parents=True)
     transcript.write_text("{}\n")
+    tools_run.respond.session = True
+    tools_run.respond.panes = 1
+    tools_run.respond.tabs = ["Factory"]
     tools_run.respond.session_of["%1"] = DEAD_SESSION
     tools_run.respond.dead.add(1)
     _deploy(home)
@@ -888,6 +901,7 @@ def test_should_keep_one_pane_when_a_crash_resumes_the_session(tmp_path, monkeyp
     # Assert: the crashed pane takes the end line, then the relaunch replaces it.
     assert any("respawn-pane" in argv for argv in tools_run.argvs)
     assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%1"] in tools_run.argvs
+    assert tools_run.respond.panes == 2
     assert tools_run.respond.session_of == {"%2": DEAD_SESSION}
 
 

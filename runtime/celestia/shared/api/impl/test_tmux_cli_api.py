@@ -61,8 +61,8 @@ def test_should_create_the_session_and_its_first_tab_when_no_session_runs(tmux_f
     assert mock_run.argvs[2:] == [
         _tmux(tmux_folder, "set-option", "-w", "-t", "factory:Factory", "automatic-rename", "off"),
         _tmux(tmux_folder, "set-option", "-w", "-t", "factory:Factory", "remain-on-exit", "on"),
-        _tmux(tmux_folder, "select-layout", "-t", "factory:Factory", "tiled"),
         _tmux(tmux_folder, "set-option", "-p", "-t", "%7", "@celestia-session", "s-1"),
+        _tmux(tmux_folder, "select-layout", "-t", "factory:Factory", "tiled"),
     ]
 
 
@@ -204,7 +204,7 @@ def test_should_respawn_the_pane_with_the_end_line_when_the_session_ends(tmux_fo
     # Arrange
     def answer(argv):
         if "display" in argv:
-            return (0, "s-1\n", "")
+            return (0, "s-1 48211\n", "")
         return (0, "", "")
 
     mock_run = FakeRun(answer)
@@ -216,7 +216,14 @@ def test_should_respawn_the_pane_with_the_end_line_when_the_session_ends(tmux_fo
     # Assert
     assert kept is True
     assert mock_run.argvs == [
-        _tmux(tmux_folder, "display", "-p", "-t", "%7", "#{@celestia-session}"),
+        _tmux(
+            tmux_folder,
+            "display",
+            "-p",
+            "-t",
+            "%7",
+            "#{?@celestia-session,#{@celestia-session},-} #{pane_pid}",
+        ),
         _tmux(tmux_folder, "set-option", "-w", "-t", "%7", "remain-on-exit", "on"),
         _tmux(
             tmux_folder,
@@ -245,7 +252,7 @@ def test_should_answer_false_when_the_ended_panes_window_is_already_gone(tmux_fo
 
 def test_should_not_respawn_a_stale_pane_id_that_now_names_another_session(tmux_folder):
     # Arrange: tmux pane ids restart at `%0`, so a recorded id can name a new pane after a restart.
-    mock_run = FakeRun(lambda argv: (0, "s-other\n", ""))
+    mock_run = FakeRun(lambda argv: (0, "s-other 48211\n", ""))
 
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
@@ -257,19 +264,59 @@ def test_should_not_respawn_a_stale_pane_id_that_now_names_another_session(tmux_
     assert [argv[3] for argv in mock_run.argvs] == ["display"]
 
 
-def test_should_list_each_pane_with_its_session_option_when_the_session_runs(tmux_folder):
+def test_should_list_each_pane_with_its_session_option_and_pid_when_the_session_runs(tmux_folder):
     # Arrange
-    mock_run = FakeRun(lambda argv: (0, "%3 s-1\n%4 s-2\n%5\n", ""))
+    mock_run = FakeRun(lambda argv: (0, "%3 s-1 48211\n%4 s-2 48212\n%5 - 48213\n", ""))
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
     panes = target.panes_with_sessions()
 
     # Assert
-    assert panes == (("%3", "s-1"), ("%4", "s-2"))
+    assert panes == (("%3", "s-1", 48211), ("%4", "s-2", 48212), ("%5", "", 48213))
     assert mock_run.argvs == [
-        _tmux(tmux_folder, "list-panes", "-s", "-t", "factory", "-F", "#{pane_id} #{@celestia-session}")
+        _tmux(
+            tmux_folder,
+            "list-panes",
+            "-s",
+            "-t",
+            "factory",
+            "-F",
+            "#{pane_id} #{?@celestia-session,#{@celestia-session},-} #{pane_pid}",
+        )
     ]
+
+
+def test_should_respawn_an_untagged_pane_when_its_pid_is_the_sessions_pid(tmux_folder):
+    # Arrange: a pane from the previous runtime has no option but its pid is the registry's.
+    def answer(argv):
+        if "display" in argv:
+            return (0, "- 48211\n", "")
+        return (0, "", "")
+
+    mock_run = FakeRun(answer)
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    kept = target.print_pane_end("%7", "s-1", "session ended stop at 2026-11-02T09:12:30Z", 48211)
+
+    # Assert
+    assert kept is True
+    assert _tmux(tmux_folder, "set-option", "-p", "-t", "%7", "@celestia-session", "s-1") in (mock_run.argvs)
+    assert any("respawn-pane" in argv for argv in mock_run.argvs)
+
+
+def test_should_not_respawn_an_untagged_pane_when_its_pid_is_another_sessions(tmux_folder):
+    # Arrange
+    target = TmuxCliApi(
+        lambda: str(tmux_folder), FakeRun(lambda argv: (0, "- 48299\n" if "display" in argv else "", ""))
+    )
+
+    # Act
+    kept = target.print_pane_end("%7", "s-1", "session ended stop at 2026-11-02T09:12:30Z", 48211)
+
+    # Assert
+    assert kept is False
 
 
 def test_should_raise_cf999_when_tmux_refuses_the_session_option(tmux_folder):
@@ -283,7 +330,8 @@ def test_should_raise_cf999_when_tmux_refuses_the_session_option(tmux_folder):
             return (0, "%7 48211\n", "")
         return (0, "", "")
 
-    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(answer))
+    mock_run = FakeRun(answer)
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
     act = lambda: target.new_window("Factory", Path("/w/po"), ["claude"], "s-1")
@@ -293,6 +341,7 @@ def test_should_raise_cf999_when_tmux_refuses_the_session_option(tmux_folder):
         act()
     assert raised.value.error_code is ErrorCode.UNKNOWN
     assert raised.value.message.startswith("tmux set-option failed")
+    assert _tmux(tmux_folder, "kill-pane", "-t", "%7") in mock_run.argvs
 
 
 def test_should_call_plain_tmux_when_the_login_path_has_none(tmp_path):

@@ -68,7 +68,7 @@ class WriteMeterReadingUseCase:
         return StatusLinePresenter.of(
             self._display_name(reading, registered, start),
             role_title(role),
-            start.model if start is not None else reading.model,
+            reading.model or (start.model if start is not None else None),
             status_line.effort_of(document) or (start.effort if start is not None else None),
             self._running_subagents(start),
             reading.cost_usd,

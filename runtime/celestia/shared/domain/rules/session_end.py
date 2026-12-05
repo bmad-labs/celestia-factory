@@ -5,8 +5,9 @@ the first record and never writes another (AD-1). `final_save` says whether the 
 before the end, not who observed it.
 """
 
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
-from celestia.shared.domain.types.session_verdict import EndReason
+from celestia.shared.domain.types.session_verdict import END_REASONS, EndReason
 
 
 def session_end_fields(entry: Session, reason: EndReason, final_save: bool) -> dict[str, object]:
@@ -21,3 +22,9 @@ def session_end_fields(entry: Session, reason: EndReason, final_save: bool) -> d
 
 def session_end_request_id(entry: Session) -> str:
     return f"runner:session:{entry.session_id}:end:{entry.marker}"
+
+
+def recorded_end_reason(record: Record) -> EndReason:
+    """The record's own reason; a value outside `EndReason`, or none, reads `stop`."""
+    reason = record.fields.get("end_reason")
+    return reason if isinstance(reason, str) and reason in END_REASONS else "stop"

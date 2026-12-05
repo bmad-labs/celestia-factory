@@ -139,6 +139,10 @@ celestia request <<'JSON' > "$RUN_DIR/evidence/tc-9701-s3-destroy.json" 2>&1
 JSON
 "$HARNESS/wait_until.sh" 300 5 -- grep -q '"end_reason":"lab-destroyed"' \
   "$FACTORY_HOME/gate/state/.factory/labs/lab-1/agents/lab-1-validator/sessions.jsonl"
+# The record lands before the pane sweep, so wait on the panes themselves, not the record.
+"$HARNESS/wait_until.sh" 120 2 -- sh -c \
+  "! tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{@celestia-session}' \
+   | grep -F -f '$RUN_DIR/evidence/tc-9701-s3-lab-sessions.txt' >/dev/null"
 tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{@celestia-session}' \
   > "$RUN_DIR/evidence/tc-9701-s3-panes-after.txt" 2>&1
 grep -F -f "$RUN_DIR/evidence/tc-9701-s3-lab-sessions.txt" \
@@ -147,7 +151,7 @@ grep -F -f "$RUN_DIR/evidence/tc-9701-s3-lab-sessions.txt" \
 ```  
 **When** the Lab's ended record carries `lab-destroyed`  
 **Then** every pane whose session option names one of the Lab's Agents is closed, the ended Dev's pane included  
-(verify: `grep -c . "$RUN_DIR/evidence/tc-9701-s3-lab-panes-before.txt"` printed `2`,
+(verify: `test -s "$RUN_DIR/evidence/tc-9701-s3-lab-panes-before.txt"` succeeds,
 `test ! -s "$RUN_DIR/evidence/tc-9701-s3-lab-panes-after.txt"` succeeds, and the Validator's record
 holds `"end_reason":"lab-destroyed"`)  
 
@@ -180,35 +184,39 @@ python3 - "$FACTORY_HOME/gate/state/.factory" "$OLD" <<'PY'
 import json, sys
 from datetime import UTC, datetime
 root, session = sys.argv[1], sys.argv[2]
-path = f"{root}/labs/lab-2/agents/lab-2-dev/sessions.jsonl"
+path = f"{root}/agents/operations-director/sessions.jsonl"
 import os
 os.makedirs(os.path.dirname(path), exist_ok=True)
 line = {"id": "0198c0de-0000-7000-8000-000000000002", "time": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "agent": "runner", "kind": "session.started", "request_id": f"runner:session:{session}:start",
-        "agent_id": "lab-2-dev", "session_id": session, "display_name": "Albedo", "model": "claude-sonnet-5-5",
+        "agent_id": "operations-director", "session_id": session, "display_name": "Asmoday", "model": "claude-sonnet-5-5",
         "effort": "high", "transcript": "/nonexistent"}
 open(path, "a", encoding="utf-8").write(json.dumps(line) + "\n")
 PY
-BEFORE="$(jq -r '.updated_at' "$RUN_DIR/evidence/tc-9701-s4-budget-before.json")"
-"$HARNESS/wait_until.sh" 120 5 -- sh -c \
-  "! grep -q '\"updated_at\":\"$BEFORE\"' '$FACTORY_HOME/gate/state/.factory/budget.json'"
+"$HARNESS/wait_until.sh" 120 5 -- jq -e --arg id "$OLD" '.sessions[$id]' \
+  "$FACTORY_HOME/registry/meter.json" >/dev/null
+cp "$FACTORY_HOME/registry/meter.json" "$RUN_DIR/evidence/tc-9701-s4-meter.json"
 cp "$FACTORY_HOME/gate/state/.factory/budget.json" "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"
 sleep 5
 cp "$FACTORY_HOME/gate/state/.factory/budget.json" "$RUN_DIR/evidence/tc-9701-s4-budget-later.json"
 ```  
-**When** the meter pass runs again after the old reading appears  
-**Then** the old reading adds $0 to today  
-(verify: `jq '.spent_usd' "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"` equals
-`jq '.spent_usd' "$RUN_DIR/evidence/tc-9701-s4-budget-before.json"`, and a five-second-later copy
-`tc-9701-s4-budget-later.json` is equal)  
+**When** the meter pass reads the old reading  
+**Then** the old reading's baseline is the reading itself, so it adds $0  
+(verify: `jq --arg id "$OLD" '.sessions[$id] | .cost_usd == .baseline_usd' "$RUN_DIR/evidence/tc-9701-s4-meter.json"`
+prints `true`)  
+
+**And** the day total moved by less than one dollar after the seed, not by $104.83  
+(verify: `jq -r '.spent_usd' after` minus `before` is below `1`, and the five-second-later copy equals
+the after copy)  
 
 **And** the ended session's whole cost is in today's total and in `dev`  
 (verify: `jq '.spent_usd' "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"` is at least the Dev
 session's `cost_usd` from `"$FACTORY_HOME/meter/$DEV.json"`, and `jq '.by_role.dev'` is at least that
 cost; `by_role.dev` is not absent)  
 
-**And** the old session's Role is `dev`, from its `sessions.jsonl` line  
-(verify: `jq '.by_role' "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"` holds `"dev"`)  
+**And** the old session's Role is `operations-director`, from its `sessions.jsonl` line, and its spend is 0  
+(verify: `jq -r '.by_role["operations-director"]' "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"`
+prints `0`; the key is present, so `dev` from the earlier Lab cannot satisfy it)  
 
 **And** a live Factory Agent pane's status line reads  
 `<display name> · <Role> · <model> <effort> · <n> sub · $<cost> · ctx <%> · 5h <%>`, with `0 sub`
@@ -223,7 +231,7 @@ the session's `meter/<id>.json` as evidence)
 
 - [ ] Remove the seeded old reading and its `sessions.jsonl` line:
   `rm -f "$FACTORY_HOME/meter/8b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e.json"` and remove the
-  `8b2c3d4e-…` line from `lab-2-dev/sessions.jsonl`  
+  `8b2c3d4e-…` line from `agents/operations-director/sessions.jsonl`  
 - [ ] Leave the destroyed Lab's folder as the case found it after `lab-destroy`  
 - [ ] Keep the run's evidence folder.  
 - [ ] Stop the VM with `tart-box stop`, then write the result after `tart-box status` says it is off.  

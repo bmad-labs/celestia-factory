@@ -149,10 +149,12 @@ class LaunchSessionHandler:
             *self._claude.launch_argv(pin, launch),
         ]
         # D26: every Agent is a pane of its tab, so the view stays at two tabs however many Labs run.
-        self._kill_session_panes(session_id)
+        old_panes = self._session_panes(session_id)
+        pane = self._launch_window(tab_of(command.role), display_name, command.cwd, argv, session_id)
+        # The old pane goes only once the new one lives; a refused launch keeps its end line.
+        self._kill_panes(old_panes - {pane.window_id}, session_id)
         if lab_of(command.agent_id) is not None:
             self._kill_placeholders()
-        pane = self._launch_window(tab_of(command.role), display_name, command.cwd, argv, session_id)
         try:
             started = self._now()
             self._registry.save(
@@ -195,16 +197,31 @@ class LaunchSessionHandler:
             session.session_id == command.resume_session_id and session.holdout_read for session in sessions
         )
 
-    def _kill_session_panes(self, session_id: str) -> None:
-        """A relaunch replaces its session's pane, so the tab keeps one pane per Agent (RD-5)."""
+    def _session_panes(self, session_id: str) -> set[str]:
+        """The panes a relaunch replaces: this session's option, or an older pane of its recorded pid.
+
+        A pane list that fails refuses the launch: a second pane with the same option would follow from
+        guessing, and the kept pane is still there for the next attempt.
+        """
         try:
-            panes = self._tmux.panes_with_sessions()
+            sessions = self._registry.sessions()
         except (FactoryError, OSError) as error:
-            logger.warning("the session panes did not list: %r", error)
-            return
-        for pane_id, tagged in panes:
-            if tagged != session_id:
-                continue
+            logger.warning("%s: the registry did not read; no old pane is matched: %r", session_id, error)
+            sessions = []
+        pid = next((session.pid for session in sessions if session.session_id == session_id), None)
+        if not self._tmux.has_session():
+            # The first launch creates the session; there is no pane to replace yet.
+            return set()
+        panes = self._tmux.panes_with_sessions()
+        return {
+            pane_id
+            for pane_id, tagged, pane_pid in panes
+            if tagged == session_id or (not tagged and pid is not None and pane_pid == pid)
+        }
+
+    def _kill_panes(self, pane_ids: set[str], session_id: str) -> None:
+        """Close the replaced panes of one session; a failure is a warning, never a second record."""
+        for pane_id in sorted(pane_ids):
             try:
                 self._tmux.kill_window(pane_id)
             except (FactoryError, OSError) as error:
