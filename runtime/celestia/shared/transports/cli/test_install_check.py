@@ -181,7 +181,7 @@ def _role_skill(product: Path, role: str, requires: str | None) -> None:
 def _skill(product: Path, name: str) -> None:
     folder = product / ".claude" / "skills" / name
     folder.mkdir(parents=True)
-    (folder / "SKILL.md").write_text(f"---\nname: {name}\n---\n", encoding="utf-8")
+    (folder / "SKILL.md").write_text(f"---\nname: {name}\ndescription: a test skill\n---\n", encoding="utf-8")
 
 
 def test_should_refuse_naming_the_missing_skill_the_product_path_and_the_bmad_command_when_a_role_skill_names_an_absent_skill(
@@ -318,24 +318,57 @@ def test_should_refuse_a_product_whose_role_skills_declare_nothing_when_the_prod
     assert "requires-skills" in summary
 
 
-def test_should_accept_a_user_level_skill_when_the_product_does_not_hold_it(tmp_path):
+def test_should_refuse_when_the_users_home_holds_the_skill_and_the_product_does_not(tmp_path, monkeypatch):
     # Arrange
+    home = tmp_path / "home"
+    _skill(home, "bmad-spec")
+    monkeypatch.setenv("HOME", str(home))
     _role_skill(tmp_path, "factory-po", "bmad-spec")
-    user_home = tmp_path / "home"
-    _skill(user_home, "bmad-spec")
     target = run_install_check
 
     # Act
-    response, summary = target(
-        _fake_probe(ALL_PRESENT),
-        _passed_claude(),
-        FileSkillRepository(user_home=user_home),
-        tmp_path,
-    )
+    response, _summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
 
     # Assert
-    assert response.exit_code == 0
-    assert "factory-po: bmad-spec ok" in summary
+    assert response.exit_code == 3
+    assert response.to_dict()["code"] == "CF614"
+    assert "bmad-spec" in response.to_dict()["message"]
+
+
+def test_should_refuse_a_skill_file_with_no_description_when_the_product_is_read(tmp_path):
+    # Arrange
+    _role_skill(tmp_path, "factory-po", "bmad-spec")
+    folder = tmp_path / ".claude" / "skills" / "bmad-spec"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text("---\nname: bmad-spec\n---\n", encoding="utf-8")
+    target = run_install_check
+
+    # Act
+    response, _summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    assert response.exit_code == 3
+    assert response.to_dict()["code"] == "CF614"
+    assert "bmad-spec" in response.to_dict()["message"]
+
+
+def test_should_refuse_a_skill_folder_whose_name_differs_when_the_product_is_read(tmp_path):
+    # Arrange
+    _role_skill(tmp_path, "factory-po", "bmad-spec")
+    folder = tmp_path / ".claude" / "skills" / "bmad-spec"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        "---\nname: bmad-other\ndescription: a test skill\n---\n", encoding="utf-8"
+    )
+    target = run_install_check
+
+    # Act
+    response, _summary = target(_fake_probe(ALL_PRESENT), _passed_claude(), FileSkillRepository(), tmp_path)
+
+    # Assert
+    assert response.exit_code == 3
+    assert response.to_dict()["code"] == "CF614"
+    assert "bmad-spec" in response.to_dict()["message"]
 
 
 def test_should_refuse_the_product_the_installer_leaves_when_bmad_is_absent(tmp_path):

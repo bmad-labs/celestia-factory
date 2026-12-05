@@ -61,10 +61,14 @@ and `npx bmad-method@6.12.4 install` (G4); the Factory installs nothing. The ins
   the role and the item, never guess.
 - **File read.** `shared/files/repositories/skill_file_repository.py` reads
   `<product>/.claude/skills/factory-*/SKILL.md` and tests `<product>/.claude/skills/<name>/SKILL.md`, the
-  path the Skill tool resolves. It never reads `_bmad/`.
-- **Refusal.** `CF614` is refused (exit 3) with one sentence naming every missing need, the product path
-  and the command. A product with no Role skill is its own sentence: the Factory install is missing, not a
-  pass. No `npm`, `npx` or write runs.
+  project tree the Agents load with `--setting-sources project`. A host-level `~/.claude/skills` never
+  satisfies it. A skill file counts only with a matching non-empty `name:` and a `description:`; it never
+  reads `_bmad/`.
+- **Refusal.** `CF614` is refused (exit 3) with one sentence naming every distinct missing need, the
+  product path and the command. A product with no Role skill, or one whose Role skills declare nothing,
+  names the Factory re-install. `start` reads `work/staging` and every Role worktree; a skill the checkout
+  holds but `origin/staging` lacks says commit and push, and a stale Role worktree names itself. No
+  `npm`, `npx` or write runs.
 - **Start (G3).** `StartFactoryUseCase._check_skills` runs after the pushed-Blueprint check and before
   `_launch_shared_agents`; a pass appends one `Skills:` clause per group to the headline. The product root
   is the Blueprint path without the relative path the client sent; a mismatched pair falls back to the
@@ -126,3 +130,22 @@ by construction, so no relative path can name `/`. The two `except` branches cat
 `pytest` **6518 passed, 0 failed** (6 min 24 s); `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
 
 **New tests:** 18 Python tests plus one installer test; the suite grew by 18 (6500 to 6518).
+
+## Fix round 2
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| F1 host-level skill | The `~/.claude/skills` probe is gone; `FileSkillRepository.exists` reads the product tree only, the project source the Agents load | `test_should_refuse_when_the_users_home_holds_the_skill_and_the_product_does_not` |
+| F2 start sentence | `start` names the product repo root, never `work/staging`, and says the skills must reach `origin/staging` (commit and push); the staging worktree is reset | `test_should_refuse_before_any_agent_launches_when_a_skill_is_missing`, `test_should_read_the_staging_tree_when_the_checkout_holds_the_skill_only` assert the path and the clause |
+| F3 host reads | The repository no longer reads `Path.home()`; tests build it with no ambient home, so a developer's user-level BMAD cannot change the answer | the fake-home refusal test above |
+| F4 declaration and push | A declaration-less product names `npx celestia-factory install`; a checkout that holds the skills but `origin/staging` does not names commit and push | `test_should_refuse_when_the_role_skills_declare_nothing`, `test_should_read_the_staging_tree_when_the_checkout_holds_the_skill_only` |
+| Guards | Start `OSError`, `_declares_skill`, a stale Role worktree, YAML comment/quote/list, duplicate needs, a fallback of a fallback, a `name:`-only skill, the executed demo (and its repeat), the help product-root clause and the same product root on both commands are covered | `test_should_refuse_when_a_role_skill_cannot_be_read` (OSError), `test_should_refuse_a_skill_file_with_no_description_when_the_product_is_read`, `test_should_refuse_a_skill_folder_whose_name_differs_when_the_product_is_read`, `test_should_refuse_when_a_role_worktree_lacks_a_staged_skill`, `test_should_read_a_comment_a_quote_and_an_inline_list_when_the_line_uses_yaml`, `test_should_name_a_duplicate_need_once_when_two_roles_need_the_same_skill`, `test_should_refuse_a_fallback_of_a_fallback_when_the_item_names_one`, `should run the demo setup with --tools-only and skip the BMAD step on a repeat` |
+| Docs | `install-check` outside a product runs tools only and says the folder is not a product; it never suggests installing the Factory into `$HOME`. The help keeps the product-root clause | `test_should_check_the_tools_only_when_install_check_runs_outside_a_product`, `test_should_name_the_skill_check_in_the_install_check_help` |
+
+`start` also checks each Role worktree after `staging`; a stale worktree that lacks a declared skill names
+itself and asks for push or discard.
+
+**Gates (round 2):** `ruff format --check` 1145 files already formatted; `ruff check` All checks passed!;
+`pytest` **6527 passed, 0 failed** (6 min 20 s); `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
+
+**New tests:** nine Python tests plus the executed demo test; the suite grew by nine (6518 to 6527).

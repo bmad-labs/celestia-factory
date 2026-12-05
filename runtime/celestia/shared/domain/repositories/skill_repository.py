@@ -12,5 +12,5 @@ class SkillRepository(Protocol):
         ...
 
     def exists(self, product: Path, name: str) -> bool:
-        """True when `<product>/.claude/skills/<name>/SKILL.md` exists, the path the Skill tool reads."""
+        """True when the project tree at `<product>/.claude/skills/<name>/SKILL.md` loads; no user tree."""
         ...

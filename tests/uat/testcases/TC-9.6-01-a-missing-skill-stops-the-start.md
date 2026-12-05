@@ -45,6 +45,12 @@ mkdir -p "$RUN_DIR/evidence"
 - [ ] This branch's check is the one the shim runs:
   `grep -c "SKILL_MISSING" "$FACTORY_HOME/runtime/$(jq -r .sha "$FACTORY_HOME/registry/runtime.json")/celestia/shared/domain/rules/skill_check.py"`
   prints `1`  
+- [ ] The two skills are not committed on `main`:
+  `git -C "$PRODUCT" cat-file -e main:.claude/skills/bmad-build 2>/dev/null` fails, so the checkout and
+  `origin/staging` can differ  
+- [ ] The guest's user-level skills hold no BMAD skill:
+  `ls "$HOME/.claude/skills" 2>/dev/null | grep -c '^bmad-'` prints `0`, so only the product tree can
+  satisfy the check  
 - [ ] The product's Role skills carry this branch's declaration:
   `grep -l '^requires-skills:' "$PRODUCT"/.claude/skills/factory-*/SKILL.md | wc -l` prints `5`  
 
@@ -86,12 +92,13 @@ prints nothing)
 **Priority**: Critical
 **Design Ref**: `epics.md:2364-2365`; CAP-6; AD-22
 
-**Given** the two skills are absent from `main`, so the `origin/staging` worktree lacks them, and no Agent runs  
+**Given** the checkout holds both skills again but they were never committed or pushed, so the
+`origin/staging` worktree lacks them, and no Agent runs  
 ```bash
 export PRODUCT CELESTIA BLUEPRINT FACTORY_HOME RUN_DIR
-git -C "$PRODUCT" add -A .claude/skills
-git -C "$PRODUCT" -c user.name=UAT -c user.email=uat@example.com commit -m "uat: remove the two skills"
-git -C "$PRODUCT" push origin HEAD:main
+mv "$PRODUCT/.claude/skills/.bmad-build-auto.off" "$PRODUCT/.claude/skills/bmad-build-auto" 2>/dev/null || true
+mv "$PRODUCT/.claude/skills/.bmad-build.off" "$PRODUCT/.claude/skills/bmad-build" 2>/dev/null || true
+git -C "$PRODUCT" status --porcelain .claude/skills > "$RUN_DIR/evidence/tc-9601-s2-checkout.txt"
 "$CELESTIA" stop > "$RUN_DIR/evidence/tc-9601-s2-stop.txt" 2>&1 || true
 tmux -L celestia list-panes -a -F '#{pane_id}' > "$RUN_DIR/evidence/tc-9601-s2-panes-before.txt" 2>&1 || true
 "$CELESTIA" start "$BLUEPRINT" --json > "$RUN_DIR/evidence/tc-9601-s2.json" 2> "$RUN_DIR/evidence/tc-9601-s2-err.txt"
@@ -104,6 +111,10 @@ find "$FACTORY_HOME/gate/state/.factory/agents" -name sessions.jsonl -newer "$RU
 **Then** it refuses with `CF614` and exit 3  
 (verify: `cat "$RUN_DIR/evidence/tc-9601-s2-exit.txt"` prints `exit=3`, and
 `jq -r '.code' "$RUN_DIR/evidence/tc-9601-s2.json"` prints `CF614`)  
+
+**And** the sentence names the product repo root, not the staging worktree, and says commit and push  
+(verify: `jq -r '.message' "$RUN_DIR/evidence/tc-9601-s2.json"` holds `$PRODUCT`, holds
+`commit and push`, holds `origin/staging`, and does not hold `work/staging`)  
 
 **And** no pane opened  
 (verify: `grep -c '^%' "$RUN_DIR/evidence/tc-9601-s2-panes-after.txt"` prints `0`, since a pane id
@@ -142,11 +153,8 @@ needs: Architect 2, Delivery Manager 1, Dev 1, Operations Director 1, PO 5)
 
 ## Cleanup
 
-- [ ] Put the two skills back and push the restore:
-  `mv "$PRODUCT/.claude/skills/.bmad-build-auto.off" "$PRODUCT/.claude/skills/bmad-build-auto" 2>/dev/null || true`,
-  `git -C "$PRODUCT" add -A .claude/skills`,
-  `git -C "$PRODUCT" -c user.name=UAT -c user.email=uat@example.com commit -m "uat: restore the two skills"`,
-  `git -C "$PRODUCT" push origin HEAD:main`  
+- [ ] Put `bmad-build-auto` back if it was moved:
+  `mv "$PRODUCT/.claude/skills/.bmad-build-auto.off" "$PRODUCT/.claude/skills/bmad-build-auto" 2>/dev/null || true`  
 - [ ] Confirm the product passes again: `cd "$PRODUCT" && "$CELESTIA" install-check` exits 0  
 - [ ] Leave the product `/Users/admin/uat/celestia-factory-test` unchanged, apart from the restored folders.  
 - [ ] Keep the run's evidence folder.  

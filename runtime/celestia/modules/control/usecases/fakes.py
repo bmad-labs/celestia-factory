@@ -307,6 +307,7 @@ class FakeSkills:
         present: Iterable[str] | None = None,
         error: Exception | None = None,
         found_by_product: dict[Path, ProductSkills] | None = None,
+        present_by_product: dict[Path, set[str]] | None = None,
     ):
         self.found = (
             found
@@ -316,6 +317,7 @@ class FakeSkills:
         self.present = set(present) if present is not None else {"bmad-spec"}
         self.error = error
         self.found_by_product = dict(found_by_product or {})
+        self.present_by_product = dict(present_by_product or {})
         self.products: list[Path] = []
 
     def read(self, product):
@@ -325,7 +327,7 @@ class FakeSkills:
         return self.found_by_product.get(product, self.found)
 
     def exists(self, product, name):
-        return name in self.present
+        return name in self.present_by_product.get(product, self.present)
 
 
 class FakeLoadAppEnv:

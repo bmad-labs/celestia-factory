@@ -290,7 +290,9 @@ class ScratchFactory:
         for name in BMAD_SKILLS:
             folder = installed / name
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / "SKILL.md").write_text(f"---\nname: {name}\n---\n", encoding="utf-8")
+            (folder / "SKILL.md").write_text(
+                f"---\nname: {name}\ndescription: a BMAD skill\n---\n", encoding="utf-8"
+            )
 
     def start_runner(self) -> None:
         outside = real_outside_calls(self.home, REPO)
