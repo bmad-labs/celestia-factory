@@ -255,6 +255,30 @@ def test_should_report_a_dependency_change_when_the_head_plan_adds_one():
     assert found == (DependencyChange("3-1", (), ("3-2",)),)
 
 
+def test_should_mark_a_new_story_when_the_plan_count_does_not_change():
+    # Arrange
+    base = [_story("3-1"), _story("3-2")]
+    head = [_story("3-2"), _story("3-3", depends_on=("3-2",))]
+
+    # Act
+    found = changed_dependencies(base, head)
+
+    # Assert
+    assert found == (DependencyChange("3-3", (), ("3-2",), is_new=True),)
+
+
+def test_should_mark_a_story_the_base_plan_lacks_as_new_when_it_lists_a_depends_on():
+    # Arrange
+    base = [_story("3-1")]
+    head = [_story("3-1"), _story("3-2", depends_on=("3-1",))]
+
+    # Act
+    found = changed_dependencies(base, head)
+
+    # Assert
+    assert found == (DependencyChange("3-2", (), ("3-1",), is_new=True),)
+
+
 def test_should_report_a_dependency_change_when_the_head_plan_removes_one():
     # Arrange
     base = [_story("3-2", order=1), _story("3-1", depends_on=("3-2",), order=2)]

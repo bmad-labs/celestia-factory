@@ -99,10 +99,28 @@ def test_should_record_a_finished_stop_when_no_session_runs():
     target = _target(stops=stops)
 
     # Act
-    target.execute(StopFactoryRequest())
+    result = target.execute(StopFactoryRequest())
 
     # Assert
     assert (stops.shutdown.stopping, stops.shutdown.finished_at) == (False, NOW)
+    assert result.to_data()["state"] == "stopped"
+
+
+def test_should_keep_the_finished_stop_record_when_a_retry_finds_no_live_session():
+    # Arrange
+    ended = SessionShutdown("po", ShutdownPhase.DONE, NOW, term_at=NOW)
+    finished = Shutdown(stopping=False, started_at=NOW, sessions=(ended,), finished_at=NOW)
+    stops = FakeStops(finished)
+    target = _target(registry=FakeRegistry(), stops=stops)
+
+    # Act
+    result = target.execute(StopFactoryRequest())
+
+    # Assert
+    assert stops.saves == []
+    assert stops.shutdown == finished
+    assert [step.agent_id for step in stops.shutdown.sessions] == ["po"]
+    assert result.to_data()["state"] == "stopped"
 
 
 def test_should_keep_a_destroy_step_in_flight_when_the_factory_stop_joins_it():

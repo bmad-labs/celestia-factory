@@ -30,7 +30,7 @@ from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUs
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
-from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops
+from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops, FakeTmux
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -80,12 +80,12 @@ def controller(config):
         watch_power = WatchPowerUseCase(power, snapshots, health)
         return ControlController(
             start,
-            GetStatusUseCase(health, stops, registry, snapshots, records, None),
+            GetStatusUseCase(health, stops, registry, snapshots, records, FakeConfig(config), None),
             watch_power,
             PauseFactoryUseCase(power, snapshots, registry, records, bus, health),
             ResumeFactoryUseCase(power, snapshots, registry, records, bus, health),
             StopFactoryUseCase(stops, registry, records, bus, health),
-            SetHoldUseCase(snapshots, registry, FakeConfig(config), health),
+            SetHoldUseCase(snapshots, registry, FakeConfig(config), health, FakeTmux(), records, stops),
             FakeDeployRuntime(),
         )
 
@@ -117,6 +117,7 @@ def test_should_answer_running_with_no_agent_when_status_is_asked(controller):
             "guard": "normal",
             "health_problems": [],
             "runtime_sha": None,
+            "ended": [],
         },
     }
 
@@ -157,7 +158,7 @@ def test_should_answer_paused_and_running_when_pause_and_resume_are_called(contr
     assert (paused.data["state"], running.data["state"]) == ("paused", "running")
 
 
-def test_should_answer_stopping_at_once_when_stop_is_called(controller):
+def test_should_answer_stopped_at_once_when_stop_has_no_session(controller):
     # Arrange
     target = controller()
 
@@ -165,7 +166,7 @@ def test_should_answer_stopping_at_once_when_stop_is_called(controller):
     result = target.stop(USER, {})
 
     # Assert
-    assert result.data["summary"].startswith("Stopping.")
+    assert result.data["summary"].startswith("Stopped.")
 
 
 def test_should_raise_cf102_when_hold_names_no_agent(controller):
@@ -194,7 +195,6 @@ def test_should_raise_cf102_when_hold_names_no_agent(controller):
         ("resume", {"extra": 1}),
         ("stop", {"extra": 1}),
         ("hold", {"agent_id": "", "hold": True}),
-        ("hold", {"agent_id": "po"}),
         ("hold", {"agent_id": "po", "hold": "yes"}),
         ("hold", {"agent_id": "po", "hold": True, "extra": 1}),
     ],
@@ -210,3 +210,16 @@ def test_should_raise_cf101_when_params_do_not_match_the_schema(controller, meth
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
+
+
+def test_should_refuse_cf302_when_hold_names_neither_action(controller):
+    # Arrange
+    target = controller()
+
+    # Act
+    act = lambda: target.hold(USER, {"agent_id": "po"})
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID

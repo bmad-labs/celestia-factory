@@ -13,6 +13,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
+from celestia.shared.domain.rules.status_summary import HEADLINES
 
 NOTICE = shutdown_notice("stop")
 HEADLINE = "Stopping. Each Agent saves its work first."
@@ -47,6 +48,12 @@ class StopFactoryUseCase:
         now = self._now()
         sessions = self._registry.sessions()
         record = self._stop.read()
+        if not sessions:
+            # Nothing is live, so the stop is already over; a finished record keeps its ended Agents.
+            if record is None:
+                self._stop.save(Shutdown(stopping=False, started_at=now, sessions=(), finished_at=now))
+            if record is None or not record.stopping:
+                return FactoryStatusPresenter.of("stopped", HEADLINES["stopped"], self._health.problems())
         steps = tuple(_joined_step(record, session.agent_id, now) for session in sessions)
         self._stop.save(
             Shutdown(
