@@ -670,15 +670,22 @@ def test_should_refuse_a_ticket_tree_file_when_the_branch_is_a_setup_branch():
     assert target == (sprint,)
 
 
-def test_should_deny_the_storys_own_spec_when_the_branch_is_a_setup_branch():
+@pytest.mark.parametrize(
+    "spec",
+    [
+        LAB / f"{spec_folder('project', '4-4')}/spec-4-4-a-build.md",
+        QUICK_LAB / f"{spec_folder('quick', 'spec-password-reset')}/1-a-build.md",
+    ],
+)
+def test_should_allow_the_storys_own_spec_when_the_branch_is_a_setup_branch(spec):
     # Arrange
-    spec = LAB / f"{spec_folder('project', '4-4')}/spec-4-4-a-build.md"
+    worktree = QUICK_LAB if spec.is_relative_to(QUICK_LAB) else LAB
 
     # Act
-    allowed = may_write(Role.DEV, LAB, spec, PRIORITIES, WIKI, "setup/ci-workflow")
+    allowed = may_write(Role.DEV, worktree, spec, PRIORITIES, WIKI, "setup/ci-workflow")
 
     # Assert
-    assert allowed is False
+    assert allowed is True
 
 
 def test_should_refuse_the_storys_own_spec_when_a_setup_pr_carries_it():
