@@ -6,8 +6,8 @@ AD-9, AD-10, D12). Plan: `plan-9-14.md`. Branch `feat/9-14-guards-judge-command`
 
 ## Commit
 
-One commit for the Story: `c7ebf6e4`; the fix-round-1 commit sits on top of it. `git log --oneline
-main..HEAD` is the evidence.
+Commits on this branch: `c7ebf6e4` (the Story), `12cc2297` (fix round 1), and the fix-round-2 commit on
+top. `git log --oneline main..HEAD` is the evidence.
 
 ## Files
 
@@ -31,7 +31,7 @@ main..HEAD` is the evidence.
 | --- | --- |
 | 1 `ruff format --check` | 1141 files already formatted |
 | 2 `ruff check` | All checks passed! |
-| 3 `pytest` | **6463 passed, 0 failed** (7 min 53 s) |
+| 3 `pytest` | **6484 passed, 0 failed** (6 min 02 s) |
 | 4 `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
 ## Blockers
@@ -60,3 +60,26 @@ write path against the process cwd fails the relative-inside row.
 `pytest` **6463 passed, 0 failed** (7 min 53 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
 
 **New tests:** 21 rule rows plus 4 use-case tests; the suite grew by 25 (6438 to 6463).
+
+
+## Fix round 2
+
+| Row | Fix | Test that fails when reverted |
+| --- | --- | --- |
+| Quoted `<<` | openers come from a raw-line scan that tracks quotes, escapes, comments, `$((…))`, `$[…]` and `<<<`, because `shlex` strips the quoting that decides an operator | `grep -F '<<' a\ngh pr merge 42\na`, the double-quoted form, `grep -n '<<' design.md`, `echo '<<'`, and the use-case lone-quoted row |
+| Shell flags | `-C` is no longer a value flag; a value flag skips its word only when that word is not a `-c` flag; a glued tail is a command only when it holds a blank | `bash -C -c`, `dash -C -c`, `zsh -C -c`, `zsh -O -c`, `ksh -o -c`, `bash -O extglob -c`, `sh -ce`, `sh -cl` |
+| Backslash join | only an odd trailing run of backslashes joins the next line | `echo done \\\ngh pr merge 42` |
+| Arithmetic | the raw scan skips `$[…]`, `${…}` and quoted `((`/`$((…))` before an opener, so none masks a real heredoc | `echo $[1<<2]…`, `echo ${x:-<<EOF}…`, `echo "((" ; cat <<EOF…`, `echo "$((1))" ; cat <<EOF…` |
+| Escaped `<<` | a backslash-escaped `<<` is text; an ambiguous opener answers `UNPARSEABLE` | `echo a \<\< b\ngh pr merge 42\nb` |
+| Quoted dash delimiter | only the attached `<<-` strips tabs; `<<'-EOF'` keeps its dash | `cat <<'-EOF'\nx\n-EOF` |
+| Text | the report names `12cc2297`; the UAT precondition expects the measured `3`, and the runner is stopped so the no-alert checks read the spool | the records and the case |
+
+**Mutation evidence.** Removing the quote branch fails 9 rows (the two quoted-`<<` holes, the prose rows
+and both quoted-arithmetic cases); removing the `$[` skip fails its row; removing the `${` skip fails its
+row; forcing an odd trail fails the even-backslash row among 18; removing the value-flag guard fails the
+`zsh -O` and `ksh -o` rows; widening the glued rule fails `sh -ce` and `sh -cl`.
+
+**Gates (round 2):** `ruff format --check` 1141 files already formatted; `ruff check` All checks passed!;
+`pytest` **6484 passed, 0 failed** (6 min 02 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
+
+**New tests:** the suite grew by 21 (6463 to 6484).

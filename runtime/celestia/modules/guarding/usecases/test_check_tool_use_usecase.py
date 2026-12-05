@@ -700,6 +700,22 @@ def test_should_allow_a_bash_command_when_its_c_quoted_word_holds_the_heredoc_op
     assert (decision.exit_code, decision.stdout, runner.calls, spool.reports) == (0, None, [], [])
 
 
+def test_should_allow_a_bash_command_when_only_a_quoted_heredoc_marker_is_named():
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+    command = "grep -n '<<' design.md"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls, spool.reports) == (0, None, [], [])
+
+
 def test_should_deny_a_gh_write_when_it_runs_on_a_later_line():
     # Arrange
     runner = FakeRunner()

@@ -52,17 +52,19 @@ refused with `CF210` and its own sentence, and the alert keeps the `protected-pa
 
 - **Parser (G1).** `gh_write_command.gh_command` answers `GhCommand.WRITE`, `READ` or `UNPARSEABLE`;
   `is_gh_write` is deleted, since its one caller now needs the third answer. A physical newline is a
-  command boundary, and a trailing `\` joins the next line, so a write on any line is judged. Heredoc
-  openers come from the line's own `shlex` tokens: a `<<` inside a quoted word, a here-string (`<<<`)
-  or an arithmetic shift (`$((1<<3))`) is ordinary text, and the delimiter may carry a blank, quotes,
-  or `<<-`. The body ends at the first line that is exactly the closing word (`<<-` ignores leading
-  tabs). A `<<` with no closing word, or a quote the lexer cannot close, is `UNPARSEABLE`.
+  command boundary; an odd trailing backslash, and a quote left open, join the next line. Heredoc
+  openers come from a raw-line scan, because `shlex` strips the quoting that decides them: an unquoted,
+  unescaped `<<` outside `$((…))`, `$[…]`, here-strings (`<<<`) and comments opens a body, while a quoted
+  or escaped `<<` is text. The delimiter may carry a blank, quotes, or the attached `<<-`; only that
+  attached dash strips tabs. The body ends at the first line that is exactly the closing word. A `<<`
+  with no closing word, or a quote the lexer cannot close, is `UNPARSEABLE`.
 - **Command position.** A `gh` token counts only where a command starts: first word, after an assignment,
   a wrapper, a separator or a newline. A word inside a heredoc body, a quoted string or a file argument
   never counts.
 - **Nested shell.** `sh`, `bash`, `zsh`, `dash` and `ksh` with `-c` are lexed once more with the same
-  rule, also with flags in front (`-lc`, `-ec`, `-c'…'`, `-o pipefail -c`). A second level is not
-  followed: `bash -lc "bash -c '… gh …'"` is a known hole, recorded here and not silently ignored.
+  rule, also with flags in front (`-lc`, `-ce`, `-c'…'`, `-o pipefail -c`, `-C -c`, `zsh -O -c`). A
+  second level is not followed: `bash -lc "bash -c '… gh …'"` is a known hole, recorded here and not
+  silently ignored.
 - **Hook (AC1-AC3).** `CheckToolUseUseCase` branches on the verdict: `write` → `CF204` and a `gh-write`
   alert; `unparseable` → `CF209` with no alert (`P_ALERT.rule` has no value for it); `read` → allow.
 - **Outside the worktree (G2, AC4).** `protected_path.inside_worktree` exposes the containment that
@@ -71,6 +73,9 @@ refused with `CF210` and its own sentence, and the alert keeps the `protected-pa
   inside the worktree keeps the existing `CF202` answer.
 - **Scope.** The exclude-pathspec half of 9.1 is built (`strip_exclude_pathspecs`, `holdout_target`); it is
   not part of this Story.
+- **Accepted risk.** A form deliberately crafted to hide a `gh` call from a static scan (an obfuscated
+  backslash or variable sequence, or encoded text piped to a shell) is AD-9's accepted tripwire risk; the
+  sandbox profiles that would contain it are `[POST-MVP]`. The parser chases token-level forms only.
 
 ## Verification
 
@@ -93,7 +98,7 @@ green after it.
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1141 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6463 passed, 0 failed** (7 min 53 s) |
+| 3 | `pytest` | **6484 passed, 0 failed** (6 min 02 s) |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
 **AC result:**
@@ -124,3 +129,18 @@ folder was used.
 
 **Gates (round 1):** `ruff format --check` 1141 files already formatted; `ruff check` All checks passed!;
 `pytest` **6463 passed, 0 failed** (7 min 53 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
+
+
+## Fix round 2
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| Quoted `<<` | a raw-line scan takes openers, so quotes, escapes, comments, `$((…))`, `$[…]` and `<<<` are text | the two quoted-`<<` holes, `grep -n '<<'`, `echo '<<'`, the use-case row |
+| Shell flags | `-C` is not a value flag; a value flag skips its word only when it is not a `-c` flag; a glued tail needs a blank | `bash -C -c`, `dash -C -c`, `zsh -C -c`, `zsh -O -c`, `ksh -o -c`, `bash -O extglob -c`, `sh -ce`, `sh -cl` |
+| Backslash join | only an odd trailing run joins | `echo done \\\ngh pr merge 42` |
+| Arithmetic | `$[…]`, `${…}` and quoted `((`/`$((…))` cannot mask a real heredoc | `echo $[1<<2]…`, `echo ${x:-<<EOF}…`, `echo "((" ; cat <<EOF…`, `echo "$((1))" ; cat <<EOF…` |
+| Escaped `<<` | an escaped `<<` is text; an ambiguous opener is `UNPARSEABLE` | `echo a \<\< b\ngh pr merge 42\nb` |
+| Quoted dash delimiter | only the attached `<<-` strips tabs | `cat <<'-EOF'\nx\n-EOF` |
+
+**Gates (round 2):** `ruff format --check` 1141 files already formatted; `ruff check` All checks passed!;
+`pytest` **6484 passed, 0 failed** (6 min 02 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
