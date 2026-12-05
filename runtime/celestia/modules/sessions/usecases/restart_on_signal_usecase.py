@@ -214,7 +214,14 @@ class RestartOnSignalUseCase:
             self._records,
             self._bus,
             entry,
-            notice(entry.agent_id, request_id, f"runtime/{deployed_sha}", shutdown_notice(reason), now),
+            notice(
+                entry.agent_id,
+                request_id,
+                f"runtime/{deployed_sha}",
+                shutdown_notice(reason),
+                now,
+                session_id=entry.session_id,
+            ),
             "restart",
         )
 

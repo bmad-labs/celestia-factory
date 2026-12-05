@@ -33,7 +33,7 @@ from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeRead
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
-from celestia.modules.sessions.usecases.fakes import FakeStops
+from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops
 from celestia.modules.talk.commands.ensure_general_channel_command import EnsureGeneralChannelCommand
 from celestia.modules.talk.commands.ensure_interviews_channel_command import (
     EnsureInterviewsChannelCommand,
@@ -49,6 +49,7 @@ from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.constants.branches import MERGE_WORKTREE
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
@@ -117,6 +118,8 @@ def _target(
     deploy=None,
     power=None,
     stops=None,
+    records=None,
+    health=None,
     prepare_claude_code=None,
     github=None,
     load_app_env=None,
@@ -133,7 +136,7 @@ def _target(
         github or FakeGitHub(),
         URL,
         HOME,
-        FakeHealth(),
+        health or FakeHealth(),
         registry or FakeRegistry(),
         locks or FakeLocks(),
         claude_config or FakeClaudeConfig(),
@@ -142,6 +145,7 @@ def _target(
         load_app_env or FakeLoadAppEnv(),
         power or FakePower(),
         stops or FakeStops(),
+        records or FakeRecords(),
     )
 
 
@@ -504,6 +508,7 @@ def _real_target(config, home: Path, origin: Path, health=None) -> StartFactoryU
         FakeLoadAppEnv(),
         FakePower(),
         FakeStops(),
+        JsonlRecordRepository(FactoryHome(home).factory_root, journal, JsonschemaValidator()),
     )
 
 
@@ -942,3 +947,132 @@ def test_should_refuse_cf612_and_send_no_other_command_when_claude_code_is_not_l
     assert error.error_code is ErrorCode.LOGIN_REQUIRED
     assert "claude.com/cai/oauth/authorize" in error.message
     assert bus.commands == [RequireLoginCommand()]
+
+
+LAB_FIELDS = {
+    "lab_id": "lab-1",
+    "work_unit": "epic-9",
+    "term_set": "teyvat",
+    "lab_name": "Liyue",
+    "dev_name": "Keqing",
+    "validator_name": "Ganyu",
+    "port_base": 4100,
+}
+
+
+def _lab(records, kind="lab.created", lab_id="lab-1", fields=None):
+    selected = dict(fields or LAB_FIELDS) | {"lab_id": lab_id}
+    request_id = f"runner:lab-create:{lab_id}" if kind == "lab.created" else f"runner:lab-destroy:{lab_id}"
+    return records.append("labs.jsonl", Record.create("runner", kind, request_id, selected, NOW))
+
+
+def _validator_launch(bus):
+    return next(
+        (
+            command
+            for command in bus.commands
+            if isinstance(command, LaunchSessionCommand) and command.agent_id == "lab-1-validator"
+        ),
+        None,
+    )
+
+
+def test_should_launch_the_app_validator_of_an_open_lab_when_start_runs(config):
+    # Arrange
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
+    )
+    target = _target(
+        config,
+        records=records,
+        bus=bus,
+        registry=registry,
+        claude_config=FakeClaudeConfig(transcripts={"s-val"}),
+    )
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    command = _validator_launch(bus)
+    assert (command.cwd, command.resume_session_id, command.display_name) == (
+        WORK / "lab-1" / "validator",
+        "s-val",
+        "Ganyu",
+    )
+    assert "Agents running: po, architect, delivery-manager, review-lead, operations-director, Ganyu." in (
+        result.summary
+    )
+
+
+def test_should_start_the_app_validator_fresh_when_an_open_lab_has_no_session(config):
+    # Arrange
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    target = _target(config, records=records, bus=bus)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    command = _validator_launch(bus)
+    assert (command.cwd, command.resume_session_id, command.display_name) == (
+        WORK / "lab-1" / "validator",
+        None,
+        "Ganyu",
+    )
+
+
+def test_should_launch_no_validator_when_the_lab_is_closed(config):
+    # Arrange
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    _lab(records, "lab.destroyed", fields={"work_unit": "epic-9"})
+    target = _target(config, records=records, bus=bus)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+
+
+def test_should_keep_a_live_app_validator_when_the_lab_is_open(config):
+    # Arrange
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
+    )
+    claude = FakeClaude(agents=[AgentStatus(session_id="s-val", name="Ganyu", pid=55, status="idle")])
+    target = _target(config, records=records, bus=bus, registry=registry, claude=claude)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+
+
+def test_should_still_launch_the_shared_agents_and_open_one_problem_when_labs_jsonl_is_corrupt(config):
+    # Arrange
+    class BrokenRecords(FakeRecords):
+        def records(self, path):
+            raise FactoryError(ErrorCode.INPUT_INVALID, "labs.jsonl: the line is not an object")
+
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, records=BrokenRecords(), bus=bus, health=health)
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert [command for command in bus.commands if isinstance(command, LaunchSessionCommand)] == [
+        _launch(role) for role in ROLES
+    ]
+    assert list(health.open) == ["labs"]
+    assert "labs.jsonl" in health.open["labs"].message
+    assert "App Validator" in health.open["labs"].message
+    assert "operations-director" in result.summary

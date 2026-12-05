@@ -127,6 +127,7 @@ def test_should_enqueue_a_runtime_update_step_and_ring_the_session_when_it_runs_
         f"runtime/{SHA}",
     )
     assert record.fields["summary"] == shutdown_notice("runtime-update")
+    assert record.fields["session_id"] == SESSION
 
 
 @pytest.mark.parametrize(
