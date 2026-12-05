@@ -111,6 +111,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | tmux command timeout | 10 s | `[ASSUMPTION]`: tmux answers in milliseconds; this only guards against a hung server |
 | iTerm2 view session wait | 10 s, re-checked every 0.25 s | `04-egress-api/macos-host.md`: `celestia open` can come before the runner made the session; tmux answers in milliseconds |
 | `osascript` timeout | 60 s | `[ASSUMPTION]`: the first call waits for the User to answer the macOS automation prompt |
+| iTerm2 window probe timeout | 2 s (`ITERM_PROBE_TIMEOUT`) | `[ASSUMPTION]`: `System Events` answers in milliseconds when allowed; a denied prompt must not stall `open` twice, and an unanswered probe opens the view |
 | `celestia start` answer wait | 14 min 52 s (6 × git command timeout + login env + 6 × `claude agents` + 15 × tmux) | `control.start` runs at most six network git calls before it answers (gate clone, gate fetch, `staging` push, one fetch and push again after a rejected push, work fetch), each ended by the 120 s git timeout; local git commands take seconds. Then it launches the five shared Agents: the login env once (10 s), its own `claude agents` call, and per Agent one `claude agents` call (2 s) and at most three tmux calls (10 s each). Other commands keep the 30 s answer wait |
 | GitHub call timeout | 30 s | `04-egress-api/github.md`; `gh` commands and the token mint |
 | Transcript keep | 30 days (`cleanupPeriodDays`) | AD-1 |

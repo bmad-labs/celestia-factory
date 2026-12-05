@@ -62,9 +62,10 @@ def open_view(
 ) -> ViewAnswer:
     """Open the iTerm2 view of tmux session `factory` (D26); the answer for the User's summary.
 
-    The iTerm2 window decides, not a tmux control client: a client can survive the closed app and would
-    otherwise answer "already open". A view that cannot open never fails the command by itself: the
-    sentence gives the attach command and the reason, and only a refused script sets `failed` (`CF613`).
+    The iTerm2 window decides together with the tmux client, not the client alone: a client can survive
+    the closed app, and a window can be the User's own shell. "Already attached" is true only when both
+    hold. A view that cannot open never fails the command by itself: the sentence gives the attach command
+    and the reason, and only a refused script sets `failed` (`CF613`).
     The iTerm2 tmux settings are read on every path, never written, and the sentence adds what to change
     when they are off or when the app is too old to hold the rows.
     """
@@ -75,7 +76,10 @@ def open_view(
     state = tmux_tabs_state(settings)
     # Both remaining paths reach iTerm2, so both relabel: a session from before an upgrade is fixed too.
     _name_tabs(tmux)
-    if iterm.window_open():
+    # Both facts must hold: a window may be the User's own shell, and a client may have outlived the app.
+    # A probe that cannot answer is None, not "no window": the view opens rather than answer a wrong
+    # "already open".
+    if iterm.window_open() is True and tmux.view_attached():
         return ViewAnswer(_after(ALREADY_ATTACHED, state, settings))
     # Only the path that opens a window writes the placeholder: an attached view is left untouched.
     tmux.open_placeholder(LABS_TAB, LABS_PLACEHOLDER)

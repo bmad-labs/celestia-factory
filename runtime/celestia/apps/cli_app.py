@@ -343,11 +343,14 @@ def _saving(home: FactoryHome) -> tuple[str, ...] | None:
 
 
 def _with_view(response: Response, view: ViewAnswer) -> Response:
-    """The start's answer with the view's sentence; a refused view is `CF613` and nothing else is lost."""
-    if view.failed:
-        return Response.failure(ErrorCode.VIEW_FAILED, view.sentence)
+    """The start's answer and the view's sentence, whichever view came back.
+
+    A refused view never hides that the Factory started: its answer keeps `Started.` and its data, adds
+    the one sentence, and exits 0. `celestia open` alone is the command that fails on the view (`CF613`).
+    """
     return Response.ok(
-        response.message, (response.data or {}) | {"summary": f"{plain_summary(response)} {view.sentence}"}
+        response.message,
+        (response.data or {}) | {"summary": f"{plain_summary(response)} {view.sentence}"},
     )
 
 

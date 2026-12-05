@@ -18,6 +18,8 @@ UNLOAD_WAIT_SECONDS = 5
 UNLOAD_POLL_SECONDS = 0.1
 # The child checks the runner's pid often enough that the next request sees the new tree at once.
 RELOAD_POLL_SECONDS = 0.2
+# `launchctl print` exits 113 when the label is not loaded; every other failure is "unknown".
+LAUNCHCTL_NOT_FOUND = 113
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 type Spawn = Callable[..., subprocess.Popen]
@@ -69,11 +71,19 @@ class MacosLaunchdApi:
         return plist
 
     def _loaded(self, label: str) -> bool:
-        """True while launchd knows the label; a `launchctl` that does not answer keeps the fallback."""
+        """True while launchd knows the label; a `launchctl` that cannot answer keeps the fallback.
+
+        Only exit 113 ("Could not find service") is "not loaded". Any other failure, such as a missing
+        `gui/<uid>` domain over SSH, is "unknown" and keeps `CF601`, because a wedged Factory must never
+        report itself stopped.
+        """
         try:
-            return self._launchctl("print", f"gui/{self._uid}/{label}").returncode == 0
+            completed = self._launchctl("print", f"gui/{self._uid}/{label}")
         except FactoryError:
             return True
+        if completed.returncode == 0:
+            return True
+        return completed.returncode != LAUNCHCTL_NOT_FOUND
 
     def is_loaded(self, label: str) -> bool:
         return self._loaded(label)

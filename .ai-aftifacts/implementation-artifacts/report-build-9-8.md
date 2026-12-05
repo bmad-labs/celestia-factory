@@ -1,7 +1,7 @@
 # Build report — Story 9.8, every command ends with a sentence
 
 **Branch**: `feat/9-8-commands-end-sentence`, base `main` at `a2ddf5ea`  
-**Build commit**: this branch's one build commit (SHA in the session reply)  
+**Build commit**: `c0f3e940` (round-1 fixes on top; see the spec's `## Fix round 1`)  
 **Spec**: `.ai-aftifacts/implementation-artifacts/spec-9-8-every-command-ends-with-a-sentence.md`  
 **Phase**: implement only. No VM, no `tests/uat/run/` folder.
 
@@ -29,8 +29,8 @@
    whose exit code is 1. The design table wins over the plan; the AC asks for the code, not the number.
 2. **`LaunchdApi.is_loaded`** is the plan's `launchd.print` probe named as a method; `MacosLaunchdApi`
    already had the private read. No new launchctl call shape.
-3. **`tmux.view_attached` is now unused in production.** It stays in `TmuxApi`/`TmuxCliApi` with its
-   three tests; deleting it would touch Story 9.7's file and is outside this Story.
+3. **`tmux.view_attached` is the second half of "already open"** since round 1; it was kept after the
+   first build because deleting it would touch Story 9.7's file.
 4. **Script folder** is `~/.celestia` (or the constructor's `script_folder`) because `open` runs before a
    per-repo `FactoryHome` is resolved. Tests pass `tmp_path`.
 
