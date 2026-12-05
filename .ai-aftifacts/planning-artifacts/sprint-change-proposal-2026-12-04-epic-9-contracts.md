@@ -51,6 +51,7 @@ one gap.
 | C22 | `CF610` omits the duplicate setup slug | AC 9.4-1 | The plan read refuses it, and the message lists seven plan rules without it |
 | C23 | `LaunchdApi` has no reload that outlives the runner | AC 9.13-2 (`epics.md:2540-2542`); AD-1 | `restart` boots the job out inside the call, so the calling runner dies before the call returns |
 | C24 | The inbox row omits the old-notice rule | AC 9.1-2 (`epics.md:2227-2229`); RD-4 | `modules.md:285` says "returns the unacked items and acks them", with no session rule |
+| C25 | No code names a write outside the worktree | AC 9.14-4 (`epics.md:2543-2544`); AD-9 | The 200 block ends at `CF209`, so the hook has no code for that refusal |
 
 ## 2. Impact analysis
 
@@ -67,7 +68,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.8 | C2 | `celestia open` and `start` get the code its fourth AC needs |
 | 9.9 | C4 | The flag and the record its fourth AC needs |
 | 9.12 | C3, C18 | The field the red-check item carries, and the planned-package rule for `risk_flags` |
-| 9.14 | C1 | The code its second AC names as "its own code, not `CF204`" |
+| 9.14 | C1, C25 | The code its second AC names as "its own code, not `CF204`", and the outside-worktree refusal its fourth AC asks for |
 | 9.2 | C6, C7 | Story 2.1's stdin rule matches the rule Story 9.2 implements, with the bounded wait it uses |
 | 9.5 | C8 | The three liveness waits become settings the schema accepts |
 | 9.11 | C11, C12, C13, C14, C15, C16, C17 | The Agent reads the words, the PO can open a draft Plan PR and the merge can mark it ready, the watch reads every body including an inline comment, and the deny names a route every Role has |
@@ -78,21 +79,20 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 
 | Artifact | Clauses | Effect |
 | --- | --- | --- |
-| `designs/01-project-structure/error-codes.md` | C1, C2 | Two rows: `CF209`, `CF613` |
+| `designs/01-project-structure/error-codes.md` | C1, C2, C15, C16, C22, C25 | Two codes (`CF209`, `CF613`), the two `CF208` routes, `CF610`'s duplicate slug, and `CF210`'s outside-worktree refusal |
 | `designs/02-factory-records/P_INBOX_ITEM.schema.json` | C3 | One optional field, `detail` |
 | `designs/02-factory-records/P_HOLD_DRAFT_CLEARED.schema.json` | C4 | New file |
 | `designs/02-factory-records/_catalog.json` | C4 | One kind, `hold.draft-cleared` |
 | `designs/03-ingress-api/_api.json` | C4 | `control.hold` gains `clear_draft` and `CF302` |
 | `designs/03-ingress-api/user-control.md` | C4 | The CLI row names `--clear-draft` |
 | `designs/01-project-structure/modules.md` | C4, C5, C9, C24 | `control` writes the new kind; the build-result row wakes the Validator; the sync sentence is removed; the final-save row names the end reason; the inbox row names the session rule |
-| `designs/05-claude-code-integration/hooks.md` | C5 | One sentence on exclude pathspecs |
+| `designs/05-claude-code-integration/hooks.md` | C5, C25 | One sentence on exclude pathspecs; the `PreToolUse` row names every deny code |
 | `designs/README.md` | C4 | One catalog row for the new kind |
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
 | `designs/03-ingress-api/_api.json` | C4, C11, C12 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee` |
 | `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
 | `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18, C21, C23 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule; `wiki_worktree`; `reload_after_exit` |
 | `designs/01-project-structure/README.md` | C21 | `gate/wiki/` and the one-owner sentence |
-| `designs/01-project-structure/error-codes.md` | C1, C2, C15 | The `CF208` message names both routes |
 | `designs/06-data-modeling/factory-config.schema.json` | C8 | One optional `timeouts` object |
 | `designs/06-data-modeling/worktrees.schema.json` | C19 | `setup` in the `kind` enum |
 | `designs/06-data-modeling/worktrees.jsonc` | C19 | The `kind` comment lists five values |
@@ -119,7 +119,7 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-four clauses, one clause per gap, no rollback. Each clause changed a document before
+**Direct adjustment.** Twenty-five clauses, one clause per gap, no rollback. Each clause changed a document before
 any code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the
 document match it.
 
@@ -1333,6 +1333,49 @@ The sentence the clause asks for is already there, added by C5.3: "A `Bash` excl
 not a holdout read: it denies nothing, writes no `guard.alert` and sets no `holdout_read` (AD-10, Story 9.1)." No
 line changes; C24 records that the two clauses ask for the same sentence.
 
+### C25 — `CF210 OUTSIDE_WORKTREE`
+
+- Tier: **technical-design contract**. The error catalogue is part of the design package.
+- Boundary: AC 9.14-4 (`epics.md:2543-2544`): "the refusal says the path is outside the worktree", and AD-9's deny
+  rule for a `PreToolUse` hook.
+- Owner Story: **9.14**. Blocks it: **yes**. The hook carries an `ErrorCode` and a message; no code names an
+  outside-worktree write, so the refusal cannot say the reason the AC asks for.
+- Evidence: AC 9.14-4; `error-codes.md` ends the 200 block at `CF209`; `hooks.md:33` lists three deny codes and no
+  outside-worktree answer.
+- Why no new decision: the AC names the refusal and its sentence; the catalogue omits the code.
+
+File: `designs/01-project-structure/error-codes.md:27` (new row, after `CF209` at `:26`).
+
+OLD:
+
+```
+| refused | CF209 | `GUARD_UNPARSEABLE` | This command cannot be read by the guard; rewrite it in a form the guard can parse, or run the write through `celestia` | `PreToolUse` hook (AD-10) |
+```
+
+NEW:
+
+```
+| refused | CF209 | `GUARD_UNPARSEABLE` | This command cannot be read by the guard; rewrite it in a form the guard can parse, or run the write through `celestia` | `PreToolUse` hook (AD-10) |
+| refused | CF210 | `OUTSIDE_WORKTREE` | This path is outside your worktree; write only inside the worktree the runner gave you | `PreToolUse` hook (AD-9) |
+```
+
+**C25.2 — `designs/05-claude-code-integration/hooks.md:33`** (the `PreToolUse` row's Does cell).
+
+OLD:
+
+```
+Denies a Protected write (`protected_path`, `CF202`), a holdout read (`holdout_path`, `CF203`) a `gh` write (`gh_write_command`, `CF204`) or any `AskUserQuestion` call (`CF208`): no User watches a pane; reports each deny
+```
+
+NEW:
+
+```
+Denies a Protected write (`protected_path`, `CF202`), a holdout read (`holdout_path`, `CF203`), a `gh` write (`gh_write_command`, `CF204`), a command the guard cannot parse (`CF209`), a write outside the session's worktree (`CF210`), or any `AskUserQuestion` call (`CF208`): no User watches a pane; reports each deny
+```
+
+The row names every answer the tripwire gives, so a reader can find each code's cause in one place. The missing
+comma after `CF203` is added with the list.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -1347,7 +1390,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty-four contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the twenty-five contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1383,6 +1426,8 @@ Success criteria:
   place after the state commit.
 - C24: the inbox row states the session rule for a shutdown notice; the holdout note already states the
   exclude-pathspec rule (C5.3), and no line changes there.
+- C25: `error-codes.md` holds `CF210` after `CF209`, and the `PreToolUse` row names `CF202`, `CF203`, `CF204`,
+  `CF208`, `CF209` and `CF210`.
 - No other line changes.
 
 ## 6. Evidence conflicts

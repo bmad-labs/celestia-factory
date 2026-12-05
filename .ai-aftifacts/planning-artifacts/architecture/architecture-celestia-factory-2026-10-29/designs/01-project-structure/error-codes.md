@@ -24,6 +24,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF207 | `SESSION_NOT_FACTORY` | This process is not inside a session the Factory runner started | `SessionStart` hook, `hook.session-start`, every `agent.*` call from an unregistered process tree |
 | refused | CF208 | `PANE_QUESTION_DENIED` | Ask the User on GitHub: the Plan PR for a split, or an Escalation the Delivery Manager raises; a question in your pane reaches nobody | `PreToolUse` hook (CAP-11, J6) |
 | refused | CF209 | `GUARD_UNPARSEABLE` | This command cannot be read by the guard; rewrite it in a form the guard can parse, or run the write through `celestia` | `PreToolUse` hook (AD-10) |
+| refused | CF210 | `OUTSIDE_WORKTREE` | This path is outside your worktree; write only inside the worktree the runner gave you | `PreToolUse` hook (AD-9) |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file is busy; call again with the same request id | `JsonlRecordRepository` (every write) |
 | refused | CF302 | `STATE_MOVE_INVALID` | This state change is not allowed from the current state | `celestia run set`, `celestia help-request *`, `celestia escalation open`, runner |
 | refused | CF303 | `NOT_OWNER` | Another Agent owns this record or state | every write |
