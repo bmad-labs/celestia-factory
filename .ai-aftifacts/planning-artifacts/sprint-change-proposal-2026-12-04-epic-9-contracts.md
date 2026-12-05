@@ -52,6 +52,7 @@ one gap.
 | C23 | `LaunchdApi` has no reload that outlives the runner | AC 9.13-2 (`epics.md:2540-2542`); AD-1 | `restart` boots the job out inside the call, so the calling runner dies before the call returns |
 | C24 | The inbox row omits the old-notice rule | AC 9.1-2 (`epics.md:2227-2229`); RD-4 | `modules.md:285` says "returns the unacked items and acks them", with no session rule |
 | C25 | No code names a write outside the worktree | AC 9.14-4 (`epics.md:2543-2544`); AD-9 | The 200 block ends at `CF209`, so the hook has no code for that refusal |
+| C26 | No code names a missing skill | CAP-6; AC 9.6 | The 600 block ends at `CF613`; `CF607` covers a missing tool only |
 
 ## 2. Impact analysis
 
@@ -73,13 +74,14 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.5 | C8 | The three liveness waits become settings the schema accepts |
 | 9.11 | C11, C12, C13, C14, C15, C16, C17 | The Agent reads the words, the PO can open a draft Plan PR and the merge can mark it ready, the watch reads every body including an inline comment, and the deny names a route every Role has |
 | 9.13 | C23 | The runner can hand its restart to a process that outlives it |
-| 9.6, 9.7, 9.10 | none | No change |
+| 9.6 | C26 | The start refusal names the missing skill, the product path and the install command |
+| 9.7, 9.10 | none | No change |
 
 ### Artifacts
 
 | Artifact | Clauses | Effect |
 | --- | --- | --- |
-| `designs/01-project-structure/error-codes.md` | C1, C2, C15, C16, C22, C25 | Two codes (`CF209`, `CF613`), the two `CF208` routes, `CF610`'s duplicate slug, and `CF210`'s outside-worktree refusal |
+| `designs/01-project-structure/error-codes.md` | C1, C2, C15, C16, C22, C25, C26 | Two codes (`CF209`, `CF613`), the two `CF208` routes, `CF610`'s duplicate slug, `CF210`'s outside-worktree refusal, and `CF614`'s missing skill |
 | `designs/02-factory-records/P_INBOX_ITEM.schema.json` | C3 | One optional field, `detail` |
 | `designs/02-factory-records/P_HOLD_DRAFT_CLEARED.schema.json` | C4 | New file |
 | `designs/02-factory-records/_catalog.json` | C4 | One kind, `hold.draft-cleared` |
@@ -119,7 +121,7 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-five clauses, one clause per gap, no rollback. Each clause changed a document before
+**Direct adjustment.** Twenty-six clauses, one clause per gap, no rollback. Each clause changed a document before
 any code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the
 document match it.
 
@@ -1376,6 +1378,40 @@ Denies a Protected write (`protected_path`, `CF202`), a holdout read (`holdout_p
 The row names every answer the tripwire gives, so a reader can find each code's cause in one place. The missing
 comma after `CF203` is added with the list.
 
+### C26 — `CF614 SKILL_MISSING`
+
+- Tier: **technical-design contract**. The error catalogue is part of the design package.
+- Boundary: CAP-6 (`SPEC.md`, a capability with a `CF` code and one sentence) and AC 9.6's start refusal, which
+  asks for a named missing skill.
+- Owner Story: **9.6**. Blocks it: **yes**. The check refuses a missing skill; no 600 code names it, so the answer
+  cannot name the skill, the path and the command.
+- Evidence: `error-codes.md` ends the 600 block at `CF613`; `CF607` covers a missing tool only.
+- Why no new decision: CAP-6 asks for the code and the sentence; the catalogue omits the code.
+
+File: `designs/01-project-structure/error-codes.md:62` (new row, after `CF613` at `:61`).
+
+OLD:
+
+```
+| failed | CF613 | `VIEW_FAILED` | The iTerm2 view could not open; the message names the reason and the manual command, and shows no AppleScript text | `celestia open`, `celestia start` |
+```
+
+NEW:
+
+```
+| failed | CF613 | `VIEW_FAILED` | The iTerm2 view could not open; the message names the reason and the manual command, and shows no AppleScript text | `celestia open`, `celestia start` |
+| refused | CF614 | `SKILL_MISSING` | A skill this Role needs is not installed in the product; install BMAD-METHOD 6.12.4 in `<path>` with `npx bmad-method@6.12.4 install`, then run the check again | `celestia install-check`, `celestia start` |
+```
+
+**C26.2 — `designs/01-project-structure/error-codes.md:65`** (one sentence before `## Status mapping`).
+
+```
+A missing Skill is `CF614`; a missing tool stays `CF607`. The message names the skill, the product path and the command.
+```
+
+Two refusals, two causes: a tool on the machine is `CF607`; a skill in the product is `CF614`. A reader who meets
+one code learns where the other one applies.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -1390,7 +1426,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty-five contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the twenty-six contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1428,6 +1464,8 @@ Success criteria:
   exclude-pathspec rule (C5.3), and no line changes there.
 - C25: `error-codes.md` holds `CF210` after `CF209`, and the `PreToolUse` row names `CF202`, `CF203`, `CF204`,
   `CF208`, `CF209` and `CF210`.
+- C26: `error-codes.md` holds `CF614` after `CF613`, the message names skill, path and command, and one sentence
+  separates `CF614` from `CF607`.
 - No other line changes.
 
 ## 6. Evidence conflicts
