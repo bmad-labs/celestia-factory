@@ -93,9 +93,10 @@ class SetHoldUseCase:
 
         The record is the safety artifact, so it comes before `Escape` and `C-u`: a failed append leaves
         the line untouched. A scrolled pane or an unreadable prompt line is refused `CF302`, because
-        either could clear text the record would not hold. A repeat in the same second returns the first
-        record and presses no key; a changed text under that request id is the same outcome, not `CF104`
-        after a clear.
+        either could clear text the record would not hold. `Escape` and `C-u` clear the whole draft,
+        including any head the record marks `earlier lines omitted`. A repeat in the same second returns
+        the first record and presses no key; a changed text under that request id is the same outcome,
+        not `CF104` after a clear.
         """
         entry = next((session for session in sessions if session.agent_id == agent_id), None)
         if entry is None:

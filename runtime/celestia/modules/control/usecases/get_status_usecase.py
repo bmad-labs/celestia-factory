@@ -63,7 +63,10 @@ class GetStatusUseCase:
         sessions = self._registry.sessions()
         shutdown = self._stop.read()
         ended = _ended_steps(shutdown)
-        agents = _agent_views(sessions, control.holds) + _ended_views(ended, sessions, self._display_names())
+        names = self._display_names()
+        agents = _agent_views(sessions, control.holds, names) + _ended_views(
+            ended, sessions, control.holds, names
+        )
         state, word = _state(shutdown, control.paused)
         open_escalations = self._open_escalations()
         share = budget.spend_share() if budget is not None else 0.0
@@ -149,16 +152,23 @@ def _ended_steps(shutdown: Shutdown | None) -> tuple[EndedStep, ...]:
 
 
 def _ended_views(
-    ended: tuple[EndedStep, ...], sessions: list[Session], names: dict[str, str]
+    ended: tuple[EndedStep, ...],
+    sessions: list[Session],
+    holds: frozenset[str],
+    names: dict[str, str],
 ) -> tuple[AgentStatusView, ...]:
-    """A `down` row per ended Agent, so the CLI can print its display name from the same answer."""
+    """A `down` row per ended Agent, so the CLI can print its display name from the same answer.
+
+    An ended Agent a hold already names keeps that one row; a second row would duplicate the id and hide
+    which name is real.
+    """
     live = {session.agent_id for session in sessions}
     return tuple(
         AgentStatusView(
             step.agent_id, names.get(step.agent_id, step.agent_id), "down", False, AgentState.DOWN
         )
         for step in ended
-        if step.agent_id not in live
+        if step.agent_id not in live and step.agent_id not in holds
     )
 
 
@@ -166,7 +176,9 @@ def _date(moment: datetime) -> str:
     return moment.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def _agent_views(sessions: list[Session], holds: frozenset[str]) -> tuple[AgentStatusView, ...]:
+def _agent_views(
+    sessions: list[Session], holds: frozenset[str], names: dict[str, str]
+) -> tuple[AgentStatusView, ...]:
     """One entry per registered Agent, then a hold whose Agent has no session (a stopped Factory keeps it)."""
     views = []
     for session in sessions:
@@ -182,7 +194,7 @@ def _agent_views(sessions: list[Session], holds: frozenset[str]) -> tuple[AgentS
         )
     known = {session.agent_id for session in sessions}
     views.extend(
-        AgentStatusView(agent_id, agent_id, "down", True, AgentState.HELD)
+        AgentStatusView(agent_id, names.get(agent_id, agent_id), "down", True, AgentState.HELD)
         for agent_id in sorted(holds - known)
     )
     return tuple(views)

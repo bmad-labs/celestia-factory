@@ -494,7 +494,7 @@ def test_should_key_the_notice_by_the_configured_project_when_it_is_not_three(tm
 
 def test_should_write_one_notice_when_github_answers_a_project_404(tmp_path):
     # Arrange
-    refusal = FactoryError(ErrorCode.GITHUB_REJECTED, "gh project: HTTP 404: Not Found for project 3")
+    refusal = FactoryError(ErrorCode.GITHUB_REJECTED, "gh project: HTTP 404: Not Found")
     world = _world(tmp_path, github=FakeGitHub(refusal=refusal))
 
     # Act
@@ -507,8 +507,10 @@ def test_should_write_one_notice_when_github_answers_a_project_404(tmp_path):
 
 def test_should_write_no_second_notice_on_the_next_sync(tmp_path):
     # Arrange
-    world = _world(tmp_path, github=FakeGitHub(refusal=MISSING_BOARD))
+    clock = SimpleNamespace(now=NOW)
+    world = _world(tmp_path, github=FakeGitHub(refusal=MISSING_BOARD), now=lambda: clock.now)
     world.target.execute(SyncBoardCommand())
+    clock.now = datetime(2026, 11, 2, 9, 1, tzinfo=UTC)
 
     # Act
     world.target.execute(SyncBoardCommand())

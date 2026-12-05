@@ -98,11 +98,11 @@ The one test that reported the current defect quoted the row:
 
 1. `ruff format --check` — 1151 files already formatted.
 2. `ruff check` — All checks passed.
-3. `pytest` — **6639 passed, 0 failed** (6 min 24 s).
+3. `pytest` — **6670 passed, 0 failed** (6 min 28 s).
 4. `node --test "installer/**/test_*.mjs"` — 37 pass, 0 fail.
 
-**UAT:** `TC-9.9-01` is `BLOCKED` on a live court, a real Plan merge and an idle Agent pane. No VM and
-no `tests/uat/run/` folder was used.
+**UAT:** `TC-9.9-01` is `NOT RUN (drivable, unscheduled)` with a Control PARTIAL gate. No VM and no
+`tests/uat/run/` folder was used.
 
 **Not proven:** the live court's Plan merge, a real stop with a live Agent, and a real typed pane on
 `factory-lab`.
@@ -138,7 +138,25 @@ no `tests/uat/run/` folder was used.
 | AC4 stop in flight | The refusal asserts no key and no record | `test_should_refuse_cf302_when_a_stop_is_in_flight` |
 | Board | `board_is_missing` needs the ProjectV2 phrase or a project-scoped 404; an acked notice re-issues after the board returns and stays absent only until the next real sync | `test_board.py` table, `test_should_write_one_new_notice_when_the_board_returns_and_then_disappears_again`, `test_should_key_the_notice_by_the_configured_project_when_it_is_not_three` |
 | Fakes | Both fake stores raise `CF104` on a repeated id with different content | the same-field and different-field tests through `FakeRecords` |
-| UAT | The label is BLOCKED with Control NONE for the court legs; scenario 1 names Story `9-98`; scenario 2 compares line numbers | `TC-9.9-01` and `tests/uat/test-plan.md` |
+| UAT | The label is NOT RUN (drivable, unscheduled) with Control PARTIAL; scenario 1 names Story `9-98`; scenario 2 compares line numbers | `TC-9.9-01` and `tests/uat/test-plan.md` |
 
 **Gates on round 1:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
 passed; `pytest` **6663 passed, 0 failed** (6 min 32 s); `node --test` 37 pass, 0 fail.
+
+## Fix round 2
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| Draft capture (high) | `prompt_line_text` stops at the closing box rule and drops the footer; an empty real prompt returns `""`, so the use case writes `(empty prompt line)` | `test_should_stop_at_the_closing_rule_and_drop_the_footer_when_the_real_box_is_read`, `test_should_answer_empty_when_the_real_box_holds_no_draft` |
+| Long draft | A capture with no top rule is a visible tail and starts with one `earlier lines omitted`; `Escape`/`C-u` still clear the whole draft | `test_should_mark_the_visible_tail_once_when_a_long_draft_loses_its_head` |
+| Retried stop | A `control.stop` with no live session keeps a finished stop record and its `ended` steps | `test_should_keep_the_finished_stop_record_when_a_retry_finds_no_live_session` |
+| Board 404 | `board_is_missing` matches the adapter's `gh project: HTTP 404: Not Found` and no other 404 | `test_board.py` table, `test_should_write_one_notice_when_github_answers_a_project_404` |
+| Held ended Agent | The hold row and the ended row merge into one `agents` entry with its display name | `test_should_list_a_held_ended_agent_once_with_its_display_name` |
+| AC2 frozen clock | The second sync runs one minute later and still writes one notice | `test_should_write_no_second_notice_on_the_next_sync` |
+| C30 record | The proposal says C30 was the leader's autonomous decision of 2026-12-05 in the `.md` and the `.html` | the proposal text |
+| Untested `term_at` guard | A `DONE` step with no `term_at` answers `ended == []` and adds no Agent row | `test_should_list_no_ended_agent_when_a_done_step_was_never_terminated` |
+| Display-name fault | An unreadable Term Set keeps the fixed id in the ended row and adds no error | `test_should_name_the_fixed_id_when_the_term_set_cannot_read_for_ended_agents` |
+| Spec and UAT | The Gate block is 6670; the UAT label is NOT RUN (drivable, unscheduled) with Control PARTIAL | this record and `TC-9.9-01` |
+
+**Gates on round 2:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
+passed; `pytest` **6670 passed, 0 failed** (6 min 28 s); `node --test` 37 pass, 0 fail.

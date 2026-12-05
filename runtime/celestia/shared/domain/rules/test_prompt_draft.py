@@ -93,6 +93,52 @@ def test_should_answer_none_when_the_capture_holds_no_prompt_line():
     assert result is None
 
 
+REAL_BOX = (
+    "──── Nahida ─\n"
+    "❯ rm -rf build\n"
+    "  && git push --force\n"
+    "────────────────────────────────────\n"
+    "  Nahida · $0.08 · ctx 6 · 5h 1\n"
+    "  ⏵⏵ accept edits on (shift+tab to cycle) · gh auth login for PR status\n"
+)
+
+
+def test_should_stop_at_the_closing_rule_and_drop_the_footer_when_the_real_box_is_read():
+    # Arrange
+    captured = REAL_BOX
+
+    # Act
+    result = prompt_line_text(captured)
+
+    # Assert
+    assert result == "rm -rf build\n&& git push --force"
+
+
+def test_should_answer_empty_when_the_real_box_holds_no_draft():
+    # Arrange
+    captured = "──── Nahida ─\n❯ \n────────────────────\n  Nahida · $0.08 · ctx 6 · 5h 1\n"
+
+    # Act
+    result = prompt_line_text(captured)
+
+    # Assert
+    assert result == ""
+
+
+def test_should_mark_the_visible_tail_once_when_a_long_draft_loses_its_head():
+    # Arrange
+    captured = "❯ " + "\n".join(f"line {index}" for index in range(300)) + "\n────\nfooter\n"
+
+    # Act
+    result = prompt_line_text(captured)
+
+    # Assert
+    assert result is not None
+    assert result.startswith("earlier lines omitted\n")
+    assert result.count("earlier lines omitted") == 1
+    assert result.endswith("line 299")
+
+
 def test_should_strip_sgr_and_other_terminal_controls_from_the_text():
     # Arrange
     captured = "❯ echo \x1b[31mred\x1b[0m \x1b]52;c;ZXZpbA==\x07done"
