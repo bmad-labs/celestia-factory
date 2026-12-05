@@ -59,7 +59,10 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | failed | CF611 | `COMMAND_NOT_BUILT` | That command is not built yet; the message names the command, and a later Story adds it | runner socket, for an `agent.*` method no module serves yet |
 | refused | CF612 | `LOGIN_REQUIRED` | Claude Code is not logged in; open the printed sign-in URL, then run `celestia login --code <code>` | `start`, launch, `celestia login`; `celestia auth` with no runner, whose message names `celestia start` because the URL exists only while the runner holds a login child |
 | failed | CF613 | `VIEW_FAILED` | The iTerm2 view could not open; the message names the reason and the manual command, and shows no AppleScript text | `celestia open`, `celestia start` |
+| refused | CF614 | `SKILL_MISSING` | A skill this Role needs is not installed in the product; install BMAD-METHOD 6.12.4 in `<path>` with `npx bmad-method@6.12.4 install`, then run the check again | `celestia install-check`, `celestia start` |
 | failed | CF999 | `UNKNOWN` | Unexpected error; the runner log has the detail | any unhandled error |
+
+A missing Skill is `CF614`; a missing tool stays `CF607`. The message names the skill, the product path and the command.
 
 ## Status mapping
 

@@ -4,7 +4,7 @@
   Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
   Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
   (references/review-pack.md, "Diagram rules").
-  The twenty-five clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  The twenty-six clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
   by "Correct the line"), so no
   "your decision" badge appears and every review row states the recorded answer.
 -->
@@ -93,7 +93,7 @@
 
 <header>
   <h1>Epic 9 contract corrections</h1>
-  <p class="meta">Celestia Factory · 2026-12-04 · 25 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <p class="meta">Celestia Factory · 2026-12-04 · 26 clauses in 1 batch · source tree <code>003bdec</code></p>
   <nav class="nav">
     <a href="#overview">Overview</a>
     <a href="#purpose">Purpose</a>
@@ -121,7 +121,7 @@
 <table>
   <tbody>
     <tr><td style="width:170px"><b>Scope</b></td>
-        <td><b>25 clauses</b>: <b>6</b> technical-design contract, <b>18</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>25 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
+        <td><b>26 clauses</b>: <b>6</b> technical-design contract, <b>19</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>26 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
     <tr><td><b>Reason</b></td>
         <td>Epic 9 has <b>acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>several sentences</b> that contradict the documents above them or omit a fact the code holds, and <b>one config schema</b> that refuses the table its design names. A builder would invent a contract of its own.</td></tr>
     <tr><td><b>Effect on the user's work</b></td>
@@ -385,7 +385,7 @@ runner wants the send-keys rung
 
 <h2 id="documents">4. Document-only changes</h2>
 
-<p>Twenty clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, one plan rule, one interface method, one inbox rule, and one error code. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
+<p>Twenty-one clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, one plan rule, one interface method, one inbox rule, one error code, and one skill code. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
 
 <div class="scroll">
 <table>
@@ -506,6 +506,11 @@ runner wants the send-keys rung
         <td><span class="del">The 200 block ends at <code>CF209</code></span>, and the hook row names three deny codes.</td>
         <td><span class="add">refused · <code>CF210</code> · <code>OUTSIDE_WORKTREE</code> · "This path is outside your worktree; write only inside the worktree the runner gave you" · <code>PreToolUse</code> hook (AD-9); the row names all six answers.</span></td>
         <td>The outside-worktree refusal has <strong>no code to name its reason</strong>.</td></tr>
+    <tr><td>26</td>
+        <td><code>designs/01-project-structure/error-codes.md:62</code><br>The error table after <code>CF613</code>, and the note before "Status mapping".</td>
+        <td><span class="del">The 600 block ends at <code>CF613</code></span>; <code>CF607</code> covers a missing tool only.</td>
+        <td><span class="add">refused · <code>CF614</code> · <code>SKILL_MISSING</code> · "A skill this Role needs is not installed in the product; install BMAD-METHOD 6.12.4 in <code>&lt;path&gt;</code> with <code>npx bmad-method@6.12.4 install</code>, then run the check again" · <code>celestia install-check</code>, <code>celestia start</code>; one sentence separates it from <code>CF607</code>.</span></td>
+        <td>The start refusal cannot <strong>name the skill, the path and the command</strong>.</td></tr>
   </tbody>
 </table>
 </div>
@@ -570,7 +575,7 @@ runner wants the send-keys rung
 
 <h3>6.2 How the batch is applied</h3>
 <pre>PROPOSAL            USER APPROVAL      EDIT SOURCES         REGENERATE          VERIFY              COMMIT
-25 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
+26 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
 with before/        five"              error-codes.md       render_api           checks, all     then Story 9.2
 after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)    pass            (build order)</pre>
 
@@ -590,13 +595,14 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
     <tr><td><b>9.5</b> No work waits on an Agent that cannot take it</td><td>Clause 8</td><td>The schema refuses <code>[timeouts]</code>, so <strong>RD-1's waits cannot be set in <code>factory.toml</code></strong>.</td></tr>
     <tr><td><b>9.11</b> The User's words reach the Agent</td><td>Clauses 11–17</td><td>The answer drops <code>text</code>, the PO cannot open the draft Plan PR or merge it, the watch reads no body or no inline comment, and the deny names a route four Roles lack, so <strong>the ACs cannot pass</strong>.</td></tr>
     <tr><td><b>9.13</b> The runner runs the code it deployed</td><td>Clause 23</td><td><code>restart</code> kills its caller, so <strong>the loop cannot hand the reload to a process that outlives it</strong>.</td></tr>
+    <tr><td><b>9.6</b> Start refuses a missing named skill</td><td>Clause 26</td><td>No 600 code names a missing skill, so <strong>the start refusal cannot name it</strong>.</td></tr>
   </tbody>
 </table>
 </div>
 
 <h2 id="decisions">8. Decisions</h2>
 
-<p>All twenty-five clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 25 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
+<p>All twenty-six clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 26 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
 
 <ol>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
@@ -624,11 +630,12 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>reload_after_exit(label, plist)</code> to <code>LaunchdApi</code>.</b> A detached child restarts the job after the runner exits.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>State the inbox session rule and the exclude-pathspec rule.</b> RD-4 and AD-10.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF210 OUTSIDE_WORKTREE</code>.</b> The hook names all six deny answers.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF614 SKILL_MISSING</code>.</b> A missing skill is not a missing tool (<code>CF607</code>).</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
 <details>
-<summary>25 clauses with path, line, before, after, change and reason</summary>
+<summary>26 clauses with path, line, before, after, change and reason</summary>
 <div class="scroll">
 <table>
   <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
@@ -733,6 +740,10 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>No <code>CF210</code>; the hook row names <code>CF202</code>, <code>CF203</code>, <code>CF204</code> and <code>CF208</code>.</td>
         <td><span class="add"><code>CF210 OUTSIDE_WORKTREE</code>, one sentence; the row names <code>CF202</code>, <code>CF203</code>, <code>CF204</code>, <code>CF208</code>, <code>CF209</code> and <code>CF210</code>.</span></td>
         <td>One row and one list</td><td><strong class="hl">AC 9.14-4 names the refusal.</strong> Story 9.14.</td></tr>
+    <tr><td>26</td><td><code>designs/01-project-structure/error-codes.md:62</code>, <code>:65</code> — the 600 table and the note before Status mapping</td>
+        <td>No <code>CF614</code>; <code>CF607</code> covers a missing tool only.</td>
+        <td><span class="add"><code>CF614 SKILL_MISSING</code>, one sentence naming skill, path and command; one sentence separates it from <code>CF607</code>.</span></td>
+        <td>One row and one sentence</td><td><strong class="hl">CAP-6 asks for the code.</strong> Story 9.6.</td></tr>
   </tbody>
 </table>
 </div>
