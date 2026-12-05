@@ -291,20 +291,28 @@ class FakeSmokeTest:
 class FakeRecords:
     """A record store in memory: one list of records per path, answered oldest first."""
 
-    def __init__(self, files=None):
+    def __init__(self, files=None, error: Exception | None = None):
         self.files = {path: list(records) for path, records in (files or {}).items()}
         self.appended = []
+        self.error = error
 
     def records(self, path):
         return list(self.files.get(path, []))
 
     def append(self, path, record):
-        """Write one record, or return the first with the same request id, as the real store does."""
+        """Write one record; a repeated request id returns the first or raises `CF104` (real contract)."""
+        if self.error is not None:
+            raise self.error
         first = next(
             (entry for entry in self.files.get(path, []) if entry.request_id == record.request_id), None
         )
         if first is not None:
-            return first
+            if first.same_content(record):
+                return first
+            raise FactoryError(
+                ErrorCode.REQUEST_ID_REUSED,
+                f"{path}: request id {record.request_id} was used with different input; use a new request id",
+            )
         self.files.setdefault(path, []).append(record)
         self.appended.append((path, record))
         return record

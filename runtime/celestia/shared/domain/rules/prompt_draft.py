@@ -9,6 +9,9 @@ import re
 PROMPT_MARKER = "❯"
 # One SGR sequence: `ESC [ … m`, parameters digits and semicolons only.
 SGR = re.compile(r"\x1b\[[0-9;]*m")
+# An OSC sequence (`ESC ] … BEL` or `ESC ] … ESC \`) and other terminal controls must not reach a record.
+OSC = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 # SGR codes that start a hint span (dim, or bright black = grey) and that end it.
 HINT_ON = frozenset({2, 90})
 HINT_OFF = frozenset({0, 22, 39})
@@ -23,30 +26,45 @@ def prompt_has_draft(captured: str) -> bool:
     line = _prompt_line(captured)
     if line is None:
         return True
-    hint = False
-    for token, is_escape in _tokens(line):
-        if is_escape:
-            hint = _next_hint(token, hint)
-        elif not hint and not token.isspace():
-            return True
-    return False
+    return bool(_visible_text(line))
 
 
-def prompt_line_text(captured: str) -> str:
-    """The visible text of the prompt line, colour codes removed; "" when no prompt line was read.
+def prompt_line_text(captured: str) -> str | None:
+    """The User's draft, every line the pane shows, or None when no prompt line was read.
 
-    The User's stuck draft is kept exactly as shown, so `hold.draft-cleared` can carry it (RD-2).
+    The grey hint is not a draft, and a multi-line paste keeps every line so a destructive tail is not
+    lost. SGR and other terminal controls are removed; the record edge cuts the text to 4000.
     """
-    line = _prompt_line(captured)
-    if line is None:
-        return ""
-    return "".join(token for token, is_escape in _tokens(line) if not is_escape).strip()
+    start = captured.rfind(PROMPT_MARKER)
+    if start == -1:
+        return None
+    lines = _visible_lines(captured[start + len(PROMPT_MARKER) :])
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
 
 
 def _prompt_line(captured: str) -> str | None:
     """The text after the last prompt marker, if the capture shows one."""
     marker = captured.rfind(PROMPT_MARKER)
     return None if marker == -1 else captured[marker + len(PROMPT_MARKER) :].split("\n", 1)[0]
+
+
+def _visible_lines(text: str) -> list[str]:
+    """Every line's visible text with hint spans and non-SGR controls removed."""
+    return [_visible_text(line) for line in text.split("\n")]
+
+
+def _visible_text(line: str) -> str:
+    """The line's text outside a hint span, stripped of colour and other terminal controls."""
+    hint = False
+    kept = []
+    for token, is_escape in _tokens(OSC.sub("", line)):
+        if is_escape:
+            hint = _next_hint(token, hint)
+        elif not hint:
+            kept.append(token)
+    return CONTROL.sub("", "".join(kept)).strip()
 
 
 def _tokens(text: str) -> list[tuple[str, bool]]:

@@ -89,34 +89,58 @@ class SetHoldUseCase:
         )
 
     def _clear_draft(self, agent_id: str, sessions: list[Session], now: datetime) -> None:
-        """Clear an idle Agent's prompt line, then record exactly the text that was there (RD-2).
+        """Record an idle Agent's draft, then clear it; a refused record sends no key (RD-2).
 
-        The text is read before a key is sent, so a race with the Agent still records what was cleared.
-        `Escape` cancels a running turn on 2.1.308 and `C-u` kills the line; a non-`idle` Agent is
-        refused before either key, and a stop in flight is refused because its Agent may be mid-save.
+        The record is the safety artifact, so it comes before `Escape` and `C-u`: a failed append leaves
+        the line untouched. A scrolled pane or an unreadable prompt line is refused `CF302`, because
+        either could clear text the record would not hold. A repeat in the same second returns the first
+        record and presses no key; a changed text under that request id is the same outcome, not `CF104`
+        after a clear.
         """
         entry = next((session for session in sessions if session.agent_id == agent_id), None)
+        if entry is None:
+            raise FactoryError(
+                ErrorCode.RECORD_UNKNOWN,
+                f"control.hold: no Agent {agent_id!r}; use a fixed id or a display name",
+            )
         shutdown = self._stop.read()
-        if (
-            entry is None
-            or entry.status is not SessionStatus.IDLE
-            or (shutdown is not None and shutdown.stopping)
-        ):
+        if entry.status is not SessionStatus.IDLE or (shutdown is not None and shutdown.stopping):
             raise FactoryError(
                 ErrorCode.STATE_MOVE_INVALID,
                 f"control.hold: {agent_id} is not idle, so its draft is not cleared",
             )
-        text = prompt_line_text(self._tmux.prompt_text(entry.window_id))[:DRAFT_TEXT_LIMIT]
-        self._tmux.press_key(entry.window_id, "Escape")
-        self._tmux.clear_line(entry.window_id)
+        if self._tmux.pane_in_mode(entry.window_id):
+            raise FactoryError(
+                ErrorCode.STATE_MOVE_INVALID,
+                f"control.hold: {agent_id}'s pane is scrolled, so its draft cannot be read",
+            )
+        text = prompt_line_text(self._tmux.prompt_text(entry.window_id))
+        if text is None:
+            raise FactoryError(
+                ErrorCode.STATE_MOVE_INVALID,
+                f"control.hold: {agent_id}'s prompt line could not be read, so its draft is not cleared",
+            )
         record = Record.create(
             RUNNER,
             DRAFT_CLEARED,
             f"{RUNNER}:hold:draft-cleared:{agent_id}:{now:%Y-%m-%dT%H:%M:%S}",
-            {"agent_id": agent_id, "session_id": entry.session_id, "text": text or EMPTY_DRAFT},
+            {
+                "agent_id": agent_id,
+                "session_id": entry.session_id,
+                "text": text[:DRAFT_TEXT_LIMIT] or EMPTY_DRAFT,
+            },
             now,
         )
-        self._records.append(inbox_log(agent_id), record)
+        try:
+            saved = self._records.append(inbox_log(agent_id), record)
+        except FactoryError as error:
+            if error.error_code is not ErrorCode.REQUEST_ID_REUSED:
+                raise
+            return
+        if saved.id != record.id:
+            return
+        self._tmux.press_key(entry.window_id, "Escape")
+        self._tmux.clear_line(entry.window_id)
 
     def _names(self) -> tuple[dict[str, str], FactoryError | None]:
         """Fixed id to display name from the active Term Set, and the refusal that stopped it.

@@ -829,9 +829,25 @@ def test_should_name_each_terminated_agent_and_its_reason_when_stop_finishes(tmp
         {
             "state": "stopped",
             "summary": "Stopped. No Agent runs.",
+            "agents": [
+                {
+                    "agent_id": "po",
+                    "display_name": "Nahida",
+                    "status": "down",
+                    "hold": False,
+                    "state": "down",
+                },
+                {
+                    "agent_id": "lab-1-dev",
+                    "display_name": "Albedo",
+                    "status": "down",
+                    "hold": False,
+                    "state": "down",
+                },
+            ],
             "ended": [
-                {"name": "po", "reason": "stop", "final_save": False},
-                {"name": "lab-1-dev", "reason": "lab-destroyed", "final_save": True},
+                {"agent_id": "po", "reason": "stop", "at": "2026-11-02T09:00:00Z"},
+                {"agent_id": "lab-1-dev", "reason": "lab-destroyed", "at": "2026-11-02T09:01:00Z"},
             ],
         },
     ).to_dict()
@@ -853,8 +869,8 @@ def test_should_name_each_terminated_agent_and_its_reason_when_stop_finishes(tmp
     assert (result.data["summary"], result.exit_code) == ("Stopped. No Agent runs.", 0)
     assert lines == [
         HEADLINE,
-        "po was ended (stop); no final save.",
-        "lab-1-dev was ended (lab-destroyed); its final save was kept.",
+        "Nahida was ended (stop) at 2026-11-02T09:00:00Z.",
+        "Albedo was ended (lab-destroyed) at 2026-11-02T09:01:00Z.",
     ]
 
 

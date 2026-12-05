@@ -110,16 +110,21 @@ class SyncBoardHandler:
             self._health.remove(BOARD_PROBLEM)
 
     def _ask_for_the_board(self) -> None:
-        """One Delivery Manager `notice` per project number, however many syncs meet the missing board.
+        """One Delivery Manager `notice` per board absence, keyed by the project and the problem's start.
 
-        The health problem still tells `celestia status`; this item is the onboarding ask, and its
-        request id makes every later sync for the same number return the first item.
+        The health problem still tells `celestia status`; this item is the onboarding ask. Its request
+        id makes every later sync of the same absence return the first item, while a board that returned
+        and later vanished again has a new start and writes one new item.
         """
         try:
             number = self._config.load().factory.board_project_number
+            since = next(
+                (problem.since for problem in self._health.problems() if problem.key == BOARD_PROBLEM),
+                self._now(),
+            )
             item = notice(
                 Role.DELIVERY_MANAGER.value,
-                f"{RUNNER}:board-onboarding:{number}",
+                f"{RUNNER}:board-onboarding:{number}:{since:%Y%m%dT%H%M%S}",
                 f"project:{number}",
                 summary(f"Project {number} does not exist; create it so every Story can show on the board."),
                 self._now(),
