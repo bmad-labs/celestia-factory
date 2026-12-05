@@ -18,6 +18,7 @@ from celestia.shared.domain.constants.timings import (
     STOP_PROGRESS_SECONDS,
     STOP_WAIT,
 )
+from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.utils.error_codes import ErrorCode, Status
@@ -103,13 +104,18 @@ def blueprint_relative_path(git: GitApi, cwd: Path, blueprint: Path) -> str | No
         return None
 
 
+def _no_deploy() -> RuntimeDeploy:
+    raise AssertionError("start needs a deploy callable when no deploy is recorded")
+
+
 def start(
     blueprint_path: str,
     blueprint_relative_path: str | None,
     runner: RunnerApi,
     launchd: LaunchdApi,
-    job: Callable[[], LaunchdJob],
-    deployed_sha: Callable[[], str | None] = lambda: None,
+    job: Callable[[Path], LaunchdJob],
+    deployed: Callable[[], RuntimeDeploy | None] = lambda: None,
+    deploy: Callable[[], RuntimeDeploy] = _no_deploy,
     wait: timedelta = RUNNER_START_WAIT,
     monotonic: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
@@ -118,12 +124,16 @@ def start(
 
     A runner keeps its own code until launchd reloads it, so a deploy `main` made after this runner
     started leaves every later launch on the old tree; `control.status` names the tree it runs and
-    `deployed_sha` the one `registry/runtime.json` holds. `job` is built only when a reload is needed, so
-    a current runner needs neither `uv` nor the repo's origin.
+    `deployed` the one `registry/runtime.json` holds. The job always names the deployed runtime, never the
+    checkout: when no deploy is recorded yet, `deploy` makes one first, and a refusal writes no plist
+    (`CF604` when `main` holds no runtime). `job` is built only when a reload is needed, so a current
+    runner needs neither `uv` nor the repo's origin.
     """
     try:
-        if not runner.is_running() or not _runs_deployed(runner, deployed_sha()):
-            launchd_job = job()
+        recorded = deployed()
+        if not runner.is_running() or not _runs_deployed(runner, recorded.sha if recorded else None):
+            target = recorded if recorded is not None else deploy()
+            launchd_job = job(target.root)
             # launchd does not create the folder of its log files.
             launchd_job.standard_error.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             launchd.restart(launchd_job.label, launchd.write_plist(launchd_job))

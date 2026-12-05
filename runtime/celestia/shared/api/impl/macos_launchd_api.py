@@ -15,8 +15,11 @@ LAUNCHCTL_TIMEOUT_SECONDS = 30
 # Stopping a runner takes well under a second; 5 s bounds the wait.
 UNLOAD_WAIT_SECONDS = 5
 UNLOAD_POLL_SECONDS = 0.1
+# The child checks the runner's pid often enough that the next request sees the new tree at once.
+RELOAD_POLL_SECONDS = 0.2
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
+type Spawn = Callable[..., subprocess.Popen]
 
 
 class MacosLaunchdApi:
@@ -29,12 +32,14 @@ class MacosLaunchdApi:
         uid: int | None = None,
         monotonic: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        spawn: Spawn = subprocess.Popen,
     ) -> None:
         self._launch_agents = launch_agents
         self._run = run
         self._uid = os.getuid() if uid is None else uid
         self._monotonic = monotonic
         self._sleep = sleep
+        self._spawn = spawn
 
     def write_plist(self, job: LaunchdJob) -> Path:
         plist = self._launch_agents / f"{job.label}.plist"
@@ -62,6 +67,42 @@ class MacosLaunchdApi:
                 ErrorCode.RUNNER_UNAVAILABLE,
                 f"launchd did not start the Factory runner: {completed.stderr.strip()}",
             )
+
+    def reload_after_exit(self, label: str, plist: Path) -> None:
+        """Start one detached child that asks this runner to stop, waits, then bootouts and bootstraps."""
+        domain = f"gui/{self._uid}"
+        script = (
+            'kill -TERM "$1" 2>/dev/null; '
+            'while kill -0 "$1" 2>/dev/null; do sleep '
+            f"{RELOAD_POLL_SECONDS}"
+            '; done; launchctl bootout "$2" >/dev/null 2>&1; '
+            'i=0; while launchctl print "$2" >/dev/null 2>&1 && [ "$i" -lt 50 ]; '
+            "do sleep 0.1; i=$((i+1)); done; "
+            'i=0; while ! launchctl bootstrap "$3" "$4" && [ "$i" -lt 5 ]; '
+            "do sleep 0.5; i=$((i+1)); done"
+        )
+        try:
+            self._spawn(
+                [
+                    "/bin/sh",
+                    "-c",
+                    script,
+                    "celestia-reload",
+                    str(os.getpid()),
+                    f"{domain}/{label}",
+                    domain,
+                    str(plist),
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+                close_fds=True,
+            )
+        except OSError as error:
+            raise FactoryError(
+                ErrorCode.RUNNER_UNAVAILABLE, f"the Factory runner will not reload: {error}"
+            ) from None
 
     def _wait_until_unloaded(self, service: str) -> None:
         deadline = self._monotonic() + UNLOAD_WAIT_SECONDS
