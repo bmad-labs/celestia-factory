@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -37,6 +38,7 @@ from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_WORKTREE
 from celestia.shared.domain.constants.labels import FACTORY_LABELS
+from celestia.shared.domain.entities.record import ENVELOPE_FIELDS, Record
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import ShutdownMode
 from celestia.shared.domain.enums.role import SHARED_ROLES, Role
@@ -62,6 +64,10 @@ STALE_WORKTREE_PROBLEM = "worktree-stale:{role}"
 LABS_LOG = "labs.jsonl"
 LAB_PROBLEM = "labs"
 LAB_WORKTREE_PROBLEM = "lab-worktree:{lab}"
+LAB_LAUNCH_PROBLEM = "lab-launch:{lab}"
+SESSIONS_PROBLEM = "sessions:{agent}"
+TORN_KIND = re.compile(r'"kind"\s*:\s*"lab\.(created|destroyed)"')
+TORN_LAB_ID = re.compile(r'"lab_id"\s*:\s*"([^"]+)"')
 HEAD = "HEAD"
 
 
@@ -328,11 +334,13 @@ class StartFactoryUseCase:
         """Bring every open Lab's App Validator back before the start answers (D17, AD-1).
 
         A live Validator stays; a dead one resumes the newest session its log holds, and one with no
-        transcript starts fresh in `work/<lab>/validator`. A missing worktree is one health problem and
-        that Lab is skipped, never handed to tmux. A `labs.jsonl` that does not read, or that holds a
-        torn line, opens a health problem and hides no shared Agent; a later clean read closes it.
+        transcript starts fresh in `work/<lab>/validator`. A missing or empty worktree is one health
+        problem and that Lab is skipped, never handed to tmux. A per-Lab refusal or unreadable lock is
+        one problem and the next Lab still runs, so one Lab never cancels the start. A `labs.jsonl`
+        that does not read, or holds a torn line, opens a health problem: a torn line means unknown, so
+        only Labs whose records read whole are started, and a torn `lab.destroyed` removes its Lab.
         """
-        torn = self._labs_has_torn_line()
+        torn, unsafe, all_unsafe = self._labs_damage()
         try:
             records = self._records.records(LABS_LOG)
         except (FactoryError, OSError, KeyError, TypeError, ValueError) as error:
@@ -343,9 +351,16 @@ class StartFactoryUseCase:
             logger.warning(message)
             self._health.add(LAB_PROBLEM, message, self._now())
             return
+        open_labs = live_labs(records)
         if torn:
+            launchable = [] if all_unsafe else [lab for lab in open_labs if lab not in unsafe]
+            detail = (
+                "no App Validator was launched, because no Lab's state could be trusted"
+                if not launchable
+                else f"only the {len(launchable)} Lab(s) read whole were started"
+            )
             message = (
-                f"{LABS_LOG} holds a line that does not read, so no open Lab it names was checked. "
+                f"{LABS_LOG} holds a line that does not read, so {detail}. "
                 "Fix the file, then run `celestia start` again."
             )
             logger.warning(message)
@@ -361,55 +376,85 @@ class StartFactoryUseCase:
         }
         live = {agent.session_id for agent in self._claude.agents(pin) if agent.is_live}
         registered = {session.agent_id: session for session in self._registry.sessions()}
-        for lab in live_labs(records):
+        for lab in open_labs:
+            if all_unsafe or lab in unsafe:
+                continue
             agent_id = f"{lab}-validator"
             session = registered.get(agent_id)
-            if session is not None and (
-                session.session_id in live or self._lock_held(agent_id, session.session_id)
-            ):
-                continue
-            command = relaunch_command(
-                agent_id,
-                Role.VALIDATOR,
-                session.session_id if session is not None else self._last_session_id(agent_id),
-                self._home,
-                self._claude_config,
-                session.holdout_read if session is not None else False,
-            )
-            if command is None:
-                continue
-            if not command.cwd.is_dir():
-                message = (
-                    f"{command.cwd} is gone, so {agent_id} was not launched. Restore the Lab worktree, "
-                    "then run `celestia start` again."
-                )
-                logger.warning(message)
-                self._health.add(LAB_WORKTREE_PROBLEM.format(lab=lab), message, self._now())
-                continue
             try:
+                session_id = session.session_id if session is not None else self._last_session_id(agent_id)
+                if session_id and (session_id in live or self._lock_held(agent_id, session_id)):
+                    self._clear_lab_problems(lab)
+                    continue
+                command = relaunch_command(
+                    agent_id,
+                    Role.VALIDATOR,
+                    session_id,
+                    self._home,
+                    self._claude_config,
+                    session.holdout_read if session is not None else False,
+                )
+                if command is None:
+                    continue
+                if not self._git.is_repository(command.cwd):
+                    message = (
+                        f"{command.cwd} is gone or is not a git worktree, so {agent_id} was not "
+                        "launched. Restore the Lab worktree, then run `celestia start` again."
+                    )
+                    logger.warning(message)
+                    self._health.remove(LAB_LAUNCH_PROBLEM.format(lab=lab))
+                    self._health.add(LAB_WORKTREE_PROBLEM.format(lab=lab), message, self._now())
+                    continue
+                self._health.remove(LAB_WORKTREE_PROBLEM.format(lab=lab))
                 running.append(self._bus.execute(replace(command, display_name=names.get(lab))))
             except FactoryError as error:
-                if not running:
-                    raise
-                raise FactoryError(
-                    error.error_code, f"{error.message}. Agents running: {', '.join(running)}"
-                ) from None
-            self._health.remove(LAB_WORKTREE_PROBLEM.format(lab=lab))
+                message = f"{agent_id} was not launched: {error.message}"
+                logger.warning(message)
+                self._health.add(LAB_LAUNCH_PROBLEM.format(lab=lab), message, self._now())
+                continue
+            self._clear_lab_problems(lab)
+        for lab in self._closed_labs(records, open_labs):
+            self._clear_lab_problems(lab)
+
+    def _clear_lab_problems(self, lab: str) -> None:
+        self._health.remove(LAB_WORKTREE_PROBLEM.format(lab=lab))
+        self._health.remove(LAB_LAUNCH_PROBLEM.format(lab=lab))
+
+    def _closed_labs(self, records: list[Record], open_labs: tuple[str, ...]) -> set[str]:
+        created = {
+            str(record.fields["lab_id"])
+            for record in records
+            if record.kind == "lab.created" and isinstance(record.fields.get("lab_id"), str)
+        }
+        return created - set(open_labs)
 
     def _last_session_id(self, agent_id: str) -> str:
-        """The newest session id this Agent's own log holds, or `""` when it holds none.
+        """The newest session id this Agent's own log holds, or `""` when it holds none or is damaged.
 
         `control.stop` deletes the registry entry, so the sessions log is the only record a later start
-        has of the session it must resume (AD-1, RD-4).
+        has of the session it must resume (AD-1, RD-4). A log with a torn or invalid line is unknown, so
+        it starts fresh and opens `sessions:<agent>`; it never falls back to an older id.
         """
         path = record_source("sessions", agent_id=agent_id)
         if path is None:
             return ""
+        problem = SESSIONS_PROBLEM.format(agent=agent_id)
+        if self._sessions_damaged(path):
+            message = (
+                f"{path} holds a line that does not read, so {agent_id} starts a fresh session. "
+                "Fix the file, then run `celestia start` again."
+            )
+            logger.warning(message)
+            self._health.add(problem, message, self._now())
+            return ""
         try:
             records = self._records.records(path)
         except (FactoryError, OSError, KeyError, TypeError, ValueError) as error:
-            logger.warning("%s: the session log did not read, so no id resumes: %s", agent_id, error)
+            message = f"{path} could not be read, so {agent_id} starts a fresh session: {error}"
+            logger.warning(message)
+            self._health.add(problem, message, self._now())
             return ""
+        self._health.remove(problem)
         started = [
             record
             for record in records
@@ -419,22 +464,64 @@ class StartFactoryUseCase:
             return ""
         return str(max(started, key=lambda record: record.time).fields["session_id"])
 
-    def _labs_has_torn_line(self) -> bool:
-        """True when `labs.jsonl` holds a line the record store would skip, so the start can say so."""
+    def _labs_damage(self) -> tuple[bool, set[str], bool]:
+        """`(torn, unsafe Labs, every Lab unsafe)` from the raw `labs.jsonl`, as the store would read it.
+
+        Read as bytes and parsed one line at a time, so a crash-torn multi-byte line is a torn line,
+        never a `UnicodeDecodeError`. A torn line means its Lab's state is unknown: a named
+        `lab.destroyed` removes that Lab, a line whose kind cannot be read removes every Lab.
+        """
+        path = self._home.factory_root / LABS_LOG
         try:
-            text = (self._home.factory_root / LABS_LOG).read_text(encoding="utf-8")
+            lines = path.read_bytes().splitlines()
+        except FileNotFoundError:
+            return False, set(), False
+        except OSError:
+            return True, set(), True
+        torn, unsafe, all_unsafe = False, set(), False
+        for raw in lines:
+            if not raw.strip():
+                continue
+            try:
+                document = json.loads(raw)
+            except ValueError, TypeError:
+                torn = True
+                all_unsafe = self._note_torn_line(raw.decode("utf-8", "replace"), unsafe) or all_unsafe
+                continue
+            if not isinstance(document, dict) or not all(field in document for field in ENVELOPE_FIELDS):
+                torn = True
+                all_unsafe = self._note_torn_line(raw.decode("utf-8", "replace"), unsafe) or all_unsafe
+        return torn, unsafe, all_unsafe
+
+    def _note_torn_line(self, text: str, unsafe: set[str]) -> bool:
+        """Record what a torn line says; True when its kind cannot be read, so every Lab is unsafe."""
+        kind = TORN_KIND.search(text)
+        if kind is None:
+            return True
+        if kind.group(1) != "destroyed":
+            return False
+        named = TORN_LAB_ID.search(text)
+        if named is None:
+            return True
+        unsafe.add(named.group(1))
+        return False
+
+    def _sessions_damaged(self, path: str) -> bool:
+        """True when the raw sessions log holds a line the store would skip or refuse."""
+        try:
+            lines = (self._home.factory_root / path).read_bytes().splitlines()
         except FileNotFoundError:
             return False
         except OSError:
             return True
-        for line in text.splitlines():
-            if not line.strip():
+        for raw in lines:
+            if not raw.strip():
                 continue
             try:
-                document = json.loads(line)
-            except ValueError:
+                document = json.loads(raw)
+            except ValueError, TypeError:
                 return True
-            if not isinstance(document, dict):
+            if not isinstance(document, dict) or not all(field in document for field in ENVELOPE_FIELDS):
                 return True
         return False
 

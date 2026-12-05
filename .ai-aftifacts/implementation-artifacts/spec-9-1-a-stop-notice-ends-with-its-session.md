@@ -63,15 +63,19 @@ before the caller's latest `session.started`, and acks it in the same write as t
   start record, and a session log that does not read are shown: the rule hides only what it can prove is
   old, and a log fault never blocks work delivery.
 - **start.** `StartFactoryUseCase` takes the record repository, reads `labs.jsonl` after the shared
-  Agents, and for each open Lab with no live Validator (no live `claude`, no held lock) takes the newest
-  `session.started` id from the Validator's own log when the stop left no registry entry, builds
+  Agents, and for each open Lab takes the newest `session.started` id from the Validator's own log when
+  the stop left no registry entry, checks that id against the live listing and its lock, builds
   `relaunch_command` for `work/<lab>/validator`, keeps the Lab's stored `validator_name`, and appends the
-  returned name to the headline. A missing worktree is one `lab-worktree:<lab>` problem and that Lab is
-  skipped; a refused launch names the Agents already running. A `labs.jsonl` that does not read, or holds
-  a torn line, opens health problem `labs`, still answers with the shared Agents running, and a later
-  clean read closes it.
-- **Guards.** `strip_exclude_pathspecs` drops `:!<path>` and any `:(…exclude…)` magic word from a `Bash`
-  command before `is_holdout`; `first_holdout` and every non-`Bash` input keep the exact text.
+  returned name to the headline. A missing or empty worktree is one `lab-worktree:<lab>` problem and that
+  Lab is skipped; a refused launch or unreadable lock is one `lab-launch:<lab>` problem and the next Lab
+  still runs, so `_hold_awake` and the "Agents running" answer always follow. A `labs.jsonl` that does not
+  read opens `labs` and launches nothing; a torn line opens it too, launches only Labs whose records read
+  whole, and a torn `lab.destroyed` removes its Lab. A damaged sessions log opens `sessions:<agent>` and
+  starts fresh, never an older id. A later clean read closes each row.
+- **Guards.** `strip_exclude_pathspecs` drops `:!<path>` and a `:(…)` magic list whose items include
+  the whole word `exclude` from a `Bash` command, including inside a nested shell, before `is_holdout`;
+  `:(attr:exclude)` names an attribute and stays. `first_holdout` and every non-`Bash` input keep the
+  exact text.
 
 ## Verification
 
@@ -88,16 +92,20 @@ E       TypeError: ReadInboxRequest.__init__() got an unexpected keyword argumen
 - `uv run --no-project --with ruff==0.17.3 ruff format --check` — 1141 files already formatted.
 - `uv run --no-project --with ruff==0.17.3 ruff check` — All checks passed.
 - `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` —
-  6394 passed.
+  6407 passed.
 - `node --test "installer/**/test_*.mjs"` — 36 passed.
 
 **UAT:** `TC-9.1-01` is written and **NOT RUN**: it is drivable on `factory-lab` but no court was started
-for this Story. Run folder: none. The case asserts the resumed id in both the Role and the Validator, and
-AC-5's exclude-pathspec hook answer, alert absence and `holdout_read` absence.
+for this Story. Run folder: none. The case asserts the Validator's resumed id and AC-5's
+exclude-pathspec hook answer, alert absence and `holdout_read` absence.
 
 **Fix round 1** added the session-log resume after a stop, the missing-worktree skip, the guarded session
 read, the wrapped Lab refusal, the cleared health rows, torn-line detection, the combined exclude magic,
 and the binding, non-notice, two-Lab and held-lock tests.
+
+**Fix round 2** isolated each Lab's refusal and lock probe, made a torn line byte-safe and trusted only
+whole records, opened a sessions-log problem with a fresh start, chose the newest readable start, and
+closed the `attr:exclude`, nested-shell, empty-worktree and stale-row lows.
 
 ## Open Questions
 

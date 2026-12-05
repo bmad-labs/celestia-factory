@@ -29,22 +29,39 @@ def is_holdout(text: str) -> bool:
 def strip_exclude_pathspecs(command: str) -> str:
     """The command without the pathspec words that exclude the holdout folder, so they name no read.
 
-    Git spells an exclude pathspec `:!<path>` or `:(exclude)<path>`; the path after it is what a
-    command skips, never what it reads (AD-10). A command the shell words cannot parse is filtered by
-    whitespace instead, because the guard must still answer.
+    Git spells an exclude pathspec `:!<path>` or `:(exclude)<path>`, and the magic list may hold other
+    names beside `exclude`; the path after it is what a command skips, never what it reads (AD-10). A
+    nested shell (`bash -c "... ':!<path>'"`) keeps its inner command as one word, so that word is
+    filtered again. A command the shell words cannot parse is filtered by whitespace instead, because
+    the guard must still answer.
     """
     try:
         words = shlex.split(command)
     except ValueError:
         words = command.split()
-    return " ".join(word for word in words if not _is_exclude_pathspec(word))
-
-
-EXCLUDE_MAGIC = re.compile(r":(?:!|\([^)]*\bexclude\b[^)]*\))")
+    cleaned = []
+    for word in words:
+        if _is_exclude_pathspec(word):
+            continue
+        if " " in word:
+            word = strip_exclude_pathspecs(word)
+        cleaned.append(word)
+    return " ".join(cleaned)
 
 
 def _is_exclude_pathspec(word: str) -> bool:
-    return EXCLUDE_MAGIC.match(word) is not None
+    """True for `:!<path>` and a `:(...)` magic list with `exclude` as one whole item.
+
+    `:(attr:exclude)` names an attribute, not the exclude magic, so it is not an exclude pathspec.
+    """
+    if word.startswith(":!"):
+        return True
+    if not word.startswith(":("):
+        return False
+    end = word.find(")")
+    if end == -1:
+        return False
+    return any(part == "exclude" for part in word[2:end].split(","))
 
 
 def alert_names_holdout(tool: str, target: str) -> bool:
