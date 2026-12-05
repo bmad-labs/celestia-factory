@@ -1552,22 +1552,23 @@ automation refused or osascript timeout: the answer is CF613 with one sentence a
 A refused view is a failure with a code; a missing app or an absent tmux session is the documented fallback, which
 still exits 0 with the attach line.
 
-### C29 — The view's exits and probe (leader decision, 2026-12-05)
+### C29 — The view's exits and probe (leader decision, 2026-12-05, amended 2026-12-07)
 
 - Tier: **detail inside AC 9.8-4**. The boundary is AC 9.8-4 (`epics.md:2421-2422`), plus D26 and D11.
-- Decision: the leader settled it under autonomous mode on 2026-12-05, after round 1's H5: the build edited four
-  rows directly, and the proposal must carry them.
+- Decision: the leader settled it under autonomous mode on 2026-12-05, after round 1's H5, and amended it on
+  2026-12-07 to match the code as `review-blind-hunter-r3-s9-8.md` reports it.
 - Owner Story: **9.8**. No behaviour change: the rows record what the code does.
 - Evidence: `user-control.md:9`, `:23`, `:26`; `macos-host.md:25`, `:32`; `shared-domain.md:141`;
   `configuration.md:114`.
 
 The four rules, as the rows now state them:
 
-1. **Exits.** `celestia open` exits 1 with `CF613` when the view is refused. `celestia start` prints its start result
-   and the `CF613` sentence, and exits 0, because the Factory started.
-2. **Probe.** `window_open()` asks `System Events`; the first probe waits up to 60 s for the macOS Automation grant,
-   later probes 2 s. A failed probe answers unknown (`None`), never "no window", so an unanswered probe opens the
-   view.
+1. **Exits.** `celestia open` alone answers `CF613` and exits 1. `celestia start` answers `CF000` (it started), keeps
+   its `Started.` result, and its sentence names `CF613`; it exits 0.
+2. **Probe.** `window_open()` asks `System Events`. The bound is per process: the first probe in each `celestia`
+   process waits up to 60 s for the macOS Automation grant, and later calls in that process end at 2 s. The grant is a
+   one-time setup step for each calling app; a dismissed prompt is a 60 s wait followed by the manual grant. A failed
+   probe answers unknown (`None`), never "no window", so an unanswered probe opens the view.
 3. **Script file.** The tell block is written under `~/.celestia`, the parent of every Factory home, mode `0600`,
    removed in `finally`, and run with `osascript <file>` only.
 4. **launchd.** A job counts as loaded unless `launchctl print` answers exit 113; any other launchctl failure keeps
@@ -1584,7 +1585,7 @@ OLD:
 NEW:
 
 ```
-| iTerm2 window probe timeout | first probe up to 60 s, later probes 2 s (`ITERM_PROBE_TIMEOUT`) | `[ASSUMPTION]`: `System Events` answers in milliseconds when allowed; the first probe waits for the macOS Automation grant, and a denied prompt must not stall `open` twice, so a later probe ends at 2 s and an unanswered probe opens the view |
+| iTerm2 window probe timeout | per process: the first probe up to 60 s, later calls 2 s (`ITERM_PROBE_TIMEOUT`) | `[ASSUMPTION]`: `System Events` answers in milliseconds once the macOS Automation grant exists; the grant is a one-time setup step for each calling app, so the first probe in each `celestia` process may wait up to 60 s for the prompt, later calls in that process end at 2 s, a dismissed prompt is a 60 s wait followed by the manual grant, and an unanswered probe opens the view |
 ```
 
 **C29.2 — `designs/04-egress-api/macos-host.md:25`** (the Command row; the file's path, mode and cleanup).
@@ -1596,6 +1597,12 @@ NEW:
 The other three rules already sit in the rows the build edited: exits in `user-control.md:9` and `:26` and
 `macos-host.md:32`; the `None` probe in `shared-domain.md:141`; `launchctl print` 113 in `user-control.md:23`. C29
 records them and adds the two missing facts.
+
+**Amendment — review round 3, 2026-12-07.** `review-blind-hunter-r3-s9-8.md` found three mismatches, and the code was
+right in each case: the 60 s bound applies to the first probe in each `celestia` process, not to the first probe ever;
+the script's parent is `~/.celestia`, not `~/.celestia/<repo>/`; and `start` answers `CF000`, with the sentence naming
+`CF613`. C29.1, C29.2 and `user-control.md:26`, `macos-host.md:32` now say exactly that. The Automation grant is a
+one-time setup step, and a dismissed prompt costs one 60 s wait followed by the manual grant.
 
 ## 5. Implementation handoff
 

@@ -524,7 +524,7 @@ runner wants the send-keys rung
     <tr><td>29</td>
         <td><code>designs/03-ingress-api/user-control.md:9</code>, <code>:23</code>, <code>:26</code>; <code>designs/04-egress-api/macos-host.md:25</code>, <code>:32</code>; <code>designs/01-project-structure/shared-domain.md:141</code>; <code>designs/01-project-structure/configuration.md:114</code><br>The rows the build edited in round 1 (H5).</td>
         <td><span class="del">No record of the exits, the probe's first 60 s, the script's mode and cleanup, or the launchctl 113 rule</span>.</td>
-        <td><span class="add">Leader decision, 2026-12-05: <code>open</code> exits 1 with <code>CF613</code>, <code>start</code> exits 0; first probe 60 s and later 2 s, unknown is not "no window"; script under <code>~/.celestia/&lt;repo&gt;/</code>, mode <code>0600</code>, removed in <code>finally</code>; a job is loaded unless <code>launchctl print</code> answers 113.</span></td>
+        <td><span class="add">Leader decision, 2026-12-05, amended 2026-12-07: <code>open</code> answers <code>CF613</code> with exit 1, <code>start</code> answers <code>CF000</code> and its sentence names <code>CF613</code>; the first probe in each <code>celestia</code> process waits 60 s, later calls in that process 2 s, and a dismissed prompt is a 60 s wait then the manual grant; script under <code>~/.celestia</code>, mode <code>0600</code>, removed in <code>finally</code>; a job is loaded unless <code>launchctl print</code> answers 113.</span></td>
         <td>The proposal would <strong>miss four facts the rows already hold</strong>.</td></tr>
   </tbody>
 </table>
@@ -649,7 +649,7 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF614 SKILL_MISSING</code>.</b> A missing skill is not a missing tool (<code>CF607</code>).</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Tag every Agent pane with <code>@celestia-session</code>.</b> A relaunch replaces the kept pane; a destroyed Lab closes its panes.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Judge the iTerm2 window without launching it, and run the view script from a file.</b> <code>window_open()</code>, <code>CF613</code>, <code>osascript &lt;file&gt;</code>.</li>
-  <li><span class="badge done">approved 2026-12-04</span> <b>Record the view's exits and probe.</b> Leader decision, 2026-12-05; the build edited four rows.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Record the view's exits and probe.</b> Leader decision 2026-12-05, amended 2026-12-07 after round 3: per-process 60 s / 2 s, <code>start</code> answers <code>CF000</code>, script under <code>~/.celestia</code>.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
@@ -773,8 +773,8 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>One method; four cells</td><td><strong class="hl">AC 9.8-3 and 9.8-4; D26 and D11.</strong> Story 9.8.</td></tr>
     <tr><td>29</td><td><code>designs/03-ingress-api/user-control.md:9</code>, <code>:23</code>, <code>:26</code>; <code>designs/04-egress-api/macos-host.md:25</code>, <code>:32</code>; <code>designs/01-project-structure/shared-domain.md:141</code>; <code>designs/01-project-structure/configuration.md:114</code> — the view rows the build edited</td>
         <td>The rows held the behaviour; the proposal did not carry it.</td>
-        <td><span class="add">Exits, probe bounds, script file mode and cleanup, and the launchctl 113 rule recorded.</span></td>
-        <td>One record; two facts added</td><td><strong class="hl">Round 1 H5; AC 9.8-4.</strong> Leader decision 2026-12-05.</td></tr>
+        <td><span class="add">Exits (<code>open</code> <code>CF613</code> exit 1; <code>start</code> <code>CF000</code>), per-process probe bounds, script mode and cleanup under <code>~/.celestia</code>, and the launchctl 113 rule recorded.</span></td>
+        <td>One record; two facts added</td><td><strong class="hl">Round 1 H5, round 3 R3; AC 9.8-4.</strong> Leader decision 2026-12-05, amended 2026-12-07.</td></tr>
   </tbody>
 </table>
 </div>
