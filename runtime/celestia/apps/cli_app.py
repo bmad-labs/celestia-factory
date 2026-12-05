@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import sys
+import tarfile
 import traceback
 import uuid
 from collections.abc import Mapping
@@ -44,13 +45,15 @@ from celestia.shared.domain.constants.timings import (
     RUNNER_START_ANSWER_TIMEOUT,
     STOP_POLL_ANSWER_TIMEOUT,
 )
+from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.enums.login_state import LoginState
 from celestia.shared.domain.rules.agent_commands import AgentCommand, command_at
 from celestia.shared.domain.types.factory_home import FactoryHome, claude_tools
 from celestia.shared.domain.types.github_repo import GitHubRepo
-from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository
+from celestia.shared.files.repositories.file_runtime_repository import FileRuntimeRepository, tree_digest
 from celestia.shared.files.repositories.file_runtime_shims_repository import FileRuntimeShimsRepository
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
+from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
@@ -216,7 +219,11 @@ def _runner_command(
         return runner_job(repo(), home, root, _uv())
 
     def deploy():
-        return _deploy_runtime(home, repo(), runtime, starting).execute_for_start()
+        # A fresh home has no gate clone; the CLI's own tree is the installer's source, so it deploys
+        # itself until the runner's first clone exists (AD-9).
+        if not GitCliApi().is_repository(home.gate):
+            return _install_checkout_runtime(home, runtime)
+        return _deploy_runtime(home, repo(), runtime).execute_for_start()
 
     launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
     # The runner does not run in the CLI's folder, so a relative path would point elsewhere.
@@ -247,9 +254,9 @@ def _uv() -> str:
 
 
 def _deploy_runtime(
-    home: FactoryHome, repo: GitHubRepo, runtime: FileRuntimeRepository, runner: RunnerRpcApi
+    home: FactoryHome, repo: GitHubRepo, runtime: FileRuntimeRepository
 ) -> DeployRuntimeUseCase:
-    """The deploy `start` runs when `registry/runtime.json` names none (AD-1, AD-9)."""
+    """The deploy `start` runs when `registry/runtime.json` names none and the gate clone exists."""
     config = TomlConfigRepository(RUNTIME / "config", JsonschemaValidator())
     keychain = MacosKeychainApi()
     app_token = AppTokenOnFirstUse(
@@ -267,22 +274,47 @@ def _deploy_runtime(
         GitCliApi(),
         app_token,
         runtime,
-        FileRuntimeShimsRepository(home.bin, home.root.parent / "bin", _uv()),
+        _shims(home),
         JsonHealthProblemRepository(home.health_file),
         home.gate,
-        lambda folder: TomlConfigRepository(folder / "config", JsonschemaValidator()).load(),
-        running_sha=lambda: _reported_sha(runner),
+        _check_config,
+        keep_shas=lambda: _session_shas(home),
     )
 
 
-def _reported_sha(runner: RunnerRpcApi) -> str | None:
-    """The tree the runner started from, or None when it does not answer; only the prune reads it."""
+def _install_checkout_runtime(home: FactoryHome, runtime: FileRuntimeRepository) -> RuntimeDeploy:
+    """Install the CLI's own tree, the installer's source, when no gate clone can fetch `main` yet."""
+    deployed = runtime.install(
+        tree_digest(RUNTIME)[:40],
+        _export_checkout,
+        _check_config,
+        keep=_session_shas(home),
+    )
+    _shims(home).install(deployed.root)
+    return deployed
+
+
+def _export_checkout(archive: Path) -> None:
+    """The CLI's runtime tree as the tar `FileRuntimeRepository.install` expects, at its root."""
+    with tarfile.open(archive, mode="w") as tar:
+        for child in sorted(RUNTIME.iterdir(), key=lambda path: path.name):
+            tar.add(child, arcname=child.name)
+
+
+def _check_config(folder: Path) -> None:
+    TomlConfigRepository(folder / "config", JsonschemaValidator()).load()
+
+
+def _shims(home: FactoryHome) -> FileRuntimeShimsRepository:
+    return FileRuntimeShimsRepository(home.bin, home.root.parent / "bin", _uv())
+
+
+def _session_shas(home: FactoryHome) -> tuple[str, ...]:
+    """The trees live sessions still run, so a CLI deploy never prunes one from under an Agent."""
     try:
-        answer = runner.call("control.status", {})
-    except FactoryError:
-        return None
-    value = (answer.get("data") or {}).get("runtime_sha")
-    return value if isinstance(value, str) else None
+        return tuple({entry.runtime_sha for entry in JsonRegistryRepository(home.sessions_file).sessions()})
+    except KeyError, OSError, TypeError, ValueError:
+        return ()
 
 
 def _saving(home: FactoryHome) -> tuple[str, ...] | None:

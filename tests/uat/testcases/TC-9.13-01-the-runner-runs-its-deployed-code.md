@@ -10,10 +10,11 @@ with the live Agents undisturbed.
 **Host / environment**: the VM `factory-lab`, with the real runner, the real court and the guest's scratch
 product repo. The host is not the test bed.
 
-**Harness gate**: Control PARTIAL — the agent can start the VM, a court on the scratch repo, and a real
-`celestia start`; Observation PARTIAL — the plist, `registry/runtime.json`, `registry/sessions.json`,
-the runner log and `celestia status --json` are readable, but a live Proposal merge and the launchd
-child's GUI-domain restart are unobserved. The product's own report is never the observation.
+**Harness gate**: Control FULL — the agent can start the VM, a court on the scratch repo, a real
+`celestia start`, and merge a Proposal PR on the scratch repo. Observation FULL — the plist,
+`registry/runtime.json`, `registry/sessions.json`, the runner pid, the runner log and
+`celestia status --json` are readable; the reload shows as a changed pid and a changed `runtime_sha`.
+The product's own report is never the observation.
 
 ## Environment
 
@@ -77,8 +78,10 @@ export PROJECT_ROOT FACTORY_HOME RUN_DIR
 OLD_SHA="$(jq -r .sha "$FACTORY_HOME/registry/runtime.json")"
 OLD_PID="$(pgrep -f "runner_app.py --home $(printf %s "$FACTORY_HOME")" | head -1)"
 printf '%s\n%s\n' "$OLD_SHA" "$OLD_PID" > "$RUN_DIR/evidence/tc-91302-before.txt"
-grep -c "MARKER_9_13" "$PROJECT_ROOT/runtime/celestia/apps/runner_app.py" \
-  > "$RUN_DIR/evidence/tc-91302-marker-source.txt"
+jq -r '.sessions[] | [.agent_id, .session_id] | @tsv' "$FACTORY_HOME/registry/sessions.json" \
+  > "$RUN_DIR/evidence/tc-91302-sessions-before.json"
+git -C "$PRODUCT_ROOT" show origin/main:.factory-runtime/celestia/apps/runner_app.py \
+  | grep -c "MARKER_9_13" > "$RUN_DIR/evidence/tc-91302-marker-source.txt"
 ```  
 **When** the deploy installs the merge, the deploy's sessions restart, and one `loop` runs  
 ```bash

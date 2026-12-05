@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from celestia.shared.api.impl import macos_launchd_api
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.domain.apis.launchd_api import LaunchdJob
 from celestia.utils.error_codes import ErrorCode
@@ -53,7 +54,7 @@ class FakeSpawn:
         return object()
 
 
-def _target(tmp_path, mock_run, clock=None, spawn=None):
+def _target(tmp_path, mock_run, clock=None, spawn=None, reload_file=None):
     clock = clock or FakeClock()
     return MacosLaunchdApi(
         tmp_path,
@@ -62,6 +63,7 @@ def _target(tmp_path, mock_run, clock=None, spawn=None):
         monotonic=clock.monotonic,
         sleep=clock.sleep,
         spawn=spawn or FakeSpawn(),
+        reload_file=reload_file,
     )
 
 
@@ -131,11 +133,15 @@ def test_should_leave_one_detached_child_to_reload_after_the_runner_exits(tmp_pa
     assert 'launchctl bootout "$2"' in argv[2]
     assert "launchctl print" in argv[2]
     assert 'launchctl bootstrap "$3" "$4"' in argv[2]
+    assert 'launchctl bootstrap "$3" "$5"' in argv[2]
     assert argv[4:] == [
         str(os.getpid()),
         f"gui/501/{LABEL}",
         "gui/501",
         str(tmp_path / "job.plist"),
+        str(tmp_path / "job.plist.previous"),
+        "",
+        "",
     ]
     assert options["start_new_session"] is True
 
@@ -152,6 +158,126 @@ def test_should_refuse_cf601_when_the_reload_child_cannot_start(tmp_path):
         act()
     assert raised.value.error_code is ErrorCode.RUNNER_UNAVAILABLE
     assert "will not reload" in raised.value.message
+
+
+def _runner_job(tmp_path, sha):
+    return LaunchdJob(
+        LABEL,
+        (
+            "/opt/uv",
+            "run",
+            "--no-project",
+            str(tmp_path / "home" / "runtime" / sha / "celestia" / "apps" / "runner_app.py"),
+            "--home",
+            "/h",
+            "--repo",
+            "acme/shop",
+        ),
+        Path("/h/out.log"),
+        Path("/h/err.log"),
+        "/opt:/usr/bin:/bin",
+    )
+
+
+def _fake_commands(tmp_path, new_bootstrap_fails=True):
+    """A `PATH` folder whose `launchctl` records its argv and whose `sleep` returns at once."""
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    calls = tmp_path / "calls.txt"
+    launchctl = folder / "launchctl"
+    launchctl.write_text(
+        "#!/bin/sh\n"
+        f'printf "%s\\n" "$*" >> "{calls}"\n'
+        'if [ "$1" = print ]; then exit 1; fi\n'
+        'if [ "$1" = bootstrap ]; then\n'
+        '  case "$3" in\n'
+        "    *.previous) exit 0 ;;\n"
+        f"    *) exit {1 if new_bootstrap_fails else 0} ;;\n"
+        "  esac\n"
+        "fi\n"
+        "exit 0\n"
+    )
+    launchctl.chmod(0o755)
+    (folder / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    (folder / "sleep").chmod(0o755)
+    return folder, calls
+
+
+def _run_child(argv, bin_folder):
+    return subprocess.run(
+        argv,
+        env={"PATH": f"{bin_folder}:/usr/bin:/bin"},
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_should_fall_back_to_the_previous_plist_and_write_the_marker_when_every_bootstrap_fails(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    monkeypatch.setattr(macos_launchd_api.os, "getpid", lambda: 999999)
+    mock_spawn = FakeSpawn()
+    registry = tmp_path / "registry"
+    registry.mkdir()
+    marker = registry / "reload.json"
+    target = _target(tmp_path, FakeRun(), spawn=mock_spawn, reload_file=marker)
+    target.write_plist(_runner_job(tmp_path, "a" * 40))
+    plist = target.write_plist(_runner_job(tmp_path, "b" * 40))
+    bin_folder, calls = _fake_commands(tmp_path, new_bootstrap_fails=True)
+
+    # Act
+    target.reload_after_exit(LABEL, plist)
+    completed = _run_child(mock_spawn.calls[0][0], bin_folder)
+
+    # Assert
+    assert completed.returncode == 0
+    assert marker.read_text() == "b" * 40 + "\n"
+    lines = calls.read_text().splitlines()
+    bootstraps = [line for line in lines if line.startswith("bootstrap")]
+    assert len(bootstraps) == 6
+    assert bootstraps[-1].endswith(".previous")
+    assert lines.index(bootstraps[0]) > next(
+        index for index, line in enumerate(lines) if line.startswith("bootout")
+    )
+
+
+def test_should_clear_the_marker_when_the_new_plist_bootstraps(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(macos_launchd_api.os, "getpid", lambda: 999999)
+    mock_spawn = FakeSpawn()
+    registry = tmp_path / "registry"
+    registry.mkdir()
+    marker = registry / "reload.json"
+    marker.write_text("a" * 40 + "\n")
+    target = _target(tmp_path, FakeRun(), spawn=mock_spawn, reload_file=marker)
+    plist = target.write_plist(_runner_job(tmp_path, "b" * 40))
+    bin_folder, calls = _fake_commands(tmp_path, new_bootstrap_fails=False)
+
+    # Act
+    target.reload_after_exit(LABEL, plist)
+    completed = _run_child(mock_spawn.calls[0][0], bin_folder)
+
+    # Assert
+    assert completed.returncode == 0
+    assert not marker.exists()
+    assert [line for line in calls.read_text().splitlines() if line.startswith("bootstrap")] == [
+        f"bootstrap gui/501 {plist}"
+    ]
+
+
+def test_should_keep_the_loaded_plist_when_a_new_one_is_written(tmp_path):
+    # Arrange
+    target = _target(tmp_path, FakeRun())
+    target.write_plist(_runner_job(tmp_path, "a" * 40))
+
+    # Act
+    second = target.write_plist(_runner_job(tmp_path, "b" * 40))
+
+    # Assert
+    previous = plistlib.loads(second.with_name(second.name + ".previous").read_bytes())
+    assert previous["ProgramArguments"][3].endswith(f"{'a' * 40}/celestia/apps/runner_app.py")
 
 
 def test_should_boot_out_wait_until_unloaded_then_bootstrap_when_job_is_restarted(tmp_path):

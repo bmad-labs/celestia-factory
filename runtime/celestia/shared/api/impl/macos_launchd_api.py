@@ -1,5 +1,6 @@
 import os
 import plistlib
+import shutil
 import subprocess
 import time
 from collections.abc import Callable
@@ -33,6 +34,7 @@ class MacosLaunchdApi:
         monotonic: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         spawn: Spawn = subprocess.Popen,
+        reload_file: Path | None = None,
     ) -> None:
         self._launch_agents = launch_agents
         self._run = run
@@ -40,6 +42,7 @@ class MacosLaunchdApi:
         self._monotonic = monotonic
         self._sleep = sleep
         self._spawn = spawn
+        self._reload_file = reload_file
 
     def write_plist(self, job: LaunchdJob) -> Path:
         plist = self._launch_agents / f"{job.label}.plist"
@@ -53,7 +56,12 @@ class MacosLaunchdApi:
             "EnvironmentVariables": {"PATH": job.path, **dict(job.environment)},
         }
         self._launch_agents.mkdir(parents=True, exist_ok=True)
-        plist.write_bytes(plistlib.dumps(document))
+        # The reload child falls back to the loaded job when the new one cannot bootstrap.
+        if plist.exists():
+            shutil.copy2(plist, _previous(plist))
+        temporary = plist.with_name(plist.name + ".tmp")
+        temporary.write_bytes(plistlib.dumps(document))
+        os.replace(temporary, plist)
         return plist
 
     def restart(self, label: str, plist: Path) -> None:
@@ -69,17 +77,28 @@ class MacosLaunchdApi:
             )
 
     def reload_after_exit(self, label: str, plist: Path) -> None:
-        """Start one detached child that asks this runner to stop, waits, then bootouts and bootstraps."""
+        """Start one detached child that stops this runner, waits, then bootouts and bootstraps.
+
+        A failed `bootstrap` is retried five times; when it still fails the child bootstraps the plist
+        that was loaded before the reload and leaves a marker the next loop turns into a health problem,
+        so the Factory stays up on the tree it ran.
+        """
         domain = f"gui/{self._uid}"
+        marker = str(self._reload_file) if self._reload_file is not None else ""
         script = (
             'kill -TERM "$1" 2>/dev/null; '
-            'while kill -0 "$1" 2>/dev/null; do sleep '
+            'i=0; while kill -0 "$1" 2>/dev/null && [ "$i" -lt 300 ]; do sleep '
             f"{RELOAD_POLL_SECONDS}"
-            '; done; launchctl bootout "$2" >/dev/null 2>&1; '
+            '; i=$((i+1)); done; kill -KILL "$1" 2>/dev/null; '
+            'launchctl bootout "$2" >/dev/null 2>&1; '
             'i=0; while launchctl print "$2" >/dev/null 2>&1 && [ "$i" -lt 50 ]; '
             "do sleep 0.1; i=$((i+1)); done; "
-            'i=0; while ! launchctl bootstrap "$3" "$4" && [ "$i" -lt 5 ]; '
-            "do sleep 0.5; i=$((i+1)); done"
+            'i=0; while ! launchctl bootstrap "$3" "$4"; do '
+            'i=$((i+1)); [ "$i" -ge 5 ] && break; sleep 0.5; done; '
+            'if [ "$i" -ge 5 ]; then '
+            'if [ -n "$7" ]; then printf "%s\\n" "$6" > "$7"; fi; '
+            'if [ -f "$5" ]; then launchctl bootstrap "$3" "$5"; fi; '
+            'else if [ -n "$7" ]; then rm -f "$7"; fi; fi'
         )
         try:
             self._spawn(
@@ -92,6 +111,9 @@ class MacosLaunchdApi:
                     f"{domain}/{label}",
                     domain,
                     str(plist),
+                    str(_previous(plist)),
+                    _plist_sha(plist),
+                    marker,
                 ],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
@@ -139,3 +161,18 @@ class MacosLaunchdApi:
             raise FactoryError(
                 ErrorCode.RUNNER_UNAVAILABLE, f"launchctl {arguments[0]} did not run: {error}"
             ) from None
+
+
+def _previous(plist: Path) -> Path:
+    """The plist the job loaded before this reload; the child falls back to it."""
+    return plist.with_name(plist.name + ".previous")
+
+
+def _plist_sha(plist: Path) -> str:
+    """The runtime SHA the plist's program names, or "" when the document is not the runner's."""
+    try:
+        arguments = plistlib.loads(plist.read_bytes()).get("ProgramArguments", [])
+        program = Path(arguments[3])
+    except OSError, ValueError, IndexError, TypeError:
+        return ""
+    return program.parents[2].name if len(program.parents) > 2 else ""
