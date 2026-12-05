@@ -54,7 +54,7 @@ class FakeSpawn:
         return object()
 
 
-def _target(tmp_path, mock_run, clock=None, spawn=None, reload_file=None):
+def _target(tmp_path, mock_run, clock=None, spawn=None, reload_file=None, stop_file=None):
     clock = clock or FakeClock()
     return MacosLaunchdApi(
         tmp_path,
@@ -64,6 +64,7 @@ def _target(tmp_path, mock_run, clock=None, spawn=None, reload_file=None):
         sleep=clock.sleep,
         spawn=spawn or FakeSpawn(),
         reload_file=reload_file,
+        stop_file=stop_file,
     )
 
 
@@ -140,6 +141,7 @@ def test_should_leave_one_detached_child_to_reload_after_the_runner_exits(tmp_pa
         "gui/501",
         str(tmp_path / "job.plist"),
         str(tmp_path / "job.plist.previous"),
+        "",
         "",
         "",
     ]
@@ -238,9 +240,44 @@ def test_should_fall_back_to_the_previous_plist_and_write_the_marker_when_every_
     bootstraps = [line for line in lines if line.startswith("bootstrap")]
     assert len(bootstraps) == 6
     assert bootstraps[-1].endswith(".previous")
+    assert plist.read_bytes() == plist.with_name(plist.name + ".previous").read_bytes()
     assert lines.index(bootstraps[0]) > next(
         index for index, line in enumerate(lines) if line.startswith("bootout")
     )
+
+
+def test_should_skip_the_bootstrap_when_a_stop_is_recorded(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(macos_launchd_api.os, "getpid", lambda: 999999)
+    stop = tmp_path / "stop.json"
+    stop.write_text('{"stopping": true, "mode": "stop"}\n')
+    mock_spawn = FakeSpawn()
+    marker = tmp_path / "reload.json"
+    target = _target(tmp_path, FakeRun(), spawn=mock_spawn, reload_file=marker, stop_file=stop)
+    plist = target.write_plist(_runner_job(tmp_path, "b" * 40))
+    bin_folder, calls = _fake_commands(tmp_path)
+
+    # Act
+    target.reload_after_exit(LABEL, plist)
+    completed = _run_child(mock_spawn.calls[0][0], bin_folder)
+
+    # Assert
+    assert completed.returncode == 0
+    assert not calls.exists()
+    assert not marker.exists()
+
+
+def test_should_drop_a_stale_previous_plist_when_no_plist_is_loaded(tmp_path):
+    # Arrange
+    target = _target(tmp_path, FakeRun())
+    stale = tmp_path / f"{LABEL}.plist.previous"
+    stale.write_text("an old job")
+
+    # Act
+    target.write_plist(_runner_job(tmp_path, "b" * 40))
+
+    # Assert
+    assert not stale.exists()
 
 
 def test_should_clear_the_marker_when_the_new_plist_bootstraps(tmp_path, monkeypatch):

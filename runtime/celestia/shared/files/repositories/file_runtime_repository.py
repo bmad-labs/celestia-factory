@@ -6,6 +6,7 @@ import shutil
 import stat
 import tarfile
 import tempfile
+import time
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,6 +20,8 @@ DEPLOY_RECORD = "runtime.json"
 # A copy in flight: a unique folder, so a CLI deploy and a runner deploy never share one.
 STAGING_SUFFIX = ".tmp"
 ARCHIVE_SUFFIX = ".tar"
+# A copy older than ten minutes was left by a killed process: no deploy takes that long.
+STALE_COPY_SECONDS = 600
 
 logger = logging.getLogger(__name__)
 
@@ -59,12 +62,13 @@ class FileRuntimeRepository:
         export: Callable[[Path], None],
         check: Callable[[Path], None],
         running_sha: str | None = None,
-        keep: Iterable[str] = (),
+        keep: Iterable[str] | None = (),
     ) -> RuntimeDeploy:
         archive: Path | None = None
         staging = self._runtime_folder / f".{sha}{STAGING_SUFFIX}"
         try:
             self._runtime_folder.mkdir(parents=True, exist_ok=True)
+            self._sweep_stale()
             # A unique folder and archive per copy: the CLI and the runner can deploy at the same time.
             staging = Path(
                 tempfile.mkdtemp(prefix=f".{sha}.", suffix=STAGING_SUFFIX, dir=self._runtime_folder)
@@ -82,7 +86,8 @@ class FileRuntimeRepository:
             _close_folders(deployed)
             record = RuntimeDeploy(sha, tree_digest(deployed), self._clock(), deployed)
             self._record(record)
-            self._prune(record.sha, running_sha, keep)
+            if keep is not None:
+                self._prune(record.sha, running_sha, keep)
             return record
         finally:
             if staging.exists():
@@ -103,6 +108,24 @@ class FileRuntimeRepository:
             .replace("+00:00", "Z"),
         }
         replace_file(self._record_file, (json.dumps(document, indent=2) + "\n").encode("utf-8"))
+
+    def _sweep_stale(self) -> None:
+        """Remove a copy or archive a killed deploy left; a copy in flight is far younger."""
+        cutoff = time.time() - STALE_COPY_SECONDS
+        for path in self._runtime_folder.iterdir():
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                continue
+            if not path.name.startswith(".") or mtime >= cutoff:
+                continue
+            try:
+                if path.is_dir():
+                    self._discard(path)
+                else:
+                    path.unlink(missing_ok=True)
+            except OSError as error:
+                logger.warning("could not remove the stale runtime copy %s: %r", path, error)
 
     def _discard(self, folder: Path) -> None:
         """Remove a folder this repository made: its folders are read-only, so they open first."""

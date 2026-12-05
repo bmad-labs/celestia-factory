@@ -14,7 +14,8 @@ product repo. The host is not the test bed.
 `celestia start`, and merge a Proposal PR on the scratch repo. Observation FULL — the plist,
 `registry/runtime.json`, `registry/sessions.json`, the runner pid, the runner log and
 `celestia status --json` are readable; the reload shows as a changed pid and a changed `runtime_sha`.
-The product's own report is never the observation.
+The gate is unmeasured until the case runs; no run is scheduled. The product's own report is never the
+observation.
 
 ## Environment
 
@@ -30,7 +31,7 @@ mkdir -p "$RUN_DIR/evidence"
 
 - [ ] `PROJECT_ROOT` names the guest checkout of this branch (verify: `grep -c "reload_after_exit" "$PROJECT_ROOT/runtime/celestia/shared/domain/apis/launchd_api.py"` prints `1`)  
 - [ ] `RUN_DIR` names this run's folder and `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"`)  
-- [ ] The product's `origin/main` holds this runtime (verify: `git -C "$PRODUCT_ROOT" show origin/main:runtime/VERSION` equals `cat "$PROJECT_ROOT/runtime/VERSION"`)  
+- [ ] The product's `origin/main` holds this runtime (verify: `git -C "$PRODUCT_ROOT" show origin/main:.factory-runtime/VERSION` equals `cat "$PROJECT_ROOT/runtime/VERSION"`)  
 - [ ] The court's launchd job is not loaded (verify: `launchctl print "gui/$(id -u)/dev.celestia.$(basename "$FACTORY_HOME").runner"` exits non-zero)  
 
 ---
@@ -72,7 +73,7 @@ jq -r .sha "$FACTORY_HOME/registry/runtime.json" > "$RUN_DIR/evidence/tc-91301-s
 **Priority**: Critical
 **Design Ref**: `epics.md:2515-2520`; CAP-13 `SPEC.md:171-173`; AD-1, G2, G3
 
-**Given** a live court whose runner serves the current deploy, and a Proposal PR that changes the runner with a marker line in `runtime/celestia/` merged to `main`  
+**Given** a live court whose runner serves the current deploy, and a Proposal PR that changes the runner with a marker line in `runtime/celestia/` merged to `main`, then copied into the product's `.factory-runtime/celestia/` and pushed  
 ```bash
 export PROJECT_ROOT FACTORY_HOME RUN_DIR
 OLD_SHA="$(jq -r .sha "$FACTORY_HOME/registry/runtime.json")"

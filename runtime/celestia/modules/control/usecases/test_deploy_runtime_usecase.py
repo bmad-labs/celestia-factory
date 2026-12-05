@@ -34,7 +34,7 @@ class FakeRuntime:
         return self.deployed_
 
     def install(self, sha, export, check, running_sha=None, keep=()):
-        self.installs.append((sha, running_sha, tuple(keep)))
+        self.installs.append((sha, running_sha, tuple(keep) if keep is not None else None))
         if self.error is not None:
             raise self.error
         export(Path("/tmp/runtime.tar"))
@@ -207,7 +207,7 @@ def test_should_keep_every_tree_a_session_still_runs_when_a_new_runtime_installs
     assert runtime.installs == [(SHA, None, ("1" * 40, "2" * 40))]
 
 
-def test_should_protect_no_tree_when_the_registry_does_not_read():
+def test_should_fail_closed_and_prune_nothing_when_the_registry_does_not_read():
     # Arrange
     runtime = FakeRuntime()
 
@@ -220,7 +220,7 @@ def test_should_protect_no_tree_when_the_registry_does_not_read():
     target.execute()
 
     # Assert
-    assert runtime.installs == [(SHA, None, ())]
+    assert runtime.installs == [(SHA, None, None)]
 
 
 def test_should_refuse_with_cf604_when_a_start_finds_no_runtime_to_launch():

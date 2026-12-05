@@ -382,6 +382,29 @@ def test_should_deploy_again_when_the_record_names_a_tree_that_is_gone(tmp_path)
     )
 
 
+def test_should_write_no_plist_when_a_gone_tree_cannot_be_redeployed(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner(up_after=1)
+    mock_launchd = FakeLaunchd(tmp_path)
+    gone = RuntimeDeploy(
+        DEPLOYED, "d" * 64, datetime(2026, 12, 5, tzinfo=UTC), tmp_path / "missing" / DEPLOYED
+    )
+    stale = RuntimeDeploy(
+        "e" * 40, "d" * 64, datetime(2026, 12, 5, tzinfo=UTC), tmp_path / "missing" / ("e" * 40)
+    )
+    target = start
+
+    # Act
+    result = target(
+        "bp", None, mock_runner, mock_launchd, _job(tmp_path), deployed=lambda: gone, deploy=lambda: stale
+    )
+
+    # Assert
+    assert result.error_code is ErrorCode.CONFIG_MISSING
+    assert mock_launchd.steps == []
+    assert mock_runner.calls == []
+
+
 def test_should_restart_the_job_when_a_checkout_runner_answers_no_runtime(tmp_path):
     # Arrange
     mock_runner = FakeRunner(status=_status(None))

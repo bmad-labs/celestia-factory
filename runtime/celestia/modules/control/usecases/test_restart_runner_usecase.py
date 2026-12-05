@@ -5,10 +5,12 @@ import pytest
 
 from celestia.modules.control.usecases.restart_runner_usecase import RELOAD_PROBLEM, RestartRunnerUseCase
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.transports.cli.runner_commands import runner_job
@@ -46,6 +48,29 @@ class FakeStop:
 
     def read(self):
         return self.record
+
+
+class FakeRecords:
+    """The session log of each Agent; `error` is raised from every read instead."""
+
+    def __init__(self, records=None, error: Exception | None = None):
+        self.records = records or {}
+        self.error = error
+
+    def tail(self, path, count):
+        if self.error is not None:
+            raise self.error
+        return list(self.records.get(path, []))
+
+
+class FakeProcess:
+    """`rss_mb` answers a reading while `alive`, and None once the process is gone."""
+
+    def __init__(self, alive=True):
+        self.alive = alive
+
+    def rss_mb(self, pid):
+        return 512 if self.alive else None
 
 
 class FakeHealth:
@@ -90,7 +115,17 @@ def _deploy(home, sha=NEW):
     return RuntimeDeploy(sha, "d" * 64, NOW, root)
 
 
-def _target(home, runtime=None, registry=None, launchd=None, stop=None, health=None, running_sha=OLD):
+def _target(
+    home,
+    runtime=None,
+    registry=None,
+    launchd=None,
+    stop=None,
+    health=None,
+    records=None,
+    process=None,
+    running_sha=OLD,
+):
     home = FactoryHome(home)
     return RestartRunnerUseCase(
         launchd or FakeLaunchd(),
@@ -99,6 +134,8 @@ def _target(home, runtime=None, registry=None, launchd=None, stop=None, health=N
         registry or FakeRegistry(),
         stop or FakeStop(),
         health or FakeHealth(),
+        records or FakeRecords(),
+        process or FakeProcess(),
         running_sha,
         home.reload_file,
         now=lambda: NOW,
@@ -191,17 +228,54 @@ def test_should_keep_running_the_same_tree_when_the_deployed_sha_is_the_running_
     assert launchd.reloads == []
 
 
-def test_should_keep_the_tree_when_a_dead_session_still_records_the_old_one(tmp_path):
+def test_should_reload_when_a_session_really_ended_at_the_old_tree(tmp_path):
     # Arrange
     launchd = FakeLaunchd()
-    registry = FakeRegistry([_live(OLD, status=SessionStatus.DOWN)])
-    target = _target(tmp_path, registry=registry, launchd=launchd)
+    entry = _live(OLD)
+    record = Record.create(
+        "runner",
+        "session.ended",
+        session_end_request_id(entry),
+        session_end_fields(entry, "window-closed", False),
+        NOW,
+    )
+    records = FakeRecords({"agents/po/sessions.jsonl": [record]})
+    registry = FakeRegistry([entry])
+    target = _target(
+        tmp_path, registry=registry, launchd=launchd, records=records, process=FakeProcess(alive=True)
+    )
 
     # Act
     target.execute()
 
     # Assert
     assert len(launchd.reloads) == 1
+
+
+def test_should_reload_when_a_session_at_the_old_tree_has_no_process(tmp_path):
+    # Arrange
+    launchd = FakeLaunchd()
+    registry = FakeRegistry([_live(OLD)])
+    target = _target(tmp_path, registry=registry, launchd=launchd, process=FakeProcess(alive=False))
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert len(launchd.reloads) == 1
+
+
+def test_should_wait_while_a_live_session_still_runs_the_old_tree(tmp_path):
+    # Arrange
+    launchd = FakeLaunchd()
+    registry = FakeRegistry([_live(OLD)])
+    target = _target(tmp_path, registry=registry, launchd=launchd)
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert launchd.reloads == []
 
 
 def test_should_not_reload_after_a_factory_stop(tmp_path):
@@ -215,6 +289,19 @@ def test_should_not_reload_after_a_factory_stop(tmp_path):
 
     # Assert
     assert launchd.reloads == []
+
+
+def test_should_reload_when_a_finished_stop_record_is_left(tmp_path):
+    # Arrange
+    launchd = FakeLaunchd()
+    stop = FakeStop(Shutdown(stopping=False, started_at=NOW, finished_at=NOW, mode=ShutdownMode.STOP))
+    target = _target(tmp_path, launchd=launchd, stop=stop)
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert len(launchd.reloads) == 1
 
 
 def test_should_reload_through_a_per_session_restart_record(tmp_path):
@@ -275,6 +362,24 @@ def test_should_report_one_health_problem_when_the_reload_child_failed(tmp_path)
     assert launchd.reloads == []
     assert list(health.problems) == [RELOAD_PROBLEM]
     assert NEW[:8] in health.problems[RELOAD_PROBLEM]
+
+
+def test_should_clear_the_reload_record_and_row_when_the_runner_runs_the_deploy(tmp_path):
+    # Arrange
+    launchd = FakeLaunchd()
+    health = FakeHealth()
+    home = FactoryHome(tmp_path)
+    target = _target(tmp_path, launchd=launchd, health=health, running_sha=NEW)
+    home.reload_file.parent.mkdir(parents=True)
+    home.reload_file.write_text(f"{NEW}\n")
+    health.add(RELOAD_PROBLEM, "the runner could not reload", NOW)
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert not home.reload_file.exists()
+    assert health.problems == {}
 
 
 def test_should_clear_a_failure_of_a_tree_that_is_no_longer_the_deploy(tmp_path):

@@ -4,9 +4,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
+from celestia.shared.domain.apis.process_api import ProcessApi
+from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import ShutdownMode
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
+from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.runtime_repository import RuntimeRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
@@ -37,6 +40,8 @@ class RestartRunnerUseCase:
         registry: RegistryRepository,
         stop: StopRepository,
         health: HealthProblemRepository,
+        records: RecordRepository,
+        process: ProcessApi,
         running_sha: str | None,
         reload_file: Path,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -47,6 +52,8 @@ class RestartRunnerUseCase:
         self._registry = registry
         self._stop = stop
         self._health = health
+        self._records = records
+        self._process = process
         self._running_sha = running_sha
         self._reload_file = reload_file
         self._now = now
@@ -55,6 +62,9 @@ class RestartRunnerUseCase:
     def execute(self) -> None:
         deployed = self._runtime.deployed()
         failed = self._failed_sha()
+        if deployed is not None and deployed.sha == self._running_sha:
+            # A successful start at the deploy clears the marker and the row a failed reload left.
+            self._clear_failure()
         if deployed is None or deployed.sha == self._running_sha or deployed.sha == self._reloaded:
             # A failure of a tree that no longer is the deploy is stale: the next deploy may retry.
             if failed is not None and (deployed is None or failed != deployed.sha):
@@ -79,19 +89,39 @@ class RestartRunnerUseCase:
         except (FactoryError, KeyError, OSError, TypeError, ValueError) as error:
             logger.warning("the stop record did not read, the runner keeps its tree: %r", error)
             return True
-        return record is not None and record.mode is ShutdownMode.STOP
+        return record is not None and record.stopping and record.mode is ShutdownMode.STOP
 
     def _live_on_old_tree(self) -> bool:
-        """True while a live registered session still runs the tree this process started from."""
+        """True while a live registered session still runs the tree this process started from.
+
+        The registry keeps an ended entry until the run is reconciled, so the session's own records and
+        the pid decide: an entry with `session.ended` as its newest record, or with no process, no longer
+        holds the old tree. Only an entry that is registered, not ended and whose pid still runs blocks.
+        """
         try:
             sessions = self._registry.sessions()
         except (FactoryError, KeyError, OSError, TypeError, ValueError) as error:
             logger.warning("the registry did not read, the runner keeps its tree: %r", error)
             return True
         return any(
-            entry.runtime_sha == self._running_sha and entry.status is not SessionStatus.DOWN
+            entry.runtime_sha == self._running_sha
+            and entry.status is not SessionStatus.DOWN
+            and not self._ended(entry)
+            and self._process.rss_mb(entry.pid) is not None
             for entry in sessions
         )
+
+    def _ended(self, entry: Session) -> bool:
+        """True when the newest record of this session says it ended; an unreadable log says not."""
+        try:
+            records = self._records.tail(f"agents/{entry.agent_id}/sessions.jsonl", 50)
+        except (FactoryError, KeyError, OSError, TypeError, ValueError) as error:
+            logger.warning("%s: the session records did not read: %r", entry.agent_id, error)
+            return False
+        for record in reversed(records):
+            if record.fields.get("session_id") == entry.session_id:
+                return record.kind == "session.ended"
+        return False
 
     def _failed_sha(self) -> str | None:
         try:
@@ -107,7 +137,7 @@ class RestartRunnerUseCase:
         """One health problem per failed reload; the launchd child writes the marker, the loop says it."""
         message = (
             f"the runner could not reload into runtime {sha[:8]}; it kept the tree it runs. "
-            "Run `celestia start` to load the deploy again."
+            "Fix the deploy on `main` and the next loop tries again."
         )
         try:
             self._health.add(RELOAD_PROBLEM, message, self._now())

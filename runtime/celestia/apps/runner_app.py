@@ -466,12 +466,19 @@ def build_runner(
     deployed = runtime.deployed()
     _install_shims(shims, deployed.root if deployed is not None else RUNTIME)
     restart_runner = RestartRunnerUseCase(
-        launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents", reload_file=home.reload_file),
+        launchd
+        or MacosLaunchdApi(
+            Path.home() / "Library" / "LaunchAgents",
+            reload_file=home.reload_file,
+            stop_file=home.stop_file,
+        ),
         lambda root: runner_job(repo, home, root, uv),
         runtime,
         registry,
         stop,
         health,
+        records,
+        outside.process,
         runtime_sha,
         home.reload_file,
     )

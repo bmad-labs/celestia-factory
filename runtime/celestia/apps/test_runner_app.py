@@ -102,10 +102,19 @@ class FakeRunnerLaunchd:
         raise AssertionError("a loop must not boot the job out")
 
 
+LAUNCHD_CALLS: list[tuple[tuple, dict]] = []
+
+
 @pytest.fixture(autouse=True)
 def _no_real_launchd(monkeypatch):
     """A runner built by a test must never spawn the real reload child, which signals this process."""
-    monkeypatch.setattr(runner_app, "MacosLaunchdApi", lambda *arguments, **options: FakeRunnerLaunchd())
+
+    def build(*arguments, **options):
+        LAUNCHD_CALLS.append((arguments, options))
+        return FakeRunnerLaunchd()
+
+    LAUNCHD_CALLS.clear()
+    monkeypatch.setattr(runner_app, "MacosLaunchdApi", build)
 
 
 class FakeProcessTree:
@@ -1563,6 +1572,20 @@ class LiveSessionAnswer(ToolsAnswer):
         return super().__call__(argv)
 
 
+def test_should_build_the_launchd_api_with_the_reload_and_stop_records(tmp_path):
+    # Arrange
+    home = FactoryHome(tmp_path / "h")
+
+    # Act
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside())
+    target.executor.shutdown()
+
+    # Assert
+    [(_arguments, options)] = LAUNCHD_CALLS
+    assert options["reload_file"] == home.reload_file
+    assert options["stop_file"] == home.stop_file
+
+
 def test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_ends(tmp_path, monkeypatch):
     # Arrange
     monkeypatch.chdir(tmp_path)
@@ -1572,7 +1595,9 @@ def test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_e
     old_tree.parent.mkdir(parents=True)
     old_tree.symlink_to(RUNTIME)
     new_tree = tmp_path / "h" / "runtime" / new_sha
-    new_tree.mkdir()
+    (new_tree / "celestia" / "apps").mkdir(parents=True)
+    (new_tree / "celestia" / "apps" / "runner_app.py").write_text("")
+    (new_tree / "VERSION").write_text("0.1.0\n")
     marker = new_tree / "RELOAD_MARKER"
     marker.write_text("9.13\n")
     home.registry.mkdir(parents=True)
@@ -1588,7 +1613,7 @@ def test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_e
             4242,
             display_name="Nahida",
             runtime_sha=new_sha,
-            status=SessionStatus.IDLE,
+            status=SessionStatus.BUSY,
         )
     )
     config = install_config(tmp_path / "config", "node")
@@ -1619,6 +1644,7 @@ def test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_e
         _outside(run=FakeRun(LiveSessionAnswer(4242, "s-live"))),
         launchd=FakeRunnerLaunchd(),
     )
+    second.timers["tick"].fire()
     result, _ = asyncio.run(_call_while_serving(second, home))
 
     # Assert
