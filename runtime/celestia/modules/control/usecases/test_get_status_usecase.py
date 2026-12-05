@@ -13,7 +13,12 @@ from celestia.modules.control.usecases.get_status_usecase import GetStatusUseCas
 from celestia.modules.sessions.usecases.fakes import FakeStops
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
+from celestia.shared.domain.entities.shutdown import (
+    SessionShutdown,
+    Shutdown,
+    ShutdownMode,
+    ShutdownPhase,
+)
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
@@ -62,6 +67,7 @@ def test_should_answer_running_with_no_agent_when_the_registry_is_empty():
         "guard": "normal",
         "health_problems": [],
         "runtime_sha": None,
+        "ended": [],
     }
 
 
@@ -210,6 +216,18 @@ def test_should_answer_stopped_when_the_stop_ended():
     # Assert
     assert result.state == "stopped"
     assert result.summary.splitlines()[0] == "Stopped. No Agent runs."
+
+
+def test_should_list_each_ended_agent_with_its_reason_when_the_stop_is_finished():
+    # Arrange
+    step = SessionShutdown("po", ShutdownPhase.DONE, NOW, end_reason="stop")
+    target = _target(shutdown=Shutdown(stopping=False, started_at=NOW, finished_at=NOW, sessions=(step,)))
+
+    # Act
+    result = target.execute(GetStatusRequest())
+
+    # Assert
+    assert result.to_data()["ended"] == [{"name": "po", "reason": "stop", "final_save": False}]
 
 
 def test_should_show_nothing_spent_when_the_budget_file_is_broken():

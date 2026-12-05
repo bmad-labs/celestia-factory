@@ -1,11 +1,15 @@
 import logging
 
-from celestia.modules.control.models.presenters.status_presenter import AgentStatusView, StatusPresenter
+from celestia.modules.control.models.presenters.status_presenter import (
+    AgentStatusView,
+    EndedStep,
+    StatusPresenter,
+)
 from celestia.modules.control.models.requests.get_status_request import GetStatusRequest
 from celestia.modules.control.usecases.control_file import read_control
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.session import Session
-from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
+from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode, ShutdownPhase
 from celestia.shared.domain.enums.agent_state import AgentState
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
@@ -51,7 +55,8 @@ class GetStatusUseCase:
         control = read_control(self._snapshots)
         budget = self._budget()
         agents = _agent_views(self._registry.sessions(), control.holds)
-        state, word = _state(self._stop.read(), control.paused)
+        shutdown = self._stop.read()
+        state, word = _state(shutdown, control.paused)
         open_escalations = self._open_escalations()
         share = budget.spend_share() if budget is not None else 0.0
         guard = budget.guard if budget is not None else BudgetGuard.NORMAL
@@ -74,6 +79,7 @@ class GetStatusUseCase:
             guard=guard,
             health_problems=tuple(problem.message for problem in problems),
             runtime_sha=self._runtime_sha,
+            ended=_ended_steps(shutdown),
         )
 
     def _open_escalations(self) -> int:
@@ -106,6 +112,21 @@ def _state(shutdown: Shutdown | None, paused: bool) -> tuple[str, str]:
     if paused:
         return "paused", "paused"
     return "running", "running"
+
+
+def _ended_steps(shutdown: Shutdown | None) -> tuple[EndedStep, ...]:
+    """Each Agent a Factory stop ended, in the order its step was written (G2).
+
+    A restart or a Lab destroy ends sessions too, but it stops nothing, so only a `stop` record answers
+    here. An unreadable record answers nothing and never an error.
+    """
+    if shutdown is None or shutdown.mode is not ShutdownMode.STOP:
+        return ()
+    return tuple(
+        EndedStep(step.agent_id, step.end_reason, step.final_save)
+        for step in shutdown.sessions
+        if step.phase is ShutdownPhase.DONE
+    )
 
 
 def _agent_views(sessions: list[Session], holds: frozenset[str]) -> tuple[AgentStatusView, ...]:

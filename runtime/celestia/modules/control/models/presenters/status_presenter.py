@@ -26,6 +26,18 @@ class AgentStatusView:
 
 
 @dataclass(frozen=True)
+class EndedStep:
+    """One Agent a stop ended: its name, the reason the session ended, and whether its save arrived."""
+
+    name: str
+    reason: str
+    final_save: bool
+
+    def to_data(self) -> dict[str, Any]:
+        return {"name": self.name, "reason": self.reason, "final_save": self.final_save}
+
+
+@dataclass(frozen=True)
 class StatusPresenter:
     """`data` of `control.status`: the plain words and the same facts as fields.
 
@@ -43,6 +55,8 @@ class StatusPresenter:
     health_problems: tuple[str, ...]
     # The SHA of the deploy this runner process started from; None when it runs from a checkout.
     runtime_sha: str | None
+    # The Agents the stop ended, oldest first; empty for any other state.
+    ended: tuple[EndedStep, ...] = ()
 
     def to_data(self) -> dict[str, Any]:
         return {
@@ -54,4 +68,5 @@ class StatusPresenter:
             "guard": str(self.guard),
             "health_problems": list(self.health_problems),
             "runtime_sha": self.runtime_sha,
+            "ended": [step.to_data() for step in self.ended],
         }

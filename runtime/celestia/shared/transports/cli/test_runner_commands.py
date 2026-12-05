@@ -822,6 +822,42 @@ def test_should_say_no_agent_is_still_saving_then_the_stopped_summary_when_none_
     assert mock_launchd.booted == ["dev.celestia.acme-shop.runner"]
 
 
+def test_should_name_each_terminated_agent_and_its_reason_when_stop_finishes(tmp_path):
+    # Arrange
+    stopped = Response.ok(
+        "Done",
+        {
+            "state": "stopped",
+            "summary": "Stopped. No Agent runs.",
+            "ended": [
+                {"name": "po", "reason": "stop", "final_save": False},
+                {"name": "lab-1-dev", "reason": "lab-destroyed", "final_save": True},
+            ],
+        },
+    ).to_dict()
+    mock_runner = ScriptedStopRunner([WAITING, stopped])
+    mock_launchd = FakeLaunchd(tmp_path)
+    lines = []
+    target = stop
+
+    # Act
+    result = target(
+        mock_runner,
+        mock_launchd,
+        "dev.celestia.acme-shop.runner",
+        saving=lambda: (),
+        report=lines.append,
+    )
+
+    # Assert
+    assert (result.data["summary"], result.exit_code) == ("Stopped. No Agent runs.", 0)
+    assert lines == [
+        HEADLINE,
+        "po was ended (stop); no final save.",
+        "lab-1-dev was ended (lab-destroyed); its final save was kept.",
+    ]
+
+
 def test_should_boot_the_job_out_when_the_progress_stream_is_closed(tmp_path, monkeypatch):
     # Arrange
     class ClosedStream:

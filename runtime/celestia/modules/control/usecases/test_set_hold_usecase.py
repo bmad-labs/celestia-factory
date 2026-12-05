@@ -4,24 +4,45 @@ from types import SimpleNamespace
 import pytest
 
 from celestia.modules.control.models.requests.set_hold_request import SetHoldRequest
-from celestia.modules.control.usecases.fakes import FakeConfig, FakeHealth, FakeRegistry, FakeSnapshots
+from celestia.modules.control.usecases.fakes import (
+    FakeConfig,
+    FakeHealth,
+    FakeRecords,
+    FakeRegistry,
+    FakeSnapshots,
+)
 from celestia.modules.control.usecases.set_hold_usecase import SetHoldUseCase
+from celestia.modules.sessions.usecases.fakes import FakeStops, FakeTmux
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.shutdown import Shutdown
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 SESSION = make_session("review-lead", Role.REVIEW_LEAD, "s-review", 48211, display_name="Neuvillette")
+IDLE = make_session(
+    "lab-1-dev",
+    Role.DEV,
+    "s-dev",
+    48212,
+    display_name="Albedo",
+    status=SessionStatus.IDLE,
+)
 
 
-def _target(config, snapshots=None, registry=None):
+def _target(config, snapshots=None, registry=None, tmux=None, records=None, stop=None):
     return SetHoldUseCase(
         snapshots or FakeSnapshots(),
         registry or FakeRegistry([SESSION]),
         FakeConfig(config),
         FakeHealth(),
+        tmux or FakeTmux(),
+        records or FakeRecords(),
+        stop or FakeStops(),
         now=lambda: NOW,
     )
 
@@ -115,6 +136,9 @@ def test_should_keep_cf608_when_the_term_set_does_not_load():
         FakeRegistry(),
         FakeConfig(error=FactoryError(ErrorCode.CONFIG_INVALID, message)),
         FakeHealth(),
+        FakeTmux(),
+        FakeRecords(),
+        FakeStops(),
         now=lambda: NOW,
     )
 
@@ -138,3 +162,105 @@ def test_should_raise_cf102_when_no_agent_has_that_id_or_name(config):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.RECORD_UNKNOWN
+
+
+def test_should_clear_the_draft_and_record_the_text_when_the_agent_is_idle(config):
+    # Arrange
+    records = FakeRecords()
+    tmux = FakeTmux(prompt="❯ delete the old plan branches and push --force")
+    target = _target(config, registry=FakeRegistry([IDLE]), tmux=tmux, records=records)
+
+    # Act
+    result = target.execute(SetHoldRequest("lab-1-dev", None, clear_draft=True))
+
+    # Assert
+    assert tmux.keys_pressed == [("@1", "Escape")]
+    assert tmux.clears == 1
+    [(path, record)] = records.appended
+    assert path == inbox_log("lab-1-dev")
+    assert record.kind == "hold.draft-cleared"
+    assert record.request_id == "runner:hold:draft-cleared:lab-1-dev:2026-11-02T09:00:00"
+    assert record.fields == {
+        "agent_id": "lab-1-dev",
+        "session_id": "s-dev",
+        "text": "delete the old plan branches and push --force",
+    }
+    assert result.to_data()["summary"].startswith("Albedo's draft was cleared")
+
+
+def test_should_refuse_cf302_when_the_agent_is_not_idle(config):
+    # Arrange
+    busy = make_session("lab-1-dev", Role.DEV, "s-dev", 48212, status=SessionStatus.BUSY)
+    tmux = FakeTmux(prompt="❯ delete everything")
+    target = _target(config, registry=FakeRegistry([busy]), tmux=tmux)
+
+    # Act
+    act = lambda: target.execute(SetHoldRequest("lab-1-dev", None, clear_draft=True))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID
+    assert tmux.keys_pressed == []
+
+
+def test_should_refuse_cf302_when_a_stop_is_in_flight(config):
+    # Arrange
+    target = _target(
+        config,
+        registry=FakeRegistry([IDLE]),
+        stop=FakeStops(Shutdown(stopping=True, started_at=NOW)),
+    )
+
+    # Act
+    act = lambda: target.execute(SetHoldRequest("lab-1-dev", None, clear_draft=True))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID
+
+
+def test_should_write_one_record_when_the_same_clear_is_asked_twice(config):
+    # Arrange
+    records = FakeRecords()
+    tmux = FakeTmux(prompt="❯ delete everything")
+    target = _target(config, registry=FakeRegistry([IDLE]), tmux=tmux, records=records)
+
+    # Act
+    target.execute(SetHoldRequest("lab-1-dev", None, clear_draft=True))
+    target.execute(SetHoldRequest("lab-1-dev", None, clear_draft=True))
+
+    # Assert
+    assert len(records.appended) == 1
+    assert len(records.records(inbox_log("lab-1-dev"))) == 1
+
+
+def test_should_keep_the_hold_flag_when_clear_draft_is_asked_alone(config):
+    # Arrange
+    snapshots = FakeSnapshots({"control.json": {"paused": False, "holds": ["lab-1-dev"]}})
+    target = _target(
+        config,
+        snapshots=snapshots,
+        registry=FakeRegistry([IDLE]),
+        tmux=FakeTmux(prompt="❯ delete everything"),
+    )
+
+    # Act
+    target.execute(SetHoldRequest("lab-1-dev", None, clear_draft=True))
+
+    # Assert
+    assert snapshots.documents["control.json"]["holds"] == ["lab-1-dev"]
+
+
+def test_should_refuse_cf302_when_neither_hold_nor_clear_draft_is_given():
+    # Arrange
+    params = {"agent_id": "lab-1-dev"}
+
+    # Act
+    act = lambda: SetHoldRequest.from_params(params)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID

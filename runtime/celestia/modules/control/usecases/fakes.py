@@ -293,9 +293,21 @@ class FakeRecords:
 
     def __init__(self, files=None):
         self.files = {path: list(records) for path, records in (files or {}).items()}
+        self.appended = []
 
     def records(self, path):
         return list(self.files.get(path, []))
+
+    def append(self, path, record):
+        """Write one record, or return the first with the same request id, as the real store does."""
+        first = next(
+            (entry for entry in self.files.get(path, []) if entry.request_id == record.request_id), None
+        )
+        if first is not None:
+            return first
+        self.files.setdefault(path, []).append(record)
+        self.appended.append((path, record))
+        return record
 
 
 class FakeSkills:

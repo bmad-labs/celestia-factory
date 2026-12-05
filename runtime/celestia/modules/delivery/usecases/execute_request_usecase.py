@@ -1025,19 +1025,21 @@ class ExecuteRequestUseCase:
         the keys this PR records, and closes nothing another PR may own.
         """
         head = {story.id: story for story in stories}
+        reported = tuple(change for change in changes if not change.is_new)
         wanted = {
             f"{DEPENDENCY_KEY}{change.story_id}:{_depends_digest(change.before)}": change
-            for change in changes
+            for change in reported
         }
-        changed_ids = _changed_ids(changes)
+        changed_ids = _changed_ids(reported)
         for key, change in wanted.items():
-            before = ", ".join(sorted(change.before)) or "none"
             after = ", ".join(sorted(change.after)) or "none"
-            self._health.add(
-                key,
-                f"Story {change.story_id} depends_on changed from {before} to {after}",
-                now,
+            detail = (
+                f"Story {change.story_id} depends_on changed from "
+                f"{', '.join(sorted(change.before))} to {after}"
+                if change.before
+                else f"Story {change.story_id} depends_on gained {after}"
             )
+            self._health.add(key, detail, now)
         if remove:
             for problem in self._health.problems():
                 if not problem.key.startswith(DEPENDENCY_KEY) or problem.key in wanted:
