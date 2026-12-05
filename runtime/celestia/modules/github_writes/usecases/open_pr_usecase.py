@@ -25,6 +25,11 @@ from celestia.shared.domain.rules.github_writes import (
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX, plan_pr_only
 from celestia.shared.domain.rules.proposal import cost_proposal, proposal_problem
 from celestia.shared.domain.rules.read_back import read_back
+from celestia.shared.domain.rules.setup_worktree import (
+    SETUP,
+    load_worktrees,
+    recorded_setup_branch,
+)
 from celestia.shared.domain.rules.story_spec import QUICK_FLOW
 from celestia.shared.domain.types.github_objects import NewPullRequest
 from celestia.utils.error_codes import ErrorCode
@@ -77,7 +82,7 @@ class OpenPrUseCase:
         worktree = own_worktree_for_branch(
             self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )
-        base = pr_base(request.kind)
+        base = pr_base(self._kind(request.kind, worktree))
         if request.kind == PROPOSAL:
             self._refuse_thin_proposal(worktree, base, request)
         spec_paths: tuple[str, ...] = ()
@@ -114,6 +119,15 @@ class OpenPrUseCase:
             )
         )
         return PullRequestPresenter(pr.number, pr.url, base)
+
+    def _kind(self, kind: str, worktree: Path) -> str:
+        """AD-23: the Story kind its worktree records picks the base, never the kind the Agent typed.
+
+        A `kind: setup` worktree branches from `main`, so a setup PR targets `main` even when the Agent
+        named `story`: the recorded kind is the one fact the runner holds.
+        """
+        document, _, _ = load_worktrees(self._snapshots)
+        return SETUP if recorded_setup_branch(document, worktree) is not None else kind
 
     def _affected_units(self, worktree: Path, head_ref: str) -> list[WorkUnit]:
         """The units this PR adds or changes, against the plan at the commit `staging` and the head parted.

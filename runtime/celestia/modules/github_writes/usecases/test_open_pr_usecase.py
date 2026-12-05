@@ -334,6 +334,45 @@ def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
     assert (result.base, github.pulled[0].base) == ("main", "main")
 
 
+def test_should_open_a_setup_pr_on_main_when_the_agent_named_the_story_kind(tmp_path):
+    # Arrange: the live slip, where a setup worktree asked for a `story` PR and got `staging`.
+    github = FakeGitHub()
+    worktree = tmp_path / "lab-1" / "story-todo-cli.setup"
+    worktree.mkdir(parents=True)
+    git = FakeGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/setup/add-toolchain": "c9"},
+    )
+    snapshots = FakeSnapshots(
+        {
+            "worktrees.json": {
+                "worktrees": [
+                    {
+                        "path": str(worktree),
+                        "kind": "setup",
+                        "branch": "setup/add-toolchain",
+                        "head": "c9",
+                        "dirty": False,
+                    }
+                ]
+            }
+        }
+    )
+    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path, FakeConfig(), snapshots, _plan(tmp_path))
+    params = {
+        **PARAMS,
+        "kind": "story",
+        "branch": "setup/add-toolchain",
+        "story_id": "todo-cli.setup",
+    }
+
+    # Act
+    result = target.execute(OpenPullRequestRequest.from_params(params, DEV))
+
+    # Assert
+    assert (result.base, github.pulled[0].base) == ("main", "main")
+
+
 def test_should_refuse_cf101_when_a_setup_pr_names_no_story():
     # Arrange
     target = OpenPullRequestRequest
