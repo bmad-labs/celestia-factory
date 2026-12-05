@@ -6,7 +6,7 @@ Plan: `plan-9-13.md`. Branch `feat/9-13-runner-runs-deployed`, from `main` at
 
 ## Commit
 
-One commit on this branch: `feat(9-13): run the deployed runtime and reload the runner`.
+Three commits on this branch: `9beeca9c` (the Story), `10bd6851` (fix round 1) and the fix-round-2 commit.
 
 ## Files
 
@@ -60,3 +60,16 @@ Round-1 findings A-H, all fixed on top of `9beeca9c`.
 Gates in Fix round 1: `ruff format --check` 1141 files; `ruff check` passed; `pytest` **6336 passed,
 0 failed** (6 min 31 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail. Reverted red: A, E, G.2,
 G.3, G.4. UAT `TC-9.13-01` stays `NOT RUN` (drivable, unscheduled).
+
+
+## Fix round 2
+
+The final targeted rows are fixed: H1 liveness from the session records and the pid, a success clears
+`registry/reload.json` and the `runtime-reload` row, the prune fails closed on an unreadable registry and
+sweeps stale hidden copies, the reload child re-reads the stop record, a failed redeploy writes no plist,
+the previous plist is restored after a failed new bootstrap, the end-to-end test uses a real tree and one
+tick, and the report/UAT text names the commits and the unmeasured gate.
+
+Gates in round 2: `ruff format --check` 1141 files; `ruff check` passed; `pytest` **6347 passed,
+0 failed** (6 min 36 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail. The suite grew by 11
+(6336 to 6347). UAT `TC-9.13-01` stays `NOT RUN`; its FULL gate is recorded as unmeasured.

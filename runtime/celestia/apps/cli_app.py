@@ -309,12 +309,12 @@ def _shims(home: FactoryHome) -> FileRuntimeShimsRepository:
     return FileRuntimeShimsRepository(home.bin, home.root.parent / "bin", _uv())
 
 
-def _session_shas(home: FactoryHome) -> tuple[str, ...]:
-    """The trees live sessions still run, so a CLI deploy never prunes one from under an Agent."""
+def _session_shas(home: FactoryHome) -> tuple[str, ...] | None:
+    """The trees live sessions run; None when the registry did not read, so nothing is pruned."""
     try:
         return tuple({entry.runtime_sha for entry in JsonRegistryRepository(home.sessions_file).sessions()})
     except KeyError, OSError, TypeError, ValueError:
-        return ()
+        return None
 
 
 def _saving(home: FactoryHome) -> tuple[str, ...] | None:

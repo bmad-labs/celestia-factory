@@ -136,6 +136,12 @@ def start(
             recorded = None
         if not runner.is_running() or not _runs_deployed(runner, recorded.sha if recorded else None):
             target = recorded if recorded is not None else deploy()
+            if not target.root.is_dir():
+                raise FactoryError(
+                    ErrorCode.CONFIG_MISSING,
+                    f"the deploy of {target.sha[:8]} is not on disk; no launchd job names a missing tree. "
+                    "Fix the deploy on `main`, then run `celestia start` again",
+                )
             launchd_job = job(target.root)
             # launchd does not create the folder of its log files.
             launchd_job.standard_error.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

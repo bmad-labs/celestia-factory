@@ -125,3 +125,24 @@ new tests rather than a one-line reversion.
 
 **New tests:** 19 added, 5 replaced; the suite grew by 14 (6322 to 6336). The added tests cover A, B, C,
 D, every G sub-case and the UAT-shaped loop flow.
+
+
+## Fix round 2
+
+| Row | Fix | Test that fails when reverted |
+| --- | --- | --- |
+| H1 | a session holds the old tree only while its newest record is not `session.ended` and its pid has an RSS reading; `DOWN` is kept as a second guard | `test_should_reload_when_a_session_really_ended_at_the_old_tree`; `test_should_reload_when_a_session_at_the_old_tree_has_no_process`; `test_should_wait_while_a_live_session_still_runs_the_old_tree` |
+| Clear on success | the loop clears `registry/reload.json` and the `runtime-reload` row when the running tree is the deploy | `test_should_clear_the_reload_record_and_row_when_the_runner_runs_the_deploy` |
+| Prune | an unreadable registry prunes nothing (`keep=None` skips the prune); a hidden copy older than 10 minutes is swept, a fresh one kept | `test_should_fail_closed_and_prune_nothing_when_the_registry_does_not_read`; `test_should_keep_every_tree_when_the_registry_did_not_read`; `test_should_remove_a_stale_hidden_copy_a_killed_deploy_left`; `test_should_keep_a_fresh_hidden_copy_of_a_deploy_in_flight` |
+| Stop in the child | the child re-reads `registry/stop.json` before the signal and before the bootstrap and exits on a stopped record | `test_should_skip_the_bootstrap_when_a_stop_is_recorded`; a finished stop still reloads |
+| Gone tree | a redeploy that still leaves no tree writes no plist and names the deploy | `test_should_write_no_plist_when_a_gone_tree_cannot_be_redeployed` |
+| Previous plist | on a failed new bootstrap the child restores the previous plist over the job file after the fallback, and a stale copy is dropped when no plist is loaded | `test_should_fall_back_to_the_previous_plist_and_write_the_marker_when_every_bootstrap_fails`; `test_should_drop_a_stale_previous_plist_when_no_plist_is_loaded` |
+| AC2 e2e | the new tree holds `celestia/apps/runner_app.py`, the job's program exists, one tick runs and a BUSY session becomes IDLE while the second process answers the new `runtime_sha` | `test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_ends` |
+| Text | the report names every commit; the UAT case says the gate is unmeasured, the precondition reads `.factory-runtime/VERSION`, and the marker is copied into the product tree | the report and the case |
+
+**Gates (round 2):** `ruff format --check` 1141 files already formatted; `ruff check` All checks passed!;
+`pytest` **6347 passed, 0 failed** (6 min 36 s); `node --test "installer/**/test_*.mjs"` 36 pass, 0 fail.
+
+**New tests:** 13 added, 2 replaced; the suite grew by 11 (6336 to 6347). Reverted and re-run red: H1
+(both ended and absent), the previous-plist restore and the gone-tree refusal; the stop-in-child, prune and
+clear-on-success tests assert their branch directly.

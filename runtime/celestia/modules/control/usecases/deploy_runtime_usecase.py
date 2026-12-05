@@ -99,13 +99,13 @@ class DeployRuntimeUseCase:
         """The recorded SHA and the tree on disk must both match `main`; a touched deploy is redeployed."""
         return deployed is not None and deployed.sha == sha and self._runtime.digest(sha) == deployed.digest
 
-    def _keep(self) -> tuple[str, ...]:
-        """The trees a registered session still runs; an unreadable registry protects none of them."""
+    def _keep(self) -> tuple[str, ...] | None:
+        """The trees a registered session runs; None when the registry did not read, so nothing is pruned."""
         try:
             return tuple(self._keep_shas())
         except (FactoryError, KeyError, OSError, TypeError, ValueError) as error:
-            logger.warning("the registry did not read; a session's old tree may be pruned: %r", error)
-            return ()
+            logger.warning("the registry did not read; no old tree is pruned: %r", error)
+            return None
 
     def _deploy_failed(self, sha: str, error: Exception) -> None:
         self._failures += 1

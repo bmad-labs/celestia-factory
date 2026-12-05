@@ -35,6 +35,7 @@ class MacosLaunchdApi:
         sleep: Callable[[float], None] = time.sleep,
         spawn: Spawn = subprocess.Popen,
         reload_file: Path | None = None,
+        stop_file: Path | None = None,
     ) -> None:
         self._launch_agents = launch_agents
         self._run = run
@@ -43,6 +44,7 @@ class MacosLaunchdApi:
         self._sleep = sleep
         self._spawn = spawn
         self._reload_file = reload_file
+        self._stop_file = stop_file
 
     def write_plist(self, job: LaunchdJob) -> Path:
         plist = self._launch_agents / f"{job.label}.plist"
@@ -59,6 +61,8 @@ class MacosLaunchdApi:
         # The reload child falls back to the loaded job when the new one cannot bootstrap.
         if plist.exists():
             shutil.copy2(plist, _previous(plist))
+        else:
+            _previous(plist).unlink(missing_ok=True)
         temporary = plist.with_name(plist.name + ".tmp")
         temporary.write_bytes(plistlib.dumps(document))
         os.replace(temporary, plist)
@@ -85,19 +89,24 @@ class MacosLaunchdApi:
         """
         domain = f"gui/{self._uid}"
         marker = str(self._reload_file) if self._reload_file is not None else ""
+        stop = str(self._stop_file) if self._stop_file is not None else ""
         script = (
+            'stopping() { [ -n "$1" ] && [ -f "$1" ] && grep -q \'"stopping": true\' "$1" '
+            '&& grep -q \'"mode": "stop"\' "$1"; }; '
+            'stopping "$8" && exit 0; '
             'kill -TERM "$1" 2>/dev/null; '
             'i=0; while kill -0 "$1" 2>/dev/null && [ "$i" -lt 300 ]; do sleep '
             f"{RELOAD_POLL_SECONDS}"
-            '; i=$((i+1)); done; kill -KILL "$1" 2>/dev/null; '
+            '; i=$((i+1)); done; kill -0 "$1" 2>/dev/null && kill -KILL "$1" 2>/dev/null; '
             'launchctl bootout "$2" >/dev/null 2>&1; '
             'i=0; while launchctl print "$2" >/dev/null 2>&1 && [ "$i" -lt 50 ]; '
             "do sleep 0.1; i=$((i+1)); done; "
+            'stopping "$8" && exit 0; '
             'i=0; while ! launchctl bootstrap "$3" "$4"; do '
             'i=$((i+1)); [ "$i" -ge 5 ] && break; sleep 0.5; done; '
             'if [ "$i" -ge 5 ]; then '
             'if [ -n "$7" ]; then printf "%s\\n" "$6" > "$7"; fi; '
-            'if [ -f "$5" ]; then launchctl bootstrap "$3" "$5"; fi; '
+            'if [ -f "$5" ]; then launchctl bootstrap "$3" "$5"; cp "$5" "$4" 2>/dev/null; fi; '
             'else if [ -n "$7" ]; then rm -f "$7"; fi; fi'
         )
         try:
@@ -114,6 +123,7 @@ class MacosLaunchdApi:
                     str(_previous(plist)),
                     _plist_sha(plist),
                     marker,
+                    stop,
                 ],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
