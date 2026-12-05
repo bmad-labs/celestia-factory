@@ -1,14 +1,15 @@
 # Fix report — Epic 9 court sweep
 
 Branch `fix/epic-9-court-sweep`, from `main` at `29e88def`. Source run:
-`tests/uat/run/2026-12-05-04/`. No design, `epics.md` or `tests/uat/run/` file changed.
+`tests/uat/run/2026-12-05-04/`. No `epics.md` or UAT run file changed. The only design change is the
+one-sentence `hung-session` row the leader approved for defect 4.
 
 | Defect | Commit |
 | --- | --- |
 | 1. Open Lab blocks the runner reload | `1ad544fc` |
 | 2. Placeholder never killed | `65d96c0e` |
 | 3. PO wake never lands | `65d96c0e` |
-| 4. DM wedge | Deferred — design decision (below) |
+| 4. DM wedge | `aab56742` |
 
 ## Defect 1 — an open Lab blocks the runner reload
 
@@ -94,13 +95,13 @@ AssertionError: assert [] == [('@7', '[factory-wake id=w-1] New work is waiting.
 runtime/celestia/modules/sessions/commands/handlers/test_wake_agent_handler.py:270
 ```
 
-## Defect 4 — the DM wedge (deferred, design decision)
+## Defect 4 — the DM wedge
 
 **Cause (verified in source).** A cross-session `SendMessage` writes only the `dm-*` Channel record
 (`runtime/celestia/modules/observing/usecases/record_sent_message_usecase.py:69`). It writes no inbox
-item and sends no `WakeAgentCommand`. The design says this on purpose
+item and sends no `WakeAgentCommand`; the design says this on purpose
 (`designs/03-ingress-api/rpc/hook.message-sent.md:6`). The health digest's `hung-session` row at
-`runtime/celestia/shared/domain/rules/health_digest.py:196` needs an **unacked inbox item**:
+`runtime/celestia/shared/domain/rules/health_digest.py` required an **unacked inbox item**:
 
 ```python
 items = unacked_by_agent.get(session.agent_id, ())
@@ -109,20 +110,32 @@ if not items:
 ```
 
 The DM acked its `build-result` item at 16:02. The Validator's message at 16:04 was not an item, so a
-busy or wedged DM had no item to key the row on. `RewakeInboxesUseCase` also had nothing to ring. The
-wake-path return for a busy Agent (`wake_agent_handler.py:101`) is correct by design.
+busy DM on a child shell had nothing to key the row on. `RewakeInboxesUseCase` also had nothing to ring.
+The wake-path return for a busy Agent (`wake_agent_handler.py:101`) is correct by design.
 
-**Why deferred.** The two fixes both change a decided contract:
+**Fix (leader decision).** The existing `hung-session` check now also covers a `busy` Agent whose
+oldest child command has run longer than `busy_no_progress_min`, with or without unacked items. The row
+names the Agent, the child command and its age, reaches the same digest item and DM wake, and kills
+nothing. The digest pass reads the child's age through the new `ProcessApi.age_seconds`; a child with
+no readable age proves nothing.
 
-1. `hook.message-sent` writes a pointer `message` item and wakes the receiver, like
-   `PostToChannelUseCase`. This makes an idle DM start and lets `hung-session` name a wedged one. It
-   contradicts `hook.message-sent.md:6` and risks a second turn for a message Claude already injected.
-2. `hung_sessions` names a busy Agent with no transcript growth even without an unacked item. This
-   contradicts Story 9.5 AC3, which requires unacked items.
+**Test.** `test_should_report_a_busy_agent_with_no_unacked_item_when_its_oldest_child_outlasts_the_window`
+and `test_should_report_nothing_when_the_busy_agents_oldest_child_is_younger_than_the_window` in
+`runtime/celestia/shared/domain/rules/test_health_digest.py`;
+`test_should_name_a_busy_agent_with_no_unacked_item_when_its_child_outlasts_the_window` in
+`runtime/celestia/modules/clocks/usecases/test_run_health_digest_usecase.py` proves the row, the DM item
+and the wake; `test_should_answer_the_elapsed_seconds_when_ps_prints_the_age` in
+`runtime/celestia/shared/api/impl/test_posix_process_api.py`.
 
-Both need `bmad-correct-course` and a design edit, which this branch may not make. Recommend option 1
-for the next Story: it reuses the inbox, the wake ladder and the existing rows, and a pointer item
-copies no text (D10).
+Red before:
+
+```text
+ValueError: not enough values to unpack (expected 1, got 0)
+runtime/celestia/modules/clocks/usecases/test_run_health_digest_usecase.py:960
+```
+
+The widened use is a one-sentence row in `designs/01-project-structure/modules.md` (Clocks module) and
+is noted in the Story 9.5 spec's deferred list.
 
 ## Verification
 
@@ -130,8 +143,8 @@ copies no text (D10).
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1151 files already formatted |
 | 2 | `ruff check` | All checks passed |
-| 3 | `pytest` | 6741 passed |
+| 3 | `pytest` | 6746 passed |
 | 4 | `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
 
-Targeted suites after the fixes: 203 passed. No UAT run was made; this branch changes no UAT file and
-the VM was not started.
+Targeted suites after the fixes: 203 passed; the health, digest and process suites: 109 passed. No UAT
+run was made; this branch changes no UAT file and the VM was not started.
