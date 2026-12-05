@@ -44,7 +44,13 @@ from celestia.shared.domain.rules.setup_worktree import (
     load_worktrees,
     recorded_setup_branch,
 )
-from celestia.shared.domain.rules.story_spec import spec_hint, spec_paths, spec_status
+from celestia.shared.domain.rules.story_spec import (
+    PROJECT_SPECS,
+    QUICK_SPECS,
+    spec_hint,
+    spec_paths,
+    spec_status,
+)
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
@@ -74,10 +80,11 @@ class ReadBuildResultUseCase:
 
     Only files answer: the spec's `status:` line, `HEAD` against the claim's `sha`, `git status`, and the
     branch's changed paths. The spec is the text of the commit `HEAD` names, so the result describes what
-    the branch pushes and an uncommitted flip stays `blocked`. The model's text is never read,
-    `FACTORY_RESULT` included (AD-6 `:236`). A result is written once per attempt and per HEAD: a repeat
-    read of the same HEAD writes nothing, so the loop that follows cannot turn one build into two records,
-    and a commit made after the read is read again.
+    the branch pushes and an uncommitted flip stays `blocked`; a setup Story is the one exception, because
+    its spec never exists on `main` and the flip stays uncommitted in its worktree (AD-23, J13). The
+    model's text is never read, `FACTORY_RESULT` included (AD-6 `:236`). A result is written once per
+    attempt and per HEAD: a repeat read of the same HEAD writes nothing, so the loop that follows cannot
+    turn one build into two records, and a commit made after the read is read again.
 
     Run evidence moves to `runs/<story-id>/` before `git status` is read, so `dirty` means "work the Story
     PR would miss" and not "the files the runner is about to take away" (AD-6 `:237`, D3). Nothing here
@@ -223,7 +230,11 @@ class ReadBuildResultUseCase:
             return None
         moved = self._keep_evidence(worktree, story_id)
         self._kept_evidence(story_id, attempt, moved)
-        specs = self._committed_specs(worktree, head, story_id)
+        specs = (
+            self._worktree_specs(worktree, story_id)
+            if self._setup_worktree(worktree)
+            else self._committed_specs(worktree, head, story_id)
+        )
         paths = tuple(path for path, _ in specs)
         spec_path = paths[0] if paths else spec_hint(story_id)
         outcome = build_outcome(
@@ -407,6 +418,37 @@ class ReadBuildResultUseCase:
             if text is not None:
                 found.append((path, text))
         return tuple(found)
+
+    def _setup_worktree(self, worktree: Path) -> bool:
+        """True when `worktree` is the recorded `setup/<slug>` worktree of a `kind: setup` Story.
+
+        A setup Story branches from `main`, where its spec does not exist, so the Dev writes the spec in
+        the worktree and leaves the flip uncommitted; the PR carries product files only (AD-23, J13).
+        """
+        branch = self._git.current_branch(worktree)
+        if branch is None or not branch.startswith(SETUP_PREFIX):
+            return False
+        document, transient = self._worktrees_document()
+        # An IO fault is unknown: the branch prefix still answers, and the PR proof decides the result.
+        return True if transient else recorded_setup_branch(document, worktree) == branch
+
+    def _worktree_specs(self, worktree: Path, story_id: str) -> tuple[tuple[str, str], ...]:
+        """This Story's specs in the worktree, including an uncommitted flip, with their text.
+
+        Only a setup Story reads its spec here; every other Story reads the commit `HEAD` names, because
+        its PR carries the spec (`_committed_specs`).
+        """
+        found = []
+        for folder in (QUICK_SPECS, PROJECT_SPECS):
+            root = worktree / folder
+            if not root.is_dir():
+                continue
+            found.extend(
+                path.relative_to(worktree).as_posix() for path in root.rglob("*.md") if path.is_file()
+            )
+        return tuple(
+            (path, (worktree / path).read_text(encoding="utf-8")) for path in spec_paths(found, story_id)
+        )
 
     def _keep_evidence(self, worktree: Path, story_id: str) -> list[str]:
         """Move the run's own result file and saved patches out of the worktree, before the PR exists."""
