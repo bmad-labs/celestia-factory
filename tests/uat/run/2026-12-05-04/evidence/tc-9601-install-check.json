@@ -1,0 +1,2 @@
+{"status": "refused", "code": "CF614", "message": "The product at /private/tmp/uat96 is missing bmad-build-auto (fallback bmad-build) and bmad-build; run `npx bmad-method@6.12.4 install` in /private/tmp/uat96, then run the check again"}
+exit=3

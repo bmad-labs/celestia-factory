@@ -1,0 +1,5 @@
+2026-12-05 15:54:35,973 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-12-05 15:54:41,231 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-12-05 15:54:46,480 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-12-05 15:54:51,727 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung
+2026-12-05 15:54:56,959 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: wake w-2 reached no rung

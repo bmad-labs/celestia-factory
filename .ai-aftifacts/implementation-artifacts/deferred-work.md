@@ -542,3 +542,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-6-start-refuses-a-missing-named-skill.md`
   summary: The Role-worktree loop tests every declared need in every shared worktree, not only the declaring Role's tree, so a stale `po` worktree can refuse the Dev's `bmad-build-auto` and the Dev's own tree is not singled out. Conservative and fresh-run safe.
   evidence: medium. `report-verify-9-6-final.md` F5. Blocker: Story 1.20's shared-Role worktrees follow `staging`. Unblock: the check pairs each Role with its own worktree.
+- source_spec: `tests/uat/run/2026-12-05-04/summary.md` (Epic 9 court sweep)
+  summary: The full-court sweep planned, built, validated and opened PR #60, then stopped at the App Validator → Delivery Manager handoff: a wedged DM, a PO wake that typed without submitting, a placeholder pane that was never killed, and an open Lab that blocked the runner reload until an operator killed the Validator.
+  evidence: high, observed live. `report-uat-epic-9.md`; fix batch `fix/epic-9-court-sweep`. The Stories' unit tests pass because each defect needs the live court's ordering and a wedged process. Blocker: the sweep rerun after the fixes. Unblock: a PASS journey with no operator workaround.

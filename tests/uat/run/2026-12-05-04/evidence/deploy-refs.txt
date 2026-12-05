@@ -1,0 +1,5 @@
+main=0550440054aa52c2f86695f319eca236251d4397 staging=0550440054aa52c2f86695f319eca236251d4397
+plan on staging: no
+specs on staging:        0
+.ai-aftifacts/planning-artifacts
+always_review: always_review = []                            # Silver risk-flag areas (FR-33), as globs

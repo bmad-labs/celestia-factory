@@ -1,0 +1,3 @@
+{"name":"factory-quality","output_summary":"failed: factory-quality/duplication","output_title":"failed: factory-quality/duplication"}
+{"name":"factory-quality/duplication","output_summary":"^[[32mJSON report saved to report/jscpd-report.json^[[39m\n^[[90mtime: 407.723ms^[[39m\n5.40372636355064\nnpm warn exec The following package was not found and will be installed: jscpd@5.4.3","output_title":"5.40373 \u003e base 5.39982"}
+{"name":"quality","output_summary":null,"output_title":null}

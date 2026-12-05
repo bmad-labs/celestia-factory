@@ -1,0 +1,35 @@
+{
+  "sessions": [
+    {
+      "agent_id": "lab-1-dev",
+      "role": "dev",
+      "session_id": "b935474c-85d9-4bde-83d3-dd1da3cdaf23",
+      "display_name": "Thoma",
+      "pid": 1003,
+      "window_id": "%0",
+      "marker": "n-654e12b9a1dcf754",
+      "runtime_sha": "a00a65aa8bc22a0cde2fcf43d72010e0aa416569",
+      "started_at": "2026-12-05T15:34:14Z",
+      "status": "idle",
+      "compactions": 0,
+      "compactions_unplanned": 0,
+      "messaging_socket": "/tmp/cc-socks/1003.sock",
+      "messaging_token": "d9af48f780d1a63cee10107a8224409a",
+      "profile": {
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "autocompact_window": 500000,
+        "active_compact_at": 0.8,
+        "active_compact_idle_min": 40,
+        "active_compact_idle_min_tokens": 100000,
+        "late_checkpoint_at": 0.9,
+        "checkpoint_wait_min": 10,
+        "max_compactions": 3,
+        "max_rss_mb": 6144,
+        "max_age_hours": 72
+      },
+      "story_id": "todo-cli.1"
+    }
+  ],
+  "updated_at": "2026-12-05T15:35:47Z"
+}

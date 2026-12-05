@@ -1,0 +1,8 @@
+== story/todo-cli.1-build-the-todo-cli-with-its-json-store-and-the-add-list-and-done-commands
+ - [deleted]         story/todo-cli.1-build-the-todo-cli-with-its-json-store-and-the-add-list-and-done-commands
+== story/todo-cli.1-create-the-todo-package-the-json-store-and-the-cli-entry-point
+ - [deleted]         story/todo-cli.1-create-the-todo-package-the-json-store-and-the-cli-entry-point
+== story/todo-cli.setup-pr-template-main
+ - [deleted]         story/todo-cli.setup-pr-template-main
+== story/todo-cli.setup-readme-add-readme-md-with-what-the-app-does-and-how-to-run-it
+ - [deleted]         story/todo-cli.setup-readme-add-readme-md-with-what-the-app-does-and-how-to-run-it

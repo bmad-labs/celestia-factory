@@ -1,0 +1,24 @@
+{
+  "updated_at": "2026-12-05T15:34:14Z",
+  "worktrees": [
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/validator",
+      "kind": "validator",
+      "owner": "lab-1-validator",
+      "lab_id": "lab-1",
+      "branch": "origin/staging",
+      "head": "8e73e01be44db6407bc04b58bfa0454a86643f25",
+      "dirty": false
+    },
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/story-todo-cli.1",
+      "kind": "story",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "todo-cli.1",
+      "branch": "story/todo-cli.1-build-the-todo-cli-with-its-json-store-and-the-add-list-and-done-commands",
+      "head": "b6f259c25897b124b2a3a147534a49d307ef1313",
+      "dirty": false
+    }
+  ]
+}

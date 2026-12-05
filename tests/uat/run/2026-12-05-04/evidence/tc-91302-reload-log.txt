@@ -1,0 +1,7 @@
+2026-12-05 16:20:14,489 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: architect: restarts at its next safe point (runtime-update)
+2026-12-05 16:20:14,618 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: operations-director: restarts at its next safe point (runtime-update)
+2026-12-05 16:20:14,745 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: review-lead: restarts at its next safe point (runtime-update)
+2026-12-05 16:20:14,892 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: delivery-manager: restarts at its next safe point (runtime-update)
+2026-12-05 16:21:06,957 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: po: restarts at its next safe point (runtime-update)
+2026-12-05 16:28:51,251 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime d47cb02207171d18024da077197ccfdd83e03494 when its sessions have restarted
+2026-12-05 16:28:52,171 INFO celestia.runner: MARKER_9_13_UAT the deployed runner is running

@@ -1,0 +1,2 @@
+Stopped. No Agent runs.
+exit=0
