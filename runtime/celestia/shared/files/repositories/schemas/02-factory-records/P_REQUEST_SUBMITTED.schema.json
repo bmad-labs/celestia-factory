@@ -69,6 +69,14 @@
       "description": "board-status: the board column"
     }
   },
+  "dependentRequired": {
+    "dev_pronouns": [
+      "validator_pronouns"
+    ],
+    "validator_pronouns": [
+      "dev_pronouns"
+    ]
+  },
   "allOf": [
     {
       "if": {

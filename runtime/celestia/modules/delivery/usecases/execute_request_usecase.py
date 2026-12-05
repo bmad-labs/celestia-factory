@@ -1686,7 +1686,7 @@ class ExecuteRequestUseCase:
             logger.warning("%s did not write after %s: %s", CONTACTS, lab_id, error)
 
     def _check_same_lab(self, opened: Record, create: LabCreate) -> None:
-        """A retry names the same unit and the three names as the record it replays (`CF101`)."""
+        """A retry names the same unit, three names and two pronoun values as the record (`CF101`)."""
         recorded = (
             opened.fields.get("work_unit"),
             opened.fields.get("lab_name"),

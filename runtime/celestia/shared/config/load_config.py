@@ -168,14 +168,24 @@ def _load_term_set(config_directory: Path, validator: SchemaValidator, active_te
     names = dict(term_set["names"])
     seen: dict[str, str] = {}
     for fixed_id, value in names.items():
-        name = name_of(value)
-        if not name:
-            detail = "must be a string"
-            if isinstance(value, str) or (isinstance(value, Mapping) and isinstance(value.get("name"), str)):
-                detail = "must not be blank"
+        raw_name = value if isinstance(value, str) else None
+        if isinstance(value, Mapping):
+            raw_name = value.get("name")
+        if not isinstance(raw_name, str):
             raise ConfigError(
                 ErrorCode.CONFIG_INVALID,
-                f"{relative_path}: names.{fixed_id}: the display name {detail}",
+                f"{relative_path}: names.{fixed_id}: the display name must be a string",
+            )
+        name = name_of(value)
+        if not lab_name_key(name):
+            raise ConfigError(
+                ErrorCode.CONFIG_INVALID,
+                f"{relative_path}: names.{fixed_id}: the display name must not be blank",
+            )
+        if "(" in name or ")" in name:
+            raise ConfigError(
+                ErrorCode.CONFIG_INVALID,
+                f"{relative_path}: names.{fixed_id}: the display name may not hold parentheses",
             )
         key = lab_name_key(name)
         if key in seen:
@@ -184,23 +194,31 @@ def _load_term_set(config_directory: Path, validator: SchemaValidator, active_te
                 f"{relative_path}: names.{fixed_id}: the display name repeats names.{seen[key]}",
             )
         seen[key] = fixed_id
-        if isinstance(value, Mapping) and "pronouns" in value:
-            pronouns = value["pronouns"]
-            if not isinstance(pronouns, str):
-                raise ConfigError(
-                    ErrorCode.CONFIG_INVALID,
-                    f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must be a string",
-                )
-            if not pronouns.strip():
-                raise ConfigError(
-                    ErrorCode.CONFIG_INVALID,
-                    f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must not be blank",
-                )
-            if not pronouns_are_valid(pronouns):
-                raise ConfigError(
-                    ErrorCode.CONFIG_INVALID,
-                    f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must be 1 to 40 characters",
-                )
+        if isinstance(value, Mapping):
+            normalized = dict(value)
+            normalized["name"] = name
+            if "pronouns" in normalized:
+                pronouns = normalized["pronouns"]
+                if not isinstance(pronouns, str):
+                    raise ConfigError(
+                        ErrorCode.CONFIG_INVALID,
+                        f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must be a string",
+                    )
+                if not pronouns.strip():
+                    raise ConfigError(
+                        ErrorCode.CONFIG_INVALID,
+                        f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must not be blank",
+                    )
+                if not pronouns_are_valid(pronouns):
+                    raise ConfigError(
+                        ErrorCode.CONFIG_INVALID,
+                        f"{relative_path}: names.{fixed_id}.pronouns: the pronouns must be 1 to 40 "
+                        "characters",
+                    )
+                normalized["pronouns"] = pronouns.strip()
+            names[fixed_id] = normalized
+        else:
+            names[fixed_id] = name
     return TermSet(
         name=term_set["name"],
         lab_naming_prompt=term_set["lab_naming_prompt"],

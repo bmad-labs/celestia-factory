@@ -124,7 +124,7 @@ def pronouns_of(value: object) -> str:
     """The pronouns a Term Set entry carries, or `they/them` when it carries none.
 
     A bare name has no pronoun, and neither has an object without one, so both read `they/them` (FR-37).
-    The loader refuses a `pronouns` value that is not a `she/her` string as `CF608` before a reader sees it.
+    The loader refuses a `pronouns` value outside the schemas' 1-to-40-character string as `CF608`.
     """
     if isinstance(value, Mapping):
         pronouns = value.get("pronouns")
@@ -134,7 +134,7 @@ def pronouns_of(value: object) -> str:
 
 
 def pronouns_are_valid(value: object) -> bool:
-    """True for the 1-to-40-character string both request schemas accept, once surrounding space is gone."""
+    """True for the 1-to-40-character string the request and Term Set schemas accept, once space is gone."""
     if not isinstance(value, str):
         return False
     return 0 < len(value.strip()) <= 40
