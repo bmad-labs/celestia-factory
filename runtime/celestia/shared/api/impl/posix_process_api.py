@@ -26,9 +26,10 @@ class PosixProcessApi:
         self._signal(pid, signal.SIGKILL)
 
     def children(self, pid: int) -> list[int]:
+        """The direct children of `pid`, oldest first by elapsed time; an unparseable time keeps pid order."""
         try:
             completed = self._run(
-                ["ps", "-A", "-o", "pid=,ppid="],
+                ["ps", "-A", "-o", "pid=,ppid=,etime="],
                 capture_output=True,
                 encoding="utf-8",
                 timeout=PS_TIMEOUT_SECONDS,
@@ -36,12 +37,14 @@ class PosixProcessApi:
             )
         except (subprocess.SubprocessError, OSError) as error:
             raise FactoryError(ErrorCode.UNKNOWN, f"ps could not list processes: {error}") from None
-        children = []
+        children: list[tuple[int, int, int]] = []
         for line in completed.stdout.splitlines():
             fields = line.split()
-            if len(fields) == 2 and int(fields[1]) == pid:
-                children.append(int(fields[0]))
-        return children
+            if len(fields) != 3 or not fields[0].isdigit() or int(fields[1]) != pid:
+                continue
+            elapsed = _elapsed_seconds(fields[2])
+            children.append((elapsed if elapsed is not None else -1, int(fields[0]), len(children)))
+        return [child for _, child, _ in sorted(children, key=lambda row: (-row[0], row[2]))]
 
     def rss_mb(self, pid: int) -> int | None:
         """`ps -o rss=` answers kilobytes; a gone pid or a failed `ps` answers nothing, and the check is skipped."""
@@ -85,3 +88,20 @@ class PosixProcessApi:
             raise FactoryError(
                 ErrorCode.UNKNOWN, f"the signal {signal_number} did not reach pid {pid}: {error}"
             ) from None
+
+
+def _elapsed_seconds(text: str) -> int | None:
+    """The seconds `ps -o etime=` prints (`[[dd-]hh:]mm:ss`), locale-free; None when it does not parse."""
+    days, _, clock = text.partition("-")
+    if not days.isdigit():
+        days, clock = "0", text
+    parts = clock.split(":")
+    if not parts or any(not part.isdigit() for part in parts):
+        return None
+    numbers = [int(part) for part in parts]
+    if len(numbers) > 3:
+        return None
+    seconds = 0
+    for number in numbers:
+        seconds = seconds * 60 + number
+    return int(days) * 86400 + seconds

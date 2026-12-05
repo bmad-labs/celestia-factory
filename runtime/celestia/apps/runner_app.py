@@ -631,6 +631,8 @@ def build_runner(
         bus,
         outside.clock(records),
         home.gate,
+        config_repository,
+        ClaudeTranscriptRepository(home.claude_config),
     )
     archive_stale_health = ArchiveStaleHealthUseCase(health, records, outside.clock(records))
     for timer, named in clocks_module.timer_entries(

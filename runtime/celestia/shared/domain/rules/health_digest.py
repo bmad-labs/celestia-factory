@@ -5,7 +5,7 @@ and decide when a digest is due. A problem is `(check, subject)`: the pair dedup
 later digest what is new.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
@@ -13,14 +13,16 @@ from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.timings import HEALTH_DIGEST_INTERVAL, HEALTH_STALL_WINDOW
+from celestia.shared.domain.entities.help_request import HelpRequest
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
+from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.inbox import ITEM, summary
 from celestia.shared.domain.rules.lesson_evidence import PASSING
-from celestia.shared.domain.rules.live_session import live_dev_session
+from celestia.shared.domain.rules.live_session import is_live, live_dev_session
 from celestia.shared.domain.rules.review_packet import newest_checks
 from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -30,13 +32,20 @@ STUCK_LAB = "stuck-lab"
 STALE_CLAIM = "stale-claim"
 STAGING_FAILING = "staging-failing"
 DEPENDENCY_CHANGED = "dependency-changed"
+BLOCKED_SESSION = "blocked-session"
+HUNG_SESSION = "hung-session"
 DEPENDENCY_KEY = "plan:depends-on:"
 DEPENDENCY_UNREADABLE = "plan:depends-on-unreadable"
 HEALTH_PROBLEM = "health-problem"
 HEALTH_ITEM = "health"
+MESSAGE_ITEM = "message"
 RUNNER = "runner"
+EARLY_DIGEST_PREFIX = f"{RUNNER}:health-early:"
 DELIVERY_MANAGER = Role.DELIVERY_MANAGER.value
 DEV_AGENT = Role.DEV.value
+VALIDATOR_AGENT = Role.VALIDATOR.value
+BUILD_RESULT = "run.build-result"
+IN_REVIEW = "in-review"
 
 
 @dataclass(frozen=True)
@@ -76,6 +85,142 @@ def stuck_labs(
             Problem(STUCK_LAB, run.story_id, f"building in {run.lab_id} with no record for {minutes} minutes")
         )
     return tuple(found)
+
+
+def blocked_sessions(
+    logs: Iterable[Sequence[Record]],
+    sessions: Iterable[Session],
+    locks: SessionLockApi,
+    process: ProcessApi,
+    help_requests: Iterable[HelpRequest],
+) -> tuple[Problem, ...]:
+    """Every Agent the run needs but no live session answers, and every Agent that waits for the User.
+
+    A `building` run whose result is `in-review` hands the Story to the Lab's App Validator; while that
+    session is absent nothing retries the hand-off, so the Story silently waits. A `waiting` Agent is the
+    User's turn, and the Delivery Manager must see it as one problem rather than infer it from a still
+    inbox. A help request to an Agent with no live session is the same kind of wait.
+    """
+    entries = list(sessions)
+    found: list[Problem] = []
+    for records in logs:
+        run = Run.from_records(records)
+        if run.state is not RunState.BUILDING or run.lab_id is None:
+            continue
+        if not _in_review_result(records):
+            continue
+        owner = f"{run.lab_id}-{VALIDATOR_AGENT}"
+        if _live_agent(entries, owner, locks, process) is None:
+            found.append(
+                Problem(
+                    STUCK_LAB,
+                    run.story_id,
+                    f"Story {run.story_id} at building in {run.lab_id} with an in-review result; "
+                    f"no live {owner}",
+                )
+            )
+    for session in entries:
+        if session.status in (SessionStatus.BLOCKED, SessionStatus.WAITING) and is_live(
+            session, locks, process
+        ):
+            found.append(Problem(BLOCKED_SESSION, session.agent_id, "waiting for the User"))
+    found.extend(unanswered_help_requests(help_requests, entries, locks, process))
+    return tuple(found)
+
+
+def unanswered_help_requests(
+    help_requests: Iterable[HelpRequest],
+    sessions: Iterable[Session],
+    locks: SessionLockApi,
+    process: ProcessApi,
+) -> tuple[Problem, ...]:
+    """Every open Help Request whose helper has no live session; the subject is the missing helper."""
+    entries = list(sessions)
+    return tuple(
+        Problem(
+            HEALTH_PROBLEM,
+            f"{helper}:{request.id}",
+            f"{helper}: help request {request.id} has no live session",
+        )
+        for request in help_requests
+        if request.is_open
+        for helper in request.helpers
+        if _live_agent(entries, helper, locks, process) is None
+    )
+
+
+def unanswered_messages(
+    sessions: Iterable[Session],
+    unacked_by_agent: Mapping[str, Sequence[Record]],
+    locks: SessionLockApi,
+    process: ProcessApi,
+) -> tuple[Problem, ...]:
+    """Every unacked `message` item whose Agent has no live session; one row per item.
+
+    A Channel post writes a `message` item, and a stopped Agent leaves it unread with no wake. The row is
+    keyed by the Agent and the item so two messages to one gone Agent stay two rows.
+    """
+    entries = list(sessions)
+    return tuple(
+        Problem(
+            HEALTH_PROBLEM,
+            f"{session.agent_id}:{item.id}",
+            f"{session.agent_id}: message item {item.id} waits; no live session",
+        )
+        for session in entries
+        if not is_live(session, locks, process)
+        for item in unacked_by_agent.get(session.agent_id, ())
+        if item.fields.get("item") == MESSAGE_ITEM
+    )
+
+
+def hung_sessions(
+    sessions: Iterable[Session],
+    unacked_by_agent: Mapping[str, Sequence[Record]],
+    last_growth: Mapping[str, datetime | None],
+    child_commands: Mapping[str, str | None],
+    clock: ClockApi,
+    minutes: int,
+) -> tuple[Problem, ...]:
+    """Every `busy` Agent whose unacked work waited `minutes` with no transcript growth.
+
+    Nothing is signalled: the report names the oldest item and the oldest child command so the Delivery
+    Manager can act, and the wake rule stays as it is. A transcript that does not read counts as no
+    growth. The clock starts at the later of the oldest unacked item, the last growth and the session's
+    own start, and it runs in awake time, so a sleep or a fresh relaunch is never blamed on the Agent.
+    """
+    found: list[Problem] = []
+    for session in sessions:
+        if session.status is not SessionStatus.BUSY:
+            continue
+        items = unacked_by_agent.get(session.agent_id, ())
+        if not items:
+            continue
+        oldest = items[0]
+        moment = _moment(oldest.time) or session.started_at
+        growth = last_growth.get(session.agent_id) or session.started_at
+        since = max(moment, growth, session.started_at)
+        stalled = int(clock.awake_since(since).total_seconds // 60)
+        if stalled < minutes:
+            continue
+        command = child_commands.get(session.agent_id) or "none"
+        found.append(
+            Problem(
+                HUNG_SESSION,
+                session.agent_id,
+                f"busy with no progress for {stalled} minutes; oldest item {oldest.id}; "
+                f"oldest child command: {command}",
+            )
+        )
+    return tuple(found)
+
+
+def problems_in(record: Record | None) -> tuple[Problem, ...]:
+    """The problems an earlier digest named, so a loop pass can carry them forward unchanged."""
+    return tuple(
+        Problem(str(entry.get("check")), str(entry.get("subject")), str(entry.get("detail", "")))
+        for entry in _problems_of(record)
+    )
 
 
 def stale_claims(
@@ -192,21 +337,31 @@ def new_problems(
     """
     named = _keys(_problems_of(previous))
     still_held = named if held is None else {key for digest in held for key in _keys(_problems_of(digest))}
-    return tuple(
-        problem
-        for problem in current
-        if (problem.check, problem.subject) not in named or (problem.check, problem.subject) not in still_held
-    )
+    return tuple(problem for problem in current if (problem.check, problem.subject) not in still_held)
 
 
 def last_digest(records: Iterable[Record]) -> Record | None:
-    """The newest `health.digest` of `health.jsonl`: the record that is the digest clock (AD-12)."""
+    """The newest `health.digest` of `health.jsonl`: the record that decides what is new."""
     digests = [record for record in records if record.kind == HEALTH_DIGEST]
     return digests[-1] if digests else None
 
 
+def last_scheduled_digest(records: Iterable[Record]) -> Record | None:
+    """The newest digest the 15-minute clock wrote; an early Agent-row write is not the clock.
+
+    An early digest carries the earlier problems forward, so it still decides what is new; it must not
+    move the 15-minute cadence that runs the four scheduled checks (W2).
+    """
+    digests = [
+        record
+        for record in records
+        if record.kind == HEALTH_DIGEST and not record.request_id.startswith(EARLY_DIGEST_PREFIX)
+    ]
+    return digests[-1] if digests else None
+
+
 def digest_due(previous: Record | None, clock: ClockApi) -> bool:
-    """True when no digest exists, or one digest period of awake time passed since the newest one.
+    """True when no scheduled digest exists, or one period of awake time passed since it.
 
     The clock is read here and never by a timer: awake time leaves out every logged sleep, so a Mac that
     slept through the window owes no digest (AD-12). A record whose `time` does not parse is treated as
@@ -221,14 +376,16 @@ def digest_due(previous: Record | None, clock: ClockApi) -> bool:
     return awake.total_seconds >= HEALTH_DIGEST_INTERVAL.total_seconds()
 
 
-def digest_record(problems: Sequence[Problem], now: datetime) -> Record:
+def digest_record(problems: Sequence[Problem], now: datetime, scheduled: bool = True) -> Record:
     """One `health.digest`: `ok` only when nothing is wrong, and its instant is the request id.
 
     The id carries microseconds, so two passes in one minute never share an idempotency key: a differing
-    problem set would otherwise be refused as `CF104` and that digest lost.
+    problem set would otherwise be refused as `CF104` and that digest lost. An early Agent-row write names
+    `health-early`, so no later pass mistakes it for the 15-minute clock (W2).
     """
     fields = {"ok": not problems, "problems": [asdict(problem) for problem in problems]}
-    return Record.create(RUNNER, HEALTH_DIGEST, f"{RUNNER}:health:{now:%Y-%m-%dT%H:%M:%S.%f}", fields, now)
+    name = "health" if scheduled else "health-early"
+    return Record.create(RUNNER, HEALTH_DIGEST, f"{RUNNER}:{name}:{now:%Y-%m-%dT%H:%M:%S.%f}", fields, now)
 
 
 def digest_item(problems: Sequence[Problem], digest: Record, now: datetime) -> Record:
@@ -236,6 +393,31 @@ def digest_item(problems: Sequence[Problem], digest: Record, now: datetime) -> R
     text = "Health digest found " + "; ".join(f"{problem.check} {problem.subject}" for problem in problems)
     fields = {"to": DELIVERY_MANAGER, "item": HEALTH_ITEM, "ref": digest.id, "summary": summary(text)}
     return Record.create(RUNNER, ITEM, f"{RUNNER}:health-item:{digest.id}", fields, now)
+
+
+def _live_agent(
+    sessions: Iterable[Session], agent_id: str, locks: SessionLockApi, process: ProcessApi
+) -> Session | None:
+    """The live session of one Agent id, or None; a shared Role and a Lab member read the same way."""
+    return next(
+        (
+            session
+            for session in sessions
+            if session.agent_id == agent_id and is_live(session, locks, process)
+        ),
+        None,
+    )
+
+
+def _in_review_result(records: Sequence[Record]) -> bool:
+    """True when the attempt's newest `run.build-result` after its claim says `in-review`."""
+    claimed, result = False, None
+    for record in records:
+        if record.kind == "run.state-changed" and record.fields.get("to") == "claimed":
+            claimed, result = True, None
+        elif record.kind == BUILD_RESULT and claimed:
+            result = record.fields.get("status")
+    return result == IN_REVIEW
 
 
 def _stalled_minutes(records: Sequence[Record], clock: ClockApi) -> int | None:

@@ -308,7 +308,8 @@ and no move clears it.
 ## Merge a Plan PR
 
 A Plan PR changes the plan, not product code. Two paths decide it, and the runner picks one from the
-plan the PR carries:
+plan the PR carries. Ask the Review Lead to review the head, then request the merge on its `approve`
+verdict at that SHA; never recheck on a timer.
 
 - **Inside an approved work unit.** When the PR changes only Stories of a work unit that already holds
   `approved_by:`, the Review Lead's `approve` verdict at the head SHA is the whole approval. Read the
@@ -487,7 +488,8 @@ the digest it names with `celestia records show` `--record health` `--id <ref>`,
 `celestia records tail --record health --n 1`.
 
 Each problem names its `check`, its `subject` and a `detail` in plain words. The checks are `stuck-lab`,
-`stale-claim`, `staging-failing`, `dependency-changed` and `health-problem`.
+`stale-claim`, `staging-failing`, `dependency-changed`, `blocked-session`, `hung-session` and
+`health-problem`.
 
 Give each problem one of three answers:
 
