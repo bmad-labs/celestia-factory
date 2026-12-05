@@ -42,8 +42,8 @@ def _is_agent(fixed_id: str) -> bool:
     return fixed_id in {role.value for role in Role} or LAB_AGENT.fullmatch(fixed_id) is not None
 
 
-def _lab_names(lab_records: Iterable[Record]) -> dict[str, str]:
-    """The member names of the Labs still open: `lab.created` gives them, `lab.destroyed` takes them away."""
+def _open_labs(lab_records: Iterable[Record]) -> dict[str, Record]:
+    """The Labs still open: `lab.created` gives them, `lab.destroyed` takes them away."""
     created: dict[str, Record] = {}
     for record in lab_records:
         lab_id = record.fields.get("lab_id")
@@ -53,8 +53,13 @@ def _lab_names(lab_records: Iterable[Record]) -> dict[str, str]:
             created[lab_id] = record
         elif record.kind == LAB_DESTROYED:
             created.pop(lab_id, None)
+    return created
+
+
+def _lab_names(lab_records: Iterable[Record]) -> dict[str, str]:
+    """The member names of the Labs still open, keyed by the display name each Agent answers to."""
     names: dict[str, str] = {}
-    for lab_id, record in created.items():
+    for lab_id, record in _open_labs(lab_records).items():
         for member, field in LAB_MEMBERS:
             name = record.fields.get(field)
             if isinstance(name, str) and name:

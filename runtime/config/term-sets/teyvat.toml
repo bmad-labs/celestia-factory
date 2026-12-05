@@ -5,15 +5,17 @@ lab_naming_prompt = """Name this Domain after a nation, city or landmark of Teyv
 Pick two Genshin Impact characters tied to that place who have not been used in this project: the first, a maker or \
 builder, is the Dev Agent; the second, a careful checker, detective or enforcer, is the App Validator. Never use the \
 fixed Role names (Asmoday, Neuvillette, Nahida, Zhongli). If every fitting place or character is already used, invent \
-a new place or character that fits Teyvat's world: its nations, elements and cultures. Give one line on why each fits."""
+a new place or character that fits Teyvat's world: its nations, elements and cultures. Give one line on why each fits. \
+Return each member's name with its pronouns (for example `{ name = "<character>", pronouns = "she/her" }`); a character \
+with no clear pronouns reads `they/them`."""
 
 [names]
-factory = "Celestia Factory"
-operations-director = "Asmoday"
-review-lead = "Neuvillette"
-delivery-manager = "Domain Keeper"
-po = "Nahida"
-architect = "Zhongli"
-user = "Phanes"
-lab = "Domain"
-factory-wiki = "Irminsul"
+factory = { name = "Celestia Factory", pronouns = "they/them" }
+operations-director = { name = "Asmoday", pronouns = "they/them" }
+review-lead = { name = "Neuvillette", pronouns = "he/him" }
+delivery-manager = { name = "Domain Keeper", pronouns = "they/them" }
+po = { name = "Nahida", pronouns = "she/her" }
+architect = { name = "Zhongli", pronouns = "he/him" }
+user = { name = "Phanes", pronouns = "they/them" }
+lab = { name = "Domain", pronouns = "they/them" }
+factory-wiki = { name = "Irminsul", pronouns = "they/them" }

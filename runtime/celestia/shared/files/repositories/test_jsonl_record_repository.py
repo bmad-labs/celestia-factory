@@ -568,6 +568,31 @@ def test_should_note_nothing_when_the_record_is_invalid(tmp_path):
     assert journal.noted == []
 
 
+def test_should_refuse_a_submitted_lab_create_with_one_pronoun_field_when_the_schema_is_read(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    record = Record.create(
+        "delivery-manager",
+        "request.submitted",
+        "delivery-manager:request:lab-create:partial",
+        {
+            "action": "lab-create",
+            "lab_id": "lab-1",
+            "work_unit": "epic-1",
+            "names": {"lab": "Liyue", "dev": "Keqing", "validator": "Ganyu"},
+            "dev_pronouns": "she/her",
+        },
+        NOW,
+    )
+
+    # Act
+    with pytest.raises(FactoryError) as caught:
+        target.append("requests.jsonl", record)
+
+    # Assert
+    assert caught.value.error_code is ErrorCode.INPUT_INVALID
+
+
 def test_should_note_the_path_before_the_line_is_on_disk_when_a_record_is_appended(tmp_path):
     # Arrange
     journal = FakeWriteJournal(tmp_path)

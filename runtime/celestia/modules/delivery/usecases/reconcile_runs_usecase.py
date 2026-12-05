@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
@@ -9,6 +10,7 @@ from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.requests import DONE, REFUSED, REQUESTS_LOG, SUBMITTED
+from celestia.shared.domain.entities.config import name_of
 from celestia.shared.domain.entities.control import CONTROL, ControlState
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.session import Session
@@ -22,6 +24,7 @@ from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.shared.domain.rules.story_worktree import story_worktree
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 logger = logging.getLogger(__name__)
@@ -131,7 +134,12 @@ class ReconcileRunsUseCase:
             try:
                 self._execute_request.execute(_request_from(record))
             except (FactoryError, OSError) as error:
-                logger.warning("request %s was replayed and refused: %s", record.id, error)
+                logger.warning(
+                    "request %s (%s) was replayed and refused: %s",
+                    record.id,
+                    record.fields.get("action"),
+                    error,
+                )
 
     def _head(self, run: Run) -> str | None:
         """The worktree HEAD a result must name, or None when this run has no build to read yet.
@@ -166,8 +174,41 @@ class ReconcileRunsUseCase:
 
 
 def _request_from(record) -> ExecuteRequestRequest:
-    """The request one `request.submitted` record holds, as the Delivery Manager asked it."""
+    """The request one `request.submitted` record holds, as the Delivery Manager asked it.
+
+    The record keeps the bare names and the two pronouns apart, so the rebuild puts the object form back
+    and the replayed ask writes the same record. A record written before the pronoun fields keeps its bare
+    names and replays without them, so its identity does not change. A row that holds only one pronoun
+    field, or the round-2 `Name (pronouns)` names, is refused with a sentence rather than dropped.
+    """
     fields = record.fields
     params = {"request_id": record.request_id}
     params.update({name: fields[name] for name in REQUEST_FIELDS if name in fields})
-    return ExecuteRequestRequest.from_params(params, Caller(str(record.agent), Role.DELIVERY_MANAGER))
+    request = ExecuteRequestRequest.from_params(params, Caller(str(record.agent), Role.DELIVERY_MANAGER))
+    names = request.names
+    if not isinstance(names, dict):
+        return request
+    members = ("dev", "validator")
+    held = [member for member in members if isinstance(fields.get(f"{member}_pronouns"), str)]
+    if len(held) == 1:
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID,
+            "request.submitted: a lab-create row holds one pronoun field; hold both or neither",
+        )
+    if not held:
+        old = [
+            member
+            for member in members
+            if isinstance(names.get(member), str) and ("(" in names[member] or ")" in names[member])
+        ]
+        if old:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"request.submitted: names.{old[0]} holds the old `Name (pronouns)` shape; "
+                "resend the lab-create",
+            )
+        return replace(request, carry_pronouns=False)
+    bare = {key: name_of(value) for key, value in names.items()}
+    for member in members:
+        bare[member] = {"name": bare[member], "pronouns": fields[f"{member}_pronouns"].strip()}
+    return replace(request, names=bare)

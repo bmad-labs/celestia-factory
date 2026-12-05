@@ -3,7 +3,13 @@ from types import MappingProxyType
 
 import pytest
 
-from celestia.shared.domain.entities.config import Profile, TermSet, name_of
+from celestia.shared.domain.entities.config import (
+    Profile,
+    TermSet,
+    name_of,
+    pronouns_are_valid,
+    pronouns_of,
+)
 
 TEYVAT_NAMES = {
     "factory": "Celestia Factory",
@@ -140,16 +146,96 @@ def test_should_answer_no_name_when_a_term_set_value_has_no_string_name():
     assert names_by_id == {"po": "", "lab": ""}
 
 
+def test_should_read_they_them_when_a_term_set_entry_has_no_pronouns():
+    # Arrange
+    entries = [
+        "Nahida",
+        {"name": "Zhongli"},
+        {"name": "Phanes", "pronouns": ""},
+    ]
+
+    # Act
+    pronouns = [pronouns_of(entry) for entry in entries]
+
+    # Assert
+    assert pronouns == ["they/them", "they/them", "they/them"]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ({"name": "Nahida", "pronouns": "she/her"}, "she/her"),
+        ({"name": "Nahida", "pronouns": "  she/her  "}, "she/her"),
+        ("Nahida", "they/them"),
+        ({"name": "Nahida"}, "they/them"),
+        ({"name": "Nahida", "pronouns": ""}, "they/them"),
+        (None, "they/them"),
+    ],
+    ids=["an-object", "padded-pronouns", "a-string", "no-pronouns", "empty-pronouns", "none"],
+)
+def test_should_read_the_pronouns_whichever_form_the_value_holds(value, expected):
+    # Arrange
+    entry = value
+
+    # Act
+    pronouns = pronouns_of(entry)
+
+    # Assert
+    assert pronouns == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("she/her", True),
+        ("they/them", True),
+        ("any", True),
+        ("she / her", True),
+        ("she/her (preferred)", True),
+        ("она/её", True),
+        ("", False),
+        ("   ", False),
+        (None, False),
+        ("a" * 41, False),
+        ("a" * 40, True),
+    ],
+    ids=[
+        "a-pair",
+        "they-them",
+        "one-word",
+        "spaced",
+        "a-qualifier",
+        "non-ascii",
+        "blank",
+        "spaces-only",
+        "none",
+        "too-long",
+        "forty-characters",
+    ],
+)
+def test_should_answer_whether_the_value_fits_the_pronoun_field_when_it_is_read(value, expected):
+    # Arrange
+    entry = value
+
+    # Act
+    valid = pronouns_are_valid(entry)
+
+    # Assert
+    assert valid is expected
+
+
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
         ("Nahida", "Nahida"),
+        ("  Nahida  ", "Nahida"),
         ({"name": "Nahida", "pronouns": "she/her"}, "Nahida"),
         ({}, ""),
         ({"name": 5}, ""),
+        ("   ", ""),
         (None, ""),
     ],
-    ids=["a-string", "an-object", "an-empty-object", "a-number-name", "none"],
+    ids=["a-string", "padded", "an-object", "an-empty-object", "a-number-name", "spaces", "none"],
 )
 def test_should_read_the_display_name_whichever_form_the_value_holds(value, expected):
     # Arrange

@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from celestia.modules.github_writes.models.requests.agent_call import bound_caller
+from celestia.shared.domain.entities.config import name_of, pronouns_of
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
@@ -27,6 +28,8 @@ class ExecuteRequestRequest:
     work_unit: str | None = None
     names: dict[str, object] | None = None
     board_status: str | None = None
+    # A record written before the pronoun fields replays without them, so its identity stays unchanged.
+    carry_pronouns: bool = True
 
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> ExecuteRequestRequest:
@@ -55,6 +58,11 @@ class ExecuteRequestRequest:
             value = getattr(self, name)
             if value is not None:
                 fields[name] = value
+        if self.names is not None:
+            fields["names"] = {key: name_of(value) for key, value in self.names.items()}
+            if self.carry_pronouns:
+                for member in ("dev", "validator"):
+                    fields[f"{member}_pronouns"] = pronouns_of(self.names.get(member))
         return fields
 
 
