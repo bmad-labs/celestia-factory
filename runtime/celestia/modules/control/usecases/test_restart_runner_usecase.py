@@ -64,13 +64,23 @@ class FakeRecords:
 
 
 class FakeProcess:
-    """`rss_mb` answers a reading while `alive`, and None once the process is gone."""
+    """`pid_alive` answers `alive`: True, False, or None for a `ps` that did not answer."""
 
     def __init__(self, alive=True):
         self.alive = alive
 
-    def rss_mb(self, pid):
-        return 512 if self.alive else None
+    def pid_alive(self, pid):
+        return self.alive
+
+
+class SequencedStop:
+    """`read` answers each value in turn, then the last one."""
+
+    def __init__(self, *records):
+        self.records = list(records)
+
+    def read(self):
+        return self.records.pop(0) if len(self.records) > 1 else self.records[0]
 
 
 class FakeHealth:
@@ -265,6 +275,43 @@ def test_should_reload_when_a_session_at_the_old_tree_has_no_process(tmp_path):
     assert len(launchd.reloads) == 1
 
 
+def test_should_keep_the_tree_when_ps_cannot_answer(tmp_path):
+    # Arrange
+    launchd = FakeLaunchd()
+    registry = FakeRegistry([_live(OLD)])
+    target = _target(tmp_path, registry=registry, launchd=launchd, process=FakeProcess(alive=None))
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert launchd.reloads == []
+
+
+def test_should_read_the_end_record_of_a_lab_agent(tmp_path):
+    # Arrange
+    launchd = FakeLaunchd()
+    entry = make_session("lab-1-dev", Role.DEV, "s-dev", 4242, runtime_sha=OLD, status=SessionStatus.IDLE)
+    record = Record.create(
+        "runner",
+        "session.ended",
+        session_end_request_id(entry),
+        session_end_fields(entry, "window-closed", False),
+        NOW,
+    )
+    records = FakeRecords({"labs/lab-1/agents/lab-1-dev/sessions.jsonl": [record]})
+    registry = FakeRegistry([entry])
+    target = _target(
+        tmp_path, registry=registry, launchd=launchd, records=records, process=FakeProcess(alive=True)
+    )
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert len(launchd.reloads) == 1
+
+
 def test_should_wait_while_a_live_session_still_runs_the_old_tree(tmp_path):
     # Arrange
     launchd = FakeLaunchd()
@@ -289,6 +336,24 @@ def test_should_not_reload_after_a_factory_stop(tmp_path):
 
     # Assert
     assert launchd.reloads == []
+
+
+def test_should_retry_the_reload_when_a_stop_lands_after_the_check(tmp_path):
+    # Arrange
+    launchd = FakeLaunchd()
+    stop = SequencedStop(
+        None,
+        Shutdown(stopping=True, started_at=NOW, mode=ShutdownMode.STOP),
+        None,
+    )
+    target = _target(tmp_path, launchd=launchd, stop=stop)
+
+    # Act
+    target.execute()
+    target.execute()
+
+    # Assert
+    assert len(launchd.reloads) == 2
 
 
 def test_should_reload_when_a_finished_stop_record_is_left(tmp_path):

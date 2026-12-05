@@ -1,6 +1,7 @@
 import os
 import plistlib
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -8,10 +9,13 @@ import pytest
 from celestia.shared.api.impl import macos_launchd_api
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.domain.apis.launchd_api import LaunchdJob
+from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
+from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 LABEL = "dev.celestia.acme-shop.runner"
+NOW = datetime(2026, 12, 5, tzinfo=UTC)
 
 
 class FakeRun:
@@ -250,7 +254,7 @@ def test_should_skip_the_bootstrap_when_a_stop_is_recorded(tmp_path, monkeypatch
     # Arrange
     monkeypatch.setattr(macos_launchd_api.os, "getpid", lambda: 999999)
     stop = tmp_path / "stop.json"
-    stop.write_text('{"stopping": true, "mode": "stop"}\n')
+    JsonStopRepository(stop).save(Shutdown(stopping=True, started_at=NOW, mode=ShutdownMode.STOP))
     mock_spawn = FakeSpawn()
     marker = tmp_path / "reload.json"
     target = _target(tmp_path, FakeRun(), spawn=mock_spawn, reload_file=marker, stop_file=stop)
@@ -267,9 +271,32 @@ def test_should_skip_the_bootstrap_when_a_stop_is_recorded(tmp_path, monkeypatch
     assert not marker.exists()
 
 
-def test_should_drop_a_stale_previous_plist_when_no_plist_is_loaded(tmp_path):
+def test_should_bootstrap_when_the_stop_record_is_finished(tmp_path, monkeypatch):
     # Arrange
-    target = _target(tmp_path, FakeRun())
+    monkeypatch.setattr(macos_launchd_api.os, "getpid", lambda: 999999)
+    stop = tmp_path / "stop.json"
+    JsonStopRepository(stop).save(
+        Shutdown(stopping=False, started_at=NOW, finished_at=NOW, mode=ShutdownMode.STOP)
+    )
+    mock_spawn = FakeSpawn()
+    target = _target(
+        tmp_path, FakeRun(), spawn=mock_spawn, reload_file=tmp_path / "reload.json", stop_file=stop
+    )
+    plist = target.write_plist(_runner_job(tmp_path, "b" * 40))
+    bin_folder, calls = _fake_commands(tmp_path, new_bootstrap_fails=False)
+
+    # Act
+    target.reload_after_exit(LABEL, plist)
+    completed = _run_child(mock_spawn.calls[0][0], bin_folder)
+
+    # Assert
+    assert completed.returncode == 0
+    assert f"bootstrap gui/501 {plist}" in calls.read_text().splitlines()
+
+
+def test_should_drop_a_stale_previous_plist_when_the_label_is_not_loaded(tmp_path):
+    # Arrange
+    target = _target(tmp_path, FakeRun(1))
     stale = tmp_path / f"{LABEL}.plist.previous"
     stale.write_text("an old job")
 
@@ -278,6 +305,19 @@ def test_should_drop_a_stale_previous_plist_when_no_plist_is_loaded(tmp_path):
 
     # Assert
     assert not stale.exists()
+
+
+def test_should_keep_the_previous_plist_when_the_label_is_still_loaded(tmp_path):
+    # Arrange
+    target = _target(tmp_path, FakeRun(0))
+    stale = tmp_path / f"{LABEL}.plist.previous"
+    stale.write_text("an old job")
+
+    # Act
+    target.write_plist(_runner_job(tmp_path, "b" * 40))
+
+    # Assert
+    assert stale.exists()
 
 
 def test_should_clear_the_marker_when_the_new_plist_bootstraps(tmp_path, monkeypatch):

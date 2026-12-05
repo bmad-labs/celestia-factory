@@ -21,7 +21,7 @@ class RuntimeRepository(Protocol):
         export: Callable[[Path], None],
         check: Callable[[Path], None],
         running_sha: str | None = None,
-        keep: Iterable[str] = (),
+        keep: Iterable[str] | None = (),
     ) -> RuntimeDeploy:
         """Copy the tree `export` writes to `sha`, read-only, and record it once `check` accepts it.
 

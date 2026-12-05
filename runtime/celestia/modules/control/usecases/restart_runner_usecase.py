@@ -13,6 +13,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.runtime_repository import RuntimeRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.utils.factory_error import FactoryError
 
 RELOAD_PROBLEM = "runtime-reload"
@@ -79,7 +80,9 @@ class RestartRunnerUseCase:
         # launchd does not create the folder of its log files.
         launchd_job.standard_error.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._launchd.reload_after_exit(launchd_job.label, self._launchd.write_plist(launchd_job))
-        self._reloaded = deployed.sha
+        # The child re-reads the stop record and may abort: a stop that landed since the first check
+        # leaves the deploy unreloaded, so this process must be able to retry it.
+        self._reloaded = None if self._stopping() else deployed.sha
         logger.info("the runner reloads into runtime %s when its sessions have restarted", deployed.sha)
 
     def _stopping(self) -> bool:
@@ -103,18 +106,30 @@ class RestartRunnerUseCase:
         except (FactoryError, KeyError, OSError, TypeError, ValueError) as error:
             logger.warning("the registry did not read, the runner keeps its tree: %r", error)
             return True
-        return any(
-            entry.runtime_sha == self._running_sha
-            and entry.status is not SessionStatus.DOWN
-            and not self._ended(entry)
-            and self._process.rss_mb(entry.pid) is not None
-            for entry in sessions
-        )
+        for entry in sessions:
+            if entry.runtime_sha != self._running_sha or entry.status is SessionStatus.DOWN:
+                continue
+            if self._ended(entry):
+                continue
+            alive = self._pid_alive(entry.pid)
+            if alive is None:
+                # `ps` did not answer: the entry may still run, so keep the tree and retry next tick.
+                return True
+            if alive:
+                return True
+        return False
+
+    def _pid_alive(self, pid: int) -> bool | None:
+        try:
+            return self._process.pid_alive(pid)
+        except (FactoryError, OSError) as error:
+            logger.warning("pid %s did not answer, the runner keeps its tree: %r", pid, error)
+            return None
 
     def _ended(self, entry: Session) -> bool:
         """True when the newest record of this session says it ended; an unreadable log says not."""
         try:
-            records = self._records.tail(f"agents/{entry.agent_id}/sessions.jsonl", 50)
+            records = self._records.tail(f"{agent_dir(entry.agent_id)}/sessions.jsonl", 50)
         except (FactoryError, KeyError, OSError, TypeError, ValueError) as error:
             logger.warning("%s: the session records did not read: %r", entry.agent_id, error)
             return False
