@@ -40,8 +40,11 @@ def strip_exclude_pathspecs(command: str) -> str:
     return " ".join(word for word in words if not _is_exclude_pathspec(word))
 
 
+EXCLUDE_MAGIC = re.compile(r":(?:!|\([^)]*\bexclude\b[^)]*\))")
+
+
 def _is_exclude_pathspec(word: str) -> bool:
-    return word.startswith((":!", ":(exclude)"))
+    return EXCLUDE_MAGIC.match(word) is not None
 
 
 def alert_names_holdout(tool: str, target: str) -> bool:

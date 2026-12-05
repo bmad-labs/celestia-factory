@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -13,6 +14,9 @@ from celestia.shared.domain.rules.inbox import (
     unacked,
 )
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.utils.factory_error import FactoryError
+
+logger = logging.getLogger(__name__)
 
 
 class ReadInboxUseCase:
@@ -44,7 +48,15 @@ class ReadInboxUseCase:
         path = record_source("sessions", agent_id=request.agent_id)
         if path is None:
             return waiting
-        latest = latest_session_start(self._records.records(path), request.session_id)
+        try:
+            records = self._records.records(path)
+        except (FactoryError, OSError, KeyError, TypeError, ValueError) as error:
+            # A log that cannot prove a notice is old must not hide it, and must not stop the read.
+            logger.warning(
+                "%s: the session log did not read, so every notice is shown: %s", request.agent_id, error
+            )
+            return waiting
+        latest = latest_session_start(records, request.session_id)
         if latest is None:
             return waiting
         return [item for item in waiting if not is_stale_shutdown(item, request.session_id, latest)]

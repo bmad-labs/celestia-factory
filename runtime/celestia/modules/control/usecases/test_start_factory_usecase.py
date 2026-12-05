@@ -53,6 +53,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -123,10 +124,12 @@ def _target(
     prepare_claude_code=None,
     github=None,
     load_app_env=None,
+    home=None,
 ):
+    home = home or HOME
     staged = list(blueprint) if staging_blueprint is None else list(staging_blueprint)
     return StartFactoryUseCase(
-        FakeBlueprints({BLUEPRINT: list(blueprint), HOME.work / "staging" / RELATIVE: staged}),
+        FakeBlueprints({BLUEPRINT: list(blueprint), home.work / "staging" / RELATIVE: staged}),
         FakeConfig(config, config_error),
         claude or FakeClaude(),
         bus or FakeBus(),
@@ -135,7 +138,7 @@ def _target(
         FakeAppToken(),
         github or FakeGitHub(),
         URL,
-        HOME,
+        home,
         health or FakeHealth(),
         registry or FakeRegistry(),
         locks or FakeLocks(),
@@ -966,19 +969,37 @@ def _lab(records, kind="lab.created", lab_id="lab-1", fields=None):
     return records.append("labs.jsonl", Record.create("runner", kind, request_id, selected, NOW))
 
 
-def _validator_launch(bus):
-    return next(
-        (
-            command
-            for command in bus.commands
-            if isinstance(command, LaunchSessionCommand) and command.agent_id == "lab-1-validator"
-        ),
-        None,
+def _lab_home(tmp_path, *labs):
+    """A Factory home whose work clone holds the named Labs' Validator worktrees."""
+    home = FactoryHome(tmp_path / "home")
+    for lab in labs:
+        (home.work / lab / "validator").mkdir(parents=True)
+    return home
+
+
+def _validator_session(records, agent_id, session_id, when):
+    fields = {"agent_id": agent_id, "session_id": session_id, "resumed": False}
+    return records.append(
+        record_source("sessions", agent_id=agent_id),
+        Record.create("runner", "session.started", f"runner:session:{session_id}", fields, when),
     )
 
 
-def test_should_launch_the_app_validator_of_an_open_lab_when_start_runs(config):
+def _validator_launches(bus):
+    return [
+        command
+        for command in bus.commands
+        if isinstance(command, LaunchSessionCommand) and command.agent_id.endswith("-validator")
+    ]
+
+
+def _validator_launch(bus):
+    return next(iter(_validator_launches(bus)), None)
+
+
+def test_should_launch_the_app_validator_of_an_open_lab_when_start_runs(config, tmp_path):
     # Arrange
+    home = _lab_home(tmp_path, "lab-1")
     records, bus = FakeRecords(), FakeBus()
     _lab(records)
     registry = FakeRegistry(
@@ -986,6 +1007,7 @@ def test_should_launch_the_app_validator_of_an_open_lab_when_start_runs(config):
     )
     target = _target(
         config,
+        home=home,
         records=records,
         bus=bus,
         registry=registry,
@@ -998,7 +1020,7 @@ def test_should_launch_the_app_validator_of_an_open_lab_when_start_runs(config):
     # Assert
     command = _validator_launch(bus)
     assert (command.cwd, command.resume_session_id, command.display_name) == (
-        WORK / "lab-1" / "validator",
+        home.work / "lab-1" / "validator",
         "s-val",
         "Ganyu",
     )
@@ -1007,11 +1029,62 @@ def test_should_launch_the_app_validator_of_an_open_lab_when_start_runs(config):
     )
 
 
-def test_should_start_the_app_validator_fresh_when_an_open_lab_has_no_session(config):
+def test_should_resume_the_validators_last_session_when_the_registry_entry_is_gone_after_a_stop(
+    config, tmp_path
+):
     # Arrange
+    home = _lab_home(tmp_path, "lab-1")
     records, bus = FakeRecords(), FakeBus()
     _lab(records)
-    target = _target(config, records=records, bus=bus)
+    _validator_session(records, "lab-1-validator", "s-val", datetime(2026, 11, 2, 8, 55, tzinfo=UTC))
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
+    )
+    registry.registered.clear()
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        registry=registry,
+        claude_config=FakeClaudeConfig(transcripts={"s-val"}),
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus).resume_session_id == "s-val"
+
+
+def test_should_start_the_app_validator_fresh_when_its_transcript_is_gone(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    _validator_session(records, "lab-1-validator", "s-val", datetime(2026, 11, 2, 8, 55, tzinfo=UTC))
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        claude_config=FakeClaudeConfig(),
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    command = _validator_launch(bus)
+    assert (command.cwd, command.resume_session_id) == (home.work / "lab-1" / "validator", None)
+
+
+def test_should_start_the_app_validator_fresh_when_an_open_lab_has_no_session(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    target = _target(config, home=home, records=records, bus=bus)
 
     # Act
     target.execute(_request())
@@ -1019,10 +1092,26 @@ def test_should_start_the_app_validator_fresh_when_an_open_lab_has_no_session(co
     # Assert
     command = _validator_launch(bus)
     assert (command.cwd, command.resume_session_id, command.display_name) == (
-        WORK / "lab-1" / "validator",
+        home.work / "lab-1" / "validator",
         None,
         "Ganyu",
     )
+
+
+def test_should_skip_the_lab_and_open_one_problem_when_its_worktree_is_gone(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path)
+    records, bus, health = FakeRecords(), FakeBus(), FakeHealth()
+    _lab(records)
+    target = _target(config, home=home, records=records, bus=bus, health=health)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+    assert "lab-worktree:lab-1" in health.open
+    assert str(home.work / "lab-1" / "validator") in health.open["lab-worktree:lab-1"].message
 
 
 def test_should_launch_no_validator_when_the_lab_is_closed(config):
@@ -1039,21 +1128,93 @@ def test_should_launch_no_validator_when_the_lab_is_closed(config):
     assert _validator_launch(bus) is None
 
 
-def test_should_keep_a_live_app_validator_when_the_lab_is_open(config):
+def test_should_keep_a_live_app_validator_when_the_lab_is_open(config, tmp_path):
     # Arrange
+    home = _lab_home(tmp_path, "lab-1")
     records, bus = FakeRecords(), FakeBus()
     _lab(records)
     registry = FakeRegistry(
         [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
     )
     claude = FakeClaude(agents=[AgentStatus(session_id="s-val", name="Ganyu", pid=55, status="idle")])
-    target = _target(config, records=records, bus=bus, registry=registry, claude=claude)
+    target = _target(config, home=home, records=records, bus=bus, registry=registry, claude=claude)
 
     # Act
     target.execute(_request())
 
     # Assert
     assert _validator_launch(bus) is None
+
+
+def test_should_keep_the_validator_when_its_lock_is_held_without_a_listing(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
+    )
+    target = _target(
+        config, home=home, records=records, bus=bus, registry=registry, locks=FakeLocks({"s-val"})
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+
+
+def test_should_launch_every_open_labs_validator_when_two_labs_are_open(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1", "lab-2")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    _lab(records, lab_id="lab-2", fields=LAB_FIELDS | {"validator_name": "Shenhe"})
+    target = _target(config, home=home, records=records, bus=bus)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert [(command.cwd, command.display_name) for command in _validator_launches(bus)] == [
+        (home.work / "lab-1" / "validator", "Ganyu"),
+        (home.work / "lab-2" / "validator", "Shenhe"),
+    ]
+
+
+def test_should_name_the_agents_already_running_when_a_lab_validator_is_refused(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    bus.failures = [None] * 11 + [FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Ganyu")]
+    target = _target(config, home=home, records=records, bus=bus)
+
+    # Act
+    error = _refusal(target)
+
+    # Assert
+    assert error.error_code is ErrorCode.NAME_TAKEN
+    assert error.message.endswith(
+        "Agents running: po, architect, delivery-manager, review-lead, operations-director"
+    )
+
+
+def test_should_clear_the_labs_health_row_when_the_file_reads_again(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, health = FakeRecords(), FakeHealth()
+    health.add("labs", "labs.jsonl could not be read", NOW)
+    health.add("lab-worktree:lab-1", "work/lab-1/validator is gone", NOW)
+    _lab(records)
+    target = _target(config, home=home, records=records, health=health)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert health.open == {}
 
 
 def test_should_still_launch_the_shared_agents_and_open_one_problem_when_labs_jsonl_is_corrupt(config):
@@ -1075,4 +1236,27 @@ def test_should_still_launch_the_shared_agents_and_open_one_problem_when_labs_js
     assert list(health.open) == ["labs"]
     assert "labs.jsonl" in health.open["labs"].message
     assert "App Validator" in health.open["labs"].message
+    assert "operations-director" in result.summary
+
+
+def test_should_open_the_labs_problem_when_the_real_reader_skips_a_torn_line(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path)
+    home.factory_root.mkdir(parents=True)
+    (home.factory_root / "labs.jsonl").write_text('{"kind":"lab.created"\n', encoding="utf-8")
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.registry / "write-journal.txt"), JsonschemaValidator()
+    )
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, home=home, records=records, bus=bus, health=health)
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert "labs" in health.open
+    assert "holds a line that does not read" in health.open["labs"].message
+    assert [
+        command.agent_id for command in bus.commands if isinstance(command, LaunchSessionCommand)
+    ] == ROLES
     assert "operations-director" in result.summary

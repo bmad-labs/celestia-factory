@@ -345,6 +345,42 @@ def test_should_return_a_notice_written_after_the_latest_start_when_the_session_
     assert [item.id for item in result.items] == [notice.id]
 
 
+def test_should_return_an_older_non_notice_item_when_the_session_resumes(tmp_path):
+    # Arrange
+    records = _repository(tmp_path)
+    day = datetime(2026, 12, 3, tzinfo=UTC)
+    dispatch = _dispatch(records, day.replace(hour=8, minute=15))
+    _shutdown_notice(records, "runner:notice:stop:be58", RESUMED, day.replace(hour=8, minute=19))
+    _session_started(records, RESUMED, day.replace(hour=8, minute=20))
+    notice = records.records(REVIEW_LOG)[1]
+    target = ReadInboxUseCase(records, lambda: NOW)
+
+    # Act
+    result = target.execute(ReadInboxRequest(REVIEW_LEAD, session_id=RESUMED))
+
+    # Assert
+    assert [item.id for item in result.items] == [dispatch.id]
+    ack = records.records(REVIEW_LOG)[-1]
+    assert ack.fields["items"] == [dispatch.id, notice.id]
+
+
+def test_should_show_the_item_when_the_session_log_does_not_read(tmp_path):
+    # Arrange
+    records = _repository(tmp_path)
+    item = _item(records, "help-1")
+    path = record_source("sessions", agent_id="lab-1-dev")
+    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / path).write_text("123\n", encoding="utf-8")
+    target = ReadInboxUseCase(records, lambda: NOW)
+
+    # Act
+    result = target.execute(ReadInboxRequest("lab-1-dev", session_id=RESUMED))
+
+    # Assert
+    assert [found.id for found in result.items] == [item.id]
+    assert records.records(LOG)[-1].kind == "inbox.acked"
+
+
 def test_should_return_a_notice_when_the_session_has_no_start_record(tmp_path):
     # Arrange
     records = _repository(tmp_path)

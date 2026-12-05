@@ -59,14 +59,18 @@ before the caller's latest `session.started`, and acks it in the same write as t
 - **Inbox.** `ReadInboxRequest.of` carries `Caller.session_id`. `ReadInboxUseCase` reads the caller's
   `sessions.jsonl`, takes `latest_session_start`, and drops from the answer every shutdown notice whose
   `session_id` differs or whose time is before that start. The ack still lists every unacked item, so one
-  write both returns and acknowledges. A notice with no `session_id`, and a session with no start record,
-  are shown: the rule hides only what it can prove is old.
+  write both returns and acknowledges. A notice with no `session_id`, a non-notice item, a session with no
+  start record, and a session log that does not read are shown: the rule hides only what it can prove is
+  old, and a log fault never blocks work delivery.
 - **start.** `StartFactoryUseCase` takes the record repository, reads `labs.jsonl` after the shared
-  Agents, and for each open Lab with no live Validator (no live `claude`, no held lock) builds
+  Agents, and for each open Lab with no live Validator (no live `claude`, no held lock) takes the newest
+  `session.started` id from the Validator's own log when the stop left no registry entry, builds
   `relaunch_command` for `work/<lab>/validator`, keeps the Lab's stored `validator_name`, and appends the
-  returned name to the headline. A `labs.jsonl` that does not read opens health problem `labs` and still
-  answers with the shared Agents running.
-- **Guards.** `strip_exclude_pathspecs` drops `:!<path>` and `:(exclude)<path>` words from a `Bash`
+  returned name to the headline. A missing worktree is one `lab-worktree:<lab>` problem and that Lab is
+  skipped; a refused launch names the Agents already running. A `labs.jsonl` that does not read, or holds
+  a torn line, opens health problem `labs`, still answers with the shared Agents running, and a later
+  clean read closes it.
+- **Guards.** `strip_exclude_pathspecs` drops `:!<path>` and any `:(…exclude…)` magic word from a `Bash`
   command before `is_holdout`; `first_holdout` and every non-`Bash` input keep the exact text.
 
 ## Verification
@@ -84,11 +88,16 @@ E       TypeError: ReadInboxRequest.__init__() got an unexpected keyword argumen
 - `uv run --no-project --with ruff==0.17.3 ruff format --check` — 1141 files already formatted.
 - `uv run --no-project --with ruff==0.17.3 ruff check` — All checks passed.
 - `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` —
-  6380 passed.
+  6394 passed.
 - `node --test "installer/**/test_*.mjs"` — 36 passed.
 
 **UAT:** `TC-9.1-01` is written and **NOT RUN**: it is drivable on `factory-lab` but no court was started
-for this Story. Run folder: none.
+for this Story. Run folder: none. The case asserts the resumed id in both the Role and the Validator, and
+AC-5's exclude-pathspec hook answer, alert absence and `holdout_read` absence.
+
+**Fix round 1** added the session-log resume after a stop, the missing-worktree skip, the guarded session
+read, the wrapped Lab refusal, the cleared health rows, torn-line detection, the combined exclude magic,
+and the binding, non-notice, two-Lab and held-lock tests.
 
 ## Open Questions
 
