@@ -336,7 +336,7 @@ def test_should_not_type_the_focus_note_when_the_user_typed_in_the_last_five_min
     _run(target)
 
     # Assert
-    assert tmux.keys == []
+    assert (tmux.typed, tmux.enters) == ([], 0)
 
 
 def test_should_send_the_restore_message_when_the_session_start_report_moved_the_step():

@@ -130,7 +130,6 @@ class FakeTmux:
         self.activity = activity
         self.mode = mode
         self.prompt = prompt
-        self.keys = []
         self.gone = set(gone)
         self.kill_error = kill_error
         self.tail = tail
@@ -200,9 +199,6 @@ class FakeTmux:
     def pane_tail(self, window_id):
         self.tails.append(window_id)
         return self.tail
-
-    def send_keys(self, window_id, text):
-        self.keys.append((window_id, text))
 
 
 class FakeClaudeConfig:
