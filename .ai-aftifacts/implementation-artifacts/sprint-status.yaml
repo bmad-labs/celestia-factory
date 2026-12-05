@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 12-06-2026 04:00
+last_updated: 12-06-2026 10:00
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -150,7 +150,7 @@ development_status:
   9-7-the-labs-tab-and-the-budget-tell-the-truth: done  # merged 9-7
   9-8-every-command-ends-with-a-sentence: done  # merged 9-8
   9-9-small-failures-speak-once: done  # merged 9-9
-  9-10-agents-address-each-other-correctly: backlog
+  9-10-agents-address-each-other-correctly: done  # merged 9-10
   9-11-the-users-words-reach-the-agent: done  # 67de6ed
   9-12-gates-judge-the-real-thing: done  # 48d90174
   9-13-the-runner-runs-the-code-it-deployed: done  # merged 9-13
