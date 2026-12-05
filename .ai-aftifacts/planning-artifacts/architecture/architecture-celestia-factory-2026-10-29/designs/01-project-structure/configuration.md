@@ -95,7 +95,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Lab port range | `4000 + 100·n` | AD-20 |
 | Sleep gap | 60 s | AD-12 |
 | Shutdown grace | 10 s SIGTERM → SIGKILL | AD-1 |
-| Busy without progress | 5 min (`busy_no_progress_min`) | A `busy` Agent with unacked inbox items whose transcript has not grown for this long is one health problem naming the Agent, the oldest item and its oldest child command. Nothing is killed. Matches FR-34's 5-minute ladder |
+| Busy without progress | 5 min (`busy_no_progress_min`) | A `busy` Agent is one health problem naming the Agent and its oldest child command when either its unacked inbox items and transcript have not moved for this long, or that child command has run this long with or without unacked items. Nothing is killed. Matches FR-34's 5-minute ladder |
 | Build PR wait | 15 min (`build_pr_wait_min`) | After a Dev spec reaches `in-review`, the runner waits this long for the remote branch to hold `HEAD` and an open Story PR to have it; then the result is `blocked` with the reason `no PR at <head>` |
 | Metric reading stale | 5 min (`metric_reading_stale_min`) | AD-13: a meter reading older than this is ignored for the plan windows only |
 | `send-keys` quiet time | 5 min of no client key activity | AD-12 |

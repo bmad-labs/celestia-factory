@@ -12,6 +12,7 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.display_names import pid_of_socket
+from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -40,7 +41,17 @@ LAB = Record.create(
 )
 
 
-def _target(records=None, config=None, health=None, registry=None):
+class FakeBus:
+    """Records each command the use case sends; nothing answers it."""
+
+    def __init__(self):
+        self.commands = []
+
+    def execute(self, command):
+        self.commands.append(command)
+
+
+def _target(records=None, config=None, health=None, registry=None, bus=None):
     records = records or FakeRecords()
     return (
         RecordSentMessageUseCase(
@@ -48,6 +59,7 @@ def _target(records=None, config=None, health=None, registry=None):
             config or FakeConfig(TERM_SET),
             health or FakeHealth(),
             registry or FakeRegistry(),
+            bus or FakeBus(),
             lambda: NOW,
             lambda: "abc",
         ),
@@ -68,7 +80,7 @@ def test_should_append_one_dm_message_when_the_receiver_name_is_known():
     presenter = target.execute(_request(), "delivery-manager")
 
     # Assert
-    [(path, record)] = records.appended
+    [(path, record)] = [(p, r) for p, r in records.appended if p.startswith("channels/")]
     assert path == "channels/dm-delivery-manager-review-lead.jsonl"
     assert (record.kind, record.agent, record.request_id) == (
         "channel.message",
@@ -87,6 +99,50 @@ def test_should_append_one_dm_message_when_the_receiver_name_is_known():
     assert (presenter.kind, presenter.ids) == ("channel.message", (record.id,))
 
 
+def test_should_write_one_message_item_and_wake_the_dm_when_a_direct_message_arrives():
+    # Arrange: the wedged-DM shape — an idle DM, a Validator's direct message, no prior item.
+    bus = FakeBus()
+    target, records = _target(bus=bus)
+
+    # Act
+    target.execute(_request(to="Domain Keeper"), "lab-1-validator")
+
+    # Assert
+    [channel] = [record for path, record in records.appended if path.startswith("channels/")]
+    [item] = records.records(inbox_log("delivery-manager"))
+    assert item.fields == {
+        "to": "delivery-manager",
+        "item": "message",
+        "ref": channel.id,
+        "summary": "Direct message from lab-1-validator: PR 42 is ready",
+    }
+    [command] = bus.commands
+    assert (type(command).__name__, command.agent_id, command.item) == (
+        "WakeAgentCommand",
+        "delivery-manager",
+        "message",
+    )
+
+
+def test_should_write_no_second_item_or_wake_when_the_same_message_is_reported_again(tmp_path):
+    # Arrange
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act
+    target.execute(_request(to="Domain Keeper"), "lab-1-validator")
+    target.execute(_request(to="Domain Keeper"), "lab-1-validator")
+
+    # Assert
+    [channel] = records.records("channels/dm-delivery-manager-lab-1-validator.jsonl")
+    [item] = records.records(inbox_log("delivery-manager"))
+    assert item.fields["ref"] == channel.id
+    assert [type(command).__name__ for command in bus.commands] == ["WakeAgentCommand"]
+
+
 def test_should_sort_the_two_ids_when_the_receiver_sorts_first():
     # Arrange
     target, records = _target()
@@ -95,7 +151,7 @@ def test_should_sort_the_two_ids_when_the_receiver_sorts_first():
     target.execute(_request(to="Domain Keeper"), "review-lead")
 
     # Assert
-    [(path, record)] = records.appended
+    [(path, record)] = [(p, r) for p, r in records.appended if p.startswith("channels/")]
     assert path == "channels/dm-delivery-manager-review-lead.jsonl"
     assert (record.fields["from"], record.fields["to"]) == ("review-lead", ["delivery-manager"])
 
@@ -110,7 +166,7 @@ def test_should_keep_a_lab_pair_in_the_shared_channels_folder_when_both_are_in_l
     target.execute(_request(to="Kokomi"), "lab-1-dev")
 
     # Assert
-    [(path, record)] = records.appended
+    [(path, record)] = [(p, r) for p, r in records.appended if p.startswith("channels/")]
     assert path == "channels/dm-lab-1-dev-lab-1-validator.jsonl"
     assert record.fields["channel"] == "dm-lab-1-dev-lab-1-validator"
 
@@ -124,7 +180,7 @@ def test_should_take_the_text_first_words_as_the_topic_when_the_message_is_long(
     target.execute(_request(text=text), "delivery-manager")
 
     # Assert
-    [(_, record)] = records.appended
+    [(_, record)] = [(p, r) for p, r in records.appended if p.startswith("channels/")]
     assert record.fields["topic"] == ("Finding 3 asks for a new audit table; " + "x" * 100)[:80]
     assert record.fields["text"] == text
 
@@ -137,7 +193,7 @@ def test_should_name_the_channel_after_the_sender_when_an_agent_messages_itself(
     target.execute(_request(to="Nahida"), "po")
 
     # Assert
-    [(path, record)] = records.appended
+    [(path, record)] = [(p, r) for p, r in records.appended if p.startswith("channels/")]
     assert path == "channels/dm-po-po.jsonl"
     assert record.fields["to"] == ["po"]
 
@@ -186,7 +242,7 @@ def test_should_write_the_line_the_record_store_accepts_when_the_dm_is_appended(
     # Arrange
     records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
     target = RecordSentMessageUseCase(
-        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), lambda: NOW, lambda: "abc"
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), FakeBus(), lambda: NOW, lambda: "abc"
     )
 
     # Act
@@ -207,7 +263,7 @@ def test_should_record_the_message_in_the_session_channel_when_the_address_names
     presenter = target.execute(_request(to="uds:/tmp/cc-socks/48211.sock"), "delivery-manager")
 
     # Assert
-    [(path, record)] = records.appended
+    [(path, record)] = [(p, r) for p, r in records.appended if p.startswith("channels/")]
     assert path == "channels/dm-delivery-manager-review-lead.jsonl"
     assert record.fields["to"] == ["review-lead"]
     assert record.fields["via"] == "send-message"

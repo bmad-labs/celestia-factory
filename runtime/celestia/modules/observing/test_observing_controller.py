@@ -39,6 +39,7 @@ def _target(records=None):
         FakeConfig(TERM_SET),
         FakeHealth(),
         FakeRegistry(),
+        FakeBus(),
         now=lambda: NOW,
         new_request_id=lambda: "abc",
     )
@@ -84,10 +85,12 @@ def test_should_write_the_dm_message_from_the_bound_sender_when_the_session_repo
     response = target.hook_message_sent(CALLER, MESSAGE)
 
     # Assert
-    [(path, record)] = records.appended
+    [(path, record)] = [(p, r) for p, r in records.appended if p.startswith("channels/")]
     assert path == "channels/dm-delivery-manager-review-lead.jsonl"
     assert (record.fields["from"], record.fields["to"]) == ("review-lead", ["delivery-manager"])
     assert response.data == {"recorded": 1, "kind": "channel.message", "ids": [record.id]}
+    [item] = [r for p, r in records.appended if p == "agents/delivery-manager/inbox.jsonl"]
+    assert (item.fields["item"], item.fields["ref"]) == ("message", record.id)
 
 
 def test_should_refuse_a_report_that_names_another_session_when_the_caller_is_bound():
@@ -128,7 +131,7 @@ def test_should_replay_the_spool_when_the_runner_starts():
     target = ObservingController(
         record_alert,
         RecordSentMessageUseCase(
-            records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), now=lambda: NOW
+            records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), FakeBus(), now=lambda: NOW
         ),
         DrainSpoolUseCase(spool, record_alert, FakeRegistry()),
     )

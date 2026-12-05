@@ -81,7 +81,9 @@ Agent, an unopen help request and a `busy` Agent with no transcript growth. A ne
   with one `celestia review verdict` and no `story_id`. No timed recheck is promised.
 - **Deferred (G4).** The failed wake rung from `2026-12-05-01` stays a wake-ladder follow-up. The busy row
   widened on 2026-12-06: it also names a `busy` Agent whose oldest child command has run longer than
-  `busy_no_progress_min`, with or without unacked inbox items (the wedged DM shape).
+  `busy_no_progress_min`, with or without unacked inbox items (the wedged DM shape). A direct
+  `SendMessage` now writes the receiver's `message` inbox item and rings the same wake ladder, so the
+  row and `RewakeInboxesUseCase` also cover an idle receiver.
 
 ## Verification
 
