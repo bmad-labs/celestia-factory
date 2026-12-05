@@ -57,6 +57,7 @@ one gap.
 | C27 | No pane option names an Agent's session | AC 9.7-1…9.7-3; RD-5 | `tmux.md:8` sets no session option, so a relaunch cannot find the kept pane |
 | C28 | The view rows launch iTerm2 with `-e` and name no status probe | AC 9.8-3, 9.8-4; D26; D11 | `shared-domain.md:141` has `open_window` only; `macos-host.md:25` and `user-control.md:26` build the script with `-e` |
 | C29 | The rows state the view's exits and probe after a direct build edit | AC 9.8-4; D26; D11 | Round 1 H5 edited four rows; the proposal did not carry them |
+| C30 | `control.status` has no field for the stop's ended Agents | AC 9.9-3 (`epics.md:2438-2439`) | G2 requires them in the answer; the schema names no `ended` |
 
 ## 2. Impact analysis
 
@@ -71,7 +72,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.3 | C5.1, C9, C10 | The build-result row names the Validator wake, the final-save row names the end reason, and the sequence splits the hook read from the loop write |
 | 9.4 | C5.2, C19, C20 | The sync sentence is removed, and a setup Story's worktree and baseline are recordable and named |
 | 9.8 | C2, C28, C29 | `celestia open` and `start` get the code its fourth AC needs, the view judges the window without launching it, and the exits, probe and script rules are recorded |
-| 9.9 | C4 | The flag and the record its fourth AC needs |
+| 9.9 | C4, C30 | The flag and the record its fourth AC needs; the status answer names the Agents a stop ended |
 | 9.12 | C3, C18 | The field the red-check item carries, and the planned-package rule for `risk_flags` |
 | 9.14 | C1, C25 | The code its second AC names as "its own code, not `CF204`", and the outside-worktree refusal its fourth AC asks for |
 | 9.2 | C6, C7 | Story 2.1's stdin rule matches the rule Story 9.2 implements, with the bounded wait it uses |
@@ -92,11 +93,11 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/02-factory-records/_catalog.json` | C4 | One kind, `hold.draft-cleared` |
 | `designs/03-ingress-api/_api.json` | C4 | `control.hold` gains `clear_draft` and `CF302` |
 | `designs/03-ingress-api/user-control.md` | C4, C28, C29 | The CLI row names `--clear-draft`; `celestia open` names `CF613`; the view row uses a script file; the exits and `launchctl print` 113 |
-| `designs/01-project-structure/modules.md` | C4, C5, C9, C24 | `control` writes the new kind; the build-result row wakes the Validator; the sync sentence is removed; the final-save row names the end reason; the inbox row names the session rule |
+| `designs/01-project-structure/modules.md` | C4, C5, C9, C24, C30 | `control` writes the new kind; the build-result row wakes the Validator; the sync sentence is removed; the final-save row names the end reason; the inbox row names the session rule; `control.status` reads the stop record |
 | `designs/05-claude-code-integration/hooks.md` | C5, C25 | One sentence on exclude pathspecs; the `PreToolUse` row names every deny code |
 | `designs/README.md` | C4 | One catalog row for the new kind |
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
-| `designs/03-ingress-api/_api.json` | C4, C11, C12 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee` |
+| `designs/03-ingress-api/_api.json` | C4, C11, C12, C30 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee`; `control.status` `ended` |
 | `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
 | `designs/04-egress-api/tmux.md` | C27 | `@celestia-session`, the find row, the destroy close |
 | `designs/01-project-structure/configuration.md` | C29 | The probe's first 60 s and later 2 s |
@@ -129,8 +130,8 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-nine clauses: twenty-six approved by the User on 2026-12-04, and C27–C29 settled by
-the leader on 2026-12-05; one clause per gap, no rollback. Each clause changed a document before any
+**Direct adjustment.** Thirty clauses: twenty-six approved by the User on 2026-12-04, and C27–C30 settled by
+the leader on 2026-12-05 to 2026-12-07; one clause per gap, no rollback. Each clause changed a document before any
 code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.8, 9.11, 9.12), the clause makes the
 document match it.
 
@@ -1604,6 +1605,59 @@ the script's parent is `~/.celestia`, not `~/.celestia/<repo>/`; and `start` ans
 `CF613`. C29.1, C29.2 and `user-control.md:26`, `macos-host.md:32` now say exactly that. The Automation grant is a
 one-time setup step, and a dismissed prompt costs one 60 s wait followed by the manual grant.
 
+### C30 — `control.status` carries the ended Agents
+
+- Tier: **detail inside AC 9.9-3**. The boundary is AC 9.9-3 (`epics.md:2438-2439`): "the summary names every Agent it
+  terminated and why".
+- Boundary: AC 9.9-3; AD-1 (the stop path).
+- Owner Story: **9.9**. Blocks it: **yes**. G2 requires the stop's ended Agents in the answer, and the answer has no
+  field for them, so the CLI cannot print a line per Agent.
+- Evidence: `_api.json` `control.status` output has `agents`, `budget_used`, `open_escalations`, `guard`,
+  `health_problems` and `runtime_sha`, and no `ended`; `modules.md:42` names no stop record.
+- Why no new decision: AC 9.9-3 asks for the names and reasons; the answer schema omits the carrier.
+
+File: `designs/03-ingress-api/_api.json:4520` (the `control.status` answer, after `open_escalations`).
+
+OLD:
+
+```
+        "open_escalations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "guard": {
+```
+
+NEW:
+
+```
+        "open_escalations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ended": {
+          "type": "array",
+          "description": "The Agents the current or last stop terminated, read from the stop record; the runner prints one line per entry before the summary's terminal sentence",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent_id": { "$ref": "common:agentId" },
+              "reason": { "type": "string", "minLength": 1 },
+              "at": { "$ref": "common:date" }
+            },
+            "required": ["agent_id", "reason", "at"],
+            "additionalProperties": false
+          }
+        },
+        "guard": {
+```
+
+`ended` is optional, so a status before any stop keeps the old shape. Each entry names one Agent, the reason it ended
+and the time, and the runner prints its lines before the terminal sentence. `modules.md:42` now says it reads the stop
+record and prints them.
+
+Rebuilt by `tools/render_api.py`: `rpc/control.status.md`, `rpc/control.status.schema.json`, `rpc/openrpc.json`.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer for C1–C26 under the User's recorded answer of
@@ -1619,7 +1673,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty-nine contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the thirty contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1664,6 +1718,8 @@ Success criteria:
 - C28: `ItermApi` names `window_open()`, `celestia open` names `CF613`, and both view rows run a script file.
 - C29: the four view rules are in the rows it names, with the first-probe 60 s and the script's path, mode and
   cleanup added.
+- C30: `control.status` carries optional `ended`, one entry per terminated Agent, and the runner prints its lines
+  before the terminal sentence.
 - No other line changes.
 
 ## 6. Evidence conflicts

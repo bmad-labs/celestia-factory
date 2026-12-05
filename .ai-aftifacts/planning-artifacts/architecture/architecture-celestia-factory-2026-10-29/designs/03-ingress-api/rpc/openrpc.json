@@ -3421,6 +3421,31 @@
                   "type": "integer",
                   "minimum": 0
                 },
+                "ended": {
+                  "type": "array",
+                  "description": "The Agents the current or last stop terminated, read from the stop record; the runner prints one line per entry before the summary's terminal sentence",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "agent_id": {
+                        "$ref": "#/components/schemas/agentId"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "at": {
+                        "$ref": "#/components/schemas/date"
+                      }
+                    },
+                    "required": [
+                      "agent_id",
+                      "reason",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "guard": {
                   "enum": [
                     "normal",
