@@ -222,6 +222,53 @@ def test_should_deny_the_call_and_report_the_target_when_a_holdout_is_named(tool
     )
 
 
+def test_should_allow_a_bash_command_that_excludes_the_holdouts_folder_when_the_pathspec_is_a_negation():
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+    command = "git diff -- ':!.ai-aftifacts/planning-artifacts/holdouts/**'"
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+def test_should_allow_a_bash_command_that_excludes_the_holdouts_folder_when_the_pathspec_is_the_exclude_magic():
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+    command = "git status -- ':(exclude).ai-aftifacts/planning-artifacts/holdouts/**'"
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+def test_should_still_deny_a_bash_command_that_reads_the_holdouts_beside_an_exclude_pathspec():
+    # Arrange
+    runner = FakeRunner()
+    target_use_case = _use_case(runner)
+    command = "cat .ai-aftifacts/planning-artifacts/holdouts/HS-07.md ':!holdouts/HS-07.md'"
+
+    # Act
+    decision = target_use_case.execute(
+        CheckToolUseRequest.from_hook_input(_input("Bash", {"command": command}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecision"] == "deny"
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["target"]) == ("hook.alert", "holdout-read", "cat")
+
+
 @pytest.mark.parametrize(
     ("tool_name", "tool_input", "target"),
     [

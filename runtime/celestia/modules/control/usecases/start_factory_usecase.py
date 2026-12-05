@@ -1,6 +1,7 @@
 import logging
 import os
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from celestia.modules.control.usecases.prepare_claude_code_usecase import Prepar
 from celestia.modules.delivery.commands.grade_readiness_command import GradeReadinessCommand
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
+from celestia.modules.sessions.usecases.relaunch import relaunch_command
 from celestia.modules.talk.commands.ensure_general_channel_command import EnsureGeneralChannelCommand
 from celestia.modules.talk.commands.ensure_interviews_channel_command import (
     EnsureInterviewsChannelCommand,
@@ -41,10 +43,12 @@ from celestia.shared.domain.repositories.blueprint_repository import BlueprintRe
 from celestia.shared.domain.repositories.claude_config_repository import ClaudeConfigRepository
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
+from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.blueprint_parts import check_blueprint
 from celestia.shared.domain.rules.first_prompt import first_prompt
+from celestia.shared.domain.rules.lab_slot import live_labs
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -53,6 +57,8 @@ logger = logging.getLogger(__name__)
 
 # A Role worktree that keeps work of its own cannot follow `origin/staging`; `celestia status` counts it.
 STALE_WORKTREE_PROBLEM = "worktree-stale:{role}"
+LABS_LOG = "labs.jsonl"
+LAB_PROBLEM = "labs"
 HEAD = "HEAD"
 
 
@@ -85,6 +91,7 @@ class StartFactoryUseCase:
         load_app_env: LoadAppEnvironmentUseCase,
         power: PowerApi,
         stop: StopRepository,
+        records: RecordRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._blueprints = blueprints
@@ -106,6 +113,7 @@ class StartFactoryUseCase:
         self._load_app_env = load_app_env
         self._power = power
         self._stop = stop
+        self._records = records
         self._now = now
 
     def execute(self, request: StartFactoryRequest) -> FactoryStatusPresenter:
@@ -151,6 +159,8 @@ class StartFactoryUseCase:
         # The three labels exist before an Agent opens its first issue; a refusal is not a start refusal.
         self._create_labels()
         running = self._launch_shared_agents(pin)
+        # Every open Lab keeps its App Validator: a stop ends it, and the next start brings it back (D17).
+        running += self._launch_open_labs(pin)
         self._hold_awake()
         headline = f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{warning}"
         return FactoryStatusPresenter.running(headline, self._health.problems())
@@ -309,6 +319,53 @@ class StartFactoryUseCase:
                 raise FactoryError(
                     error.error_code, f"{error.message}. Agents running: {', '.join(running)}"
                 ) from None
+        return running
+
+    def _launch_open_labs(self, pin: str) -> list[str]:
+        """Bring every open Lab's App Validator back before the start answers (D17, AD-1).
+
+        A live Validator stays; a dead one resumes its transcript, and one with no entry starts fresh in
+        `work/<lab>/validator`. A `labs.jsonl` that does not read opens a health problem and launches
+        nothing, so a broken file never hides the shared Agents that are already up.
+        """
+        try:
+            records = self._records.records(LABS_LOG)
+        except (FactoryError, OSError, KeyError, TypeError, ValueError) as error:
+            message = (
+                f"{LABS_LOG} could not be read, so no open Lab's App Validator was checked: {error}. "
+                "Fix the file, then run `celestia start` again."
+            )
+            logger.warning(message)
+            self._health.add(LAB_PROBLEM, message, self._now())
+            return []
+        names = {
+            str(record.fields["lab_id"]): str(record.fields["validator_name"])
+            for record in records
+            if record.kind == "lab.created"
+            and isinstance(record.fields.get("lab_id"), str)
+            and isinstance(record.fields.get("validator_name"), str)
+        }
+        live = {agent.session_id for agent in self._claude.agents(pin) if agent.is_live}
+        registered = {session.agent_id: session for session in self._registry.sessions()}
+        running: list[str] = []
+        for lab in live_labs(records):
+            agent_id = f"{lab}-validator"
+            session = registered.get(agent_id)
+            if session is not None and (
+                session.session_id in live or self._lock_held(agent_id, session.session_id)
+            ):
+                continue
+            command = relaunch_command(
+                agent_id,
+                Role.VALIDATOR,
+                session.session_id if session is not None else "",
+                self._home,
+                self._claude_config,
+                session.holdout_read if session is not None else False,
+            )
+            if command is None:
+                continue
+            running.append(self._bus.execute(replace(command, display_name=names.get(lab))))
         return running
 
     def _lock_held(self, agent_id: str, session_id: str) -> bool:

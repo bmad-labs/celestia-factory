@@ -545,6 +545,7 @@ def test_should_send_the_handover_notice_when_a_signal_restart_step_is_upgraded(
     # Assert
     [item] = _notices(records, "delivery-manager")
     assert item.fields["summary"] == epic_restart_notice(UNIT)
+    assert item.fields["session_id"] == "s-dm"
     assert stops.shutdown.session("delivery-manager").noticed_at == NOW
 
 

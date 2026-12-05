@@ -150,6 +150,7 @@ class EpicRestartUseCase:
                     guard.unit.path,
                     epic_restart_notice(guard.unit.id),
                     now,
+                    session_id=entry.session_id,
                 ),
                 EPIC_RESTART,
             )

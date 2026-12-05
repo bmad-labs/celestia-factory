@@ -1,6 +1,10 @@
 import pytest
 
-from celestia.shared.domain.rules.holdout_path import first_holdout, is_holdout
+from celestia.shared.domain.rules.holdout_path import (
+    first_holdout,
+    is_holdout,
+    strip_exclude_pathspecs,
+)
 
 
 @pytest.mark.parametrize(
@@ -49,6 +53,38 @@ def test_should_name_no_holdout_folder_when_the_text_is_not_a_path_under_it(text
 
     # Assert
     assert refused is False
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git diff -- ':!.ai-aftifacts/planning-artifacts/holdouts/**'",
+        "git status -- ':(exclude).ai-aftifacts/planning-artifacts/holdouts/**'",
+    ],
+    ids=["negation", "exclude-magic"],
+)
+def test_should_name_no_holdout_when_the_pathspec_excludes_the_folder(command):
+    # Arrange
+    text = command
+
+    # Act
+    stripped = strip_exclude_pathspecs(text)
+
+    # Assert
+    assert is_holdout(stripped) is False
+    assert is_holdout(text) is True
+
+
+def test_should_keep_the_rest_of_the_command_when_a_pathspec_excludes_the_folder():
+    # Arrange
+    command = "cat .ai-aftifacts/planning-artifacts/holdouts/HS-07.md ':!holdouts/HS-07.md'"
+
+    # Act
+    stripped = strip_exclude_pathspecs(command)
+
+    # Assert
+    assert stripped == "cat .ai-aftifacts/planning-artifacts/holdouts/HS-07.md"
+    assert is_holdout(stripped) is True
 
 
 @pytest.mark.parametrize(

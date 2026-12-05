@@ -1,0 +1,133 @@
+# TC-9.1-01: A stop notice ends with its session
+
+Proves Story 9.1 (`epics.md:2218-2244`; CAP-1 `SPEC.md:31-42`; FR-36, NFR-4; AD-1, AD-10; RD-4): every
+shutdown notice carries the session it was written for, a resumed session hides and acknowledges the
+notice from its earlier run while it takes the next item, and an open Lab's App Validator comes back with
+`celestia start`.
+
+**Status**: **NOT RUN** — drivable on `factory-lab`, not scheduled. No court was started for this Story.
+
+**Host / environment**: the VM `factory-lab`, with the real runner, the real court and the guest's scratch
+product repo. The host is not the test bed.
+
+**Harness gate**: Control PARTIAL — the agent can start the VM, a court on the scratch repo, a real
+`celestia stop` and `celestia start`. Observation PARTIAL — the inbox logs, `sessions.jsonl`,
+`registry/sessions.json`, `celestia status` and the Agent transcripts are readable, but the live Agent turn
+that accepts the next item is unobserved until the case runs. The product's own report is never the
+observation.
+
+## Environment
+
+```bash
+export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the guest Factory checkout}"
+export RUN_DIR="${RUN_DIR:?export RUN_DIR to the folder of this run}"
+export PRODUCT_ROOT="${PRODUCT_ROOT:?export PRODUCT_ROOT to the scratch product repo}"
+export FACTORY_HOME="${FACTORY_HOME:?export FACTORY_HOME to the scratch Factory home}"
+mkdir -p "$RUN_DIR/evidence"
+```
+
+## Preconditions
+
+- [ ] `PROJECT_ROOT` names the guest checkout of this branch (verify: `grep -c "strip_exclude_pathspecs" "$PROJECT_ROOT/runtime/celestia/shared/domain/rules/holdout_path.py"` prints `1`)  
+- [ ] `RUN_DIR` names this run's folder and `$RUN_DIR/evidence/` exists (verify: `ls "$RUN_DIR/evidence"`)  
+- [ ] A court is running with at least one open Lab (verify: `celestia status` names the Lab, its Dev Agent and its App Validator)  
+- [ ] The Lab's App Validator has a transcript (verify: `jq -r --arg a "lab-1-validator" '.sessions[] | select(.agent_id == $a) | .session_id' "$FACTORY_HOME/registry/sessions.json"` prints one id, and `grep -c '"kind":"session.started"' "$FACTORY_HOME/factory/labs/lab-1/agents/lab-1-validator/sessions.jsonl"` prints a number above `0`)  
+
+---
+
+### Scenario 1: Every stop notice names the session it was written for
+
+**Priority**: Critical
+**Design Ref**: `epics.md:2224-2226`; CAP-1 `SPEC.md:31-42`; AD-1, RD-4; G1
+
+**Given** five live sessions in the registry  
+```bash
+export FACTORY_HOME RUN_DIR
+jq -r '.sessions[] | [.agent_id, .session_id] | @tsv' "$FACTORY_HOME/registry/sessions.json" \
+  > "$RUN_DIR/evidence/tc-9101-sessions.txt"
+```  
+**When** `celestia stop` runs  
+```bash
+export FACTORY_HOME RUN_DIR
+celestia stop > "$RUN_DIR/evidence/tc-9101-stop.txt" 2>&1 || true
+```  
+**Then** each Agent's `notice` item carries the `session_id` the registry held for that Agent  
+(verify: `for agent in $(cut -f1 "$RUN_DIR/evidence/tc-9101-sessions.txt"); do grep '"item":"notice"' "$FACTORY_HOME/factory/agents/$agent/inbox.jsonl" | tail -1; done`
+holds one record per Agent, and each record's `session_id` equals the same Agent's line in
+`$RUN_DIR/evidence/tc-9101-sessions.txt`)  
+
+---
+
+### Scenario 2: A resumed session hides the stop notice and takes the next item
+
+**Priority**: Critical
+**Design Ref**: `epics.md:2228-2234`; CAP-1 `SPEC.md:31-42`; AD-1, RD-4; G2
+
+**Given** the stop from Scenario 1 has ended, and the stop notices are in each Agent's inbox  
+```bash
+export FACTORY_HOME RUN_DIR
+ROLE="${ROLE:?export ROLE to a shared Agent the case resumes, such as review-lead}"
+OLD_NOTICE="$(grep '"item":"notice"' "$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl" | tail -1 | jq -r .id)"
+OLD_SESSION="$(grep '"item":"notice"' "$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl" | tail -1 | jq -r .session_id)"
+printf '%s\n%s\n' "$OLD_NOTICE" "$OLD_SESSION" > "$RUN_DIR/evidence/tc-9102-old-notice.txt"
+```  
+**When** `celestia start` launches the court again, the Agent resumes that session, and the Delivery Manager dispatches the next Story to it  
+```bash
+export FACTORY_HOME RUN_DIR ROLE OLD_NOTICE OLD_SESSION
+celestia start "$PRODUCT_ROOT/.ai-aftifacts/planning-artifacts" > "$RUN_DIR/evidence/tc-9102-start.txt" 2>&1
+celestia status --json > "$RUN_DIR/evidence/tc-9102-status.json"
+jq -r --arg a "$ROLE" '.sessions[] | select(.agent_id == $a) | [.session_id, .status] | @tsv' \
+  "$FACTORY_HOME/registry/sessions.json" > "$RUN_DIR/evidence/tc-9102-session-after.txt"
+```  
+**Then** the Agent's latest `session.started` for the resumed id is later than the old notice  
+(verify: `grep '"kind":"session.started"' "$FACTORY_HOME/factory/agents/$ROLE/sessions.jsonl" | tail -1 | jq -r .time`
+is later than the old notice's `time` in
+`grep '"item":"notice"' "$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl" | tail -1 | jq -r .time`)  
+
+**And** the Agent's first `agent.inbox` call acknowledges the old notice and does not return it  
+(verify: the newest `"kind":"inbox.acked"` record in `$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl` holds
+`$OLD_NOTICE` in `items`; the Agent's transcript under
+`$FACTORY_HOME/claude/projects/<cwd-slug>/<session_id>.jsonl` (map `agent_id` to `session_id` through
+`registry/sessions.json`) shows no stop notice after the resume)  
+
+**And** the next item is returned and accepted within one tick  
+(verify: the same inbox log's `inbox.acked` record names the dispatch item after `$OLD_NOTICE`, and the
+Agent's transcript shows its turn on that item)  
+
+---
+
+### Scenario 3: The open Lab's App Validator is back before `start` answers
+
+**Priority**: Critical
+**Design Ref**: `epics.md:2236-2239`; CAP-1 `SPEC.md:31-42`; D17, AD-1; G3
+
+**Given** the stop from Scenario 1 ended the Lab's App Validator, and `labs.jsonl` still holds the open Lab  
+```bash
+export FACTORY_HOME RUN_DIR
+LAB_ID="${LAB_ID:?export LAB_ID to the open Lab}"
+grep '"kind":"lab.created"' "$FACTORY_HOME/factory/labs.jsonl" | tail -1 \
+  > "$RUN_DIR/evidence/tc-9103-lab.json"
+printf '%s-validator\n' "$LAB_ID" > "$RUN_DIR/evidence/tc-9103-agent.txt"
+```  
+**When** `celestia start` runs again  
+```bash
+export FACTORY_HOME RUN_DIR LAB_ID
+celestia start "$PRODUCT_ROOT/.ai-aftifacts/planning-artifacts" > "$RUN_DIR/evidence/tc-9103-start.txt" 2>&1
+jq -r --arg a "$LAB_ID-validator" '.sessions[] | select(.agent_id == $a) | [.agent_id, .session_id, .display_name] | @tsv' \
+  "$FACTORY_HOME/registry/sessions.json" > "$RUN_DIR/evidence/tc-9103-validator.txt"
+```  
+**Then** the App Validator is registered and its pane is alive  
+(verify: `$RUN_DIR/evidence/tc-9103-validator.txt` holds one line whose display name is the Lab's
+`validator_name`, and `tmux -L celestia list-panes -a -F '#{window_name}'` names it)  
+
+**And** `start` names it in its own answer  
+(verify: `grep -c "App Validator\\|$(cut -f3 "$RUN_DIR/evidence/tc-9103-validator.txt")" "$RUN_DIR/evidence/tc-9103-start.txt"` prints a number above `0`)  
+
+---
+
+## Cleanup
+
+- [ ] Stop the court with `celestia stop`; leave its records in place.  
+- [ ] Keep the run's evidence folder.  
+- [ ] Restore any config value changed for the run, and say so in the summary.  
+- [ ] Stop the VM with `tart-box stop`, then write the result after `tart-box status` says it is off.  

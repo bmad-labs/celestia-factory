@@ -78,6 +78,7 @@ def test_should_write_one_notice_item_and_ring_the_agent_when_the_step_is_saved(
     [(path, item)] = records.appended
     assert path == "labs/lab-1/agents/lab-1-validator/inbox.jsonl"
     assert (item.fields["to"], item.fields["item"]) == ("lab-1-validator", "notice")
+    assert item.fields["session_id"] == "s-val"
     assert SAVE in item.fields["summary"]
     [ring] = bus.commands
     assert (ring.agent_id, ring.item) == ("lab-1-validator", "notice")

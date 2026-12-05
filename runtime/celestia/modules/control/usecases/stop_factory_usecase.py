@@ -66,6 +66,7 @@ class StopFactoryUseCase:
                 f"runner:notice:stop:{session.session_id}",
                 NOTICE,
                 now,
+                session_id=session.session_id,
             )
         logger.info("stopping %d session(s)", len(sessions))
         return FactoryStatusPresenter.of("running", HEADLINE, self._health.problems())

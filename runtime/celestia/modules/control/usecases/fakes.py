@@ -85,7 +85,8 @@ class FakeBus:
         failure = self.failures.pop(0) if self.failures else None
         if failure is not None:
             raise failure
-        return getattr(command, "agent_id", None)
+        # A launch answers the display name its sender generated, or the fixed id.
+        return getattr(command, "display_name", None) or getattr(command, "agent_id", None)
 
 
 class FakeRegistry:

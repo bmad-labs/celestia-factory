@@ -5,6 +5,7 @@ in a command (AD-10). The guard on disk is a tripwire; this rule is the refusal.
 """
 
 import re
+import shlex
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -23,6 +24,24 @@ def is_holdout(text: str) -> bool:
     """True when `text` names a path under the Blueprint's holdout folder; the comparison folds case."""
     normalized = text.replace("\\", "/").casefold()
     return HOLDOUT_FOLDER in normalized or BARE_FOLDER.search(normalized) is not None
+
+
+def strip_exclude_pathspecs(command: str) -> str:
+    """The command without the pathspec words that exclude the holdout folder, so they name no read.
+
+    Git spells an exclude pathspec `:!<path>` or `:(exclude)<path>`; the path after it is what a
+    command skips, never what it reads (AD-10). A command the shell words cannot parse is filtered by
+    whitespace instead, because the guard must still answer.
+    """
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    return " ".join(word for word in words if not _is_exclude_pathspec(word))
+
+
+def _is_exclude_pathspec(word: str) -> bool:
+    return word.startswith((":!", ":(exclude)"))
 
 
 def alert_names_holdout(tool: str, target: str) -> bool:
