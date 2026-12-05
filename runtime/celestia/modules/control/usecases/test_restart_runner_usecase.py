@@ -312,6 +312,32 @@ def test_should_read_the_end_record_of_a_lab_agent(tmp_path):
     assert len(launchd.reloads) == 1
 
 
+def test_should_reload_when_the_restarted_lab_validator_ended_at_the_old_tree(tmp_path):
+    # Arrange: a Lab App Validator held the old tree until the restart ended it.
+    launchd = FakeLaunchd()
+    entry = make_session(
+        "lab-1-validator", Role.VALIDATOR, "s-validator", 9937, runtime_sha=OLD, status=SessionStatus.IDLE
+    )
+    record = Record.create(
+        "runner",
+        "session.ended",
+        session_end_request_id(entry),
+        session_end_fields(entry, "runtime-update", False),
+        NOW,
+    )
+    records = FakeRecords({"labs/lab-1/agents/lab-1-validator/sessions.jsonl": [record]})
+    registry = FakeRegistry([entry])
+    target = _target(
+        tmp_path, registry=registry, launchd=launchd, records=records, process=FakeProcess(alive=True)
+    )
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert len(launchd.reloads) == 1
+
+
 def test_should_wait_while_a_live_session_still_runs_the_old_tree(tmp_path):
     # Arrange
     launchd = FakeLaunchd()
