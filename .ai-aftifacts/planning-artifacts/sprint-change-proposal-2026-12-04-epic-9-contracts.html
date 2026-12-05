@@ -4,7 +4,7 @@
   Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
   Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
   (references/review-pack.md, "Diagram rules").
-  The twenty-six clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  The twenty-eight clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
   by "Correct the line"), so no
   "your decision" badge appears and every review row states the recorded answer.
 -->
@@ -93,7 +93,7 @@
 
 <header>
   <h1>Epic 9 contract corrections</h1>
-  <p class="meta">Celestia Factory · 2026-12-04 · 26 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <p class="meta">Celestia Factory · 2026-12-04 · 28 clauses in 1 batch · source tree <code>003bdec</code></p>
   <nav class="nav">
     <a href="#overview">Overview</a>
     <a href="#purpose">Purpose</a>
@@ -121,7 +121,7 @@
 <table>
   <tbody>
     <tr><td style="width:170px"><b>Scope</b></td>
-        <td><b>26 clauses</b>: <b>6</b> technical-design contract, <b>19</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>26 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
+        <td><b>28 clauses</b>: <b>6</b> technical-design contract, <b>21</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>28 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
     <tr><td><b>Reason</b></td>
         <td>Epic 9 has <b>acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>several sentences</b> that contradict the documents above them or omit a fact the code holds, and <b>one config schema</b> that refuses the table its design names. A builder would invent a contract of its own.</td></tr>
     <tr><td><b>Effect on the user's work</b></td>
@@ -385,7 +385,7 @@ runner wants the send-keys rung
 
 <h2 id="documents">4. Document-only changes</h2>
 
-<p>Twenty-one clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, one plan rule, one interface method, one inbox rule, one error code, and one skill code. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
+<p>Twenty-three clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, one plan rule, one interface method, one inbox rule, one error code, one skill code, one pane option, and one view probe. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
 
 <div class="scroll">
 <table>
@@ -511,6 +511,16 @@ runner wants the send-keys rung
         <td><span class="del">The 600 block ends at <code>CF613</code></span>; <code>CF607</code> covers a missing tool only.</td>
         <td><span class="add">refused · <code>CF614</code> · <code>SKILL_MISSING</code> · "A skill this Role needs is not installed in the product; install BMAD-METHOD 6.12.4 in <code>&lt;path&gt;</code> with <code>npx bmad-method@6.12.4 install</code>, then run the check again" · <code>celestia install-check</code>, <code>celestia start</code>; one sentence separates it from <code>CF607</code>.</span></td>
         <td>The start refusal cannot <strong>name the skill, the path and the command</strong>.</td></tr>
+    <tr><td>27</td>
+        <td><code>designs/04-egress-api/tmux.md:8</code>, <code>:10</code>, <code>:18</code><br>The open, find and close rows for an Agent's pane.</td>
+        <td><span class="del">No session option on a pane</span>; only the placeholder carries one (<code>@celestia-placeholder</code>).</td>
+        <td><span class="add"><code>set-option -p -t &lt;pane&gt; @celestia-session &lt;session_id&gt;</code> at launch, a find row that reads it, and a destroy close of every pane whose option names a Lab Agent (RD-5).</span></td>
+        <td>A relaunch <strong>splits beside the kept pane</strong>, and a destroyed Lab cannot find its panes.</td></tr>
+    <tr><td>28</td>
+        <td><code>designs/01-project-structure/shared-domain.md:141</code><br>The <code>ItermApi</code> row; <code>designs/03-ingress-api/user-control.md:9</code>, <code>:26</code>; <code>designs/04-egress-api/macos-host.md:25</code>, <code>:31</code><br>the open command and the view rows.</td>
+        <td><span class="del"><code>open_window</code> only; <code>osascript -e</code> in the view rows; a refused view exits 0</span>.</td>
+        <td><span class="add"><code>window_open()</code> via <code>System Events</code>; the refused view answers <code>CF613</code>; the script is a file run with <code>osascript &lt;file&gt;</code> (D11)</span>.</td>
+        <td>A status check <strong>launches iTerm2</strong>, and the refused view answers nothing.</td></tr>
   </tbody>
 </table>
 </div>
@@ -575,7 +585,7 @@ runner wants the send-keys rung
 
 <h3>6.2 How the batch is applied</h3>
 <pre>PROPOSAL            USER APPROVAL      EDIT SOURCES         REGENERATE          VERIFY              COMMIT
-26 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
+28 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
 with before/        five"              error-codes.md       render_api           checks, all     then Story 9.2
 after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)    pass            (build order)</pre>
 
@@ -587,7 +597,7 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
     <tr><td><b>9.1</b> A stop notice ends with its session</td><td>Clauses 5.3, 24</td><td>The hook denies an exclude pathspec, and the inbox keeps an old notice, so <strong>the second and fifth ACs cannot pass</strong>.</td></tr>
     <tr><td><b>9.3</b> The build-result waits for the PR and wakes the App Validator</td><td>Clauses 5.1, 9, 10</td><td>The row names one receiver, the final-save row gives no end reason, and the diagram gives the write to the hook, so <strong>the diagram and the AC disagree</strong>.</td></tr>
     <tr><td><b>9.4</b> A setup Story reaches <code>main</code></td><td>Clauses 5.2, 19, 20, 21, 22</td><td>The module map forbids the sync's <code>done</code> write, the worktree kind is refused, the claim records the staging SHA, a refused publish stalls the plan read, and the deny omits the slug rule, so <strong>the Story never reaches <code>done</code></strong>.</td></tr>
-    <tr><td><b>9.8</b> Every command ends with a sentence</td><td>Clause 2</td><td>No <code>CF</code> code exists for a failed view, so <strong>the fourth AC cannot pass</strong>.</td></tr>
+    <tr><td><b>9.8</b> Every command ends with a sentence</td><td>Clauses 2, 28</td><td>No <code>CF</code> code exists for a failed view and the view rows launch iTerm2 with <code>-e</code>, so <strong>the fourth AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.9</b> Small failures speak once</td><td>Clause 4</td><td>No request field and no record kind exist, so <strong>the fourth AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.12</b> Gates judge the real thing</td><td>Clauses 3, 18</td><td>No field holds a check's output and a planned package is flagged, so <strong>the third and fifth ACs cannot pass</strong>.</td></tr>
     <tr><td><b>9.14</b> Guards judge the command, not its text</td><td>Clauses 1, 25</td><td>An unparseable command borrows <code>CF204</code> and the outside-worktree refusal has no code, so <strong>the second and fourth ACs cannot pass</strong>.</td></tr>
@@ -596,13 +606,14 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
     <tr><td><b>9.11</b> The User's words reach the Agent</td><td>Clauses 11–17</td><td>The answer drops <code>text</code>, the PO cannot open the draft Plan PR or merge it, the watch reads no body or no inline comment, and the deny names a route four Roles lack, so <strong>the ACs cannot pass</strong>.</td></tr>
     <tr><td><b>9.13</b> The runner runs the code it deployed</td><td>Clause 23</td><td><code>restart</code> kills its caller, so <strong>the loop cannot hand the reload to a process that outlives it</strong>.</td></tr>
     <tr><td><b>9.6</b> Start refuses a missing named skill</td><td>Clause 26</td><td>No 600 code names a missing skill, so <strong>the start refusal cannot name it</strong>.</td></tr>
+    <tr><td><b>9.7</b> The Labs tab and the budget tell the truth</td><td>Clause 27</td><td>No pane option names a session, so a relaunch <strong>splits beside the kept pane</strong> and a destroyed Lab cannot find its panes.</td></tr>
   </tbody>
 </table>
 </div>
 
 <h2 id="decisions">8. Decisions</h2>
 
-<p>All twenty-six clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 26 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
+<p>All twenty-eight clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 28 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
 
 <ol>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
@@ -631,11 +642,13 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>State the inbox session rule and the exclude-pathspec rule.</b> RD-4 and AD-10.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF210 OUTSIDE_WORKTREE</code>.</b> The hook names all six deny answers.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF614 SKILL_MISSING</code>.</b> A missing skill is not a missing tool (<code>CF607</code>).</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Tag every Agent pane with <code>@celestia-session</code>.</b> A relaunch replaces the kept pane; a destroyed Lab closes its panes.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Judge the iTerm2 window without launching it, and run the view script from a file.</b> <code>window_open()</code>, <code>CF613</code>, <code>osascript &lt;file&gt;</code>.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
 <details>
-<summary>26 clauses with path, line, before, after, change and reason</summary>
+<summary>28 clauses with path, line, before, after, change and reason</summary>
 <div class="scroll">
 <table>
   <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
@@ -744,6 +757,14 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>No <code>CF614</code>; <code>CF607</code> covers a missing tool only.</td>
         <td><span class="add"><code>CF614 SKILL_MISSING</code>, one sentence naming skill, path and command; one sentence separates it from <code>CF607</code>.</span></td>
         <td>One row and one sentence</td><td><strong class="hl">CAP-6 asks for the code.</strong> Story 9.6.</td></tr>
+    <tr><td>27</td><td><code>designs/04-egress-api/tmux.md:8</code>, <code>:10</code>, <code>:18</code> — the open, find and close rows</td>
+        <td>No <code>@celestia-session</code>; the placeholder option alone exists.</td>
+        <td><span class="add">The option set with <code>set-option -p</code>, a row that finds it, and a destroy close that uses it.</span></td>
+        <td>One cell, one row, one cell</td><td><strong class="hl">RD-5 keeps the pane and closes it on destroy.</strong> Story 9.7.</td></tr>
+    <tr><td>28</td><td><code>designs/01-project-structure/shared-domain.md:141</code>; <code>designs/03-ingress-api/user-control.md:9</code>, <code>:26</code>; <code>designs/04-egress-api/macos-host.md:25</code>, <code>:31</code> — the interface and the view rows</td>
+        <td><code>open_window</code> only; <code>osascript -e</code>; a refused view exits 0 with the attach line.</td>
+        <td><span class="add"><code>window_open()</code>, the <code>CF613</code> answer, and <code>osascript &lt;file&gt;</code> (D11).</span></td>
+        <td>One method; four cells</td><td><strong class="hl">AC 9.8-3 and 9.8-4; D26 and D11.</strong> Story 9.8.</td></tr>
   </tbody>
 </table>
 </div>

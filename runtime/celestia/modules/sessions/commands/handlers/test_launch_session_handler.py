@@ -91,6 +91,10 @@ class Launcher:
         self.agents = agents
         self.dead_panes = list(dead_panes)
         self.opened: list[tuple[str, int]] = []
+        self.placeholders_answer = ""
+        self.session_tags: dict[str, str] = {}
+        self.killed_panes: set[str] = set()
+        self.session_list_error: str | None = None
         self.registry = registry or JsonRegistryRepository(self.home.sessions_file, lambda: NOW)
         self.records = records or JsonlRecordRepository(
             self.home.factory_root, FileWriteJournal(self.home.write_journal), JsonschemaValidator()
@@ -124,15 +128,38 @@ class Launcher:
         if "agents" in argv:
             return (0, self.agents, "")
         if "has-session" in argv:
-            return (1, "", "no server running on /tmp/tmux-501/celestia")
+            return (0, "", "") if self.opened else (1, "", "no server running on /tmp/tmux-501/celestia")
         if "new-session" in argv or "new-window" in argv or "split-window" in argv:
             self.opened.append((f"%{len(self.opened) + 3}", 48211 + len(self.opened)))
             pane_id, pid = self.opened[-1]
             return (0, f"{pane_id} {pid}\n", "")
         if "list-panes" in argv:
+            fmt = argv[argv.index("-F") + 1]
+            if "celestia-placeholder" in fmt:
+                return (0, self.placeholders_answer, "")
+            if "celestia-session" in fmt:
+                if self.session_list_error is not None:
+                    return (1, "", self.session_list_error)
+                return (
+                    0,
+                    "".join(
+                        f"{pane} {self.session_tags.get(pane, '-')} {pid}\n"
+                        for pane, pid in self.opened
+                        if pane not in self.killed_panes
+                    ),
+                    "",
+                )
+            if not self.opened:
+                return (0, "", "")
             pane_id, pid = self.opened[-1]
             dead = self.dead_panes.pop(0) if self.dead_panes else 0
             return (0, f"{pane_id} {pid} {dead}\n", "")
+        if "set-option" in argv and "@celestia-session" in argv:
+            self.session_tags[argv[argv.index("-t") + 1]] = argv[-1]
+        if "kill-pane" in argv:
+            pane = argv[argv.index("-t") + 1]
+            self.session_tags.pop(pane, None)
+            self.killed_panes.add(pane)
         return (0, "", "")
 
     @property
@@ -164,7 +191,7 @@ def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_
         [*tmux, "has-session", "-t", "factory"],
     ]
     env_file = home.session_env(SESSION)
-    assert launcher.run.argvs[2] == [
+    assert launcher.run.argvs[3] == [
         *tmux,
         "new-session",
         "-d",
@@ -201,7 +228,7 @@ def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_
         str(config.profiles[Role.PO].autocompact_window),
         PROMPT,
     ]
-    assert launcher.run.argvs[3] == [
+    assert launcher.run.argvs[4] == [
         *tmux,
         "set-option",
         "-w",
@@ -210,8 +237,18 @@ def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_
         "automatic-rename",
         "off",
     ]
-    assert launcher.run.argvs[4] == [*tmux, "select-layout", "-t", "factory:Factory", "tiled"]
     assert launcher.run.argvs[5] == [
+        *tmux,
+        "set-option",
+        "-w",
+        "-t",
+        "factory:Factory",
+        "remain-on-exit",
+        "on",
+    ]
+    assert launcher.run.argvs[6] == [*tmux, "set-option", "-p", "-t", "%3", "@celestia-session", SESSION]
+    assert launcher.run.argvs[7] == [*tmux, "select-layout", "-t", "factory:Factory", "tiled"]
+    assert launcher.run.argvs[8] == [
         *tmux,
         "list-panes",
         "-s",
@@ -275,6 +312,118 @@ def test_should_record_the_story_a_dev_agent_builds_when_the_launch_names_one(tm
     [session] = launcher.registry.sessions()
     [record] = launcher.records.tail(f"labs/{LAB}/agents/lab-1-dev/sessions.jsonl", 5)
     assert (session.story_id, record.fields["story_id"]) == (STORY, STORY)
+
+
+def test_should_kill_the_placeholder_pane_when_the_first_lab_agent_opens(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.placeholders_answer = "%5 1\n"
+
+    # Act
+    launcher.target.execute(
+        LaunchSessionCommand("lab-1-dev", Role.DEV, home.work / LAB / "story", "Build it.", story_id=STORY)
+    )
+
+    # Assert
+    killed = ["tmux", "-L", "celestia", "kill-pane", "-t", "%5"]
+    assert killed in launcher.run.argvs
+    assert launcher.run.argvs.index(killed) > launcher.run.argvs.index(
+        next(argv for argv in launcher.run.argvs if "new-session" in argv)
+    )
+
+
+@pytest.mark.parametrize("label", ["relaunch", "crash-resume", "runtime-restart"])
+def test_should_keep_one_pane_per_agent_when_a_session_relaunches(tmp_path, config, label):
+    # Arrange: every relaunch of one session id must replace its pane, not split a second one.
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.target.execute(_command(home))
+    first_pane = launcher.session_tags.copy()
+
+    # Act
+    launcher.target.execute(_command(home, SESSION))
+
+    # Assert
+    assert list(first_pane) == ["%3"]
+    assert ("%3", SESSION) in first_pane.items()
+    assert list(launcher.session_tags) == ["%4"]
+    assert launcher.session_tags["%4"] == SESSION
+    killed = ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"]
+    assert killed in launcher.run.argvs
+    tagged = [
+        index
+        for index, argv in enumerate(launcher.run.argvs)
+        if "set-option" in argv and "@celestia-session" in argv
+    ]
+    assert tagged[-1] < launcher.run.argvs.index(killed)
+
+
+def test_should_replace_an_untagged_pane_when_the_registry_pid_matches_it(tmp_path, config):
+    # Arrange: a pane the previous runtime launched carries no option, only its recorded pid.
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.target.execute(_command(home))
+    launcher.session_tags.clear()
+
+    # Act
+    launcher.target.execute(_command(home, SESSION))
+
+    # Assert
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"] in launcher.run.argvs
+    assert launcher.session_tags == {"%4": SESSION}
+
+
+def test_should_refuse_the_launch_when_the_session_panes_do_not_list(tmp_path, config):
+    # Arrange: a guessed pane list could tag a second pane with the same session id.
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.target.execute(_command(home))
+    launcher.session_list_error = "server is busy"
+
+    # Act
+    act = lambda: launcher.target.execute(_command(home, SESSION))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert len(launcher.opened) == 1
+
+
+def test_should_keep_the_old_pane_when_the_relaunch_never_lives(tmp_path, config):
+    # Arrange: the kept crash pane must survive a launch that cannot start.
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.target.execute(_command(home))
+    launcher.dead_panes = [1, 1]
+
+    # Act
+    act = lambda: launcher.target.execute(_command(home, SESSION))
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"] not in launcher.run.argvs
+
+
+def test_should_keep_the_old_pane_when_the_new_session_cannot_be_registered(tmp_path, config):
+    # Arrange: the commit is the last chance to keep the kept pane's history.
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.target.execute(_command(home))
+    launcher.registry.save = lambda session: (_ for _ in ()).throw(
+        FactoryError(ErrorCode.UNKNOWN, "the registry did not write")
+    )
+
+    # Act
+    act = lambda: launcher.target.execute(_command(home, SESSION))
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"] not in launcher.run.argvs
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%4"] in launcher.run.argvs
 
 
 def test_should_name_the_pane_and_the_session_with_the_generated_name_when_one_is_given(tmp_path, config):

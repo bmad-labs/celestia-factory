@@ -26,6 +26,13 @@ def parse(text: str) -> Mapping[str, Any] | None:
     return document if isinstance(document, Mapping) else None
 
 
+def effort_of(document: Mapping[str, Any]) -> str | None:
+    """The effort level Claude Code reports (`effort.level`, 2.1.119+); None when it reports none."""
+    effort = document.get("effort")
+    level = effort.get("level") if isinstance(effort, Mapping) else None
+    return level if isinstance(level, str) and level else None
+
+
 def reading_of(document: Mapping[str, Any], now: datetime) -> MeterReading | None:
     """The reading a status-line document reports, or None when it names no session or no cost."""
     session_id = document.get("session_id")

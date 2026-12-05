@@ -167,6 +167,10 @@ class ToolsAnswer:
         self.session = False
         self.tabs: list[str] = []
         self.panes = 0
+        # The session each pane's `@celestia-session` option names, and the panes whose process ended.
+        self.session_of: dict[str, str] = {}
+        self.pane_pids: dict[str, int] = {}
+        self.dead: set[int] = set()
 
     def __call__(self, argv):
         if argv[1:] == ["--version"]:
@@ -186,12 +190,35 @@ class ToolsAnswer:
         if "list-windows" in argv:
             return (0, "".join(f"{tab}\n" for tab in self.tabs), "")
         if "list-panes" in argv:
+            fmt = argv[argv.index("-F") + 1]
+            if "celestia-placeholder" in fmt:
+                return (0, "", "")
+            if "celestia-session" in fmt:
+                return (
+                    0,
+                    "".join(
+                        f"{pane} {session} {1000 + int(pane.lstrip('%'))}\n"
+                        for pane, session in self.session_of.items()
+                    ),
+                    "",
+                )
             # A launched pane lives: the launch proves it once, right after the pane call.
             return (
                 0,
-                "".join(f"%{number} {1000 + number} 0\n" for number in range(1, self.panes + 1)),
+                "".join(
+                    f"%{number} {1000 + number} {1 if number in self.dead else 0}\n"
+                    for number in range(1, self.panes + 1)
+                ),
                 "",
             )
+        if "set-option" in argv and "@celestia-session" in argv:
+            self.session_of[argv[argv.index("-t") + 1]] = argv[-1]
+        if "display" in argv and "celestia-session" in argv[-1]:
+            pane = argv[argv.index("-t") + 1]
+            pid = self.pane_pids.get(pane, 1000 + int(pane.lstrip("%")))
+            return (0, f"{self.session_of.get(pane, '-')} {pid}\n", "")
+        if "kill-pane" in argv:
+            self.session_of.pop(argv[argv.index("-t") + 1], None)
         return (0, "", "")
 
 
@@ -602,8 +629,8 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
         "#{pane_id} #{pane_pid}",
     ]
     assert first[: len(head)] == head
-    ready = next(index for index, argv in enumerate(mock_run.argvs) if "has-session" in argv)
-    assert mock_run.argvs[ready : ready + 2] == [[*tmux, "has-session", "-t", "factory"], first]
+    ready = next(index for index, argv in enumerate(mock_run.argvs) if argv == first)
+    assert mock_run.argvs[ready - 1] == [*tmux, "has-session", "-t", "factory"]
     claude = str(tools / "2.1.308" / "claude")
     for pane, role, display_name in zip(
         opened,
@@ -824,6 +851,58 @@ def test_should_end_and_resume_a_session_with_a_transcript_when_the_tick_runs(
         1001,
         "starting",
     )
+
+
+def test_should_keep_one_pane_when_a_crash_resumes_the_session(tmp_path, monkeypatch, tools_run):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    absolute = tmp_path / "h"
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "po",
+            Role.PO,
+            DEAD_SESSION,
+            4321,
+            display_name="Nahida",
+            window_id="%1",
+            started_at=datetime(2026, 11, 2, 9, 0, tzinfo=UTC),
+        )
+    )
+    transcript = transcript_path(
+        FactoryHome(absolute).claude_config, FactoryHome(absolute).work / "po", DEAD_SESSION
+    )
+    transcript.parent.mkdir(parents=True)
+    transcript.write_text("{}\n")
+    tools_run.respond.session = True
+    tools_run.respond.panes = 1
+    tools_run.respond.tabs = ["Factory"]
+    tools_run.respond.session_of["%1"] = DEAD_SESSION
+    tools_run.respond.dead.add(1)
+    _deploy(home)
+    target = build_runner(
+        home,
+        REPO,
+        install_config(tmp_path / "config", "node"),
+        _outside(
+            FakeGit(
+                refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
+                trees={RUNTIME_SPEC: SHA},
+                remotes={tmp_path / "h" / "gate": REPO.url},
+            ),
+            tools_run,
+        ),
+    )
+
+    # Act
+    target.timers["tick"].fire()
+    target.executor.shutdown()
+
+    # Assert: the crashed pane takes the end line, then the relaunch replaces it.
+    assert any("respawn-pane" in argv for argv in tools_run.argvs)
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%1"] in tools_run.argvs
+    assert tools_run.respond.panes == 2
+    assert tools_run.respond.session_of == {"%2": DEAD_SESSION}
 
 
 def test_should_open_the_claude_agents_problem_and_keep_every_status_when_the_agent_list_fails_twice(
@@ -1418,7 +1497,7 @@ def test_should_sigterm_then_kill_a_session_and_record_its_end_when_the_tick_adv
     assert stops.read().session("po").phase is ShutdownPhase.TERM
 
 
-def test_should_close_the_pane_of_a_session_when_the_tick_ends_it_in_a_stop(tmp_path, monkeypatch):
+def test_should_keep_the_pane_and_print_the_end_line_when_the_tick_ends_it_in_a_stop(tmp_path, monkeypatch):
     # Arrange
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
@@ -1440,6 +1519,7 @@ def test_should_close_the_pane_of_a_session_when_the_tick_ends_it_in_a_stop(tmp_
         )
     )
     run = FakeRun(ToolsAnswer())
+    run.respond.session_of["%1"] = DEAD_SESSION
     target = build_runner(
         home, REPO, install_config(tmp_path / "config", "node"), _outside(run=run, process=FakeProcess())
     )
@@ -1449,8 +1529,10 @@ def test_should_close_the_pane_of_a_session_when_the_tick_ends_it_in_a_stop(tmp_
     target.executor.shutdown()
 
     # Assert
-    [killed] = [argv for argv in run.argvs if "kill-pane" in argv]
-    assert killed[-3:] == ["kill-pane", "-t", "%1"]
+    [kept] = [argv for argv in run.argvs if "respawn-pane" in argv]
+    assert kept[kept.index("-t") + 1] == "%1"
+    assert "session ended stop at " in kept[-1]
+    assert not any("kill-pane" in argv for argv in run.argvs)
 
 
 def test_should_pause_with_the_reset_when_a_session_reports_a_rate_limit(tmp_path, monkeypatch):

@@ -14,12 +14,27 @@ class TmuxApi(Protocol):
         """True when the `factory` session runs; False also when tmux itself does not run."""
         ...
 
-    def new_window(self, name: str, cwd: Path, argv: Sequence[str]) -> TmuxWindow:
-        """Open `argv` directly in a pane of tab `name`, in `cwd`, creating the tab or the split as needed."""
+    def new_window(self, name: str, cwd: Path, argv: Sequence[str], session_id: str) -> TmuxWindow:
+        """Open `argv` in a pane of tab `name`, in `cwd`, and mark the pane with `session_id`."""
         ...
 
     def open_placeholder(self, tab: str, text: str) -> None:
-        """Create an empty tab that says why it is empty; the first Agent of that tab replaces it."""
+        """Create an empty tab that says why it is empty; the first Agent of that tab replaces it.
+
+        The pane carries the `@celestia-placeholder` option, so another process (the runner) finds it.
+        """
+        ...
+
+    def placeholders(self) -> tuple[str, ...]:
+        """Every pane that carries the `@celestia-placeholder` option; `()` when the session does not run."""
+        ...
+
+    def panes_with_sessions(self) -> tuple[tuple[str, str, int], ...]:
+        """Every pane, the session its option names (or ``) and its pid; `()` when none runs."""
+        ...
+
+    def print_pane_end(self, pane_id: str, session_id: str, line: str, pid: int | None = None) -> bool:
+        """Keep the pane and print `line`; False when it is gone, or another session's and not `pid`'s."""
         ...
 
     def view_attached(self) -> bool:
