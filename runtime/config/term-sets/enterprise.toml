@@ -2,15 +2,17 @@
 # Only display changes with a Term Set; records keep fixed ids.
 name = "enterprise"
 lab_naming_prompt = """Name this Squad with a short, neutral codename (for example a NATO phonetic word or a star name) \
-not used yet in this project. Name its members `<Squad> Engineer` and `<Squad> QA`."""
+not used yet in this project. Name its members `<Squad> Engineer` and `<Squad> QA`. Return each member's name \
+with its pronouns (for example `{ name = "Ada Lovelace", pronouns = "she/her" }`); a member with no clear pronouns \
+reads `they/them`."""
 
 [names]
-factory = "Software Factory"
-operations-director = "Operations Director"
-review-lead = "Review Lead"
-delivery-manager = "Delivery Manager"
-po = "Product Owner"
-architect = "Solution Architect"
-user = "Sponsor"
-lab = "Squad"
-factory-wiki = "Knowledge Base"
+factory = { name = "Software Factory", pronouns = "they/them" }
+operations-director = { name = "Operations Director", pronouns = "they/them" }
+review-lead = { name = "Review Lead", pronouns = "they/them" }
+delivery-manager = { name = "Delivery Manager", pronouns = "they/them" }
+po = { name = "Product Owner", pronouns = "they/them" }
+architect = { name = "Solution Architect", pronouns = "they/them" }
+user = { name = "Sponsor", pronouns = "they/them" }
+lab = { name = "Squad", pronouns = "they/them" }
+factory-wiki = { name = "Knowledge Base", pronouns = "they/them" }

@@ -168,15 +168,18 @@ def test_should_ship_one_profile_per_role_when_profiles_are_listed():
 
 
 @pytest.mark.parametrize("name", ["teyvat", "enterprise"])
-def test_should_match_prd_names_and_prompt_when_a_term_set_ships(name):
+def test_should_match_prd_names_and_extend_the_prompt_when_a_term_set_ships(name):
     # Arrange
-    expected = {"name": name, **_expected_term_sets()[name]}
+    expected = _expected_term_sets()[name]
 
     # Act
     target = _load(CONFIG / "term-sets" / f"{name}.toml")
 
     # Assert
-    assert target == expected
+    assert target["name"] == name
+    assert target["lab_naming_prompt"].startswith(expected["lab_naming_prompt"])
+    assert {fixed_id: entry["name"] for fixed_id, entry in target["names"].items()} == expected["names"]
+    assert all(entry.get("pronouns") for entry in target["names"].values())
 
 
 STACKS = ["node", "python", "go", "other"]
