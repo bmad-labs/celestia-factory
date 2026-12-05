@@ -48,6 +48,8 @@ one gap.
 | C19 | `worktrees.json` cannot record a setup worktree | AC 9.4-1 (`epics.md:2307-2308`); AD-23 | The `kind` enum holds four values and no `setup` |
 | C20 | A setup Story's claim records the `staging` SHA | AC 9.4-1; AD-23 | Both `sha` descriptions say `origin/staging` for every `claimed` move |
 | C21 | The layout names no `gate/wiki/` | D17; AD-1 | `README.md:129` names `state/` and `merge/`; a publish that resets `merge/` breaks the plan read |
+| C22 | `CF610` omits the duplicate setup slug | AC 9.4-1 | The plan read refuses it, and the message lists seven plan rules without it |
+| C23 | `LaunchdApi` has no reload that outlives the runner | AC 9.13-2 (`epics.md:2540-2542`); AD-1 | `restart` boots the job out inside the call, so the calling runner dies before the call returns |
 
 ## 2. Impact analysis
 
@@ -68,7 +70,8 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.2 | C6, C7 | Story 2.1's stdin rule matches the rule Story 9.2 implements, with the bounded wait it uses |
 | 9.5 | C8 | The three liveness waits become settings the schema accepts |
 | 9.11 | C11, C12, C13, C14, C15, C16, C17 | The Agent reads the words, the PO can open a draft Plan PR and the merge can mark it ready, the watch reads every body including an inline comment, and the deny names a route every Role has |
-| 9.6, 9.7, 9.10, 9.13 | none | No change |
+| 9.13 | C23 | The runner can hand its restart to a process that outlives it |
+| 9.6, 9.7, 9.10 | none | No change |
 
 ### Artifacts
 
@@ -86,7 +89,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
 | `designs/03-ingress-api/_api.json` | C4, C11, C12 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee` |
 | `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
-| `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18, C21 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule; `wiki_worktree` |
+| `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18, C21, C23 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule; `wiki_worktree`; `reload_after_exit` |
 | `designs/01-project-structure/README.md` | C21 | `gate/wiki/` and the one-owner sentence |
 | `designs/01-project-structure/error-codes.md` | C1, C2, C15 | The `CF208` message names both routes |
 | `designs/06-data-modeling/factory-config.schema.json` | C8 | One optional `timeouts` object |
@@ -115,9 +118,9 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-two clauses, one clause per gap, no rollback. Each clause changed a document before any
-code depended on the old wording; where code exists (9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the document match
-it.
+**Direct adjustment.** Twenty-three clauses, one clause per gap, no rollback. Each clause changed a document before
+any code depended on the old wording; where code exists (9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the document
+match it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
 
@@ -1270,6 +1273,35 @@ NEW:
 
 Code, name and status stay. The message names the slug, so the reader learns which value collided.
 
+### C23 — A launchd reload that survives its caller
+
+- Tier: **detail inside AC 9.13-2**. The boundary is AC 9.13-2 (`epics.md:2540-2542`): after a runner change merges,
+  the runner "restarts from the new runtime, adopts the live sessions, and the next request runs the new code", and
+  AD-1 requires that restart.
+- Boundary: AC 9.13-2; AD-1; the deployed-runtime rule (`runtime/<sha>/`).
+- Owner Story: **9.13**. Blocks it: **yes**. `restart` boots the job out mid-call, so the calling runner dies before
+  it returns; no interface method gives the restart to a process that outlives it.
+- Evidence: `shared-domain.md:145` names `restart` only; the loop must reload after its state commit.
+- Why no new decision: AD-1 requires the restart; the interface lacks the call that can perform it.
+
+File: `designs/01-project-structure/shared-domain.md:145` (the `LaunchdApi` row).
+
+OLD:
+
+```
+| `LaunchdApi` | `MacosLaunchdApi` | `write_plist(job) -> path`, `restart(label, plist)` (...) — `celestia start` only |
+```
+
+NEW:
+
+```
+| `LaunchdApi` | `MacosLaunchdApi` | `write_plist(job) -> path`, `restart(label, plist)` (...) — `celestia start` only; `reload_after_exit(label, plist)` — one detached child waits for the runner process to exit, then boots the job out and back in with the plist that names the deployed runtime, so a restart survives its caller (AD-1); the runner writes nothing after the call, and the `loop` performs it at its end, after the state commit |
+```
+
+One child, one job: the child outlives the runner, so the bootout and bootstrap complete after the runner's last
+write, and the new job starts on `runtime/<sha>/`. The runner does not write after the call, and the `loop` issues it
+at its end, after the state commit.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -1284,7 +1316,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty-two contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the twenty-three contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1316,6 +1348,8 @@ Success criteria:
 - C20: both `sha` descriptions record `origin/main` for a `kind: setup` claim and `origin/staging` otherwise.
 - C21: the layout names `gate/wiki/` and states one owner per shared gate worktree.
 - C22: `CF610` names the duplicate setup slug and the message names the slug.
+- C23: `LaunchdApi` names `reload_after_exit(label, plist)`, and the row states the no-write rule and the loop's
+  place after the state commit.
 - No other line changes.
 
 ## 6. Evidence conflicts
@@ -1362,7 +1396,6 @@ Run from `.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-fa
 | `check_records_negative.py` | negative cases 459, wrongly accepted 0 |
 | `check_api.py` | methods 47, negative cases 280, problems 0 |
 | `python3 tools/check_gh.py` | commands 33, subcommands 17, problems 0 (both `gh pr create` flags, `gh pr ready`, and the inline-comment read) |
-| `python3 tools/check_gh.py` | commands 31, subcommands 16, problems 0 |
 | `check_settings.py` | files 2, problems 0 |
 | `check_hooks_negative.py` | negative cases 11, wrongly accepted 0 |
 | `check_data.py` | examples 12, negative cases 67, problems 0 |

@@ -4,7 +4,7 @@
   Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
   Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
   (references/review-pack.md, "Diagram rules").
-  The twenty-two clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  The twenty-three clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
   by "Correct the line"), so no
   "your decision" badge appears and every review row states the recorded answer.
 -->
@@ -93,7 +93,7 @@
 
 <header>
   <h1>Epic 9 contract corrections</h1>
-  <p class="meta">Celestia Factory · 2026-12-04 · 22 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <p class="meta">Celestia Factory · 2026-12-04 · 23 clauses in 1 batch · source tree <code>003bdec</code></p>
   <nav class="nav">
     <a href="#overview">Overview</a>
     <a href="#purpose">Purpose</a>
@@ -121,7 +121,7 @@
 <table>
   <tbody>
     <tr><td style="width:170px"><b>Scope</b></td>
-        <td><b>22 clauses</b>: <b>6</b> technical-design contract, <b>15</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>22 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
+        <td><b>23 clauses</b>: <b>6</b> technical-design contract, <b>16</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>23 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
     <tr><td><b>Reason</b></td>
         <td>Epic 9 has <b>acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>several sentences</b> that contradict the documents above them or omit a fact the code holds, and <b>one config schema</b> that refuses the table its design names. A builder would invent a contract of its own.</td></tr>
     <tr><td><b>Effect on the user's work</b></td>
@@ -385,7 +385,7 @@ runner wants the send-keys rung
 
 <h2 id="documents">4. Document-only changes</h2>
 
-<p>Seventeen clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, and one plan rule. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
+<p>Eighteen clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, one plan rule, and one interface method. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
 
 <div class="scroll">
 <table>
@@ -491,6 +491,11 @@ runner wants the send-keys rung
         <td><span class="del">Seven rules, none of them a duplicate setup slug</span>.</td>
         <td><span class="add">"a setup slug another Story holds"</span>; the message names the slug.</td>
         <td>The refusal names the code but <strong>not the rule that fired</strong>.</td></tr>
+    <tr><td>23</td>
+        <td><code>designs/01-project-structure/shared-domain.md:145</code><br>The <code>LaunchdApi</code> interface row.</td>
+        <td><span class="del"><code>restart</code> only</span>, which boots the job out inside the call and kills its caller.</td>
+        <td><span class="add"><code>reload_after_exit(label, plist)</code>: a detached child waits for the runner to exit, then boots the job out and back in on the deployed runtime; no write after the call; the <code>loop</code> issues it after the state commit.</span></td>
+        <td>The runner dies mid-call, so <strong>no restart can complete</strong>.</td></tr>
   </tbody>
 </table>
 </div>
@@ -555,7 +560,7 @@ runner wants the send-keys rung
 
 <h3>6.2 How the batch is applied</h3>
 <pre>PROPOSAL            USER APPROVAL      EDIT SOURCES         REGENERATE          VERIFY              COMMIT
-22 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
+23 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
 with before/        five"              error-codes.md       render_api           checks, all     then Story 9.2
 after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)    pass            (build order)</pre>
 
@@ -574,13 +579,14 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
     <tr><td><b>9.2</b> A <code>celestia</code> call never waits on its own input</td><td>Clauses 6, 7</td><td>Story 2.1 says the opposite of Story 9.2's rule, and the design row names no bound, so <strong>one document fails whichever way the builder reads it</strong>.</td></tr>
     <tr><td><b>9.5</b> No work waits on an Agent that cannot take it</td><td>Clause 8</td><td>The schema refuses <code>[timeouts]</code>, so <strong>RD-1's waits cannot be set in <code>factory.toml</code></strong>.</td></tr>
     <tr><td><b>9.11</b> The User's words reach the Agent</td><td>Clauses 11–17</td><td>The answer drops <code>text</code>, the PO cannot open the draft Plan PR or merge it, the watch reads no body or no inline comment, and the deny names a route four Roles lack, so <strong>the ACs cannot pass</strong>.</td></tr>
+    <tr><td><b>9.13</b> The runner runs the code it deployed</td><td>Clause 23</td><td><code>restart</code> kills its caller, so <strong>the loop cannot hand the reload to a process that outlives it</strong>.</td></tr>
   </tbody>
 </table>
 </div>
 
 <h2 id="decisions">8. Decisions</h2>
 
-<p>All twenty-two clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 22 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
+<p>All twenty-three clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 23 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
 
 <ol>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
@@ -605,11 +611,12 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>Record the <code>main</code> SHA for a setup Story's claim.</b> <code>feature</code> and <code>fix</code> keep <code>staging</code>.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Give the publish its own gate worktree.</b> <code>gate/wiki/</code> for the publish, <code>gate/merge/</code> for the plan read.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Name the duplicate setup slug in <code>CF610</code>.</b> The plan read's refusal lists the rule.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>reload_after_exit(label, plist)</code> to <code>LaunchdApi</code>.</b> A detached child restarts the job after the runner exits.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
 <details>
-<summary>22 clauses with path, line, before, after, change and reason</summary>
+<summary>23 clauses with path, line, before, after, change and reason</summary>
 <div class="scroll">
 <table>
   <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
@@ -702,6 +709,10 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>Seven plan rules; no duplicate setup slug.</td>
         <td><span class="add">"a setup slug another Story holds"; the message names the slug.</span></td>
         <td>One list item; code, name and status stay</td><td><strong class="hl">AC 9.4-1 fixes the slug's branch.</strong> Story 9.4.</td></tr>
+    <tr><td>23</td><td><code>designs/01-project-structure/shared-domain.md:145</code> — the <code>LaunchdApi</code> row</td>
+        <td><code>restart</code> only; it boots the job out inside the call.</td>
+        <td><span class="add"><code>reload_after_exit(label, plist)</code>, one detached child, no write after the call, issued by the <code>loop</code> after the state commit.</span></td>
+        <td>One method added</td><td><strong class="hl">AC 9.13-2 and AD-1 require the restart.</strong> Story 9.13.</td></tr>
   </tbody>
 </table>
 </div>
