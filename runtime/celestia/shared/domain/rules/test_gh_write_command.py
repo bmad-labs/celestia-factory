@@ -1,82 +1,152 @@
 import pytest
 
-from celestia.shared.domain.rules.gh_write_command import is_gh_write
+from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command
 
 
 @pytest.mark.parametrize(
     ("command", "expected"),
     [
-        ("gh pr merge 42 --squash", True),
-        ("gh pr create --title x --body y", True),
-        ("gh pr comment 42 --body ok", True),
-        ("gh pr close 42", True),
-        ("gh issue create --title x", True),
-        ("gh issue comment 7 --body ok", True),
-        ("gh release create v1", True),
-        ("gh repo edit --description x", True),
-        ("gh label create bug", True),
-        ("gh workflow run ci.yml", True),
-        ("gh secret set FOO", True),
-        ("cd src && gh pr merge 42", True),
-        ("cd x&&gh pr merge 42", True),
-        ("gh pr view 42 && gh pr merge 43", True),
-        ("gh pr view 42 ; gh issue close 7", True),
-        ("sudo gh pr merge 42", True),
-        ("sudo -E gh pr merge 42", True),
-        ("env gh pr merge 42", True),
-        ("nohup gh pr merge 42", True),
-        ("GH_TOKEN=abc gh pr merge 42", True),
-        ("GH_TOKEN=abc sudo -E gh pr merge 42", True),
-        ("/opt/homebrew/bin/gh pr merge 42", True),
-        ("gh -R acme/shop pr merge 42", True),
-        ("gh api -X POST repos/o/r/issues", True),
-        ("gh api --method POST repos/o/r/issues", True),
-        ("gh api --method=POST repos/o/r/issues", True),
-        ("gh api -XPOST repos/o/r/issues", True),
-        ("gh api -X delete repos/o/r/issues/1", True),
-        ("gh pr view 42", False),
-        ("gh pr list", False),
-        ("gh pr checks 42", False),
-        ("gh pr diff 42", False),
-        ("gh issue list", False),
-        ("gh issue view 7", False),
-        ("gh release view v1", False),
-        ("gh repo view", False),
-        ("gh repo clone acme/shop", False),
-        ("gh label list", False),
-        ("gh workflow list", False),
-        ("gh api repos/o/r/issues", False),
-        ("gh api -X GET repos/o/r/issues", False),
-        ("gh api --method=GET repos/o/r/issues", False),
-        ("git commit -m 'explain gh pr merge'", False),
-        ("git commit -m 'fix; gh pr merge'", False),
-        ("echo gh pr merge", False),
-        ("git status", False),
-        ("cat .ai-aftifacts/planning-artifacts/holdouts/HS-07.md", False),
-        ("", False),
+        ("gh pr merge 42 --squash", GhCommand.WRITE),
+        ("gh pr create --title x --body y", GhCommand.WRITE),
+        ("gh pr comment 42 --body ok", GhCommand.WRITE),
+        ("gh pr close 42", GhCommand.WRITE),
+        ("gh issue create --title x", GhCommand.WRITE),
+        ("gh issue comment 7 --body ok", GhCommand.WRITE),
+        ("gh release create v1", GhCommand.WRITE),
+        ("gh repo edit --description x", GhCommand.WRITE),
+        ("gh label create bug", GhCommand.WRITE),
+        ("gh workflow run ci.yml", GhCommand.WRITE),
+        ("gh secret set FOO", GhCommand.WRITE),
+        ("gh run cancel 12", GhCommand.WRITE),
+        ("cd src && gh pr merge 42", GhCommand.WRITE),
+        ("cd x&&gh pr merge 42", GhCommand.WRITE),
+        ("gh pr view 42 && gh pr merge 43", GhCommand.WRITE),
+        ("gh pr view 42 ; gh issue close 7", GhCommand.WRITE),
+        ("sudo gh pr merge 42", GhCommand.WRITE),
+        ("sudo -E gh pr merge 42", GhCommand.WRITE),
+        ("env gh pr merge 42", GhCommand.WRITE),
+        ("nohup gh pr merge 42", GhCommand.WRITE),
+        ("GH_TOKEN=abc gh pr merge 42", GhCommand.WRITE),
+        ("GH_TOKEN=abc sudo -E gh pr merge 42", GhCommand.WRITE),
+        ("/opt/homebrew/bin/gh pr merge 42", GhCommand.WRITE),
+        ("gh -R acme/shop pr merge 42", GhCommand.WRITE),
+        ("gh api -X POST repos/o/r/issues", GhCommand.WRITE),
+        ("gh api --method POST repos/o/r/issues", GhCommand.WRITE),
+        ("gh api --method=POST repos/o/r/issues", GhCommand.WRITE),
+        ("gh api -XPOST repos/o/r/issues", GhCommand.WRITE),
+        ("gh api -X delete repos/o/r/issues/1", GhCommand.WRITE),
+        ("gh pr view 42", GhCommand.READ),
+        ("gh pr list", GhCommand.READ),
+        ("gh pr checks 42", GhCommand.READ),
+        ("gh pr diff 42", GhCommand.READ),
+        ("gh issue list", GhCommand.READ),
+        ("gh issue view 7", GhCommand.READ),
+        ("gh release view v1", GhCommand.READ),
+        ("gh repo view", GhCommand.READ),
+        ("gh repo clone acme/shop", GhCommand.READ),
+        ("gh label list", GhCommand.READ),
+        ("gh workflow list", GhCommand.READ),
+        ("gh run list", GhCommand.READ),
+        ("gh run view 12", GhCommand.READ),
+        ("gh api repos/o/r/issues", GhCommand.READ),
+        ("gh api -X GET repos/o/r/issues", GhCommand.READ),
+        ("gh api --method=GET repos/o/r/issues", GhCommand.READ),
+        ("git commit -m 'explain gh pr merge'", GhCommand.READ),
+        ("git commit -m 'fix; gh pr merge'", GhCommand.READ),
+        ("echo gh pr merge", GhCommand.READ),
+        ("git status", GhCommand.READ),
+        ("cat .ai-aftifacts/planning-artifacts/holdouts/HS-07.md", GhCommand.READ),
+        ("", GhCommand.READ),
     ],
 )
-def test_should_answer_whether_the_command_writes_to_github_when_it_is_read(command, expected):
+def test_should_answer_the_command_verdict_when_the_line_is_read(command, expected):
     # Arrange
     text = command
 
     # Act
-    result = is_gh_write(text)
+    result = gh_command(text)
 
     # Assert
     assert result is expected
 
 
-@pytest.mark.parametrize("command", ['gh pr merge "unclosed', "gh $(echo pr) merge 'x"])
-def test_should_deny_when_the_shell_cannot_read_the_command(command):
+def test_should_allow_a_wiki_write_with_a_heredoc_body_when_the_body_holds_an_apostrophe():
+    # Arrange
+    command = "celestia wiki write <<'MD'\nThe User's board is missing.\nMD"
+
+    # Act
+    result = gh_command(command)
+
+    # Assert
+    assert result is GhCommand.READ
+
+
+def test_should_allow_the_write_when_its_heredoc_body_holds_a_gh_write():
+    # Arrange
+    command = "celestia wiki write <<'MD'\nThe run closed with gh pr merge 42.\nMD"
+
+    # Act
+    result = gh_command(command)
+
+    # Assert
+    assert result is GhCommand.READ
+
+
+def test_should_allow_the_write_when_a_dash_heredoc_body_is_indented_with_tabs():
+    # Arrange
+    command = "celestia wiki write <<-EOF\n\tThe User's board is missing.\n\tEOF"
+
+    # Act
+    result = gh_command(command)
+
+    # Assert
+    assert result is GhCommand.READ
+
+
+def test_should_deny_a_gh_write_when_it_runs_before_a_heredoc_body():
+    # Arrange
+    command = "gh pr merge 42 && celestia wiki write <<'MD'\nThe User's board.\nMD"
+
+    # Act
+    result = gh_command(command)
+
+    # Assert
+    assert result is GhCommand.WRITE
+
+
+@pytest.mark.parametrize("command", ['gh pr merge "unclosed', "gh $(echo pr) merge 'x", "echo 'x"])
+def test_should_answer_unparseable_when_a_quote_is_unclosed(command):
     # Arrange
     text = command
 
     # Act
-    result = is_gh_write(text)
+    result = gh_command(text)
 
     # Assert
-    assert result is True
+    assert result is GhCommand.UNPARSEABLE
+
+
+def test_should_answer_unparseable_when_a_heredoc_has_no_closing_word():
+    # Arrange
+    command = "celestia wiki write <<'MD'\nThe User's board is missing.\n"
+
+    # Act
+    result = gh_command(command)
+
+    # Assert
+    assert result is GhCommand.UNPARSEABLE
+
+
+@pytest.mark.parametrize("command", ["sh -c 'gh pr merge 42'", 'bash -c "gh pr merge 42"'])
+def test_should_deny_a_gh_write_when_it_runs_inside_a_nested_shell(command):
+    # Arrange
+    text = command
+
+    # Act
+    result = gh_command(text)
+
+    # Assert
+    assert result is GhCommand.WRITE
 
 
 def test_should_deny_a_group_whose_subcommand_is_new_when_the_table_does_not_list_it():
@@ -84,10 +154,10 @@ def test_should_deny_a_group_whose_subcommand_is_new_when_the_table_does_not_lis
     command = "gh pr someday-new-write"
 
     # Act
-    result = is_gh_write(command)
+    result = gh_command(command)
 
     # Assert
-    assert result is True
+    assert result is GhCommand.WRITE
 
 
 def test_should_allow_a_group_alone_when_the_command_prints_its_help():
@@ -95,7 +165,7 @@ def test_should_allow_a_group_alone_when_the_command_prints_its_help():
     command = "gh pr"
 
     # Act
-    result = is_gh_write(command)
+    result = gh_command(command)
 
     # Assert
-    assert result is False
+    assert result is GhCommand.READ
