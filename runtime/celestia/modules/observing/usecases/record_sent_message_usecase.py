@@ -1,3 +1,4 @@
+import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -7,6 +8,8 @@ from celestia.modules.observing.models.presenters.observe_presenter import Obser
 from celestia.modules.observing.models.requests.record_sent_message_request import (
     RecordSentMessageRequest,
 )
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
@@ -14,6 +17,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.channel import MESSAGE, dm_channel
 from celestia.shared.domain.rules.display_names import display_name_index, pid_of_socket
+from celestia.shared.domain.rules.inbox import ITEM, inbox_log, summary
 from celestia.shared.domain.rules.record_files import channel_file
 from celestia.utils.factory_error import FactoryError
 
@@ -21,17 +25,23 @@ LABS_LOG = "labs.jsonl"
 RUNNER = "runner"
 # One open problem: a name that does not map is the same problem however often it happens.
 UNNAMED_PROBLEM = "dm-recipient"
+# The item kind a receiver reads from `celestia inbox` for a direct message (D10, `inbox.item`).
+MESSAGE_ITEM = "message"
 TOPIC_LIMIT = 80
 DEFAULT_TOPIC = "direct message"
 
+logger = logging.getLogger(__name__)
+
 
 class RecordSentMessageUseCase:
-    """`hook.message-sent`: one `channel.message` for a delivered `SendMessage` (FR-19, AD-3).
+    """`hook.message-sent`: one `channel.message` and one inbox item for a delivered `SendMessage`.
 
     The sender is the caller the socket bound, never a field of the report. The receiver arrives as a
     display name or as the session's inbox socket address. A value that maps to no Agent leaves no
     record, because a DM names two fixed ids, and opens one health problem so the next `celestia status`
-    shows it instead of losing the message.
+    shows it instead of losing the message. The item points at the channel message and rings the same
+    wake ladder as any other inbox item, so an idle receiver starts and a wedged one leaves a row the
+    health digest can name. A Channel post goes through `PostToChannelUseCase` and keeps its own items.
     """
 
     def __init__(
@@ -40,6 +50,7 @@ class RecordSentMessageUseCase:
         config: ConfigRepository,
         health: HealthProblemRepository,
         registry: RegistryRepository,
+        bus: CommandBus,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_request_id: Callable[[], str] = lambda: uuid.uuid4().hex,
     ) -> None:
@@ -47,6 +58,7 @@ class RecordSentMessageUseCase:
         self._config = config
         self._health = health
         self._registry = registry
+        self._bus = bus
         self._now = now
         self._new_request_id = new_request_id
 
@@ -66,7 +78,33 @@ class RecordSentMessageUseCase:
             _fields(channel, sender, receiver, request.text),
             self._now(),
         )
-        return ObservePresenter.written(MESSAGE, self._records.append(channel_file(channel), record).id)
+        message = self._records.append(channel_file(channel), record)
+        self._ring(receiver, message)
+        return ObservePresenter.written(MESSAGE, message.id)
+
+    def _ring(self, receiver: str, message: Record) -> None:
+        """One item that points at the message, and one wake; a retry writes neither a second time."""
+        item = Record.create(
+            RUNNER,
+            ITEM,
+            f"{RUNNER}:dm-item:{message.id}:{receiver}",
+            {
+                "to": receiver,
+                "item": MESSAGE_ITEM,
+                "ref": message.id,
+                "summary": summary(
+                    f"Direct message from {message.fields['from']}: {message.fields['topic']}"
+                ),
+            },
+            self._now(),
+        )
+        written = self._records.append(inbox_log(receiver), item)
+        if written.id != item.id:
+            return
+        try:
+            self._bus.execute(WakeAgentCommand(receiver, MESSAGE_ITEM))
+        except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
+            logger.warning("%s: the direct-message wake failed: %r", receiver, error)
 
     def _name_index(self) -> dict[str, str] | None:
         """The names of the active Term Set and the open Labs; None when the config does not load."""
