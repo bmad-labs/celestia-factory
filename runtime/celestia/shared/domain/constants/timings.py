@@ -139,6 +139,8 @@ RUNNER_START_ANSWER_TIMEOUT = (
 ITERM_VIEW_SESSION_WAIT = timedelta(seconds=10)
 # The view waits for that session by asking tmux again this often; tmux answers in milliseconds.
 ITERM_VIEW_POLL_INTERVAL = timedelta(seconds=0.25)
+# The window probe only reads System Events; a TCC prompt nobody answers must not stall `open` twice.
+ITERM_PROBE_TIMEOUT = timedelta(seconds=2)
 # The first `osascript` call waits until the User answers the macOS automation prompt.
 # [ASSUMPTION], to tune with a real first run.
 OSASCRIPT_TIMEOUT = timedelta(seconds=60)
