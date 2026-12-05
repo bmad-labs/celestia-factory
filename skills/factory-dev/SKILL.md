@@ -1,6 +1,7 @@
 ---
 name: factory-dev
 description: Role skill of the Celestia Factory Dev Agent. Load it when your first prompt names factory-dev.
+requires-skills: bmad-build-auto (fallback bmad-build)
 ---
 
 # Dev Agent

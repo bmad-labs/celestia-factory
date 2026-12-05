@@ -1,0 +1,136 @@
+from pathlib import Path
+
+import pytest
+
+from celestia.shared.domain.rules.skill_check import (
+    SkillNeed,
+    missing_factory_message,
+    missing_skill_message,
+    missing_skills,
+    named_skills,
+    skill_lines,
+)
+
+ROLE_FILE = """---
+name: factory-dev
+requires-skills: bmad-build-auto (fallback bmad-build), bmad-spec
+---
+"""
+
+
+def test_should_read_each_named_skill_and_its_fallback_when_the_frontmatter_has_requires_skills():
+    # Arrange
+    target = named_skills
+
+    # Act
+    needs = target("factory-dev", ROLE_FILE)
+
+    # Assert
+    assert needs == (
+        SkillNeed("factory-dev", "bmad-build-auto", "bmad-build"),
+        SkillNeed("factory-dev", "bmad-spec", None),
+    )
+
+
+def test_should_read_no_need_when_the_role_skill_has_no_requires_skills_line():
+    # Arrange
+    target = named_skills
+
+    # Act
+    needs = target("factory-review-lead", "---\nname: factory-review-lead\n---\n")
+
+    # Assert
+    assert needs == ()
+
+
+def test_should_refuse_a_requires_skills_item_that_does_not_name_a_skill_when_the_line_is_read():
+    # Arrange
+    target = named_skills
+    text = "---\nrequires-skills: bmad-spec (fallback)\n---\n"
+
+    # Act
+    act = lambda: target("factory-po", text)
+
+    # Assert
+    with pytest.raises(ValueError) as raised:
+        act()
+    assert "bmad-spec (fallback)" in str(raised.value)
+    assert "requires-skills" in str(raised.value)
+
+
+def test_should_name_both_skills_when_the_named_skill_and_its_fallback_are_absent():
+    # Arrange
+    need = SkillNeed("factory-dev", "bmad-build-auto", "bmad-build")
+    target = missing_skills
+    exists = lambda name: False
+
+    # Act
+    missing = target((need,), exists)
+
+    # Assert
+    assert missing == (need,)
+    message = missing_skill_message(missing, Path("/product"))
+    assert "bmad-build-auto (fallback bmad-build)" in message
+    assert "/product" in message
+    assert "npx bmad-method@6.12.4 install" in message
+
+
+def test_should_name_only_the_named_skill_when_a_need_has_no_fallback_and_is_absent():
+    # Arrange
+    need = SkillNeed("factory-po", "bmad-spec", None)
+    target = missing_skills
+    exists = lambda name: False
+
+    # Act
+    missing = target((need,), exists)
+
+    # Assert
+    assert missing == (need,)
+    message = missing_skill_message(missing, Path("/product"))
+    assert "bmad-spec" in message
+    assert "fallback" not in message
+
+
+def test_should_accept_the_need_when_only_the_fallback_exists():
+    # Arrange
+    need = SkillNeed("factory-dev", "bmad-build-auto", "bmad-build")
+    target = missing_skills
+    exists = lambda name: name == "bmad-build"
+
+    # Act
+    missing = target((need,), exists)
+
+    # Assert
+    assert missing == ()
+
+
+def test_should_print_one_line_per_skill_group_when_every_named_skill_exists():
+    # Arrange
+    needs = (
+        SkillNeed("factory-dev", "bmad-build-auto", "bmad-build"),
+        SkillNeed("factory-po", "bmad-spec", None),
+    )
+    target = skill_lines
+    exists = lambda name: name in {"bmad-build", "bmad-spec"}
+
+    # Act
+    lines = target(needs, exists)
+
+    # Assert
+    assert lines == (
+        "factory-dev: bmad-build-auto (fallback bmad-build) ok",
+        "factory-po: bmad-spec ok",
+    )
+
+
+def test_should_name_the_product_and_the_skill_folder_when_no_role_skill_is_installed():
+    # Arrange
+    product = Path("/product")
+
+    # Act
+    message = missing_factory_message(product)
+
+    # Assert
+    assert "/product" in message
+    assert "/product/.claude/skills" in message
+    assert "npx bmad-method@6.12.4 install" not in message

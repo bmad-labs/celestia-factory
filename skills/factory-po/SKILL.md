@@ -1,6 +1,7 @@
 ---
 name: factory-po
 description: Role skill of the Celestia Factory PO Agent. Load it when your first prompt names factory-po.
+requires-skills: bmad-spec, bmad-build, bmad-correct-course, bmad-create-epics-and-stories, bmad-sprint-planning
 ---
 
 # PO Agent

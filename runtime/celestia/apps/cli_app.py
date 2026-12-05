@@ -55,6 +55,7 @@ from celestia.shared.files.repositories.file_runtime_shims_repository import Fil
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
+from celestia.shared.files.repositories.skill_file_repository import FileSkillRepository
 from celestia.shared.files.repositories.user_claude_settings_repository import (
     UserClaudeSettingsRepository,
 )
@@ -118,6 +119,11 @@ def _build_parser() -> argparse.ArgumentParser:
     install_check = commands.add_parser(
         "install-check",
         help="check that uv, tmux, git, gh and claude are installed at their minimum versions",
+    )
+    install_check.add_argument(
+        "--tools-only",
+        action="store_true",
+        help="check the PATH tools and Claude Code only; the installer runs this before any skill exists",
     )
     start_command = commands.add_parser("start", help="start the runner if needed, then start the Factory")
     start_command.add_argument(
@@ -337,13 +343,20 @@ def _install_check(
     probe: VersionProbe,
     install: NpmClaudeInstallApi | None,
     config_directory: Path,
+    tools_only: bool = False,
 ) -> tuple[Response, str]:
-    """`celestia install-check`: the PATH tools, then the Factory's own Claude Code for the pin."""
+    """`celestia install-check`: the tools, Claude Code, and every skill a Role skill names."""
     tools = claude_tools(CELESTIA_ROOT)
     claude = install or NpmClaudeInstallApi(tools)
     pin = pin_of(Path.cwd(), config_directory)
     requirement = claude_requirement(tools, pin)
-    return run_install_check(probe, lambda: check_claude_install(requirement, claude, pin))
+    return run_install_check(
+        probe,
+        lambda: check_claude_install(requirement, claude, pin),
+        FileSkillRepository(),
+        Path.cwd(),
+        tools_only,
+    )
 
 
 def _smoke() -> SmokeTestApi:
@@ -505,7 +518,7 @@ def main(
             response = _agent_call(command, argv, environment, source or sys.stdin)
             summary = json.dumps(response.to_dict())
         elif arguments.command == "install-check":
-            response, summary = _install_check(probe, install, config_directory)
+            response, summary = _install_check(probe, install, config_directory, arguments.tools_only)
         elif arguments.command == "smoke-test":
             response, summary = run_smoke_test(smoke or _smoke(), pin_of(Path.cwd(), config_directory))
         elif arguments.command == "open":

@@ -5,6 +5,14 @@ from pathlib import Path
 
 from celestia.shared.domain.apis.claude_install_api import ClaudeInstallApi
 from celestia.shared.domain.constants.tools import REQUIRED_TOOLS
+from celestia.shared.domain.repositories.skill_repository import SkillRepository
+from celestia.shared.domain.rules.skill_check import (
+    missing_factory_message,
+    missing_skill_message,
+    missing_skills,
+    resolved_skill,
+    skill_lines,
+)
 from celestia.shared.domain.rules.tool_check import check_tool
 from celestia.shared.domain.types.tool_check_result import ToolCheckResult
 from celestia.shared.domain.types.tool_requirement import ToolRequirement
@@ -59,8 +67,18 @@ def check_claude_install(
     return check_tool(requirement, pin if install.installed(pin) else None)
 
 
-def run_install_check(probe: VersionProbe, claude: ClaudeProbe) -> tuple[Response, str]:
-    """Check every required tool and return the response object and its plain summary."""
+def run_install_check(
+    probe: VersionProbe,
+    claude: ClaudeProbe,
+    skills: SkillRepository | None = None,
+    product: Path | None = None,
+    tools_only: bool = False,
+) -> tuple[Response, str]:
+    """Check every required tool and, unless `tools_only`, every skill a Role skill names.
+
+    `skills` is None only for a caller that checks tools alone; the installer passes `tools_only`, so
+    a first install does not refuse before BMAD exists in the product.
+    """
     results = [check_tool(requirement, probe(requirement.name)) for requirement in REQUIRED_TOOLS]
     results.append(claude())
     lines = [_describe(result) for result in results]
@@ -68,12 +86,46 @@ def run_install_check(probe: VersionProbe, claude: ClaudeProbe) -> tuple[Respons
     if failed:
         response = Response.failure(ErrorCode.TOOL_CHECK_FAILED, _failure_message(failed))
         lines.append("Nothing was installed. Run the install lines above, then run the check again.")
-    else:
+        return response, "\n".join(lines)
+    if tools_only or skills is None or product is None:
         response = Response.ok(
             f"All {len(results)} tools pass",
             {"tools": [_to_data(result) for result in results]},
         )
         lines.append(f"All {len(results)} tools pass.")
+        return response, "\n".join(lines)
+    try:
+        found = skills.read(product)
+    except ValueError as error:
+        message = f"The Role skills in {product} do not read: {error}"
+        lines.append(message)
+        lines.append("Nothing was installed. Fix the Role skill, then run the check again.")
+        return Response.failure(ErrorCode.SKILL_MISSING, message), "\n".join(lines)
+    if not found.roles:
+        message = missing_factory_message(product)
+        lines.append(message)
+        lines.append("Nothing was installed. Install the skills above, then run the check again.")
+        return Response.failure(ErrorCode.SKILL_MISSING, message), "\n".join(lines)
+    exists = lambda name: skills.exists(product, name)
+    missing = missing_skills(found.needs, exists)
+    if missing:
+        message = missing_skill_message(missing, product)
+        lines.append(message)
+        lines.append("Nothing was installed. Run the install line above, then run the check again.")
+        return Response.failure(ErrorCode.SKILL_MISSING, message), "\n".join(lines)
+    skill_summary = skill_lines(found.needs, exists)
+    lines.extend(skill_summary)
+    response = Response.ok(
+        f"All {len(results)} tools and {len(skill_summary)} skills pass",
+        {
+            "tools": [_to_data(result) for result in results],
+            "skills": [
+                {"role": need.role, "name": need.name, "resolved": resolved_skill(need, exists)}
+                for need in found.needs
+            ],
+        },
+    )
+    lines.append(f"All {len(results)} tools and {len(skill_summary)} skills pass.")
     return response, "\n".join(lines)
 
 

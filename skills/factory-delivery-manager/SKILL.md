@@ -1,6 +1,7 @@
 ---
 name: factory-delivery-manager
 description: Role skill of the Celestia Factory Delivery Manager. Load it when your first prompt names factory-delivery-manager.
+requires-skills: bmad-retrospective
 ---
 
 # Delivery Manager
