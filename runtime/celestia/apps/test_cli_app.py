@@ -54,6 +54,7 @@ from celestia.shared.transports.cli import runner_commands
 from celestia.shared.transports.cli.iterm_view import TABS_NOT_SET
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
+from celestia.utils.response import Response
 
 CLI_SCRIPT = Path(__file__).resolve().parent / "cli_app.py"
 ALL_PRESENT = {
@@ -1076,6 +1077,27 @@ def test_should_set_and_clear_the_hold_when_hold_runs(tmp_path, monkeypatch, cap
     assert (held, released) == (0, 0)
     assert "is on hold." in printed and "is released." in printed
     assert json.loads((HOME.factory_root / "control.json").read_text())["holds"] == []
+
+
+def test_should_send_clear_draft_alone_when_hold_runs_with_clear_draft(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    HOME.registry.mkdir(parents=True, exist_ok=True)
+    calls = []
+
+    def fake_call(runner, method, params):
+        calls.append((method, params))
+        return Response.ok("Done", {"summary": "Albedo's draft was cleared."})
+
+    monkeypatch.setattr(cli_app, "call_runner", fake_call)
+    target = main
+
+    # Act
+    exit_code = target(["hold", "lab-1-dev", "--clear-draft"], environment=ENVIRONMENT)
+
+    # Assert
+    assert exit_code == 0
+    assert calls == [("control.hold", {"agent_id": "lab-1-dev", "clear_draft": True})]
 
 
 def test_should_boot_the_job_out_after_the_stop_answers_stopped(product_checkout, monkeypatch, capsys):

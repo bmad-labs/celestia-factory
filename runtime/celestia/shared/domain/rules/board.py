@@ -23,10 +23,20 @@ STATUS_FIELD = "Status"
 STORIES = "stories.yaml"
 UNIT_SEPARATOR = " · "
 _PROJECT_FLOW = "project"
+_MISSING_BOARD = re.compile(r"could not resolve to a projectv2|http 404", re.IGNORECASE)
 # BMAD writes the Epic as `### Epic 3:` under `## Epic List`, and may write `## Epic 3:` elsewhere.
 _EPIC_HEADING = re.compile(r"^#{1,6} Epic ([1-9]\d*): (.+?)\s*$")
 _STORY_HEADING = re.compile(r"^#{1,6} Story ([1-9]\d*)\.([1-9]\d*): (.+?)\s*$")
 _HEADING = re.compile(r"^# (?!#)(.+?)\s*$")
+
+
+def board_is_missing(message: str) -> bool:
+    """True when GitHub's answer says the configured ProjectV2 does not exist (D13).
+
+    Only an absent board is an onboarding ask; a refused token or a rate limit keeps its health problem
+    and writes no item.
+    """
+    return _MISSING_BOARD.search(message) is not None
 
 
 def story_key(story_id: str) -> str:

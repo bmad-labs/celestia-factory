@@ -1,0 +1,124 @@
+---
+id: '9.9'
+title: 'Small failures speak once'
+status: 'in-review'
+epic: '9'
+review_loop_iteration: 0
+baseline_commit: 'af9112dc'
+---
+
+# 9.9 Small failures speak once
+
+Source: `epics.md:2424-2442`. Requirements: FR-27. Capability: CAP-9 (`SPEC.md:127-133`). Decisions:
+D13, D14, D15; RD-2, RD-5.
+
+As the User,
+I want a health row, a stuck draft and a terminated Agent to cost me one clear sentence,
+So that real problems are visible above the noise (FR-27).
+
+## Story
+
+`changed_dependencies` reported a Story the base plan did not hold as a change from an empty list, so a
+Plan PR that added a Story wrote `depends_on changed from none …`. A missing ProjectV2 board wrote only
+the `board:sync` health problem, once per sync, with no onboarding ask. `stop` ended Agents and printed
+the terminal sentence alone; only a log line recorded a missed final save. `control.hold` changed the
+hold flag and nothing else, so a destructive draft could sit in an idle Agent's prompt line with no
+record of who cleared it.
+
+Now a Story the base plan lacks is marked `is_new`, and the dependency report skips it; an existing
+Story that gains its first dependency writes `depends_on gained …`, never `from none`. A missing board
+writes one Delivery Manager `notice` keyed by the project number while the `board:sync` health problem
+stays for `celestia status`. A finished stop carries `ended` from its own shutdown record, and
+`celestia stop` prints one line per ended Agent before the terminal sentence. `celestia hold <agent>
+--clear-draft` reads an idle Agent's prompt line first, sends `Escape` then `C-u`, and appends one
+`hold.draft-cleared` record with the text; any other state is `CF302`.
+
+## Acceptance Criteria
+
+| # | Given | Then | Lines |
+| --- | --- | --- | --- |
+| 1 | a plan merge that changes `depends_on` | no `depends_on changed from none` row; the diff is against the previous plan revision | `epics.md:2432-2433` |
+| 2 | a missing ProjectV2 board | one onboarding item names the board, not one row per sync | `epics.md:2435-2436` |
+| 3 | `stop` ends an Agent mid-step | the summary names every Agent it terminated and why | `epics.md:2438-2439` |
+| 4 | a queued draft clears | the cleared text is in a record | `epics.md:2441-2442` |
+
+## AC to test
+
+| AC | Test |
+| --- | --- |
+| 9.9-1 | `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_write_no_dependency_problem_when_a_new_story_lists_its_depends_on`, `test_should_write_one_dependency_row_when_an_existing_story_gains_a_depends_on`; `shared/domain/rules/test_plan_change.py` — `test_should_mark_a_story_the_base_plan_lacks_as_new_when_it_lists_a_depends_on` |
+| 9.9-2 | `modules/publishing/commands/handlers/test_sync_board_handler.py` — `test_should_write_one_board_notice_when_the_board_does_not_exist`, `test_should_write_no_second_notice_on_the_next_sync`, `test_should_write_no_board_notice_when_the_sync_fails_for_another_reason` |
+| 9.9-3 | `modules/control/usecases/test_get_status_usecase.py` — `test_should_list_each_ended_agent_with_its_reason_when_the_stop_is_finished`; `shared/transports/cli/test_runner_commands.py` — `test_should_name_each_terminated_agent_and_its_reason_when_stop_finishes` |
+| 9.9-4 | `modules/control/usecases/test_set_hold_usecase.py` — `test_should_clear_the_draft_and_record_the_text_when_the_agent_is_idle`, `test_should_refuse_cf302_when_the_agent_is_not_idle`, `test_should_refuse_cf302_when_a_stop_is_in_flight`, `test_should_write_one_record_when_the_same_clear_is_asked_twice`, `test_should_keep_the_hold_flag_when_clear_draft_is_asked_alone`, `test_should_refuse_cf302_when_neither_hold_nor_clear_draft_is_given`; `modules/control/test_control_controller.py` — `test_should_refuse_cf302_when_hold_names_neither_action`; `apps/test_cli_app.py` — `test_should_send_clear_draft_alone_when_hold_runs_with_clear_draft` |
+
+## Implementation Notes
+
+- **G1 board notice.** `board_is_missing(message)` is true only for GitHub's "Could not resolve to a
+  ProjectV2" or `HTTP 404`. `SyncBoardHandler._ask_for_the_board` writes one `notice` to
+  `delivery-manager` with request id `runner:board-onboarding:<project number>`; the record store
+  returns the first item on every later sync, so one board costs one item. The health problem is written
+  and cleared as before.
+- **G2 ended steps.** `GetStatusUseCase` reads the shutdown record once and answers `ended` only for a
+  `stop` mode, from its `DONE` steps: `{name, reason, final_save}`. `celestia stop` prints
+  `<name> was ended (<reason>); no final save.` or `…; its final save was kept.` on the progress stream
+  before the terminal sentence. A malformed or absent field prints no line and never an error.
+- **D13 new Story.** `DependencyChange.is_new` is set when the base plan lacks the Story. The report
+  skips it; an existing Story whose `before` is empty writes `depends_on gained <after>`.
+- **RD-2 clear draft.** `SetHoldRequest` accepts `hold`, `clear_draft`, or both, and refuses neither with
+  `CF302`. The use case refuses a non-`idle` Agent and a stop in flight before any key; it reads
+  `prompt_text` first, then presses `Escape` and `C-u`. The record is
+  `runner:hold:draft-cleared:<agent>:<second>` and carries the session id and the text, cut at 4000.
+  `--clear-draft` alone sends no `hold` field, so the flag does not move.
+- **Design finding.** `control.status` in `designs/03-ingress-api/_api.json` is `additionalProperties:
+  false` and has no `ended` field; the code and the plan carry it (G2). That row needs a design
+  correction outside this Story.
+- **Dependency flag default.** `is_new` defaults to `False`, so every existing caller and equality test
+  keeps its meaning.
+- **UAT.** `TC-9.9-01` covers the dependency row, the stop's ended lines and the clear-draft record. AC2
+  is unit-proven because changing the guest's board number would alter the court for the whole run.
+
+## Verification
+
+Branch `feat/9-9-small-failures-speak-once`, from `main` at `af9112dc`.
+
+**Red before the fix.** Before any code change:
+
+```text
+FAILED .../test_should_write_no_dependency_problem_when_a_new_story_lists_its_depends_on
+FAILED .../test_should_write_one_dependency_row_when_an_existing_story_gains_a_depends_on
+FAILED .../test_plan_change.py::test_should_mark_a_story_the_base_plan_lacks_as_new_when_it_lists_a_depends_on
+  TypeError: DependencyChange.__init__() got an unexpected keyword argument 'is_new'
+```
+
+The one test that reported the current defect quoted the row:
+`Story 3-1 depends_on changed from none to 3-2` against the expected `Story 3-1 depends_on gained 3-2`.
+
+**Gates**
+
+1. `ruff format --check` — 1151 files already formatted.
+2. `ruff check` — All checks passed.
+3. `pytest` — **6639 passed, 0 failed** (6 min 24 s).
+4. `node --test "installer/**/test_*.mjs"` — 37 pass, 0 fail.
+
+**UAT:** `TC-9.9-01` is `NOT RUN` (drivable, unscheduled). No VM and no `tests/uat/run/` folder was used.
+
+**Not proven:** the live court's Plan merge, a real stop with a live Agent, and a real typed pane on
+`factory-lab`.
+
+## Diff
+
+| File | Change |
+| --- | --- |
+| `shared/domain/rules/plan_change.py` | `DependencyChange.is_new`; `changed_dependencies` marks a Story the base lacks |
+| `modules/delivery/usecases/execute_request_usecase.py` | `_reconcile_dependencies` skips a new Story; an empty `before` reads `gained` |
+| `shared/domain/rules/board.py` | `board_is_missing` recognises only an absent ProjectV2 |
+| `modules/publishing/commands/handlers/sync_board_handler.py` | one `notice` per project number while the board is missing |
+| `modules/control/models/presenters/status_presenter.py` | `EndedStep` and `StatusPresenter.ended` |
+| `modules/control/usecases/get_status_usecase.py` | `_ended_steps` reads the stop record's `DONE` steps |
+| `shared/transports/cli/runner_commands.py` | `_ended_lines`, printed before the terminal sentence |
+| `modules/control/models/requests/set_hold_request.py` | `hold` optional, `clear_draft`, `CF302` when neither |
+| `modules/control/usecases/set_hold_usecase.py` | idle guard, read-before-keys, `hold.draft-cleared` |
+| `shared/domain/rules/prompt_draft.py` | `prompt_line_text` |
+| `apps/cli_app.py` | `hold --clear-draft` sends the field alone |
+| `apps/runner_app.py` | the handler and use case get records, tmux and the stop record |
+| Tests | the seven files in AC to test, plus `modules/control/usecases/fakes.py` and the controller exact-shape tests |

@@ -15,9 +15,11 @@ from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.constants.labels import STORY_LABEL
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
+from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.board import (
     BOARD,
@@ -27,6 +29,7 @@ from celestia.shared.domain.rules.board import (
     STATUS_FIELD,
     STORIES,
     belongs_to_board,
+    board_is_missing,
     issue_body,
     project_story_text,
     quick_story_text,
@@ -34,7 +37,7 @@ from celestia.shared.domain.rules.board import (
     unit_title,
 )
 from celestia.shared.domain.rules.github_writes import agent_marker
-from celestia.shared.domain.rules.inbox import RUNNER
+from celestia.shared.domain.rules.inbox import RUNNER, inbox_log, notice, summary
 from celestia.shared.domain.types.board import BoardField, BoardProject
 from celestia.shared.domain.types.github_objects import NewIssue
 from celestia.utils.error_codes import ErrorCode
@@ -79,6 +82,7 @@ class SyncBoardHandler:
         config: ConfigRepository,
         snapshots: SnapshotRepository,
         health: HealthProblemRepository,
+        records: RecordRepository,
         parser: YamlParser,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
@@ -90,6 +94,7 @@ class SyncBoardHandler:
         self._config = config
         self._snapshots = snapshots
         self._health = health
+        self._records = records
         self._parser = parser
         self._now = now
 
@@ -99,8 +104,29 @@ class SyncBoardHandler:
         except FactoryError as error:
             logger.warning("the board sync failed: %s", error.message)
             self._health.add(BOARD_PROBLEM, error.message, self._now())
+            if board_is_missing(error.message):
+                self._ask_for_the_board()
         else:
             self._health.remove(BOARD_PROBLEM)
+
+    def _ask_for_the_board(self) -> None:
+        """One Delivery Manager `notice` per project number, however many syncs meet the missing board.
+
+        The health problem still tells `celestia status`; this item is the onboarding ask, and its
+        request id makes every later sync for the same number return the first item.
+        """
+        try:
+            number = self._config.load().factory.board_project_number
+            item = notice(
+                Role.DELIVERY_MANAGER.value,
+                f"{RUNNER}:board-onboarding:{number}",
+                f"project:{number}",
+                summary(f"Project {number} does not exist; create it so every Story can show on the board."),
+                self._now(),
+            )
+            self._records.append(inbox_log(Role.DELIVERY_MANAGER.value), item)
+        except (FactoryError, OSError, ValueError) as error:
+            logger.warning("the missing board item did not write: %r", error)
 
     def _sync(self) -> None:
         settings = self._config.load().factory

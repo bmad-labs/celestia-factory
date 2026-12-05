@@ -220,6 +220,20 @@ class FakeGitHub:
         self.sets.append((item, project_id, field_id, value))
 
 
+class FakeRecords:
+    """The appended records, deduped by request id as the real store does."""
+
+    def __init__(self):
+        self.records: list[object] = []
+
+    def append(self, path, record):
+        first = next((entry for entry in self.records if entry.request_id == record.request_id), None)
+        if first is not None:
+            return first
+        self.records.append(record)
+        return record
+
+
 @dataclass
 class World:
     origin: Path
@@ -227,6 +241,7 @@ class World:
     github: FakeGitHub
     snapshots: JsonSnapshotRepository
     health: JsonHealthProblemRepository
+    records: FakeRecords
     target: SyncBoardHandler
 
 
@@ -246,6 +261,7 @@ def _world(tmp_path, github=None, plan=PLAN_TEXT) -> World:
     git.worktree_add_detached(gate, staging, "origin/staging")
     snapshots = JsonSnapshotRepository(tmp_path / "factory", _Journal(), lambda: NOW)
     health = JsonHealthProblemRepository(tmp_path / "health.json", lambda: NOW)
+    records = FakeRecords()
     github = github or FakeGitHub()
     target = SyncBoardHandler(
         git,
@@ -256,10 +272,11 @@ def _world(tmp_path, github=None, plan=PLAN_TEXT) -> World:
         FakeConfig(),
         snapshots,
         health,
+        records,
         PyYamlParser(),
         lambda: NOW,
     )
-    return World(origin, staging, github, snapshots, health, target)
+    return World(origin, staging, github, snapshots, health, records, target)
 
 
 def _labels(github) -> list[object]:
@@ -435,6 +452,50 @@ def test_should_open_the_board_sync_health_problem_when_the_board_write_is_refus
     # Assert
     assert [problem.key for problem in world.health.problems()] == [PROBLEM]
     assert world.snapshots.read(BOARD) is None
+
+
+MISSING_BOARD = FactoryError(
+    ErrorCode.GITHUB_REJECTED,
+    "gh project: GraphQL: Could not resolve to a ProjectV2 with the number 3. (organization.projectV2)",
+)
+
+
+def test_should_write_one_board_notice_when_the_board_does_not_exist(tmp_path):
+    # Arrange
+    world = _world(tmp_path, github=FakeGitHub(refusal=MISSING_BOARD))
+
+    # Act
+    world.target.execute(SyncBoardCommand())
+
+    # Assert
+    [notice] = world.records.records
+    assert notice.request_id == "runner:board-onboarding:3"
+    assert (notice.fields["to"], notice.fields["item"]) == ("delivery-manager", "notice")
+    assert "Project 3" in notice.fields["summary"]
+
+
+def test_should_write_no_second_notice_on_the_next_sync(tmp_path):
+    # Arrange
+    world = _world(tmp_path, github=FakeGitHub(refusal=MISSING_BOARD))
+    world.target.execute(SyncBoardCommand())
+
+    # Act
+    world.target.execute(SyncBoardCommand())
+
+    # Assert
+    assert len(world.records.records) == 1
+
+
+def test_should_write_no_board_notice_when_the_sync_fails_for_another_reason(tmp_path):
+    # Arrange
+    refusal = FactoryError(ErrorCode.GITHUB_REJECTED, "gh project: HTTP 403: Resource not accessible")
+    world = _world(tmp_path, github=FakeGitHub(refusal=refusal))
+
+    # Act
+    world.target.execute(SyncBoardCommand())
+
+    # Assert
+    assert world.records.records == []
 
 
 def test_should_name_githubs_message_in_the_health_problem_when_the_board_write_is_refused(tmp_path):

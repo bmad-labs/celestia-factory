@@ -32,6 +32,17 @@ def prompt_has_draft(captured: str) -> bool:
     return False
 
 
+def prompt_line_text(captured: str) -> str:
+    """The visible text of the prompt line, colour codes removed; "" when no prompt line was read.
+
+    The User's stuck draft is kept exactly as shown, so `hold.draft-cleared` can carry it (RD-2).
+    """
+    line = _prompt_line(captured)
+    if line is None:
+        return ""
+    return "".join(token for token, is_escape in _tokens(line) if not is_escape).strip()
+
+
 def _prompt_line(captured: str) -> str | None:
     """The text after the last prompt marker, if the capture shows one."""
     marker = captured.rfind(PROMPT_MARKER)
