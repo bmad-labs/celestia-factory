@@ -4,7 +4,7 @@
   Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
   Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
   (references/review-pack.md, "Diagram rules").
-  The thirty-two clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  The thirty-three clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
   by "Correct the line"); C27–C30 were leader decisions of 2026-12-05 (C30 in autonomous mode,
   C29 amended 2026-12-07), so no
   "your decision" badge appears and every review row states the recorded answer.
@@ -94,7 +94,7 @@
 
 <header>
   <h1>Epic 9 contract corrections</h1>
-  <p class="meta">Celestia Factory · 2026-12-04 · 32 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <p class="meta">Celestia Factory · 2026-12-04 · 33 clauses in 1 batch · source tree <code>003bdec</code></p>
   <nav class="nav">
     <a href="#overview">Overview</a>
     <a href="#purpose">Purpose</a>
@@ -122,7 +122,7 @@
 <table>
   <tbody>
     <tr><td style="width:170px"><b>Scope</b></td>
-        <td><b>32 clauses</b>: <b>6</b> technical-design contract, <b>25</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>32 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
+        <td><b>33 clauses</b>: <b>6</b> technical-design contract, <b>25</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>33 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
     <tr><td><b>Reason</b></td>
         <td>Epic 9 has <b>acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>several sentences</b> that contradict the documents above them or omit a fact the code holds, and <b>one config schema</b> that refuses the table its design names. A builder would invent a contract of its own.</td></tr>
     <tr><td><b>Effect on the user's work</b></td>
@@ -386,7 +386,7 @@ runner wants the send-keys rung
 
 <h2 id="documents">4. Document-only changes</h2>
 
-<p>Twenty-seven clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, one plan rule, one interface method, one inbox rule, one error code, one skill code, one pane option, one view probe, one exits record, one status field, one pronouns carrier, and one replayed request. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
+<p>Twenty-eight clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, one plan rule, one interface method, one inbox rule, one error code, one skill code, one pane option, one view probe, one exits record, one status field, one pronouns carrier, one replayed request, and one architecture bullet. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
 
 <div class="scroll">
 <table>
@@ -542,6 +542,11 @@ runner wants the send-keys rung
         <td><span class="del">Only <code>names</code></span>, so a replayed <code>lab-create</code> has no pronouns to rebuild from.</td>
         <td><span class="add">Optional <code>dev_pronouns</code> and <code>validator_pronouns</code>, 1–40 chars, beside the bare <code>names</code> (FR-37); the runtime copies are byte-equal.</span></td>
         <td>A crash replay <strong>formats a display name twice</strong>.</td></tr>
+    <tr><td>33</td>
+        <td><code>ARCHITECTURE-SPINE.md:566</code><br>AD-23, after the write matrix; <code>designs/01-project-structure/modules.md:178</code><br>the build-result row.</td>
+        <td><span class="del">AD-23 names no status source</span>; the row reads "spec status" without saying where.</td>
+        <td><span class="add">A <code>kind: setup</code> Story's status is read from the worktree, the <code>in-review</code> flip stays uncommitted, the PR is product-only, and <code>main</code> keeps <code>ready-for-dev</code> until the sync's <code>done</code> (AD-6/AD-7); <code>head</code> and the spec path stay recorded.</span></td>
+        <td>A reader of the committed spec <strong>never sees <code>in-review</code></strong>, and a status in the PR would put a Ticket Tree file on <code>main</code>.</td></tr>
   </tbody>
 </table>
 </div>
@@ -556,7 +561,7 @@ runner wants the send-keys rung
   <tbody>
     <tr><td>User's work</td><td><b class="v-ok">No change.</b> The same three tasks: start the court, answer questions, stop it. One new word enters the <code>factory</code> skill: "clear the draft on &lt;agent&gt;".</td></tr>
     <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> Every clause serves an acceptance criterion already in <code>epics.md</code>.</td></tr>
-    <tr><td>Architecture</td><td><b class="v-ok">No change.</b> AD-6, AD-7, AD-9, AD-10 and AD-12 already state these rules; the batch cites them and edits no spine line.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">One clause.</span> C33 adds the setup status bullet to AD-23 (the User's choice on 2026-12-06); AD-6, AD-7, AD-9, AD-10 and AD-12 otherwise stand.</td></tr>
     <tr><td>Agent behaviour</td><td><span class="v-watch">Three changes:</span> a new refusal code for an unparseable command; a new refusal code for a failed view; a new flag that clears a draft.</td></tr>
     <tr><td>Stored data</td><td><span class="v-watch">Two additions.</span> One optional field on <code>inbox.item</code>, and one record kind, <code>hold.draft-cleared</code>, on the existing inbox file.</td></tr>
     <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> The rebuilt schema, doc and index files revert with their sources; no data migration exists.</td></tr>
@@ -606,7 +611,7 @@ runner wants the send-keys rung
 
 <h3>6.2 How the batch is applied</h3>
 <pre>PROPOSAL            USER APPROVAL      EDIT SOURCES         REGENERATE          VERIFY              COMMIT
-32 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
+33 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
 with before/        five"              error-codes.md       render_api           checks, all     then Story 9.2
 after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)    pass            (build order)</pre>
 
@@ -617,7 +622,7 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <tbody>
     <tr><td><b>9.1</b> A stop notice ends with its session</td><td>Clauses 5.3, 24</td><td>The hook denies an exclude pathspec, and the inbox keeps an old notice, so <strong>the second and fifth ACs cannot pass</strong>.</td></tr>
     <tr><td><b>9.3</b> The build-result waits for the PR and wakes the App Validator</td><td>Clauses 5.1, 9, 10</td><td>The row names one receiver, the final-save row gives no end reason, and the diagram gives the write to the hook, so <strong>the diagram and the AC disagree</strong>.</td></tr>
-    <tr><td><b>9.4</b> A setup Story reaches <code>main</code></td><td>Clauses 5.2, 19, 20, 21, 22</td><td>The module map forbids the sync's <code>done</code> write, the worktree kind is refused, the claim records the staging SHA, a refused publish stalls the plan read, and the deny omits the slug rule, so <strong>the Story never reaches <code>done</code></strong>.</td></tr>
+    <tr><td><b>9.4</b> A setup Story reaches <code>main</code></td><td>Clauses 5.2, 19, 20, 21, 22, 33</td><td>The module map forbids the sync's <code>done</code> write, the worktree kind is refused, the claim records the staging SHA, a refused publish stalls the plan read, the deny omits the slug rule, and the status source is unnamed, so <strong>the Story never reaches <code>done</code></strong>.</td></tr>
     <tr><td><b>9.8</b> Every command ends with a sentence</td><td>Clauses 2, 28, 29</td><td>No <code>CF</code> code exists for a failed view and the view rows launch iTerm2 with <code>-e</code>, so <strong>the fourth AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.9</b> Small failures speak once</td><td>Clause 4</td><td>No request field and no record kind exist, so <strong>the fourth AC cannot pass</strong>.</td></tr>
     <tr><td><b>9.12</b> Gates judge the real thing</td><td>Clauses 3, 18</td><td>No field holds a check's output and a planned package is flagged, so <strong>the third and fifth ACs cannot pass</strong>.</td></tr>
@@ -635,7 +640,7 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
 
 <h2 id="decisions">8. Decisions</h2>
 
-<p>All thirty-two clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 32 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
+<p>All thirty-three clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 33 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
 
 <ol>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
@@ -670,11 +675,12 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">leader 2026-12-05</span> <b>Carry the stopped Agents in <code>control.status</code>.</b> Leader decision in autonomous mode 2026-12-05: optional <code>ended</code>, printed before the terminal sentence.</li>
   <li><span class="badge done">leader 2026-12-07</span> <b>Carry each Lab member's pronouns in <code>lab-create</code>.</b> <code>{name, pronouns}</code>; a string still reads <code>they/them</code>.</li>
   <li><span class="badge done">leader 2026-12-07</span> <b>Carry the same pronouns in <code>request.submitted</code>.</b> A crash replay rebuilds the exact request.</li>
+  <li><span class="badge done">user 2026-12-06</span> <b>Read a setup Story's status from its worktree.</b> The PR stays product-only; <code>main</code> keeps <code>ready-for-dev</code> until the sync's <code>done</code>.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
 <details>
-<summary>32 clauses with path, line, before, after, change and reason</summary>
+<summary>33 clauses with path, line, before, after, change and reason</summary>
 <div class="scroll">
 <table>
   <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
@@ -807,12 +813,16 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>Only <code>names</code>; a replay could not rebuild the pronouns.</td>
         <td><span class="add"><code>dev_pronouns</code> and <code>validator_pronouns</code>, optional, 1–40 chars; <code>names</code> stays bare.</span></td>
         <td>Two optional fields</td><td><strong class="hl">A replay must rebuild <code>{name, pronouns}</code>.</strong> Story 9.10.</td></tr>
+    <tr><td>33</td><td><code>ARCHITECTURE-SPINE.md:566</code>; <code>designs/01-project-structure/modules.md:178</code> — AD-23 and the build-result row</td>
+        <td>No status source for a setup Story; "spec status" with no location.</td>
+        <td><span class="add">Worktree status, uncommitted <code>in-review</code>, product-only PR, <code>main</code> at <code>ready-for-dev</code> until the sync's <code>done</code>.</span></td>
+        <td>One spine bullet and one row</td><td><strong class="hl">The User chose "worktree status, product-only PR" on 2026-12-06.</strong> Story 9.4.</td></tr>
   </tbody>
 </table>
 </div>
 </details>
 
-<footer>Sources: <code>error-codes.md</code>, <code>modules.md</code>, <code>P_INBOX_ITEM.schema.json</code>, <code>P_HOLD_DRAFT_CLEARED.schema.json</code>, <code>_catalog.json</code>, <code>_api.json</code>, <code>user-control.md</code>, <code>agent-commands.md</code>, <code>hooks.md</code>, <code>factory-config.schema.json</code>, <code>01-claim-and-build.puml</code>, <code>github.md</code>, <code>shared-domain.md</code>, <code>designs/README.md</code>, <code>epics.md</code>, <code>reliability-decisions.md</code>. Colour marks the difference; layout is unchanged.</footer>
+<footer>Sources: <code>error-codes.md</code>, <code>modules.md</code>, <code>P_INBOX_ITEM.schema.json</code>, <code>P_HOLD_DRAFT_CLEARED.schema.json</code>, <code>_catalog.json</code>, <code>_api.json</code>, <code>user-control.md</code>, <code>agent-commands.md</code>, <code>hooks.md</code>, <code>factory-config.schema.json</code>, <code>01-claim-and-build.puml</code>, <code>github.md</code>, <code>shared-domain.md</code>, <code>designs/README.md</code>, <code>epics.md</code>, <code>ARCHITECTURE-SPINE.md</code>, <code>reliability-decisions.md</code>. Colour marks the difference; layout is unchanged.</footer>
 
 <script>
 (function () {
