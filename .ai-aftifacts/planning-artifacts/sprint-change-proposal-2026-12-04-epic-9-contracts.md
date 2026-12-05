@@ -53,6 +53,7 @@ one gap.
 | C24 | The inbox row omits the old-notice rule | AC 9.1-2 (`epics.md:2227-2229`); RD-4 | `modules.md:285` says "returns the unacked items and acks them", with no session rule |
 | C25 | No code names a write outside the worktree | AC 9.14-4 (`epics.md:2543-2544`); AD-9 | The 200 block ends at `CF209`, so the hook has no code for that refusal |
 | C26 | No code names a missing skill | CAP-6; AC 9.6 | The 600 block ends at `CF613`; `CF607` covers a missing tool only |
+| C27 | No pane option names an Agent's session | AC 9.7-1…9.7-3; RD-5 | `tmux.md:8` sets no session option, so a relaunch cannot find the kept pane |
 
 ## 2. Impact analysis
 
@@ -75,7 +76,8 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.11 | C11, C12, C13, C14, C15, C16, C17 | The Agent reads the words, the PO can open a draft Plan PR and the merge can mark it ready, the watch reads every body including an inline comment, and the deny names a route every Role has |
 | 9.13 | C23 | The runner can hand its restart to a process that outlives it |
 | 9.6 | C26 | The start refusal names the missing skill, the product path and the install command |
-| 9.7, 9.10 | none | No change |
+| 9.7 | C27 | The pane option lets a relaunch replace the kept pane and a destroyed Lab close its panes |
+| 9.10 | none | No change |
 
 ### Artifacts
 
@@ -93,6 +95,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
 | `designs/03-ingress-api/_api.json` | C4, C11, C12 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee` |
 | `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
+| `designs/04-egress-api/tmux.md` | C27 | `@celestia-session`, the find row, the destroy close |
 | `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18, C21, C23 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule; `wiki_worktree`; `reload_after_exit` |
 | `designs/01-project-structure/README.md` | C21 | `gate/wiki/` and the one-owner sentence |
 | `designs/06-data-modeling/factory-config.schema.json` | C8 | One optional `timeouts` object |
@@ -121,7 +124,7 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-six clauses, one clause per gap, no rollback. Each clause changed a document before
+**Direct adjustment.** Twenty-seven clauses, one clause per gap, no rollback. Each clause changed a document before
 any code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the
 document match it.
 
@@ -1412,6 +1415,57 @@ A missing Skill is `CF614`; a missing tool stays `CF607`. The message names the 
 Two refusals, two causes: a tool on the machine is `CF607`; a skill in the product is `CF614`. A reader who meets
 one code learns where the other one applies.
 
+### C27 — One pane option per Agent
+
+- Tier: **detail inside AC 9.7-1…9.7-3 and RD-5**. The boundaries are AC 9.7-1 (`epics.md:2382-2386`, one pane per
+  Agent), AC 9.7-2 (`:2388-2389`, the kept pane) and AC 9.7-3 (`:2391-2392`, a destroyed Lab closes its panes);
+  RD-5 (`reliability-decisions.md:55-65`).
+- Boundary: AC 9.7-1…9.7-3; RD-5.
+- Owner Story: **9.7**. Blocks it: **no**. The code writes and reads the option; the egress doc names only the
+  placeholder option, so no row says how the runner finds an Agent's kept pane.
+- Evidence: `tmux.md:8` opens a pane and sets no session option; `:9` names `@celestia-placeholder` only; `:18`
+  closes "a pane" without saying which.
+- Why no new decision: RD-5 keeps a pane and closes it on destroy; the option is the only way to find it after a
+  relaunch, crash or runtime restart.
+
+**C27.1 — `designs/04-egress-api/tmux.md:8`** (the Open an Agent pane row; the option is set after the layout).
+
+OLD:
+
+```
+... Then `set-option -w -t factory:<tab> automatic-rename off` and `select-layout -t factory:<tab> tiled` | `LaunchSessionCommand` | ...
+```
+
+NEW:
+
+```
+... Then `set-option -w -t factory:<tab> automatic-rename off` and `select-layout -t factory:<tab> tiled`, then `set-option -p -t <pane> @celestia-session <session_id>`: the runner finds the pane again by that option, so a relaunch, a crash resume or a runtime restart replaces the kept pane instead of splitting beside it (RD-5). The runner is the only writer of the option; the CLI reads it | `LaunchSessionCommand` | ...
+```
+
+**C27.2 — `designs/04-egress-api/tmux.md:10`** (new read row, after List panes).
+
+```
+| Find a session's pane | `tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{@celestia-session}'` | `LaunchSessionCommand`, `RefreshSessionStatusUseCase`, `StopSessionCommand` | the pane whose option equals the session id; no line means the pane is gone. The placeholder's `@celestia-placeholder` is a different option, so a Lab Agent never matches it |
+```
+
+**C27.3 — `designs/04-egress-api/tmux.md:18`** (the Close a pane row).
+
+OLD:
+
+```
+| Close a pane | `tmux -L celestia kill-pane -t <pane>` when the Lab is destroyed (`lab-destroyed`), or after a launch that failed once its pane opened | `DestroyLabCommand`, `LaunchSessionCommand` | exit code |
+```
+
+NEW:
+
+```
+| Close a pane | `tmux -L celestia kill-pane -t <pane>` when the Lab is destroyed (`lab-destroyed`): every pane whose `@celestia-session` names a Lab Agent, found by that option; or after a launch that failed once its pane opened | `DestroyLabCommand`, `LaunchSessionCommand` | exit code |
+```
+
+The option is pane-scoped (`-p`), so a tab's other panes keep their own values, and the placeholder's
+`@celestia-placeholder` stays a separate key. One writer (the runner) and one reader (the CLI for the placeholder)
+per option.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
@@ -1426,7 +1480,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty-six contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the twenty-seven contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1466,6 +1520,8 @@ Success criteria:
   `CF208`, `CF209` and `CF210`.
 - C26: `error-codes.md` holds `CF614` after `CF613`, the message names skill, path and command, and one sentence
   separates `CF614` from `CF607`.
+- C27: the Open row sets `@celestia-session` with `set-option -p`, the find row reads it, and the destroy close
+  names the Lab Agent panes.
 - No other line changes.
 
 ## 6. Evidence conflicts
