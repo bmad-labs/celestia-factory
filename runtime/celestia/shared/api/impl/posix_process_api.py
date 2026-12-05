@@ -95,6 +95,22 @@ class PosixProcessApi:
         command = completed.stdout.strip()
         return command if completed.returncode == 0 and command else None
 
+    def age_seconds(self, pid: int) -> int | None:
+        """`ps -o etime=` answers the elapsed time; a gone pid or an unparseable answer returns nothing."""
+        try:
+            completed = self._run(
+                ["ps", "-o", "etime=", "-p", str(pid)],
+                capture_output=True,
+                encoding="utf-8",
+                timeout=PS_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.SubprocessError, OSError:
+            return None
+        if completed.returncode != 0:
+            return None
+        return _elapsed_seconds(completed.stdout.strip())
+
     def _signal(self, pid: int, signal_number: int) -> None:
         """A process that already exited needs no signal; any other failure is a real error."""
         try:

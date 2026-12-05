@@ -27,3 +27,7 @@ class ProcessApi(Protocol):
     def command_of(self, pid: int) -> str | None:
         """The command line of `pid`, or None when it is gone or `ps` cannot read it."""
         ...
+
+    def age_seconds(self, pid: int) -> int | None:
+        """How long `pid` has run, in seconds; None when it is gone or `ps` cannot read it."""
+        ...

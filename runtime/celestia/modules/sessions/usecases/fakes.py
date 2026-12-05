@@ -51,13 +51,15 @@ class FakeStops:
 class FakeProcess:
     """Records each signal and answers `children_of`; `error` is raised instead while it is set.
 
-    `commands` maps a pid to its command line: a pid outside it reads as gone.
+    `commands` maps a pid to its command line: a pid outside it reads as gone. `ages` maps a pid to
+    its elapsed seconds, so a child with no entry answers no age.
     """
 
-    def __init__(self, children_of=None, error: Exception | None = None, commands=None):
+    def __init__(self, children_of=None, error: Exception | None = None, commands=None, ages=None):
         self.children_of = children_of or {}
         self.error = error
         self.commands = dict(commands or {})
+        self.ages = dict(ages or {})
         self.terminated = []
         self.killed = []
 
@@ -69,6 +71,9 @@ class FakeProcess:
 
     def command_of(self, pid):
         return self.commands.get(pid)
+
+    def age_seconds(self, pid):
+        return None if self.error is not None else self.ages.get(pid)
 
     def terminate(self, pid):
         if self.error is not None:
